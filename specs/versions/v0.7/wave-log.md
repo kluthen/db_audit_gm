@@ -503,3 +503,28 @@ changed stops and reports it.
 4. **The assistant's settings file** (capture W1 item 1): chunk 4
    replaces `"game-master": "off"`, the removed skill's name, with the
    four workflow names, each `"off"`; the helpers' four lines stay.
+
+### Chunk 6 — merged 2026-11-20
+
+- 6e89e56, merged as ed2dffd. "The game assistant" sits before "Do not
+  tamper" in `bricks/bastion/docs/player.md`; `brick.yaml` 0.7.0 (the
+  image is unchanged but for its tag: `player.md` reaches the bastion as
+  a gmctl config).
+- **Done when:** the stack test gained a check on
+  `/docs/bricks/bastion` (the heading, `tools/play assistant`, the
+  shared connection's `ssh -M -S`): PASS; image build and stack test
+  pass under the lock; every scenario loads with the pin (the fixture
+  `fixture-v04-refusals` fails as on unchanged `v0.7-w2`, catalog-relative).
+- **Beyond the Files line** (version bump only, as v0.6 chunk 2 e5e4348):
+  5 scenarios and 32 fixtures re-pinned, with their README pin lines;
+  the stack test's and the smokes' tags; the unit tests' tags; the two
+  bastion faults' versions gain 0.7.0; the generated registers' and
+  overviews' `generated_from` digests recomputed (content unchanged).
+- **Checks:** unit suite 1570 OK (2 skipped); `sh -n` on 34 shell files.
+- **For the wave gate:** `.tech` still names `bastion` 0.6.0 and its
+  image digests (about ten places): a security-advisor post-change
+  check at the wave sync.
+- **For spec-writer:** master spec 6.2 says "PostgreSQL 18 client
+  tools"; the bastion ships 19 (v0.6 chunk 17a, D-pg19).
+- Figures: 1 agents, 58 tool calls, 4.8M tokens in / 31k out, max
+  context 128k, $2.19 at API prices.

@@ -324,7 +324,8 @@ Docker: none
 
 ### Chunk 6 — `bastion` 0.7.0: "The game assistant" in the player documentation
 
-Status: planned
+Status: merged (w2, ed2dffd)
+Record: 6e89e56, merged as ed2dffd; no deviation from the spec. The version bump re-pinned every file naming `bastion` 0.6.0 beyond the Files line (scenarios, fixtures, smokes, unit tests, two faults' versions, the generated registers' and overviews' digests), as v0.6 chunk 2 did (wave log, chunk 6).
 Wave: 2
 Depends on: G3
 Architecture capture: none
