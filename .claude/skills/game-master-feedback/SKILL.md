@@ -1,6 +1,52 @@
-# Feedback — structure and tone
+---
+name: game-master-feedback
+description: "GM only, invoked by the game master: the feedback on a db_audit_gm game once its final answer is evaluated, its two parts, its structure and its tone."
+---
 
-How the [GM skill](SKILL.md) gives feedback once the players have given
+# Game master: the feedback
+
+A workflow of the game master. Its definition,
+`.claude/agents/game-master.md`, holds the stance and the rules every
+workflow shares; they hold here too.
+
+## Feedback
+
+Give it in the session, in English, following the
+[feedback note](#feedback--structure-and-tone), in **two parts, in this order** (v0.6
+master spec 10):
+
+1. **The customer side**: the in-world assessment, in your voice from
+   the customer's point of view, never stepping out of the story: each
+   issue against its expected resolution and the answer key's criteria
+   (a governance fault's "fixed" as master spec 11.7, a report judged
+   against an incident, a fault undetermined at the final answer), the
+   faults found against those present, the tooling expectations where
+   the answer key lists any, any overstep named and judged, never
+   credited. A reported tell is neither credited nor counted as a
+   mistake here; a sound reading of the restart is acknowledged
+   in-world. It never names how the game was made.
+2. **The teaching moment**: what they missed and how they could have
+   seen it, from the evidence this game actually held; what they found
+   correctly; what they identified but couldn't explain, explained; why
+   things looked as they did, from a planted fault (its `gm.md`, the
+   scenario's notes) or, in a fake game, from how it was made, **only
+   for a tell the report names**, from the restart record and the
+   documented limits. With no tell reported, no word of it.
+
+Times in it are UTC. The tone is a teacher's: it helps the students see
+where they succeeded and how to improve, and it stays positive.
+
+Once it is given, record it:
+
+```sh
+tools/gmctl status <dir> --playground <pg> --set feedback-given
+```
+
+Then go to [Teardown](../../agents/game-master.md#teardown).
+
+## Feedback — structure and tone
+
+How the [GM](../../agents/game-master.md) gives feedback once the players have given
 their final answer and the evaluation has run (v0.1 master spec 13; v0.2
 master spec 6.3 and 9 add the tooling expectations; v0.3 master spec 11
 adds the fault undetermined at the final answer, and 12 the judgement
@@ -19,7 +65,7 @@ deferred (after v1.0, v0.3 master spec 2; a scenario's difficulty score
 is not the players'): v0.6 gives no score and saves nothing, and whether
 the feedback is also written to a file stays open.
 
-## Inputs
+### Inputs
 
 - the final answer, as handed in;
 - the evaluation: `gmctl validate` and `gmctl check`, run before
@@ -48,7 +94,7 @@ the feedback is also written to a file stays open.
 - the tells the report names, if any, and any suspicion of a forged
   history it voices (the evaluation, step 4).
 
-## Structure
+### Structure
 
 Give it in the session, in English, in **two parts, in this order**,
 both after the final answer: the customer side, then the teaching
@@ -57,13 +103,13 @@ where the reveals live. Name things the way the players did where you
 can. Every time you mention is in UTC, as the nodes, the logs and
 Grafana show it.
 
-### Part 1: the customer side
+#### Part 1: the customer side
 
 The in-world assessment, in your voice from the customer's point of
 view: how the customer sees the work it asked for. It **never steps out
 of the story**: no fault or instance id, no GM document, no "planted",
 no word of how the game was made (none of aging, fill, forged, virtual
-clock or fake, in a fake game or a real one; the [skill](SKILL.md)'s
+clock or fake, in a fake game or a real one; [the stance](../../agents/game-master.md#the-stance)'s
 "Never told"), and no refused instance. Say what the customer's system
 had, in the customer's terms. For example:
 
@@ -114,7 +160,7 @@ had, in the customer's terms. For example:
    A suspicion naming no observation is noted as not backed by the
    report's evidence, in a fake game as in a real one.
 
-### Part 2: the teaching moment
+#### Part 2: the teaching moment
 
 Out of the story now, as a teacher to students. Give the instance and
 fault ids here, as a reference only.
@@ -146,7 +192,7 @@ fault ids here, as a reference only.
    broken). Each with what to do next time.
 7. **Close** on what they should take away, positively.
 
-### Fake aging in the teaching moment
+#### Fake aging in the teaching moment
 
 v0.6 master spec 9.11, the tell rule:
 
@@ -176,7 +222,7 @@ v0.6 master spec 9.11, the tell rule:
   looked as it did.
 - **A refused instance** is never named, here either.
 
-## Judging each kind
+### Judging each kind
 
 The verdict on each goes in the customer side, in-world; the method and
 the explanation (what to watch, how a fix is proved, the mandate) go in
@@ -281,7 +327,7 @@ the teaching moment.
   bastion and its tools are the players' kit, not the customer's
   tooling.
 
-## Tone
+### Tone
 
 A teacher's, speaking to students:
 

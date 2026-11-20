@@ -15,8 +15,9 @@ CLAUDE_AGENT = REPO_ROOT / ".claude" / "agents" / "game-assistant.md"
 OPENCODE_AGENT = REPO_ROOT / ".opencode" / "agents" / "game-assistant.md"
 SETTINGS = REPO_ROOT / ".claude" / "game-assistant.settings.json"
 
-# Today's GM skills (7.4); the chunk that splits the GM adds its own.
-GM_SKILLS = ("game-master", "scenario-format", "scenario-document",
+# The GM's skills (7.4, 7.5): its four workflow skills and its four helpers.
+GM_SKILLS = ("game-master-setup", "game-master-restart", "game-master-evaluation",
+             "game-master-feedback", "scenario-format", "scenario-document",
              "data-register", "network-overview")
 
 # The filter is given as `grep -a -v -i -E '<pattern>' ~/.bash_history`.
