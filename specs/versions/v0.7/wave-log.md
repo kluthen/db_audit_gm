@@ -791,3 +791,43 @@ model.
   standard "Dependency security" section to the new dev `CLAUDE.md`;
   the edit was refused by the permission classifier, so it waits on the
   owner's word.
+
+### Plan v5 — 2026-11-20
+
+- spec-writer, 9841b57: chunk 8 rescoped from G6 (D605): 8a the GM's
+  refusal of a session holding the assistant's work, both dialects, in
+  the core file (6.11 already states it; chunk 4's scope didn't name it:
+  a plan gap); 8b only what gate G7 adopts. G6's a, b, c1, c2 need
+  nothing. D606 sorts G6's extra observations: O300 (OpenCode `"*":
+  deny` bases), O301 (`AGENTS.md` dev-only), O302 (the player's
+  `~/.claude/CLAUDE.md` and the bundled `plugin-authoring` as known
+  gaps); the unknown-skill name list needs nothing. New gate G7: the
+  owner's rulings on O300 and O301, blocking 8b.
+
+### Wave 2 report — 2026-11-20
+
+- **Chunks merged:** 4 (c8c8a30), 5 (ed2f4fe), 6 (ed2dffd), 7 (a61436d),
+  9 (a3b5bc5). None moved.
+- **Gate:** passed (above); G6 recorded; chunk 8 runs in wave 3.
+- **Sync:** security-advisor CLEAR (5c45a20); no intent register.
+- **`doc-ids compare dev v0.7-w2`:** 0 collisions, 0 warnings (base
+  ad86caf).
+- **For the owner:** O300, O301, O302 (G7); the merge into `dev`; the
+  "Dependency security" section in the dev `CLAUDE.md`; still open from
+  wave 1: O291 and master spec 10's `claude agents` note.
+
+### Wave 2 figures
+
+10 agents, 442 tool calls, 41.7M tokens in / 312k out, max context
+200k (chunk 4's owner), $19.82 at API prices, 21:46 → 22:35 (0h48).
+
+| role | agents | calls | cost | max ctx |
+|---|---:|---:|---:|---:|
+| coding-leader | 5 | 254 | $11.46 | 200k |
+| coding-executor (gate) | 1 | 75 | $2.58 | 125k |
+| driver (top level) | 1 | 31 | $2.33 | 184k |
+| spec-writer | 2 | 42 | $2.03 | 94k |
+| security-advisor | 1 | 40 | $1.42 | 105k |
+
+By chunk: 4 $4.84, 5 $1.58, 6 $2.19, 7 $1.59, 8 (plan v5) $1.43, 9
+$1.26; outside chunks $6.93. No agent passed 300k of context.
