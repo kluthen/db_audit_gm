@@ -1,6 +1,6 @@
 # `gmctl` for the GM — command reference
 
-Every call the [GM skill](SKILL.md) makes, as built in v0.5. Run from the
+Every call the [GM](../../agents/game-master.md) makes, as built in v0.5. Run from the
 repository root. Each subcommand takes `<scenario-dir> --playground
 <name>` (`compose` alone takes no playground: it runs at design time),
 prints a readable result, and exits non-zero on failure; `gmctl
@@ -110,8 +110,8 @@ as `--user` (any account the node has: `root`, `postgres`, `player`,
 `prometheus`, `exporter`, `grafana`, `scheduler`, `pgbouncer`). `--env` (repeatable) sets a variable
 for the script; its values show in the host's process list, so it carries
 only values that are not secret (a PromQL query, an API path), never a
-password or key. The GM's reads, one per tool, are in the skill's
-[Operating the nodes and the monitoring tools](SKILL.md#operating-the-nodes-and-the-monitoring-tools).
+password or key. The GM's reads, one per tool, are in its definition's
+[Operating the nodes and the monitoring tools](../../agents/game-master.md#operating-the-nodes-and-the-monitoring-tools).
 
 ## What the output looks like
 

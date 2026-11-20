@@ -51,10 +51,11 @@ has its own release notes.
 | [`scenarios/`](scenarios/) | Playable scenario folders, one per released version (table above) |
 | [`post_mortem/`](post_mortem/README.md) | Summaries of 27 public database incident reports. They are source material for future games and end-of-game handouts, not fault definitions |
 | [`specs/`](specs/README.md) | The living specification: concept, platform, formats, decisions, open questions, version pages and the archive |
-| [`.claude/skills/`](.claude/skills/) | The `game-master`, `scenario-format` and `scenario-document` skills |
+| [`.claude/skills/`](.claude/skills/) | The GM's workflow skills (`game-master-setup`, `game-master-restart`, `game-master-evaluation`, `game-master-feedback`) and its helpers (`scenario-format`, `scenario-document`, `data-register`, `network-overview`), and `publish-main` (dev only); the GM and the assistant themselves are agents, in [`.claude/agents/`](.claude/agents/) and [`.opencode/agents/`](.opencode/agents/) |
 
-To play, open a Claude Code session at the repository root and run
-`/game-master`. The GM sets the game up from a complete scenario folder
+To play, start the game master by name, in a session of its own, at the
+repository root of a fresh clone of `main`: `tools/play gm` (Claude
+Code), or `opencode --agent game-master`. The GM sets the game up from a complete scenario folder
 through `tools/gmctl`, hands it over, holds its stance during play,
 evaluates the final answer against the answer key and the live system,
 gives feedback and tears the game down.
