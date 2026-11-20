@@ -253,3 +253,16 @@ Take the next number from `doc-ids`; no ID is reused.
   build), O299 ruled (the owner amends his grid, the copy refreshed);
   ISS-009 fixed in v0.7. Now in: [open-questions.md](open-questions.md) O298, O299;
   [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md); [release notes](versions/v0.6/README.md#release-notes).
+- **D603 (2026-11-20, the wave driver's routing, ruling mid-wave, plan
+  v4, from chunk 7's `publish.py --check-only`): chunk 9 also rewrites
+  the two `fault.yaml` comments naming `tools/fake_aging/calibrate.py`**
+  (`pg-join-index-missing`, `scheduler-query-error`; v0.6 wave 4, after
+  chunk 3's starting state) as plain provenance. As D576: 8.2 already
+  makes such mentions provenance, so 8.3's check stands. Now in:
+  [build plan](versions/v0.7/build-plan.md) chunk 9.
+- **D604 (2026-11-20, spec-writer, plan v4, from the wave 2 log): v0.7's
+  master spec says PostgreSQL 19 in 6.2 and 6.7,** amended in wave 2.
+  The consolidation carried the drafts' "PostgreSQL 18" against v0.6's
+  D587, which v0.7 keeps; the bricks and both agent definitions already
+  say 19. Now in:
+  [master spec](versions/v0.7/master-spec.md#62-knowledge) 6.2, 6.7.

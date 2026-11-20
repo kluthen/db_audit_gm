@@ -1,16 +1,12 @@
 # v0.7 — Build plan
 
-Status: v3 (2026-11-19): chunk 9 inserted in wave 2, the carried GM
-docs' links into dev-only paths (spec D576); `SECURITY_TODO.md`
-dev-only, built in chunk 7 (spec D577); chunk 4's own pointers named
-(v2: the agent-definition check made a headless `claude -p --agent`
-run, `claude agents` no longer listing definitions; v1: written from
-the consolidated master spec).
+Status: v4 (2026-11-20): chunk 9 also rewrites the two `fault.yaml`
+comments naming `tools/fake_aging/calibrate.py` (spec D603).
 **Approved by the owner on 2026-11-19** with it ("approved. you may
 merge. ok"; spec D574); G1 and G5 cleared.
 Written from: [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated 2026-11-19, the master
-spec amended in wave 1 (spec D577). The model
+spec amended in waves 1 and 2 (spec D577, D604). The model
 is `~/.local/share/dev_team/references/build-plan-model.md`; this plan
 states only its deltas.
 
@@ -387,29 +383,36 @@ Depends on: chunk 3 (its pointer check), G4
 Architecture capture: none
 Docker: none
 
-- Goal: no GM doc `main` carries links its reader into `specs/` or
-  `tools/tests/`; where one names its source, it does so as provenance,
-  harmless when absent (master spec 8.2).
+- Goal: no GM doc or fault definition on `main` sends its reader
+  into `specs/`, `tools/tests/` or `tools/fake_aging/`; where one names
+  its source, it does so as provenance, harmless when absent (master
+  spec 8.2).
 - Scope: in: the 41 Markdown links chunk 3's starting state lists
   (wave log, chunk 3) into `specs/versions/v0.5/` and
   `tools/tests/fixtures/`, each rewritten as plain text naming its
   source (a file and section, such as "v0.5's `clinic-traps.md`"), with
   no open-verb ("read", "see", …) before it, or dropped where the
-  sentence reads whole without it; the text around each unchanged; any
-  further such link the check finds in these files when the chunk runs.
+  sentence reads whole without it; the text around each unchanged; the
+  YAML comments at `faults/pg-join-index-missing/fault.yaml:34` and
+  `faults/scheduler-query-error/fault.yaml:38` that tell their reader to
+  open `tools/fake_aging/calibrate.py`, rewritten the same way as plain
+  provenance (the counters "from `calibrate.py`'s per-call reading", say),
+  the numbers and the rest of each comment unchanged; any further such
+  link or mention the check finds in these files when the chunk runs.
   Out: the four pointers under `.claude/skills/` (chunk 4); carrying
   what the links' targets hold (O291); any change to 8.3's pointer rule.
 - Files: `domains/{vet-core,vet-housing,vet-lab,vet-machinery,vet-portal,vet-scheduling}/docs/gm.md`;
   `purposes/{cold-storage-archive,vet-antimicrobial-use,vet-bookings-sync,vet-centre-exchanges,vet-head-office-figures,vet-imaging-orders,vet-lab-centre-orders,vet-lab-critical-calls,vet-lab-practice-results,vet-lab-send-outs,vet-lab-statements,vet-medicines-registers,vet-notifiable-diseases,vet-portal-messages,vet-portal-release,vet-working-time}/gm.md`;
-  `partners/README.md`.
+  `partners/README.md`;
+  `faults/{pg-join-index-missing,scheduler-query-error}/fault.yaml`.
 - Spec sections: [master spec 8.2](master-spec.md#82-what-main-carries),
   [8.3](master-spec.md#83-publish-main); item 5.
 - Done when: `publish.py --check-only` on the chunk's branch reports no
   `pointer` outside `.claude/`; `git diff --word-diff` shows every
-  change inside a link's own sentence; each file still names its
-  sources.
+  change inside a link's or a comment's own sentence; each file still
+  names its sources.
 - Verification: chunk checks (link lint over the changed files; the unit
-  tests reading `domains/`, `purposes/` and `partners/`); at the wave
+  tests reading `domains/`, `purposes/`, `partners/` and `faults/`); at the wave
   gate, `publish.py --check-only` on the wave branch reports no
   `pointer` at all, chunk 4 merged.
 
