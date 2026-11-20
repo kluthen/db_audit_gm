@@ -3,7 +3,7 @@
 # 7.6, 12.1; capture W2 items 1 and 2): the partners' status pages. On one
 # host, about ten minutes.
 #
-# On a copy of tools/tests/fixtures/fixture-status (bastion 0.6.0; the
+# On a copy of tools/tests/fixtures/fixture-status (bastion 0.7.0; the
 # partners' three shared nodes under alpha-lab and beta-lab, both with a
 # player document; alpha-lab admits f1 from T0 and f2 from handover-2h,
 # beta-lab nothing):
@@ -29,7 +29,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.6.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
@@ -42,7 +42,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=status-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.6.0 127.0.0.1:5000/dbagm/api:0.1.1"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.7.0 127.0.0.1:5000/dbagm/api:0.1.1"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.4.0 127.0.0.1:5000/dbagm/postgres:0.5.1"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
