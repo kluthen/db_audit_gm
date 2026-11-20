@@ -427,3 +427,28 @@ $3.94. No agent passed 300k of context.
     worktrees), removed at the merge.
 - **Wave 2 waits for G3 and G4.** It starts with capture W2 (the GM's
   skill names, for chunk 5), and covers chunk 9 at its start.
+
+## 2026-11-20: G3 and G4 cleared, the switch to `dev`
+
+- **G3:** v0.6 released. Its release gate passed and the owner cleared
+  G11 ("Release v0.6", spec D599). `v0.6-rg` was merged into `main` as
+  fceda75 and archived as 820a756 (not pushed). `bastion` 0.6.0 is
+  released; v0.6's chunk 13 was merged in its wave 3.
+- **G4:** the owner's word, given 2026-11-19 ("once gate is passed, you
+  may work on v0.7 wave 2 and following") and again at v0.6's G11 2026-11-20
+  ("Release v0.6, … then start v0.7's dev switch and wave 2"). `dev` was
+  created from `main` at 820a756, v0.6's release commit with its archive.
+  It holds wave 1 (ac17153). `dev` is checked out in
+  `~/work/db_audit_gm-wt/dev`, and the main checkout stays on `main`.
+  `main` now changes only through `publish-main`. `SECURITY_TODO.md`
+  stays untracked in the main checkout (D577).
+- **Open branches' bases:**
+  - `research/fake-aging`: tip 10d1bc6, base 7a62c54. The research
+    worktree, never merged; it must be kept.
+  - `security-2026-11-14`: tip 5f07bf9, base a56e5ac. On hold since
+    v0.5, never merged.
+  - `v0.6-spec`: tip ab6bb02, already in `main`. Its worktree is left
+    until the owner says otherwise.
+  - Remote: `origin/main` is at 7a62c54, v0.5's push.
+- **κ is 2 from now on** (v0.6 released). Wave 2 (chunks 4, 5, 6, 7, 9)
+  is next. It is cut from `dev` and starts with capture W2.

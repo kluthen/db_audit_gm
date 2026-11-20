@@ -37,8 +37,8 @@ states only its deltas.
 |---|---|---|---|---|
 | G1 | The master spec, the access model and this plan approved | owner | every chunk | done (2026-11-19, spec D574) |
 | G2 | `v0.7-spec` merged into `main` (after `doc-ids compare main v0.7-spec`) | owner's word (given 2026-11-19, spec D574), driver | wave 1 | done (2026-11-19, merge 03429d9) |
-| G3 | v0.6 released: its release gate passed, `bastion` 0.6.0 released, chunk 13 merged | v0.6's wave driver, owner | waves 2, 3 | open |
-| G4 | The switch: wave 1 merged into `main`, then `dev` created from `main` at v0.6's release commit (or the merge after it holding wave 1); every open branch's base noted in the wave log | owner's word, driver | waves 2, 3 | open |
+| G3 | v0.6 released: its release gate passed, `bastion` 0.6.0 released, chunk 13 merged | v0.6's wave driver, owner | waves 2, 3 | done (2026-11-20: release gate passed, G11 cleared, spec D599; merged into `main` fceda75, archive 820a756) |
+| G4 | The switch: wave 1 merged into `main`, then `dev` created from `main` at v0.6's release commit (or the merge after it holding wave 1); every open branch's base noted in the wave log | owner's word, driver | waves 2, 3 | done (2026-11-20: `dev` created at `main` 820a756, on the owner's word at v0.6's G11) |
 | G5 | `main`'s history and `dev`'s remote: one snapshot commit per publish, history never rewritten, `dev` kept off the public remote | owner ruling | the release gate's first publish | done (2026-11-19, spec D575) |
 | G6 | The empirical check (master spec 7.7) recorded in both tools, at wave 2's gate | wave 2's gate | chunk 8 (whether it runs) | open |
 
