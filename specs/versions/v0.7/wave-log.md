@@ -634,3 +634,17 @@ changed stops and reports it.
   imports `yaml`).
 - Figures: 1 agents, 38 tool calls, 3.3M tokens in / 24k out, max
   context 116k, $1.59 at API prices.
+
+### Plan v4 — 2026-11-20
+
+- spec-writer, 34663be: chunk 9's scope and Files gain the two
+  `fault.yaml` comments chunk 7's check found (spec D603, the driver's
+  routing, D576's reasoning); its goal now covers fault definitions and
+  `tools/fake_aging/`. The running chunk 9 owner was told before the
+  revision landed.
+- Master spec 6.2 and 6.7 amended in wave 2: PostgreSQL 19, as v0.6's
+  D587 has it (spec D604; three one-word changes, nothing new decided).
+  The working draft `game-assistant.md` keeps 18 (D573: the master spec
+  wins).
+- Lints: `doc-ids lint spec` 0/0; `doc-get lint plan` 9 chunks, 0
+  unresolved.
