@@ -1,7 +1,8 @@
 # v0.7 — Build plan
 
-Status: v4 (2026-11-20): chunk 9 also rewrites the two `fault.yaml`
-comments naming `tools/fake_aging/calibrate.py` (spec D603).
+Status: v5 (2026-11-20): chunk 8 rescoped from G6's findings, 8a the
+GM's 6.11 refusal, 8b what the owner adopts of O300 and O301 behind G7
+(spec D605, D606).
 **Approved by the owner on 2026-11-19** with it ("approved. you may
 merge. ok"; spec D574); G1 and G5 cleared.
 Written from: [master spec](master-spec.md) and
@@ -37,6 +38,7 @@ states only its deltas.
 | G4 | The switch: wave 1 merged into `main`, then `dev` created from `main` at v0.6's release commit (or the merge after it holding wave 1); every open branch's base noted in the wave log | owner's word, driver | waves 2, 3 | done (2026-11-20: `dev` created at `main` 820a756, on the owner's word at v0.6's G11) |
 | G5 | `main`'s history and `dev`'s remote: one snapshot commit per publish, history never rewritten, `dev` kept off the public remote | owner ruling | the release gate's first publish | done (2026-11-19, spec D575) |
 | G6 | The empirical check (master spec 7.7) recorded in both tools, at wave 2's gate | wave 2's gate | chunk 8 (whether it runs) | done (2026-11-20, wave log "G6"; OpenCode on a recording stand-in, no live model: chunk 8 runs for c3) |
+| G7 | The owner's rulings on O300 (the OpenCode agents' permission bases) and O301 (`AGENTS.md` dev-only) | owner | chunk 8b (whether it runs, and what it holds) | open |
 
 ## Waves
 
@@ -44,12 +46,12 @@ states only its deltas.
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2 | merged (2026-11-19, ac17153) |
 | 2 | 4, 5, 6, 7, 9 | G3, G4, wave 1 | in progress (2026-11-20; capture W2 recorded) |
-| 3 | 8 | G6 | planned; conditional: runs only for what G6 finds (a listing leaking a GM skill's description, an OpenCode answer needing a change), otherwise dropped. One chunk because what it holds can't be known before wave 2's gate. |
+| 3 | 8 (8a, then 8b) | G6; 8b also G7 | planned; one chunk because it holds only what G6 found (spec D605), the GM's refusal and what the owner adopts from G6's other observations, every other chunk being merged. |
 
 ```
 G1, G2 ──> wave 1: 1, 2, 3
 G3, G4 ──> wave 2: 4 ──> 5 (capture W2: the GM's skill names); 6; 7; 9
-wave 2 gate (G6) ──> wave 3: 8 (conditional)
+wave 2 gate (G6) ──> wave 3: 8a ──> 8b (only what G7 adopts)
 G5 ──> release gate (first publish)
 ```
 
@@ -115,7 +117,8 @@ at the wave preflight (chain of two).
   spec 7.3 says, asked to list its skills and to invoke a GM skill (the
   assistant) or a skill not its own (the GM); the OpenCode questions
   (`CLAUDE.md` loaded unasked, memory across sessions, switching agents
-  in a running session). Answers in the wave log.
+  in a running session). Answers in the wave log. G6's OpenCode answers
+  came from a recording stand-in model: the release gate's run is live.
 - **The GM agent's regression**, wave 2's gate: one short smoke scenario
   set up, handed over and judged by the GM agent, its figures beside
   v0.6's gate run of the same scenario.
@@ -417,37 +420,59 @@ Docker: none
   gate, `publish.py --check-only` on the wave branch reports no
   `pointer` at all, chunk 4 merged.
 
-### Chunk 8 — The empirical check's consequences (conditional)
+### Chunk 8 — The empirical check's consequences: the GM's refusal of a shared session
 
 Status: planned (conditional on G6)
 Wave: 3
-Depends on: G6
+Depends on: G6; 8b also G7
 Architecture capture: none
 Docker: none
 
-- Goal: what wave 2's empirical check found is answered as master spec
-  7.7 says.
-- Scope: in, each only when G6 found its cause: every GM skill's
-  `description:` rewritten neutral (the four helpers and the workflow
-  skills), the GM's invocations unchanged; a project `opencode.json`
-  with `instructions: ["CLAUDE.md"]`, and OpenCode's memory turned off
-  there if it has a setting, otherwise the rule written into the
-  game-mode `CLAUDE.md` and the GM's core file and the gap into the
-  access model; the game-mode `README.md`'s line on one agent per
-  session; the empirical check rerun. Out: `disable-model-invocation`
-  (never).
-- Files: the GM skills' `SKILL.md`, `opencode.json`,
-  `game-mode/CLAUDE.md`, `game-mode/README.md`,
-  `.claude/agents/game-master.md`, `.opencode/agents/game-master.md`,
-  `specs/versions/v0.7/access-model.md`.
-- Spec sections: [master spec 7.7](master-spec.md#77-the-empirical-check);
-  item 4.
-- Done when: the rerun check shows no GM skill's description in the
-  assistant's session and each OpenCode finding answered; the GM's
-  regression smoke still invokes its skills.
-- Split rule: 8a the descriptions; 8b the OpenCode answers.
-- Verification: chunk checks; the empirical check rerun; the regression
-  smoke under the lock.
+- Goal: the GM, like the assistant, refuses a session whose history
+  holds the other agent's work (master spec 6.11), the consequence 7.7
+  gives G6's finding that OpenCode switches agents; and the OpenCode
+  answers the owner adopts from G6's other observations.
+- Scope: in, 8a: the refusal in the GM's core file, in both dialects,
+  under "Started by name only": a session whose history holds the game
+  assistant's work (the tool let it switch agents mid-session, say) is
+  refused, and the user is asked for a fresh session started as the game
+  master, which picks a game in progress up as "Picking up a game"
+  says; its words to the user marked for the never-told convention like
+  the GM's other player-facing lines. 6.11 already required it of both
+  agents; chunk 4's scope didn't name it, so neither GM definition has
+  it (wave log, G6, c3). In, 8b, only what G7 adopts: O300's
+  `"*": deny` bases in both OpenCode definitions (Claude Code's `tools:`
+  lists already exclude what they close, so the other dialect is
+  unchanged); O301's `AGENTS.md` in `game-mode/paths` and `publish.py`'s
+  8.2 constant. Out: the GM skills' descriptions, a project
+  `opencode.json`, OpenCode's memory (G6's a, b, c1, c2: no
+  consequence); the game-mode `README.md`'s line on one agent per
+  session (chunk 7 wrote it); O302 (spec text, spec-writer's);
+  `disable-model-invocation` (never).
+- Files: 8a `.claude/agents/game-master.md`,
+  `.opencode/agents/game-master.md`; 8b `.opencode/agents/game-assistant.md`,
+  `.opencode/agents/game-master.md`, `game-mode/paths`,
+  `game-mode/publish.py`, `tools/tests/test_publish_main.py`.
+- Spec sections: [master spec 6.11](master-spec.md#611-the-assistant-and-the-gm),
+  [7.7](master-spec.md#77-the-empirical-check); for 8b,
+  [7.4](master-spec.md#74-the-assistants-definition),
+  [7.5](master-spec.md#75-the-gms-definition) and
+  [8.2](master-spec.md#82-what-main-carries) as G7's rulings amend
+  them; item 4.
+- Done when: 8a: both GM definitions state the refusal in the same
+  words; the never-told search in the core file's comment prints 0 hits;
+  both definitions load. 8b: `opencode debug agent` shows each agent's
+  permissions starting from deny with only the amended 7.4 or 7.5 tools
+  allowed, no MCP tool and, for the GM, no `task`; a fixture tree
+  carrying a root `AGENTS.md` is refused, with and without the line in
+  the fixture's `game-mode/paths`.
+- Split rule: 8a the refusal, at once; 8b after G7, holding only what it
+  adopts, dropped if it adopts neither.
+- Verification: chunk checks (the agent-definition check in both tools);
+  the never-told search; for 8b, 7.7's two OpenCode runs on the
+  recording stand-in G6 used when no live model is available (the live
+  run is the release gate's). No regression smoke: no GM procedure
+  changes, and the release gate reruns it.
 
 ## Release gate
 
