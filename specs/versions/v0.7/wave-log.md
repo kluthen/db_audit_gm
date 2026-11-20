@@ -452,3 +452,54 @@ $3.94. No agent passed 300k of context.
   - Remote: `origin/main` is at 7a62c54, v0.5's push.
 - **κ is 2 from now on** (v0.6 released). Wave 2 (chunks 4, 5, 6, 7, 9)
   is next. It is cut from `dev` and starts with capture W2.
+
+## Wave 2 — started 2026-11-20
+
+Chunks 4, 5, 6, 7, 9, κ = 2 (v0.6 released, no other owner active).
+Branch `v0.7-w2`, worktree `/home/bastien/work/db_audit_gm-wt/v0.7-w2`,
+cut from `dev` at ad86caf. Order: 4 and 6 first, then 7, 9 and 5 (after
+4) as slots free.
+
+### Gates checked at the start
+
+- G3: done (2026-11-20, spec D599; `main` fceda75, archive 820a756).
+- G4: done (2026-11-20; `dev` at 820a756).
+- Wave 1: merged (ac17153), in `dev`.
+- No wave preflight: the repository declares no intent and keeps no
+  data register. The capture is recorded by the driver, as in wave 1.
+
+### Capture W2: the GM's workflow skills' names (chunk 4; read by 5 and by chunk 1's settings file)
+
+Recorded 2026-11-20 by the wave driver, before any code, from chunk 4's
+capture line and master spec 7.5 and 7.6. Where a point below is not in
+the master spec, it is the capture's choice, and a chunk that needs it
+changed stops and reports it.
+
+1. **The four workflow skills**, one per workflow master spec 7.5 names,
+   each `.claude/skills/<name>/SKILL.md` with frontmatter `name: <name>`
+   equal to its directory's:
+   - `game-master-setup`: setup and deploy, up to and including the
+     hand-over;
+   - `game-master-restart`: a restart;
+   - `game-master-evaluation`: taking the report and the final answer,
+     and evaluating it;
+   - `game-master-feedback`: the feedback (today's `feedback.md`).
+   Where a section of today's skill that is none of these sits (the
+   design of a scenario, the aging, the teardown, operating the nodes,
+   the stages) is chunk 4's call, in the core file or the workflow it
+   serves; a fifth skill would change this capture, so chunk 4 stops and
+   reports it instead.
+2. **`gmctl.md`** stays a reference file, not a skill: it has no
+   `SKILL.md` and no name. Where it lives is chunk 4's call.
+3. **The GM's own skills** are exactly eight names: the four above and
+   the four helpers (`scenario-format`, `scenario-document`,
+   `data-register`, `network-overview`).
+   - OpenCode's definition allows exactly these eight (7.5).
+   - `tools/play gm` (chunk 5) holds the eight as a fixed list and
+     leaves them out of the generated `skillOverrides`, every other
+     scanned name set to `"off"`. A test checks the list against the
+     clone's `.claude/skills/game-master-*/` directories, so a renamed or
+     added workflow skill fails it.
+4. **The assistant's settings file** (capture W1 item 1): chunk 4
+   replaces `"game-master": "off"`, the removed skill's name, with the
+   four workflow names, each `"off"`; the helpers' four lines stay.
