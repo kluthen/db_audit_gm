@@ -377,7 +377,8 @@ Docker: none
 
 ### Chunk 9 — The carried GM docs' links into dev-only paths
 
-Status: planned
+Status: merged (w2, a3b5bc5)
+Record: cb1f2e2, merged as a3b5bc5; no deviation. With the two `fault.yaml` comments (plan v4, spec D603) `publish.py --check-only` on the wave branch reports no finding at all (wave log, chunk 9).
 Wave: 2
 Depends on: chunk 3 (its pointer check), G4
 Architecture capture: none

@@ -648,3 +648,26 @@ changed stops and reports it.
   wins).
 - Lints: `doc-ids lint spec` 0/0; `doc-get lint plan` 9 chunks, 0
   unresolved.
+
+### Chunk 9 — merged 2026-11-20
+
+- cb1f2e2 (rebased onto e0186f8), merged as a3b5bc5; 25 files. The 41
+  links became plain provenance: 27 bare file-name links as "v0.5's
+  `<file>`" (one mechanical `sed -E`, grep-checked), 14 by hand naming
+  their sections ("Traps (step 8)", "The test catalogue (D372)");
+  `partners/README.md` names its fixtures plainly. The two fault
+  comments (plan v4, D603): "read with" became "taken with"; no
+  scenario or register digest covers a fault file.
+- **Done when:** `publish.py --check-only` reports no finding at all,
+  on the chunk branch and on the wave branch after the merge (exit 0;
+  43 `pointer` before, on fec726a); word-diff confined to each link's
+  own sentence (one reflow in vet-core, inside one list item); every
+  file still names its sources, nothing dropped.
+- **Checks:** a scratch link check over the changed files (156 links,
+  0 bad); unit tests reading `domains/`, `purposes/`, `partners/` (976
+  OK) and fault files (335 OK).
+- O291 stays open: the v0.5 design documents are no longer a click away
+  from these docs, as intended.
+- Figures: 1 agents, 34 tool calls, 2.6M tokens in / 20k out, max
+  context 92k, $1.26 at API prices.
+- **Every chunk of wave 2 is merged.** The wave gate follows.
