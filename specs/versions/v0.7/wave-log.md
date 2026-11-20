@@ -507,9 +507,10 @@ changed stops and reports it.
 ### Chunk 6 — merged 2026-11-20
 
 - 6e89e56, merged as ed2dffd. "The game assistant" sits before "Do not
-  tamper" in `bricks/bastion/docs/player.md`; `brick.yaml` 0.7.0 (the
-  image is unchanged but for its tag: `player.md` reaches the bastion as
-  a gmctl config).
+  tamper" in `bricks/bastion/docs/player.md`; `brick.yaml` 0.7.0
+  (`player.md` reaches the bastion as a gmctl config; the image was
+  rebuilt, and its content moved with PGDG's 19.0-2 revision of `libpq5`
+  and `postgresql-client-19`: wave sync, below).
 - **Done when:** the stack test gained a check on
   `/docs/bricks/bastion` (the heading, `tools/play assistant`, the
   shared connection's `ssh -M -S`): PASS; image build and stack test
@@ -770,3 +771,23 @@ model.
 - **G6: done.** Chunk 8 (wave 3) runs: the GM's refusal of a session
   holding the assistant's work, in both dialects, plus whatever
   spec-writer settles from the observations above.
+
+### Wave sync — 2026-11-20
+
+- **No documentalist sync:** no intent register.
+- **security-advisor post-change check**, 5c45a20 (`.tech` only):
+  CLEAR, nothing introduced or fixed (`cve-watch check` the same 17
+  findings at or above medium on `v0.7-w2` and `dev`, all already open
+  in `SECURITY_TODO.md`). No manifest, lockfile, SBOM, base image or
+  package pin changed. **Correction to chunk 6's report:** the bastion
+  0.7.0 image (2e085ca430c6) is not the 0.6.0 one (f7c1e6e32ec2) with a
+  new tag: the build missed the cache and took PGDG's 19.0-2.pgdg13+1 of
+  `libpq5` and `postgresql-client-19` (uploaded 2026-11-20; changelog:
+  "libpq.pc: Drop libcurl from Requires.private", no security content;
+  `libpq.so.5` byte-identical); 163 packages each, those two differing.
+  `.tech` names bastion 0.7.0 throughout, the owner's nginx ignore
+  comment kept as the record it is.
+- **Not done, for the owner:** security-advisor proposed adding its
+  standard "Dependency security" section to the new dev `CLAUDE.md`;
+  the edit was refused by the permission classifier, so it waits on the
+  owner's word.
