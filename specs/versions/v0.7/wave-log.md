@@ -525,6 +525,6 @@ changed stops and reports it.
   image digests (about ten places): a security-advisor post-change
   check at the wave sync.
 - **For spec-writer:** master spec 6.2 says "PostgreSQL 18 client
-  tools"; the bastion ships 19 (v0.6 chunk 17a, D-pg19).
+  tools"; the bastion ships 19 (v0.6 chunk 17a, spec D587).
 - Figures: 1 agents, 58 tool calls, 4.8M tokens in / 31k out, max
   context 128k, $2.19 at API prices.
