@@ -351,7 +351,8 @@ Docker: light
 
 ### Chunk 7 — Game mode's files
 
-Status: planned
+Status: merged (w2, a61436d)
+Record: 95648de, merged as a61436d; no deviation. `publish.py` already took `.claude/settings.json` from `game-mode/settings.json`, unchanged there. Its check left two `pointer` findings no chunk owned, in `faults/{pg-join-index-missing,scheduler-query-error}/fault.yaml` (v0.6 wave 4), routed to chunk 9 (wave log, chunk 7).
 Wave: 2
 Depends on: G4, chunk 3
 Architecture capture: none

@@ -602,3 +602,35 @@ changed stops and reports it.
     message.
 - Figures: 1 agents, 30 tool calls, 2.7M tokens in / 29k out, max
   context 115k, $1.58 at API prices.
+
+### Chunk 7 — merged 2026-11-20
+
+- 95648de, merged as a61436d. New: `game-mode/README.md` (8.4: the
+  game, the trust line, what is needed, starting from a fresh clone,
+  the assistant on the player's side with 6.3's settings and 6.4's
+  shared connection, a layout table), `game-mode/CLAUDE.md` (8.4, 8.5),
+  `game-mode/settings.json` (`autoMemoryEnabled: false`); the root
+  `CLAUDE.md` on `dev` (the developer's: `dev` and `main`,
+  `publish-main`, the two-dialect rule of 7.1, the game-mode files'
+  constraints). `SECURITY_TODO.md` in `game-mode/paths` and in
+  `publish.py`'s 8.2 constant (D577).
+- **Done when:**
+  - `publish.py --check-only` on `v0.7-w2` at a61436d: 43 findings, all
+    `pointer`: chunk 9's 41, and **2 no chunk owned**:
+    `faults/pg-join-index-missing/fault.yaml:34` and
+    `faults/scheduler-query-error/fault.yaml:38`, YAML comments added by
+    v0.6 wave 4 (1e341dc) after chunk 3's starting state ("the counters
+    read with tools/fake_aging/calibrate.py", provenance the check
+    reads as an open-verb). Routed to chunk 9 (below).
+  - The game `CLAUDE.md` and `README.md` hold no refused word (no
+    `spoiler` or `dev-matter` finding; a test runs the real files).
+  - `SECURITY_TODO.md`: unlisted, refused (`dev-only` findings); listed,
+    it never reaches `main`'s tree (nothing to report).
+- **Checks:** unit suite 1579 OK (2 skipped) on the chunk branch;
+  `test_publish_main` 35 OK after the merge.
+- **For G6:** OpenCode is assumed to read the game `CLAUDE.md` by its own
+  fallback (no `opencode.json` `instructions:`, no `AGENTS.md`); the
+  empirical check confirms it. The game README lists PyYAML (`tools/gm`
+  imports `yaml`).
+- Figures: 1 agents, 38 tool calls, 3.3M tokens in / 24k out, max
+  context 116k, $1.59 at API prices.
