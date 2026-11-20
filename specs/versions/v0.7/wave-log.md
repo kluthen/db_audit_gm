@@ -568,3 +568,37 @@ changed stops and reports it.
   skill under `tools/tests/fixtures/publish/clean/`.
 - Figures: 1 agents, 94 tool calls, 12.5M tokens in / 69k out, max
   context 200k, $4.84 at API prices.
+
+### Chunk 5 — merged 2026-11-20
+
+- 20fa5c1, merged as ed2f4fe. `tools/play gm` scans the user's skills
+  (`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills`, symlinks followed,
+  loops walked once, nested and synced ones included) and every
+  `.claude/skills` of the clone; writes `.claude/game-master.settings.json`
+  atomically with every name but capture W2's eight `"off"`,
+  `disableBundledSkills: true`, `autoMemoryEnabled: false`; warns of
+  every enabled plugin (user, project, local settings; the later wins);
+  then `exec`s `claude --agent game-master --settings …`. `--opencode`
+  writes no file.
+- **Done when:** the fixture home and clone (renamed, symlinked, looped,
+  nested and synced skills, a user copy of a helper) give exactly the
+  expected file, and the fake `claude` records the arguments; the plugin
+  warning test; the file ignored by git (fixture clone and `git
+  check-ignore` on the repository). Capture W2 item 3's test checks
+  `gm_skills=` against `.claude/skills/game-master-*/`.
+- **Checks:** 66 tests OK on the branch and the merged wave branch;
+  `sh -n`; JSON parses. Debug run on the real home: 45 names off, the
+  eight left on, identical to chunk 4's scratch generator.
+- **For G6 (wave gate):**
+  - a nested skill whose name collides with a root one is listed by
+    Claude Code as `<dir>:<name>`; whether `skillOverrides` reaches it
+    is unknown (no such collision today);
+  - `.claude/commands/`, managed-settings skills and `--add-dir`
+    skills are not scanned (7.6 doesn't list them);
+  - `plugin-authoring` is in no settings file's `enabledPlugins` (it
+    looks built-in), so the warning never names it and it stays visible
+    to the GM, as chunk 4 found;
+  - a failed write prints Python's traceback above the launcher's
+    message.
+- Figures: 1 agents, 30 tool calls, 2.7M tokens in / 29k out, max
+  context 115k, $1.58 at API prices.

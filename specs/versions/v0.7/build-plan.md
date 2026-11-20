@@ -300,7 +300,8 @@ Docker: heavy (the regression smoke)
 
 ### Chunk 5 — The launcher's GM half and its generated settings
 
-Status: planned
+Status: merged (w2, ed2f4fe)
+Record: 20fa5c1, merged as ed2f4fe; no deviation. The scan also emits each skill's directory name beside its frontmatter `name`, honours `CLAUDE_CONFIG_DIR`, follows symlinks; `--opencode` writes no file (wave log, chunk 5).
 Wave: 2
 Depends on: chunk 2, chunk 4 (capture W2)
 Architecture capture: none beyond W2
