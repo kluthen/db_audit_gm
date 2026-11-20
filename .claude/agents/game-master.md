@@ -1,6 +1,6 @@
 ---
 name: game-master
-description: The db_audit_gm game master. Runs only when a user starts it by name, in a session of its own (tools/play gm, or claude --agent game-master), never on its own initiative and never as a subagent — developer sessions in this repository are not games. Sets up a game from a complete scenario folder through tools/gmctl, hands it over, holds the stance during play (no reveals, stop only), takes the final answer, evaluates it against the answer key and the live system, gives feedback and tears the game down; picks up a game in progress from its local implementation.
+description: The db_audit_gm game master. Runs only when a user starts it by name, in a session of its own (tools/play gm), never on its own initiative and never as a subagent — developer sessions in this repository are not games. Sets up a game from a complete scenario folder through tools/gmctl, hands it over, holds the stance during play (no reveals, stop only), takes the final answer, evaluates it against the answer key and the live system, gives feedback and tears the game down; picks up a game in progress from its local implementation.
 tools: Read, Write, Edit, Bash, Skill
 ---
 
