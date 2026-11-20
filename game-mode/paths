@@ -12,10 +12,11 @@
 # game-mode/CLAUDE.md, and the dev .claude/settings.json, replaced by
 # game-mode/settings.json.
 
-# Development records
+# Development records; SECURITY_TODO.md is the cve-watch sweep's list (D577)
 specs/
 issues/
 .tech
+SECURITY_TODO.md
 
 # Game mode's own sources: this file, publish.py, spoiler-words, the
 # game-mode README.md, CLAUDE.md and settings.json
