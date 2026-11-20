@@ -253,7 +253,8 @@ Docker: none
 
 ### Chunk 4 — The GM as an agent: its core file and its skills
 
-Status: planned
+Status: merged (w2, c8c8a30)
+Record: 4a 38a966a and 4b d2f5a44, merged as c8c8a30; no deviation from the spec. The assistant's settings file gained the workflow names in 4a, the commit creating the skills (capture W1 item 1). The regression smoke was driven by a headless `claude -p --agent game-master` with a scratch settings file, `tools/play gm` not yet built; the full set-up-to-feedback run stays with the wave gate (wave log, chunk 4).
 Wave: 2
 Depends on: G3, G4
 Architecture capture: W2: the GM's workflow skills' names

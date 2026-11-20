@@ -528,3 +528,43 @@ changed stops and reports it.
   tools"; the bastion ships 19 (v0.6 chunk 17a, spec D587).
 - Figures: 1 agents, 58 tool calls, 4.8M tokens in / 31k out, max
   context 128k, $2.19 at API prices.
+
+### Chunk 4 — merged 2026-11-20
+
+- 4a 38a966a (the Claude Code core file and the split; the mapping
+  table in its message), 4b d2f5a44 (the OpenCode port, the
+  `scenario-format` pointers, the four `.claude/skills/` pointers as
+  provenance, the mentions, `tools/tests/test_game_master.py`); merged
+  as c8c8a30.
+- **The split** (capture W2 held, no fifth skill): the core file holds
+  the marking comment, the intro, What you may do, Two kinds of game,
+  Times, The stance, Start, During the game, Teardown, Operating the
+  nodes, Stages, and a new "Your workflows and your memory" (8.5);
+  `game-master-setup` holds Designing a scenario, Setup, The aging and
+  Hand-over, with `gmctl.md` beside it; `game-master-restart`;
+  `game-master-evaluation` (report, final answer, evaluation);
+  `game-master-feedback` (the Feedback section, then `feedback.md`).
+  Every non-blank line moved verbatim but 65 rewritten links or
+  self-references.
+- **Done when:** both definitions load (Claude Code: Read, Write,
+  Edit, Bash, Skill, the eight skills, plus `plugin-authoring`, the
+  plugin gap master spec 7.7 names; OpenCode: `primary`, skills `*` deny
+  then the eight allowed); `publish.py --check-only` finds nothing under
+  `.claude/` or `.opencode/` (one `memory` finding left, chunk 7's);
+  regression smoke PASS 19/0 in 22 s (v0.6's figure: 19/0, 22 s).
+- **How the smoke ran:** `flock /tmp/dbagm-docker.lock claude -p --agent
+  game-master --settings <scratch> --max-turns 8`, the agent invoking
+  `game-master-setup`, then running `sh tools/tests/smoke-scenario.sh
+  bookshop-new-server` and judging it. Not a full set-up-to-feedback
+  dialogue: the wave gate repeats it through `tools/play gm --dev`.
+- **Checks:** 43 tests (`test_game_master`, `test_game_assistant`,
+  `test_publish_main`) OK on the branch and on the merged wave branch.
+- **Passed to chunk 5:** the skill scan must follow symlinked skill
+  directories (29 of the user's are symlinks); `plugin-authoring` stays
+  visible whatever `skillOverrides` says (the plugin warning's case).
+- **Left as they were:** nine `scenarios/aldermoor-centre/compose/*`
+  header comments citing "(game-master, "Domains, composed", step 2)"
+  as provenance (scenario inputs, digests); the fixture `game-master`
+  skill under `tools/tests/fixtures/publish/clean/`.
+- Figures: 1 agents, 94 tool calls, 12.5M tokens in / 69k out, max
+  context 200k, $4.84 at API prices.
