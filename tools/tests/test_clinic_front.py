@@ -68,7 +68,7 @@ class TestFault(unittest.TestCase):
         self.assertEqual([c["file"] for c in data["injection"]["seed_changes"]],
                          ["network-overview.md"])
         self.assertNotIn("lines", data["injection"]["seed_changes"][0])
-        self.assertEqual(data["applies_to"]["bricks"], [{"id": "bastion", "versions": ["0.6.0"]}])
+        self.assertEqual(data["applies_to"]["bricks"], [{"id": "bastion", "versions": ["0.6.0", "0.7.0"]}])
         self.assertEqual([r["kind"] for r in data["resolutions"]], ["propose"])
         self.assertEqual(sorted(data["parameters"]), ["claimed", "node"])
 

@@ -17,7 +17,8 @@ approving this document; where the assistant runs (6.3) follows from
 the ruling that it has the player's access, and is confirmed the same
 way. Companion: [access-model.md](access-model.md).
 Amended in wave 1: `SECURITY_TODO.md` among 8.2's dev-only paths, as
-the game-mode draft had it (spec D577).
+the game-mode draft had it (spec D577). Amended in wave 2: PostgreSQL 19
+in 6.2 and 6.7, as v0.6's D587 has it (spec D604).
 
 Baseline: the approved [v0.6 master spec](../v0.6/master-spec.md) and
 its [access model](../v0.6/access-model.md). Everything v0.6 specifies
@@ -145,8 +146,8 @@ the GM is not told it helped.
   scripts. One command line or a short pipeline of the standard tools is
   using a tool; a script file, a loop or a program is writing one.
 - The game's standard tools: on the bastion, `ssh`, `scp`, `sftp`, `psql`
-  and the other PostgreSQL 18 client tools, `curl`, `jq`, `tmux`,
-  `nano`, `vi`, `less`, `ps`, `top`; on the nodes, PostgreSQL 18 and its
+  and the other PostgreSQL 19 client tools, `curl`, `jq`, `tmux`,
+  `nano`, `vi`, `less`, `ps`, `top`; on the nodes, PostgreSQL 19 and its
   logs, `pg_stat_statements`, `pg_cron`, `pgaudit`, pgBadger, pgCluu (run
   with `--disable-sar`: the `postgres` brick has no `sysstat`),
   PgBouncer's admin console, Prometheus and PromQL, Grafana (its
@@ -298,7 +299,7 @@ changelogs, known bugs, CVEs.
 
 ### 6.7 SQL and commands
 
-- It writes SQL tailored to the player's need, for PostgreSQL 18, and
+- It writes SQL tailored to the player's need, for PostgreSQL 19, and
   never runs it. Each query is labelled **unverified**, written against
   the schema the player has shown or the handouts describe, with what
   to check if it fails. Given an error, it corrects the query from the

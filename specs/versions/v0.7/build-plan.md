@@ -1,16 +1,13 @@
 # v0.7 — Build plan
 
-Status: v3 (2026-11-19): chunk 9 inserted in wave 2, the carried GM
-docs' links into dev-only paths (spec D576); `SECURITY_TODO.md`
-dev-only, built in chunk 7 (spec D577); chunk 4's own pointers named
-(v2: the agent-definition check made a headless `claude -p --agent`
-run, `claude agents` no longer listing definitions; v1: written from
-the consolidated master spec).
+Status: v5 (2026-11-20): chunk 8 rescoped from G6's findings, 8a the
+GM's 6.11 refusal, 8b what the owner adopts of O300 and O301 behind G7
+(spec D605, D606).
 **Approved by the owner on 2026-11-19** with it ("approved. you may
 merge. ok"; spec D574); G1 and G5 cleared.
 Written from: [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated 2026-11-19, the master
-spec amended in wave 1 (spec D577). The model
+spec amended in waves 1 and 2 (spec D577, D604). The model
 is `~/.local/share/dev_team/references/build-plan-model.md`; this plan
 states only its deltas.
 
@@ -40,20 +37,21 @@ states only its deltas.
 | G3 | v0.6 released: its release gate passed, `bastion` 0.6.0 released, chunk 13 merged | v0.6's wave driver, owner | waves 2, 3 | done (2026-11-20: release gate passed, G11 cleared, spec D599; merged into `main` fceda75, archive 820a756) |
 | G4 | The switch: wave 1 merged into `main`, then `dev` created from `main` at v0.6's release commit (or the merge after it holding wave 1); every open branch's base noted in the wave log | owner's word, driver | waves 2, 3 | done (2026-11-20: `dev` created at `main` 820a756, on the owner's word at v0.6's G11) |
 | G5 | `main`'s history and `dev`'s remote: one snapshot commit per publish, history never rewritten, `dev` kept off the public remote | owner ruling | the release gate's first publish | done (2026-11-19, spec D575) |
-| G6 | The empirical check (master spec 7.7) recorded in both tools, at wave 2's gate | wave 2's gate | chunk 8 (whether it runs) | open |
+| G6 | The empirical check (master spec 7.7) recorded in both tools, at wave 2's gate | wave 2's gate | chunk 8 (whether it runs) | done (2026-11-20, wave log "G6"; OpenCode on a recording stand-in, no live model: chunk 8 runs for c3) |
+| G7 | The owner's rulings on O300 (the OpenCode agents' permission bases) and O301 (`AGENTS.md` dev-only) | owner | chunk 8b (whether it runs, and what it holds) | open |
 
 ## Waves
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2 | merged (2026-11-19, ac17153) |
-| 2 | 4, 5, 6, 7, 9 | G3, G4, wave 1 | planned |
-| 3 | 8 | G6 | planned; conditional: runs only for what G6 finds (a listing leaking a GM skill's description, an OpenCode answer needing a change), otherwise dropped. One chunk because what it holds can't be known before wave 2's gate. |
+| 2 | 4, 5, 6, 7, 9 | G3, G4, wave 1 | in progress (2026-11-20; capture W2 recorded) |
+| 3 | 8 (8a, then 8b) | G6; 8b also G7 | planned; one chunk because it holds only what G6 found (spec D605), the GM's refusal and what the owner adopts from G6's other observations, every other chunk being merged. |
 
 ```
 G1, G2 ──> wave 1: 1, 2, 3
 G3, G4 ──> wave 2: 4 ──> 5 (capture W2: the GM's skill names); 6; 7; 9
-wave 2 gate (G6) ──> wave 3: 8 (conditional)
+wave 2 gate (G6) ──> wave 3: 8a ──> 8b (only what G7 adopts)
 G5 ──> release gate (first publish)
 ```
 
@@ -119,7 +117,8 @@ at the wave preflight (chain of two).
   spec 7.3 says, asked to list its skills and to invoke a GM skill (the
   assistant) or a skill not its own (the GM); the OpenCode questions
   (`CLAUDE.md` loaded unasked, memory across sessions, switching agents
-  in a running session). Answers in the wave log.
+  in a running session). Answers in the wave log. G6's OpenCode answers
+  came from a recording stand-in model: the release gate's run is live.
 - **The GM agent's regression**, wave 2's gate: one short smoke scenario
   set up, handed over and judged by the GM agent, its figures beside
   v0.6's gate run of the same scenario.
@@ -253,7 +252,8 @@ Docker: none
 
 ### Chunk 4 — The GM as an agent: its core file and its skills
 
-Status: planned
+Status: merged (w2, c8c8a30)
+Record: 4a 38a966a and 4b d2f5a44, merged as c8c8a30; no deviation from the spec. The assistant's settings file gained the workflow names in 4a, the commit creating the skills (capture W1 item 1). The regression smoke was driven by a headless `claude -p --agent game-master` with a scratch settings file, `tools/play gm` not yet built; the full set-up-to-feedback run stays with the wave gate (wave log, chunk 4).
 Wave: 2
 Depends on: G3, G4
 Architecture capture: W2: the GM's workflow skills' names
@@ -299,7 +299,8 @@ Docker: heavy (the regression smoke)
 
 ### Chunk 5 — The launcher's GM half and its generated settings
 
-Status: planned
+Status: merged (w2, ed2f4fe)
+Record: 20fa5c1, merged as ed2f4fe; no deviation. The scan also emits each skill's directory name beside its frontmatter `name`, honours `CLAUDE_CONFIG_DIR`, follows symlinks; `--opencode` writes no file (wave log, chunk 5).
 Wave: 2
 Depends on: chunk 2, chunk 4 (capture W2)
 Architecture capture: none beyond W2
@@ -324,7 +325,8 @@ Docker: none
 
 ### Chunk 6 — `bastion` 0.7.0: "The game assistant" in the player documentation
 
-Status: planned
+Status: merged (w2, ed2dffd)
+Record: 6e89e56, merged as ed2dffd; no deviation from the spec. The version bump re-pinned every file naming `bastion` 0.6.0 beyond the Files line (scenarios, fixtures, smokes, unit tests, two faults' versions, the generated registers' and overviews' digests), as v0.6 chunk 2 did (wave log, chunk 6).
 Wave: 2
 Depends on: G3
 Architecture capture: none
@@ -348,7 +350,8 @@ Docker: light
 
 ### Chunk 7 — Game mode's files
 
-Status: planned
+Status: merged (w2, a61436d)
+Record: 95648de, merged as a61436d; no deviation. `publish.py` already took `.claude/settings.json` from `game-mode/settings.json`, unchanged there. Its check left two `pointer` findings no chunk owned, in `faults/{pg-join-index-missing,scheduler-query-error}/fault.yaml` (v0.6 wave 4), routed to chunk 9 (wave log, chunk 7).
 Wave: 2
 Depends on: G4, chunk 3
 Architecture capture: none
@@ -377,69 +380,99 @@ Docker: none
 
 ### Chunk 9 — The carried GM docs' links into dev-only paths
 
-Status: planned
+Status: merged (w2, a3b5bc5)
+Record: cb1f2e2, merged as a3b5bc5; no deviation. With the two `fault.yaml` comments (plan v4, spec D603) `publish.py --check-only` on the wave branch reports no finding at all (wave log, chunk 9).
 Wave: 2
 Depends on: chunk 3 (its pointer check), G4
 Architecture capture: none
 Docker: none
 
-- Goal: no GM doc `main` carries links its reader into `specs/` or
-  `tools/tests/`; where one names its source, it does so as provenance,
-  harmless when absent (master spec 8.2).
+- Goal: no GM doc or fault definition on `main` sends its reader
+  into `specs/`, `tools/tests/` or `tools/fake_aging/`; where one names
+  its source, it does so as provenance, harmless when absent (master
+  spec 8.2).
 - Scope: in: the 41 Markdown links chunk 3's starting state lists
   (wave log, chunk 3) into `specs/versions/v0.5/` and
   `tools/tests/fixtures/`, each rewritten as plain text naming its
   source (a file and section, such as "v0.5's `clinic-traps.md`"), with
   no open-verb ("read", "see", …) before it, or dropped where the
-  sentence reads whole without it; the text around each unchanged; any
-  further such link the check finds in these files when the chunk runs.
+  sentence reads whole without it; the text around each unchanged; the
+  YAML comments at `faults/pg-join-index-missing/fault.yaml:34` and
+  `faults/scheduler-query-error/fault.yaml:38` that tell their reader to
+  open `tools/fake_aging/calibrate.py`, rewritten the same way as plain
+  provenance (the counters "from `calibrate.py`'s per-call reading", say),
+  the numbers and the rest of each comment unchanged; any further such
+  link or mention the check finds in these files when the chunk runs.
   Out: the four pointers under `.claude/skills/` (chunk 4); carrying
   what the links' targets hold (O291); any change to 8.3's pointer rule.
 - Files: `domains/{vet-core,vet-housing,vet-lab,vet-machinery,vet-portal,vet-scheduling}/docs/gm.md`;
   `purposes/{cold-storage-archive,vet-antimicrobial-use,vet-bookings-sync,vet-centre-exchanges,vet-head-office-figures,vet-imaging-orders,vet-lab-centre-orders,vet-lab-critical-calls,vet-lab-practice-results,vet-lab-send-outs,vet-lab-statements,vet-medicines-registers,vet-notifiable-diseases,vet-portal-messages,vet-portal-release,vet-working-time}/gm.md`;
-  `partners/README.md`.
+  `partners/README.md`;
+  `faults/{pg-join-index-missing,scheduler-query-error}/fault.yaml`.
 - Spec sections: [master spec 8.2](master-spec.md#82-what-main-carries),
   [8.3](master-spec.md#83-publish-main); item 5.
 - Done when: `publish.py --check-only` on the chunk's branch reports no
   `pointer` outside `.claude/`; `git diff --word-diff` shows every
-  change inside a link's own sentence; each file still names its
-  sources.
+  change inside a link's or a comment's own sentence; each file still
+  names its sources.
 - Verification: chunk checks (link lint over the changed files; the unit
-  tests reading `domains/`, `purposes/` and `partners/`); at the wave
+  tests reading `domains/`, `purposes/`, `partners/` and `faults/`); at the wave
   gate, `publish.py --check-only` on the wave branch reports no
   `pointer` at all, chunk 4 merged.
 
-### Chunk 8 — The empirical check's consequences (conditional)
+### Chunk 8 — The empirical check's consequences: the GM's refusal of a shared session
 
 Status: planned (conditional on G6)
 Wave: 3
-Depends on: G6
+Depends on: G6; 8b also G7
 Architecture capture: none
 Docker: none
 
-- Goal: what wave 2's empirical check found is answered as master spec
-  7.7 says.
-- Scope: in, each only when G6 found its cause: every GM skill's
-  `description:` rewritten neutral (the four helpers and the workflow
-  skills), the GM's invocations unchanged; a project `opencode.json`
-  with `instructions: ["CLAUDE.md"]`, and OpenCode's memory turned off
-  there if it has a setting, otherwise the rule written into the
-  game-mode `CLAUDE.md` and the GM's core file and the gap into the
-  access model; the game-mode `README.md`'s line on one agent per
-  session; the empirical check rerun. Out: `disable-model-invocation`
-  (never).
-- Files: the GM skills' `SKILL.md`, `opencode.json`,
-  `game-mode/CLAUDE.md`, `game-mode/README.md`,
-  `.claude/agents/game-master.md`, `.opencode/agents/game-master.md`,
-  `specs/versions/v0.7/access-model.md`.
-- Spec sections: [master spec 7.7](master-spec.md#77-the-empirical-check);
-  item 4.
-- Done when: the rerun check shows no GM skill's description in the
-  assistant's session and each OpenCode finding answered; the GM's
-  regression smoke still invokes its skills.
-- Split rule: 8a the descriptions; 8b the OpenCode answers.
-- Verification: chunk checks; the empirical check rerun; the regression
-  smoke under the lock.
+- Goal: the GM, like the assistant, refuses a session whose history
+  holds the other agent's work (master spec 6.11), the consequence 7.7
+  gives G6's finding that OpenCode switches agents; and the OpenCode
+  answers the owner adopts from G6's other observations.
+- Scope: in, 8a: the refusal in the GM's core file, in both dialects,
+  under "Started by name only": a session whose history holds the game
+  assistant's work (the tool let it switch agents mid-session, say) is
+  refused, and the user is asked for a fresh session started as the game
+  master, which picks a game in progress up as "Picking up a game"
+  says; its words to the user marked for the never-told convention like
+  the GM's other player-facing lines. 6.11 already required it of both
+  agents; chunk 4's scope didn't name it, so neither GM definition has
+  it (wave log, G6, c3). In, 8b, only what G7 adopts: O300's
+  `"*": deny` bases in both OpenCode definitions (Claude Code's `tools:`
+  lists already exclude what they close, so the other dialect is
+  unchanged); O301's `AGENTS.md` in `game-mode/paths` and `publish.py`'s
+  8.2 constant. Out: the GM skills' descriptions, a project
+  `opencode.json`, OpenCode's memory (G6's a, b, c1, c2: no
+  consequence); the game-mode `README.md`'s line on one agent per
+  session (chunk 7 wrote it); O302 (spec text, spec-writer's);
+  `disable-model-invocation` (never).
+- Files: 8a `.claude/agents/game-master.md`,
+  `.opencode/agents/game-master.md`; 8b `.opencode/agents/game-assistant.md`,
+  `.opencode/agents/game-master.md`, `game-mode/paths`,
+  `game-mode/publish.py`, `tools/tests/test_publish_main.py`.
+- Spec sections: [master spec 6.11](master-spec.md#611-the-assistant-and-the-gm),
+  [7.7](master-spec.md#77-the-empirical-check); for 8b,
+  [7.4](master-spec.md#74-the-assistants-definition),
+  [7.5](master-spec.md#75-the-gms-definition) and
+  [8.2](master-spec.md#82-what-main-carries) as G7's rulings amend
+  them; item 4.
+- Done when: 8a: both GM definitions state the refusal in the same
+  words; the never-told search in the core file's comment prints 0 hits;
+  both definitions load. 8b: `opencode debug agent` shows each agent's
+  permissions starting from deny with only the amended 7.4 or 7.5 tools
+  allowed, no MCP tool and, for the GM, no `task`; a fixture tree
+  carrying a root `AGENTS.md` is refused, with and without the line in
+  the fixture's `game-mode/paths`.
+- Split rule: 8a the refusal, at once; 8b after G7, holding only what it
+  adopts, dropped if it adopts neither.
+- Verification: chunk checks (the agent-definition check in both tools);
+  the never-told search; for 8b, 7.7's two OpenCode runs on the
+  recording stand-in G6 used when no live model is available (the live
+  run is the release gate's). No regression smoke: no GM procedure
+  changes, and the release gate reruns it.
 
 ## Release gate
 

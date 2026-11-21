@@ -142,6 +142,32 @@ class DevOnlyTest(PublishTest):
         self.commit()
         self.assertEqual(self.check().returncode, 0)
 
+    def listed_paths(self):
+        return [line.strip() for line in (self.root / "game-mode/paths").read_text().splitlines()
+                if line.strip() and not line.startswith("#")]
+
+    def test_security_todo_listed_never_reaches_main(self):
+        # D577: the cve-watch sweep's list is dev-only; game-mode/paths lists it.
+        self.assertIn("SECURITY_TODO.md", self.listed_paths())
+        self.write("SECURITY_TODO.md", "# Security TODO\n")
+        dev = self.commit()
+        self.assertEqual(self.check().returncode, 0)
+        proc = self.publish()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("SECURITY_TODO.md", self.git("ls-tree", "--name-only", dev).split())
+        self.assertNotIn("SECURITY_TODO.md", self.git("ls-tree", "--name-only", "main").split())
+
+    def test_security_todo_left_out_of_paths_is_refused(self):
+        text = (self.root / "game-mode/paths").read_text()
+        self.write("game-mode/paths", text.replace("\nSECURITY_TODO.md\n", "\n"))
+        self.assertNotIn("SECURITY_TODO.md", self.listed_paths())
+        self.write("SECURITY_TODO.md", "# Security TODO\n")
+        self.commit()
+        self.assert_refused(
+            self.check(),
+            "dev-only: SECURITY_TODO.md: a dev-only path (master spec 8.2)",
+            "dev-only: game-mode/paths: SECURITY_TODO.md (master spec 8.2) is not listed")
+
     def test_a_missing_paths_file_is_refused(self):
         self.remove("game-mode/paths")
         self.commit()
@@ -282,6 +308,25 @@ class MemoryTest(PublishTest):
         self.commit()
         self.assert_refused(self.check(),
                             "memory: .claude/settings.json: autoMemoryEnabled is not false")
+
+
+class GameModeFilesTest(PublishTest):
+    """This repository's game-mode README.md, CLAUDE.md and settings.json
+    (chunk 7) pass every check, against the real word list and every fault
+    name of the real catalogue."""
+
+    def test_the_real_game_mode_files_pass(self):
+        for name in ("README.md", "CLAUDE.md", "settings.json"):
+            shutil.copy2(REPO_ROOT / "game-mode" / name, self.root / "game-mode" / name)
+        faults = sorted(p.name for p in (REPO_ROOT / "faults").iterdir() if p.is_dir())
+        self.assertGreater(len(faults), 1)
+        for fault in faults:
+            self.write(f"faults/{fault}/NAME", fault + "\n")
+        self.commit()
+        proc = self.check()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(json.loads((REPO_ROOT / "game-mode/settings.json").read_text()),
+                         {"autoMemoryEnabled": False})
 
 
 class FormatTest(PublishTest):
