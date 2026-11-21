@@ -1043,3 +1043,11 @@ a test file and the spec tree; no Dockerfile, manifest, lockfile or
 | security-advisor | 1 | 7 | 153k | 2k | $0.20 | 27k |
 
 By chunk: 8, $2.82 (34%); outside chunks $5.50. No agent over 300k.
+
+### The owner's answers — 2026-11-21
+
+- Merge wave 3 into dev: "Merge into dev".
+- O304: "Re-allow 'ask'": the OpenCode assistant gets
+  `external_directory: ask` back right after its `"*": deny` base; the
+  GM keeps the refusal. To spec-writer after the merge, for the record
+  and a small inserted chunk before the release gate.

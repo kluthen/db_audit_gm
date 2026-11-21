@@ -47,7 +47,7 @@ states only its deltas.
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2 | merged (2026-11-19, ac17153) |
 | 2 | 4, 5, 6, 7, 9 | G3, G4, wave 1 | merged (2026-11-21, 2ef76e4) |
-| 3 | 8 (8a, then 8b) | G6; 8b also G7 | gate passed (2026-11-21), waiting on the owner's merge; one chunk because it holds only what G6 found (spec D605), the GM's refusal and what the owner adopts from G6's other observations, every other chunk being merged. |
+| 3 | 8 (8a, then 8b) | G6; 8b also G7 | merged (2026-11-21); one chunk because it holds only what G6 found (spec D605), the GM's refusal and what the owner adopts from G6's other observations, every other chunk being merged. |
 
 ```
 G1, G2 ──> wave 1: 1, 2, 3
