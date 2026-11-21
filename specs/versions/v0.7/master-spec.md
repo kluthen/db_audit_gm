@@ -21,7 +21,8 @@ the game-mode draft had it (spec D577). Amended in wave 2: PostgreSQL 19
 in 6.2 and 6.7, as v0.6's D587 has it (spec D604). Amended in wave 3:
 both OpenCode definitions start from `"*": deny` in 7.4 and 7.5 (spec
 D607); a root `AGENTS.md` among 8.2's dev-only paths, its fixture in 10
-(spec D608); 7.7's "a bundled or plugin skill" (spec D609).
+(spec D608); 7.7's "a bundled or plugin skill" (spec D609); OpenCode's
+own asks under the base in 7.4 and 7.5 (spec D610).
 
 Baseline: the approved [v0.6 master spec](../v0.6/master-spec.md) and
 its [access model](../v0.6/access-model.md). Everything v0.6 specifies
@@ -542,6 +543,14 @@ definitions are `mode: primary`.
   `webfetch: allow`, `websearch: allow`; `read`, `glob`, `grep`, `list`
   allowed; `edit: {"*": ask, "play/**": allow}`; `bash: {"*": allow,
   "psql*": deny, "docker*": deny, "*gmctl*": deny}`; `todowrite` allowed.
+- **OpenCode's own asks under the base**: as for the GM (7.5), a path
+  outside the clone and the same call three times running are refused.
+  Its reads stay in the clone and through the shared connection (6.4,
+  6.5); the socket under `~/.ssh/` is an argument to `ssh`, which the
+  path check doesn't read. A folder outside the clone that the players
+  name for its files (6.8) is therefore refused on OpenCode, where Claude
+  Code asks the player before writing outside its starting folder: a
+  point open with the owner.
 
 ### 7.5 The GM's definition
 
@@ -559,6 +568,21 @@ definitions are `mode: primary`.
   `game-master-evaluation`, `game-master-feedback`) and its four helpers
   (`scenario-format`, `scenario-document`, `data-register`,
   `network-overview`).
+- **OpenCode's own asks under the base**: `"*": deny` also turns two of
+  OpenCode's default asks into refusals, for both agents. A path outside
+  the clone (`external_directory`) is refused: in OpenCode 1.18.32, the
+  paths of the read, edit, write, glob, grep and list tools, the bash
+  tool's working folder, and the arguments of `cd`, `pushd`, `popd`,
+  `rm`, `cp`, `mv`, `mkdir`, `touch`, `chmod`, `chown` and `cat`.
+  OpenCode's own tool-output folder stays readable, through the allow it
+  appends after an agent's rules. None of the GM's procedures touches a
+  local path outside the clone: its reads on a node go through `gmctl
+  exec`, and Docker's contexts, `gmctl`'s systemd timers and SSH's own
+  files are written by those programs, which the check doesn't see.
+  The same call with the same input three times running (`doom_loop`)
+  is refused instead of asked; no procedure of either agent repeats a
+  call so. Claude Code reads outside its starting folder freely and
+  asks before writing there; the GM's work needs neither.
 - **The split**: today's `.claude/skills/game-master/` (`SKILL.md`,
   `gmctl.md`, `feedback.md`) becomes the agent's core file, holding the
   stance every workflow shares (no reveals, stop only, the report as the

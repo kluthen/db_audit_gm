@@ -9,7 +9,8 @@ baseline). This document states only what v0.7 adds or changes; where
 they disagree, this one wins. Amended in wave 3: both OpenCode
 definitions' `"*": deny` bases in 5 and 8 (spec D607); the machine
 user's own instructions and Claude Code's bundled skills among 9's known
-gaps (spec D609).
+gaps (spec D609); OpenCode's refusal of paths outside the clone among
+9's partial speed bumps (spec D610).
 
 ## 1. Purpose and scope
 
@@ -169,7 +170,10 @@ v0.6's stand. v0.7 adds:
   no setting to turn it off: the rule against writing game data to it
   stands on trust (master spec 7.7).
 - **The speed bumps are partial**: the denied commands (`psql`,
-  `docker`, `gmctl`) stop the obvious forms only.
+  `docker`, `gmctl`) stop the obvious forms only. OpenCode's refusal of
+  a path outside the clone (master spec 7.5) sees only some tools and
+  commands: `ls`, `head`, `find` or `ssh` reach outside it. Neither is
+  a boundary of the assistant's purview.
 - **The machine user's own instructions.** Both tools load that user's
   `~/.claude/CLAUDE.md` into both agents' sessions (OpenCode through its
   `CLAUDE.md` fallback): the player's, or a teacher's, own instructions,

@@ -303,3 +303,12 @@ Take the next number from `doc-ids`; no ID is reused.
   the launcher's warning, both on the machine owner's trust line. Closes
   O302. Now in: [access model](versions/v0.7/access-model.md) 9;
   [master spec](versions/v0.7/master-spec.md#77-the-empirical-check) 7.7.
+- **D610 (2026-11-21, spec-writer, from chunk 8b's side effects of
+  D607's base): OpenCode's `external_directory` and `doom_loop` asks,
+  now refusals, recorded as known behaviour,** amended in wave 3: no GM
+  procedure touches a local path outside the clone, none repeats a call.
+  The `*.env` read ask lifted and the `invalid` tool off need nothing:
+  7.4 and 7.5 allow `read` as Claude Code does, and an unknown call still
+  gets its error. The assistant's folder outside the clone raises O304.
+  Now in: [master spec](versions/v0.7/master-spec.md#75-the-gms-definition)
+  7.4, 7.5; [access model](versions/v0.7/access-model.md) 9.
