@@ -423,8 +423,8 @@ Docker: none
 
 ### Chunk 8 — The empirical check's consequences: the GM's refusal of a shared session
 
-Status: in progress (8a merged w3, 1bb6fa6; 8b after G7)
-Record: 8a a5dfc5c, merged as 1bb6fa6; no deviation.
+Status: merged (w3, 30e17cf)
+Record: 8a a5dfc5c, merged as 1bb6fa6; 8b b5481c0, merged as 30e17cf; no deviation. The `"*": deny` base also turns OpenCode's default `external_directory: ask` into a refusal for both agents (wave log, chunk 8b; sent to spec-writer).
 Wave: 3
 Depends on: G6; 8b also G7
 Architecture capture: none

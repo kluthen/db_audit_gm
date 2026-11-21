@@ -911,3 +911,42 @@ cut from `dev` at 2ef76e4.
   amended in wave 3. Chunk 8b narrowed to O300 and O301; O302 is spec
   text only. Lints 0/0, 0 unresolved.
 - **G7: done** (2026-11-21). Chunk 8b starts.
+
+### Chunk 8b — merged 2026-11-21
+
+- b5481c0, merged as 30e17cf. Both OpenCode definitions start from
+  `"*": deny`: the assistant then 7.4's rules unchanged (identical to the
+  dump before the base); the GM `read`, `glob`, `grep`, `list`, `edit`,
+  `bash` and its skill rules. `AGENTS.md` in `game-mode/paths` (D608) and
+  `publish.py`'s `SPEC_DEV_ONLY` (root file only); two fixture tests
+  (listed: stays on `dev`, never reaches `main`; unlisted: refused with
+  two `dev-only` findings; the second fails on the old constant).
+- **Done when:** permissions start at `* deny` after OpenCode's defaults,
+  the only allows 7.4's or 7.5's (plus OpenCode's own appended
+  `external_directory` allow for its tool-output folder). On the
+  recording stand-in (fresh clone at b5481c0): the assistant is sent
+  bash, edit, glob, grep, read, todowrite, webfetch, write (G6's set
+  less the 24 MCP tools); the GM bash, edit, glob, grep, read, skill,
+  write (no task, webfetch, websearch, todowrite or MCP). 7.7's runs:
+  the assistant gets "unavailable tool" for the eight skills and
+  `task`, no `<available_skills>`; the GM is refused `issue_management`
+  and `customize-opencode`, loads `scenario-format`, its
+  `<available_skills>` exactly the eight.
+- **Checks:** full unit suite 1591 OK (2 skipped, 389 s);
+  `test_publish_main` 37 OK; `publish.py --check-only`: no finding;
+  both agents load.
+- **Side effects of the base (sent to spec-writer):**
+  1. OpenCode's default `external_directory: ask` (and its `/tmp/opencode/*`
+     allow) becomes a refusal for both agents: the GM's `read
+     /etc/hostname`, `cd /tmp`, `mkdir <outside>` refused outright. No GM
+     procedure found that works outside the repository; the assistant's
+     `ssh -S ~/.ssh/…sock` still runs. (On armenelos the rtk plugin's
+     rewriting let some outside `ls` through; elsewhere it may not.)
+  2. `doom_loop` goes from ask to deny, both agents.
+  3. The GM's `read: allow` overrides OpenCode's default `*.env` ask (the
+     assistant already so).
+  4. OpenCode's `invalid` tool is off; an unknown call still gets an
+     error back.
+- Figures (chunk 8, both halves and plans v5–v6): 3 agents, 106 tool
+  calls, 8.0M tokens in / 68k out, max context 118k, $4.25 at API prices.
+- **Every chunk of wave 3 is merged.** The wave gate follows.
