@@ -48,7 +48,7 @@ states only its deltas.
 | 1 | 1, 2, 3 | G1, G2 | merged (2026-11-19, ac17153) |
 | 2 | 4, 5, 6, 7, 9 | G3, G4, wave 1 | merged (2026-11-21, 2ef76e4) |
 | 3 | 8 (8a, then 8b) | G6; 8b also G7 | merged (2026-11-21); one chunk because it holds only what G6 found (spec D605), the GM's refusal and what the owner adopts from G6's other observations, every other chunk being merged. |
-| 4 | 10; one chunk because it holds only the owner's ruling on O304, raised by chunk 8b (spec D611), every other chunk being merged | wave 3 | not started |
+| 4 | 10; one chunk because it holds only the owner's ruling on O304, raised by chunk 8b (spec D611), every other chunk being merged | wave 3 | in progress (2026-11-21) |
 
 ```
 G1, G2 ──> wave 1: 1, 2, 3
@@ -487,7 +487,7 @@ Docker: none
 
 ### Chunk 10 — The OpenCode assistant's ask outside the clone
 
-Status: not started
+Status: in progress
 Wave: 4
 Depends on: chunk 8 (8b's `"*": deny` base), spec D611
 Architecture capture: none

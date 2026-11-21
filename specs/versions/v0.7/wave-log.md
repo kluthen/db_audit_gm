@@ -1051,3 +1051,16 @@ By chunk: 8, $2.82 (34%); outside chunks $5.50. No agent over 300k.
   `external_directory: ask` back right after its `"*": deny` base; the
   GM keeps the refusal. To spec-writer after the merge, for the record
   and a small inserted chunk before the release gate.
+
+## Wave 4 — started 2026-11-21
+
+- Branch `v0.7-w4`, worktree `~/work/db_audit_gm-wt/v0.7-w4`, cut from
+  dev 924ca1e (wave 3 merged).
+- Plan v7 (spec-writer, 4ce0336, then bbbc04b): D611 records the
+  owner's O304 ruling and closes O304; master spec 7.4, 7.5's wording,
+  access model 9 and D610's forward pointer amended; chunk 10 inserted
+  as wave 4, alone, before the release gate.
+- Preflight: none (no intent register, no data register); no
+  dependency added, so no security-advisor preflight.
+- Chunk 10 dispatched (coding-leader). The recording stand-in
+  `fakellm.py` is handed to it from the driver's scratchpad.
