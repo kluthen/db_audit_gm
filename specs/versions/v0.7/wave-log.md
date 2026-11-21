@@ -1084,3 +1084,56 @@ By chunk: 8, $2.82 (34%); outside chunks $5.50. No agent over 300k.
 - Figures: 1 agent, 27 tool calls, 1.8M tokens in / 12k out, max
   context 76k, $0.93 at API prices.
 - **Every chunk of wave 4 is merged.** The wave gate follows.
+
+### Wave 4 gate — 2026-11-21: passed
+
+coding-executor, armenelos, 09:06–09:14 CET, at 6e5cd3e; suite and
+smoke under the lock. No fix commit.
+
+1. Full unit suite: 1591 OK, 2 skipped, 404 s.
+2. `sh -n` 352 files, `py_compile` 488 files: 0 failures (same lists).
+3. Agents load. OpenCode 1.18.32: assistant 83 rules, its own from rule
+   66: `* * deny`, `external_directory * ask`, then 7.4's as before, the
+   tool-output allow appended last; GM 82 rules, 7.5's, no
+   `external_directory` rule of its own. Claude Code 2.1.330: assistant
+   8 s, tools Read Write Edit Bash WebFetch WebSearch, no GM skill; GM
+   through `tools/play gm --dev` 13 s, tools Read Write Edit Bash Skill,
+   its eight skills plus the bundled `plugin-authoring` (known gap,
+   which it flagged as not its own); quoted "Never the same session."
+4. GM regression smoke, bookshop-new-server: PASS 19 / FAIL 0 in 22 s;
+   GM run 52 s, 5 turns (the prompt asked for the exact command, so no
+   refused compound attempts this time); the GM judged PASS against the
+   answer key, f2's `work_mem` line word for word; clean teardown.
+5. `doc-ids lint spec` 0/0; `lint plan` 10 chunks, 0 unresolved;
+   `publish.py --check-only` no finding on 6e5cd3e.
+6. Worktree clean.
+
+Artefacts: scratchpad `v07w2/gate4/` (session-local).
+
+### Wave 4 sync — 2026-11-21
+
+No intent or data register; no dependency changed (diff from dev
+924ca1e: the assistant's OpenCode definition, two test files, the spec
+tree). Nothing to sync.
+
+### Wave 4 report — 2026-11-21
+
+- Chunk 10 merged; none moved. Gate passed. `doc-ids compare dev
+  v0.7-w4`: 0 collisions.
+- Figures: 4 agents, 106 tool calls, 7.1M tokens in / 51k out, max
+  context 115k, $3.71 at API prices. By role: spec-writer $1.18,
+  coding-executor $0.96, coding-leader $0.93, driver $0.65. No agent
+  over 300k.
+
+### Open after wave 4 (for the release gate)
+
+- Every chunk of v0.7 is merged once wave 4 merges into dev.
+- Release gate (`v0.7-rg`, per the plan): the live 7.7 rerun (OpenCode
+  needs a live model: LLMWard, the default provider, is down and is
+  another project's stack, not ours to start; the owner says how);
+  the GM's refusal after a real agent switch; the first publish to
+  `main` through `publish-main`, which needs **O291** (trap witnesses)
+  answered first; push only on the owner's word.
+- Also open from wave 1: master spec 10's `claude agents` note (owner).
+- Known gap: the bundled `plugin-authoring` skill stays visible in the
+  GM's Claude Code session (wave 2 onwards).
