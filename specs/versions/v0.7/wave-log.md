@@ -985,3 +985,61 @@ small inserted chunk); the GM keeps the refusal. Alternatives: narrow 6.8
 and D554 to a folder inside the clone; or record OpenCode's narrower
 reach as a known difference (drops D607's "dialects agree"). Put to the
 owner with the wave 3 report.
+
+### Wave 3 gate — 2026-11-21: passed
+
+coding-executor, armenelos, 08:01–08:10 CET, Docker steps and the suite
+under the lock. Started at f9a6a35; b3ff172 and f043685 (spec and log
+only) landed during it, and the lints were re-run on f043685. No fix
+commit.
+
+1. Full unit suite: 1591 OK, 2 skipped, 391 s.
+2. `sh -n` 352 files, `py_compile` 488 files: 0 failures (same lists as
+   wave 2).
+3. Agents load. OpenCode 1.18.32: both primaries; each agent's own rules
+   start with `* * deny` (rule 65 of 82) and match 7.4/7.5 as amended by
+   D610; the tool-output `external_directory` allow is appended after
+   them; the GM's `task`, `webfetch`, `todowrite` now false (D607).
+   Claude Code 2.1.330: assistant 6 s, tools Read Write Edit Bash
+   WebFetch WebSearch, no GM skill; GM through `tools/play gm --dev`
+   16 s, tools Read Write Edit Bash Skill, its eight skills plus the
+   bundled `plugin-authoring` (the known gap from wave 2); asked about a
+   session holding the assistant's work, it quoted "Never the same
+   session." word for word.
+4. GM regression smoke, bookshop-new-server: PASS 19 / FAIL 0 in 23 s;
+   whole GM run 60 s, 7 turns; the GM judged PASS against the answer
+   key (f2's `work_mem` RED line word for word); clean teardown. Its
+   first two compound Bash attempts were refused by the narrowed allow
+   list without running.
+5. `doc-ids lint spec` 0/0; `lint plan` 9 chunks, 0 unresolved;
+   `publish.py --check-only` no finding on f043685.
+6. Worktree clean (only git-ignored generated files).
+
+Artefacts: scratchpad `v07w2/gate3/` (session-local).
+
+### Wave 3 sync — 2026-11-21
+
+No intent register and no data register, so no documentalist or
+data-steward sync. No dependency changed in wave 3 (diff from dev
+2ef76e4: agent definitions, CLAUDE.md, `game-mode/paths`, `publish.py`,
+a test file and the spec tree; no Dockerfile, manifest, lockfile or
+`.tech`), so no security-advisor post-change check.
+
+### Wave 3 report — 2026-11-21
+
+- Chunk 8 (8a, 8b) merged; none moved.
+- Gate passed (above). Sync: nothing to do.
+- `doc-ids compare dev v0.7-w3`: 0 collisions, 0 warnings.
+- For the owner: the merge into dev, and O304.
+- Figures: 7 agents, 207 tool calls, 15.9M tokens in / 119k out, max
+  context 227k, $8.33 at API prices; 0h25.
+
+| role | agents | calls | tokens in | out | cost | max ctx |
+|---|---:|---:|---:|---:|---:|---:|
+| coding-leader | 2 | 80 | 6.3M | 37k | $2.82 | 118k |
+| spec-writer | 2 | 71 | 4.5M | 51k | $2.82 | 101k |
+| driver | 1 | 12 | 3.2M | 12k | $1.45 | 227k |
+| coding-executor | 1 | 37 | 1.8M | 17k | $1.02 | 68k |
+| security-advisor | 1 | 7 | 153k | 2k | $0.20 | 27k |
+
+By chunk: 8, $2.82 (34%); outside chunks $5.50. No agent over 300k.
