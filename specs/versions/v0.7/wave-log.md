@@ -1139,3 +1139,25 @@ tree). Nothing to sync.
   GM's Claude Code session (wave 2 onwards).
 
 The owner, 2026-11-21: merge wave 4 into dev ("Merge into dev").
+
+## Release gate `v0.7-rg` — started 2026-11-21
+
+Branch `v0.7-rg`, worktree `/home/bastien/work/db_audit_gm-wt/v0.7-rg`,
+cut from dev f86a6fe.
+
+- **The owner's answers (2026-11-21):** O291 "notes suffice"; the
+  OpenCode live rerun deferred (LLMWard still down, nothing else
+  enabled); O299 "you may amend it" (the driver amends the owner's
+  grid); master spec 10's `claude agents` note amended.
+- **The grid (O299):** the driver amended
+  `/home/bastien/audits/grille_audit_pg.md`: the header names the
+  sampling block as the read-only session's one exception, and the
+  block's first line says why. v0.6 chunk 17c's PostgreSQL 19 lines
+  were carried back into the original. The copy was refreshed in
+  de21e0a. The 28 Oct original is kept in the driver's scratchpad
+  (session-local).
+- **spec-writer**, e29f57b, plan v8: D612 (O291 closed), D613 (O299
+  closed, 6.15 names the exception), D614 (OpenCode live rerun deferred,
+  DoD item 4's dated note; O305 raised, a proposed v1.0 gating
+  candidate), D615 (master spec 10's headless check). Lints clean.
+- **Dispatched:** the release gate run (coding-executor).
