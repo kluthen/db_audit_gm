@@ -168,6 +168,29 @@ class DevOnlyTest(PublishTest):
             "dev-only: SECURITY_TODO.md: a dev-only path (master spec 8.2)",
             "dev-only: game-mode/paths: SECURITY_TODO.md (master spec 8.2) is not listed")
 
+    def test_root_agents_md_listed_never_reaches_main(self):
+        # D608: OpenCode reads a root AGENTS.md instead of CLAUDE.md, so it
+        # is dev-only; game-mode/paths lists it and dev keeps it.
+        self.assertIn("AGENTS.md", self.listed_paths())
+        self.write("AGENTS.md", "# Dev notes for OpenCode\n")
+        dev = self.commit()
+        self.assertEqual(self.check().returncode, 0)
+        proc = self.publish()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("AGENTS.md", self.git("ls-tree", "--name-only", dev).split())
+        self.assertNotIn("AGENTS.md", self.git("ls-tree", "--name-only", "main").split())
+
+    def test_root_agents_md_left_out_of_paths_is_refused(self):
+        text = (self.root / "game-mode/paths").read_text()
+        self.write("game-mode/paths", text.replace("\nAGENTS.md\n", "\n"))
+        self.assertNotIn("AGENTS.md", self.listed_paths())
+        self.write("AGENTS.md", "# Dev notes for OpenCode\n")
+        self.commit()
+        self.assert_refused(
+            self.check(),
+            "dev-only: AGENTS.md: a dev-only path (master spec 8.2)",
+            "dev-only: game-mode/paths: AGENTS.md (master spec 8.2) is not listed")
+
     def test_a_missing_paths_file_is_refused(self):
         self.remove("game-mode/paths")
         self.commit()

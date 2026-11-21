@@ -38,7 +38,7 @@ REPLACED = {
 # 8.2's dev-only paths, the guard behind game-mode/paths: a tree carrying
 # one of them is refused even if the rev's paths file forgot it.
 SPEC_DEV_ONLY = (
-    "specs/", "issues/", ".tech", "SECURITY_TODO.md", "game-mode/",
+    "specs/", "issues/", ".tech", "SECURITY_TODO.md", "AGENTS.md", "game-mode/",
     ".claude/skills/publish-main/",
     "tools/tests/", "tools/go-sbom", "tools/fake_aging/", "bricks/*/sbom/",
 )
