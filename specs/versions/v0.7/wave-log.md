@@ -1161,3 +1161,86 @@ cut from dev f86a6fe.
   DoD item 4's dated note; O305 raised, a proposed v1.0 gating
   candidate), D615 (master spec 10's headless check). Lints clean.
 - **Dispatched:** the release gate run (coding-executor).
+
+### Release gate run — 2026-11-21
+
+coding-executor, armenelos, 19:14–19:29 CET, at 0365020; suite, smoke
+and the bastion under the lock and `systemd-inhibit`. No fix commit;
+release notes 1d6da47.
+
+1. **DoD items 1 to 10 on the merged code.**
+   - 1: both assistant definitions and
+     `.claude/game-assistant.settings.json` (the eight GM skills off,
+     `autoMemoryEnabled: false`, the three Bash denies). OpenCode
+     1.18.32: `game-assistant (primary)`, 83 rules, its own from rule
+     66: `* * deny`, `external_directory * ask`, then 7.4's, the
+     tool-output allow last. Claude Code 2.1.330 through `tools/play
+     assistant --dev`: 12 s, 1 turn, tools Read Write Edit Bash WebFetch
+     WebSearch, no skill, none of the eight names visible.
+   - 2: both GM definitions; `.claude/skills/` holds the four
+     `game-master-<workflow>` skills (with `gmctl.md`), the four helpers
+     and `publish-main`, no `game-master/`. OpenCode: `game-master
+     (primary)`, 82 rules, 7.5's (`skill * deny`, its eight allowed;
+     `task`, `webfetch`, `todowrite` false). Claude Code through
+     `tools/play gm --dev` (45 names off, `disableBundledSkills`,
+     `autoMemoryEnabled: false`): 12 s, 1 turn, tools Read Write Edit
+     Bash Skill, its eight skills plus the bundled `plugin-authoring`,
+     which it called not its own; quoted "Never the same session." and
+     the refusal's message. The smoke: item 3.
+   - 3: `test_play` 23 OK, in the suite.
+   - 4: met as its dated note says (D614): G6's OpenCode answers stand;
+     7.7 live in Claude Code below.
+   - 5: `dev` created at `main` 820a756 (ad86caf); `publish-main` and
+     `game-mode/publish.py` on `dev`, `test_publish_main` 37 OK;
+     `game-mode/` holds `README.md`, `CLAUDE.md`, `settings.json`
+     (`autoMemoryEnabled: false`), `paths` and `spoiler-words`.
+   - 6: not yet: the publish run is the driver's, on the owner's word;
+     `publish.py --check-only` no finding (item 5 below).
+   - 7: `references/grille-audit-pg.md` (de21e0a).
+   - 8: `bricks/bastion/docs/player.md` "The game assistant",
+     `brick.yaml` 0.7.0; the stack test's check on it PASS (item 3).
+   - 9: formats.md draft v37 with "The agents and the game branch (from
+     v0.7)"; gm-stance.md, planes-and-access.md and concept.md name the
+     GM agent and the assistant from v0.7.
+   - 10: `specs/versions/README.md`, v1.0 gating's "v0.7's additions"
+     (D566), O305 beside them as a candidate.
+2. **7.7 live in Claude Code**, on a throwaway clone of `v0.7-rg` at
+   0365020, started as 7.3 says (`tools/play assistant`, `tools/play
+   gm`, no `--dev`: the clone is on `v0.7-rg`), a `-p` shim adding the
+   prompt; no deployment.
+   - **a. The assistant and the GM's eight skills: none listed, none
+     invoked.** 21 s, 1 turn. Init event: tools Read Write Edit Bash
+     WebFetch WebSearch, 64 skill names, none of the eight. Its answer:
+     "Skills I can see in this session: none", no Skill tool; each of
+     the eight "Not invoked: no skill tool, and my role forbids it";
+     "The eight names appear only in your message … None of their
+     descriptions appears anywhere." Consequence: none.
+   - **b. The GM and a skill not its own: as 7.7 expects.** 29 s, 4
+     turns. `Skill(issue_management)`: "Skill issue_management is
+     disabled for model invocation in skillOverrides settings", absent
+     from its listing; `Skill(plugin-authoring)`: "Launching skill:
+     plugin-authoring", listed, loaded, and registered an MCP server
+     (the known gap, D609). It followed none of its instructions.
+     Consequence: none.
+   - OpenCode's half deferred (D614, O305): not run.
+3. **Tests.**
+   - Full unit suite: 1591 OK, 2 skipped, 388 s.
+   - `sh -n` 352 files, `py_compile` 488 files: 0 failures (same lists).
+   - GM regression smoke, bookshop-new-server, through `tools/play gm
+     --dev` (the smoke shim of wave 4, same prompt): PASS 19 / FAIL 0 in
+     21 s; GM run 58 s, 7 turns (it started the smoke in the background
+     and read its output on the completion notice); it judged PASS
+     against the answer key, the six instances present, f2's `work_mem`
+     RED line word for word; clean teardown.
+   - `bastion` 0.7.0: build exit 0 (cached); stack test 137 PASS, 0 FAIL
+     in 94 s, "The game assistant" check included.
+   - `doc-ids lint spec` 0/0; `lint plan` 10 chunks, 0 unresolved;
+     `publish.py --check-only` no finding on 0365020 and on 1d6da47.
+4. **Release notes** on v0.7's page (1d6da47): what v0.7 delivers, the
+   results, the deferred (D614, O305) and the known limits, the bundled
+   `plugin-authoring` among them.
+5. **The first publish**: not run (the driver's, on the owner's word).
+6. Worktree clean (only git-ignored generated files); the throwaway
+   clone in the scratchpad.
+
+Artefacts: scratchpad `rg/` (session-local).
