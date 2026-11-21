@@ -950,3 +950,38 @@ cut from `dev` at 2ef76e4.
 - Figures (chunk 8, both halves and plans v5–v6): 3 agents, 106 tool
   calls, 8.0M tokens in / 68k out, max context 118k, $4.25 at API prices.
 - **Every chunk of wave 3 is merged.** The wave gate follows.
+
+### Chunk 8b's side effects sorted — 2026-11-21
+
+spec-writer, b3ff172 (spec files only; `lint spec` 0/0, `lint plan` 9
+chunks, 0 unresolved). Read against OpenCode 1.18.32's own code: its
+`external_directory` check covers the file tools' paths, bash's working
+folder and the arguments of `cd pushd popd rm cp mv mkdir touch chmod
+chown cat`, nothing else; OpenCode re-appends an allow for its
+tool-output folder after each agent's rules.
+
+1. `external_directory` refused:
+   - GM: spec note (D610, master spec 7.5). No GM procedure touches a
+     local path outside the clone (node reads go through `gmctl exec`;
+     Docker contexts, systemd timers and SSH files are written by those
+     programs, which the check doesn't see).
+   - Assistant: its reads stay in the clone or go through the shared
+     connection (7.4 note). But 6.8 and D554/O281 let the players name
+     a report folder "anywhere the players like": **owner question
+     O304**.
+   - Access model 9: added to "The speed bumps are partial" (`ls`,
+     `find`, `ssh` reach outside anyway, which is also why rtk's rewriting
+     let some through).
+2. `doom_loop` ask → deny: spec note (D610). No procedure repeats one
+   call three times running.
+3. GM's `read: allow` over the `*.env` ask: no action (7.4/7.5 allow
+   `read` plainly; no `.env` files exist).
+4. `invalid` tool off: no action.
+
+O304 (soon, v0.7), recommended: the OpenCode assistant re-allows
+`external_directory: ask` right after its `"*": deny` base (one line in
+`.opencode/agents/game-assistant.md` plus 7.4 and access-model text, a
+small inserted chunk); the GM keeps the refusal. Alternatives: narrow 6.8
+and D554 to a folder inside the clone; or record OpenCode's narrower
+reach as a known difference (drops D607's "dialects agree"). Put to the
+owner with the wave 3 report.
