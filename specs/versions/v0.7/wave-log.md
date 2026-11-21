@@ -831,3 +831,20 @@ model.
 
 By chunk: 4 $4.84, 5 $1.58, 6 $2.19, 7 $1.59, 8 (plan v5) $1.43, 9
 $1.26; outside chunks $6.93. No agent passed 300k of context.
+
+### The owner's answers — 2026-11-21
+
+- **Merge into `dev`:** "Merge into dev".
+- **O300:** "Deny base for both": both OpenCode definitions start from
+  `"*": deny`, re-allowing their spec'd tools (the GM: read, glob, grep,
+  list, edit, bash and its eight skills).
+- **O301:** "Dev-only, checked": a root `AGENTS.md` is dev-only, in 8.2,
+  `game-mode/paths` and `publish.py`'s constant, with a fixture test.
+- **O302:** "record both gaps": the player's own `~/.claude/CLAUDE.md`
+  and the bundled `plugin-authoring` as known gaps (access model 9;
+  7.7 "a bundled or plugin skill"); spec text only.
+- **The dev `CLAUDE.md`:** "Add dev CLAUDE.md section": the security
+  advisor's standard "Dependency security" section, own commit, never
+  in `game-mode/CLAUDE.md`.
+- G7 clears once spec-writer records O300 and O301; all of it lands on
+  wave 3's branch.
