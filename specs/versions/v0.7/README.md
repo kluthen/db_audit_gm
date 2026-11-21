@@ -41,5 +41,118 @@ O305 (D614): OpenCode's live rerun of the empirical check, deferred
 from the release gate for want of a live OpenCode model, a candidate
 for [v1.0 gating](../README.md#v10-gating). Every other question of
 v0.7 is closed (O291 by D612, O299 done by D613); all four waves are
-merged into `dev`, the release gate (`v0.7-rg`) next, as the
-[build plan](build-plan.md#release-gate) v8 lists it.
+merged into `dev`, and the release gate (`v0.7-rg`) ran on 2026-11-21
+(below). The first `publish-main` run waits for the owner's word.
+
+## Release notes
+
+v0.7, release gate run on 2026-11-21 on `v0.7-rg`, cut from `dev` at
+`f86a6fe` once wave 4 had merged, with plan v8 and the owner's rulings
+D612–D615: on armenelos, every Docker run under the host lock and a
+sleep inhibitor, each item under 30 minutes, no full game and no aging
+run (master spec 10, 12). The bricks: `bastion` 0.7.0 (its player
+documentation only); every other brick at its v0.6 version.
+
+### What v0.7 delivers
+
+- **The game assistant** (D545–D554, D563): a PostgreSQL DBA colleague
+  any player may start, with the player's access and none of the game's
+  background, coaching rather than solving; graded reminders on what
+  players paste; the web for versions and the tools' behaviour; no
+  channel to the GM (master spec 6). In Claude Code,
+  `.claude/agents/game-assistant.md` and its session file
+  `.claude/game-assistant.settings.json` (every GM skill off, the
+  automatic memory off, `psql`, `docker` and `gmctl` denied as speed
+  bumps); in OpenCode, `.opencode/agents/game-assistant.md` on a
+  `"*": deny` base (7.4).
+- **The GM as an agent** (D559–D561): `game-master.md` in both
+  dialects; the `game-master` skill split into its core file and four
+  workflow skills, `game-master-setup`, `game-master-restart`,
+  `game-master-evaluation` and `game-master-feedback`, with `gmctl.md`
+  as a reference, beside the four helpers; what the GM does is
+  unchanged (7.5). Both agents refuse a session holding the other's work
+  (6.11).
+- **`tools/play`** (7.6): starts either agent by name, in Claude Code or
+  with `--opencode`; writes the GM's session settings at each launch
+  (every skill not its own off, bundled skills and the automatic memory
+  off, a warning naming any enabled plugin); refuses a checkout on `dev`
+  without `--dev`.
+- **Game mode** (8): `main` the game branch, `dev` the development
+  branch (created at `main` 820a756); the `publish-main` skill and
+  `game-mode/publish.py` with its checks; the game-mode `README.md`,
+  `CLAUDE.md` and `.claude/settings.json`, the dev-only path list and
+  the spoiler word list.
+- **The owner's audit grid** at `references/grille-audit-pg.md`,
+  informative, the sampling block named as the read-only session's one
+  exception (6.15, D613).
+- **`bastion` 0.7.0**: "The game assistant" in the player
+  documentation, how to start it and the shared connection.
+- **The topic documents**: formats.md v37, gm-stance.md,
+  planes-and-access.md and concept.md state v0.7; v1.0 gating's list
+  gains the assistant's stance items (D566).
+- **Tests**: the launcher's (23) and `publish-main`'s (37) unit tests;
+  the unit suite 1591 OK, 2 skipped.
+
+### Release gate results
+
+1. **The definition of done, items 1 to 10, on the merged code: met,
+   but item 6**, which is the release gate's last step (below). Every
+   agent definition loads in its tool: OpenCode 1.18.32 lists
+   `game-assistant (primary)` and `game-master (primary)`, and
+   `opencode debug agent` resolves 7.4's and 7.5's rules; the headless
+   Claude Code 2.1.330 runs answer with the assistant's six tools and no
+   skill, and the GM's five tools, its eight skills and the bundled
+   `plugin-authoring` (the known gap). Item 4 is met as its dated note
+   says (D614): G6's OpenCode answers stand.
+2. **The empirical check (7.7) live in Claude Code: as 7.7 expects.**
+   The assistant lists none of the GM's eight skills and invokes none
+   (no Skill tool); the GM hides and refuses the user-level
+   `issue_management` and still shows and loads the bundled
+   `plugin-authoring`. No consequence to apply.
+3. **Tests: PASS.** The unit suite 1591 OK, 2 skipped (388 s); `sh -n`
+   on 352 shell files and `py_compile` on 488 Python files, no failure;
+   the GM agent's regression smoke through `tools/play gm --dev`, on
+   `bookshop-new-server`, 19 PASS, 0 FAIL in 21 s, judged PASS by the GM
+   against the answer key; `bastion` 0.7.0's image build and stack test,
+   137 PASS, 0 FAIL in 94 s; `doc-ids lint spec`, `doc-get lint plan`
+   and `publish.py --check-only` clean.
+4. **Release notes**: these.
+5. **The first publish** (DoD item 6): `publish.py --check-only` finds
+   nothing on the release commit; the run that commits the first
+   game-mode `main` is the driver's, on the owner's word, and the push
+   after it too.
+
+Details in the [wave log](wave-log.md#release-gate-run--2026-11-21).
+
+### Deferred
+
+From the release gate, for want of a live OpenCode model (D614, O305,
+a candidate for [v1.0 gating](../README.md#v10-gating)):
+
+- the empirical check (7.7) rerun in OpenCode on a live model, its three
+  bullets: the assistant and the GM's skills, the GM and a skill not its
+  own, and the questions on `CLAUDE.md`, memory and switching agents;
+  OpenCode's answers stay those of G6's run on a recording stand-in
+  model;
+- 6.11's refusals after a real switch of agents in a running OpenCode
+  session, the GM's (chunk 8a's risk) among them.
+
+Also deferred (master spec 16): a game-scoped English rewrite of the
+audit grid; a fourth way of handing in the report; whether v1.0
+gating's blind reads run as the assistant.
+
+### Known limits
+
+The access model's known gaps
+([access model](access-model.md#9-known-gaps) 9), of which:
+
+- **The bundled `plugin-authoring` skill stays visible in the GM's
+  Claude Code session**, and loads when invoked, registering an MCP
+  server: `disableBundledSkills` and `skillOverrides` don't reach it,
+  and the launcher's warning names plugins only (D609). On the trust
+  line of whoever owns the machine; the GM's definition says it uses no
+  skill but its own, and at the gate it called `plugin-authoring` not
+  its own.
+- The machine user's own `~/.claude/CLAUDE.md` loads into both agents'
+  sessions, in both tools (D609).
+- The assistant's limits are its stance; its speed bumps are partial.
