@@ -1137,3 +1137,5 @@ tree). Nothing to sync.
 - Also open from wave 1: master spec 10's `claude agents` note (owner).
 - Known gap: the bundled `plugin-authoring` skill stays visible in the
   GM's Claude Code session (wave 2 onwards).
+
+The owner, 2026-11-21: merge wave 4 into dev ("Merge into dev").
