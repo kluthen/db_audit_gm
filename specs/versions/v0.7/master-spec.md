@@ -22,7 +22,9 @@ in 6.2 and 6.7, as v0.6's D587 has it (spec D604). Amended in wave 3:
 both OpenCode definitions start from `"*": deny` in 7.4 and 7.5 (spec
 D607); a root `AGENTS.md` among 8.2's dev-only paths, its fixture in 10
 (spec D608); 7.7's "a bundled or plugin skill" (spec D609); OpenCode's
-own asks under the base in 7.4 and 7.5 (spec D610).
+own asks under the base in 7.4 and 7.5 (spec D610). Amended in wave 4:
+the OpenCode assistant's `external_directory: ask` after its base in
+7.4 (spec D611).
 
 Baseline: the approved [v0.6 master spec](../v0.6/master-spec.md) and
 its [access model](../v0.6/access-model.md). Everything v0.6 specifies
@@ -539,18 +541,22 @@ definitions are `mode: primary`.
   as speed bumps, the trust line unchanged.
 - **OpenCode**: `mode: primary`; `permission`: `"*": deny` as its first
   rule, closing every tool the rules after it don't name (the user's
-  global MCP tools among them); then `skill: deny`, `task: deny`,
+  global MCP tools among them); then `external_directory: ask` (below);
+  `skill: deny`, `task: deny`,
   `webfetch: allow`, `websearch: allow`; `read`, `glob`, `grep`, `list`
   allowed; `edit: {"*": ask, "play/**": allow}`; `bash: {"*": allow,
   "psql*": deny, "docker*": deny, "*gmctl*": deny}`; `todowrite` allowed.
-- **OpenCode's own asks under the base**: as for the GM (7.5), a path
-  outside the clone and the same call three times running are refused.
+- **OpenCode's own asks under the base**: `external_directory: ask`,
+  right after the base, gives the assistant back OpenCode's default ask
+  for a path outside the clone, which the base alone turns into a
+  refusal (the tools and commands it covers are 7.5's): a folder outside
+  the clone that the players name for its files (6.8) is written once
+  the player agrees, as Claude Code asks the player before writing
+  outside its starting folder, and a read outside the clone asks too.
   Its reads stay in the clone and through the shared connection (6.4,
-  6.5); the socket under `~/.ssh/` is an argument to `ssh`, which the
-  path check doesn't read. A folder outside the clone that the players
-  name for its files (6.8) is therefore refused on OpenCode, where Claude
-  Code asks the player before writing outside its starting folder: a
-  point open with the owner.
+  6.5), the stance unchanged; the socket under `~/.ssh/` is an argument
+  to `ssh`, which the path check doesn't read. As for the GM (7.5), the
+  same call three times running is refused.
 
 ### 7.5 The GM's definition
 

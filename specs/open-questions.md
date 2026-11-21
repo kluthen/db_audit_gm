@@ -50,7 +50,8 @@ O282 and O286–O288 (D564–D570) and the game branch raised O290, closed
 at v0.7's approval (D575). Wave 1's chunk 3 raised O291 (D576), open.
 Wave 2's empirical check (G6) raised O300–O302 (D606), closed by the
 owner's rulings of 2026-11-21 (D607–D609). Chunk 8b's side effects of
-the base raised O304 (D610), open.
+the base raised O304 (D610), closed by the owner's ruling the same day
+(D611).
 
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
@@ -401,20 +402,16 @@ drafts' proposals are labelled GA1…, MD1… and AG1….
   `"off"`) was not taken. Refs:
   [versions/v0.7/access-model.md](versions/v0.7/access-model.md) 9;
   [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#77-the-empirical-check) 7.7.
-- **O304** (soon, v0.7; D610) — The OpenCode assistant's folder
-  outside the clone. Its `"*": deny` base refuses any path outside the
-  clone, so a folder the players name for its files there (6.8, D554's
-  "anywhere the players like") is refused on OpenCode; Claude Code asks
-  before writing there. Its reads and the shared SSH socket are
-  unaffected. Default (proposed): the assistant re-allows
-  `external_directory: ask` after its base, restoring D554 and matching
-  Claude Code's ask; a read outside the clone then asks too, the stance
-  unchanged; the GM keeps the refusal. Alternatives: keep the refusal
-  and narrow 6.8 to a folder in the clone, in both dialects' text; or
-  keep it and record OpenCode's narrower reach as a dialect difference.
-  Refs:
+- **O304** (**closed**, D611, as recommended) — The OpenCode
+  assistant's folder outside the clone, refused by its `"*": deny` base
+  (D610)? Re-allowed: `external_directory: ask` right after the base,
+  restoring 6.8 and D554's "anywhere the players like" and matching
+  Claude Code's ask; a read outside the clone asks too, the stance
+  unchanged; the GM keeps the refusal. The alternatives (narrow 6.8 to a
+  folder in the clone; record OpenCode's narrower reach as a dialect
+  difference) were not taken. Refs:
   [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#74-the-assistants-definition)
-  7.4, 6.8.
+  7.4, 6.8; [versions/v0.7/build-plan.md](versions/v0.7/build-plan.md) chunk 10.
 
 ## Beyond v1.0: the cloud provider
 
