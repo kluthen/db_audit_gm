@@ -899,3 +899,15 @@ cut from `dev` at 2ef76e4.
   in its history; the release gate's live 7.7 run is the test.
 - Figures (chunk 8 so far, plan v5 included): 2 agents, 44 tool calls,
   2.9M tokens in / 39k out, max context 94k, $2.17 at API prices.
+
+### Plan v6 — 2026-11-21; G7 cleared
+
+- spec-writer, df68b3f: D607 (O300: both OpenCode definitions start
+  from `"*": deny`), D608 (O301: a root `AGENTS.md` dev-only, checked),
+  D609 (O302: the machine user's `~/.claude/CLAUDE.md` and bundled or
+  plugin skills as known gaps, access model 9; 7.7 "a bundled or plugin
+  skill"). Master spec 7.4, 7.5, 7.7, 8.2 and 10 (a root `AGENTS.md`
+  among `publish-main`'s fixture cases) and the access model (8, 9)
+  amended in wave 3. Chunk 8b narrowed to O300 and O301; O302 is spec
+  text only. Lints 0/0, 0 unresolved.
+- **G7: done** (2026-11-21). Chunk 8b starts.
