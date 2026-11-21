@@ -24,7 +24,7 @@ D607); a root `AGENTS.md` among 8.2's dev-only paths, its fixture in 10
 (spec D608); 7.7's "a bundled or plugin skill" (spec D609); OpenCode's
 own asks under the base in 7.4 and 7.5 (spec D610). Amended in wave 4:
 the OpenCode assistant's `external_directory: ask` after its base in
-7.4 (spec D611).
+7.4, and 7.5's refusals read with it (spec D611).
 
 Baseline: the approved [v0.6 master spec](../v0.6/master-spec.md) and
 its [access model](../v0.6/access-model.md). Everything v0.6 specifies
@@ -575,8 +575,10 @@ definitions are `mode: primary`.
   (`scenario-format`, `scenario-document`, `data-register`,
   `network-overview`).
 - **OpenCode's own asks under the base**: `"*": deny` also turns two of
-  OpenCode's default asks into refusals, for both agents. A path outside
-  the clone (`external_directory`) is refused: in OpenCode 1.18.32, the
+  OpenCode's default asks into refusals: for the GM, and for the
+  assistant except where 7.4 re-allows the `external_directory` ask. A
+  path outside the clone (`external_directory`) is refused for the GM:
+  in OpenCode 1.18.32, the
   paths of the read, edit, write, glob, grep and list tools, the bash
   tool's working folder, and the arguments of `cd`, `pushd`, `popd`,
   `rm`, `cp`, `mv`, `mkdir`, `touch`, `chmod`, `chown` and `cat`.
