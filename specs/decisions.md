@@ -321,3 +321,32 @@ Take the next number from `doc-ids`; no ID is reused.
   unchanged. The GM keeps the refusal. Closes O304. Now in:
   [master spec](versions/v0.7/master-spec.md#74-the-assistants-definition) 7.4, 7.5;
   [access model](versions/v0.7/access-model.md) 9; [build plan](versions/v0.7/build-plan.md) chunk 10.
+- **D612 (2026-11-21, owner ruling, the release gate; plan v8): O291
+  closed, as recommended: the carried domain notes suffice** (the
+  format's "GM notes" rule: the traps, each with its class); no chunk
+  carries the clinic's trap witnesses to `main`, and the first publish
+  no longer waits on it. Closes O291. Now in:
+  [build plan](versions/v0.7/build-plan.md#release-gate) "Release gate".
+- **D613 (2026-11-21, owner, the release gate): O299 done.** The owner
+  let the driver amend his grid: its header names the sampling block as
+  the one exception to the read-only session, the block opens with a
+  comment saying why, and v0.6 chunk 17c's PostgreSQL 19 lines are
+  carried back into the original; the copy refreshed (de21e0a). Closes
+  O299 (ruled by D601). Now in:
+  [master spec](versions/v0.7/master-spec.md#615-the-audit-grid) 6.15.
+- **D614 (2026-11-21, owner ruling, the release gate: "Defer the
+  OpenCode live run"; plan v8): v0.7 releases with 7.7 rerun live in
+  Claude Code only.** LLMWard, OpenCode's default provider, is down and
+  no other is enabled. Deferred with it: 7.7 in OpenCode on a live
+  model, and 6.11's refusals after a real agent switch (OpenCode's,
+  G6 c3); G6's OpenCode answers stay the stand-in's; DoD item 4 met so,
+  by a dated note. Raises O305. Now in:
+  [master spec](versions/v0.7/master-spec.md#11-definition-of-done) 7.7, 11, 12, 16;
+  [build plan](versions/v0.7/build-plan.md#release-gate) "Measurements and hand checks", "Release gate".
+- **D615 (2026-11-21, owner ruling, the release gate): master spec 10's
+  Claude Code load check amended in place,** as v0.6's "amended in wave"
+  did: the headless `claude -p --agent <name> [--settings <file>]
+  --max-turns 1` run, since Claude Code 2.1.328's `claude agents` lists
+  background sessions, not definitions (wave log, chunk 1's Deviation
+  1), as the plan's deltas already say. Now in:
+  [master spec](versions/v0.7/master-spec.md#10-testing-in-v07) 10.

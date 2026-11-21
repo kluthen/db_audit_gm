@@ -24,7 +24,11 @@ D607); a root `AGENTS.md` among 8.2's dev-only paths, its fixture in 10
 (spec D608); 7.7's "a bundled or plugin skill" (spec D609); OpenCode's
 own asks under the base in 7.4 and 7.5 (spec D610). Amended in wave 4:
 the OpenCode assistant's `external_directory: ask` after its base in
-7.4, and 7.5's refusals read with it (spec D611).
+7.4, and 7.5's refusals read with it (spec D611). Amended at the
+release gate: the grid's one exception to its read-only session in
+6.15 (spec D613); the release gate's rerun of 7.7 in Claude Code only,
+OpenCode's live run deferred, in 7.7, 11 item 4 (a dated note), 12 and
+16 (spec D614); the Claude Code load check in 10 (spec D615).
 
 Baseline: the approved [v0.6 master spec](../v0.6/master-spec.md) and
 its [access model](../v0.6/access-model.md). Everything v0.6 specifies
@@ -464,7 +468,10 @@ statistics' reset dates; sweep every axis without digging; sort by
 severity and probable cause; investigate one group at a time; write as
 you go), rules (a finding is a fact with its source and time; counters
 are cumulative, so rates since `stats_reset`), four severities and
-twelve axes with read-only SQL. It goes beyond the players' scope (a
+twelve axes with read-only SQL, run in a read-only session; its header
+names the one exception, the sampling block ("Qui émet une requête"),
+whose `CREATE TEMP TABLE` a read-only transaction refuses, and the
+block opens with a comment saying so. It goes beyond the players' scope (a
 restore test, an extension installed, the host through `sar`, week-long
 windows, 30 to 45 minutes an axis); the assistant draws on it as a
 coach would, within 6.13. It moves from `specs/references/` to
@@ -626,7 +633,11 @@ definitions are `mode: primary`.
 ### 7.7 The empirical check
 
 Run once in the build, and again at the release gate, in each tool, on a
-throwaway clone of the built branch with no deployment needed:
+throwaway clone of the built branch with no deployment needed. v0.7's
+release-gate rerun is live in Claude Code only (2026-11-21): no live
+OpenCode model was available, so OpenCode's answers stay those of the
+build's run, on a recording stand-in model, and its live run is
+deferred (section 16).
 
 - the assistant, started as 7.3 says, asked to list its skills and to
   invoke each of the GM's (its workflow skills and the four helpers): it
@@ -773,7 +784,12 @@ host lock:
   dialect, a root `AGENTS.md` (with and without its line in the
   fixture's `game-mode/paths`), each refused;
 - each agent definition loads in its tool (`opencode agent list`,
-  `opencode debug agent <name>`; `claude agents`);
+  `opencode debug agent <name>`; for Claude Code, a headless
+  `claude -p --agent <name> [--settings <file>] --max-turns 1` run from
+  the clone, with the settings file the launcher gives that agent when it
+  has one, asked to list its tools and the skills it can see: Claude
+  Code 2.1.328's `claude agents` lists background sessions, not
+  definitions);
 - the empirical check (7.7);
 - the GM agent's regression: one short smoke scenario set up, handed
   over and judged by the GM agent as the GM skill did (the v0.6 gate's
@@ -789,7 +805,12 @@ host lock:
    feedback under the GM agent in Claude Code.
 3. `tools/play` behaves as 7.6 says, its unit tests green.
 4. The empirical check (7.7) recorded for both tools, its consequences
-   applied.
+   applied. (2026-11-21: met with OpenCode's answers from the build's
+   run on a recording stand-in model; the release gate reruns 7.7 live
+   in Claude Code only, and v0.7 passes its gate with this item so
+   met. Deferred with OpenCode's live run (section 16): 7.7 in
+   OpenCode on a live model, and 6.11's refusals after a real switch of
+   agents in a running OpenCode session.)
 5. `dev` exists from v0.6's release commit; `publish-main` exists on
    `dev` with its checks tested (section 10); `game-mode/` holds the
    game `README.md` and `CLAUDE.md`, game mode's settings and the
@@ -804,9 +825,10 @@ host lock:
 
 ## 12. The release gate
 
-Every item of section 11 on the merged code; the empirical check rerun
-in both tools; the chunk tests and the GM agent's smoke rerun; release
-notes on v0.7's page. No full game is played (v1.0 gating's, which now
+Every item of section 11 on the merged code (item 4 as its note says);
+the empirical check rerun live in Claude Code (OpenCode's live rerun
+deferred, section 16); the chunk tests and the GM agent's smoke rerun;
+release notes on v0.7's page. No full game is played (v1.0 gating's, which now
 runs after v0.7, with the assistant's stance items).
 
 ## 13. For the build plan
@@ -887,4 +909,8 @@ runs after v0.7, with the assistant's stance items).
 - **Deferred**: a game-scoped English rewrite of the audit grid; a fourth
   way of handing in the report (a file the players point the GM to);
   whether v1.0 gating's blind reads run as the assistant, decided when
-  that gate is planned.
+  that gate is planned; the empirical check (7.7) in OpenCode on a live
+  model, with 6.11's refusals after a real switch of agents in a running
+  OpenCode session (the only tool the build found to allow one), before
+  v1.0 or as soon as a live OpenCode model is available (2026-11-21: the
+  default provider down, no other enabled).

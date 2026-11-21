@@ -338,4 +338,8 @@ aged run is decided then (D193).
   to a database or runs SQL, gives the graded reminder on a pasted
   snippet, has no channel to the GM and never speaks of the game's
   mechanics; and v0.6's blind reads may be run as the assistant
-  ([v0.7](v0.7/README.md)).
+  ([v0.7](v0.7/README.md)); a candidate (proposed, O305, D614):
+  OpenCode's live rerun of v0.7's empirical check, with both agents'
+  refusals after a real agent switch, deferred from v0.7's release gate
+  for want of a live OpenCode model, unless one is available earlier
+  ([master spec](v0.7/master-spec.md#77-the-empirical-check) 7.7, 16).
