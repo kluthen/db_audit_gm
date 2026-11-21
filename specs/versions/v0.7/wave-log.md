@@ -1064,3 +1064,23 @@ By chunk: 8, $2.82 (34%); outside chunks $5.50. No agent over 300k.
   dependency added, so no security-advisor preflight.
 - Chunk 10 dispatched (coding-leader). The recording stand-in
   `fakellm.py` is handed to it from the driver's scratchpad.
+
+### Chunk 10 — merged 2026-11-21
+
+- 937a749, merged as 688873e; worktree and branch removed. No
+  deviation, no stop.
+- `.opencode/agents/game-assistant.md`: `external_directory: ask` as the
+  second rule after `"*": deny`; the tests assert the assistant's base
+  then the ask, and the GM's base with no `external_directory` key (the
+  assistant's assertion failed before the change).
+- `opencode debug agent`: the assistant's own rules read `* * deny`,
+  `external_directory * ask`, then the 15 rules as before (one rule
+  added, none removed, tools and prompt identical); the GM unchanged.
+- Full unit suite 1591 OK, 2 skipped, 401 s.
+- Stand-in run (`fakellm.py`, a scripted write outside the clone): the
+  assistant gets the ask (auto-rejected by headless `opencode run`), the
+  GM the refusal. Only the `external_directory` ask was seen; the
+  assistant's own `edit: "*": ask` would follow once a player agrees.
+- Figures: 1 agent, 27 tool calls, 1.8M tokens in / 12k out, max
+  context 76k, $0.93 at API prices.
+- **Every chunk of wave 4 is merged.** The wave gate follows.

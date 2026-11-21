@@ -487,7 +487,8 @@ Docker: none
 
 ### Chunk 10 — The OpenCode assistant's ask outside the clone
 
-Status: in progress
+Status: merged (w4, 688873e)
+Record: 937a749, merged as 688873e; no deviation.
 Wave: 4
 Depends on: chunk 8 (8b's `"*": deny` base), spec D611
 Architecture capture: none
