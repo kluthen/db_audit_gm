@@ -3,6 +3,7 @@ description: The game assistant of db_audit_gm, on the players' side. A PostgreS
 mode: primary
 permission:
   "*": deny
+  external_directory: ask
   skill: deny
   task: deny
   webfetch: allow

@@ -47,6 +47,9 @@ class DefinitionsTest(unittest.TestCase):
     def test_opencode_permissions(self):
         front, _ = split_definition(OPENCODE_AGENT)
         self.assertEqual(front["mode"], "primary")
+        # The base first, and no ask outside the clone: the base refuses it (7.5).
+        self.assertEqual(next(iter(front["permission"].items())), ("*", "deny"))
+        self.assertNotIn("external_directory", front["permission"])
         skill = front["permission"]["skill"]
         # Last match wins: the catch-all comes first.
         self.assertEqual(list(skill), ["*", *WORKFLOWS, *HELPERS])

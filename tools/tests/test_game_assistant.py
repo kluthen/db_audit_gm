@@ -72,6 +72,9 @@ class DefinitionsTest(unittest.TestCase):
         front, _ = split_definition(OPENCODE_AGENT)
         lines = front.splitlines()
         self.assertIn("mode: primary", lines)
+        # The base first, then OpenCode's ask outside the clone (7.4).
+        rules = lines[lines.index("permission:") + 1:lines.index("permission:") + 3]
+        self.assertEqual(rules, ['  "*": deny', "  external_directory: ask"])
         for line in ("  skill: deny", "  task: deny", "  webfetch: allow",
                      "  websearch: allow", "  todowrite: allow"):
             self.assertIn(line, lines)
