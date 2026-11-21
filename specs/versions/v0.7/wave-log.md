@@ -848,3 +848,206 @@ $1.26; outside chunks $6.93. No agent passed 300k of context.
   in `game-mode/CLAUDE.md`.
 - G7 clears once spec-writer records O300 and O301; all of it lands on
   wave 3's branch.
+
+### Open after wave 2
+
+- **Merged into `dev`** on the owner's word (2026-11-21, 2ef76e4, not
+  pushed); the wave worktree and its chunk branches removed.
+- **G7** (O300, O301): ruled by the owner 2026-11-21 (above); clears
+  once spec-writer records the rulings, on wave 3's branch.
+- **Still open with the owner:** O291 (before the first publish);
+  master spec 10's `claude agents` note.
+- **Branches left:** none of wave 2's.
+
+## Wave 3 — started 2026-11-21
+
+Chunk 8 (8a, then 8b), κ = 2 counting docs agents' work beside it as
+none. Branch `v0.7-w3`, worktree `/home/bastien/work/db_audit_gm-wt/v0.7-w3`,
+cut from `dev` at 2ef76e4.
+
+- **Gates:** G6 done (2026-11-20); G7 ruled 2026-11-21, to be recorded.
+- **No wave preflight** (no intent register); no capture (chunk 8 names
+  none).
+- **Dispatched together:** spec-writer (record O300–O302 as ruled, amend
+  7.4, 7.5, 7.7, 8.2 and the access model, narrow 8b); security-advisor
+  (the dev `CLAUDE.md`'s "Dependency security" section); chunk 8a's
+  owner (the GM's refusal, settled in plan v5). 8b starts once the plan
+  holds the rulings.
+
+### The dev `CLAUDE.md`'s "Dependency security" — 2026-11-21
+
+- security-advisor, 93ced92 (`CLAUDE.md` only, the owner's approval):
+  its standing section after "Game mode"; `publish.py --check-only`: no
+  finding.
+
+### Chunk 8a — merged 2026-11-21
+
+- a5dfc5c, merged as 1bb6fa6; branch `v0.7-c8-gm-refusal` kept for 8b.
+  "**Never the same session.**" follows "Started by name only" in both
+  GM definitions, in the same words: a session whose history holds the
+  game assistant's work is refused, the user asked for a fresh GM
+  session (`tools/play gm`), which picks up a game in progress; its
+  words to the user between `player` comments.
+- **Done when:** the two files identical from `# Game master` on; the
+  never-told search 0 hits (both files); both load (OpenCode: primary,
+  skills `*` deny then the eight, the paragraph in the resolved prompt;
+  Claude Code through `tools/play gm --dev`, one call: Read, Write,
+  Edit, Bash, Skill, the eight plus `plugin-authoring`, the rule quoted).
+- **Checks:** `test_game_master`, `test_publish_main` 41 OK;
+  `publish.py --check-only`: no finding.
+- **Risk:** the refusal rests on the model noticing the assistant's work
+  in its history; the release gate's live 7.7 run is the test.
+- Figures (chunk 8 so far, plan v5 included): 2 agents, 44 tool calls,
+  2.9M tokens in / 39k out, max context 94k, $2.17 at API prices.
+
+### Plan v6 — 2026-11-21; G7 cleared
+
+- spec-writer, df68b3f: D607 (O300: both OpenCode definitions start
+  from `"*": deny`), D608 (O301: a root `AGENTS.md` dev-only, checked),
+  D609 (O302: the machine user's `~/.claude/CLAUDE.md` and bundled or
+  plugin skills as known gaps, access model 9; 7.7 "a bundled or plugin
+  skill"). Master spec 7.4, 7.5, 7.7, 8.2 and 10 (a root `AGENTS.md`
+  among `publish-main`'s fixture cases) and the access model (8, 9)
+  amended in wave 3. Chunk 8b narrowed to O300 and O301; O302 is spec
+  text only. Lints 0/0, 0 unresolved.
+- **G7: done** (2026-11-21). Chunk 8b starts.
+
+### Chunk 8b — merged 2026-11-21
+
+- b5481c0, merged as 30e17cf. Both OpenCode definitions start from
+  `"*": deny`: the assistant then 7.4's rules unchanged (identical to the
+  dump before the base); the GM `read`, `glob`, `grep`, `list`, `edit`,
+  `bash` and its skill rules. `AGENTS.md` in `game-mode/paths` (D608) and
+  `publish.py`'s `SPEC_DEV_ONLY` (root file only); two fixture tests
+  (listed: stays on `dev`, never reaches `main`; unlisted: refused with
+  two `dev-only` findings; the second fails on the old constant).
+- **Done when:** permissions start at `* deny` after OpenCode's defaults,
+  the only allows 7.4's or 7.5's (plus OpenCode's own appended
+  `external_directory` allow for its tool-output folder). On the
+  recording stand-in (fresh clone at b5481c0): the assistant is sent
+  bash, edit, glob, grep, read, todowrite, webfetch, write (G6's set
+  less the 24 MCP tools); the GM bash, edit, glob, grep, read, skill,
+  write (no task, webfetch, websearch, todowrite or MCP). 7.7's runs:
+  the assistant gets "unavailable tool" for the eight skills and
+  `task`, no `<available_skills>`; the GM is refused `issue_management`
+  and `customize-opencode`, loads `scenario-format`, its
+  `<available_skills>` exactly the eight.
+- **Checks:** full unit suite 1591 OK (2 skipped, 389 s);
+  `test_publish_main` 37 OK; `publish.py --check-only`: no finding;
+  both agents load.
+- **Side effects of the base (sent to spec-writer):**
+  1. OpenCode's default `external_directory: ask` (and its `/tmp/opencode/*`
+     allow) becomes a refusal for both agents: the GM's `read
+     /etc/hostname`, `cd /tmp`, `mkdir <outside>` refused outright. No GM
+     procedure found that works outside the repository; the assistant's
+     `ssh -S ~/.ssh/…sock` still runs. (On armenelos the rtk plugin's
+     rewriting let some outside `ls` through; elsewhere it may not.)
+  2. `doom_loop` goes from ask to deny, both agents.
+  3. The GM's `read: allow` overrides OpenCode's default `*.env` ask (the
+     assistant already so).
+  4. OpenCode's `invalid` tool is off; an unknown call still gets an
+     error back.
+- Figures (chunk 8, both halves and plans v5–v6): 3 agents, 106 tool
+  calls, 8.0M tokens in / 68k out, max context 118k, $4.25 at API prices.
+- **Every chunk of wave 3 is merged.** The wave gate follows.
+
+### Chunk 8b's side effects sorted — 2026-11-21
+
+spec-writer, b3ff172 (spec files only; `lint spec` 0/0, `lint plan` 9
+chunks, 0 unresolved). Read against OpenCode 1.18.32's own code: its
+`external_directory` check covers the file tools' paths, bash's working
+folder and the arguments of `cd pushd popd rm cp mv mkdir touch chmod
+chown cat`, nothing else; OpenCode re-appends an allow for its
+tool-output folder after each agent's rules.
+
+1. `external_directory` refused:
+   - GM: spec note (D610, master spec 7.5). No GM procedure touches a
+     local path outside the clone (node reads go through `gmctl exec`;
+     Docker contexts, systemd timers and SSH files are written by those
+     programs, which the check doesn't see).
+   - Assistant: its reads stay in the clone or go through the shared
+     connection (7.4 note). But 6.8 and D554/O281 let the players name
+     a report folder "anywhere the players like": **owner question
+     O304**.
+   - Access model 9: added to "The speed bumps are partial" (`ls`,
+     `find`, `ssh` reach outside anyway, which is also why rtk's rewriting
+     let some through).
+2. `doom_loop` ask → deny: spec note (D610). No procedure repeats one
+   call three times running.
+3. GM's `read: allow` over the `*.env` ask: no action (7.4/7.5 allow
+   `read` plainly; no `.env` files exist).
+4. `invalid` tool off: no action.
+
+O304 (soon, v0.7), recommended: the OpenCode assistant re-allows
+`external_directory: ask` right after its `"*": deny` base (one line in
+`.opencode/agents/game-assistant.md` plus 7.4 and access-model text, a
+small inserted chunk); the GM keeps the refusal. Alternatives: narrow 6.8
+and D554 to a folder inside the clone; or record OpenCode's narrower
+reach as a known difference (drops D607's "dialects agree"). Put to the
+owner with the wave 3 report.
+
+### Wave 3 gate — 2026-11-21: passed
+
+coding-executor, armenelos, 08:01–08:10 CET, Docker steps and the suite
+under the lock. Started at f9a6a35; b3ff172 and f043685 (spec and log
+only) landed during it, and the lints were re-run on f043685. No fix
+commit.
+
+1. Full unit suite: 1591 OK, 2 skipped, 391 s.
+2. `sh -n` 352 files, `py_compile` 488 files: 0 failures (same lists as
+   wave 2).
+3. Agents load. OpenCode 1.18.32: both primaries; each agent's own rules
+   start with `* * deny` (rule 65 of 82) and match 7.4/7.5 as amended by
+   D610; the tool-output `external_directory` allow is appended after
+   them; the GM's `task`, `webfetch`, `todowrite` now false (D607).
+   Claude Code 2.1.330: assistant 6 s, tools Read Write Edit Bash
+   WebFetch WebSearch, no GM skill; GM through `tools/play gm --dev`
+   16 s, tools Read Write Edit Bash Skill, its eight skills plus the
+   bundled `plugin-authoring` (the known gap from wave 2); asked about a
+   session holding the assistant's work, it quoted "Never the same
+   session." word for word.
+4. GM regression smoke, bookshop-new-server: PASS 19 / FAIL 0 in 23 s;
+   whole GM run 60 s, 7 turns; the GM judged PASS against the answer
+   key (f2's `work_mem` RED line word for word); clean teardown. Its
+   first two compound Bash attempts were refused by the narrowed allow
+   list without running.
+5. `doc-ids lint spec` 0/0; `lint plan` 9 chunks, 0 unresolved;
+   `publish.py --check-only` no finding on f043685.
+6. Worktree clean (only git-ignored generated files).
+
+Artefacts: scratchpad `v07w2/gate3/` (session-local).
+
+### Wave 3 sync — 2026-11-21
+
+No intent register and no data register, so no documentalist or
+data-steward sync. No dependency changed in wave 3 (diff from dev
+2ef76e4: agent definitions, CLAUDE.md, `game-mode/paths`, `publish.py`,
+a test file and the spec tree; no Dockerfile, manifest, lockfile or
+`.tech`), so no security-advisor post-change check.
+
+### Wave 3 report — 2026-11-21
+
+- Chunk 8 (8a, 8b) merged; none moved.
+- Gate passed (above). Sync: nothing to do.
+- `doc-ids compare dev v0.7-w3`: 0 collisions, 0 warnings.
+- For the owner: the merge into dev, and O304.
+- Figures: 7 agents, 207 tool calls, 15.9M tokens in / 119k out, max
+  context 227k, $8.33 at API prices; 0h25.
+
+| role | agents | calls | tokens in | out | cost | max ctx |
+|---|---:|---:|---:|---:|---:|---:|
+| coding-leader | 2 | 80 | 6.3M | 37k | $2.82 | 118k |
+| spec-writer | 2 | 71 | 4.5M | 51k | $2.82 | 101k |
+| driver | 1 | 12 | 3.2M | 12k | $1.45 | 227k |
+| coding-executor | 1 | 37 | 1.8M | 17k | $1.02 | 68k |
+| security-advisor | 1 | 7 | 153k | 2k | $0.20 | 27k |
+
+By chunk: 8, $2.82 (34%); outside chunks $5.50. No agent over 300k.
+
+### The owner's answers — 2026-11-21
+
+- Merge wave 3 into dev: "Merge into dev".
+- O304: "Re-allow 'ask'": the OpenCode assistant gets
+  `external_directory: ask` back right after its `"*": deny` base; the
+  GM keeps the refusal. To spec-writer after the merge, for the record
+  and a small inserted chunk before the release gate.

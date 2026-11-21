@@ -18,6 +18,10 @@ issues/
 .tech
 SECURITY_TODO.md
 
+# A root AGENTS.md: OpenCode reads it instead of CLAUDE.md, so one on main
+# would keep the game-mode CLAUDE.md from both OpenCode agents (D608)
+AGENTS.md
+
 # Game mode's own sources: this file, publish.py, spoiler-words, the
 # game-mode README.md, CLAUDE.md and settings.json
 game-mode/

@@ -36,3 +36,11 @@ definition.
 - A game is never played from this checkout: `tools/play` refuses to
   start on `dev` without `--dev`, which only the build's tests and gates
   use.
+
+## Dependency security
+
+This project lists the technologies it runs on in `.tech` (platforms,
+versions, accepted risks); package dependencies are read from the
+lockfiles. Known vulnerabilities land in `SECURITY_TODO.md` from the daily
+`cve-watch` sweep. `security-advisor` keeps both; leaders call it before
+and after any dependency change.

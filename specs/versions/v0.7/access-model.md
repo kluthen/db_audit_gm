@@ -6,7 +6,11 @@ ok"). Revises the [v0.6 access
 model](../v0.6/access-model.md), which stays in force for v0.7 games in
 everything this document does not change (and through it v0.5's, its
 baseline). This document states only what v0.7 adds or changes; where
-they disagree, this one wins.
+they disagree, this one wins. Amended in wave 3: both OpenCode
+definitions' `"*": deny` bases in 5 and 8 (spec D607); the machine
+user's own instructions and Claude Code's bundled skills among 9's known
+gaps (spec D609); OpenCode's refusal of paths outside the clone among
+9's partial speed bumps (spec D610).
 
 ## 1. Purpose and scope
 
@@ -96,8 +100,8 @@ assistant's stance refuses it (trust in the assistant), and a player
 asking for it is refused (trust in the players).
 ³ Players reading the repository is on the trust line, as since v0.1.
 ⁴ Enforced by its agent definitions: no skill tool on Claude Code,
-`skill: deny` on OpenCode; the listing hidden by its session settings on
-Claude Code.
+`skill: deny` after a `"*": deny` base on OpenCode; the listing hidden by
+its session settings on Claude Code.
 
 `main` is updated only by `publish-main` on the owner's word; it is not
 a game role.
@@ -141,7 +145,10 @@ a game role.
   their access and the credentials they give it; it holds no credential
   of its own. It spawns no subagent (none allowed in its definitions).
 - The `gm` is unchanged; it is never delegated to as a subagent from
-  another session.
+  another session, and spawns none: Claude Code's `tools:` gives it no
+  Agent tool, and on OpenCode its `"*": deny` base closes `task` (master
+  spec 7.5). On OpenCode neither agent receives the user's global MCP
+  tools, which the same base closes.
 
 ## 9. Known gaps
 
@@ -163,9 +170,21 @@ v0.6's stand. v0.7 adds:
   no setting to turn it off: the rule against writing game data to it
   stands on trust (master spec 7.7).
 - **The speed bumps are partial**: the denied commands (`psql`,
-  `docker`, `gmctl`) stop the obvious forms only.
-- **Plugin skills** are not hidden by the GM's session settings on
-  Claude Code; the launcher warns about them.
+  `docker`, `gmctl`) stop the obvious forms only. OpenCode's refusal of
+  a path outside the clone (master spec 7.5) sees only some tools and
+  commands: `ls`, `head`, `find` or `ssh` reach outside it. Neither is
+  a boundary of the assistant's purview.
+- **The machine user's own instructions.** Both tools load that user's
+  `~/.claude/CLAUDE.md` into both agents' sessions (OpenCode through its
+  `CLAUDE.md` fallback): the player's, or a teacher's, own instructions,
+  which can widen or contradict a stance. Nothing in the clone stops it;
+  it is on the trust line of whoever owns the machine.
+- **Bundled and plugin skills** are not hidden by the GM's session
+  settings on Claude Code. The launcher warns about enabled plugins. The
+  bundled `plugin-authoring` stays shown to the GM and loads, registering
+  an MCP server: `disableBundledSkills` doesn't reach it and the
+  launcher's warning, which names plugins, doesn't name it. Both are on
+  the trust line of whoever owns the machine.
 - **The skills' listing** in an agent session is settled by the build's
   check, not by documentation.
 

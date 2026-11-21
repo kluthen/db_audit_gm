@@ -48,7 +48,9 @@ O286–O288; the GM and the assistant made agents (D559–D561) raised O289,
 closed by D562, then by D563, which reversed it. The owner then closed
 O282 and O286–O288 (D564–D570) and the game branch raised O290, closed
 at v0.7's approval (D575). Wave 1's chunk 3 raised O291 (D576), open.
-Wave 2's empirical check (G6) raised O300–O302 (D606), open.
+Wave 2's empirical check (G6) raised O300–O302 (D606), closed by the
+owner's rulings of 2026-11-21 (D607–D609). Chunk 8b's side effects of
+the base raised O304 (D610), open.
 
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
@@ -376,49 +378,43 @@ drafts' proposals are labelled GA1…, MD1… and AG1….
   domain's `docs/gm.md`. Chunk 9 doesn't wait on it. Refs:
   [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#82-what-main-carries)
   8.2; [versions/v0.7/build-plan.md](versions/v0.7/build-plan.md) chunk 9.
-- **O300** (soon, v0.7, before chunk 8b; raised by G6, D606) — Do both
-  OpenCode definitions start from `"*": deny`? Their resolved
-  permissions start `* * allow`, so each receives the user's global MCP
-  tools (24 on armenelos) and any OpenCode tool 7.4 and 7.5 don't name;
-  the GM also has `task`, so it can start subagents, the user's
-  included. Claude Code's `tools:` lists give neither agent MCP tools,
-  nor the GM an Agent tool. Recommended: `"*": deny` as each agent's
-  first rule, then the assistant's 7.4 list unchanged, and for the GM the
-  OpenCode match of its Claude Code tools (`read`, `glob`, `grep`,
-  `list`, `edit`, `bash`) and its skills by name: one rule closes MCP,
-  `task` and the GM's web tools, and the two dialects agree (7.1).
-  Alternative: the base for the assistant only, `task: deny` for the GM
-  (its MCP and web tools stay). Either way the OpenCode GM's first live
-  run is the release gate's (G6 had no live model). Refs:
+- **O300** (**closed**, D607, as recommended) — Do both OpenCode
+  definitions start from `"*": deny`? Yes, both: the assistant's 7.4 list
+  after it unchanged, the GM's Claude Code tools' match and its eight
+  skills by name, closing MCP, `task` and the GM's web tools. The
+  alternative (the base for the assistant only, `task: deny` for the GM)
+  was not taken. Refs:
   [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#74-the-assistants-definition)
   7.4, 7.5; [versions/v0.7/build-plan.md](versions/v0.7/build-plan.md) chunk 8.
-- **O301** (soon, v0.7, before chunk 8b; raised by G6, D606) — Is a root
-  `AGENTS.md` dev-only? OpenCode reads a project `AGENTS.md` instead of
-  `CLAUDE.md`, so one carried on `main` would keep the game-mode
-  `CLAUDE.md` from both OpenCode agents; nothing stops a dev-side one
-  (an agent's notes, say) being published today. Recommended: listed
-  dev-only in 8.2, `game-mode/paths` and `publish.py`'s 8.2 constant, as
-  D577 did for `SECURITY_TODO.md`, so `publish-main`'s dev-only check
-  refuses it on `main` while `dev` may keep one. Alternative: the rule
-  written in the developer's `CLAUDE.md` only, nothing checking it.
-  Refs: [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#82-what-main-carries)
-  8.2, 8.3; [versions/v0.7/build-plan.md](versions/v0.7/build-plan.md) chunk 8.
-- **O302** (soon, v0.7, before the release gate; raised by G6, D606) —
-  Two G6 facts the access model's known gaps don't hold. (1) Both tools
-  load the machine user's own `~/.claude/CLAUDE.md` into both agents'
-  sessions (OpenCode through its `CLAUDE.md` fallback): the player's, or
-  a teacher's, own instructions, which can widen or contradict a stance.
-  (2) Claude Code's bundled `plugin-authoring` skill stays shown to the
-  GM and loads, registering an MCP server: `disableBundledSkills` doesn't
-  reach it, and the launcher's warning, which names plugins, can't name
-  it. Recommended: both recorded as known gaps on the trust line of
-  whoever owns the machine (access model 9), and master spec 7.7's "a
-  plugin skill" made "a bundled or plugin skill"; spec text only, no
-  chunk. Alternative for (2): the launcher also sets `"off"` for a
-  hand-kept list of bundled names, if a test shows `skillOverrides`
-  reaches them (in 8b). Refs:
-  [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#77-the-empirical-check)
-  7.6, 7.7; [versions/v0.7/access-model.md](versions/v0.7/access-model.md) 9.
+- **O301** (**closed**, D608, as recommended) — Is a root `AGENTS.md`
+  dev-only? Yes, checked: in 8.2, `game-mode/paths` and `publish.py`'s
+  8.2 constant, with a fixture test. The alternative (a rule in the
+  developer's `CLAUDE.md` only) was not taken. Refs:
+  [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#82-what-main-carries)
+  8.2; [versions/v0.7/build-plan.md](versions/v0.7/build-plan.md) chunk 8.
+- **O302** (**closed**, D609, as recommended) — G6's two facts beyond
+  the known gaps (the machine user's own `~/.claude/CLAUDE.md` in both
+  agents' sessions; Claude Code's bundled `plugin-authoring` shown to the
+  GM and loading): both recorded as known gaps on the machine owner's
+  trust line, 7.7 saying "a bundled or plugin skill"; spec text only. The
+  alternative for the second (a hand-kept list of bundled names set
+  `"off"`) was not taken. Refs:
+  [versions/v0.7/access-model.md](versions/v0.7/access-model.md) 9;
+  [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#77-the-empirical-check) 7.7.
+- **O304** (soon, v0.7; D610) — The OpenCode assistant's folder
+  outside the clone. Its `"*": deny` base refuses any path outside the
+  clone, so a folder the players name for its files there (6.8, D554's
+  "anywhere the players like") is refused on OpenCode; Claude Code asks
+  before writing there. Its reads and the shared SSH socket are
+  unaffected. Default (proposed): the assistant re-allows
+  `external_directory: ask` after its base, restoring D554 and matching
+  Claude Code's ask; a read outside the clone then asks too, the stance
+  unchanged; the GM keeps the refusal. Alternatives: keep the refusal
+  and narrow 6.8 to a folder in the clone, in both dialects' text; or
+  keep it and record OpenCode's narrower reach as a dialect difference.
+  Refs:
+  [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#74-the-assistants-definition)
+  7.4, 6.8.
 
 ## Beyond v1.0: the cloud provider
 

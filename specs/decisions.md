@@ -281,3 +281,34 @@ Take the next number from `doc-ids`; no ID is reused.
   raise O302. OpenCode's unknown-skill error naming every installed skill
   needs nothing: 7.7 asks OpenCode only to refuse, and the names reach the
   GM alone. Now in: [open-questions.md](open-questions.md) O300–O302.
+- **D607 (2026-11-21, owner ruling, relayed by the wave driver; plan v6):
+  both OpenCode definitions start from `"*": deny`, as recommended.** The
+  assistant re-allows 7.4's list unchanged; the GM its Claude Code tools'
+  match (`read`, `glob`, `grep`, `list`, `edit`, `bash`) and its eight
+  skills by name. One rule closes MCP, `task` and the GM's web tools, and
+  the dialects agree (7.1). Closes O300; with D608, G7's rulings. Now in:
+  [master spec](versions/v0.7/master-spec.md#74-the-assistants-definition) 7.4, 7.5;
+  [access model](versions/v0.7/access-model.md) 5, 8; [build plan](versions/v0.7/build-plan.md) chunk 8b.
+- **D608 (2026-11-21, owner ruling, same relay; plan v6): a root
+  `AGENTS.md` is dev-only, as recommended,** listed in 8.2,
+  `game-mode/paths` and `publish.py`'s 8.2 constant, as D577 did for
+  `SECURITY_TODO.md`, with a fixture test: OpenCode reads it instead of
+  `CLAUDE.md`. Closes O301. Now in:
+  [master spec](versions/v0.7/master-spec.md#82-what-main-carries) 8.2, 10;
+  [build plan](versions/v0.7/build-plan.md) chunk 8b.
+- **D609 (2026-11-21, owner ruling, same relay): G6's two other facts
+  recorded as known gaps, as recommended, spec text only:** the machine
+  user's own `~/.claude/CLAUDE.md` in both agents' sessions, and Claude
+  Code's bundled `plugin-authoring`, beyond `disableBundledSkills` and
+  the launcher's warning, both on the machine owner's trust line. Closes
+  O302. Now in: [access model](versions/v0.7/access-model.md) 9;
+  [master spec](versions/v0.7/master-spec.md#77-the-empirical-check) 7.7.
+- **D610 (2026-11-21, spec-writer, from chunk 8b's side effects of
+  D607's base): OpenCode's `external_directory` and `doom_loop` asks,
+  now refusals, recorded as known behaviour,** amended in wave 3: no GM
+  procedure touches a local path outside the clone, none repeats a call.
+  The `*.env` read ask lifted and the `invalid` tool off need nothing:
+  7.4 and 7.5 allow `read` as Claude Code does, and an unknown call still
+  gets its error. The assistant's folder outside the clone raises O304.
+  Now in: [master spec](versions/v0.7/master-spec.md#75-the-gms-definition)
+  7.4, 7.5; [access model](versions/v0.7/access-model.md) 9.
