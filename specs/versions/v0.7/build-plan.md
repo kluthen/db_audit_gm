@@ -422,7 +422,8 @@ Docker: none
 
 ### Chunk 8 — The empirical check's consequences: the GM's refusal of a shared session
 
-Status: planned (conditional on G6)
+Status: in progress (8a merged w3, 1bb6fa6; 8b after G7)
+Record: 8a a5dfc5c, merged as 1bb6fa6; no deviation.
 Wave: 3
 Depends on: G6; 8b also G7
 Architecture capture: none

@@ -873,3 +873,29 @@ cut from `dev` at 2ef76e4.
   (the dev `CLAUDE.md`'s "Dependency security" section); chunk 8a's
   owner (the GM's refusal, settled in plan v5). 8b starts once the plan
   holds the rulings.
+
+### The dev `CLAUDE.md`'s "Dependency security" — 2026-11-21
+
+- security-advisor, 93ced92 (`CLAUDE.md` only, the owner's approval):
+  its standing section after "Game mode"; `publish.py --check-only`: no
+  finding.
+
+### Chunk 8a — merged 2026-11-21
+
+- a5dfc5c, merged as 1bb6fa6; branch `v0.7-c8-gm-refusal` kept for 8b.
+  "**Never the same session.**" follows "Started by name only" in both
+  GM definitions, in the same words: a session whose history holds the
+  game assistant's work is refused, the user asked for a fresh GM
+  session (`tools/play gm`), which picks up a game in progress; its
+  words to the user between `player` comments.
+- **Done when:** the two files identical from `# Game master` on; the
+  never-told search 0 hits (both files); both load (OpenCode: primary,
+  skills `*` deny then the eight, the paragraph in the resolved prompt;
+  Claude Code through `tools/play gm --dev`, one call: Read, Write,
+  Edit, Bash, Skill, the eight plus `plugin-authoring`, the rule quoted).
+- **Checks:** `test_game_master`, `test_publish_main` 41 OK;
+  `publish.py --check-only`: no finding.
+- **Risk:** the refusal rests on the model noticing the assistant's work
+  in its history; the release gate's live 7.7 run is the test.
+- Figures (chunk 8 so far, plan v5 included): 2 agents, 44 tool calls,
+  2.9M tokens in / 39k out, max context 94k, $2.17 at API prices.
