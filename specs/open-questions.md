@@ -38,7 +38,7 @@ v1.0+ (D248).
 v0.6 was released on 2026-11-20 (D599). How its questions were raised
 and closed is archived with them; O251 and O269 closed once built
 (D602). O298 and O299, raised in its wave 4 and ruled at G11 (D601),
-stay open until done (below).
+stay open until done (below); O299 done at v0.7's release gate (D613).
 
 On 2026-11-19 the game assistant's draft opened (D545–D547), outside
 v0.6, raising O274–O285; the owner's rulings the same day placed it in
@@ -47,11 +47,13 @@ widened O282 into the repository's game mode (D555–D557), and raised
 O286–O288; the GM and the assistant made agents (D559–D561) raised O289,
 closed by D562, then by D563, which reversed it. The owner then closed
 O282 and O286–O288 (D564–D570) and the game branch raised O290, closed
-at v0.7's approval (D575). Wave 1's chunk 3 raised O291 (D576), open.
+at v0.7's approval (D575). Wave 1's chunk 3 raised O291 (D576), closed
+at the release gate (D612).
 Wave 2's empirical check (G6) raised O300–O302 (D606), closed by the
 owner's rulings of 2026-11-21 (D607–D609). Chunk 8b's side effects of
 the base raised O304 (D610), closed by the owner's ruling the same day
-(D611).
+(D611). The release gate's deferral of OpenCode's live run raised O305
+(D614), open.
 
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
@@ -256,9 +258,9 @@ G10.4 (D597); no content changed. Both ruled by the owner at G11 on
   policy's settings, in a later build touching the clinic (v0.7 or the
   clinic's fake aging), before it is next played; it now needs that
   build.
-- **O299** (v0.7, the audit grid; raised at G10.4 from chunk 17c;
-  **ruled**, D601, as recommended; open until the owner's amended grid
-  is copied in) — The
+- **O299** (**closed**, D613: the owner's amended grid copied in,
+  de21e0a; raised at G10.4 from chunk 17c; ruled, D601, as
+  recommended) — The
   owner's audit grid ([references/grille-audit-pg.md](../references/grille-audit-pg.md),
   a verbatim copy, D558) says every query is read-only and to run them
   in a `SET default_transaction_read_only = on;` session, but its
@@ -271,8 +273,9 @@ G10.4 (D597); no content changed. Both ruled by the owner at G11 on
   naming the exception), the copy refreshed; the alternative is the
   copy left verbatim and the game assistant's notes pointing it out.
   Refs: [v0.7 master spec](versions/v0.7/master-spec.md#615-the-audit-grid) 6.15.
-  Ruled so: the owner amends his grid, and the copy is refreshed; it
-  now needs the owner's amended grid.
+  Ruled so: the owner amends his grid, and the copy is refreshed. Done
+  (D613): the header names the sampling block as the one exception, the
+  block's opening comment says why.
 
 ## v0.5: scope, the domain procedure, post-mortems
 
@@ -367,8 +370,8 @@ drafts' proposals are labelled GA1…, MD1… and AG1….
   is wanted. The alternative, rewriting `main`'s history to strip that
   material, needs a force-push that breaks every clone. Refs:
   [versions/v0.7/game-mode.md](versions/v0.7/game-mode.md) 3.
-- **O291** (soon, v0.7, before the release gate's first publish; raised
-  by plan v3, D576) — Is the clinic's trap catalogue GM material `main`
+- **O291** (**closed**, D612, as recommended; raised by plan v3, D576)
+  — Is the clinic's trap catalogue GM material `main`
   must carry? The carried domain notes list each trap by number with a
   gloss and defer its witness and where it is fixed to v0.5's
   `clinic-traps.md` and the domain specs, which stay in `specs/`. A GM
@@ -379,6 +382,8 @@ drafts' proposals are labelled GA1…, MD1… and AG1….
   domain's `docs/gm.md`. Chunk 9 doesn't wait on it. Refs:
   [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#82-what-main-carries)
   8.2; [versions/v0.7/build-plan.md](versions/v0.7/build-plan.md) chunk 9.
+  Closed so: the notes suffice; no chunk carries the witnesses, and the
+  first publish no longer waits on it.
 - **O300** (**closed**, D607, as recommended) — Do both OpenCode
   definitions start from `"*": deny`? Yes, both: the assistant's 7.4 list
   after it unchanged, the GM's Claude Code tools' match and its eight
@@ -412,6 +417,19 @@ drafts' proposals are labelled GA1…, MD1… and AG1….
   difference) were not taken. Refs:
   [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#74-the-assistants-definition)
   7.4, 6.8; [versions/v0.7/build-plan.md](versions/v0.7/build-plan.md) chunk 10.
+- **O305** (later, before v1.0 or as soon as a live OpenCode model is
+  available; raised by D614) — OpenCode's live rerun, deferred from
+  v0.7's release gate: 7.7 in OpenCode on a live model (the assistant's
+  skills, the GM's refusal of a skill not its own, `CLAUDE.md` loaded
+  unasked, memory across sessions), and 6.11's refusals after a real
+  agent switch in a running OpenCode session (G6's c3; chunk 8a's risk
+  that the GM's refusal rests on the model noticing the other's work).
+  G6's OpenCode answers came from a recording stand-in; the default
+  provider, LLMWard, was down and no other enabled. Default (proposed):
+  a v1.0 gating item, run earlier if a live model is set up; a finding
+  then takes 7.7's consequence in the version that runs it. Refs:
+  [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#77-the-empirical-check)
+  7.7, 11 item 4, 16; [versions/README.md](versions/README.md#v10-gating).
 
 ## Beyond v1.0: the cloud provider
 

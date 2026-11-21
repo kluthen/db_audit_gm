@@ -37,6 +37,9 @@ informative (D558).
 
 ## Open
 
-Nothing: every question closed and the plan approved (D574, D575).
-Next: `v0.7-spec` merged into `main` (G2), then wave 1 (chunks 1–3);
-waves 2 and 3 after v0.6's release and the switch to `dev` (G3, G4).
+O305 (D614): OpenCode's live rerun of the empirical check, deferred
+from the release gate for want of a live OpenCode model, a candidate
+for [v1.0 gating](../README.md#v10-gating). Every other question of
+v0.7 is closed (O291 by D612, O299 done by D613); all four waves are
+merged into `dev`, the release gate (`v0.7-rg`) next, as the
+[build plan](build-plan.md#release-gate) v8 lists it.

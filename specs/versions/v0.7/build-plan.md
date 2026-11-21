@@ -1,14 +1,15 @@
 # v0.7 — Build plan
 
-Status: v7 (2026-11-21): the owner's ruling on O304 written in, chunk 10
-inserted in a new wave 4 for the OpenCode assistant's
-`external_directory: ask` (spec D611).
+Status: v8 (2026-11-21): the owner's release-gate rulings written in:
+O291 closed, the first publish no longer waiting on it (spec D612);
+OpenCode's live rerun deferred, the release gate's 7.7 rerun live in
+Claude Code only (spec D614, O305).
 **Approved by the owner on 2026-11-19** with it ("approved. you may
 merge. ok"; spec D574); G1 and G5 cleared.
 Written from: [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated 2026-11-19, the master
 spec amended in waves 1 to 4 and the access model in waves 3 and 4
-(spec D577, D604, D607–D611). The model
+(spec D577, D604, D607–D611) and at the release gate (spec D613–D615). The model
 is `~/.local/share/dev_team/references/build-plan-model.md`; this plan
 states only its deltas.
 
@@ -121,7 +122,10 @@ at the wave preflight (chain of two).
   assistant) or a skill not its own (the GM); the OpenCode questions
   (`CLAUDE.md` loaded unasked, memory across sessions, switching agents
   in a running session). Answers in the wave log. G6's OpenCode answers
-  came from a recording stand-in model: the release gate's run is live.
+  came from a recording stand-in model, and stay its answers for v0.7:
+  the release gate reruns 7.7 live in Claude Code only, OpenCode's live
+  run deferred (spec D614, O305), with the refusals after a real agent
+  switch it would test.
 - **The GM agent's regression**, wave 2's gate: one short smoke scenario
   set up, handed over and judged by the GM agent, its figures beside
   v0.6's gate run of the same scenario.
@@ -482,7 +486,7 @@ Docker: none
 - Verification: chunk checks (the agent-definition check in both tools);
   the never-told search; for 8b, 7.7's two OpenCode runs on the
   recording stand-in G6 used when no live model is available (the live
-  run is the release gate's). No regression smoke: no GM procedure
+  run deferred past v0.7, spec D614, O305). No regression smoke: no GM procedure
   changes, and the release gate reruns it.
 
 ### Chunk 10 — The OpenCode assistant's ask outside the clone
@@ -526,10 +530,28 @@ Docker: none
 
 ## Release gate
 
-Against master spec [11](master-spec.md#11-definition-of-done), on `dev`,
-after the last wave's gate: every item; the
-empirical check rerun in both tools; the full unit suite and the GM
-agent's regression smoke; release notes on v0.7's page. Then, with G5
-cleared, the first `publish-main` run from the release commit produces
-the first game-mode `main` (item 6), its checks green; the push command
-is printed and runs only on the owner's word.
+Against master spec [11](master-spec.md#11-definition-of-done) and
+[12](master-spec.md#12-the-release-gate), on `dev`, after the last
+wave's gate, each test under 30 minutes, Docker under the lock:
+
+1. Items 1 to 10 on the merged code, item 4 as its dated note says
+   (spec D614): every agent definition loading in its tool by the chunk
+   check (OpenCode's two commands, no model needed; the headless
+   `claude -p --agent` run).
+2. The empirical check (master spec 7.7) rerun live in Claude Code only,
+   on a throwaway clone of `dev`: the assistant lists none of the GM's
+   skills and invokes none; the GM hides and refuses a user-level skill
+   and still shows the bundled one. Answers in the wave log.
+3. The full unit suite and the GM agent's regression smoke
+   (`smoke-scenario.sh` on `bookshop-new-server`, through `tools/play gm
+   --dev`).
+4. Release notes on v0.7's page, naming what is deferred (below).
+5. With G5 cleared and O291 closed (spec D612), the first `publish-main`
+   run from the release commit produces the first game-mode `main`
+   (item 6), its checks green; the push command is printed and runs
+   only on the owner's word.
+
+Deferred (spec D614, O305), no longer release-gate items: 7.7 rerun in
+OpenCode on a live model (all three of its bullets), and 6.11's
+refusals after a real agent switch in a running OpenCode session, the
+GM's (chunk 8a's risk) among them.
