@@ -848,3 +848,28 @@ $1.26; outside chunks $6.93. No agent passed 300k of context.
   in `game-mode/CLAUDE.md`.
 - G7 clears once spec-writer records O300 and O301; all of it lands on
   wave 3's branch.
+
+### Open after wave 2
+
+- **Merged into `dev`** on the owner's word (2026-11-21, 2ef76e4, not
+  pushed); the wave worktree and its chunk branches removed.
+- **G7** (O300, O301): ruled by the owner 2026-11-21 (above); clears
+  once spec-writer records the rulings, on wave 3's branch.
+- **Still open with the owner:** O291 (before the first publish);
+  master spec 10's `claude agents` note.
+- **Branches left:** none of wave 2's.
+
+## Wave 3 — started 2026-11-21
+
+Chunk 8 (8a, then 8b), κ = 2 counting docs agents' work beside it as
+none. Branch `v0.7-w3`, worktree `/home/bastien/work/db_audit_gm-wt/v0.7-w3`,
+cut from `dev` at 2ef76e4.
+
+- **Gates:** G6 done (2026-11-20); G7 ruled 2026-11-21, to be recorded.
+- **No wave preflight** (no intent register); no capture (chunk 8 names
+  none).
+- **Dispatched together:** spec-writer (record O300–O302 as ruled, amend
+  7.4, 7.5, 7.7, 8.2 and the access model, narrow 8b); security-advisor
+  (the dev `CLAUDE.md`'s "Dependency security" section); chunk 8a's
+  owner (the GM's refusal, settled in plan v5). 8b starts once the plan
+  holds the rulings.
