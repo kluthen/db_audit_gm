@@ -1,14 +1,14 @@
 # v0.7 — Build plan
 
-Status: v6 (2026-11-21): the owner's G7 rulings written in, 8b holding
-O300's deny bases and O301's dev-only `AGENTS.md` (spec D607, D608;
-O302 spec text only, D609).
+Status: v7 (2026-11-21): the owner's ruling on O304 written in, chunk 10
+inserted in a new wave 4 for the OpenCode assistant's
+`external_directory: ask` (spec D611).
 **Approved by the owner on 2026-11-19** with it ("approved. you may
 merge. ok"; spec D574); G1 and G5 cleared.
 Written from: [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated 2026-11-19, the master
-spec amended in waves 1, 2 and 3 and the access model in wave 3 (spec
-D577, D604, D607–D609). The model
+spec amended in waves 1 to 4 and the access model in waves 3 and 4
+(spec D577, D604, D607–D611). The model
 is `~/.local/share/dev_team/references/build-plan-model.md`; this plan
 states only its deltas.
 
@@ -21,7 +21,7 @@ states only its deltas.
   `dev` branch.
 - **The switch** (master spec 8.6) is a gate, not a chunk (G4): once
   v0.6 is released and wave 1 merged, the driver creates `dev` from
-  `main` on the owner's word. Wave 1 merges into `main`; waves 2 and 3
+  `main` on the owner's word. Wave 1 merges into `main`; waves 2 to 4
   are cut from `dev` and merge into it. `main` changes after that only
   through `publish-main`, first run at the release gate.
 - **No data preflight**: the repository keeps no data register (all its
@@ -48,11 +48,13 @@ states only its deltas.
 | 1 | 1, 2, 3 | G1, G2 | merged (2026-11-19, ac17153) |
 | 2 | 4, 5, 6, 7, 9 | G3, G4, wave 1 | merged (2026-11-21, 2ef76e4) |
 | 3 | 8 (8a, then 8b) | G6; 8b also G7 | merged (2026-11-21); one chunk because it holds only what G6 found (spec D605), the GM's refusal and what the owner adopts from G6's other observations, every other chunk being merged. |
+| 4 | 10; one chunk because it holds only the owner's ruling on O304, raised by chunk 8b (spec D611), every other chunk being merged | wave 3 | merged (2026-11-21) |
 
 ```
 G1, G2 ──> wave 1: 1, 2, 3
 G3, G4 ──> wave 2: 4 ──> 5 (capture W2: the GM's skill names); 6; 7; 9
 wave 2 gate (G6) ──> wave 3: 8a ──> 8b (G7: O300, O301)
+wave 3 (O304, spec D611) ──> wave 4: 10
 G5 ──> release gate (first publish)
 ```
 
@@ -76,7 +78,7 @@ at the wave preflight (chain of two).
   `/home/bastien/work/db_audit_gm-wt/v0.7-w<n>`; chunks
   `v0.7-c<id>-<slug>` in `/home/bastien/work/db_audit_gm-wt/v0.7-c<id>-<slug>`;
   the release gate `v0.7-rg`. Wave 1 is cut from `main` after G2 and
-  merges into `main`; waves 2 and 3 are cut from `dev` after G4 and
+  merges into `main`; waves 2 to 4 are cut from `dev` after G4 and
   merge into `dev`. Never in the main checkout.
 - **Shared lists**, under the model's in-wave rule: `.gitignore`;
   `tools/tests/__init__.py`'s registrations, if any.
@@ -482,6 +484,45 @@ Docker: none
   recording stand-in G6 used when no live model is available (the live
   run is the release gate's). No regression smoke: no GM procedure
   changes, and the release gate reruns it.
+
+### Chunk 10 — The OpenCode assistant's ask outside the clone
+
+Status: merged (w4, 688873e)
+Record: 937a749, merged as 688873e; no deviation.
+Wave: 4
+Depends on: chunk 8 (8b's `"*": deny` base), spec D611
+Architecture capture: none
+Docker: none
+
+- Goal: the OpenCode assistant asks the player before touching a path
+  outside the clone instead of refusing it, so a folder the players
+  name for its files there (master spec 6.8) works as on Claude Code;
+  the GM keeps the refusal.
+- Scope: in: `external_directory: ask` as the assistant's second rule,
+  right after `"*": deny`, its other rules unchanged and in their order;
+  a test asserting the assistant's base and the ask after it, and one
+  asserting the GM's base with no `external_directory` rule. Out: the GM's
+  definition; the Claude Code dialect, which already asks before
+  writing outside its starting folder (the two-dialect rule, master
+  spec 7.1: nothing to change there); the prompt body; the `doom_loop`
+  refusal.
+- Files: `.opencode/agents/game-assistant.md`,
+  `tools/tests/test_game_assistant.py`, `tools/tests/test_game_master.py`.
+- Spec sections: [master spec 7.4](master-spec.md#74-the-assistants-definition),
+  [7.5](master-spec.md#75-the-gms-definition) (unchanged, the GM's
+  refusal), [6.8](master-spec.md#68-what-it-writes); item 1.
+- Done when: `opencode debug agent game-assistant` shows the
+  assistant's own rules starting with `* * deny` then
+  `external_directory * ask`, the rest resolving as before;
+  `opencode debug agent game-master` still shows no `external_directory`
+  rule of its own after its base; `test_game_assistant.py` and
+  `test_game_master.py` green, the assistant's new assertion failing
+  on its definition before the change.
+- Verification: chunk checks (the agent-definition check in OpenCode;
+  the Claude Code file unchanged, as Scope says). A run, if one is
+  wanted, on the recording stand-in `fakellm.py` G6 used (no live model
+  here): the assistant asked to write a file in a folder outside the
+  clone gets the ask, not a refusal.
 
 ## Release gate
 

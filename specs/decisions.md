@@ -309,6 +309,15 @@ Take the next number from `doc-ids`; no ID is reused.
   procedure touches a local path outside the clone, none repeats a call.
   The `*.env` read ask lifted and the `invalid` tool off need nothing:
   7.4 and 7.5 allow `read` as Claude Code does, and an unknown call still
-  gets its error. The assistant's folder outside the clone raises O304.
+  gets its error. The assistant's folder outside the clone raises O304;
+  D611 then re-allows the assistant's `external_directory` ask.
   Now in: [master spec](versions/v0.7/master-spec.md#75-the-gms-definition)
   7.4, 7.5; [access model](versions/v0.7/access-model.md) 9.
+- **D611 (2026-11-21, owner ruling, wave 3's answers; plan v7): the
+  OpenCode assistant re-allows `external_directory: ask`, as
+  recommended,** right after its `"*": deny` base: a folder the players
+  name outside the clone (6.8, D554) is written after their answer, as
+  Claude Code asks; a read outside the clone asks too, the stance
+  unchanged. The GM keeps the refusal. Closes O304. Now in:
+  [master spec](versions/v0.7/master-spec.md#74-the-assistants-definition) 7.4, 7.5;
+  [access model](versions/v0.7/access-model.md) 9; [build plan](versions/v0.7/build-plan.md) chunk 10.

@@ -1051,3 +1051,91 @@ By chunk: 8, $2.82 (34%); outside chunks $5.50. No agent over 300k.
   `external_directory: ask` back right after its `"*": deny` base; the
   GM keeps the refusal. To spec-writer after the merge, for the record
   and a small inserted chunk before the release gate.
+
+## Wave 4 — started 2026-11-21
+
+- Branch `v0.7-w4`, worktree `~/work/db_audit_gm-wt/v0.7-w4`, cut from
+  dev 924ca1e (wave 3 merged).
+- Plan v7 (spec-writer, 4ce0336, then bbbc04b): D611 records the
+  owner's O304 ruling and closes O304; master spec 7.4, 7.5's wording,
+  access model 9 and D610's forward pointer amended; chunk 10 inserted
+  as wave 4, alone, before the release gate.
+- Preflight: none (no intent register, no data register); no
+  dependency added, so no security-advisor preflight.
+- Chunk 10 dispatched (coding-leader). The recording stand-in
+  `fakellm.py` is handed to it from the driver's scratchpad.
+
+### Chunk 10 — merged 2026-11-21
+
+- 937a749, merged as 688873e; worktree and branch removed. No
+  deviation, no stop.
+- `.opencode/agents/game-assistant.md`: `external_directory: ask` as the
+  second rule after `"*": deny`; the tests assert the assistant's base
+  then the ask, and the GM's base with no `external_directory` key (the
+  assistant's assertion failed before the change).
+- `opencode debug agent`: the assistant's own rules read `* * deny`,
+  `external_directory * ask`, then the 15 rules as before (one rule
+  added, none removed, tools and prompt identical); the GM unchanged.
+- Full unit suite 1591 OK, 2 skipped, 401 s.
+- Stand-in run (`fakellm.py`, a scripted write outside the clone): the
+  assistant gets the ask (auto-rejected by headless `opencode run`), the
+  GM the refusal. Only the `external_directory` ask was seen; the
+  assistant's own `edit: "*": ask` would follow once a player agrees.
+- Figures: 1 agent, 27 tool calls, 1.8M tokens in / 12k out, max
+  context 76k, $0.93 at API prices.
+- **Every chunk of wave 4 is merged.** The wave gate follows.
+
+### Wave 4 gate — 2026-11-21: passed
+
+coding-executor, armenelos, 09:06–09:14 CET, at 6e5cd3e; suite and
+smoke under the lock. No fix commit.
+
+1. Full unit suite: 1591 OK, 2 skipped, 404 s.
+2. `sh -n` 352 files, `py_compile` 488 files: 0 failures (same lists).
+3. Agents load. OpenCode 1.18.32: assistant 83 rules, its own from rule
+   66: `* * deny`, `external_directory * ask`, then 7.4's as before, the
+   tool-output allow appended last; GM 82 rules, 7.5's, no
+   `external_directory` rule of its own. Claude Code 2.1.330: assistant
+   8 s, tools Read Write Edit Bash WebFetch WebSearch, no GM skill; GM
+   through `tools/play gm --dev` 13 s, tools Read Write Edit Bash Skill,
+   its eight skills plus the bundled `plugin-authoring` (known gap,
+   which it flagged as not its own); quoted "Never the same session."
+4. GM regression smoke, bookshop-new-server: PASS 19 / FAIL 0 in 22 s;
+   GM run 52 s, 5 turns (the prompt asked for the exact command, so no
+   refused compound attempts this time); the GM judged PASS against the
+   answer key, f2's `work_mem` line word for word; clean teardown.
+5. `doc-ids lint spec` 0/0; `lint plan` 10 chunks, 0 unresolved;
+   `publish.py --check-only` no finding on 6e5cd3e.
+6. Worktree clean.
+
+Artefacts: scratchpad `v07w2/gate4/` (session-local).
+
+### Wave 4 sync — 2026-11-21
+
+No intent or data register; no dependency changed (diff from dev
+924ca1e: the assistant's OpenCode definition, two test files, the spec
+tree). Nothing to sync.
+
+### Wave 4 report — 2026-11-21
+
+- Chunk 10 merged; none moved. Gate passed. `doc-ids compare dev
+  v0.7-w4`: 0 collisions.
+- Figures: 4 agents, 106 tool calls, 7.1M tokens in / 51k out, max
+  context 115k, $3.71 at API prices. By role: spec-writer $1.18,
+  coding-executor $0.96, coding-leader $0.93, driver $0.65. No agent
+  over 300k.
+
+### Open after wave 4 (for the release gate)
+
+- Every chunk of v0.7 is merged once wave 4 merges into dev.
+- Release gate (`v0.7-rg`, per the plan): the live 7.7 rerun (OpenCode
+  needs a live model: LLMWard, the default provider, is down and is
+  another project's stack, not ours to start; the owner says how);
+  the GM's refusal after a real agent switch; the first publish to
+  `main` through `publish-main`, which needs **O291** (trap witnesses)
+  answered first; push only on the owner's word.
+- Also open from wave 1: master spec 10's `claude agents` note (owner).
+- Known gap: the bundled `plugin-authoring` skill stays visible in the
+  GM's Claude Code session (wave 2 onwards).
+
+The owner, 2026-11-21: merge wave 4 into dev ("Merge into dev").
