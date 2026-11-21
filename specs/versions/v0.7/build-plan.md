@@ -1,13 +1,14 @@
 # v0.7 — Build plan
 
-Status: v5 (2026-11-20): chunk 8 rescoped from G6's findings, 8a the
-GM's 6.11 refusal, 8b what the owner adopts of O300 and O301 behind G7
-(spec D605, D606).
+Status: v6 (2026-11-21): the owner's G7 rulings written in, 8b holding
+O300's deny bases and O301's dev-only `AGENTS.md` (spec D607, D608;
+O302 spec text only, D609).
 **Approved by the owner on 2026-11-19** with it ("approved. you may
 merge. ok"; spec D574); G1 and G5 cleared.
 Written from: [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated 2026-11-19, the master
-spec amended in waves 1 and 2 (spec D577, D604). The model
+spec amended in waves 1, 2 and 3 and the access model in wave 3 (spec
+D577, D604, D607–D609). The model
 is `~/.local/share/dev_team/references/build-plan-model.md`; this plan
 states only its deltas.
 
@@ -38,7 +39,7 @@ states only its deltas.
 | G4 | The switch: wave 1 merged into `main`, then `dev` created from `main` at v0.6's release commit (or the merge after it holding wave 1); every open branch's base noted in the wave log | owner's word, driver | waves 2, 3 | done (2026-11-20: `dev` created at `main` 820a756, on the owner's word at v0.6's G11) |
 | G5 | `main`'s history and `dev`'s remote: one snapshot commit per publish, history never rewritten, `dev` kept off the public remote | owner ruling | the release gate's first publish | done (2026-11-19, spec D575) |
 | G6 | The empirical check (master spec 7.7) recorded in both tools, at wave 2's gate | wave 2's gate | chunk 8 (whether it runs) | done (2026-11-20, wave log "G6"; OpenCode on a recording stand-in, no live model: chunk 8 runs for c3) |
-| G7 | The owner's rulings on O300 (the OpenCode agents' permission bases) and O301 (`AGENTS.md` dev-only) | owner | chunk 8b (whether it runs, and what it holds) | open |
+| G7 | The owner's rulings on O300 (the OpenCode agents' permission bases) and O301 (`AGENTS.md` dev-only): both adopted, 2026-11-21 | owner; recorded by spec-writer (spec D607, D608) | chunk 8b | open |
 
 ## Waves
 
@@ -51,7 +52,7 @@ states only its deltas.
 ```
 G1, G2 ──> wave 1: 1, 2, 3
 G3, G4 ──> wave 2: 4 ──> 5 (capture W2: the GM's skill names); 6; 7; 9
-wave 2 gate (G6) ──> wave 3: 8a ──> 8b (only what G7 adopts)
+wave 2 gate (G6) ──> wave 3: 8a ──> 8b (G7: O300, O301)
 G5 ──> release gate (first publish)
 ```
 
@@ -431,8 +432,8 @@ Docker: none
 
 - Goal: the GM, like the assistant, refuses a session whose history
   holds the other agent's work (master spec 6.11), the consequence 7.7
-  gives G6's finding that OpenCode switches agents; and the OpenCode
-  answers the owner adopts from G6's other observations.
+  gives G6's finding that OpenCode switches agents; and the two answers
+  the owner adopted from G6's other observations (O300, O301).
 - Scope: in, 8a: the refusal in the GM's core file, in both dialects,
   under "Started by name only": a session whose history holds the game
   assistant's work (the tool let it switch agents mid-session, say) is
@@ -441,14 +442,18 @@ Docker: none
   says; its words to the user marked for the never-told convention like
   the GM's other player-facing lines. 6.11 already required it of both
   agents; chunk 4's scope didn't name it, so neither GM definition has
-  it (wave log, G6, c3). In, 8b, only what G7 adopts: O300's
-  `"*": deny` bases in both OpenCode definitions (Claude Code's `tools:`
-  lists already exclude what they close, so the other dialect is
-  unchanged); O301's `AGENTS.md` in `game-mode/paths` and `publish.py`'s
-  8.2 constant. Out: the GM skills' descriptions, a project
-  `opencode.json`, OpenCode's memory (G6's a, b, c1, c2: no
-  consequence); the game-mode `README.md`'s line on one agent per
-  session (chunk 7 wrote it); O302 (spec text, spec-writer's);
+  it (wave log, G6, c3). In, 8b, as G7 ruled (spec D607, D608): O300's
+  `"*": deny` as the first rule of both OpenCode definitions, followed
+  for the assistant by its 7.4 rules unchanged and for the GM by 7.5's
+  (`read`, `glob`, `grep`, `list`, `edit`, `bash` allowed, its
+  `skill` rules as they are), nothing else re-allowed; Claude Code's
+  `tools:` lists already exclude what the base closes, so that dialect
+  is unchanged. O301's root `AGENTS.md` in `game-mode/paths` and
+  `publish.py`'s 8.2 constant, with its fixture test. Out: the GM
+  skills' descriptions, a project `opencode.json`, OpenCode's memory
+  (G6's a, b, c1, c2: no consequence); the game-mode `README.md`'s line
+  on one agent per session (chunk 7 wrote it); O302 (spec text only,
+  D609), so no launcher change for bundled skills;
   `disable-model-invocation` (never).
 - Files: 8a `.claude/agents/game-master.md`,
   `.opencode/agents/game-master.md`; 8b `.opencode/agents/game-assistant.md`,
@@ -458,17 +463,20 @@ Docker: none
   [7.7](master-spec.md#77-the-empirical-check); for 8b,
   [7.4](master-spec.md#74-the-assistants-definition),
   [7.5](master-spec.md#75-the-gms-definition) and
-  [8.2](master-spec.md#82-what-main-carries) as G7's rulings amend
-  them; item 4.
+  [8.2](master-spec.md#82-what-main-carries), as amended in wave 3
+  (spec D607, D608), and 10's fixture; item 4.
 - Done when: 8a: both GM definitions state the refusal in the same
   words; the never-told search in the core file's comment prints 0 hits;
-  both definitions load. 8b: `opencode debug agent` shows each agent's
-  permissions starting from deny with only the amended 7.4 or 7.5 tools
-  allowed, no MCP tool and, for the GM, no `task`; a fixture tree
-  carrying a root `AGENTS.md` is refused, with and without the line in
-  the fixture's `game-mode/paths`.
-- Split rule: 8a the refusal, at once; 8b after G7, holding only what it
-  adopts, dropped if it adopts neither.
+  both definitions load. 8b: `opencode debug agent <name>` shows each
+  agent's permissions starting from `"*": deny`, with only 7.4's or
+  7.5's rules allowing anything: no MCP tool for either; for the GM no
+  `task`, `webfetch`, `websearch` or `todowrite`, and only its eight
+  skills; the assistant's rules resolving as before the base; a fixture
+  tree carrying a root `AGENTS.md` is refused by `publish-main`'s check,
+  with and without the line in the fixture's `game-mode/paths`, while
+  the `dev` side keeps it; the full `test_publish_main.py` green.
+- Split rule: 8a the refusal, at once; 8b after G7 (ruled 2026-11-21,
+  both adopted).
 - Verification: chunk checks (the agent-definition check in both tools);
   the never-told search; for 8b, 7.7's two OpenCode runs on the
   recording stand-in G6 used when no live model is available (the live

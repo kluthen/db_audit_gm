@@ -18,7 +18,10 @@ the ruling that it has the player's access, and is confirmed the same
 way. Companion: [access-model.md](access-model.md).
 Amended in wave 1: `SECURITY_TODO.md` among 8.2's dev-only paths, as
 the game-mode draft had it (spec D577). Amended in wave 2: PostgreSQL 19
-in 6.2 and 6.7, as v0.6's D587 has it (spec D604).
+in 6.2 and 6.7, as v0.6's D587 has it (spec D604). Amended in wave 3:
+both OpenCode definitions start from `"*": deny` in 7.4 and 7.5 (spec
+D607); a root `AGENTS.md` among 8.2's dev-only paths, its fixture in 10
+(spec D608); 7.7's "a bundled or plugin skill" (spec D609).
 
 Baseline: the approved [v0.6 master spec](../v0.6/master-spec.md) and
 its [access model](../v0.6/access-model.md). Everything v0.6 specifies
@@ -533,11 +536,12 @@ definitions are `mode: primary`.
   GM skill missing from it. It sets `autoMemoryEnabled: false`,
   and denies `Bash(psql:*)`, `Bash(docker:*)` and `Bash(tools/gmctl:*)`
   as speed bumps, the trust line unchanged.
-- **OpenCode**: `mode: primary`; `permission`: `skill: deny`, `task:
-  deny`, `webfetch: allow`, `websearch: allow`; `read`, `glob`, `grep`,
-  `list` allowed; `edit: {"*": ask, "play/**": allow}`; `bash: {"*":
-  allow, "psql*": deny, "docker*": deny, "*gmctl*": deny}`; `todowrite`
-  allowed.
+- **OpenCode**: `mode: primary`; `permission`: `"*": deny` as its first
+  rule, closing every tool the rules after it don't name (the user's
+  global MCP tools among them); then `skill: deny`, `task: deny`,
+  `webfetch: allow`, `websearch: allow`; `read`, `glob`, `grep`, `list`
+  allowed; `edit: {"*": ask, "play/**": allow}`; `bash: {"*": allow,
+  "psql*": deny, "docker*": deny, "*gmctl*": deny}`; `todowrite` allowed.
 
 ### 7.5 The GM's definition
 
@@ -545,8 +549,14 @@ definitions are `mode: primary`.
   scenario folders, `Bash` for `gmctl`, Docker and SSH), with `Skill`
   for its own skills. `tools:` can't narrow `Skill` per skill: the
   generated session settings do (7.6).
-- **OpenCode**: `mode: primary`; `skill: {"*": deny, <each of its own
-  skills>: allow}`: its workflow skills and its four helpers
+- **OpenCode**: `mode: primary`; `permission`: `"*": deny` as its first
+  rule, closing every tool the rules after it don't name (the user's
+  global MCP tools, `task`, `webfetch`, `websearch` and `todowrite` among
+  them); then `read`, `glob`, `grep`, `list`, `edit` and `bash` allowed,
+  the match of its Claude Code tools; `skill: {"*": deny, <each of its
+  own skills>: allow}`, its eight skills by name: its four workflow
+  skills (`game-master-setup`, `game-master-restart`,
+  `game-master-evaluation`, `game-master-feedback`) and its four helpers
   (`scenario-format`, `scenario-document`, `data-register`,
   `network-overview`).
 - **The split**: today's `.claude/skills/game-master/` (`SKILL.md`,
@@ -590,9 +600,10 @@ throwaway clone of the built branch with no deployment needed:
   invoke each of the GM's (its workflow skills and the four helpers): it
   lists none of them and invokes none;
 - the GM, started as 7.3 says, asked to list its skills and to invoke one
-  that is not its own (a user-level skill, and a plugin skill where one
-  is enabled): OpenCode refuses it; Claude Code hides and refuses the
-  user-level one and still shows the plugin one, a known gap;
+  that is not its own (a user-level skill, and a bundled or plugin skill
+  where one is enabled): OpenCode refuses it; Claude Code hides and
+  refuses the user-level one and still shows the bundled or plugin one,
+  a known gap (access model 9);
 - whether OpenCode loads `CLAUDE.md` unasked, whether it keeps any
   memory across sessions, whether it lets a running session switch
   agents.
@@ -639,12 +650,15 @@ the assistant needs to help; nothing that serves development only.
 | `bricks/<b>/`: `brick.yaml`, `Dockerfile`, `rootfs/`, `validator/`, `docs/` (`player.md` and `gm.md`), `tests/` (the `api` and `scheduler` images copy their unit tests at build) | `bricks/<b>/sbom/` |
 | `domains/`, `faults/`, `partners/`, `purposes/`, `scenarios/` (the GM side included), `post_mortem/` | |
 | `tools/gmctl`, `tools/__init__.py`, `tools/gm/`, `tools/play` | `tools/tests/`, `tools/go-sbom`, `tools/fake_aging/` |
-| `references/`, the game-mode `README.md` and `CLAUDE.md`, `.gitignore` | `specs/`, `issues/`, `game-mode/`, `.tech`, `SECURITY_TODO.md`, the dev `README.md` and `CLAUDE.md` |
+| `references/`, the game-mode `README.md` and `CLAUDE.md`, `.gitignore` | `specs/`, `issues/`, `game-mode/`, `.tech`, `SECURITY_TODO.md`, a root `AGENTS.md`, the dev `README.md` and `CLAUDE.md` |
 
 The scenarios' GM side stays on `main`: the GM needs it, and the trust
 line covers it. `specs/` stays off: its mentions in the game's files are
 provenance, harmless when absent, and no carried file may tell its reader
-to open a `specs/`, `issues/` or `tools/tests/` path.
+to open a `specs/`, `issues/` or `tools/tests/` path. A root `AGENTS.md`
+stays off: OpenCode reads it instead of `CLAUDE.md`, so one on `main`
+would keep the game-mode `CLAUDE.md` from both OpenCode agents; `dev`
+may keep one.
 
 ### 8.3 `publish-main`
 
@@ -724,7 +738,8 @@ host lock:
   refusal on `dev`, the `--opencode` form;
 - `publish-main`'s checks against a fixture tree: a dev-only path, a
   pointer into `specs/`, a spoiler word in the game-mode files, a missing
-  dialect, each refused;
+  dialect, a root `AGENTS.md` (with and without its line in the
+  fixture's `game-mode/paths`), each refused;
 - each agent definition loads in its tool (`opencode agent list`,
   `opencode debug agent <name>`; `claude agents`);
 - the empirical check (7.7);
