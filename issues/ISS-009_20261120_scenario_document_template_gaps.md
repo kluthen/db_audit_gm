@@ -4,8 +4,8 @@
 **Ref:** `ISS-009`
 **Date:** 2026-11-20
 **Severity:** Medium
-**Status:** Open
-**Target:** v0.8 (the owner, 2026-11-22; spec D617)
+**Status:** Resolved
+**Target:** 2026-11-22, before the junior week (the owner, overriding D617)
 **Component:** `.claude/skills/scenario-document/template.md`
 **Affects:** `.claude/skills/scenario-document/SKILL.md`; every scenario's `README.md` (the scenario document) generated from the template: the 34 fixture documents chunk 16 regenerated (`tools/tests/fixtures/*/README.md`), `scenarios/aldermoor-centre/README.md` on its next regeneration
 **Seen on:** v0.6 wave 4, `v0.6-w4` after chunk 16's merge (d24715c); fixtures `fixture-monitoring-v05`, `fixture-reports`, `fixture-register`, `fixture-clinic-load`, `fixture-archive`
@@ -165,3 +165,23 @@ regenerated, 2 unchanged); a second run reproduces all 34 byte for byte.
   D601).
 - **2026-11-22**: not built in v0.7; target set to v0.8 by the owner at
   v0.7's release (spec D617).
+- **2026-11-22**: target moved to 2026-11-22, before the junior week, by
+  the owner (overriding D617). **Resolved**: the template and skill at
+  v0.7 (5e30a2d) take the five cases filed here and the audit's other
+  top items: (1) a node's Options (with a topology fault's option not
+  chosen), Standby of and Standbys; (2) a jobs table for a scheduler's
+  `jobs.yaml` and a non-database node's crontab, the fifth read
+  exception; (3) fake aging's measured figures, under "Fake aging" and
+  in section 7; (4) the domains `load-data` loads under each node and
+  in section 7's restored-backup data; (5) a Weekdays row derived from
+  the schedulers' shapes, game-master-setup's "Real aging" pointing to
+  it; (6) the effective aging minimum, from the fault definition; (7) a
+  crontab entry naming no database, `cron.timezone` unset (pg_cron's
+  GMT); (8) the empty `pg_cron` row; (9) the classification of a
+  `domains:` scenario; (10) chunk 16's calls as rules (host totals and
+  their units, bricks before faults, the starter pack's joining,
+  `cron.schedule`'s role, the aging-minimum column last); (11) the
+  Domain row and (12) the T0 line reworded. The five scenarios' documents
+  regenerated (bd4f8a5). No test covers the document: the fixtures'
+  regeneration, a committed generator and a document-against-files check
+  move to ISS-010, with the audit's remaining gaps.
