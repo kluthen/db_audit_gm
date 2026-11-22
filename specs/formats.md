@@ -1,6 +1,6 @@
 # Formats: scenario, brick, fault
 
-Status: draft v41; its v0.5 items ruled with the v0.5 master spec (D339),
+Status: draft v42; its v0.5 items ruled with the v0.5 master spec (D339),
 amended in v0.5's build (D344, D345, D349, D354) and, after wave 2's gate,
 with its format items as built: the composed load's files, the partners'
 catalogue folder, the owners' traffic folder (D364, D369, D383), and
@@ -60,7 +60,11 @@ v41, after v0.6's wave 4 gate (gate G10.4), with wave 4's forms as
 built (D597): the short fake game's record, which the scenario
 document's "Fake aging" section reads, and that section's sources; the
 fill's transactions per database in its metrics record; the exporter's
-reach on `postgres_exporter` 0.21.1.
+reach on `postgres_exporter` 0.21.1. Draft v42, at ISS-009's fix
+(D619, D620): the scenario document's reads beyond `scenario.yaml` and
+the answer key, the fault definitions' aging minimum and
+`option_absent`, the fifth exception's files and the derived Weekdays
+row, and "Fake aging"'s measured figures from the folder listing.
 
 What a scenario, a brick, a fault definition and, from v0.4, a purpose
 and a domain must contain, and how they are laid out, so that every scenario the GM designs or generates stays
@@ -536,8 +540,21 @@ The owner's requirements (D23), with the earlier rulings that apply:
   answer-key evidence reads where it shows; and the setup's measured
   time from the newest `<id>-short-game-*.txt`: the deploy to
   `restart.at` less the wait for the anchor, the fill's duration within
-  it, the file named, or "not measured" without one. The skill's
-  template holds the wording and the evidence-to-limit table.
+  it, the file named, or "not measured" without one; and the measured
+  figures from the listing of each `nodes/<node>/` folder alone: each
+  `service-times.yaml` a scheduler with keys needs and each
+  `wal-rate.yaml` a primary needs, present or missing, never their
+  content. The skill's template holds the wording and the
+  evidence-to-limit table. The document's other reads beyond
+  `scenario.yaml` and the answer key are the skill's ("Generating it",
+  step 2); from v0.7 they include the fault definitions' `aging.minimum`,
+  for section 5's aging minimum, and `option_absent`, for a node's
+  option a topology fault leaves unchosen; and the fifth exception
+  (D619): a scheduler node's seed `jobs.yaml` and its seed
+  `schedule.yaml`'s `shapes:` and keys, and a non-database node's seed
+  `crontab`, for the jobs listed under the node and for section 1's
+  Weekdays row, a scenario that ages, derived from the shapes' `days:`
+  with no format key (D620).
 
 A scenario is complete whatever the initiator sketched or left out at
 setup: the GM fills the blanks (D16). Recording which items came from the

@@ -37,9 +37,10 @@ D232 and D259 (v0.4); D337, D341, D359, D371, D392, D429, D430 and D470
 close, unused at its archive); D526 (reserved during v0.6's wave 2,
 never used), D531 and D579 (reserved during v0.6's build, never used).
 The live entries below: D601, v0.6's last, kept live until what it
-rules is done: O298 and ISS-009 (O299 done, D613); D616 and D617,
-v0.7's release, written after v0.7's archive (whose files stay
-verbatim) and archived with the next milestone.
+rules is done: O298 (O299 done, D613; ISS-009 resolved, D618); D616
+and D617, v0.7's release, written after v0.7's archive (whose files
+stay verbatim); D618 to D620, ISS-009's fix before the junior week;
+all archived with the next milestone.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -59,3 +60,24 @@ Take the next number from `doc-ids`; no ID is reused.
   having built it; amends D601's placement, which stays live until O298
   and ISS-009 are done. Now in:
   [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md) "Target".
+- **D618 (2026-11-22, the owner): "fix ISS-009 before the junior
+  week",** overriding D617's v0.8 target. A read-only sweep found 20
+  gaps; the top 10 and two one-liners were fixed (merge `8996615`), the
+  rest is ISS-010, target v0.8. D601 now stays live for O298 alone. Now in:
+  [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md) "Target", "Status";
+  [ISS-010](../issues/ISS-010_20261122_scenario_document_template_remaining_gaps.md).
+- **D619 (2026-11-22, the driver, under the owner's delegation, "I'll
+  bow to your recommendations"): the scenario document's fifth read
+  exception,** a scheduler node's seed `jobs.yaml`, its `schedule.yaml`'s
+  shapes and keys, a non-database node's crontab; their jobs listed
+  under the node. The fourth (fault definitions) also gives the aging
+  minimum and `option_absent`. Now in:
+  [scenario-document](../.claude/skills/scenario-document/SKILL.md) "Generating it" step 2;
+  [formats.md](formats.md#what-a-scenario-must-contain) "The scenario document".
+- **D620 (2026-11-22, the driver): a scenario's weekday dependence is
+  derived** from the schedulers' `schedule.yaml` `days:`, no new format
+  key: section 1's "Weekdays" row, which game-master-setup's "Real
+  aging" points to. Now in:
+  [template](../.claude/skills/scenario-document/template.md) section 1;
+  [game-master-setup](../.claude/skills/game-master-setup/SKILL.md#setup) "Real aging";
+  [formats.md](formats.md#what-a-scenario-must-contain).
