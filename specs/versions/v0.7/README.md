@@ -1,8 +1,10 @@
 # v0.7 — the game assistant
 
-Status: draft v4. **Release gate passed** on 2026-11-21 on `v0.7-rg`
-(D612–D615), merged into `dev` (`8877a20`); the first `publish-main`
-run waits for the owner's word (below). **Archived** on 2026-11-22: the
+Status: draft v5. **Released** on 2026-11-22: the first `publish-main`
+run, from `dev` `1463c44` on the owner's word, made `main` `530ca24`,
+the first game-mode `main`, pushed to origin (D616). **Release gate
+passed** on 2026-11-21 on `v0.7-rg` (D612–D615), merged into `dev`
+(`8877a20`). **Archived** on 2026-11-22: the
 build plan, the three drafts, the decisions and the resolved questions
 in [archive/v0.7/](../../archive/v0.7/README.md); this page, the
 master spec, the access model and the [wave log](wave-log.md) stay.
@@ -46,16 +48,18 @@ from the release gate for want of a live OpenCode model, a candidate
 for [v1.0 gating](../README.md#v10-gating). Every other question of
 v0.7 is closed (O291 by D612, O299 done by D613); all four waves are
 merged into `dev`, and the release gate (`v0.7-rg`) ran on 2026-11-21
-(below). The first `publish-main` run (master spec 11 item 6) waits for
-the owner's word.
+(below). The first `publish-main` run (master spec 11 item 6) made
+`main` `530ca24` on 2026-11-22, pushed (D616).
 
-Carried from v0.6 and still open at v0.7's close: O298 (D601), and
+Carried from v0.6 and still open at v0.7's release: O298 (D601), and
 [ISS-009](../../../issues/ISS-009_20261120_scenario_document_template_gaps.md),
-which D601 placed in v0.7 and which no v0.7 chunk built.
+which D601 placed in v0.7 and which no v0.7 chunk built; the owner
+retargeted it to v0.8 on 2026-11-22 (D617).
 
 ## Release notes
 
-v0.7, release gate run on 2026-11-21 on `v0.7-rg`, cut from `dev` at
+v0.7, released 2026-11-22 (`main` `530ca24`, pushed; D616); release
+gate run on 2026-11-21 on `v0.7-rg`, cut from `dev` at
 `f86a6fe` once wave 4 had merged, with plan v8 and the owner's rulings
 D612–D615: on armenelos, every Docker run under the host lock and a
 sleep inhibitor, each item under 30 minutes, no full game and no aging
@@ -105,7 +109,8 @@ documentation only); every other brick at its v0.6 version.
 ### Release gate results
 
 1. **The definition of done, items 1 to 10, on the merged code: met,
-   but item 6**, which is the release gate's last step (below). Every
+   but item 6**, which is the release gate's last step (below), met on
+   2026-11-22 (item 5). Every
    agent definition loads in its tool: OpenCode 1.18.32 lists
    `game-assistant (primary)` and `game-master (primary)`, and
    `opencode debug agent` resolves 7.4's and 7.5's rules; the headless
@@ -126,10 +131,15 @@ documentation only); every other brick at its v0.6 version.
    137 PASS, 0 FAIL in 94 s; `doc-ids lint spec`, `doc-get lint plan`
    and `publish.py --check-only` clean.
 4. **Release notes**: these.
-5. **The first publish** (DoD item 6): `publish.py --check-only` finds
-   nothing on the release commit; the run that commits the first
-   game-mode `main` is the driver's, on the owner's word, and the push
-   after it too.
+5. **The first publish** (DoD item 6): **done 2026-11-22** (D616).
+   `publish.py --check-only` found nothing on the release commit; on
+   the owner's word ("Publish and push") the driver ran `publish-main`
+   from `dev` `1463c44`, making `main` `530ca24`, `publish.py`
+   reporting no finding; its tree holds no `specs/`, `issues/`,
+   `game-mode/`, `publish-main` or `SECURITY_TODO.md`, and game mode's
+   settings have `autoMemoryEnabled: false`. Pushed to origin, a
+   fast-forward (`7a62c54..530ca24`) carrying v0.6's 50 unpushed
+   commits (D575); `dev` has no upstream.
 
 Details in the [wave log](wave-log.md#release-gate-run--2026-11-21).
 

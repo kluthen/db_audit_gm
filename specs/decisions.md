@@ -36,8 +36,10 @@ D232 and D259 (v0.4); D337, D341, D359, D371, D392, D429, D430 and D470
 (reserved during v0.5 and never used); D477–D479 (set aside for v0.5's
 close, unused at its archive); D526 (reserved during v0.6's wave 2,
 never used), D531 and D579 (reserved during v0.6's build, never used).
-The live entry below is D601, v0.6's last, kept live until what it
-rules is done: O298 and ISS-009 (O299 done, D613).
+The live entries below: D601, v0.6's last, kept live until what it
+rules is done: O298 and ISS-009 (O299 done, D613); D616 and D617,
+v0.7's release, written after v0.7's archive (whose files stay
+verbatim) and archived with the next milestone.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -46,3 +48,14 @@ Take the next number from `doc-ids`; no ID is reused.
   build), O299 ruled (the owner amends his grid, the copy refreshed);
   ISS-009 fixed in v0.7. Now in: [open-questions.md](open-questions.md) O298, O299;
   [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md); [release notes](versions/v0.6/README.md#release-notes).
+- **D616 (2026-11-22, the owner, "Publish and push"): v0.7 released.**
+  The first `publish-main` run, from `dev` `1463c44`, made `main`
+  `530ca24`, the first game-mode `main`, and it was pushed (a
+  fast-forward carrying v0.6's unpushed commits, D575): the release
+  gate's item 5 done, master spec 11 item 6 met. Now in:
+  [v0.7 page](versions/v0.7/README.md#release-gate-results) item 5;
+  [wave log](versions/v0.7/wave-log.md#first-publish--2026-11-22).
+- **D617 (2026-11-22, the owner): ISS-009 targets v0.8,** no v0.7 chunk
+  having built it; amends D601's placement, which stays live until O298
+  and ISS-009 are done. Now in:
+  [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md) "Target".

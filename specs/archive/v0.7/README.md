@@ -1,13 +1,14 @@
 # v0.7 — archive
 
-Status: archived 2026-11-22. v0.7 closed: its release gate passed on
-2026-11-21 on `v0.7-rg`, cut from `dev` at `f86a6fe` with plan v8 and
-the owner's rulings D612–D615 (items 1 to 4 passed, item 4 as its
-dated note says, D614), and `v0.7-rg` was merged into `dev` (`8877a20`).
-The release gate's item 5, the first `publish-main` run producing the
-first game-mode `main` (master spec 11 item 6), was not run at the
-gate: it is the driver's, on the owner's word, and is carried on the
-v0.7 page. Live summary: the [v0.7 page](../../versions/v0.7/README.md)
+Status: archived 2026-11-22. v0.7 released on 2026-11-22: its release
+gate passed on 2026-11-21 on `v0.7-rg`, cut from `dev` at `f86a6fe`
+with plan v8 and the owner's rulings D612–D615 (items 1 to 4 passed,
+item 4 as its dated note says, D614), and `v0.7-rg` was merged into
+`dev` (`8877a20`). The release gate's item 5, the first `publish-main`
+run producing the first game-mode `main` (master spec 11 item 6), ran
+after this archive, on the owner's word: `main` `530ca24` from `dev`
+`1463c44`, pushed to origin (D616, live in
+[decisions.md](../../decisions.md)). Live summary: the [v0.7 page](../../versions/v0.7/README.md)
 and its release notes, the
 [v0.7 master spec](../../versions/v0.7/master-spec.md) and its
 [access model](../../versions/v0.7/access-model.md).
@@ -25,7 +26,7 @@ their archived paths.
 
 | File | Purpose |
 |---|---|
-| [build-plan.md](build-plan.md) | The v0.7 build plan, v8: ten chunks (8 as 8a and 8b) in four waves, the gates G1 to G7, the release gate. Fully executed but its item 5, the first publish, on the owner's word |
+| [build-plan.md](build-plan.md) | The v0.7 build plan, v8: ten chunks (8 as 8a and 8b) in four waves, the gates G1 to G7, the release gate. Fully executed; its item 5, the first publish, run after the archive (`main` `530ca24`, D616) |
 | [game-assistant.md](game-assistant.md) | The game assistant's draft v4 (GA1…GA27); consolidated into master spec 6 (D573) |
 | [agents.md](agents.md) | The agents' draft v3 (AG1–AG6), the GM and the assistant for Claude Code and OpenCode; consolidated into master spec 7 (D573) |
 | [game-mode.md](game-mode.md) | Game mode's draft v3 (MD1…MD9), dev mode and game mode, memory, the skills' listing; consolidated into master spec 8 (D573) |
@@ -35,7 +36,9 @@ their archived paths.
 | [open-questions-resolved.md](open-questions-resolved.md) | The register's paragraphs on v0.6's release and v0.7's questions, its closed entry O299, and its section "The game assistant" with every closed entry (O274–O291, O300–O302, O304) |
 
 The decision ranges stop around D601, v0.6's last, left live (below);
-D548, D578–D600 and D602 are v0.6's, archived with it.
+D548, D578–D600 and D602 are v0.6's, archived with it. D616 (v0.7
+released) and D617 (ISS-009 to v0.8), written after this pass, are
+live in [decisions.md](../../decisions.md): these files stay verbatim.
 
 ## Where it now lives
 
@@ -131,14 +134,14 @@ O303 was never used.
 
 | Document | Role | Referrers |
 |---|---|---|
-| `specs/versions/v0.7/README.md` | The version's page: goal, release notes, what is deferred, known limits, the first publish pending | `specs/README.md`, `specs/versions/README.md`, the archived decisions |
+| `specs/versions/v0.7/README.md` | The version's page: goal, release notes, what is deferred, known limits, the release (2026-11-22, `main` `530ca24`) | `specs/README.md`, `specs/versions/README.md`, the archived decisions |
 | `specs/versions/v0.7/master-spec.md` | The contract for what v0.7 built, amended through the build and at the release gate; v1.0's baseline | `specs/versions/README.md`, `specs/open-questions.md` (O305), `specs/README.md`, the page, the archived plan, decisions and questions |
 | `specs/versions/v0.7/access-model.md` | The master spec's companion, a delta on v0.6's; in force for v0.7 games | `specs/README.md`, the page, the master spec, the archived decisions and questions |
 | `specs/versions/v0.7/wave-log.md` | Execution record, but code and a skill cite it: `game-mode/publish.py` and `.claude/skills/publish-main/SKILL.md` name its capture W1, items 2, 4 and 5 | `game-mode/publish.py`, `.claude/skills/publish-main/SKILL.md`, the page ("Release gate results"), the archived plan |
 
 The wave log stays live, as v0.3's to v0.6's do: `publish-main`'s
 script and skill cite it by path, and those are game-mode files the
-first publish carries, so moving it would mean editing them in this
+first publish carried, so moving it would mean editing them in this
 pass. Its line 3 link to the build plan was repaired to the archived
 path; its later mentions of `build-plan.md` and the drafts by name
 record what was true when written and are left as they are.
@@ -155,11 +158,11 @@ record what was true when written and are left as they are.
   build touching the clinic) and ISS-009. O299, the third, was done at
   v0.7's release gate (D613).
 - **ISS-009** (the scenario document template's gaps): D601 placed its
-  fix in v0.7, but no v0.7 chunk built it; it is still open, its target
-  still "v0.7". Its placement is the owner's to set again.
+  fix in v0.7, but no v0.7 chunk built it; still open, the owner
+  retargeted it to v0.8 on 2026-11-22 (D617).
 - **The first publish**: the release gate's item 5, master spec 11 item
-  6, one `publish-main` run from the release commit producing the first
-  game-mode `main`, its push on the owner's word; on the
+  6, done after this pass on 2026-11-22: `main` `530ca24` from `dev`
+  `1463c44`, pushed (D616); on the
   [v0.7 page](../../versions/v0.7/README.md#release-gate-results).
 - Open issues: ISS-002 (O270), ISS-006 (in progress), ISS-007, ISS-008,
   ISS-009.

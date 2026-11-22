@@ -1244,3 +1244,22 @@ release notes 1d6da47.
    clone in the scratchpad.
 
 Artefacts: scratchpad `rg/` (session-local).
+
+## First publish — 2026-11-22
+
+- **Before it**: the owner switched his main checkout
+  `~/work/db_audit_gm` from `main` to `dev` (his choice), and the
+  `~/work/db_audit_gm-wt/dev` worktree was removed; `main` is checked
+  out nowhere.
+- **The run**: `publish-main` from `dev` `1463c44` (the archive
+  commit), on the owner's word ("Publish and push"), made `main`
+  `530ca24` ("Publish main from dev 1463c44cf16b"); `publish.py`
+  reported no finding.
+- **The tree checked** by the driver: no `specs/`, `issues/`,
+  `game-mode/`, `publish-main` or `SECURITY_TODO.md`; game mode's
+  settings have `autoMemoryEnabled: false`.
+- **Pushed** to origin: `7a62c54..530ca24`, a fast-forward; under D575
+  it carried v0.6's 50 unpushed commits with it. `dev` has no upstream
+  and stays off the public remote.
+- Release gate item 5 and DoD item 6 met: v0.7 released (spec D616).
+  The owner ruled ISS-009 to v0.8 (spec D617).
