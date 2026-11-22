@@ -40,7 +40,8 @@ The live entries below: D601, v0.6's last, kept live until what it
 rules is done: O298 (O299 done, D613; ISS-009 resolved, D618); D616
 and D617, v0.7's release, written after v0.7's archive (whose files
 stay verbatim); D618 to D620, ISS-009's fix before the junior week;
-D621, the junior week as a v1.0 gating candidate;
+D621 to D624, the junior week as a v1.0 gating candidate and the
+owner's first answers on it;
 all archived with the next milestone.
 Take the next number from `doc-ids`; no ID is reused.
 
@@ -89,3 +90,17 @@ Take the next number from `doc-ids`; no ID is reused.
   session. "Probably": the gate itself is still set when v1.0's gate is
   planned. Now in: [gating-junior-week.md](versions/v1.0/gating-junior-week.md);
   [open-questions.md](open-questions.md#v10-gating-the-junior-week) O306–O312.
+- **D622 (2026-11-22, the owner, "Nothing to age, fine"): Monday is
+  static,** closing O309; the first real aging is Tuesday's, started
+  Monday evening. Now in:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#2-the-week-at-a-glance) 2.
+- **D623 (2026-11-22, the owner, "Yes, no root read"): the passive
+  sampler runs, with no `pg_wal` read and no sudoers change,** closing
+  O308; built by the driver, first sample 14:57. `pg_wal` per database
+  is unmeasured this week. Now in:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#5-the-passive-sampler) 5.
+- **D624 (2026-11-22, the owner, "I'll make them"): the owner makes the
+  deliberate requests of 4.2,** as initiator or from an extra player
+  seat, at most two a day, none in the last 30 minutes, no tell
+  reported on purpose; no player briefed. Closes O307. Now in:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#42-the-deliberate-requests-by-day) 4.2.

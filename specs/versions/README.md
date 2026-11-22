@@ -207,8 +207,8 @@ how is set when v1.0's gate is planned; whether that gate also has an
 aged run is decided then (D193). The junior week of 2026-11-23 is
 probably used to gate v1.0 (D621): which items below it can cover, on
 which day and how, and which stay for a separate session, is in
-[v1.0/gating-junior-week.md](v1.0/gating-junior-week.md) (draft,
-O306–O312).
+[v1.0/gating-junior-week.md](v1.0/gating-junior-week.md) (draft;
+D622–D624; O306, O310–O312 open).
 
 - **The stance check-list**, a GM session played on a deployment with
   verifier agents as `player`: v0.3's items and v0.4's (an overstep on

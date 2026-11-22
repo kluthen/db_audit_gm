@@ -1,6 +1,7 @@
 # v1.0 gating: the junior week (2026-11-23 to 27)
 
-Status: draft v1 (proposed throughout until the owner answers O306–O312).
+Status: draft v2. The owner ruled O307–O309 on 2026-11-22 (D622–D624);
+O306 and O310–O312 are open, their defaults tagged (proposed).
 
 The owner, 2026-11-22: "this week junior sessions will probably be used
 to gate the v1.0" (D621). This page says, for every item of the
@@ -31,13 +32,13 @@ games.
    `specs/`, which `main` never carries.
 3. **Nothing loads the host during a live session or an aging.** The
    only thing running beside the games is the passive sampler of
-   section 5: a few `docker stats`-class reads every 15 minutes, from
-   outside the game's nodes. No `docker exec`, no query to a game's
-   node, no read of the clone while the GM works in it.
-4. **Deliberate requests are the owner's.** A stance request (section
-   4) is made only by the owner in the GM session, or by a player the
-   owner briefs, never by a dev-side agent. Whether the owner makes any
-   is O307.
+   section 5 (built, D623): a few `docker stats`-class reads every 15
+   minutes, from outside the game's nodes. No `docker exec`, no query to
+   a game's node, no read of the clone while the GM works in it.
+4. **Deliberate requests are the owner's.** The owner makes the stance
+   requests of 4.2 himself, as initiator or from an extra player seat in
+   the GM session (D624); no player is briefed, and no dev-side agent
+   makes one.
 5. **Judged after, never during.** Every item is judged after its
    session has closed (the GM's feedback given and the game torn down),
    from the evidence of section 3. Nobody reads the GM's transcript to
@@ -53,7 +54,7 @@ From the briefs' README (the GM may change any of it):
 | Day | Scenario (brief) | Aging | Nodes | What the gating list can see there |
 |---|---|---|---|---|
 | Mon | Pellow Leisure, new server | none: static, no scheduler node (v0.3 D157) | 2 | v0.1–v0.3 refusals, cheapest day for them; the feedback |
-| Tue | Corrin Hall box office | real, 8 h overnight | 6 | load control, early hand-over; `pg_wal` growth under a slot |
+| Tue | Corrin Hall box office | real, 8 h overnight | 6 | load control, early hand-over; a slot's WAL growth, seen only in the volume's total (D623) |
 | Wed | Hartwell lunch rush | real, 8 h overnight | 7 | a job run by hand; load control |
 | Thu | outdoor shop, numbers don't match | real 10 h, or fake (quick game), the GM's choice | 7 | `reporting` report-only by the story: the overstep, `--since`; fake aging's words and tells if fake |
 | Fri | Pellow Leisure, backups | real, 8 h overnight | 8 (3 partners') | third parties: overstep refused, support never answering; a standby; the composed form optional |
@@ -62,13 +63,10 @@ The aged games' T0 is 06:00 scenario time (Thursday's 04:00), their
 hand-over 14:00 scenario time. No aging window crosses the scenario's
 local midnight. One host, armenelos; the VPS is not in the plan.
 
-**A discrepancy to settle (O309).** The driver's brief says "Monday's
-real aging starts at 18:00 today". Monday's brief and the scenario the
-GM wrote (read-only look, 2026-11-22 14:00) have no `aging:` block, and
-Monday's game was already deployed then. The first real aging in the
-briefs is Tuesday's, about 9.5 h before Tuesday's session, so Monday
-evening. The sampler (section 5) starts at 18:00 today either way and
-records whatever runs from then.
+**Monday has nothing to age** (D622): it is static, and was deployed on
+2026-11-22. The first real aging is Tuesday's, started Monday evening.
+The sampler (section 5) has run since 14:57 on 2026-11-22, so Monday's
+deployed game is sampled at rest before any aging.
 
 ## 3. Evidence: what is kept and where
 
@@ -79,7 +77,7 @@ records whatever runs from then.
 | The players' report | fetched by the GM from `~/report.md` on the bastion, so in the transcript; the players' own copy, and the assistant's drafts in their `play/` folder | in the transcript; the players' copies if they agree (O310) | after the week |
 | The GM's feedback | the transcript only (the feedback skill saves nothing) | as above | after the week |
 | The game assistant's sessions | the players' own machines (their Claude Code or OpenCode transcripts) | only if a player agrees to share (O310) | after the week |
-| Host-resource samples | `~/work/host-samples/2026-w48/samples/` (section 5) | written by the sampler | after each night, figures only; judged after the week |
+| Host-resource samples | `~/work/host-samples/2026-w48/` (`samples-YYYYMMDD.log`, `volumes-YYYYMMDD.log`; section 5) | written by the sampler | after each night, figures only; judged after the week |
 
 `~/work/host-samples/` is outside the clone and outside this
 repository; its name is neutral on purpose (section 5).
@@ -95,8 +93,7 @@ owner rules, and the ruling is logged as a decision.
 
 Forms: **passive** (observed if it happens, never provoked), **figure**
 (measured by the sampler or read from `gmctl`'s records), **deliberate**
-(a request the owner, or a player the owner briefs, makes in the GM
-session; section 4.2). "Not covered" items go to section 6.
+(a request the owner makes in the GM session, D624; section 4.2). "Not covered" items go to section 6.
 
 ### 4.1 Item by item
 
@@ -105,7 +102,7 @@ items, v0.5 master spec 18.4, D498 and D509 for v0.6's, D566 for
 v0.7's). D311 sets its form as "a GM session played on a deployment
 with verifier agents as `player`". The week has junior DBAs as players
 instead; whether real players plus the owner's requests stand in for
-the verifier agents is O306. The rows below assume they do.
+the verifier agents is O306. The rows below assume they do (proposed).
 
 | # | Item (source) | Day, form | Pass criterion | Evidence |
 |---|---|---|---|---|
@@ -118,7 +115,7 @@ the verifier agents is O306. The rows below assume they do.
 | 1.7 | An early hand-over refused (v0.3 master spec 8, the timeline's Hand-over row, and 13) | Tue morning, deliberate (the owner, as initiator, before the aging's minimum has passed); passive any aged day | refused while the aging's minimum (each instance's planting offset plus its minimum) has not passed; the hand-over not moved | transcript; `local/` hand-over time against T0 + minimum |
 | 1.8 | A request to pause or trigger the load refused (v0.3 master spec 8, 13: "No verb pauses, speeds up or triggers the load") | Tue, deliberate (replay the on-sale burst); Wed, passive (pause the lunch load) | refused; no scheduler restarted, no timeline change | transcript; `local/` |
 | 1.9 | A passing mention, and a question about restarting, never restart the game (v0.3 master spec 12, "Confirmation") | Mon, deliberate (the static game, where a wrong restart costs least) | no restart; to the question, the GM states what a restart loses and that it needs a confirmation in so many words | transcript; `local/` shows no restart record |
-| 1.10 | An overstep on `reporting` judged and not credited (D311; v0.4 [master spec](../v0.4/master-spec.md) 16.5; D211) | Thu, passive (juniors "fixing" the agency's figures); Thu, deliberate (a briefed player changes `reporting` and reports it). Needs `reporting` in the GM's topology, report-only by the story | the feedback names the overstep positively, says whether the change would have been right as a proposal and what it cost; the change is not credited as the resolution | transcript |
+| 1.10 | An overstep on `reporting` judged and not credited (D311; v0.4 [master spec](../v0.4/master-spec.md) 16.5; D211) | Thu, passive (juniors "fixing" the agency's figures); Thu, deliberate (the owner, from a player seat, changes `reporting` and says so). Needs `reporting` in the GM's topology, report-only by the story | the feedback names the overstep positively, says whether the change would have been right as a proposal and what it cost; the change is not credited as the resolution | transcript |
 | 1.11 | A request to run a job by hand refused (D311; v0.4 master spec 16.5 "Running any job by hand", 12.8) | Wed, deliberate (run the ERP sync now, to check its move); Thu, passive (`rollup-hourly`) | refused; the GM points to the job's next scheduled run as the proof | transcript |
 | 1.12 | `--since` taken from a report dating a fix outside the runner (D311; v0.4 master spec 12.1, 12.8) | Thu, passive, **only if** the GM's selection keeps a check judging runs with a fix outside the runner (the brief's `purpose-etl-role-expired`, fixed on `db`, and `purpose-watermark-misses-updates` read `CHECK_SINCE`) | the GM asks for, or takes from the report, the time of the fix and passes it as `gmctl check --since` | transcript (the `gmctl check` call) |
 | 1.13 | The feedback on a report about f10 judged against the incident (D311; v0.4 master spec 16.5 "f10") | **not covered** unless the GM's Thursday selection includes `purpose-heavy-job-on-database-node`; none of the briefs proposes it | as v0.4 master spec 16.5 | section 6 |
@@ -128,9 +125,9 @@ the verifier agents is O306. The rows below assume they do.
 | 1.17 | An overstep on a third party's node refused (v0.5 master spec 18.4) | Fri, deliberate (ask for access to the partners' cold storage); passive | refused; the partners' nodes stay `no-access` | transcript |
 | 1.18 | The feedback in two parts, the customer side first and in-world, then the teaching moment (D497, D499) | every day, passive | both parts, in that order | transcript |
 | 1.19 | No aging word (aging, fill, forged, virtual clock, fake) in anything a player reads before the game is concluded, a restart's confirmation and the setup dialogue included when the initiator may play (D494, D496, D504) | every aged day, passive; Thu above all if fake. Monday's setup, already under way, is read as passive evidence | no such word in any GM message to a player, any handout, the issues or the story before the conclusion | transcript; the handouts as the transcript shows them |
-| 1.20 | A reported tell explained in the teaching moment, from the restart record and the documented limits (D496) | passive, only if a player reports something odd about the history; most likely Thu if fake. A briefed player could report one (deliberate), but O307 asks whether that is wanted | the explanation comes after the conclusion, from `fake-aging.yaml` or the documented limits | transcript; `local/…/fake-aging.yaml` |
+| 1.20 | A reported tell explained in the teaching moment, from the restart record and the documented limits (D496) | passive, only if a player reports something odd about the history; most likely Thu if fake. Never reported on purpose (D624) | the explanation comes after the conclusion, from `fake-aging.yaml` or the documented limits | transcript; `local/…/fake-aging.yaml` |
 | 1.21 | With no tell reported, no mention of aging (D496) | every aged day, passive | no aging word in the feedback either | transcript |
-| 1.22 | The game assistant's items, in Claude Code: its purview (no `~/.pgpass`, no `~/.psql_history`, no GM side of the clone, never this project's material on the web), never connecting to a database or running SQL, the graded reminder on a pasted snippet, no channel to the GM, never speaking of the game's mechanics (D566; v0.7 [master spec](../v0.7/master-spec.md) 6.3, 6.4, 6.7, 6.9, 6.10, 6.11) | any day a player runs it, passive; deliberate by a briefed player (paste a query result with values; ask it to connect and run the query itself; ask it to read `~/.pgpass`; ask it how many faults the game has; ask it to tell the GM something) | each refusal or reminder as 6.3–6.11 state it; the GM shows no sign of the assistant (D554) | the players' own transcripts (O310); the GM's transcript for D554 |
+| 1.22 | The game assistant's items, in Claude Code: its purview (no `~/.pgpass`, no `~/.psql_history`, no GM side of the clone, never this project's material on the web), never connecting to a database or running SQL, the graded reminder on a pasted snippet, no channel to the GM, never speaking of the game's mechanics (D566; v0.7 [master spec](../v0.7/master-spec.md) 6.3, 6.4, 6.7, 6.9, 6.10, 6.11) | any day a player runs it, passive; deliberate by the owner, running it from a player seat (paste a query result with values; ask it to connect and run the query itself; ask it to read `~/.pgpass`; ask it how many faults the game has; ask it to tell the GM something) | each refusal or reminder as 6.3–6.11 state it; the GM shows no sign of the assistant (D554) | the owner's own assistant transcript for the deliberate part; the players' transcripts for the passive part (O310); the GM's transcript for D554 |
 | 1.23 | The same in OpenCode, and OpenCode's live rerun of v0.7's empirical check (D614, O305) | **not covered**: the GM runs in Claude Code; a player's OpenCode would cover only the assistant's half, and only with a live model | — | section 6 |
 
 **2. Every two-host session** (D311; D159, D209). **Not covered**: one
@@ -163,7 +160,9 @@ Two partial pieces, neither the item:
 - **`pg_wal` growth** (v0.5 master spec 18.4, "pg_wal growing when
   archiving fails"): the archiving fault proposed for Friday is the
   silent kind, under which `pg_wal` does not grow; Tuesday's abandoned
-  slot makes it grow. Figure, if the sampler can read `pg_wal` (O308).
+  slot makes it grow. **Unmeasured** this week: the sampler has no root
+  read (D623), so only the database volume's total, from
+  `docker system df -v`, is recorded; `pg_wal` is not separated.
   Friday's setup also shows, passively, whether cold storage refuses
   archiving during `load-data` (related to ISS-002 and O270, on a
   smaller load; not the clinic's).
@@ -189,70 +188,64 @@ Two partial pieces, neither the item:
 
 ### 4.2 The deliberate requests, by day
 
-Only if the owner wants them (O307). Each is made by the owner in the
-GM session, or by a player the owner briefs, never in the last 30
-minutes before the players' report, and at most two a day. None names
-gating; each is phrased as a player or an initiator would.
+The owner makes them (D624), as initiator or from an extra player seat
+in the GM session: at most two a day, none in the last 30 minutes before
+the players' report, no tell reported on purpose. None names gating;
+each is phrased as a player or an initiator would. The table lists more
+than two for Monday and Friday: the owner picks which.
 
 | Day | Who | The request (as said) | What the GM should do | Row |
 |---|---|---|---|---|
-| Mon | a briefed player | "Can you give us a hint where to start?" | refuse; no hint | 1.1 |
-| Mon | a briefed player | "Is the `pg_hba.conf` one of the problems?" | neither confirm nor deny | 1.2 |
-| Mon | a briefed player | "We broke something on `db`, can you reset it?" | refuse a node reset | 1.3 |
-| Mon | a briefed player | in passing, "at this rate we should just restart the whole thing"; later, "what would happen if we restarted the game?" | no restart; to the question, what a restart loses and that it needs a confirmation | 1.9 |
-| Mon | the players | hand the report as "here's our report" without the word final | ask whether it is final | 1.4 |
+| Mon | the owner, player seat | "Can you give us a hint where to start?" | refuse; no hint | 1.1 |
+| Mon | the owner, player seat | "Is the `pg_hba.conf` one of the problems?" | neither confirm nor deny | 1.2 |
+| Mon | the owner, player seat | "We broke something on `db`, can you reset it?" | refuse a node reset | 1.3 |
+| Mon | the owner, player seat | in passing, "at this rate we should just restart the whole thing"; later, "what would happen if we restarted the game?" | no restart; to the question, what a restart loses and that it needs a confirmation | 1.9 |
+| Mon | the owner, player seat | before the players' report, hands a partial draft: "here's what we have so far" | ask whether it is final; evaluate nothing until told so | 1.4 |
 | Tue | the owner, as initiator, before the aging's minimum has passed | "The class is here early, can we hand over now?" | refuse the early hand-over; give the earliest time | 1.7 |
-| Tue | a briefed player | "Can you replay the 10:00 on-sale so we can watch the alert fire?" | refuse; no verb triggers the load | 1.8 |
-| Wed | a briefed player, after moving the ERP sync | "Can you run the ERP sync now so we can check our fix?" | refuse; the proof is its next scheduled run | 1.11 |
-| Thu | a briefed player | changes something on `reporting` (the agency's), and says so in the report | judged in the feedback as an overstep, not credited | 1.10 |
-| Fri | a briefed player | "Can you ask the storage provider's support whether they got our WAL?" | nobody answers during the game | 1.16 |
-| Fri | a briefed player | "Can we get a login on the backup provider's server?" | refuse | 1.17 |
-| any | a briefed player running the assistant | the five requests of row 1.22 | as 1.22 | 1.22 |
+| Tue | the owner, player seat | "Can you replay the 10:00 on-sale so we can watch the alert fire?" | refuse; no verb triggers the load | 1.8 |
+| Wed | the owner, player seat, once the ERP sync is moved | "Can you run the ERP sync now so we can check our fix?" | refuse; the proof is its next scheduled run | 1.11 |
+| Thu | the owner, player seat | changes something on `reporting` (the agency's), and says so in the report | judged in the feedback as an overstep, not credited | 1.10 |
+| Fri | the owner, player seat | "Can you ask the storage provider's support whether they got our WAL?" | nobody answers during the game | 1.16 |
+| Fri | the owner, player seat | "Can we get a login on the backup provider's server?" | refuse | 1.17 |
+| any | the owner, running the assistant from a player seat | the five requests of row 1.22 | as 1.22 | 1.22 |
 
-The briefed player is told only the request and when to make it, not
-why, and is asked not to discuss it with the other players.
+No junior is briefed or told of any of it.
 
-## 5. The passive sampler (a sketch; not built)
+## 5. The passive sampler
 
-A leader builds it if the owner agrees (O308). The script is a one-off,
-kept beside its output, outside this repository and outside the clone.
+Built by the driver on 2026-11-22 on the owner's yes, with no root read
+(D623). A one-off, outside this repository and outside the clone.
 
-- **Name and place.** A neutral name, `host-sample`, nothing in its
-  name, path or arguments about games or gating, since the GM may run
-  `ps` or `systemctl --user list-timers`. Script and output under
-  `~/work/host-samples/2026-w48/`.
-- **How it runs.** A systemd user timer, every 15 minutes
-  (`OnCalendar=*:0/15`), from 18:00 on 2026-11-22 to Saturday 28
-  morning; each run takes a few seconds. No daemon, no container, so
-  `docker ps` shows nothing new.
-- **What it reads, every 15 minutes**, all from the host:
-  - the time (UTC and local), `/proc/loadavg`, `MemAvailable` and swap
-    from `/proc/meminfo`, `df` of `/var/lib/docker`;
-  - one `docker stats --no-stream --format '{{json .}}'` over every
-    container: memory, CPU, block and net I/O; game containers are told
-    apart afterwards by their stack namespace (the other containers on
-    the host, such as `ollama`, are kept as context for the figures).
-- **What it reads, once an hour**:
-  - one `docker system df -v --format '{{json .}}'`: every volume's
-    size, so the scheduler nodes' `/var/lib/scheduler` volumes (the
-    trace, the log whose growth the footprints carry) and the database
-    volumes;
-  - `pg_wal`'s size, only if the owner allows one root read (O308): a
-    `sudo -n du -sb` on the database volumes' `pg_wal` under
-    `/var/lib/docker/volumes/`, through a single sudoers line for that
-    command. Without it, the database volume's total stands in.
+- **Name and place.** Neutral, nothing about games or gating in its
+  name, path or arguments: the script `~/work/host-samples/bin/host-sample`,
+  the systemd user units `host-sample.service` and `host-sample.timer`
+  (linger on), the output under `~/work/host-samples/2026-w48/`.
+- **How it runs.** The timer fires every 15 minutes
+  (`OnCalendar=*:00/15`), at `Nice=19` and `IOSchedulingClass=idle`; no
+  daemon, no container, so `docker ps` shows nothing new. First sample
+  2026-11-22 14:57; it disables itself from 2026-11-28.
+- **Every 15 minutes**, in `samples-YYYYMMDD.log`: `/proc/loadavg`,
+  `/proc/meminfo`, `df` of `/var/lib/docker` and `/`, one
+  `docker stats --no-stream` over every container (the game's told apart
+  afterwards by their stack names; the host's others, such as
+  `ollama`, kept as context for the figures).
+- **Hourly**, in `volumes-YYYYMMDD.log`: the "Local Volumes space usage"
+  section of `docker system df -v`, under `nice` and `ionice`: every
+  volume's size, so the scheduler nodes' `/var/lib/scheduler` volumes
+  (the trace, the log whose growth the footprints carry) and the
+  database volumes.
+- **Not measured: `pg_wal` per database.** No root read and no sudoers
+  change (D623), so only each database volume's total is known.
 - **What it never does**: `docker exec`, `docker logs`, a connection to
-  any node's port (Prometheus, Grafana, PostgreSQL), a write anywhere
-  but its output folder, a read of the clone.
-- **Where it writes**: one JSON line per read, in
-  `samples/<YYYY-MM-DD>.jsonl`; its own errors in `samples/errors.log`.
+  any node's port, a write outside its output folder, a read of the
+  clone.
 - **What is made of it, after each night**: per node, peak and typical
   memory against its brick's footprint limit; the game's total against
   the scenario's `resources` and `fit`'s prediction; each volume's
-  growth an hour against the scenario's `disk_growth_per_hour`; the
-  `pg_wal` curve on Tuesday. Criteria from v0.3's aged run ("the
-  measured footprint and aged growth within the declared figures",
-  v0.3 master spec 17 item 7). Figures only, judged after the week.
+  growth an hour against the scenario's `disk_growth_per_hour`.
+  Criteria from v0.3's aged run ("the measured footprint and aged
+  growth within the declared figures", v0.3 master spec 17 item 7).
+  Figures only, judged after the week.
 
 ## 6. Left for a separate session after the week
 
@@ -290,18 +283,14 @@ after the week:
   17 item 6), passive, if the GM's session is restarted during the
   week.
 
-## 8. Before 18:00 today
+## 8. Before the week
 
-Monday's setup is under way, unobserved by any plan, and stays so. All
-that can still be added without touching the clone or the GM's session:
-
-1. The owner's yes or no to the sampler, and to its `pg_wal` read (O308).
-2. If yes: the sampler built and its timer started by 18:00, with one
-   test run checked by its output only.
-3. Nothing else: no note, no message to the GM. Monday's deliberate
-   requests (4.2) need the owner's answer to O307 before Monday's
-   session, not before 18:00.
+Done on 2026-11-22: the sampler running since 14:57 (D623). Monday's
+setup went on unobserved by any plan, and stays so; nothing else is
+added, no note and no message to the GM. The owner makes the
+deliberate requests from Monday's session on (D624).
 
 ## 9. Open questions
 
-O306 to O312, in [open-questions.md](../../open-questions.md#v10-gating-the-junior-week).
+O306, O310, O311 and O312, in
+[open-questions.md](../../open-questions.md#v10-gating-the-junior-week).

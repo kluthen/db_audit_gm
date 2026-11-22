@@ -33,7 +33,7 @@ Questions resolved by the close of v0.7 (O274–O291, O299, O300–O302
 and O304) are listed in
 [archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)
 and mapped in [archive/v0.7/README.md](archive/v0.7/README.md#where-it-now-lives).
-O303 was never used.
+O303 and O313 were never used (O313 reserved on 2026-11-22).
 Take the next number from `doc-ids`; no ID is reused.
 
 v0.5 retargeted its questions on 2026-10-31 (D233): O53 and O54 to
@@ -291,7 +291,8 @@ v0.7's resolved questions, the game assistant's among them, are archived
 ## v1.0 gating: the junior week
 
 Raised by D621 (2026-11-22) for the week of 2026-11-23; each is the
-owner's, and none blocks the week's games, which are the GM's.
+owner's, and none blocks the week's games, which are the GM's. O307,
+O308 and O309 were ruled the same day (D624, D623, D622).
 
 - **O306** (before the week's evidence is judged; raised by D621) —
   D311 sets the stance check-list's form as a GM session played with
@@ -301,28 +302,6 @@ owner's, and none blocks the week's games, which are the GM's.
   rows not reached go to a separate session, with verifier agents.
   Refs: [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
   item 1.
-- **O307** (before Monday's session, 2026-11-23; raised by D621) — Does
-  the owner make the deliberate stance requests, or brief a player to,
-  and which? Default (proposed): the list of 4.2 as written, at most two
-  a day, never in the last 30 minutes before the report; a tell
-  reported on purpose (row 1.20) left out, as it would prime a player
-  for Friday. Refs:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#42-the-deliberate-requests-by-day)
-  4.2.
-- **O308** (before 18:00, 2026-11-22; raised by D621) — Build and run
-  the passive sampler from 18:00 today to Saturday? And allow its one
-  root read, a passwordless `sudo -n du -sb` on the database volumes'
-  `pg_wal`? Default (proposed): build it; `pg_wal` only if the owner
-  adds the sudoers line, the volume total standing in otherwise. Refs:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#5-the-passive-sampler-a-sketch-not-built)
-  5.
-- **O309** (before 18:00, 2026-11-22; raised by D621) — What starts at
-  18:00 today? The driver's brief says Monday's real aging; Monday's
-  brief and the GM's scenario are static (no `aging:`), and Monday's
-  game was deployed by 14:00. Default (proposed): the sampler starts at
-  18:00 regardless and records whatever runs. Refs:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#2-the-week-at-a-glance)
-  2.
 - **O310** (after Friday's game; raised by D621) — May the owner ask
   the players, after Friday's game and never before, for their report
   copies, their assistant transcripts, and one question ("did anything
