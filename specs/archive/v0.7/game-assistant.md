@@ -1,3 +1,5 @@
+> **Archived 2026-11-22.** v0.7 closed (its release gate passed on 2026-11-21, `v0.7-rg` merged into `dev` as `8877a20`); this draft was consolidated into the v0.7 master spec and access model (spec D573), which won where they differed, and built as the master spec states it. Live summary: [v0.7 master spec](../../versions/v0.7/master-spec.md#6-the-game-assistant) 6; access model 2, 5, 9. Relative links were written from `specs/versions/v0.7/`; they still resolve from here (the three drafts moved together, the links starting `../../` keep their targets).
+
 # The game assistant
 
 Status: draft v4. Every `(proposed)` item below, GA1–GA10, GA13–GA15,

@@ -1,3 +1,5 @@
+> **Archived 2026-11-22.** v0.7 closed (its release gate passed on 2026-11-21, `v0.7-rg` merged into `dev` as `8877a20`); this draft was consolidated into the v0.7 master spec and access model (spec D573), which won where they differed, and built as the master spec states it. Live summary: [v0.7 master spec](../../versions/v0.7/master-spec.md#8-game-mode) 8, 7.7. Relative links were written from `specs/versions/v0.7/`; they still resolve from here (the three drafts moved together, the links starting `../../` keep their targets).
+
 # Game mode and memory
 
 Status: draft v3

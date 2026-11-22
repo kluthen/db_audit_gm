@@ -1,3 +1,5 @@
+> **Archived 2026-11-22.** v0.7 closed: its release gate passed on 2026-11-21 on `v0.7-rg`, with the owner's rulings spec D612 to D615, and `v0.7-rg` was merged into `dev` (`8877a20`); every chunk of this plan is built (v8). Release gate item 5, the first `publish-main` run (master spec 11 item 6), was not run at the gate: it is the driver's, on the owner's word, and is carried on the v0.7 page; OpenCode's deferred live rerun is spec O305. Live summary: [v0.7 README](../../versions/v0.7/README.md), "Release notes". Relative links were written from `specs/versions/v0.7/`: `master-spec.md` and `access-model.md` are in `../../versions/v0.7/`.
+
 # v0.7 — Build plan
 
 Status: v8 (2026-11-21): the owner's release-gate rulings written in:

@@ -1,13 +1,19 @@
 # v0.7 — the game assistant
 
-Status: draft v3. **Consolidated** on 2026-11-19 into the
+Status: draft v4. **Release gate passed** on 2026-11-21 on `v0.7-rg`
+(D612–D615), merged into `dev` (`8877a20`); the first `publish-main`
+run waits for the owner's word (below). **Archived** on 2026-11-22: the
+build plan, the three drafts, the decisions and the resolved questions
+in [archive/v0.7/](../../archive/v0.7/README.md); this page, the
+master spec, the access model and the [wave log](wave-log.md) stay.
+**Consolidated** on 2026-11-19 into the
 [master spec](master-spec.md) and its [access model](access-model.md)
 (D573), after an independent review of the drafts (REJECT, ten
-findings, all closed: D572); the [build plan](build-plan.md) v1 written
+findings, all closed: D572); the [build plan](../../archive/v0.7/build-plan.md) v1 written
 the same day; all three **approved** by the owner the same day,
-`main`'s history settled (D574, D575). The three drafts stay as
-the working record; where they and the master spec differ, the master
-spec wins. Opened on 2026-11-19 (D549), after v0.6 and before v1.0.
+`main`'s history settled (D574, D575). Where the drafts (archived) and
+the master spec differ, the master spec wins. Opened on 2026-11-19
+(D549), after v0.6 and before v1.0.
 
 ## Goal
 
@@ -21,15 +27,13 @@ And, raised with it, the
 repository played from in **game mode**, its memory kept clean of game
 data (D555–D557).
 
-## Drafts
+## Documents
 
 | Document | What |
 |---|---|
-| [game-assistant.md](game-assistant.md) | The assistant: its knowledge, access and purview on trust, SQL minimised by design, the report and drafts, graded reminders on what players paste, the coach stance, no channel to the GM, the owner's audit grid as an example |
-| [game-mode.md](game-mode.md) | Dev mode and game mode, the GM's memory, the skills' listing |
-| [master-spec.md](master-spec.md), [access-model.md](access-model.md) | The consolidated deliverable and its companion |
-| [build-plan.md](build-plan.md) | The build plan, v1: wave 1 now, waves 2 and 3 after v0.6's release |
-| [agents.md](agents.md) | The GM and the assistant as agents, for Claude Code and OpenCode: their definitions, where the files live, how each is started, the build's impact (D559–D561) |
+| [master-spec.md](master-spec.md), [access-model.md](access-model.md) | The consolidated deliverable and its companion, as amended through the build and at the release gate |
+| [wave-log.md](wave-log.md) | The execution record: every wave, capture, gate and the release gate run; kept live, as code and skills cite it |
+| [archive/v0.7/](../../archive/v0.7/README.md) | Archived: the [build plan](../../archive/v0.7/build-plan.md) (v8, four waves, ten chunks), the drafts [game-assistant.md](../../archive/v0.7/game-assistant.md), [game-mode.md](../../archive/v0.7/game-mode.md) and [agents.md](../../archive/v0.7/agents.md), the decisions and the resolved questions |
 
 Source kept in the tree: the owner's audit grid,
 [references/grille-audit-pg.md](../../../references/grille-audit-pg.md),
@@ -42,7 +46,12 @@ from the release gate for want of a live OpenCode model, a candidate
 for [v1.0 gating](../README.md#v10-gating). Every other question of
 v0.7 is closed (O291 by D612, O299 done by D613); all four waves are
 merged into `dev`, and the release gate (`v0.7-rg`) ran on 2026-11-21
-(below). The first `publish-main` run waits for the owner's word.
+(below). The first `publish-main` run (master spec 11 item 6) waits for
+the owner's word.
+
+Carried from v0.6 and still open at v0.7's close: O298 (D601), and
+[ISS-009](../../../issues/ISS-009_20261120_scenario_document_template_gaps.md),
+which D601 placed in v0.7 and which no v0.7 chunk built.
 
 ## Release notes
 

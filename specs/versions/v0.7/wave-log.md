@@ -1,6 +1,6 @@
 # db_audit_gm v0.7 — Wave log
 
-Execution record of [build-plan.md](build-plan.md). No intent or data
+Execution record of [build-plan.md](../../archive/v0.7/build-plan.md). No intent or data
 register: the wave driver records the captures here (plan, "Read
 first").
 
