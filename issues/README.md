@@ -7,6 +7,7 @@ Tracked problems in db_audit_gm. Filed and kept with the
 
 | Ref | File | Severity | Status | Summary |
 |---|---|---|---|---|
+| ISS-011 | [ISS-011_20261122_aldermoor_no_fake_aging_figures.md](ISS-011_20261122_aldermoor_no_fake_aging_figures.md) | Low | Open | aldermoor-centre has no fake aging measured figures (7 `service-times.yaml`, 4 `wal-rate.yaml`), so a fake game of it is refused; calibrate after the junior week |
 | ISS-010 | [ISS-010_20261122_scenario_document_template_remaining_gaps.md](ISS-010_20261122_scenario_document_template_remaining_gaps.md) | Medium | Open | the scenario-document template's remaining gaps (audit items 13-20), the fixtures still v0.6 with no committed generator, nothing checking the document against the files |
 | ISS-009 | [ISS-009_20261120_scenario_document_template_gaps.md](ISS-009_20261120_scenario_document_template_gaps.md) | Medium | Resolved | the scenario-document template has no case for node `options:`/`standby_of:`, a `domains:` scenario's classification and databases, an empty `pg_cron` table; regenerated documents drop them |
 | ISS-008 | [ISS-008_20261119_fake_game_unset_signature_parameter_silent.md](ISS-008_20261119_fake_game_unset_signature_parameter_silent.md) | Medium | Open | a fake game's instance leaving a history signature's optional `database` unset loses that series from the forged past, silently; nothing refuses it |
