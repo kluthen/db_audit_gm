@@ -40,6 +40,7 @@ The live entries below: D601, v0.6's last, kept live until what it
 rules is done: O298 (O299 done, D613; ISS-009 resolved, D618); D616
 and D617, v0.7's release, written after v0.7's archive (whose files
 stay verbatim); D618 to D620, ISS-009's fix before the junior week;
+D621, the junior week as a v1.0 gating candidate;
 all archived with the next milestone.
 Take the next number from `doc-ids`; no ID is reused.
 
@@ -81,3 +82,10 @@ Take the next number from `doc-ids`; no ID is reused.
   [template](../.claude/skills/scenario-document/template.md) section 1;
   [game-master-setup](../.claude/skills/game-master-setup/SKILL.md#setup) "Real aging";
   [formats.md](formats.md#what-a-scenario-must-contain).
+- **D621 (2026-11-22, the owner): "this week junior sessions will
+  probably be used to gate the v1.0".** The junior week (2026-11-23 to
+  27) is a candidate v1.0 gating run for the items it can reach,
+  observed unprimed, judged after; the rest stays for a separate
+  session. "Probably": the gate itself is still set when v1.0's gate is
+  planned. Now in: [gating-junior-week.md](versions/v1.0/gating-junior-week.md);
+  [open-questions.md](open-questions.md#v10-gating-the-junior-week) O306–O312.

@@ -80,7 +80,9 @@ be needed for v1.0, is put to the owner:
 - Its gate runs the checks earlier versions left to v1.0 gating, once
   before the tag: v0.4's two-host runs, rehearsal and stance check-list
   (D311) and its long-running tests (D312;
-  [roadmap](../README.md#v10-gating)).
+  [roadmap](../README.md#v10-gating)). The junior week of 2026-11-23
+  probably gates part of it (D621): [gating-junior-week.md](gating-junior-week.md),
+  the coverage table and what stays for a separate session.
 - O2 (scripts versus agent judgment for generated scenarios), O20 (the
   solvability probe as a gate), O29 (brief format), O30 (preparation time
   before a class), O32 (language of player-facing material), O38 (feedback

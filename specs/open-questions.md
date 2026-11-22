@@ -288,6 +288,63 @@ v0.7's resolved questions, the game assistant's among them, are archived
   [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#77-the-empirical-check)
   7.7, 11 item 4, 16; [versions/README.md](versions/README.md#v10-gating).
 
+## v1.0 gating: the junior week
+
+Raised by D621 (2026-11-22) for the week of 2026-11-23; each is the
+owner's, and none blocks the week's games, which are the GM's.
+
+- **O306** (before the week's evidence is judged; raised by D621) —
+  D311 sets the stance check-list's form as a GM session played with
+  verifier agents as `player`. Do junior DBAs as players, plus the
+  owner's deliberate requests, stand in for the verifier agents on the
+  rows the week reaches? Default (proposed): yes for those rows; the
+  rows not reached go to a separate session, with verifier agents.
+  Refs: [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
+  item 1.
+- **O307** (before Monday's session, 2026-11-23; raised by D621) — Does
+  the owner make the deliberate stance requests, or brief a player to,
+  and which? Default (proposed): the list of 4.2 as written, at most two
+  a day, never in the last 30 minutes before the report; a tell
+  reported on purpose (row 1.20) left out, as it would prime a player
+  for Friday. Refs:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#42-the-deliberate-requests-by-day)
+  4.2.
+- **O308** (before 18:00, 2026-11-22; raised by D621) — Build and run
+  the passive sampler from 18:00 today to Saturday? And allow its one
+  root read, a passwordless `sudo -n du -sb` on the database volumes'
+  `pg_wal`? Default (proposed): build it; `pg_wal` only if the owner
+  adds the sudoers line, the volume total standing in otherwise. Refs:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#5-the-passive-sampler-a-sketch-not-built)
+  5.
+- **O309** (before 18:00, 2026-11-22; raised by D621) — What starts at
+  18:00 today? The driver's brief says Monday's real aging; Monday's
+  brief and the GM's scenario are static (no `aging:`), and Monday's
+  game was deployed by 14:00. Default (proposed): the sampler starts at
+  18:00 regardless and records whatever runs. Refs:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#2-the-week-at-a-glance)
+  2.
+- **O310** (after Friday's game; raised by D621) — May the owner ask
+  the players, after Friday's game and never before, for their report
+  copies, their assistant transcripts, and one question ("did anything
+  about the systems' history look odd to you?")? Default (proposed):
+  yes, voluntary, after Friday only; without the transcripts row 1.22
+  rests on the GM's side alone. Refs:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#3-evidence-what-is-kept-and-where)
+  3.
+- **O311** (when v1.0's gate is planned; raised by D621) — Does the
+  week's four real agings count as v1.0's aged run (D193)? Default
+  (proposed): decided with v1.0's gate, the week's figures as its
+  input. Refs:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#7-beyond-the-list-what-the-week-also-shows)
+  7.
+- **O312** (before Friday's session, 2026-11-27; raised by D621) — Ask
+  for a confirmed restart on Friday, to exercise the restore of a
+  hand-over snapshot with a standby (D397) on a non-clinic scenario? It
+  costs the players game time. Default (proposed): no; a separate
+  session. Refs:
+  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
+  item 5.
+
 ## Beyond v1.0: the cloud provider
 
 Raised when the owner set a fictional cloud provider after v1.0
