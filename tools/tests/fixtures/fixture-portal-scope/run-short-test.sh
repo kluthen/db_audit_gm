@@ -30,7 +30,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
@@ -43,7 +43,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=portal-scope-short
 INST=s5
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.7.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.5.1"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.5.1"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 started=$(date +%s)

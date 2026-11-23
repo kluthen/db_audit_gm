@@ -3,9 +3,9 @@
 # aldermoor-centre's header and third-party rows; generated_from this
 # fixture's inputs. The handout is the clinic's, as handed over.
 generated_from:
-  scenario.yaml: sha256:845cb0a6a2c6f4b0f060cfc6386805ccb39f25e048ab6b85cc674a25a3714cd5
+  scenario.yaml: sha256:0b778049cbfe7dc0002681c8e950d75aa4e93543bfa40b087588293b3e8dfbee
   player/partners.md: sha256:c0dd0eb644fce2c3cb9e0cdc6add2e4046dc99c25778764cf8de279c2454fab1
-  gm/data-register.yaml: sha256:87ab37186392a22acd5946685f175c551f06a0884ddefa7cf534ff006d9fed4f
+  gm/data-register.yaml: sha256:7e89d8c432a9e2b32d5944cd3b204d5949448885fb81a0044de4aaae5959e1a3
   gm/answer-key.yaml: sha256:ae4112874772d04e016ab63fb4d3ec9f85cad5ec5d45769f5ca743e25168e1d9
   player/story.md: sha256:0929d1dd0e275c91e92f24f83c785377441fbe88ef6effe58f36e2b0c208d4ed
 header:

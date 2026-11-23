@@ -14,8 +14,8 @@
 #     stopped with s6-svc shown as down, then started again;
 #   - Grafana's API, through exec and its helper: the data source healthy,
 #     both reference dashboards, the companion's alert rules, UTC in effect;
-#   - the web front from the host: 401 without the tools password;
-#     Prometheus and Grafana under their paths with it; the administrator's
+#   - the web front from the host: no login (bastion 0.8.0);
+#     Prometheus and Grafana under their paths; the administrator's
 #     login through the front; Authorization not reaching Grafana;
 #   - only the bastion's two ports published; TZ=UTC on every node; UTC
 #     timestamps in PostgreSQL's log files (volume pglog);
@@ -31,7 +31,7 @@
 # Needs: a swarm manager on the local engine (docker swarm init), curl and
 # python3 (with PyYAML, as gmctl) on the host, and the bricks' images built:
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
 #   docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.0 bricks/grafana
@@ -44,7 +44,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke-monitoring
 NODES="bastion db prometheus exporter grafana"
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.5.1 127.0.0.1:5000/dbagm/bastion:0.7.0
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.5.1 127.0.0.1:5000/dbagm/bastion:0.8.0
 127.0.0.1:5000/dbagm/prometheus:0.2.2 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1
 127.0.0.1:5000/dbagm/grafana:0.4.0"
 LABELS="com.docker.stack.namespace dbagm.game"
@@ -299,9 +299,9 @@ tools_password=$(cat "$LDIR/secrets/tools_password")
 creds() { printf 'user = "player:%s"\n' "$tools_password"; }
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 
-same "web front: no tools password, /prometheus/ refused (401)" 401 \
+same "web front: no login, /prometheus/ answers (200)" 200 \
     "$(code "$FRONT/prometheus/-/ready")"
-same "web front: no tools password, /grafana/ refused (401)" 401 \
+same "web front: no login, /grafana/ answers (200)" 200 \
     "$(code "$FRONT/grafana/api/health")"
 same "web front: Prometheus under /prometheus/ (200)" 200 \
     "$(creds | code -K - "$FRONT/prometheus/-/ready")"

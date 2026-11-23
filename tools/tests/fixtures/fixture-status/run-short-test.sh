@@ -3,7 +3,7 @@
 # 7.6, 12.1; capture W2 items 1 and 2): the partners' status pages. On one
 # host, about ten minutes.
 #
-# On a copy of tools/tests/fixtures/fixture-status (bastion 0.7.0; the
+# On a copy of tools/tests/fixtures/fixture-status (bastion 0.8.0; the
 # partners' three shared nodes under alpha-lab and beta-lab, both with a
 # player document; alpha-lab admits f1 from T0 and f2 from handover-2h,
 # beta-lab nothing):
@@ -29,7 +29,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
@@ -42,7 +42,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=status-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.7.0 127.0.0.1:5000/dbagm/api:0.1.1"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0 127.0.0.1:5000/dbagm/api:0.1.1"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.4.0 127.0.0.1:5000/dbagm/postgres:0.5.1"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
@@ -215,7 +215,7 @@ printf '%s' "$b" | grep -A1 '<h2 id="alpha-laboratories">' | grep -q '<a href="/
     && pass "the partners' page links each partner's status page under its heading" \
     || fail "/docs/partners: $code $b"
 code=$(bx curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/status/alpha-lab/)
-same "a status page without the tools password: 401" 401 "$code"
+same "a status page with no login: 200" 200 "$code"
 same "a status page for an unknown partner: 404" 404 "$(web /status/gamma-lab/)"
 same "a status page's files: root:www-data, 0750 and 0440" "750 root:www-data 440 root:www-data" \
     "$(bx stat -c '%a %U:%G' /run/web-front/www/status/alpha-lab /run/web-front/www/status/alpha-lab/index.html | tr '\n' ' ' | sed 's/ $//')"

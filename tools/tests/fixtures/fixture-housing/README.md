@@ -61,7 +61,7 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.7.0 | bastion | yes | backend | report-only |
+| `bastion` | `bastion` 0.8.0 | bastion | yes | backend | report-only |
 | `records` | `postgres` 0.5.1 | database | yes | backend | fixable |
 | `clinic-api` | `api` 0.1.1 | api | yes | backend | report-only |
 | `pms` | `scheduler` 0.4.0 | producer | yes | backend | no-access |
@@ -69,7 +69,7 @@ The story as the players read it: `player/story.md`.
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.7.0 (pinned).
+- **Brick**: `bastion`, version 0.8.0 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
