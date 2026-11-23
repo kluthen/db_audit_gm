@@ -63,7 +63,7 @@
 # (systemctl --user; lingering on, for the game's persistent timers),
 # python3 with PyYAML (as gmctl) and curl on the host, and the bricks'
 # images built (fit refuses a missing one and names its build command):
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler

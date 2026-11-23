@@ -92,12 +92,14 @@ class TestCredentials(RenderedGame):
         self.assertEqual(mode(sdir), 0o700)
         self.assertEqual(sorted(p.name for p in sdir.iterdir()),
                          ["dba_password", "gm_check_password",
-                          "player_password", "player_ssh_key", "player_ssh_key.pub",
+                          "player_ssh_key", "player_ssh_key.pub",
                           "replication_password", "tls.crt", "tls.key", "tools_password"])
         self.assertEqual(sorted(paths), sorted(sdir.iterdir()))
         for path in sdir.iterdir():
             self.assertEqual(mode(path), 0o600, path.name)
-        player = (sdir / "player_password").read_text()
+        # bastion 0.8.0: no player_password; the tools password is the one
+        # handed over, in the players' alphabet.
+        player = (sdir / "tools_password").read_text()
         dba = (sdir / "dba_password").read_text()
         self.assertEqual(len(player), deploy.PLAYER_PASSWORD_LENGTH)
         self.assertTrue(set(player) <= set(deploy.PLAYER_PASSWORD_ALPHABET))
@@ -162,7 +164,7 @@ class TestDeploy(RenderedGame):
             f"{gid}_bastion_doc-bastion", f"{gid}_bastion_doc-postgres",
             f"{gid}_db_postgresql.conf", f"{gid}_db_pg_hba.conf", f"{gid}_db_envelopes"]))
         self.assertEqual(fake.names("secret"), sorted(
-            f"{gid}_{s}" for s in ("player_password", "player_ssh_key", "player_ssh_pubkey",
+            f"{gid}_{s}" for s in ("player_ssh_key", "player_ssh_pubkey",
                                    "dba_password", "gm_check_password",
                                    "replication_password", "tls_certificate", "tls_key",
                                    "tools_password")))
@@ -292,8 +294,6 @@ class TestSecretsByKind(ScenarioCopyTest):
         gid = self.gid
         rel = "local/laptop/secrets/"
         self.assertEqual(self.impl["secrets"], [
-            {"name": f"{gid}_player_password", "secret": "player_password",
-             "kind": "password", "handed_over": True, "file": rel + "player_password"},
             {"name": f"{gid}_player_ssh_key", "secret": "player_ssh_key", "kind": "key-pair",
              "pair": "player_ssh_key", "half": "private", "file": rel + "player_ssh_key"},
             {"name": f"{gid}_dba_password", "secret": "dba_password", "kind": "password",
@@ -323,7 +323,7 @@ class TestSecretsByKind(ScenarioCopyTest):
         self.assertEqual(mode(sdir), 0o700)
         self.assertEqual(sorted(p.name for p in sdir.iterdir()), [
             "backup_key", "backup_key.pub", "dba_password", "gm_check_password",
-            "player_password", "player_ssh_key", "player_ssh_key.pub", "replication_password",
+            "player_ssh_key", "player_ssh_key.pub", "replication_password",
             "tls.crt", "tls.key", "tools_password"])
         for path in sdir.iterdir():
             self.assertEqual(mode(path), 0o600, path.name)
@@ -374,7 +374,6 @@ class TestSecretsByKind(ScenarioCopyTest):
         lines = state.status_text(self.ldir).splitlines()
         start = lines.index(f"  secrets: {self.ldir / 'secrets'}/ (mode 0600, not printed)")
         self.assertEqual(lines[start + 1:], [
-            "    player_password: password, handed over",
             "    player_ssh_key: private key of pair player_ssh_key",
             "    player_ssh_key.pub: public key of pair player_ssh_key",
             "    dba_password: password",
@@ -543,7 +542,7 @@ if __name__ == "__main__":
 # --- Several hosts (v0.3 capture W3, items 3 and 6; D173, D181) -------------
 
 POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.5.1"
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.7.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.8.0"
 
 
 class TestHostDockers(TwoHostScenario):

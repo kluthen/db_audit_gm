@@ -100,8 +100,8 @@ class TestStatus(FittedGame):
         localimpl.set_stage(self.ldir, "deployed")
         lines = state.status_text(self.ldir).splitlines()
         start = lines.index(f"  secrets: {self.ldir / 'secrets'}/ (mode 0600, not printed)")
+        # No player_password since bastion 0.8.0: the bastion takes no password.
         self.assertEqual(lines[start + 1:], [
-            "    player_password: password, handed over",
             "    player_ssh_key: private key of pair player_ssh_key",
             "    player_ssh_key.pub: public key of pair player_ssh_key",
             "    dba_password: password",

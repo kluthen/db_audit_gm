@@ -36,7 +36,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke-monitoring-v05
 NODES="bastion records prometheus pgwatch grafana health"
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.5.1 127.0.0.1:5000/dbagm/bastion:0.7.0
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.5.1 127.0.0.1:5000/dbagm/bastion:0.8.0
 127.0.0.1:5000/dbagm/prometheus:0.2.2 127.0.0.1:5000/dbagm/grafana:0.4.0
 127.0.0.1:5000/dbagm/pgwatch:0.1.1 127.0.0.1:5000/dbagm/health-check:0.1.1"
 LABELS="com.docker.stack.namespace dbagm.game"
@@ -215,7 +215,7 @@ web=$(docker port "$bastion" 8080/tcp | sed -n '1s/.*://p')
 FRONT=http://127.0.0.1:$web
 tools_password=$(cat "$LDIR/secrets/tools_password")
 creds() { printf 'user = "player:%s"\n' "$tools_password"; }
-same "web front: no tools password, /health/ refused (401)" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$FRONT/health/")"
+same "web front: no login, /health/ answers (200)" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$FRONT/health/")"
 page=$(creds | curl -s -K - -w '\n%{http_code}' "$FRONT/health/")
 same "web front: the status page under /health/ (200)" 200 "$(printf '%s' "$page" | tail -n 1)"
 st=$(creds | curl -s -K - "$FRONT/health/status.txt")

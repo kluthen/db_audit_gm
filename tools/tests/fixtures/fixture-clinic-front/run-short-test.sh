@@ -4,7 +4,7 @@
 # the clinic's starter pack read through the bastion's front as player. On
 # one host, a few minutes: the bastion alone, no whole-clinic deployment.
 #
-# On a copy of tools/tests/fixtures/fixture-clinic-front (bastion 0.7.0; the
+# On a copy of tools/tests/fixtures/fixture-clinic-front (bastion 0.8.0; the
 # clinic's seven handouts as handed over; its nine partners with a player
 # document, on no node, admitting nothing):
 #   fit (the laptop playground, 2 CPU / 4G / 8G) -> render (the status file:
@@ -21,13 +21,13 @@
 #   - each partner's status page, /status/<id>/, "Operational", no incident;
 #   - a report copied into ~/reports/ as player, listed at /reports/ and
 #     served with the sandbox header;
-#   - every page above 401 without the password;
+#   - every page above open with no login (bastion 0.8.0);
 #   -> teardown, then nothing labelled with the game id is left and the
 #   objects not belonging to the game are unchanged.
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the image built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 # Run it under the host lock (build plan, workflow deltas).
 # Usage: sh tools/tests/fixtures/fixture-clinic-front/run-short-test.sh   (from anywhere)
 set -eu
@@ -37,7 +37,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 cd "$REPO"                          # the helpers below import tools.gm
 GMCTL="python3 $REPO/tools/gmctl"
 PG=clinic-front-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.7.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 DOCS="readme:README.md data-policy:data-policy.md issues:issues.md story:story.md"
@@ -193,7 +193,7 @@ sys.exit(sys.argv[2] not in page)" "$PAGES/$id.html" "$title"; then
     else
         fail "/docs/$id: $code, heading [$title] not found"
     fi
-    same "/docs/$id without the password: 401" 401 "$(nopass "/docs/$id")"
+    same "/docs/$id with no login: 200" 200 "$(nopass "/docs/$id")"
 done
 n=$(cat "$PAGES"/*.html | grep -c '{{' || true)
 same "no placeholder left on any document page" 0 "$n"
@@ -230,9 +230,9 @@ bad=$(partners | while IFS='|' read -r id name; do
     else
         printf '%s(%s) ' "$id" "$code"
     fi
-    [ "$(nopass "/status/$id/")" = 401 ] || printf '%s(no 401) ' "$id"
+    [ "$(nopass "/status/$id/")" = 200 ] || printf '%s(not 200 with no login) ' "$id"
 done)
-same "each partner's status page: 200, Operational, no incident; 401 without the password" "" "$bad"
+same "each partner's status page: 200, Operational, no incident; 200 with no login" "" "$bad"
 
 # --- a report ------------------------------------------------------------------------
 printf '<!DOCTYPE html><html><head><title>pgBadger records</title></head><body><h1>pgBadger report</h1></body></html>\n' \
@@ -247,7 +247,7 @@ if [ "$code" = 200 ] && grep -q 'pgBadger report' "$tmp/body" \
 else
     fail "the report: $code $(cat "$tmp/headers")"
 fi
-same "/reports/ without the password: 401" 401 "$(nopass /reports/)"
+same "/reports/ with no login: 200" 200 "$(nopass /reports/)"
 
 # --- teardown -------------------------------------------------------------
 info "gmctl teardown"

@@ -20,7 +20,7 @@
 # Needs: a swarm manager on the local engine (docker swarm init), and the
 # bricks' images built locally:
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 # Host ports 2222 and 8080 must be free (the bastion's published ports).
 # Usage: sh tools/tests/smoke.sh        (from anywhere)
 set -eu
@@ -29,7 +29,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.5.1 127.0.0.1:5000/dbagm/bastion:0.7.0"
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.5.1 127.0.0.1:5000/dbagm/bastion:0.8.0"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 
@@ -117,8 +117,8 @@ set +e
 
 same "status: stage deployed" "  stage: deployed" "$($GMCTL status "$SCN" --playground "$PG" | grep '^  stage:')"
 same "secrets/ is mode 700" 700 "$(stat -c %a "$LDIR/secrets")"
-same "credential files are mode 600" "600 600 600 600 600" \
-    "$(stat -c %a "$LDIR/secrets/player_password" "$LDIR/secrets/player_ssh_key" \
+same "credential files are mode 600" "600 600 600 600" \
+    "$(stat -c %a "$LDIR/secrets/player_ssh_key" \
         "$LDIR/secrets/player_ssh_key.pub" "$LDIR/secrets/dba_password" \
         "$LDIR/secrets/tools_password" | tr '\n' ' ' | sed 's/ $//')"
 # v0.3: postgres adds gm_check_password (W1-x); pgbouncer_lookup_password is

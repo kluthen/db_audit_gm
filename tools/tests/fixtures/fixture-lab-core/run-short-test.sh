@@ -9,7 +9,7 @@
 # as lab_app and lab_instruments, its lab.identity job calling clinic-api
 # with clinic_lookup. On one host, under 30 minutes.
 #
-# On a copy of tools/tests/fixtures/fixture-lab-core (bastion 0.7.0, records,
+# On a copy of tools/tests/fixtures/fixture-lab-core (bastion 0.8.0, records,
 # lab and partners-db: postgres 0.5.1, clinic-api and lab-api: api 0.1.1, lis:
 # scheduler 0.4.0 at intensity 4; domains: vet-core at records/clinic, vet-lab
 # at lab/lab; left out: vet-core's pms, vet-lab's partners/xlab and
@@ -37,7 +37,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.7.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
@@ -50,7 +50,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=lab-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.7.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.5.1"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.5.1"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.4.0"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"

@@ -34,7 +34,7 @@ class TestGameId(unittest.TestCase):
 
 
 POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.5.1"
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.7.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.8.0"
 M = 1024 ** 2
 # the fixture's two images on the default fake engine: the shared base once
 FIXTURE_IMAGES = BASE_LAYER[1] + 2 * OWN_LAYER_SIZE         # 278M
@@ -248,7 +248,6 @@ class TestFit(ScenarioCopyTest):
         self.assertIn(gid + "_bastion_README.md", [c["name"] for c in bastion["configs"]])
         secrets = {s["name"]: s["file"] for s in impl["secrets"]}
         self.assertEqual(secrets, {
-            gid + "_player_password": "local/laptop/secrets/player_password",
             gid + "_player_ssh_key": "local/laptop/secrets/player_ssh_key",
             gid + "_dba_password": "local/laptop/secrets/dba_password",
             gid + "_player_ssh_pubkey": "local/laptop/secrets/player_ssh_key.pub",
