@@ -12,6 +12,7 @@ milestone archive runs after the junior week, which ends on Friday
 2026-11-27: [gating-junior-week.md](gating-junior-week.md) and
 [junior-week-notes.md](junior-week-notes.md) stay live until the week's
 evidence is parsed and judged.
+Fogbank Cloud, briefly placed here (D625), is v1.1 (D643).
 
 ## Scope
 
@@ -200,6 +201,13 @@ Nothing is waived. What v1.0's page left open, at the release (D674):
 - **The items v0.5 moved "probably v1.0+"** (D233): v1.0 took none; they
   stay in the roadmap's
   [deferred list](../README.md#deferred-from-v05-d233-d237), unplaced.
+
+## Fogbank Cloud
+
+Placed in v1.0 on 2026-11-24 (D625), then made its own version the same
+day: **v1.1**, built once v1.0 is released (D643). v1.0 ships without
+it. Its master spec, access model, build plan, drafts and example
+scenario are on [v1.1's page](../v1.1/README.md).
 
 ## Archive
 

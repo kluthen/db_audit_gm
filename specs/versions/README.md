@@ -16,6 +16,7 @@ v0.1 is draft.
 | [v0.6](v0.6/README.md) | The bastion as the players' main activity point: one game's web front with a home page linking every site (D480), a documentation website, the network overview handout (D483), general-use tooling; moved in from v0.5 (D233); no front above several games, no reporting tool (D480, D481). Fake aging, a second aging mode for quick games beside real aging (D489–D493; [master spec](v0.6/master-spec.md#9-fake-aging) 9) | released 2026-11-20: release gate passed, G11 cleared (D599–D601); merged into `main` (`fceda75`); its long-running checks [v1.0 gating](#v10-gating) (D509, D597, D598); [master spec](v0.6/master-spec.md) and [access model](v0.6/access-model.md); [release notes](v0.6/README.md#release-notes); working record archived in [archive/v0.6/](../archive/v0.6/README.md) |
 | [v0.7](v0.7/README.md) | The game assistant, a player-side helper with the player's access and no background, a coach (D545–D554); the GM and the assistant as agents for Claude Code and OpenCode (D559–D561); the repository played from in game mode, the GM's memory kept clean (D555–D557) | released 2026-11-22: `main` `530ca24`, the first game-mode `main`, published from `dev` `1463c44` and pushed (D616); release gate passed 2026-11-21 on `v0.7-rg` (D612–D615), merged into `dev` (`8877a20`); OpenCode's live rerun deferred, a [v1.0 gating](#v10-gating) candidate (D614, O305); [master spec](v0.7/master-spec.md) and [access model](v0.7/access-model.md) approved 2026-11-19 (D574); [release notes](v0.7/README.md#release-notes); working record archived in [archive/v0.7/](../archive/v0.7/README.md) |
 | [v1.0](v1.0/README.md) | First release: the full pipeline scenario, reached through v0.2–v0.7 | released 2026-11-24 on the owner's word: tag `v1.0` on `main` `2a310a4`, published from `dev` `1dae627` (D674); v0.1–v0.7 plus the bastion's open access, `bastion` 0.8.0 (D675), and the game assistant's revision (D676); no master spec, build plan or gate of its own, its [gating](#v10-gating) carried to v1.1's release gate; [release notes](v1.0/README.md#release-notes); archive after the junior week (2026-11-27) |
+| [v1.1](v1.1/README.md) | Fogbank Cloud, the fictional cloud provider: servers with types, a managed database, the console and its budget page, capacity and cost faults (D625, D643) | master spec, access model and build plan drafted, for the owner's approval; built once v1.0 is released |
 
 **Beyond v1.0**:
 
@@ -23,8 +24,9 @@ v0.1 is draft.
   databases, MySQL and others (D47);
 - the GM playing the customer during the game, and the GM giving hints,
   node resets or extra time (D48).
-- a fictional cloud provider over the bricks, with capacity management
-  and a console (D205; below).
+- the fictional cloud provider's later dimensions (burst, a storage
+  cap, I/O classes, networking v2.0+); its first cut is v1.1, Fogbank
+  Cloud (D643; below).
 - what v0.5 moved later (D233, D237; below).
 - from v1.0 to v2, DBA work with bits of devops: reports run on a
   spawned instance, migrations, replication set up by the players
@@ -38,7 +40,20 @@ risks across versions) are in [open-questions.md](../open-questions.md),
 O48, O49 and O52 to O54 (O46, multi-host, resolved by D128 for v0.3;
 O121 by D200; O47, scenario generation, by D248 for v1.0).
 
-## Beyond v1.0: a fictional cloud provider (D205)
+<a id="beyond-v10-a-fictional-cloud-provider-d205"></a>
+<a id="in-v10-fogbank-cloud-the-fictional-cloud-provider-d205-d625"></a>
+
+## In v1.1: Fogbank Cloud, the fictional cloud provider (D205, D625, D643)
+
+**Its own version, v1.1** (D643, amending D625's placement in v1.0):
+built once v1.0 is released, the research's first cut plus the managed
+database (D626), named Fogbank Cloud (D627), on real figures (D628),
+with pricing and a budget page (D629), every open point settled
+(D631–D642). Its master spec, access model and build plan are on
+[v1.1's page](v1.1/README.md). What follows is the owner's original
+direction (D205), kept as the layer's origin. Its "when" column reads
+as it did then: typed nodes, service kinds, capacity management and the
+console are now v1.1's; networking stays v2.0+ (D641).
 
 In the owner's words (2026-10-30): "i want a fake "aws" and capacity
 management ( we type our docker in the swarm as having custom size
@@ -149,7 +164,8 @@ proposed row the same day (D248).
 - seeded variation (O24), promoting scenario-only bricks and faults
   (O25);
 - the undersized transformer, after v1.0 with the provider's capacity
-  family (D204, D205).
+  family (D204, D205); now in v1.1 with Fogbank Cloud, generalised as
+  `capacity-undersized-server` (D643).
 
 **v1.0**: scenario generation (O47, closed by D248;
 [v1.0](v1.0/README.md)).

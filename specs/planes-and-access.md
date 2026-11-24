@@ -1,7 +1,8 @@
 # Planes, access and rules
 
-Status: draft v21 (v1.0: the bastion's open access, D675; the game
-assistant's direct reads, D676)
+Status: draft v23 (v1.0: the bastion's open access, D675; the game
+assistant's direct reads, D676; Fogbank Cloud's access moved to the
+v1.1 access model, D643)
 
 Who may reach what, what the player may change, how the rules are checked,
 and what is left to trust. At consolidation this document feeds the access
@@ -230,6 +231,29 @@ lives in, and the loader checks it (D143).
   node. Accepted on the trust line (D121): nothing prevents it, the access
   model lists it as a known gap, and sealed checks judge the effective
   live state as everywhere else.
+
+<a id="fogbank-cloud-v10-draft"></a>
+
+### Fogbank Cloud (from v1.1)
+
+In a scenario with Fogbank servers (D625, D626, D643), stated in full in the
+[v1.1 access model](versions/v1.1/access-model.md), with its
+[master spec](versions/v1.1/master-spec.md) 6.6, 7 and 8:
+
+- **Players gain** the Fogbank console (`/console/`, behind the tools
+  password) and the `fogbank` CLI on the bastion. Their write requests
+  (resize, reboot, a managed server's parameter set, an allowlisted
+  extension) go through one sudo wrapper into a root-owned spool on the
+  bastion, and nothing else.
+- **On a `managed-db` server, players lose** the SSH account `player`,
+  the sudo wrappers, the superuser `dba` and the configuration files, and
+  gain the master user `admin`, not a superuser: D34's operating-system
+  access through `COPY ... TO PROGRAM` and D121's report-only `ALTER
+  SYSTEM` gap do not exist there. A `vm` server keeps today's access.
+- **The provider** (`gmctl provider run`) is the infrastructure plane's:
+  it pulls requests through exec, never listens for them; the player side
+  gets no Docker socket. The GM agent's stance is unchanged.
+- **The game assistant** gains the CLI's read verbs, never a write verb.
 
 ### The customer's data policy (v0.4, draft)
 

@@ -33,9 +33,7 @@ Questions resolved by the close of v0.7 (O274–O291, O299, O300–O302
 and O304) are listed in
 [archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)
 and mapped in [archive/v0.7/README.md](archive/v0.7/README.md#where-it-now-lives).
-O303 and O313 were never used (O313 reserved on 2026-11-22). O314 to
-O328 belong to branches not merged into `dev` when O329 was taken
-(`v1.1-fogbank-spec`, `v1.2-spec`).
+O303 and O313 were never used (O313 reserved on 2026-11-22).
 Take the next number from `doc-ids`; no ID is reused.
 
 v0.5 retargeted its questions on 2026-10-31 (D233): O53 and O54 to
@@ -348,21 +346,99 @@ Raised at v1.0's release (D674) by the bastion's open access (D675).
   Refs: [versions/v1.0/README.md](versions/v1.0/README.md#access-at-the-release);
   [planes-and-access.md](planes-and-access.md#credentials-and-the-way-in-d31).
 
-## Beyond v1.0: the cloud provider
+## v1.1: Fogbank Cloud (all closed)
 
-Raised when the owner set a fictional cloud provider after v1.0
-(D205). Settled there: a fictional name, the console's layout our own,
-no AWS-style IAM.
+Raised by D625 (2026-11-24) when Fogbank Cloud was placed in v1.0;
+O130 closed there. On 2026-11-24 the owner accepted every default
+("ok for all"): each entry below is **closed** by the decision named
+on it, and stated as fact in the [v1.1 master spec](versions/v1.1/master-spec.md).
+Fogbank Cloud became v1.1, its own version (D643). Kept here, as
+written, until v1.1 is archived.
 
-- **O130** (later, after v1.0) — The provider layer's design: the type
-  ladder and how a type maps onto limits, reservations and `fit`; the
-  service kinds and what each denies (a managed database with no shell
-  on its host, proposed, against the players' `dba` today); which
-  capacity actions players get and what a resize does mid-game (a
-  service update restarts the node); the console's relation to v0.6's
-  bastion, a site on the game's home page (D480); the network map it
-  makes mandatory (D482); the in-world name. Refs:
-  [versions/README.md](versions/README.md#beyond-v10-a-fictional-cloud-provider-d205).
+- **O314** (**closed**, D631; raised by D628) — The types' names
+  and wording. Default (proposed): families `std` (1 GiB per CPU) and
+  `mem` (2 GiB per CPU); sizes `s`, `m`, `l`, `xl`, `2xl`; written
+  `std.m` in `scenario.yaml` and the CLI, and "Standard, size M: 0.5
+  vCPU, 512 MiB" in the console. Refs:
+  [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 4.
+- **O315** (**closed**, D632; raised by D629) — The price list and
+  the scoring of cost findings. Default (proposed):
+  - `std` 15 doubling to 240 a month; `mem` 20 to 160; managed ×1.75;
+    storage 0.40 per GiB allocated;
+  - a per-scenario `price_scale`;
+  - each planted waste at about 10 to 30% of a month's bill;
+  - a cost finding accepted with a target and a saving within ±25% of
+    the answer key's `saving`.
+
+  Refs: [fogbank-console.md](versions/v1.1/fogbank-console.md) 4, 7.
+- **O316** (**closed**, D633; raised by D629) — The billing period.
+  Default (proposed): the calendar month in game time that holds the
+  hand-over (`provider.period_start` may move it); spend before the
+  hand-over computed from the scenario's types; the bill computed,
+  never sampled. Refs:
+  [fogbank-console.md](versions/v1.1/fogbank-console.md) 4.
+- **O317** (**closed**, D634; raised by D629) — Advice on the
+  budget page. Default (proposed): none in v1.0, only the data side by
+  side; an advisor tab could later be a difficulty setting. Refs:
+  [fogbank-console.md](versions/v1.1/fogbank-console.md) 5.
+- **O318** (**closed**, D635; raised by D629) — The use history in
+  a fake-aged game. Default (proposed): the pages say "use since <the
+  tail's start>"; a forged summary from the fake-aging model is later.
+  Refs: [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 9.
+- **O319** (**closed**, D636; raised by D625) — The console's forms
+  in v1.0 beside the CLI. Default (proposed): yes, both in v1.0, the
+  CLI built first, both writing one request spool on the bastion that
+  the provider pulls. Refs:
+  [fogbank-console.md](versions/v1.1/fogbank-console.md) 2, 3.
+- **O320** (**closed**, D637; raised by D625) — Which nodes are
+  servers, and zones. Default (proposed):
+  - opt-in per scenario (a scenario without `provider:` plays as v0.7);
+  - never the bastion nor a third party's node;
+  - `report-only` servers read-only;
+  - each host a zone, and a resize never moves a server.
+
+  Refs: [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 5, 7.
+- **O321** (**closed**, D638; raised by D625) — Resize timing and
+  downtime. Default (proposed): apply-now only, with no maintenance
+  window (the parameter set's pending reboot is v1.0's one pending
+  state); downtime a player causes is not penalised by itself, and an
+  unannounced restart of a primary under load is noted in the feedback.
+  Refs: [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 6;
+  [fogbank-console.md](versions/v1.1/fogbank-console.md) 7.
+- **O322** (**closed**, D639; raised by D626) — The managed
+  database's details. Default (proposed):
+  - the master user is named `admin`;
+  - the user-settable allowlist is the "what and when to log",
+    `deadlock_timeout`, `track_io_timing`, `temp_file_limit`,
+    `session_replication_role` and `lc_messages`;
+  - the modifiable list and the never-modifiable list are as drafted;
+  - extensions beyond the trusted ones come through "enable extension",
+    from `pg_stat_statements`, `pg_cron` (after a re-test under the
+    master user), `pgaudit`, `pg_buffercache`, `pgstattuple` and
+    `pg_prewarm`;
+  - logs are downloaded to the bastion, where pgBadger runs;
+  - no customer `pg_hba` in v1.0.
+
+  Refs: [fogbank-managed-db.md](versions/v1.1/fogbank-managed-db.md)
+  2 to 5.
+- **O323** (**closed**, D640; raised by D629) — The use figures'
+  source. Default (proposed): the provider samples each server's
+  cgroup every minute from deployment, for the console and the budget
+  page only; adding the same figures to the customer's Grafana on `vm`
+  servers comes later. Refs:
+  [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 9.
+- **O324** (**closed**, D641; raised by D628) — What stays out of
+  v1.0. Default (proposed): the `burst` family and credits; a storage
+  cap and I/O classes (research P6: possible, at a host-level cost);
+  maintenance windows; systemd timers (research P4); creating,
+  deleting, stopping or snapshotting servers; networking (D482). Each
+  enters later with the fault that needs it. Refs:
+  [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 1, 4.
+- **O325** (**closed**, D642; raised by D625) — The game assistant
+  and the words. Default (proposed): the assistant runs the CLI's read
+  verbs and never a write verb; a Fogbank node is a "server" (never an
+  "instance"). Refs:
+  [fogbank-console.md](versions/v1.1/fogbank-console.md) 8, 9.
 
 ## Roadmap: gaps and cross-version risks
 
