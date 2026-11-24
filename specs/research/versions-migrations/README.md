@@ -6,7 +6,10 @@ VM-Q18 are accepted as recommended ("otherwise ok"), and VM-Q15 is
 replaced by a control panel. Ruled the same day on VM-Q22: the GM
 decides each scenario's buttons, and the panel becomes a game tool of
 its own. VM-Q19, Q20, Q21 and Q23 are superseded by that ruling, and
-VM-Q24 to VM-Q27 are open. The rulings stand on this branch. They reach the main registers (D numbers,
+VM-Q24 to VM-Q27 were then accepted as recommended ("agreed to your
+recomendations"). **This research is closed**: it continues as v1.2
+(branch `v1.2-spec`, `specs/versions/v1.2/`, which maps each VM-Q to
+its D or O entry). The rulings stand on this branch. They reach the main registers (D numbers,
 closing O11's open part) only when the research is brought into `dev`.
 Nothing is built into the game. It advances D396 ("from v1.0: versions
 at a game-wide scope") and D272's migration exercises.
@@ -107,11 +110,11 @@ once.
   6. provider moves.
 
   All of it comes after v1.0 (VM-Q7).
-- **Open**:
-  - VM-Q24: a closed-list choice on a button;
-  - VM-Q25: the panel first, on its own;
-  - VM-Q26: `run-report` before the fake cloud, which revises D269;
-  - VM-Q27: a routine panel by default, so its presence is no hint.
+- **Ruled last** (VM-Q24 to VM-Q27, accepted as recommended):
+  - a closed-list choice on a button;
+  - the panel first, on its own;
+  - `run-report` before the fake cloud, revising D269;
+  - a routine panel by default.
 
 ## Safety, as kept
 

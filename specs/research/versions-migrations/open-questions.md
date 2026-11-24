@@ -24,9 +24,19 @@ on the mission/fault we may need more or less interactions. (i clearly
 see starting batch processing for report manually, etc) So maybe that
 could become a tool in itself for some specific game purposes." The
 panel is now a game tool of its own, in
-[control-panel.md](control-panel.md) (CP§). It raises VM-Q24 to VM-Q27.
+[control-panel.md](control-panel.md) (CP§). It raised VM-Q24 to VM-Q27.
 
-## Open
+**Closed record.** The owner answered VM-Q24 to VM-Q27 on 2026-11-24:
+"agreed to your recomendations. I'll you have the spec writer crunch
+this and prepare a proper v1.2". Every question is now answered or
+superseded, and this folder is the closed research record. The work
+continues as version v1.2 (branch `v1.2-spec`,
+`specs/versions/v1.2/`), whose README maps each VM-Q to its D or O
+entry.
+
+## Answered 2026-11-24: the panel's last four, accepted as recommended
+
+The owner, verbatim: "agreed to your recomendations."
 
 - **VM-Q24 (CP§2.4): may a button take a choice?**
   - "Run March's report now" needs a month. VM-Q15 ruled out free text
@@ -62,7 +72,9 @@ panel is now a game tool of its own, in
   - The alternative is a panel only where the GM declares one, with the
     designed-system rule (CP§6.2) as the only guard.
 
-## Answered 2026-11-24
+Each of the four is ruled as its "Recommended" line reads.
+
+## Answered 2026-11-24 (earlier)
 
 ### VM-Q22 (CP§5): one button set for every mission? Answered no
 
