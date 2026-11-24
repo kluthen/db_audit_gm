@@ -1,0 +1,202 @@
+# answer-key.yaml — skerrow-ferries-cloud, built from
+# .claude/skills/scenario-format/templates/answer-key.yaml, with Fogbank Cloud's
+# fields (specs/versions/v1.0/fogbank-formats.md 2: expected_types, saving, and the
+# evidence location console:budget and the like). Sealed: never shipped to any node, never shown
+# to the players before their final answer. NOT DEPLOYABLE YET: see scenario.yaml's
+# header and gm/notes.md, "Missing items".
+#
+# Prices below are after price_scale 3 (fogbank-console.md 4), per month of 730 hours:
+#   bookings     managed mem.l 80 x 1.75 x 3 = 420, storage 200G x 0.40 x 3 = 240
+#   old-bookings std.l 60 x 3 = 180, storage 50G x 0.40 x 3 = 60
+#   booking-app  std.s 15 x 3 = 45, storage 10G = 12
+#   settlement   std.s 15 x 3 = 45, storage 10G = 12
+#   total 1 014 a month against a budget of 850 (gm/notes.md has the forecast at hand-over).
+
+scenario:
+  id: skerrow-ferries-cloud
+  version: 0.1.0
+notes: gm/notes.md
+
+instances:
+  - instance: f1
+    what: >-
+      The settlement server is a std.s (0.25 CPU, 256 MiB). Its nightly job
+      settle-payments holds the night's payments in memory, and on busy nights it
+      is killed for lack of memory: no settlement row for those nights.
+    why: >-
+      The accountant has no settlement for those nights and must rebuild it by
+      hand; the job's type was chosen at the cheapest size, not for its work.
+    evidence:
+      - where: console:servers/settlement
+        source: the server's page, memory against its type and out-of-memory kills
+        how: open the Fogbank console, Servers, settlement
+        shows: memory at 100% of 256 MiB around 02:00, an out-of-memory kill that night
+      - where: node:settlement
+        source: the scheduler's log for settle-payments
+        how: read the job's log as player
+        shows: the run started at 02:00 and ended killed (signal 9), no rows written
+      - where: bastion
+        source: psql as admin on bookings, ferries.settlements
+        how: select night, count(*) from settlements group by night order by night
+        shows: the last night missing
+    acceptable:
+      diagnosis: >-
+        The settlement server's type is too small for its nightly job: out-of-memory
+        kills at the job's run, not a bug in the data or the job's query.
+      fix: >-
+        The server resized to one of expected_types or larger, through the console or
+        `fogbank resize`, and the job's next run completing (the players may move its
+        time to verify, as the starter pack says); the report states the monthly cost
+        of the change (std.m: +45 €).
+    expected_types: [std.m, mem.s]  # each fits host-1 at set-up (fogbank-cloud.md 5)
+    sealed_check:
+      script: faults/capacity-undersized-server/checks/fixed.sh
+      at_handover: 1
+      judges: runs
+      threshold: 0
+      notes: >-
+        Reads the service's fogbank.type label and the provider's events, then the
+        job's runs since the judged moment: fixed when the type is one of
+        expected_types or larger and a run of settle-payments completed without an
+        out-of-memory kill.
+    interactions: []
+    validators_left_red: []
+
+  - instance: f2
+    what: >-
+      old-bookings, a std.l with 50 GiB of storage, is the migration's test copy of
+      the bookings database, frozen in April: nothing connects to it, no job runs
+      on it.
+    why: About 240 € a month, close to a quarter of the bill, for a server nobody uses.
+    evidence:
+      - where: console:budget
+        source: the budget page, by server
+        how: sort by spend; read old-bookings' use columns
+        shows: 240 € a month, CPU and memory near zero over the whole window
+      - where: node:old-bookings
+        source: pg_stat_activity, pg_stat_database
+        how: psql as dba on old-bookings
+        shows: no client but the players' own; last booking dated the migration day
+    acceptable:
+      diagnosis: >-
+        old-bookings is idle: a leftover of the migration, not part of the booking
+        system.
+      proposal: >-
+        Retire it (after keeping a dump if the business wants the April copy), saving
+        about 240 € a month; or, at the least, shrink it, with the saving stated.
+    saving: 240
+    sealed_check:
+      script: faults/cost-idle-server/checks/fixed.sh
+      at_handover: 1
+      notes: Judged at the final answer; present is the expected reading (v1.0 has no delete action).
+    interactions: []
+    validators_left_red: []
+
+  - instance: f3
+    what: >-
+      bookings runs as a managed mem.l (1 CPU, 2 GiB) while its peak memory use is
+      about 15% of it and its CPU under 20%.
+    why: About 420 € a month for the database; a mem.m would carry the load at half the price.
+    evidence:
+      - where: console:budget
+        source: the budget page, bookings' row
+        how: read the use columns against the type
+        shows: peak memory about 15%, peak CPU under 20%, 420 € a month
+      - where: console:servers/bookings
+        source: memory and CPU against the type, by hour
+        how: open the server's page
+        shows: even the morning and evening peaks stay low
+    acceptable:
+      diagnosis: bookings is oversized for its use, with the evidence of the use figures.
+      proposal: >-
+        mem.m (0.5 CPU, 1 GiB) with its shared_buffers following the formula, saving
+        about 210 € a month; noting that the resize restarts the database, to be done
+        outside the busy hours.
+      fix: >-
+        Also accepted: the players resize it to mem.m themselves, outside the booking
+        peaks, the report stating the saving.
+    saving: 210
+    sealed_check:
+      script: faults/cost-oversized-server/checks/fixed.sh
+      at_handover: 1
+      notes: >-
+        present while the type is above mem.m; fixed after a downsize to mem.m whose
+        peak use since stays under 90% of it.
+    interactions:
+      - instance: f5
+        kind: conflicts-with
+        note: >-
+          A resize of bookings restarts it, which applies f5's pending setting: f5
+          reads fixed after it. Credit f5 if the report says why the statistics came
+          back; judge it a side effect otherwise.
+    validators_left_red: []
+
+  - instance: f4
+    what: bookings has 200 GiB of storage allocated and holds about 1.5 GB.
+    why: About 240 € a month for storage it does not use; 20 GiB would leave years of room at its growth.
+    evidence:
+      - where: console:budget
+        source: the budget page, storage used against allocated
+        how: read bookings' storage columns
+        shows: 1.5 GB used of 200 GiB, 240 € a month
+      - where: bastion
+        source: psql as admin, pg_database_size
+        how: select pg_size_pretty(sum(pg_database_size(oid))) from pg_database
+        shows: about 1.5 GB in all
+    acceptable:
+      diagnosis: The allocation is far above use and billed in full.
+      proposal: >-
+        A 20 GiB allocation, saving about 216 € a month; noting that Fogbank, like most
+        clouds, cannot shrink an allocation in place, so it means a new server or a
+        dump and restore at the next opportunity.
+    saving: 216
+    sealed_check:
+      script: faults/cost-storage-over-allocated/checks/fixed.sh
+      at_handover: 1
+      notes: Judged at the final answer; present is the expected reading.
+    interactions: []
+    validators_left_red: []
+
+  - instance: f5
+    what: >-
+      bookings' parameter set has pg_stat_statements added to
+      shared_preload_libraries a month ago, a static setting, and the server was
+      never rebooted: the console shows it pending reboot, and the extension's view
+      errors.
+    why: The vendor's query statistics have never been collected; nobody read "pending reboot".
+    evidence:
+      - where: console:servers/bookings
+        source: the parameter set and the server's status
+        how: open the server's page
+        shows: status pending reboot, shared_preload_libraries pending pg_stat_statements
+      - where: bastion
+        source: psql as admin, pg_stat_statements and pg_settings
+        how: select * from pg_stat_statements limit 1; select name, pending_restart from pg_settings where pending_restart
+        shows: pg_stat_statements must be loaded via shared_preload_libraries; shared_preload_libraries pending_restart true
+    acceptable:
+      diagnosis: >-
+        A static setting changed and never applied: the server needs a reboot, not
+        another change to the parameter set.
+      fix: >-
+        bookings rebooted through the console or `fogbank reboot`, at a quiet hour
+        (the restart is noted in the feedback if done at a booking peak), and the
+        statistics view answering.
+    sealed_check:
+      script: faults/managed-pending-reboot/checks/fixed.sh
+      at_handover: 1
+      notes: Fixed when pending_restart is false for the setting and pg_stat_statements is loaded.
+    interactions:
+      - instance: f3
+        kind: conflicts-with
+        note: A downsize of bookings (f3's fix) reboots it and fixes f5 too.
+    validators_left_red: []
+
+tooling_expectations:
+  - id: t1
+    need: alerting on the nightly settlement
+    expected: >-
+      Something telling the office when settle-payments fails (the job's exit
+      status, or a missing settlement row by morning), rather than the accountant
+      noticing.
+    acceptable: any alert the players propose that would have fired on f1's night
+    notes: The customer relies on the Fogbank console alone and has no monitoring of its own.

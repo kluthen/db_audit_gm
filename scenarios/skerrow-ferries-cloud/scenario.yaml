@@ -1,0 +1,384 @@
+# scenario.yaml — Fogbank Cloud's example scenario (v1.0, D625), built from
+# .claude/skills/scenario-format/templates/scenario.yaml. Authoritative, with
+# gm/answer-key.yaml; README.md is generated from both by the scenario-document
+# skill once the scenario is complete.
+#
+# NOT DEPLOYABLE YET. Fogbank Cloud is specified, not built: this scenario uses
+# the provider fields of specs/versions/v1.0/fogbank-formats.md (1, 2), pins
+# brick versions that do not exist yet (postgres 0.6.0, bastion 0.9.0) and five
+# faults not yet in the catalogue (fogbank-formats.md 4). Do not run gmctl on
+# it before the build; the loader would refuse it. Its missing items are listed
+# in gm/notes.md, "Missing items", as the scenario-format skill requires.
+
+# --- Scenario information --------------------------------------------
+id: skerrow-ferries-cloud
+version: 0.1.0
+title: A ferry line's bookings on Fogbank Cloud, over budget and short of memory at night
+date: 2026-11-24
+origin: gm-designed
+session_length_minutes: 180
+brief: brief.md
+background: >-
+  Skerrow Ferries runs two boats between the mainland and three islands and
+  sells its crossings online. Last spring a contractor moved its booking
+  database and its applications to Fogbank Cloud. The bookings database became
+  a managed database; the booking application and the nightly settlement (which
+  matches each night's card payments to bookings for the accountant) became
+  plain servers. The contractor kept a copy of the old database for the
+  migration's tests and never removed it. Since then the Fogbank bill has run
+  above the budget the board set, some mornings the accountant finds no
+  settlement for the night before, and query statistics, switched on in the
+  console last month at the booking app vendor's request, never appeared. The
+  bookings database is oversized for its use and its storage allocation is
+  ten times what it holds, while the settlement server is too small for its
+  nightly job. The data files create the roles skerrow (owner of the
+  databases, no login), booking_app (the application's login), settlement
+  (the nightly job's login) and accountant (read access to settlements); the
+  brick's managed mode creates admin, the players' master user, member of
+  fogbank_admin, not a superuser (fogbank-managed-db.md 3).
+
+# --- Aging and difficulty ---------------------------------------------
+aging:
+  minimum: 16h                      # T0 22:00 the evening before, hand-over 14:00: one nightly
+  handover_at: "14:00"              # settlement run (02:00) failing under f1, a night and a morning
+                                    # of bookings for the use figures (fogbank-cloud.md 9)
+difficulty:
+  score: 5                          # its five fault instances
+  level: easy                       # an example: one problem per server, the console as main tool
+
+# --- Fogbank Cloud (fogbank-formats.md 1) ---------------------------------
+provider:
+  account: Skerrow Ferries Ltd
+  budget:
+    monthly: 850                    # the board's figure; the forecast at hand-over is 1 014 (gm/notes.md)
+    currency: "€"
+  price_scale: 3                    # a small company's bill: 1 014 € a month as planted
+                                    # (fogbank-console.md 4)
+
+# --- Topology ---------------------------------------------------------
+networks:
+  - name: backend
+    description: the booking app, the settlement and the players' sessions to the databases
+
+nodes:
+  - name: bastion
+    brick:
+      id: bastion
+      version: 0.9.0                # not built yet: the console, the fogbank CLI, pgBadger
+                                    # (fogbank-formats.md 5)
+    description: The integrator's jump host, where the staff open the Fogbank console.
+    role: bastion
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:                      # never a server (fogbank-cloud.md 7): sized as today
+      limits:
+        cpu: 0.5
+        memory: 256M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 512M                  # room for downloaded log files and pgBadger's reports
+    published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
+    seed_files:
+      README.md: player/README.md
+      story.md: player/story.md
+      issues.md: player/issues.md
+    knobs: []
+
+  - name: bookings
+    brick:
+      id: postgres
+      version: 0.6.0                # not built yet: the managed mode (fogbank-managed-db.md 2)
+    description: The bookings database, Fogbank's managed PostgreSQL.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    provider:
+      kind: managed-db
+      type: mem.l                   # 1 CPU, 2 GiB; peak memory use about 15% of it (f3)
+      storage:
+        size: 200G                  # holds about 1.5 GB (f4)
+        class: standard
+      parameters:
+        set:
+          shared_buffers: "{memory}/4"
+          work_mem: 8MB
+          maintenance_work_mem: 64MB
+          max_connections: 100
+          log_min_duration_statement: 500ms
+        pending:                    # f5: "someone" changed it in the console last month and
+          shared_preload_libraries: "pg_stat_statements"   # never rebooted
+      extensions: [pg_stat_statements]   # created, so its view exists and errors until loaded
+    parameters: {}
+    published_ports: []
+    seed_files:                     # the provider's in managed mode: read-only, root-owned
+      postgresql.conf: nodes/bookings/postgresql.conf
+      pg_hba.conf: nodes/bookings/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 512MB              # {memory}/4 at mem.l
+        envelope: {min: 32MB, max: 1GB}
+      - setting: work_mem
+        initial: 8MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/bookings.sql
+      databases:
+        - name: ferries
+          owner: skerrow
+          tables:
+            - name: routes
+              description: 6 routes (id, origin, destination, duration_minutes).
+            - name: sailings
+              description: >-
+                About 4 000 sailings over the season (id, route_id, departs_at,
+                vessel, capacity_passengers, capacity_vehicles); index on
+                (route_id, departs_at).
+            - name: bookings
+              description: >-
+                About 120 000 bookings (id, sailing_id, customer_email, passengers,
+                vehicle, status, created_at); the booking app adds a few hundred a
+                day.
+            - name: payments
+              description: >-
+                About 120 000 card payments (id, booking_id, amount, provider_ref,
+                captured_at); one per confirmed booking.
+            - name: settlements
+              description: >-
+                One row per night and route (night, route_id, bookings, amount,
+                status), written by the settlement job; the nights f1 broke are
+                missing.
+
+  - name: old-bookings
+    brick:
+      id: postgres
+      version: 0.6.0
+    description: A copy of the bookings database from the move to Fogbank, kept for the migration's tests.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    provider:
+      kind: vm                      # a plain server running PostgreSQL itself, as the old one did
+      type: std.l                   # 1 CPU, 1 GiB, about 240 € a month with its storage: idle (f2)
+      storage:
+        size: 50G
+        class: standard
+    parameters: {}
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/old-bookings/postgresql.conf
+      pg_hba.conf: nodes/old-bookings/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 128MB
+        envelope: {min: 32MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/old-bookings.sql
+      databases:
+        - name: ferries
+          owner: skerrow
+          tables:
+            - name: routes
+              description: The same 6 routes, as of the migration in April.
+            - name: sailings
+              description: The sailings known in April, about 1 500.
+            - name: bookings
+              description: About 40 000 bookings, the last one from the migration day.
+            - name: payments
+              description: About 40 000 payments, as of the migration day.
+
+  - name: booking-app
+    brick:
+      id: scheduler
+      version: 0.4.0
+    description: The web booking application, the vendor's code on a Fogbank server.
+    role: producer
+    stateful: true
+    networks: [backend]
+    write_policy: report-only       # the vendor's: its fixes are proposals; read-only in the console
+    provider:
+      kind: vm
+      type: std.s
+      storage:
+        size: 10G
+        class: standard
+    parameters: {}
+    published_ports: []
+    seed_files:
+      queries.yaml: nodes/booking-app/queries.yaml
+      jobs.yaml: nodes/booking-app/jobs.yaml
+      schedule.yaml: nodes/booking-app/schedule.yaml
+    knobs: []
+
+  - name: settlement
+    brick:
+      id: scheduler
+      version: 0.4.0
+    description: The nightly settlement, matching the night's card payments to bookings for the accountant.
+    role: transformer
+    stateful: true
+    networks: [backend]
+    write_policy: fixable           # in-house: the office manager's script; resizing it is theirs to do
+    provider:
+      kind: vm
+      type: std.s                   # 0.25 CPU, 256 MiB: the job holds a night's payments in memory
+                                    # and is killed on busy nights (f1)
+      storage:
+        size: 10G
+        class: standard
+    parameters: {}
+    published_ports: []
+    seed_files:
+      queries.yaml: nodes/settlement/queries.yaml
+      scripts/: nodes/settlement/scripts/
+      jobs.yaml: nodes/settlement/jobs.yaml
+      schedule.yaml: nodes/settlement/schedule.yaml
+    knobs: []
+
+flows:
+  - from: bastion
+    to: bookings
+    what: the players' SQL sessions, as admin (the managed master user); no SSH
+    how: postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: old-bookings
+    what: the players' SSH sessions (as player) and SQL sessions (as dba)
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: booking-app
+    what: the players' SSH sessions (as player), read-only
+    how: ssh 22
+    cadence: interactive
+  - from: bastion
+    to: settlement
+    what: the players' SSH sessions (as player)
+    how: ssh 22
+    cadence: interactive
+  - from: booking-app
+    to: bookings
+    what: bookings, payments and sailing look-ups, as booking_app
+    how: postgresql 5432
+    cadence: continuous, busiest 07:00-10:00 and 17:00-20:00
+  - from: settlement
+    to: bookings
+    what: the night's payments and bookings read, one settlement row per route written, as settlement
+    how: postgresql 5432
+    cadence: nightly at 02:00
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:
+  - id: f1
+    fault:
+      id: capacity-undersized-server
+      version: 0.1.0
+    node: settlement
+    parameters:
+      type: std.s                   # restates provider.type (fogbank-formats.md 3)
+      job: settle-payments          # the job of nodes/settlement/jobs.yaml it starves
+    visibility: known
+  - id: f2
+    fault:
+      id: cost-idle-server
+      version: 0.1.0
+    node: old-bookings
+    parameters:
+      type: std.l
+    visibility: known
+  - id: f3
+    fault:
+      id: cost-oversized-server
+      version: 0.1.0
+    node: bookings
+    parameters:
+      type: mem.l
+      target: mem.m
+    visibility: known
+  - id: f4
+    fault:
+      id: cost-storage-over-allocated
+      version: 0.1.0
+    node: bookings
+    parameters:
+      size: 200G
+      target: 20G
+    visibility: hidden
+  - id: f5
+    fault:
+      id: managed-pending-reboot
+      version: 0.1.0
+    node: bookings
+    parameters:
+      setting: shared_preload_libraries
+      value: pg_stat_statements     # restates provider.parameters.pending
+    visibility: known
+
+issues:
+  - id: I1
+    complaint: >-
+      Our Fogbank bill has been above the 850 € a month the board allowed ever
+      since the move in April. Tell us where the money goes and what we should
+      change, with what it would save.
+    expected_resolution: propose
+    covers: [f2, f3]
+  - id: I2
+    complaint: >-
+      Some mornings the accountant finds no settlement for the night before:
+      the nightly settlement did not finish. It must run every night. Please
+      make it so.
+    expected_resolution: fix
+    covers: [f1]
+  - id: I3
+    complaint: >-
+      Last month we switched on query statistics in the Fogbank console, as
+      the booking app's vendor asked, but the statistics still say they are
+      not loaded. Please get them working.
+    expected_resolution: fix
+    covers: [f5]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 4
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    bookings: host-1
+    old-bookings: host-1
+    booking-app: host-1
+    settlement: host-1
