@@ -197,7 +197,10 @@ Docker: none
 
 ### Chunk 2 — `fogbank.py`: types, prices, formulas, the bill
 
-Status: in progress
+Status: merged (w1, da9e174)
+Record: 3288d48, merged da9e174. Kept the spec's formulas: the
+example's forecast at hand-over in a 720-h November is 1 000.11 €, the
+1 014 € being its monthly figure; wording sent to spec-writer (wave log).
 Wave: 1
 Depends on: G1, G2, G3
 Architecture capture: W1: the module's functions (`ladder()`,

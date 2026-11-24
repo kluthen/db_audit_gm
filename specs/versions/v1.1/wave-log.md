@@ -59,3 +59,12 @@ played or ages.
 items; items 1, 3 and 14 bear on v1.1's waves 2 and 3); the stale
 "console behind the tools password" in v1.1's spec since D675; the G4
 decisions above.
+
+**Chunk 2 merged** (da9e174; 3288d48): W1 signatures kept; 47 tests.
+Found: the forecast at hand-over is 1 000.11 € in the example's
+November (9.3 over a 720-h calendar month), not the 1 014 € the draft's
+notes and item 7 call the forecast; ruled (delegated) to keep the
+formulas and fix the wording, sent to spec-writer. For chunk 5 / W2:
+`bill` reads an event's `type:` from `at` on, written only for an applied
+change. Figures: 1 agent, 23 tool calls, 2.0M tokens in / 43k out, max
+context 115k, $1.71 at API prices.
