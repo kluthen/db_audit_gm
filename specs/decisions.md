@@ -200,3 +200,9 @@ Take the next number from `doc-ids`; no ID is reused.
   migration following a mapping workbook is a mission kind,** with a
   revised mapping delivered in play; written generically. Now in:
   [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md) 8.3.
+- **D669 (2026-11-24, the owner, "it isn't mandatory for it to be an
+  xlsx. A dedicated md file is enough"): the mapping is one Markdown
+  handout per version** (`mapping-v1.md`, the revision `mapping-v2.md`
+  delivered in play), one section per table; generated from GM-side
+  YAML, its authority. Revises D660: no CSV, no `.xlsx`. Now in:
+  [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md) 8.3.

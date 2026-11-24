@@ -71,7 +71,7 @@ Roles are **scoped to one game**.
 | The press log (GM-side) | `read` |
 | The scenario's declared actions | `run` |
 | The pair image's wrappers (`gm-pg-switch`, `gm-pg-upgrade`) on a pair-image node | `run` |
-| The change handouts (schemas, mapping sheets, revised mapping) on the bastion | `read` |
+| The change handouts (schemas, the mapping and its revision, as Markdown files) on the bastion | `read` |
 | The scheduler nodes' live operations (job run, producer pause, maintenance, release switch, repoint) | `invoke` |
 
 ## 5. Permission matrix

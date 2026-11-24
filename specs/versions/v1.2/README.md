@@ -1,6 +1,6 @@
 # v1.2 — several versions of a tool, the players' control panel, change missions
 
-**Register IDs used on this branch (`v1.2-spec`): D644–D668 and
+**Register IDs used on this branch (`v1.2-spec`): D644–D669 and
 O326–O328.**
 
 - D630 was reserved here and never used.
@@ -84,8 +84,7 @@ skills.
    - PostgreSQL 13's packages (PGDG for Debian 13, and the archive for
      an exact minor);
    - the pair image;
-   - the panel's web handler on the bastion;
-   - any `.xlsx` generator.
+   - the panel's web handler on the bastion.
 
    MySQL 8.4 and pgloader or pg_chameleon join if O327 places MySQL
    here. They are not run yet.
@@ -131,7 +130,7 @@ version differ, this version wins.
 | VM-Q14 | D657 | the assistant |
 | VM-Q15 | D658 | a control panel, not a mailbox |
 | VM-Q16 | D659 | per-second error count |
-| VM-Q17 | D660 | mapping as CSV |
+| VM-Q17 | D660, revised by D669 | the mapping: one Markdown handout per version, generated from a GM-side YAML source (D669); D660's CSV and `.xlsx` dropped |
 | VM-Q18 | D661 | MySQL tool after a prototype |
 | VM-Q19, Q20, Q21, Q23 | D662 | superseded: the `cutover` template's buttons and defaults |
 | VM-Q22 | D662 | the GM decides the buttons; the panel a tool of its own |
@@ -141,6 +140,7 @@ version differ, this version wins.
 | VM-Q27 | D666 | a routine panel by default |
 | Owner direction: downtime | D667 | measured downtime as the objective |
 | Owner direction: the schema mission | D668 | schema-to-schema with a mapping |
+| Owner ruling: the mapping's format | D669 | one Markdown handout per version, generated from a GM-side YAML source; no `.xlsx` (revises D660) |
 | Provider moves (research §10) | O326 | open |
 | MySQL's placement | O327 | open |
 | v1.2's start | O328 | open |

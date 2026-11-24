@@ -44,7 +44,7 @@ library, so it waits for engines with older bases.
 
 | Trap | Planted as | Shows up | Accepted resolution |
 |---|---|---|---|
-| **A mapping row contradicting the target** | the workbook says `varchar(50)` where the target DDL says `varchar(30)`, or names a target column that does not exist | the load errors, or the players follow the workbook into a wrong type | follow the DDL, raise the row as an open question |
+| **A mapping row contradicting the target** | the mapping says `varchar(50)` where the target DDL says `varchar(30)`, or names a target column that does not exist | the load errors, or the players follow the workbook into a wrong type | follow the DDL, raise the row as an open question |
 | **A lossy cast** | `numeric(10,2)` mapped to `integer`; a timestamp to a date | cents or times gone, silently | keep the precision, or ask; report |
 | **Silent truncation** | a text value longer than the target's `varchar(n)`; an explicit cast to `varchar(n)` truncates without error in PostgreSQL | shortened values in the target | no truncating cast; reject and report the rows |
 | **`NOT NULL` with no default and no source** | a new required column the mapping leaves blank | the load fails on the first row | a default agreed with the customer, an open question meanwhile |

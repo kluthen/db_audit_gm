@@ -84,7 +84,7 @@ reducing downtime is the goal.
   - a PostgreSQL major upgrade from 13 to 19: dump and restore, logical
     replication, blue/green through the players' pooler, and in place
     with `pg_upgrade`;
-  - a schema-to-schema migration following a mapping workbook, with a
+  - a schema-to-schema migration following a mapping document, with a
     revised mapping arriving during the game.
 - **Security** (section 10): the dependency checks of the new
   technologies, and the exposure class in `.tech`.
@@ -827,13 +827,29 @@ Both sides run PostgreSQL 19.
 - **The players receive** handouts on the bastion:
   - the legacy schema (`legacy-schema.sql`) and the target schema
     (`target-schema.sql`);
-  - **the mapping workbook**, one CSV per sheet under `~/mapping/v1/`.
-    Each sheet maps one legacy table to its new table, its rows
-    `old_field, old_type, new_field, new_type, comment`.
+  - **the mapping**, one Markdown file, `~/mapping-v1.md`, also served
+    under `/docs/`. It has one section per legacy table, headed with
+    the legacy table and its new table. Each section holds a table
+    with the columns old field, old type, new field, new type and
+    notes.
 
-  An `.xlsx` of the same workbook, generated from the same source, may
-  be offered on the web front. Its generator goes through the
-  dependency check.
+  The handout needs no spreadsheet and no new tool.
+- **The mapping's authority is a GM-side YAML source**, one per
+  version, in the scenario folder: `mapping/v1.yaml` and
+  `mapping/v2.yaml`.
+  - Each lists, per legacy table, its new table and the rows: old
+    field, old type, new field, new type, notes.
+  - `gmctl` renders each into its Markdown handout. The rendering is
+    pure formatting, never edited by hand. The loader refuses a
+    handout whose digest no longer matches its source.
+  - The reference migration reads the same YAML, and the answer key's
+    summary of what the revision changed is computed from the two.
+  - A planted mapping trap (a row contradicting the target schema) is
+    written in the source as the customer's analysts wrote it, so the
+    handout and the reference agree on what the players were given.
+  - The YAML is GM-side because the reference migration and the
+    revision's summary need rows, not prose. The players read only the
+    Markdown.
 - **The topology**: the legacy node, loaded and aged; the target node,
   the new schema installed and empty (the application team installed
   it); the application on the legacy schema; its new release ready, as
@@ -855,10 +871,15 @@ Both sides run PostgreSQL 19.
        could not be applied without guessing.
   - The tools are `psql`, `postgres_fdw` or `COPY` through a staging
     schema. No new tool.
-- **The revised mapping**: `~/mapping/v2/` arrives as a scheduled
-  handout during the game. The players diff it against v1 (tables or
-  rows added, removed or changed), update their scripts, and redo the
-  tables already loaded that it touches.
+- **The revised mapping** is a second file, `~/mapping-v2.md`, which
+  arrives as a scheduled handout during the game and is announced on
+  the home page. `mapping-v1.md` stays beside it.
+  - The players diff the two files (`diff mapping-v1.md
+    mapping-v2.md`): one section per table and one row per field keep
+    the diff readable.
+  - From the diff they find the tables and rows added, removed or
+    changed, update their scripts, and redo the tables already loaded
+    that the revision touches.
 - **Judging**:
   - **A reference migration** in the answer key: the GM's scripts apply
     mapping v2 to the legacy data in a scratch database at setup. That
@@ -902,6 +923,8 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
 - **The scenario**:
   - a top-level `panel:`;
   - scheduled handouts and releases;
+  - a schema mission's `mapping/v<n>.yaml` sources and their generated
+    Markdown handouts;
   - issues may expect `change`.
 - **The answer key**: `changes:`, and `panel:` (section 7.1, 6.3).
 - **The loader**:
@@ -919,8 +942,7 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
 - **Dependency checks before the build plan.** The new technologies go
   through the security-advisor's dependency check: PostgreSQL 13's
   packages from PGDG (and the archive, for an exact minor), the pair
-  image's packages, the panel's web handler on the bastion, and an
-  `.xlsx` generator if one is used.
+  image's packages, and the panel's web handler on the bastion.
 - **The exposure class in `.tech`**, a prerequisite of the build, made
   by the security-advisor, who owns `.tech`.
   - **The owner's direction**: "We should probably relax .tech a bit, as
