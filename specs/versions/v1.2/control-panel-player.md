@@ -1,7 +1,7 @@
 # v1.2 — The control panel: players' documentation
 
 Status: companion of the [master spec](master-spec.md) (section 6.8),
-consolidated 2026-11-24, awaiting the owner's approval with it.
+consolidated 2026-11-24, approved by the owner with it the same day.
 
 This document holds the text the players read:
 

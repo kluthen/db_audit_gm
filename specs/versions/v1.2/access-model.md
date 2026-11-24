@@ -1,7 +1,8 @@
 # db_audit_gm v1.2 — Access model
 
 Status: companion of the [master spec](master-spec.md), consolidated
-2026-11-24, awaiting the owner's approval with it.
+2026-11-24, approved by the owner with it the same day ("it's
+approved").
 
 It revises the access model of the earlier versions, the latest being
 [v0.7's](../v0.7/access-model.md), which stays in force for v1.2 games

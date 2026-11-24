@@ -50,7 +50,11 @@ O11 (which engine versions first; how upgrade scenarios fit the budget)
 was resolved on 2026-11-24 by D645 and D650, on branch `v1.2-spec`:
 PostgreSQL 13 first, in v1.2, its footprint in the
 [v1.2 master spec](versions/v1.2/master-spec.md) 5.5. D630 was reserved
-on that branch and never used.
+on that branch and never used. O326–O328, raised when v1.2 was
+consolidated, were closed the same day by D671–D673. MySQL is later,
+version not set. v1.2's build plan comes after v1.0's release, and
+v1.1 builds first. Provider moves are to be discussed at v1.3 (D677).
+They stay below as closed entries until v1.2 is archived.
 
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
@@ -331,28 +335,22 @@ no AWS-style IAM.
   makes mandatory (D482); the in-world name. Refs:
   [versions/README.md](versions/README.md#beyond-v10-a-fictional-cloud-provider-d205).
 
-## v1.2: versions, the control panel, change missions
 
-Raised when v1.2 was consolidated (D656), from the closed research
-`research/versions-migrations`. The master spec states each with its
-recommendation, in plain words, in its section 16.
+## v1.2: closed, kept until v1.2 is archived
 
-- **O326** (soon, v1.2 scope) — Are provider moves (a database moved to
-  or from the fictional cloud's managed database) in v1.2? They need
-  that managed database, whose research (O130's FC-Q1 to FC-Q16) awaits
-  the owner. Recommended: out of v1.2, after the provider; a move
-  between two self-hosted nodes is already a v1.2 mission. Refs:
-  [versions/v1.2/README.md](versions/v1.2/README.md).
-- **O327** (soon, v1.2 scope) — Is MySQL (the `mysql` brick, the
-  scheduler's driver, the legacy domain, the cross-engine mission; D654,
-  D655, D661) in v1.2? v1.2 is large without it. Recommended: a later
-  version, its tool prototype possibly earlier as research. Refs:
-  [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md) 14.
-- **O328** (soon, v1.2 timing) — When does v1.2's build start?
-  Recommended: its build plan is written once the owner approves the
-  master spec and v1.0 is released; v1.2 assumes nothing of v1.1, whose
-  content is not set here. Refs:
-  [versions/v1.2/README.md](versions/v1.2/README.md).
+Raised when v1.2 was consolidated (D656) and closed the same day; kept
+here as closed entries, as v0.7 kept O299, until v1.2's archive.
+
+- **O326** (closed by D671; placed by D677) — Provider moves in v1.2?
+  Out until the fictional cloud exists. That condition is met by v1.1,
+  Fogbank Cloud (branch `v1.1-fogbank-spec`), and the owner placed
+  provider moves for discussion at v1.3. Refs:
+  [versions/v1.2/README.md](versions/v1.2/README.md#questions-raised-and-closed-in-v12).
+- **O327** (closed by D672) — MySQL in v1.2? A later version, not set;
+  its migration-tool prototype may run earlier as research.
+- **O328** (closed by D673) — When does v1.2's build start? After the
+  master spec's approval and v1.0's release. v1.0 is released, and v1.1
+  builds first. The plan waits for the owner's word on timing.
 
 ## Roadmap: gaps and cross-version risks
 

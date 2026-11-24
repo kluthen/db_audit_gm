@@ -1,7 +1,8 @@
 # v1.2 — The control panel: the GM and author's documentation
 
 Status: companion of the [master spec](master-spec.md) (section 6),
-consolidated 2026-11-24, awaiting the owner's approval with it. This is
+consolidated 2026-11-24, approved by the owner with it the same day.
+This is
 the GM side, never shipped to the players. The `scenario-format` and
 `control-panel` skills draw on it.
 

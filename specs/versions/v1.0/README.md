@@ -74,9 +74,10 @@ be needed for v1.0, is put to the owner:
 - **[v1.2](../v1.2/README.md)**, named by the owner on 2026-11-24 (D656):
   several versions of a tool (PostgreSQL 13 beside 19), the players'
   control panel, and change missions (replication set-up, a major
-  upgrade, a schema-to-schema migration), with measured downtime.
-  MySQL and provider moves are proposed for later (O326, O327). What
-  v1.1 holds is not set here.
+  upgrade, a schema-to-schema migration), with measured downtime;
+  approved 2026-11-24 (D670), built after v1.1. MySQL is later, version
+  not set (D672); provider moves are to be discussed at v1.3 (D677).
+  v1.1 is Fogbank Cloud, on branch `v1.1-fogbank-spec`.
 
 ## Open for this version
 

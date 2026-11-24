@@ -206,3 +206,27 @@ Take the next number from `doc-ids`; no ID is reused.
   delivered in play), one section per table; generated from GM-side
   YAML, its authority. Revises D660: no CSV, no `.xlsx`. Now in:
   [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md) 8.3.
+- **D670 (2026-11-24, owner approval, relayed by the coordinator): v1.2's
+  master spec, access model and companions approved** ("it's approved"),
+  at `v1.2-spec` `febf0d2`, with the point reviewed in context: master
+  spec 6.10's wording of in-play actions as part of the schedule. Now
+  in: [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md)
+  (status); [versions/v1.2/README.md](versions/v1.2/README.md) (gates).
+- **D671 (2026-11-24, the owner, accepting the recommendation): provider
+  moves stay out of v1.2,** later, version not set, once the fictional
+  cloud exists. Closes O326. Now in:
+  [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md) 2, 16.
+- **D672 (2026-11-24, the owner, accepting the recommendation): MySQL and
+  cross-engine migration go to a later version, not set;** the
+  migration-tool prototype may run earlier as research. Closes O327.
+  Now in: [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md) 14, 16.
+- **D673 (2026-11-24, the owner, accepting the recommendation): v1.2's
+  build plan is written after the master spec's approval and after
+  v1.0's release;** nothing of v1.1 assumed. Closes O328. Now in:
+  [versions/v1.2/README.md](versions/v1.2/README.md) (gates).
+- **D677 (2026-11-24, the owner, "we will keep it as approved, moving
+  provier will discussed at v1.3"): v1.2's scope stays as approved;
+  provider moves are to be discussed at v1.3,** O326's condition being
+  met by v1.1 (Fogbank Cloud). Places D671's "out". Now in:
+  [versions/v1.2/README.md](versions/v1.2/README.md) (O326);
+  [versions/README.md](versions/README.md) (roadmap).

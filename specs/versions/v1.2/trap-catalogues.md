@@ -1,7 +1,7 @@
 # v1.2 — Trap catalogues
 
 Status: companion of the [master spec](master-spec.md), consolidated
-2026-11-24, awaiting the owner's approval with it.
+2026-11-24, approved by the owner with it the same day.
 
 These are catalogues: the GM picks a scenario's traps, and the owner
 does not. Each row becomes a fault definition when a scenario first

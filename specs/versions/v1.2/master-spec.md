@@ -1,17 +1,22 @@
 # db_audit_gm v1.2 — Master specification
 
-Status: **consolidated 2026-11-24, awaiting the owner's approval.** It
-was consolidated on the owner's word ("agreed to your recomendations.
-I'll you have the spec writer crunch this and prepare a proper v1.2")
-from the research record `specs/research/versions-migrations/` (closed
-the same day) and the owner's rulings of 2026-11-24.
+Status: **approved by the owner on 2026-11-24** ("it's approved"), with
+its access model and companions, at `v1.2-spec` `febf0d2`. The same day
+the owner accepted the three questions it left open, as recommended:
 
-Every point is stated as fact, except those this document marks
-**(open)**, which section 15 lists with a recommendation each.
-**Reviewed in context**: approving this document also confirms section
-6.10, the wording that lets in-play actions be part of a scenario's
-schedule. It follows from the owner's rulings on the control panel, but
-the words are the spec writer's.
+- moving providers stay out until the fictional cloud exists;
+- MySQL goes to a later version;
+- the build plan is written after v1.0's release.
+
+Section 16 states them as settled. The approval also confirms the point
+reviewed in context, section 6.10's wording that lets in-play actions
+be part of a scenario's schedule.
+
+The document was consolidated on 2026-11-24 on the owner's word
+("agreed to your recomendations. I'll you have the spec writer crunch
+this and prepare a proper v1.2"), from the research record
+`specs/research/versions-migrations/` (closed the same day) and the
+owner's rulings of that day. Every point is stated as fact.
 
 Companions:
 
@@ -98,10 +103,11 @@ reducing downtime is the goal.
 ### Out of scope
 
 - **MySQL and cross-engine migration** (MySQL to PostgreSQL): designed
-  (section 14) but proposed for a later version **(open)**.
-- **Moving providers**: it needs the fictional cloud provider's managed
-  database, still in research with its owner questions unanswered.
-  Proposed out of v1.2 **(open)**.
+  (section 14), for a later version, not set. Its migration-tool
+  prototype may run earlier, as research.
+- **Moving providers**: out until the fictional cloud provider's
+  managed database exists. That work is still in research
+  (`research/fake-cloud`), with its owner questions unanswered.
 - **Hotfix missions** (a minor-release change): later.
 - **Install layouts and older operating systems**: hand-installed
   servers, and an old engine on an older Debian, which a
@@ -1033,10 +1039,11 @@ Read at the version's start (`dev` `1dae627`).
   - the bastion's web front, which gains a write path: the panel's
     handler, the first form the front serves.
 
-## 14. MySQL and cross-engine migration (designed, proposed for later)
+## 14. MySQL and cross-engine migration (designed, for a later version)
 
-Kept here so the design is not lost. It is not in v1.2's scope unless
-the owner places it there **(open)**.
+This section keeps the design so it is not lost. It is not in v1.2's
+scope: the owner placed it in a later version, not set. Its
+migration-tool prototype may run earlier, as research.
 
 - **A `mysql` brick** of its own, its first engine Oracle's MySQL 8.4
   LTS, installed from Oracle's APT repository on the game's
@@ -1106,7 +1113,7 @@ the owner places it there **(open)**.
     shows it reads a 13 node's version and declines to press a button.
 11. **The specs, skills and `gm-stance.md`** updated (section 12).
 
-## 16. Deferred, and still open
+## 16. Deferred, and settled
 
 **Deferred**, by the rulings above:
 
@@ -1118,24 +1125,17 @@ the owner places it there **(open)**.
 - a report run on a spawned instance;
 - the GM in character.
 
-**Open, each with a recommendation:**
+**Settled with the approval** (the owner accepted each as recommended):
 
-- **Moving providers in v1.2?** It depends on the fictional cloud
-  provider's managed database, whose research awaits the owner's
-  answers.
-  - Recommended: out of v1.2, after the provider.
-  - A move between two self-hosted nodes is already a v1.2 upgrade or
-    schema mission.
-- **MySQL and cross-engine migration in v1.2?** v1.2 is large with
-  engines, the panel, change missions and three mission kinds; MySQL
-  alone adds a brick, a driver, a domain, a fault catalogue and a tool
-  still to choose.
-  - Recommended: a later version.
-  - Its tool prototype may run earlier, as research.
-- **When v1.2's build starts.** It follows v1.0's release. What v1.1
-  holds is not set.
-  - Recommended: the build plan is written once the owner approves this
-    document and v1.0 is released. v1.2 assumes nothing of v1.1.
+- **Moving providers are out of v1.2** until the fictional cloud
+  provider's managed database exists. A move between two self-hosted
+  nodes is already a v1.2 upgrade or schema mission.
+- **MySQL and cross-engine migration go to a later version, not set.**
+  v1.2 is large without them. The migration-tool prototype may run
+  earlier, as research.
+- **v1.2's build plan is written after this approval and after v1.0's
+  release.** v1.2 assumes nothing of v1.1, whose content is not set
+  here.
 
 **Left to the build**, under the constraints stated:
 
