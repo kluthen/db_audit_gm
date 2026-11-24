@@ -17,7 +17,7 @@
 # That wait is before the run: nothing is deployed while it waits.
 #
 # On a copy of tools/tests/fixtures/fixture-send-outs (bastion 0.8.0, records,
-# lab and partners-db: postgres 0.5.1, lab-api and partners-api: api 0.1.1,
+# lab and partners-db: postgres 0.6.0, lab-api and partners-api: api 0.1.1,
 # interfaces and partners-backend: scheduler 0.4.0):
 #   gmctl compose --check -> fit (2 CPU / 4G / 8G) -> render (hand-over at the
 #   whole hour 8 to 9 hours ahead, designed 00:00, so the local hour is 15; a
@@ -48,7 +48,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 # It takes the host lock itself (/tmp/dbagm-docker.lock, build plan workflow
 # deltas); run it under the sleep inhibitor.
 # Usage: sh tools/tests/fixtures/fixture-send-outs/run-short-test.sh   (from anywhere)
@@ -73,7 +73,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=sendouts-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.5.1"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.6.0"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.4.0"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"

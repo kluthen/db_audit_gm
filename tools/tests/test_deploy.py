@@ -91,7 +91,7 @@ class TestCredentials(RenderedGame):
         sdir = self.ldir / "secrets"
         self.assertEqual(mode(sdir), 0o700)
         self.assertEqual(sorted(p.name for p in sdir.iterdir()),
-                         ["dba_password", "gm_check_password",
+                         ["dba_password", "fogbank_admin_password", "gm_check_password",
                           "player_ssh_key", "player_ssh_key.pub",
                           "replication_password", "tls.crt", "tls.key", "tools_password"])
         self.assertEqual(sorted(paths), sorted(sdir.iterdir()))
@@ -167,7 +167,7 @@ class TestDeploy(RenderedGame):
             f"{gid}_{s}" for s in ("player_ssh_key", "player_ssh_pubkey",
                                    "dba_password", "gm_check_password",
                                    "replication_password", "tls_certificate", "tls_key",
-                                   "tools_password")))
+                                   "fogbank_admin_password", "tools_password")))
         for kind in ("config", "secret"):
             for name, objlabels in fake.objects[kind].items():
                 self.assertEqual(objlabels, labels, name)
@@ -231,7 +231,7 @@ class TestDeploy(RenderedGame):
 
     def test_missing_image_is_refused(self):
         fake = FakeDocker(images=False)
-        with self.assertRaisesRegex(GmError, "127.0.0.1:5000/dbagm/postgres:0.5.1"):
+        with self.assertRaisesRegex(GmError, "127.0.0.1:5000/dbagm/postgres:0.6.0"):
             self.deploy(fake)
         self.assertFalse(fake.called("stack", "deploy"))
         self.assertEqual(localimpl.read_state(self.ldir)["stage"], "rendered")
@@ -314,6 +314,10 @@ class TestSecretsByKind(ScenarioCopyTest):
              "file": rel + "tls.crt"},
             {"name": f"{gid}_tls_key", "secret": "tls_key", "kind": "certificate",
              "pair": "tls", "half": "key", "file": rel + "tls.key"},
+            # postgres 0.6.0's managed-mode secret, mounted on every postgres
+            # node until render restricts it to a managed-db server (v1.1 chunk 4)
+            {"name": f"{gid}_fogbank_admin_password", "secret": "fogbank_admin_password",
+             "kind": "password", "handed_over": True, "file": rel + "fogbank_admin_password"},
             {"name": f"{gid}_backup_key", "secret": "backup_key", "kind": "key-pair",
              "pair": "backup_key", "half": "private", "file": rel + "backup_key"},
         ])
@@ -322,8 +326,8 @@ class TestSecretsByKind(ScenarioCopyTest):
         sdir = self.ldir / "secrets"
         self.assertEqual(mode(sdir), 0o700)
         self.assertEqual(sorted(p.name for p in sdir.iterdir()), [
-            "backup_key", "backup_key.pub", "dba_password", "gm_check_password",
-            "player_ssh_key", "player_ssh_key.pub", "replication_password",
+            "backup_key", "backup_key.pub", "dba_password", "fogbank_admin_password",
+            "gm_check_password", "player_ssh_key", "player_ssh_key.pub", "replication_password",
             "tls.crt", "tls.key", "tools_password"])
         for path in sdir.iterdir():
             self.assertEqual(mode(path), 0o600, path.name)
@@ -385,6 +389,7 @@ class TestSecretsByKind(ScenarioCopyTest):
             "    replication_password: password",
             "    tls.crt: certificate tls",
             "    tls.key: private key of certificate tls",
+            "    fogbank_admin_password: password, handed over",   # until v1.1 chunk 4
         ])
         text = "\n".join(lines)
         for path in (self.ldir / "secrets").iterdir():
@@ -541,7 +546,7 @@ if __name__ == "__main__":
 
 # --- Several hosts (v0.3 capture W3, items 3 and 6; D173, D181) -------------
 
-POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.5.1"
+POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.6.0"
 BASTION = "127.0.0.1:5000/dbagm/bastion:0.8.0"
 
 

@@ -67,7 +67,7 @@ nodes:
   - name: records
     brick:
       id: postgres
-      version: 0.5.1
+      version: 0.6.0
     options: [monitoring]           # pgwatch's and the health node's target (master spec 7.1)
     role: database
     stateful: true

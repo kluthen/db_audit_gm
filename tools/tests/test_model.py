@@ -160,8 +160,8 @@ class TestRefusals(RefusalAsserts, ScenarioCopyTest):
 
     def test_pinned_version_mismatch(self):
         self.edit_yaml("scenario.yaml",
-                       lambda d: self.node(d, "db")["brick"].update(version="0.6.0"))
-        self.assertRefused("nodes[db].brick", "0.6.0", "0.5.1")
+                       lambda d: self.node(d, "db")["brick"].update(version="0.7.0"))
+        self.assertRefused("nodes[db].brick", "0.7.0", "0.6.0")
 
     def test_unknown_brick(self):
         self.edit_yaml("scenario.yaml",
@@ -326,7 +326,7 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.8.0", "catalog"),
-            "db": ("postgres", "0.5.1", "catalog"),
+            "db": ("postgres", "0.6.0", "catalog"),
             "prometheus": ("prometheus", "0.2.2", "catalog"),
             "exporter": ("postgres-exporter", "0.2.1", "catalog"),
             "grafana": ("grafana", "0.4.0", "catalog")})
@@ -393,7 +393,7 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.8.0", "catalog"),
-            "db": ("postgres", "0.5.1", "catalog"),
+            "db": ("postgres", "0.6.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
             "producer": ("scheduler", "0.4.0", "catalog"),
             "consumer": ("scheduler", "0.4.0", "catalog"),
@@ -2988,9 +2988,9 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.8.0"), "db": ("postgres", "0.5.1"),
+            "bastion": ("bastion", "0.8.0"), "db": ("postgres", "0.6.0"),
             "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.4.0"),
-            "consumer": ("scheduler", "0.4.0"), "reporting": ("postgres", "0.5.1"),
+            "consumer": ("scheduler", "0.4.0"), "reporting": ("postgres", "0.6.0"),
             "bi": ("scheduler", "0.4.0"), "crm": ("scheduler", "0.4.0"),
             "gateway": ("scheduler", "0.4.0"), "prometheus": ("prometheus", "0.2.2"),
             "exporter": ("postgres-exporter", "0.2.1"), "grafana": ("grafana", "0.4.0")})
@@ -3172,7 +3172,7 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         shutil.copytree(src, self.scenario / "faults" / fid)
         def edit(d):
             d["id"] = fid
-            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.5.1"]},
+            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.6.0"]},
                                           {"id": "bastion", "versions": ["0.8.0"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
@@ -3255,7 +3255,7 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: monitoring listed more than once",
                            f"{self.S}: nodes[db].options: pgcluu is not an option of brick "
-                           "postgres 0.5.1 (it declares monitoring")
+                           "postgres 0.6.0 (it declares monitoring")
 
     def test_no_access_only_on_a_brick_declaring_it(self):
         self.on_node("exporter", lambda n: n.update(write_policy="no-access"))
@@ -3277,7 +3277,7 @@ class TestOptionRefusals(V05CopyTest):
     def test_fault_naming_an_option_the_brick_lacks(self):
         self.local_fault("fx-other", lambda d: d.update(requires_option="pgcluu"))
         self.instance("f9", "fx-other", "db")
-        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.5.1 "
+        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.6.0 "
                            "of node db does not declare")
 
     def test_fault_definition_never_both(self):
@@ -6239,7 +6239,7 @@ class TestFogbankFixture(unittest.TestCase):
     def test_fixture_loads(self):
         sc = model.load_scenario(FIXTURE_FOGBANK)
         self.assertEqual(sc.id, "fixture-fogbank")
-        self.assertEqual(sc.bricks["db"].source, "scenario")
+        self.assertEqual(sc.bricks["db"].source, "catalog")
         self.assertEqual(sc.bricks["db"].version, "0.6.0")
         self.assertEqual([n["name"] for n in sc.nodes if model.is_server(n)], ["db", "archive"])
         self.assertEqual({n["name"]: n["provider"]["kind"] for n in sc.nodes
@@ -6288,9 +6288,15 @@ class TestServerRefusals(FogbankCopyTest):
         self.assertRefused("nodes[archive].provider.kind: bare-metal is not vm or managed-db")
 
     def test_managed_db_needs_postgres_0_6_0(self):
-        for rel in ("bricks/postgres/brick.yaml",):
-            path = self.scenario / rel
-            path.write_text(path.read_text().replace("version: 0.6.0", "version: 0.5.9"))
+        # A scenario-local postgres at 0.5.9: the catalog's 0.6.0, its version
+        # lowered (the fixture itself uses the catalog's brick).
+        local = self.scenario / "bricks" / "postgres"
+        shutil.copytree(REPO_ROOT / "bricks" / "postgres", local,
+                        ignore=shutil.ignore_patterns("tests", "rootfs"))
+        path = local / "brick.yaml"
+        text = path.read_text()
+        self.assertIn("\nversion: 0.6.0\n", text)
+        path.write_text(text.replace("\nversion: 0.6.0\n", "\nversion: 0.5.9\n"))
         def pin(d):
             for name in ("db", "archive"):
                 self.node(d, name)["brick"]["version"] = "0.5.9"

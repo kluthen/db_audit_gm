@@ -30,7 +30,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), curl and
 # python3 (with PyYAML, as gmctl) on the host, and the bricks' images built:
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
@@ -44,7 +44,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke-monitoring
 NODES="bastion db prometheus exporter grafana"
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.5.1 127.0.0.1:5000/dbagm/bastion:0.8.0
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.6.0 127.0.0.1:5000/dbagm/bastion:0.8.0
 127.0.0.1:5000/dbagm/prometheus:0.2.2 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1
 127.0.0.1:5000/dbagm/grafana:0.4.0"
 LABELS="com.docker.stack.namespace dbagm.game"

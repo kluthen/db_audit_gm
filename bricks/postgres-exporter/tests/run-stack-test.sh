@@ -43,14 +43,14 @@
 # Needs: a swarm manager (docker swarm init), the images built locally (the
 # postgres image is the test client: it has ssh and perl):
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 # Usage: sh bricks/postgres-exporter/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=gmtest-pgexp
 IMAGE=127.0.0.1:5000/dbagm/postgres-exporter:0.2.1
-CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.5.1
+CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.6.0
 SERVICE=${STACK}_exporter
 DB_SERVICE=${STACK}_db
 NET=${STACK}_net

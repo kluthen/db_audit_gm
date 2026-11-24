@@ -1,5 +1,12 @@
 # brick.yaml: PostgreSQL 19 node (master spec 7 and 9.1).
 #
+# Version 0.6.0 (v1.1, chunk 3): 0.5.1 plus the managed mode of a Fogbank
+# Cloud `managed-db` server (v1.1 master spec 7.2 to 7.7; capture W1: the
+# variable GM_PROVIDER_KIND, the include path /etc/fogbank/params.conf, the
+# secret fogbank_admin_password, the roles fogbank_admin and admin). A node
+# rendered without GM_PROVIDER_KIND=managed-db behaves as in 0.5.1.
+# Operating notes: docs/gm.md, "Managed mode".
+#
 # Version 0.5.1 (unreleased until the v0.6 release gate, D100): 0.5.0,
 # released with v0.5, plus `base:` (v0.6 master spec 6.4 and 6.8; capture
 # W1 item 1 of specs/versions/v0.6/wave-log.md); 6.8's other change, its
@@ -17,13 +24,13 @@
 
 # --- Identity ---------------------------------------------------------
 id: postgres
-version: 0.5.1
+version: 0.6.0
 roles:
   - database
 technology:
   name: postgresql
   version: "19"
-image: 127.0.0.1:5000/dbagm/postgres:0.5.1
+image: 127.0.0.1:5000/dbagm/postgres:0.6.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 
@@ -118,8 +125,12 @@ protected_files:
   - /opt/gm/protected/envelopes.conf
   - /etc/s6-overlay/s6-rc.d
   - /etc/s6-overlay/user-bundles.d
-  - /var/lib/gm-state               # seed marker .gm-seeded (volume gmstate)
-player_access:
+  - /var/lib/gm-state               # seed marker .gm-seeded (volume gmstate); in the managed
+                                    #   mode, fogbank/params.conf, the parameter set
+  - /etc/fogbank                    # a link to /var/lib/gm-state/fogbank (the managed mode)
+player_access:                      # none in the managed mode (GM_PROVIDER_KIND=managed-db):
+                                    #   no account, key, sudo wrapper or ~/.pgpass, whatever
+                                    #   the write policy (v1.1 master spec 7.2)
   ssh_account: player
   group: pgconf
   sudo_wrappers:
@@ -157,8 +168,8 @@ secrets:
     uid: 0
     gid: 0
     mode: "0444"                    # sshd reads it as player
-  - name: dba_password              # password of the dba role; also on the bastion
-    kind: password
+  - name: dba_password              # password of the dba role; also on the bastion. Not read
+    kind: password                  #   in the managed mode, which has no dba role
     path: /opt/gm/secrets/dba_password
     uid: 0
     gid: 0
@@ -206,6 +217,13 @@ secrets:
     uid: 0
     gid: 102                        # postgres' group: PostgreSQL accepts a root-owned key
     mode: "0440"                    #   readable by its group, at most u=rw,g=r
+  - name: fogbank_admin_password    # the managed mode's master user admin (v1.1 master spec
+    kind: password                  #   7.2, capture W1), set at initdb; handed over to the
+    handed_over: true               #   players; required in the managed mode, unread otherwise
+    path: /opt/gm/secrets/fogbank_admin_password
+    uid: 0
+    gid: 0
+    mode: "0400"
   # The crontab roles' passwords are not declared here: for each role of the
   # node's crontab_roles (scenario.yaml), render mounts the game's secret
   # role_<role>_password at /opt/gm/secrets/role_<role>_password, 0:0 "0400"
