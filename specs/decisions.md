@@ -41,7 +41,8 @@ rules is done: O298 (O299 done, D613; ISS-009 resolved, D618); D616
 and D617, v0.7's release, written after v0.7's archive (whose files
 stay verbatim); D618 to D620, ISS-009's fix before the junior week;
 D621 to D624, the junior week as a v1.0 gating candidate and the
-owner's first answers on it;
+owner's first answers on it; D625 to D629, Fogbank Cloud placed in
+v1.0 and its first rulings;
 all archived with the next milestone.
 Take the next number from `doc-ids`; no ID is reused.
 
@@ -104,3 +105,36 @@ Take the next number from `doc-ids`; no ID is reused.
   seat, at most two a day, none in the last 30 minutes, no tell
   reported on purpose; no player briefed. Closes O307. Now in:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#42-the-deliberate-requests-by-day) 4.2.
+- **D625 (2026-11-24, the owner, "ok yes we should build this. and
+  prepare a simple example scenario"; "this will be bundled into v1.0
+  once this week is done"): Fogbank Cloud is built in v1.0, after the
+  junior week,** as the research's first cut proposed it: our own
+  provider in `gmctl`, no AWS emulator. This overrides D205's "after
+  v1.0". The owner first answered "v1.1" and corrected it with the
+  sentence quoted. Closes O130; its open parts are O314–O325. Now in:
+  [fogbank-cloud.md](versions/v1.0/fogbank-cloud.md) 1, 2;
+  [v1.0 page](versions/v1.0/README.md#fogbank-cloud).
+- **D626 (2026-11-24, the owner): the cut includes the managed
+  database,** as research P5 built it: the master user without
+  superuser, the parameter set, pending reboot. Chosen over keeping it
+  for later. Now in:
+  [fogbank-managed-db.md](versions/v1.0/fogbank-managed-db.md);
+  [planes-and-access.md](planes-and-access.md#fogbank-cloud-v10-draft).
+- **D627 (2026-11-24, the owner, "something funsy but that clearly
+  indicates it's a cloud provider, otherwise you're free to choose"):
+  the provider is Fogbank Cloud,** spec-writer's pick under that
+  leave. The console is the Fogbank console, and the CLI `fogbank`.
+  Runners-up Cloud Cuckoo and Soggy Compute; Mizzle and Overcast
+  collide with real cloud products. No trademark registry was searched.
+  Now in: [fogbank-cloud.md](versions/v1.0/fogbank-cloud.md) 1.
+- **D628 (2026-11-24, the owner): real figures, on AWS's principles,
+  not a copy of AWS** ("having true figures might be better than a
+  scaled down version. but it should follow the same principles as what
+  aws provides"). Families and doubling sizes on CPU and memory, and
+  storage separate and billed. v1.0 enforces only what swarm enforces;
+  other dimensions enter with the faults that need them. Now in:
+  [fogbank-cloud.md](versions/v1.0/fogbank-cloud.md) 4.
+- **D629 (2026-11-24, the owner, "yes we do need pricing and a nice
+  budget page. Keeping unused, or ill sized nodes is going to be
+  detrimental"): pricing, and a budget page in the console.** Now in:
+  [fogbank-console.md](versions/v1.0/fogbank-console.md) 4, 5, 7.
