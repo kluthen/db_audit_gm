@@ -8401,7 +8401,7 @@ STATIC_SETTINGS = (
     "shared_buffers", "wal_buffers", "max_connections", "shared_preload_libraries",
     "autovacuum_freeze_max_age", "autovacuum_multixact_freeze_max_age",
     "autovacuum_worker_slots", "pg_stat_statements.max", "cron.host", "cron.max_running_jobs",
-    "cron.log_run", "cron.log_statement", "cron.timezone")
+    "cron.log_run", "cron.log_statement", "cron.timezone", "cron.enable_superuser_jobs")
 
 
 def server_types():
