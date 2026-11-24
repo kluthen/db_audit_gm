@@ -1,0 +1,60 @@
+# Scenario-local fault of fixture-fogbank (tools/tests, v1.1 chunk 1): a
+# fault the provider plants (v1.1 master spec 10.3), loaded, never planted.
+id: fixture-undersized-server
+version: 0.1.0
+title: The server is too small for its work
+family: capacity
+severity: low
+
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.6.0"]
+  preconditions: []
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the console shows it at once
+
+parameters:
+  type:
+    description: the planted type, restating the node's provider.type
+    default: null
+    required: true
+
+injection:
+  kind: provider                    # planted by the node's provider: fields at render
+  stage: seed
+  run_as: root
+
+evidence:
+  - where: bastion
+    source: the server's page in the Fogbank console
+    how: open the console from the bastion
+    shows: The server is too small for its work
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: names the server's type as too small for its work.
+  fix: the server resized to one of expected_types or larger.
+
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+complaint_template: >-
+  The server is too small for its work.

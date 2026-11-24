@@ -1,0 +1,219 @@
+# Fixture scenario for tools/tests (v1.1 build plan, chunk 1). Not a game: a
+# bastion and two Fogbank servers, one of each kind (v1.1 master spec 6.6,
+# 10.1), built from .claude/skills/scenario-format/templates/scenario.yaml:
+# db, a managed-db, and archive, a vm. Both pin the scenario's own postgres
+# 0.6.0 (bricks/postgres, the managed mode's first version). A server has no
+# resources:, which the loader derives from its type. f2 to f4 are planted by
+# the provider (injection.kind provider, master spec 10.3): archive's type
+# too small (capacity, a fix expected), db's type too large (cost), and a
+# static setting pending in db's parameter set (stage state).
+
+# --- Scenario information --------------------------------------------
+id: fixture-fogbank
+version: 0.1.0
+title: Fixture scenario for the loader's Fogbank servers
+date: 2026-11-24
+origin: hand-written
+session_length_minutes: 60
+brief: brief.md
+background: >-
+  A small shop moved its database to Fogbank Cloud as a managed database,
+  and kept its old copy running on a server of its own.
+
+# --- Aging and difficulty ---------------------------------------------
+# No aging: no scheduler node (v0.3 master spec 8; D157, D158).
+difficulty:
+  score: 4                          # its four fault instances
+
+# --- Fogbank Cloud (v1.1 master spec 10.1) ------------------------------
+provider:
+  account: Fixture Shop Ltd
+  budget:
+    monthly: 100
+    currency: "€"
+  price_scale: 1
+  period_start: "2026-11-01"
+
+# --- Topology ---------------------------------------------------------
+networks:
+  - name: backend
+    description: players' sessions from the bastion to db and archive
+
+nodes:
+  - name: bastion
+    brick:
+      id: bastion
+      version: 0.8.0
+    role: bastion
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:                      # never a server (master spec 6.6)
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 256M
+    published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
+    seed_files:
+      README.md: player/README.md
+      story.md: player/story.md
+      issues.md: player/issues.md
+    knobs: []
+
+  - name: db
+    brick:
+      id: postgres
+      version: 0.6.0
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    provider:
+      kind: managed-db
+      type: mem.m                   # 0.5 CPU, 1 GiB
+      storage:
+        size: 20G
+        class: standard
+      parameters:
+        set:
+          shared_buffers: "{memory}/4"   # 256MB at mem.m
+          work_mem: 4MB
+          log_min_duration_statement: 500ms
+        pending:                    # f4
+          shared_preload_libraries: "pg_stat_statements"
+      extensions: [pg_stat_statements]
+    parameters: {}
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/db/postgresql.conf
+      pg_hba.conf: nodes/db/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 256MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+
+  - name: archive
+    brick:
+      id: postgres
+      version: 0.6.0
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    provider:
+      kind: vm
+      type: std.s                   # 0.25 CPU, 256 MiB
+      storage:
+        size: 10G
+        class: standard
+    parameters: {}
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/archive/postgresql.conf
+      pg_hba.conf: nodes/archive/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 128MB
+        envelope: {min: 32MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+
+flows:
+  - from: bastion
+    to: db
+    what: players' SQL sessions, as admin
+    how: postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: archive
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:
+  - id: f1
+    fault:
+      id: fixture-random-page-cost
+      version: 0.1.0
+    node: archive
+    parameters: {}
+    visibility: hidden
+  - id: f2
+    fault:
+      id: fixture-undersized-server
+      version: 0.1.0
+    node: archive
+    parameters:
+      type: std.s                   # restates provider.type
+    visibility: known
+  - id: f3
+    fault:
+      id: fixture-oversized-server
+      version: 0.1.0
+    node: db
+    parameters:
+      type: mem.m
+      target: mem.s
+    visibility: hidden
+  - id: f4
+    fault:
+      id: fixture-pending-reboot
+      version: 0.1.0
+    node: db
+    parameters:
+      setting: shared_preload_libraries
+      value: pg_stat_statements     # restates provider.parameters.pending
+    visibility: hidden
+
+issues:
+  - id: I1
+    complaint: >-
+      The old copy's nightly export runs out of memory. Please make it work.
+    expected_resolution: fix
+    covers: [f2]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 2
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    db: host-1
+    archive: host-1
