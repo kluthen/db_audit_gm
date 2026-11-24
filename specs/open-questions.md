@@ -324,11 +324,12 @@ that gate.
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
   item 5.
 
-## v1.0: the bastion's open access
+## v1.0: the bastion's open access (closed)
 
 Raised at v1.0's release (D674) by the bastion's open access (D675).
+Kept here, as written, until v1.0 is archived.
 
-- **O329** (later, before v1.1's release gate; raised by D675) — With
+- **O329** (**closed**, D686; raised by D675) — With
   no password, anyone who reaches the bastion's two ports acts as a
   `player`, the `dba` password and Grafana's login one page away on the
   home: before the hand-over too (the bastion is up from deployment,

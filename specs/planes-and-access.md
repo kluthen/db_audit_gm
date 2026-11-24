@@ -1,8 +1,9 @@
 # Planes, access and rules
 
-Status: draft v23 (v1.0: the bastion's open access, D675; the game
-assistant's direct reads, D676; Fogbank Cloud's access moved to the
-v1.1 access model, D643)
+Status: draft v24 (v1.0: the bastion's open access, D675, its reach
+accepted, D686; the game assistant's direct reads, D676; Fogbank
+Cloud's access moved to the v1.1 access model, D643, the console on the
+open front and the handler as `www-data`, D683–D685)
 
 Who may reach what, what the player may change, how the rules are checked,
 and what is left to trust. At consolidation this document feeds the access
@@ -198,7 +199,8 @@ lives in, and the loader checks it (D143).
 - With no password, anyone who reaches the bastion's two ports is acting
   as a player, before the hand-over too (the bastion is up from
   deployment, through the aging): a known gap, accepted on the trust
-  line (proposed; O329).
+  line (D13); the ports are reached from the playground's network only,
+  never published beyond it (D686, closing O329).
 - From the bastion they reach other nodes as user `player`, with a per-game
   key pair: the private key sits in the player's home on the bastion, the
   public key in the node's authorized keys. Both halves travel as Swarm
@@ -240,11 +242,14 @@ In a scenario with Fogbank servers (D625, D626, D643), stated in full in the
 [v1.1 access model](versions/v1.1/access-model.md), with its
 [master spec](versions/v1.1/master-spec.md) 6.6, 7 and 8:
 
-- **Players gain** the Fogbank console (`/console/`, behind the tools
-  password) and the `fogbank` CLI on the bastion. Their write requests
-  (resize, reboot, a managed server's parameter set, an allowlisted
-  extension) go through one sudo wrapper into a root-owned spool on the
-  bastion, and nothing else.
+- **Players gain** the Fogbank console (`/console/`, on the open front
+  like every site, D685) and the `fogbank` CLI on the bastion. Their
+  write requests (resize, reboot, a managed server's parameter set, an
+  allowlisted extension) go through one sudo wrapper into a root-owned
+  spool on the bastion, and nothing else: the CLI as `player`, the
+  console's form handler as `www-data`, never root (D683, D684). The
+  master user's password is on the home's Access section with the
+  other credentials.
 - **On a `managed-db` server, players lose** the SSH account `player`,
   the sudo wrappers, the superuser `dba` and the configuration files, and
   gain the master user `admin`, not a superuser: D34's operating-system

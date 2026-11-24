@@ -13,7 +13,8 @@ Status: draft v1, 2026-11-24.
 ## 1. Where the console sits
 
 - **Path and access.** `/console/` on the bastion's web front, behind
-  the tools password, listed in the home page's **Sites**. v0.6's home
+  the tools password (stale since `bastion` 0.8.0: the front has no
+  login, spec D685), listed in the home page's **Sites**. v0.6's home
   page already reserves the slot: "later the fictional provider's
   console" ([v0.6 master spec](../v0.6/master-spec.md) 7.2). It is
   present only in a scenario with servers.

@@ -7,7 +7,10 @@ Fogbank its first kind (5, 6.2, 8.5, 11, 13, 18; spec D680); from the
 G4 preflight, the form handler as `www-data` through the wrapper, and
 how `fcgiwrap` runs (8.3, 8.5, 11; spec D683), `sudo` on the bastion
 for the wrappers only (8.5, 11; spec D684), pgBadger's Perl XS
-dependencies accepted for a time (11, 16; spec D682).
+dependencies accepted for a time (11, 16; spec D682); the console on
+the open front, as every site has been since `bastion` 0.8.0, and the
+master user's password on the home's Access section (7.2, 8.1; spec
+D685).
 
 The note below is the consolidation's, kept as written.
 
@@ -505,7 +508,10 @@ starts with `GM_PROVIDER_KIND=managed-db`.
 
 - The master user's password is the brick's secret
   `fogbank_admin_password`, kind `password`, handed over with the
-  others.
+  others: since `bastion` 0.8.0 that is the home page's Access section,
+  which lists every credential the players' tools need, `dba`'s
+  included (spec D675, D685). On a managed server it stands where
+  `dba`'s would.
 - `admin` owns the scenario's application databases.
 
 ### 7.3 The roles
@@ -682,10 +688,15 @@ managed variants.
 
 ### 8.1 Where the console sits
 
-- **Where and who.** `/console/` on the bastion's web front, behind the
-  tools password, listed in the home page's **Sites** as "Fogbank
-  console" when the scenario has servers. v0.6's home page reserved the
-  slot.
+- **Where and who.** `/console/` on the bastion's web front, listed in
+  the home page's **Sites** as "Fogbank console" when the scenario has
+  servers. v0.6's home page reserved the slot.
+  - **No login**, as every site of the front since `bastion` 0.8.0
+    (spec D675, D685). Its forms need none of their own: their requests
+    are the players' own actions, as the CLI's are, held to each
+    server's `write_policy` and the provider's checks (6.6).
+  - Who reaches the front is the playground's network only (spec
+    D686).
 - **How it is built.**
   - The provider writes `/run/fogbank/state.json` onto the bastion
     through exec, as root, mode 0444. It holds nothing the players may

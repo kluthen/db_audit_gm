@@ -347,8 +347,9 @@ other changes.
     "not permitted on this server";
   - `no-access`: never a server.
 
-**Access** (D205, settled): the console sits behind the tools password,
-the CLI behind `player` on the bastion. There are no Fogbank accounts,
+**Access** (D205, settled): the console sits behind the tools password
+(stale since `bastion` 0.8.0: the front has no login, spec D685), the
+CLI behind `player` on the bastion. There are no Fogbank accounts,
 roles or policies. What changes for players, the GM and the assistant is
 in [planes-and-access.md](../../planes-and-access.md), "Fogbank Cloud
 (v1.0)".

@@ -412,3 +412,21 @@ Take the next number from `doc-ids`; no ID is reused.
   wrapper. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#85-the-request-spool)
   8.5; [access model](versions/v1.1/access-model.md) 8; build plan
   chunk 8.
+- **D685 (2026-11-24, the driver under the owner's delegation, "ok,
+  i'll [let] you resolve these conflicts as you can"; delegated, the
+  owner may revisit): v1.1's and v1.2's "behind the tools password"
+  corrected to D675's open front:** the console and the panel are on
+  the open front like every site; their write actions are the players'
+  own, held to `write_policy` and the provider's checks; the master
+  user's password is on the home's Access section. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#81-where-the-console-sits)
+  7.2, 8.1; [v1.1 access model](versions/v1.1/access-model.md) 3, 5, 9;
+  [planes-and-access.md](planes-and-access.md#fogbank-cloud-from-v11).
+- **D686 (2026-11-24, the driver under the owner's delegation, as D685;
+  delegated, the owner may revisit): O329 closed with its default:**
+  anyone reaching the bastion's ports acts as a `player`, before the
+  hand-over too, accepted on the trust line (D13); the ports are reached
+  from the playground's network only, never published beyond it.
+  Closes O329. Now in:
+  [planes-and-access.md](planes-and-access.md#credentials-and-the-way-in-d31);
+  [v1.0 page](versions/v1.0/README.md#access-at-the-release).

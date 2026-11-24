@@ -119,7 +119,8 @@ game mode (v0.7). Each version's own notes are on its page.
 - No release gate ran: the gating list, the junior week's rows and the
   separate session's items are v1.1's release gate's now (D674; below).
 - Open access opens the bastion to anyone who reaches its ports, before
-  the hand-over too (O329; [below](#access-at-the-release)).
+  the hand-over too (O329, closed by D686: accepted on the trust line;
+  [below](#access-at-the-release)).
 - Monday's junior-week notes (startup friction, the GM's markup in its
   replies, the seed visible in `pg_stat_statements`, the players' change
   times) are raw until the week is parsed
@@ -146,7 +147,8 @@ this state.
   acting as a `player`", now read: anyone who reaches the bastion's ports
   is acting as a `player`, before the hand-over too (the bastion is up
   from deployment, through the aging). A known gap, accepted on the trust
-  line (proposed; O329).
+  line (D13); the ports are reached from the playground's network only,
+  never published beyond it (D686, closing O329).
 - **Denial behaviour**: the front's HTTP 401 without the tools password
   is gone; Grafana keeps its own login. An SSH login asks for nothing.
 - **Known gaps changed**: the front's plain HTTP no longer carries a
