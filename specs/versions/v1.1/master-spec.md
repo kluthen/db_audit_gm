@@ -1,6 +1,11 @@
 # db_audit_gm v1.1 — Master specification: Fogbank Cloud
 
-Status: **draft, for the owner's approval.**
+Status: **approved by the owner on 2026-11-24** ("Approved, merge and
+start"; spec D678), with its access model and build plan, as written
+below. Amended in wave 1: the request machinery built generically,
+Fogbank its first kind (5, 6.2, 8.5, 11, 13, 18; spec D680).
+
+The note below is the consolidation's, kept as written.
 
 - **What it was consolidated from:** the four split drafts of
   2026-11-24 (the provider, the managed database, the console and
@@ -12,10 +17,11 @@ Status: **draft, for the owner's approval.**
 - **Where the drafts are:** they stay beside this document as the
   working record until v1.1 is archived. Where they differ, this
   document wins.
-- **What approval still needs:** the owner accepted every proposed
-  answer, but has not yet read this consolidated text. Approval is the
-  owner's word on this document, its
-  [access model](access-model.md) and the [build plan](build-plan.md).
+- **What approval still needed:** the owner accepted every proposed
+  answer, but had not yet read this consolidated text. Approval was
+  the owner's word on this document, its
+  [access model](access-model.md) and the [build plan](build-plan.md)
+  (given, spec D678).
 - **The research it rests on** is on branch `research/fake-cloud`
   (`specs/research/fake-cloud/`), cited here by commit:
 
@@ -161,8 +167,11 @@ The [access model](access-model.md) states who may do what.
 
 - `tools/gm/fogbank.py` (new): the type ladder, the price list,
   formulas, accrual and the forecast; pure functions.
+- `tools/gm/requests.py` (new): the request machinery's kind-agnostic
+  part, the claim protocol and the claim-and-state library (8.5).
 - `tools/gm/provider.py` (new): the loop, the actions, the sampling,
-  the events, the state file.
+  the events, the state file; the provider registered as the first
+  request kind.
 - `tools/gm/__init__.py`: the `gmctl provider` subcommands.
 - `tools/gm/model.py`, `fit.py`, `render.py`, `localimpl.py`,
   `teardown.py` changed (section 11).
@@ -204,9 +213,14 @@ players ──ssh──▶ bastion: fogbank CLI   (reads the state file; write v
                           ▲ state file, pages (written as root through exec)
                           │                        │ requests, pulled
 GM side, manager host: gmctl provider run (one per game, systemd user unit dbagm-<game>_provider)
-   claims each request; checks vocabulary, policy and live fit; applies it;
+   claims each request (kind fogbank); checks vocabulary, policy and live fit; applies it;
    waits for health; writes events; samples use; writes the state back
 ```
+
+- **The request machinery is generic** (8.5). A request carries a
+  kind, and the claim, the state written back and the rendering work
+  the same for every kind. Fogbank is its first kind, and the only one
+  v1.1 builds; v1.2's control panel adds the second.
 
 - **No new door into the infrastructure plane.**
   - The provider **pulls** requests through the "exec in a node"
@@ -727,16 +741,43 @@ On the bastion, as `player`:
 
 ### 8.5 The request spool
 
+**Generic machinery, one kind built.** v1.2's control panel adds a
+second kind of request on the same machinery, so v1.1 builds it
+kind-agnostic, without building more than Fogbank's kind:
+
+- **A request carries a kind.** It is one JSON file holding its kind, a
+  verb of that kind's list, its arguments, and when it was written.
+- **Each kind has its own spool directory and its own root wrapper.**
+  Fogbank's kind, `fogbank`, has the spool
+  `/var/spool/fogbank/requests/` and the wrapper `gm-fogbank-request`.
+  v1.2 adds the kind `panel`, with its wrapper `gm-panel-press`.
+- **Kind-agnostic, built once:**
+  - the claim protocol (below);
+  - the GM-side claim-and-state library, `tools/gm/requests.py`,
+    through which a kind's loop claims its requests, appends its
+    events and writes its state file back;
+  - the renderer pattern: a root s6 service on the bastion renders a
+    kind's state file into that kind's pages (8.1).
+- **The provider is the first kind registered**, with its own loop,
+  actions and state file. Each kind has its own loop and unit, sharing
+  the library; no loop serves two kinds.
+
+**Fogbank's kind:**
+
 - **Writing a request.** One sudo wrapper, `gm-fogbank-request`, is the
   only path. It validates the syntax (a verb of the list, names of
-  `[a-z0-9._-]`), then writes one JSON file into the root-owned spool
-  `/var/spool/fogbank/requests/`, named by time and a random suffix.
+  `[a-z0-9._-]`), then writes one JSON file, its kind `fogbank`, into
+  the root-owned spool `/var/spool/fogbank/requests/`, named by time
+  and a random suffix.
 - **Where requests come from.** The CLI calls the wrapper. The form
   handler runs as root and writes the same files.
-- **Claiming and answering.**
-  - The provider claims each file through exec, moving it to
-    `processing/`, applies it, and removes it.
-  - The outcome is an event in the state file.
+- **Claiming and answering**, the protocol of every kind:
+  - the kind's loop (here the provider) claims each file through exec,
+    moving it to `processing/` beside the kind's `requests/`, applies
+    it, and removes it;
+  - a file whose kind is not the loop's is refused, and recorded as an
+    event;
+  - the outcome is an event in the kind's state file.
 - **The tools that use the spool:** the console's forms, the CLI, and
   the GM's `gmctl provider apply`, which goes straight to the provider.
 
@@ -974,7 +1015,7 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 | `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
 | `bastion` | the console (renderer, pages, form handler on `fcgiwrap`), the `fogbank` CLI, the spool and `gm-fogbank-request`, pgBadger; the home page's Sites entry; `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
 | `scheduler` | none | 0.4.0 |
-| `tools/gm` | `fogbank.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
+| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
 | Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget); `network-overview` (a server's kind and type in its sizing line) | — |
 | The game assistant, both dialects | 8.6 | — |
 
@@ -1017,6 +1058,10 @@ appeared.
 - **`fogbank.py`:** unit tests. The ladder; prices; formulas; accrual
   across a resize; the forecast; `price_scale`; the example's bill of
   1 014 € and 393 € to the cent.
+- **`requests.py`:** unit tests of the claim protocol and the
+  claim-and-state library for any registered kind: a second, test-only
+  kind is claimed beside `fogbank` with no change to the library, and
+  a file of the wrong kind is refused.
 - **`provider.py`:** unit tests against a recorded Docker (the actions,
   the live fit, refusals, rollback, the spool's claim, the events). A
   stack test on a throwaway game: a resize, a refused resize, a reboot,
@@ -1126,6 +1171,10 @@ Read in the code at `1dae627` (research L1).
 - **Pull, not push.** The players' requests are files the GM side
   claims. The player plane never reaches the infrastructure plane, and
   the GM agent's stance is untouched.
+- **Generic request machinery, one kind built** (spec D680). v1.2's
+  control panel needs the same path for its presses; a kind on each
+  request, a spool and wrapper per kind, and a shared claim-and-state
+  library let it add its kind without rework, at little cost to v1.1.
 - **The live capacity check before any resize.** Swarm turns an
   unplaceable stop-first update into an outage nobody ends (research
   P2).

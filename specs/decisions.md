@@ -370,3 +370,20 @@ Take the next number from `doc-ids`; no ID is reused.
   v1.2's access model revises v1.1's, its actor `panel`. Now in:
   [versions/v1.2/README.md](versions/v1.2/README.md#v12-against-v11-overlaps-and-changes-proposed-to-v12);
   [v1.2 master spec](versions/v1.2/master-spec.md) (status note).
+- **D680 (2026-11-24, the driver under the owner's delegation, "ok,
+  i'll [let] you resolve these conflicts as you can"; delegated, the
+  owner may revisit): v1.1 builds its request machinery generically,
+  one kind built** (D679's item 1): a request carries a kind; each kind
+  has its own spool and root wrapper; the claim protocol, the
+  claim-and-state library (`requests.py`) and the renderer pattern are
+  kind-agnostic, the provider the first kind. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#85-the-request-spool)
+  8.5; [v1.1 build plan](versions/v1.1/build-plan.md) v2 (W2, chunks 5,
+  7, 8).
+- **D681 (2026-11-24, the driver under the owner's delegation, as
+  D680; delegated, the owner may revisit): D648's exposure class
+  applies from v1.1's dependency checks on** (D679's item 14): the
+  bastion, what its front serves (`/console/` included) and the hosts
+  keep full treatment. Writing it in `.tech` stays security-advisor's.
+  Now in: [v1.1 build plan](versions/v1.1/build-plan.md) ("Read
+  first", G4).
