@@ -53,7 +53,7 @@ added:
 |---|---|
 | The Fogbank console (`/console/`) | read pages; submit a request through a form |
 | The `fogbank` CLI | read verbs; write verbs (requests) |
-| The request spool on the bastion (`/var/spool/fogbank/requests/`) | write a request (only through `gm-fogbank-request` or the form handler); claim and remove (the provider) |
+| The request spool on the bastion (`/var/spool/fogbank/requests/`), the `fogbank` kind's (master spec 8.5) | write a request (only through `gm-fogbank-request`, which the CLI as `player` and the form handler as `www-data` call through sudo); claim and remove (the provider) |
 | A server | resize; reboot; read its state, use and events |
 | A managed server's parameter set | read; edit and apply |
 | A managed server's extensions | enable one from the allowlist |
@@ -115,6 +115,14 @@ The master user holds what `fogbank_admin` holds
 - **The provider** holds the Docker access `gmctl` holds, on the GM's
   side only. It never exposes it: it pulls requests, never listens for
   them.
+- **Root on the bastion is reached only through the wrapper.** The
+  form handler runs as `www-data` under `fcgiwrap`, never as root, and
+  submits through `gm-fogbank-request` by sudo, as the CLI does (spec
+  D683). The sudoers file holds only `NOPASSWD` lines for the wrappers,
+  for `player` and `www-data`; `player` is never in the `sudo` group,
+  so its empty password (spec D675), which Debian's PAM `nullok`
+  accepts, opens nothing else; the stack test asserts that
+  `sudo -n -l` as `player` lists only the wrapper (spec D684).
 - **The real superuser `postgres`** of a managed server is the
   provider's and the GM's only.
 - **The master user** may create roles and grant them the predefined

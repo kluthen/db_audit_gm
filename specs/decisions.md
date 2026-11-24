@@ -387,3 +387,28 @@ Take the next number from `doc-ids`; no ID is reused.
   keep full treatment. Writing it in `.tech` stays security-advisor's.
   Now in: [v1.1 build plan](versions/v1.1/build-plan.md) ("Read
   first", G4).
+- **D682 (2026-11-24, the driver under the owner's delegation, "ok,
+  i'll [let] you resolve these conflicts as you can"; delegated, the
+  owner may revisit): pgBadger's Perl XS dependencies
+  (`libjson-xs-perl`, `libtext-csv-xs-perl`), on `postgres` and on
+  `bastion` from 0.9.0, accepted until a Debian 13 fix or 2027-02-01,
+  whichever comes first:** JSON::XS is used to encode only, Text::CSV_XS
+  reads PostgreSQL's own csvlogs as `player`, across no privilege
+  boundary; trixie has no fix. The `.tech` note is security-advisor's,
+  at the wave gates. Now in: [v1.1 master spec](versions/v1.1/master-spec.md)
+  11; [build plan](versions/v1.1/build-plan.md) G4.
+- **D683 (2026-11-24, as D682; delegated, the owner may revisit):
+  `fcgiwrap` runs as `www-data`, never root;** the form handler submits
+  through `gm-fogbank-request` by sudo, as the CLI does. Unix socket
+  0660 `root:www-data` out of `player`'s reach, never TCP; a fixed
+  `SCRIPT_FILENAME`; `spawn-fcgi` with it, no `systemd`. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#83-forms) 8.3, 8.5;
+  [access model](versions/v1.1/access-model.md) 8; build plan chunk 8.
+- **D684 (2026-11-24, as D682; delegated, the owner may revisit):
+  `sudo` on the bastion despite `player`'s empty password (D675, PAM
+  `nullok`):** the sudoers file holds only `NOPASSWD` lines for the
+  wrappers, for `player` and `www-data`; `player` is never in the `sudo`
+  group; the stack test asserts `sudo -n -l` as `player` lists only the
+  wrapper. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#85-the-request-spool)
+  8.5; [access model](versions/v1.1/access-model.md) 8; build plan
+  chunk 8.

@@ -2,7 +2,8 @@
 
 Status: v2 (2026-11-24): the request machinery built generically, one
 kind (capture W2, chunks 5, 7, 8; spec D680); D648's exposure class
-from wave 1's dependency checks (G4, spec D681). v1, the first version,
+from wave 1's dependency checks (G4, spec D681); G4's preflight
+decisions (chunk 8; spec D682–D684). v1, the first version,
 was written from the [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated on 2026-11-24 (spec
 D625–D643) and approved with them (G1, spec D678). The model is
@@ -33,7 +34,8 @@ released (G3).
   atoms, no intent preflight.
 - **Dependencies** (the dependency-gating protocol, G4):
   - `postgres` 0.6.0 rebuilds the image (no new package expected).
-  - `bastion` 0.9.0 adds `fcgiwrap` and pgBadger.
+  - `bastion` 0.9.0 adds `fcgiwrap` (with `spawn-fcgi`), `sudo` and
+    pgBadger.
   - Security-advisor's dependency check runs **before** chunks 3, 6 and
     8 are finalised, and **after**, at their wave's gate, to bring
     `.tech` up to date.
@@ -58,7 +60,7 @@ released (G3).
 | G1 | The master spec, the access model and this plan approved | owner | every chunk | done (2026-11-24, spec D678) |
 | G2 | `v1.1-fogbank-spec` merged into `dev` (after `doc-ids compare dev v1.1-fogbank-spec`; the example's draft stays under `specs/`) | owner's word, driver | wave 1 | done (2026-11-24, `dev` `e009486`, spec D678) |
 | G3 | v1.0 released: its release gate passed, merged into `dev` | v1.0's wave driver, owner | wave 1 | done (2026-11-24, on the owner's word without a gate of its own, spec D674) |
-| G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates, under D648's exposure class (spec D681) | security-advisor, called by the driver | chunks 3, 6, 8 | preflight run 2026-11-24 ([wave log](wave-log.md)): chunk 3 clear; chunks 6 and 8 open on the owner's decisions |
+| G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates, under D648's exposure class (spec D681) | security-advisor, called by the driver | chunks 3, 6, 8 | preflight run 2026-11-24 ([wave log](wave-log.md)): chunk 3 clear; chunks 6 and 8 cleared by the decisions taken under the owner's delegation: pgBadger's Perl XS dependencies accepted until a Debian 13 fix or 2027-02-01 (spec D682; its `.tech` note is security-advisor's, at the wave gates: wave 1's for `postgres`, wave 2's for the bastion); `fcgiwrap` as `www-data` through the wrapper, with its conditions (spec D683), and `sudo` for the wrappers only (spec D684), both in chunk 8 |
 | G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
 
 ## Waves
@@ -529,8 +531,13 @@ Docker: heavy
   bastion's side of the request machinery is built generically, with
   one kind (master spec 8.5).
 - Scope: in:
-  - `gm-fogbank-request` and its sudoers line: the `fogbank` kind's
-    wrapper, writing requests that carry `kind: fogbank`;
+  - `gm-fogbank-request`: the `fogbank` kind's wrapper, writing
+    requests that carry `kind: fogbank`;
+  - `sudo` on the bastion (new, spec D684): the sudoers file holds only
+    `NOPASSWD` lines for the wrappers, for `player` and for
+    `www-data`, by absolute path; `player` is never in the `sudo`
+    group (its password is empty since 0.8.0, and Debian's PAM
+    `nullok` accepts it);
   - the root-owned spool in the kinds' layout,
     `/var/spool/fogbank/requests/` with `processing/` beside it;
   - the form handler kind-agnostic: a form names its kind, the
@@ -539,14 +546,22 @@ Docker: heavy
   - the write verbs (`resize`, `reboot`, `set-param`,
     `enable-extension`, `logs --download`), each waiting up to 60 s for
     its event;
-  - the forms and their `fcgiwrap` handler behind nginx;
+  - the forms and their handler, a CGI script under `fcgiwrap` behind
+    nginx, **running as `www-data`, never root** (spec D683), which
+    submits through `gm-fogbank-request` by sudo, as the CLI's write
+    verbs do, and never writes the spool itself;
+  - `fcgiwrap`'s conditions (G4): a unix socket, mode 0660,
+    `root:www-data`, in a directory `player` cannot reach, never TCP;
+    nginx sets a fixed `SCRIPT_FILENAME`; `spawn-fcgi` installed with
+    it, and the image build asserts that `systemd` is not pulled in;
   - "submitted" shown until the event arrives.
 - Files:
   - `bricks/bastion/Dockerfile`;
   - `rootfs/usr/local/sbin/gm-fogbank-request` (new),
-    `rootfs/etc/sudoers.d/gm-player`;
+    `rootfs/etc/sudoers.d/gm-player` (new on the bastion);
   - `rootfs/usr/local/bin/fogbank`;
   - `rootfs/usr/local/lib/gm/fogbank-form` (new);
+  - `rootfs/etc/s6-overlay/s6-rc.d/fcgiwrap/` (new);
   - `rootfs/usr/local/sbin/gm-entrypoint` (the nginx location);
   - `docs/player.md`;
   - `tests/run-stack-test.sh`.
@@ -554,8 +569,9 @@ Docker: heavy
   `bastion` stays 0.9.0, unreleased.
 - Spec sections: [master spec](master-spec.md#83-forms) 8.3,
   [8.4](master-spec.md#84-the-fogbank-cli),
-  [8.5](master-spec.md#85-the-request-spool); access model 4 to 7;
-  item 6.
+  [8.5](master-spec.md#85-the-request-spool),
+  [11](master-spec.md#11-bricks-tools-and-skills-that-change); access
+  model 4 to 8; item 6.
 - Atoms: none.
 - Done when:
   - the wrapper refuses a malformed request before the spool;
@@ -564,6 +580,14 @@ Docker: heavy
   - a form naming an unknown kind is refused before any wrapper runs;
   - no other path writes the spool (the stack test checks the
     permissions);
+  - the form handler runs as `www-data`: no `fcgiwrap` or CGI process
+    runs as root, the socket is 0660 `root:www-data` and unreachable to
+    `player`, and no TCP port listens for it;
+  - the image holds `spawn-fcgi` and no `systemd` (the build's
+    assert);
+  - `sudo -n -l` as `player` lists only the wrapper, `player` is not
+    in the `sudo` group, and `sudo` as `player` refuses any other
+    command (the stack test);
   - against a running provider, a CLI resize prints its outcome.
 - Verification: chunk checks; G4's post-change check at wave 3's gate.
 - Split rule: none expected (the files are small; one stack test).

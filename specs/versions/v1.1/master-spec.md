@@ -3,7 +3,11 @@
 Status: **approved by the owner on 2026-11-24** ("Approved, merge and
 start"; spec D678), with its access model and build plan, as written
 below. Amended in wave 1: the request machinery built generically,
-Fogbank its first kind (5, 6.2, 8.5, 11, 13, 18; spec D680).
+Fogbank its first kind (5, 6.2, 8.5, 11, 13, 18; spec D680); from the
+G4 preflight, the form handler as `www-data` through the wrapper, and
+how `fcgiwrap` runs (8.3, 8.5, 11; spec D683), `sudo` on the bastion
+for the wrappers only (8.5, 11; spec D684), pgBadger's Perl XS
+dependencies accepted for a time (11, 16; spec D682).
 
 The note below is the consolidation's, kept as written.
 
@@ -709,10 +713,20 @@ managed variants.
 There are forms on a server whose policy allows them: resize (choose a
 type), reboot, set a parameter, enable an extension.
 
-- A form posts to a small root handler on the bastion (`fcgiwrap`
-  behind nginx).
-- The handler validates the request's syntax and writes it to the spool
-  (8.5).
+- A form posts to a small handler on the bastion, a CGI script under
+  `fcgiwrap` behind nginx, **running as `www-data`, never as root**
+  (spec D683).
+- The handler validates the request's syntax and submits it through
+  the same root wrapper the CLI's write verbs use,
+  `gm-fogbank-request`, called through sudo (8.5). It never writes the
+  spool itself.
+- **How `fcgiwrap` is run:**
+  - on a unix socket, mode 0660, owned `root:www-data`, in a directory
+    `player` cannot reach; never on a TCP port;
+  - nginx passes a fixed `SCRIPT_FILENAME`, never one built from the
+    request's path;
+  - `spawn-fcgi` is installed with it, and the image build asserts
+    that `systemd` is not pulled in.
 - The page shows the request as "submitted" until the provider's event
   replaces it.
 
@@ -769,8 +783,18 @@ kind-agnostic, without building more than Fogbank's kind:
   `[a-z0-9._-]`), then writes one JSON file, its kind `fogbank`, into
   the root-owned spool `/var/spool/fogbank/requests/`, named by time
   and a random suffix.
-- **Where requests come from.** The CLI calls the wrapper. The form
-  handler runs as root and writes the same files.
+- **Where requests come from.** The CLI's write verbs, as `player`, and
+  the form handler, as `www-data`, both call the wrapper through sudo.
+  Nothing else writes the spool.
+- **`sudo` on the bastion** (new in `bastion` 0.9.0; spec D684). Since
+  `bastion` 0.8.0 `player` has an empty password (spec D675), which
+  Debian's PAM `nullok` accepts, so:
+  - the sudoers file holds only `NOPASSWD` lines for the wrappers, for
+    `player` and for `www-data`, by absolute path, with no `ALL`, no
+    shell and no other command;
+  - `player` is never in the `sudo` group;
+  - the bastion's stack test asserts that `sudo -n -l` as `player`
+    lists only the wrapper.
 - **Claiming and answering**, the protocol of every kind:
   - the kind's loop (here the provider) claims each file through exec,
     moving it to `processing/` beside the kind's `requests/`, applies
@@ -1013,15 +1037,19 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 | What | Change | Version |
 |---|---|---|
 | `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
-| `bastion` | the console (renderer, pages, form handler on `fcgiwrap`), the `fogbank` CLI, the spool and `gm-fogbank-request`, pgBadger; the home page's Sites entry; `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
+| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
 | `scheduler` | none | 0.4.0 |
 | `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
 | Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget); `network-overview` (a server's kind and type in its sizing line) | — |
 | The game assistant, both dialects | 8.6 | — |
 
 **Dependencies.** Every image change goes through security-advisor's
-dependency check, before and after: `fcgiwrap` and pgBadger on the
-bastion; the `postgres` image rebuilt with no new package expected.
+dependency check, before and after: `fcgiwrap` (with `spawn-fcgi`),
+`sudo` and pgBadger on the bastion; the `postgres` image rebuilt with
+no new package expected. pgBadger's Perl XS dependencies,
+`libjson-xs-perl` and `libtext-csv-xs-perl`, already on `postgres`, are
+accepted on both images until a Debian 13 fix or 2027-02-01, whichever
+comes first (spec D682).
 
 ## 12. The example scenario
 
@@ -1128,9 +1156,10 @@ Docker under the lock:
 - **Docker and concurrency.** Docker runs are serialised under the
   project's lock, and at most two chunk owners are active at a time.
 - **No data preflight:** the repository keeps no data register.
-- **Dependency checks.** The bastion's new packages (`fcgiwrap`,
-  pgBadger) and the `postgres` rebuild go through security-advisor's
-  dependency check, before the chunk and after it.
+- **Dependency checks.** The bastion's new packages (`fcgiwrap` with
+  `spawn-fcgi`, `sudo`, pgBadger) and the `postgres` rebuild go through
+  security-advisor's dependency check, before the chunk and after it
+  (section 11's conditions).
 - **The example scenario** becomes loadable in the chunk that moves and
   completes it, which waits for the format, the bricks and the faults.
 
