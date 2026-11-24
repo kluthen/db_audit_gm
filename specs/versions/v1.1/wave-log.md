@@ -181,3 +181,10 @@ gate that runs docker.
 
 **Figures, wave 1**: 9 agents, 614 tool calls, 95.2M tokens in / 542k
 out, max context 331k (chunk 3's owner), $37.88 at API prices.
+
+**Merged** into `dev` as `a5ecacb` on the owner's word ("merge"),
+2026-11-24. Carried: the GM regression smoke (item 4); the owner's
+answer on the three OpenSSL CVEs. The owner allowed teaching cve-watch
+the exposure class ("you may teach cve watch"), a dev_team change.
+Next: wave 2 (chunks 4, 5, 6), in a fresh session; its preflight reads
+plan v3.
