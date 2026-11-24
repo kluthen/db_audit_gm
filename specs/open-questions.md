@@ -46,6 +46,16 @@ raised in v0.6's wave 4 and ruled at its G11 (D601), until a build
 touching the clinic loads pgaudit; and O305, OpenCode's live rerun,
 raised by the release gate's deferral (D614).
 
+O11 (which engine versions first; how upgrade scenarios fit the budget)
+was resolved on 2026-11-24 by D645 and D650, on branch `v1.2-spec`:
+PostgreSQL 13 first, in v1.2, its footprint in the
+[v1.2 master spec](versions/v1.2/master-spec.md) 5.5. D630 was reserved
+on that branch and never used. O326–O328, raised when v1.2 was
+consolidated, were closed the same day by D671–D673. MySQL is later,
+version not set. v1.2's build plan comes after v1.0's release, and
+v1.1 builds first. Provider moves are to be discussed at v1.3 (D677).
+They stay below as closed entries until v1.2 is archived.
+
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
 **later** = can wait for v1.0 or beyond.
@@ -70,21 +80,6 @@ for the next version (v0.1 until it closed, with none left open);
   config mounts, SSH
   Docker contexts into Windows or macOS machines. To test when v0.1 is
   built.
-- **O11** (later) — Which technology fills each v1.0 role beyond v0.2's
-  monitoring (settled: D69) and v0.3's producers and consumers (the
-  scheduler brick sending SQL to PostgreSQL, D115, D118; other targets
-  from v0.5). Narrowed for v0.4 by D190 and D202: transformation is
-  Python transformer scripts run by the extended scheduler brick (D203),
-  over several PostgreSQL instances, `postgres_fdw` one method among
-  others; another engine only if a purpose needs one, which none does
-  (D194). Until v1.0 each brick takes its tool's latest release; from
-  v1.0 versions are handled game-wide, older ones included (D396).
-  Still open: which engine versions first, and how
-  upgrade scenarios (both binaries, disk space) fit the budget, which
-  the direction for v1.0 to v2 makes an exercise (D272). Refs:
-  [versions/v1.0/README.md](versions/v1.0/README.md),
-  [versions/README.md](versions/README.md#from-v10-versions-at-a-game-wide-scope-d396),
-  [versions/v0.4/README.md](versions/v0.4/README.md).
 - **O12** (later) — Are network-level faults (segmentation, routing-mesh
   exposure) in scope? And the network layout itself (management network,
   zones, dual-homed nodes). v0.2 has one network and no network faults
@@ -439,6 +434,23 @@ written, until v1.1 is archived.
   verbs and never a write verb; a Fogbank node is a "server" (never an
   "instance"). Refs:
   [fogbank-console.md](versions/v1.1/fogbank-console.md) 8, 9.
+
+
+## v1.2: closed, kept until v1.2 is archived
+
+Raised when v1.2 was consolidated (D656) and closed the same day; kept
+here as closed entries, as v0.7 kept O299, until v1.2's archive.
+
+- **O326** (closed by D671; placed by D677) — Provider moves in v1.2?
+  Out until the fictional cloud exists. That condition is met by v1.1,
+  Fogbank Cloud (branch `v1.1-fogbank-spec`), and the owner placed
+  provider moves for discussion at v1.3. Refs:
+  [versions/v1.2/README.md](versions/v1.2/README.md#questions-raised-and-closed-in-v12).
+- **O327** (closed by D672) — MySQL in v1.2? A later version, not set;
+  its migration-tool prototype may run earlier as research.
+- **O328** (closed by D673) — When does v1.2's build start? After the
+  master spec's approval and v1.0's release. v1.0 is released, and v1.1
+  builds first. The plan waits for the owner's word on timing.
 
 ## Roadmap: gaps and cross-version risks
 

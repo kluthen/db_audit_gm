@@ -22,7 +22,8 @@ ones live in the catalog (D24). Whether and how a scenario-only brick or
 fault is promoted into the catalog, and through which review: O25.
 
 v0.2's monitoring tools are settled (D69, "Monitoring bricks" below);
-the technologies and versions of the other roles: O11. Until v1.0 each
+the technologies and versions of the other roles: O11 (closed by D645
+and D650; engines from [v1.2](versions/v1.2/master-spec.md) 5). Until v1.0 each
 brick runs its tool's latest release; older versions are a v1.0+ concern
 (D396).
 

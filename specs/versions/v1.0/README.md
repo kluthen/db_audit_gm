@@ -43,7 +43,8 @@ The owner believes v0.2 to v0.5 "should be sufficient to achieve v1.0"
 | The game assistant, a player-side helper; the repository in game mode (D549) | [v0.7](../v0.7/README.md) |
 | The bastion's open access, the home's Access section; the assistant's direct reads and quieter coaching (D675, D676) | `dev` after v0.7, in v1.0 itself ([below](#release-notes)) |
 
-Which technology fills each role is decided version by version (O11).
+Which technology fills each role is decided version by version (O11,
+closed by D645 and D650 once v1.2 set which old engine comes first).
 
 ## Gaps between "v0.2–v0.6 is sufficient" and v1.0
 
@@ -230,3 +231,10 @@ milestone go with it.
   on a spawned instance (D269), major-version upgrades, hotfixes, moving
   from one database provider to another, setting up replication (D272;
   [roadmap](../README.md#v10-to-v2-dba-work-with-bits-of-devops-d272)).
+- **[v1.2](../v1.2/README.md)**, named by the owner on 2026-11-24 (D656):
+  several versions of a tool (PostgreSQL 13 beside 19), the players'
+  control panel, and change missions (replication set-up, a major
+  upgrade, a schema-to-schema migration), with measured downtime;
+  approved 2026-11-24 (D670), built after v1.1. MySQL is later, version
+  not set (D672); provider moves are to be discussed at v1.3 (D677).
+  v1.1 is Fogbank Cloud ([its page](../v1.1/README.md)).
