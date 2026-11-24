@@ -68,3 +68,22 @@ formulas and fix the wording, sent to spec-writer. For chunk 5 / W2:
 `bill` reads an event's `type:` from `at` on, written only for an applied
 change. Figures: 1 agent, 23 tool calls, 2.0M tokens in / 43k out, max
 context 115k, $1.71 at API prices.
+
+**Delegated rulings** (the owner, 2026-11-24: "ok, i'll [let] you resolve
+these conflicts as you can"; spec-writer, a44ee99..a66cbc1): D679 v1.2's
+16 overlaps accepted as proposed (the panel its own unit, a second
+request kind); D680 v1.1's request machinery generic, one kind
+(`fogbank`) built; D681 the exposure class from v1.1's checks on; D682
+pgBadger's Perl XS accepted to a Debian 13 fix or 2027-02-01; D683
+fcgiwrap as `www-data`, the handler through the sudo wrapper; D684
+sudoers wrapper lines only, `player` never in `sudo`; D685 the console on
+the open front; D686 O329 closed (default); D687 the forecast wording
+(1 000.11 € at the example's hand-over). Plan v2: chunks 4 (capture W2),
+5, 7, 8 revised; 1–3, 6, 9–11 unchanged. Names the spec-writer chose,
+accepted by the driver under the same delegation: `tools/gm/requests.py`,
+kind `fogbank`, `/var/spool/panel/requests/`, unit `dbagm-<game>_panel`,
+`panel-events.yaml`. `.tech` (exposure class, pgBadger note) is
+security-advisor's at waves 1 and 2's gates.
+
+**Chunk 3 dispatched** (Docker heavy, under the lock; `--pull
+--no-cache` per G4).

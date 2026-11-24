@@ -251,7 +251,7 @@ Docker: none
 
 ### Chunk 3 — `postgres` 0.6.0: the managed mode
 
-Status: planned
+Status: in progress
 Wave: 1
 Depends on: G1, G2, G3, G4
 Architecture capture: W1: the environment variable `GM_PROVIDER_KIND`;
