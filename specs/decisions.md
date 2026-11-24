@@ -430,3 +430,13 @@ Take the next number from `doc-ids`; no ID is reused.
   Closes O329. Now in:
   [planes-and-access.md](planes-and-access.md#credentials-and-the-way-in-d31);
   [v1.0 page](versions/v1.0/README.md#access-at-the-release).
+- **D687 (2026-11-24, the driver under the owner's delegation, "ok,
+  i'll [let] you resolve these conflicts as you can"; delegated, the
+  owner may revisit; found by chunk 2): the bill's formulas stand**
+  (the calendar-month period, the price per 730-hour month); 1 014 € is
+  the example's monthly bill, and its forecast at hand-over is 9.3's,
+  1 000.11 € in November with the hand-over on the 24th at 14:00
+  (spend 786.20 €). G5 checks that figure. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#12-the-example-scenario)
+  12, 14 item 7; [build plan](versions/v1.1/build-plan.md) measurements;
+  the example's `gm/notes.md`.

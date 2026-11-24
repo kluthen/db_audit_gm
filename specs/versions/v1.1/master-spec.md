@@ -10,7 +10,8 @@ for the wrappers only (8.5, 11; spec D684), pgBadger's Perl XS
 dependencies accepted for a time (11, 16; spec D682); the console on
 the open front, as every site has been since `bastion` 0.8.0, and the
 master user's password on the home's Access section (7.2, 8.1; spec
-D685).
+D685); the example's forecast at hand-over, distinct from its monthly
+bill (12, 13, 14 item 7; spec D687).
 
 The note below is the consolidation's, kept as written.
 
@@ -1076,8 +1077,13 @@ appeared.
 | `booking-app` | vm | `std.s` | 10 GiB | 45 + 12 | the load the use figures need |
 | `settlement` | vm | `std.s` | 10 GiB | 45 + 12 | undersized for its nightly job (expected `std.m` or `mem.s`) |
 
-- **The budget:** 850 € against 1 014 € (`price_scale` 3). After the
-  expected changes, 393 €.
+- **The budget:** 850 € against a monthly bill of 1 014 €
+  (`price_scale` 3). After the expected changes, 393 € a month.
+- **The forecast at hand-over** is what 9.3 gives, not the monthly
+  bill (spec D687): with the hand-over on 24 November at 14:00, 566 of
+  the month's 720 hours spent at prices per 730-hour month, the spend
+  to date is 786.20 € and the forecast 1 000.11 €. The budget page
+  reads "over" either way.
 - **Its shape:** three issues (the bill, the settlement, the
   statistics), five fault instances, one tooling expectation (no
   alerting on the settlement). Aging 16 h, hand-over 14:00.
@@ -1095,8 +1101,9 @@ appeared.
 ## 13. Testing in v1.1
 
 - **`fogbank.py`:** unit tests. The ladder; prices; formulas; accrual
-  across a resize; the forecast; `price_scale`; the example's bill of
-  1 014 € and 393 € to the cent.
+  across a resize; the forecast; `price_scale`; the example's monthly
+  bill of 1 014 € and 393 €, and its spend and forecast at hand-over
+  (786.20 € and 1 000.11 €), to the cent.
 - **`requests.py`:** unit tests of the claim protocol and the
   claim-and-state library for any registered kind: a second, test-only
   kind is claimed beside `fogbank` with no change to the library, and
@@ -1134,8 +1141,10 @@ appeared.
    stack test records which.
 6. The console's pages and forms, and every CLI verb, work against a
    live game. The spool is the only write path from the bastion.
-7. The budget page's figures equal 9.2's accrual to the cent on the
-   example (1 014 € at hand-over).
+7. The budget page's figures equal 9.2's accrual and 9.3's forecast to
+   the cent on the example: its monthly bill of 1 014 €, and at a
+   hand-over on 24 November at 14:00 a spend of 786.20 € and a forecast
+   of 1 000.11 € (12).
 8. The game assistant runs the CLI's read verbs and is denied its write
    verbs, in both tools.
 9. The five faults exist, and each check reads `present` planted and

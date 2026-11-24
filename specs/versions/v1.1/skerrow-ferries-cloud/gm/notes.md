@@ -16,8 +16,11 @@ Fogbank Cloud's example scenario (spec D625, D643;
 The bastion is not a server.
 
 - **The bill:** 1 014 € a month against a budget of 850 €.
-- **The forecast at hand-over:** 1 014 €, a full month at these types.
-  The budget page reads "over".
+- **The forecast at hand-over:** 1 000.11 €, as master spec 9.3
+  computes it: the spend to date, 786.20 € (566 hours of November to
+  the 24th at 14:00), plus the hourly rate, 1 014 € / 730 h, to the
+  month's end (154 hours); not the monthly 1 014 €, November having
+  720 hours (spec D687). The budget page reads "over".
 - **After the expected changes:** 1 014 − 240 (f2) − 210 (f3) − 216
   (f4) + 45 (f1) = **393 €**.
 - **The three wastes:**

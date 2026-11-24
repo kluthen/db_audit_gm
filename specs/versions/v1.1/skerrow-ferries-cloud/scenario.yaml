@@ -51,7 +51,7 @@ difficulty:
 provider:
   account: Skerrow Ferries Ltd
   budget:
-    monthly: 850                    # the board's figure; the forecast at hand-over is 1 014 (gm/notes.md)
+    monthly: 850                    # the board's figure; the bill is 1 014 a month, the forecast at hand-over 1 000.11 (gm/notes.md)
     currency: "€"
   price_scale: 3                    # a small company's bill: 1 014 € a month as planted
                                     # (master spec 9.1)

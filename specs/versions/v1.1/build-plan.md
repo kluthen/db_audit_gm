@@ -3,7 +3,8 @@
 Status: v2 (2026-11-24): the request machinery built generically, one
 kind (capture W2, chunks 5, 7, 8; spec D680); D648's exposure class
 from wave 1's dependency checks (G4, spec D681); G4's preflight
-decisions (chunk 8; spec D682–D684). v1, the first version,
+decisions (chunk 8; spec D682–D684); the example's forecast at
+hand-over (measurements; spec D687). v1, the first version,
 was written from the [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated on 2026-11-24 (spec
 D625–D643) and approved with them (G1, spec D678). The model is
@@ -153,7 +154,7 @@ wave 4 gate (G5) ──> release gate
 | `pg_cron` under the master user: whether it can schedule a job as another role or in a database it doesn't own (master spec 7.5) | chunk 3's stack test | allowlisted or not; chunk 7 takes the result |
 | A clean restart's time on a database the example's size, against the 120 s rollback timeout (master spec 6.8, 19) | chunk 5's stack test | the figure; the timeout raised if needed |
 | A resize's downtime as a client sees it (research P2's 4 s, for comparison) | wave 2's gate | the figure, with machine and date |
-| The example's bill: 1 014 € at hand-over, 393 € after the expected changes, to the cent (master spec 12, 14 item 7) | chunk 2's unit test; the live figure at G5 | both |
+| The example's bill: 1 014 € a month at the planted types and 393 € a month after the expected changes; at hand-over, the spend to date and 9.3's forecast, 786.20 € and 1 000.11 € for a hand-over on 24 November at 14:00 (not the monthly 1 014 €; spec D687); to the cent (master spec 12, 14 item 7) | chunk 2's unit test; the live figures at G5, against 9.2 and 9.3 for that game's period and hand-over | both |
 | The example's short play | G5 | the transcript's summary and the GM agent's evaluation, in the wave log |
 
 ## Chunks
