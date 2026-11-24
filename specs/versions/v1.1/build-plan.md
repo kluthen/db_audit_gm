@@ -77,7 +77,7 @@ released (G3).
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | in progress |
+| 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | gated 2026-11-24 but the GM smoke (ports held by a live game); merge on the owner's word |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | planned |
 | 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |

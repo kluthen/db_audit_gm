@@ -139,3 +139,45 @@ lock, nothing left behind. 35 scenarios and fixtures load at 0.6.0.
   context **331k** (over 300k: a heavy brick, three stack-test rounds,
   and the 3b re-pin across 35 scenarios in one owner), $10.11 at API
   prices.
+
+**Plan v3** (spec-writer, 7937755, 9ac161b; delegated): D688 the
+`only_with_provider_kind` secret key (the master user's password reaches
+only games with a managed-db server, handed over to the players, its
+Access row in chunk 6); D689 `pg_cron` off the allowlist for v1.1; D690
+`cron.enable_superuser_jobs` never modifiable; D691 `admin` owns the
+application databases (chunk 7's `load-data`); D692 the managed roles
+checked at `load-data`; D693 the reserved-slots known limit; D694 (O330
+closed, G6 cleared) fake aging's `ALTER SYSTEM` on a managed server goes
+through the provider's include as GM-marked lines, removed before
+hand-over (chunk 7).
+
+**G4 post-change** (security-advisor, 36d1296): clear, nothing
+introduced or fixed. `.tech` at postgres 0.6.0, Debian 13.8, D682's
+acceptance as a note, D681's exposure class on all 26 entries (cve-watch
+ignores the key so far: applied by hand at triage). For the owner: three
+OpenSSL CVEs of 2026-11-18 outside the G11 acceptance (QUIC
+RETIRE_CONNECTION_ID, CMS/PKCS#7 CRL quadratic CPU, EVP_EncodeBlock near
+INT_MAX), not reachable, proposed folded into it; whether cve-watch
+should honour `exposure`; 0.6.0's dpkg list against 0.5.1's left to a
+gate that runs docker.
+
+**Wave gate** (coding-executor, armenelos, 2026-11-24 13:55–14:18):
+1. Full unit suite: 1694 tests; 3 failures at a551b72, all
+   `fogbank_admin_password` reaching every game (`test_state`,
+   `test_teardown`), traced to chunk 3b, fixed fb3d88a (expectations
+   only, "until chunk 4"); rerun at 9ac161b OK (2 skipped), 6m38s.
+2. `sh -n` (356 files) and `py_compile` (490): clean, 13 s.
+3. `postgres` 0.6.0: `--pull --no-cache` build 21 s (image
+   `6db801b0a337`); stack test 391 PASS, 7m34s; managed node at rest
+   36 MiB of 512 MiB, CPU 0%.
+4. **GM regression smoke: blocked, not run.** Its bastion publishes host
+   ports 2222 and 8080, held by the live junior-week game's bastion; the
+   script has no port setting. Master spec 14 item 11 is not yet shown:
+   carried to the first window with the ports free, or wave 2's gate.
+- Noted: a `DeprecationWarning` at `tools/gm/model.py` (`re.split`
+  maxsplit positional); chunk 3's first 0.6.0 image `ff0f07e24a6b` left
+  untagged.
+- No wave sync: no intent record, no data register.
+
+**Figures, wave 1**: 9 agents, 614 tool calls, 95.2M tokens in / 542k
+out, max context 331k (chunk 3's owner), $37.88 at API prices.
