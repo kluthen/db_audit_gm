@@ -110,6 +110,7 @@ class TestStatus(FittedGame):
             "    replication_password: password",
             "    tls.crt: certificate tls",
             "    tls.key: private key of certificate tls",
+            "    fogbank_admin_password: password, handed over",   # until v1.1 chunk 4
         ])
 
     def test_no_tools_password_line_without_a_web_front(self):
