@@ -1,10 +1,13 @@
 # Several versions of a tool: draft
 
-Status: draft v1 (research, 2026-11-24). Nothing here is ruled. Items
-are `(proposed)` unless they restate a settled decision (D57–D62, D59,
-D100, D236, D262, D396, D399, D400, D47). Owner questions are VM-Q*, in
-[open-questions.md](open-questions.md). Evidence is in [log.md](log.md):
-L1 is the game's code as it stands, L2 the upstream facts.
+Status: draft v2 (research, 2026-11-24). The owner accepted every
+VM-Q's recommended answer on 2026-11-24, VM-Q15 replaced by a control
+panel ([open-questions.md](open-questions.md)). These are rulings on
+the research branch, not yet in the main registers. What the VM-Q
+answers settle here is settled. The rest stays `(proposed)` unless it
+restates a decision of record (D57–D62, D59, D100, D236, D262, D396,
+D399, D400, D47). Evidence is in [log.md](log.md): L1 is the game's
+code as it stands, L2 the upstream facts.
 
 The owner (2026-11-24): "currently each tool only allow one version to
 exist. For example we may only have postgreSQL 19 right now. I want you

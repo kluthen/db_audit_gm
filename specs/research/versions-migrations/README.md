@@ -1,10 +1,13 @@
 # Research: several versions of a tool, and migration missions (D396, D272, O11)
 
 Status: research, 2026-11-24, on branch `research/versions-migrations`
-(from dev `1dae627`). It is exploratory: nothing here is ruled or built
-into the game. It advances O11's open part, D396 ("from v1.0: versions
-at a game-wide scope") and D272's migration exercises. Any decision
-goes to the main registers once the owner rules.
+(from dev `1dae627`). **The owner ruled on 2026-11-24**: VM-Q1 to
+VM-Q18 are accepted as recommended ("otherwise ok"), and VM-Q15 is
+replaced by a control panel. VM-Q19 (an Abort button) is open. The
+rulings stand on this branch. They reach the main registers (D numbers,
+closing O11's open part) only when the research is brought into `dev`.
+Nothing is built into the game. It advances D396 ("from v1.0: versions
+at a game-wide scope") and D272's migration exercises.
 
 The owner's request (2026-11-24): allow several versions of a tool
 ("new bricks ? or sub bricks?"), adding older ones when needed and
@@ -23,18 +26,19 @@ to the bricks. Added the same day:
 | Document | Purpose |
 |---|---|
 | [versions-draft.md](versions-draft.md) | The version model, sub-bricks called engines, with the alternatives weighed. It covers the engine catalogue in `brick.yaml`, faults' engine ranges, images and pair images, what players and agents see, the `mysql` family, security and `.tech`, tests, footprint, the worked example (adding PostgreSQL 13) and the one-time work |
-| [migrations-draft.md](migrations-draft.md) | Migration missions. It covers the `change` resolution and its answer-key entry, downtime as a measured objective, what the GM plants, the dev team as a scripted mailbox, and the PostgreSQL upgrade methods. It also has the trap catalogues: major upgrade, schema-to-schema with a mapping, MySQL to PostgreSQL. It ends with provider moves (with the fake cloud), replication and hotfixes, and the order of work |
-| [open-questions.md](open-questions.md) | VM-Q1 to VM-Q18, the owner's decisions, each with a recommended answer |
+| [migrations-draft.md](migrations-draft.md) | Migration missions. It covers the `change` resolution and its answer-key entry, downtime as a measured objective, what the GM plants, the dev team as a control panel on the bastion (ready, executing, done, abort), and the PostgreSQL upgrade methods. It also has the trap catalogues: major upgrade, schema-to-schema with a mapping, MySQL to PostgreSQL. It ends with provider moves (with the fake cloud), replication and hotfixes, and the order of work |
+| [open-questions.md](open-questions.md) | VM-Q19, open; VM-Q1 to VM-Q18, answered 2026-11-24, with the owner's words |
 | [log.md](log.md) | The dated research log: L1, the game's code as it stands; L2, upstream facts (support dates, packages, pg_upgrade, logical replication, MySQL, tools), with sources; L3, how a game is exposed |
 
 Sibling research: `research/fake-cloud` (`738f757`),
 `specs/research/fake-cloud/`. Its managed database is one end of a
-provider move (migrations-draft §10, §8.6). Its request spool is the
-pattern for the dev-team mailbox (§6.3).
+provider move (migrations-draft §10, §8.6). The dev-team control panel
+(§6.3) uses the same request path as its console's forms (a handler on
+the bastion, a spool, a GM-side loop), so both are built once.
 
 ## Status snapshot
 
-- **Recommendation: sub-bricks, called engines** (versions-draft §1).
+- **Ruled: sub-bricks, called engines** (VM-Q1; versions-draft §1).
   - One brick per tool, its versions an `engines:` catalogue (status,
     upstream end of life, packages, built or on demand).
   - A node pins `{id, version, engine}`, and faults gain an engine
@@ -51,12 +55,14 @@ pattern for the dev-team mailbox (§6.3).
   reads 17's views.
   - PGDG still builds 10 to 14 for Debian 13. A 13 engine layer costs
     about 180 MB more, because it depends on `libllvm19`.
-- **`.tech`: an exposure class, not paperwork** (owner direction;
-  versions-draft §8).
+- **`.tech`: an exposure class, not paperwork** (owner direction,
+  ruled VM-Q5; versions-draft §8). The mechanism is the
+  security-advisor's.
   - Internal nodes' engines are reported but raise no TODO.
   - The bastion, everything its web front proxies, and the hosts keep
     the full treatment.
-- **Missions: a fifth resolution, `change`** (migrations-draft §4).
+- **Missions: a fifth resolution, `change`** (ruled VM-Q8;
+  migrations-draft §4).
   - It carries a window, a **measured downtime budget** (the
     scheduler's per-minute errors and latencies, plus lost writes) and
     sealed end-state checks.
@@ -65,9 +71,28 @@ pattern for the dev-team mailbox (§6.3).
   (four methods, blue/green through PgBouncer the low-downtime one),
   schema-to-schema with a mapping, MySQL to PostgreSQL, and provider
   moves.
-- **For the owner first**: VM-Q1 (the model), VM-Q15 (a scripted dev
-  team in play, a stance change), VM-Q5 (`.tech`'s scope), VM-Q2 (the
-  first legacy engine), VM-Q8 (`change`) and VM-Q13 (the order).
+- **The dev team is a control panel** (ruled VM-Q15; migrations-draft
+  §6.3–§6.5).
+  - The buttons: ready, executing, done, and Abort (recommended, VM-Q19).
+  - Each press runs the mission's backend procedure from a fixed action
+    set: maintenance, release, repoint, freeze, pause a job.
+  - The panel enforces the buttons' order, never readiness.
+  - Its press log feeds the downtime measure and the evaluation. Early
+    presses, a cutover done outside the panel, and desync are failure
+    modes.
+  - The GM stays "stop only". The ruling implies amending D117 and D131
+    for `change` missions, since in-play procedures and scheduled
+    handouts change the load.
+- **Order** (ruled VM-Q13):
+  1. `change` and the downtime measure;
+  2. schema-to-schema with the control panel;
+  3. the engine axis with PostgreSQL 13;
+  4. `pg_upgrade`;
+  5. MySQL 8.4;
+  6. provider moves.
+
+  All of it comes after v1.0 (VM-Q7).
+- **Open**: VM-Q19, the Abort button.
 
 ## Safety, as kept
 

@@ -1,10 +1,13 @@
 # Migration missions: draft
 
-Status: draft v1 (research, 2026-11-24). Nothing here is ruled. Items
-are `(proposed)` unless they restate a settled decision (D9, D48, D117,
-D126, D131, D250, D269, D272, D333, D396, D47) or the owner's direction
-of 2026-11-24 (quoted). Owner questions are VM-Q*, in
-[open-questions.md](open-questions.md). Evidence is in [log.md](log.md):
+Status: draft v2 (research, 2026-11-24). The owner accepted every
+VM-Q's recommended answer on 2026-11-24, VM-Q15 replaced by a control
+panel (§6.3). These are rulings on the research branch, not yet in the
+main registers. VM-Q19 (an Abort button) is still open. What the VM-Q
+answers settle here is settled. The rest stays `(proposed)` unless it
+restates a decision of record (D9, D48, D117, D126, D131, D250, D269,
+D272, D333, D396, D47) or the owner's direction of 2026-11-24 (quoted).
+Questions are in [open-questions.md](open-questions.md). Evidence is in [log.md](log.md):
 L1 is the game's code, L2 the upstream facts. The version model this
 builds on is [versions-draft.md](versions-draft.md): an engine is a
 version of a brick's tool, pinned per node (`engine: "13"`).
@@ -51,12 +54,14 @@ replication as v1.0-to-v2 exercises.
     family (versions-draft §7);
   - moving providers (§10), once the fake cloud's managed database
     exists.
-- **The dev team is game machinery, not the GM talking** (proposed;
-  §6). The owner's dev team, which owns the applications, answers
-  through a scripted mailbox on the bastion, as the fake cloud's
-  console takes requests through a spool. The GM agent's "stop only"
-  stance stays as it is; the scripted channel is still a stance change
-  (in-play events, D117), which is VM-Q15.
+- **The dev team is a control panel, not the GM talking** (owner
+  ruling on VM-Q15, 2026-11-24; §6). The players press one button per
+  step of the procedure on a panel on the bastion's web front: ready,
+  executing, done, plus abort (recommended, VM-Q19). Each press
+  triggers the backend side's procedure for that step, as the mission
+  defines it. There is no free text. The GM agent stays "stop only";
+  the panel is game machinery, and the in-play procedures it runs
+  amend D117 and D131 for `change` missions (§6.4).
 
 ## 2. What the players are asked
 
@@ -177,6 +182,11 @@ changes:
       - checks/standby-streaming.sh
       - checks/apps-on-target.sh
       - checks/downtime.sh                       # reads the producers' logs (§3.1)
+    panel:                                       # §6.3; absent: no backend coordination
+      ready:     {triggers: [freeze-releases],                   valid_when: [checks/target-loaded.sh]}
+      executing: {triggers: [app-maintenance-on],                valid_when: [checks/subscription-caught-up.sh]}
+      done:      {triggers: [repoint-app records-new, app-maintenance-off], valid_when: [checks/rows-match.sh]}
+      abort:     {triggers: [repoint-app records, app-maintenance-off, unfreeze-releases]}
     deliverables: [plan, rollback, execution-report, open-questions]   # judged on the report
     acceptable: >-
       any accepted method within the window and the downtime budget, no
@@ -224,8 +234,9 @@ changes:
   - Through **the application's connection setting**: a scheduler
     node's connections are in `schedule.yaml`, hidden from the players
     (log.md L1). In a mission they belong to the dev team (§6), which
-    repoints them on request. Needed for cross-engine and schema
-    missions, where no pooler can switch.
+    repoints them when the players press the panel's button for that
+    step. Needed for cross-engine and schema missions, where no pooler
+    can switch.
 - **The traps**: fault instances from the catalogues below, picked by
   the GM for the scenario (never by the owner; the catalogues are the
   specs' part). A trap is *known* when the issue warns of it ("the last
@@ -277,38 +288,128 @@ this meets:
 
 A GM agent that plays the dev team breaks the first two and is D48.
 
-### 6.3 Proposed: a scripted dev-team channel
+### 6.3 The control panel (owner ruling, VM-Q15)
 
-- **A mailbox on the bastion**, like the fake cloud's request spool
-  (fake-cloud draft §2): the players write a request into
-  `~/devteam/outbox/` (or a form on the web front), and a GM-side loop
-  pulls it through the exec verb, as the provider loop would. Replies
-  land in `~/devteam/inbox/` and on a page of the home.
-- **A closed vocabulary**, declared by the scenario: `announce-window
-  <from> <to>`, `freeze`, `request-release <name>` (a release the
-  scenario lists: "the PostgreSQL release", "the release with the new
-  column names"), `repoint <connection> <node>`, `go`, `no-go`,
-  `rollback-release`. Anything else gets a canned "noted, we'll come
-  back to you after the go-live".
-- **Scripted responses and actions**: each request has a scripted reply
-  and, for `request-release` and `repoint`, a scripted action, run by
-  the loop after a delay in game time: switching a scheduler node to the
-  release's query repository, or its connection to another node. The
-  actions are the scenario's, written at design time; the loop applies
-  them; the GM agent takes no part.
-- **Scheduled messages**: the same mailbox carries the scenario's
-  in-play injects at fixed scenario times: the revised mapping (§8), a
-  "the release slipped by thirty minutes" note. They are timeline
-  changes in play, written at design time.
-- **Evaluation**: the mailbox's log is evidence, as the provider's
-  event log is: what was asked, when, in what order. The answer key's
-  change entry may list the coordination it expects (`go` after
-  `freeze` and the release, within the window).
-- **Still a stance change**: the loop acts on the load during play,
-  which D117 and D131 rule out today. VM-Q15 asks the owner to allow
-  scripted in-play changes made by game machinery on the players'
-  request, keeping the GM agent at "stop only". The GM answering in
-  character stays D48's later idea.
+The owner, 2026-11-24, on the draft's scripted mailbox: "i believe
+simplified communication would be even easier (a control pannel with
+distinct button to notify our readiness, execution and end of
+procedure from our side, and triggering whatever procedure need to be
+done on the backend side) ?" Ruled: a control panel replaces the
+mailbox. The details below are proposed.
+
+**The buttons**, the same on every `change` mission:
+
+| Button | The players say | The backend's procedure (examples; the mission defines it) |
+|---|---|---|
+| **Ready** | "we are prepared; get ready on your side" | freeze the application's releases; drain a queue; stage the release |
+| **Executing** | "the cutover has started" | put the application in maintenance (writes refused, or held); stop a job |
+| **Done** | "our side is finished" | repoint the application's connection; deploy the release (the new column names, the PostgreSQL release); leave maintenance; lift the freeze |
+| **Abort** (recommended, VM-Q19) | "we are rolling back" | undo what Ready and Executing did: point back at the old node, the old release, leave maintenance, lift the freeze |
+
+- **Why Abort** (proposed): a real cutover has a no-go. Without the
+  button, players who press Executing and then find the target wrong
+  cannot get the application back onto the old side, so every failed
+  cutover becomes the backend's desync rather than a rollback they
+  chose. Abort is valid after Ready and before Done; it returns the
+  panel to its first state, so Ready can be pressed again. After Done
+  there is no Abort: rolling back a finished cutover is a migration of
+  its own. Four buttons is the minimum that covers a go and a no-go.
+- **No other input**: no free text, no request types, no parameters.
+  What each press does is the mission's, fixed at design time.
+- **Order is enforced, readiness is not** (proposed). The panel greys
+  out a button pressed out of order (Executing before Ready, Done
+  before Executing). It never checks whether the players' side is
+  really ready: pressing Executing before the target is in sync is
+  allowed, and its consequence (lost writes, failed reads) is the
+  lesson. Each button's `valid_when` checks (answer key, §4) run
+  GM-side at the press and are recorded, never shown to the players.
+- **Where**: a **Change** section on the bastion's home page, beside
+  its existing sections (Sites, Access, the starter pack), present only
+  in a game whose scenario has a `change` with a `panel:`; the page at
+  `/change/`, behind the tools password like the rest of the front
+  (`change` joins `docs`, `reports` and `status` among the paths a
+  `web_routes` entry may not take). It shows the four buttons, the
+  current step, and the history of presses with their times in the
+  customer's time zone (D129) and the backend's acknowledgement ("the
+  application is in maintenance since 14:12").
+- **How a press travels**: the same path as the fake cloud's console
+  forms (fake-cloud draft §2, §8): a small handler behind nginx writes
+  the press to a spool on the bastion; a GM-side loop pulls it through
+  the exec verb, runs the mission's procedure, and writes the step and
+  its time back for the page. Built once, it serves both the provider's
+  console and this panel. No new door into the infrastructure plane.
+- **What the procedures act on**: the scheduler nodes the dev team owns
+  (switch a node to the release's query repository; change one of its
+  connections; set it in maintenance, so its streams' calls fail or
+  wait, as the mission says), a job's schedule, the pooler when the
+  dev team owns it. Each is a named action of a small fixed set the
+  loop knows (`app-maintenance-on|off`, `deploy-release <name>`,
+  `repoint-app <node>`, `freeze-releases`, `unfreeze-releases`,
+  `pause-job <name>`), declared per mission in the answer key's
+  `panel:`, run with an optional delay in game time ("the release takes
+  two minutes to roll out").
+- **The log**: every press, its scenario and UTC time, the `valid_when`
+  results and each action's start and end, GM-side. It feeds the
+  downtime measure (§3: the planned outage runs from Executing's
+  maintenance to Done's; the measured one is still read from the
+  producers' logs, and the two are compared) and the evaluation (§6.5).
+- **The game assistant** reads the panel's state from a player-readable
+  file on the bastion (the step and the history), as it reads the rest
+  over SSH; it never presses a button: the cutover is the players'
+  decision (both definitions, CLAUDE.md "Two dialects").
+- **Reusable**: the panel, its handler, the loop and the action set are
+  the same for every `change` mission; a mission only fills `panel:`. A
+  change with no backend to coordinate (setting up a standby) has no
+  panel, and the home shows no Change section.
+
+### 6.4 The stance, with the panel in place
+
+Checked again against [gm-stance.md](../../gm-stance.md), "During the
+game":
+
+- **Stop only**: kept. The GM agent takes no action during play; the
+  panel's loop is game machinery, as the scheduler is and as the fake
+  cloud's provider loop would be.
+- **The report is the only interaction with the GM**: kept. A press is
+  addressed to the customer's dev team, not to the GM; nothing comes
+  back but the backend's fixed acknowledgement. No conversation, so
+  nothing for the GM to interpret or answer, which the mailbox still
+  had (its canned replies to free text).
+- **Customer interaction (D48)**: not engaged. Nobody plays a character.
+- **No events outside the schedule (D117, D131)**: **still changed**,
+  less than by the mailbox. The panel's procedures change the load
+  during play (maintenance, a release, a repoint) on the players'
+  press, and the revised mapping is a handout delivered during play at
+  a fixed scenario time. Both are written at design time and both are
+  bounded (four buttons, a fixed action set, the scenario's scheduled
+  handouts). The owner's ruling on VM-Q15 implies the amendment.
+  Proposed wording for when it reaches the spec: "in a `change`
+  mission, the panel's procedures and the scenario's scheduled handouts
+  are part of the schedule; nobody else, GM or player, touches the
+  load".
+
+**Scheduled handouts** (proposed): a scenario may list files dropped on
+the bastion at a scenario time during play (the revised mapping, §8.3),
+each announced on the home page. They are not panel actions and need no
+press.
+
+### 6.5 Coordination traps and failure modes
+
+What the panel makes playable, judged from its log and the producers'
+logs. The failure modes are not planted. The last three rows are
+planted fault instances the GM may pick.
+
+| Failure mode or trap | What happens | Shows up | Judged |
+|---|---|---|---|
+| **Executing too early** | maintenance starts before the target is in sync or loaded | a long planned outage; or, if the method needs maintenance to stop writes, rows written between the last sync and Executing missing | the `valid_when` result at the press; downtime over budget; lost writes |
+| **Done too early** | the application is repointed and released before the data is verified | reads come back empty or partial; writes fail on missing tables or columns | lost or failed writes after Done; the feedback names the step skipped |
+| **The cutover without the panel** | the players repoint the pooler or switch the data by hand, never pressing Executing or Done | the application keeps writing to the old node (rows lost) or writes the old column names to the new schema (every write fails) | lost writes; errors after the cutover; a desync |
+| **Never pressing Done** | the application stays in maintenance | downtime grows to the end of the game | downtime over budget |
+| **Outside the window** | Executing pressed before or after the story's window | the press time against the window | a missed constraint |
+| **Abort not used** | the target is found wrong after Executing, and the players push on | a broken application after Done | the feedback: Abort was the step |
+| **The release still writes an old column** (planted) | the dev team's release has one query left on the legacy name | errors on one key after Done | *report*, or Abort and report; the dev team's bug, found by the players |
+| **The release needs a column the mapping dropped** (planted) | the dev team built against mapping v1, the players migrated v2 | errors after Done | *report*: the mapping change was not passed on |
+| **A job not paused** (planted) | a purpose's nightly job is not in the freeze, and runs during the cutover | writes to the old node mid-cutover | include it in the plan; *report* |
 
 ## 7. PostgreSQL major upgrade
 
@@ -425,7 +526,8 @@ customer's analysts wrote. Engines may be the same on both sides.
 ### 8.3 The revised mapping, mid-game
 
 The customer sends a **revised mapping** during the game: `~/mapping/v2/`
-appears through the mailbox at a scenario time the scenario sets (§6.3).
+appears on the bastion at a scenario time the scenario sets, announced
+on the home page (a scheduled handout, §6.4).
 The players diff v1 against v2 (tables or rows added, removed or
 changed) to see which of their scripts need updating, and redo the
 tables already loaded that it touches. It is a natural inject: real,
@@ -504,8 +606,8 @@ second empty target node as the rehearsal.
   `mysql_native_password` plug-in can still be enabled (it is removed in
   9.0). Proposed: a prototype before choosing; the `mysqldump` or CSV
   path with hand-written DDL always works (VM-Q18).
-- **The cutover point** is the dev team's connection switch (§6), since
-  no pooler bridges the two engines.
+- **The cutover point** is the dev team's connection switch, triggered
+  from the panel (§6.3), since no pooler bridges the two engines.
 
 ### 9.2 Trap catalogue: MySQL to PostgreSQL
 
@@ -573,8 +675,9 @@ Proposed order, each a release's worth or less (VM-Q13):
    replication set-up as the first `change`: no new image.
 2. **The schema-to-schema mission** (§8), PostgreSQL 19 on both sides:
    no engine axis needed, the mapping handout and the reference
-   migration being the new parts; with **the dev-team mailbox** (§6)
-   if VM-Q15 allows it.
+   migration being the new parts; with **the dev-team control panel**
+   (§6.3, VM-Q15 ruled), whose web handler it shares with the fake
+   cloud's console forms.
 3. **The engine axis** with a legacy PostgreSQL engine beside 19
    (versions-draft), and the first upgrade mission by dump/restore,
    logical replication or blue/green onto a pre-provisioned 19 node.
