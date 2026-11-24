@@ -10,7 +10,8 @@ exposure class (D681), G4's decisions (D682–D684), the console on the
 open front (D685), the example's forecast at hand-over (D687); from
 chunk 3's findings, the master user's secret (D688), `pg_cron` off the
 allowlist (D689, D690), `load-data` on a managed server (D691, D692),
-the shared reserve a known limit (D693); the build plan is at v3.
+the shared reserve a known limit (D693), the fill on a managed server
+(D694); the build plan is at v3.
 
 ## Goal
 
@@ -52,9 +53,9 @@ The research is on branch `research/fake-cloud`.
 
 ## Open
 
-- **O330**: fake aging's `ALTER SYSTEM` on a managed server (G6). The
-  points left to the build are in the master spec, section 19; the
-  gates still open are in the [build plan](build-plan.md#gates).
+- No open question (O330 closed by D694). The points left to the build
+  are in the master spec, section 19; the gates still open are in the
+  [build plan](build-plan.md#gates).
 
 ## Release notes
 

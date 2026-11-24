@@ -478,3 +478,10 @@ Take the next number from `doc-ids`; no ID is reused.
   `pg_use_reserved_connections` would rebuild `postgres` 0.6.0 for a
   rare case. Now in:
   [v1.1 master spec](versions/v1.1/master-spec.md#73-the-roles) 7.3.
+- **D694 (2026-11-24, the driver under the owner's delegation, as
+  D688; delegated, the owner may revisit): the fill on a `managed-db`
+  server** writes its `ALTER SYSTEM` settings as GM-marked lines of the
+  provider's include through `managed.py`'s writer, removed before the
+  hand-over. Closes O330; clears G6. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging)
+  6.9; [build plan](versions/v1.1/build-plan.md) chunk 7, G6.

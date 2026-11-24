@@ -438,7 +438,8 @@ written, until v1.1 is archived.
 
 ## v1.1: the build
 
-- **O330** (v1.1, raised 2026-11-24 from chunk 3's findings) — Fake
+- **O330** (**closed**, D694; v1.1, raised 2026-11-24 from chunk 3's
+  findings; the proposed default taken) — Fake
   aging on a `managed-db` server. The fill sets
   `autovacuum_naptime` with `ALTER SYSTEM` on every primary `postgres`
   node (v0.6 fix 7, `fill.py`), and restores it the same way; with

@@ -5,8 +5,9 @@ user's secret only in a game with a `managed-db` server (capture W2,
 chunks 4, 6; spec D688); `pg_cron` off the allowlist and
 `cron.enable_superuser_jobs` never modifiable (chunk 7, measurements;
 spec D689, D690); `load-data`'s step on a managed server (chunks 7, 11;
-spec D691, D692); the shared reserve a known limit (spec D693); fake
-aging's `ALTER SYSTEM` on a managed server open (G6, spec O330). v2:
+spec D691, D692); the shared reserve a known limit (spec D693); the
+fill's settings on a managed server through the include (chunk 7, G6;
+spec D694, closing O330). v2:
 the request machinery built generically, one kind (capture W2, chunks
 5, 7, 8; spec D680); D648's exposure class from wave 1's dependency
 checks (G4, spec D681); G4's preflight decisions (chunk 8; spec
@@ -70,7 +71,7 @@ released (G3).
 | G3 | v1.0 released: its release gate passed, merged into `dev` | v1.0's wave driver, owner | wave 1 | done (2026-11-24, on the owner's word without a gate of its own, spec D674) |
 | G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates, under D648's exposure class (spec D681) | security-advisor, called by the driver | chunks 3, 6, 8 | preflight run 2026-11-24 ([wave log](wave-log.md)): chunk 3 clear; chunks 6 and 8 cleared by the decisions taken under the owner's delegation: pgBadger's Perl XS dependencies accepted until a Debian 13 fix or 2027-02-01 (spec D682; its `.tech` note is security-advisor's, at the wave gates: wave 1's for `postgres`, wave 2's for the bastion); `fcgiwrap` as `www-data` through the wrapper, with its conditions (spec D683), and `sudo` for the wrappers only (spec D684), both in chunk 8 |
 | G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
-| G6 | Fake aging on a `managed-db` server (spec O330): the deploy's hold and the fill set server settings with `ALTER SYSTEM`, which `allow_alter_system = off` refuses there, to `postgres` too; ruled, and placed in a chunk, before wave 3's preflight | spec-writer, under the owner's delegation (the driver may ask the owner) | wave 3 (the chunk it is placed in); G5 | open |
+| G6 | Fake aging on a `managed-db` server (spec O330): the deploy's hold and the fill set server settings with `ALTER SYSTEM`, which `allow_alter_system = off` refuses there, to `postgres` too; ruled, and placed in a chunk, before wave 3's preflight | spec-writer, under the owner's delegation (the driver may ask the owner) | wave 3 (the chunk it is placed in); G5 | done (2026-11-24, spec D694: the include's GM-marked lines, chunk 7) |
 
 ## Waves
 
@@ -78,14 +79,14 @@ released (G3).
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | in progress |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | planned |
-| 3 | 7, 8, 9 | wave 2; G4 for chunk 8; G6 ruled before its preflight | planned |
+| 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
 wave 1 ──> wave 2: 4 (fit, render) ──> 5 (provider)   [capture W2: labels, implementation keys, state file, action registry, request kinds]
                    4 ──> 6 (bastion 0.9.0, read side; G4)   [capture W2: state file, the secret's condition]
-wave 2 ──> wave 3: 7 (managed actions, load-data's step; G6 if placed there); 8 (request path; G4); 9 (five faults)
+wave 2 ──> wave 3: 7 (managed actions, load-data's step, the fill on a managed server); 8 (request path; G4); 9 (five faults)
 wave 3 ──> wave 4: 10 (skills, assistant) ──> 11 (the example)   [capture W4: the scenario document's Fogbank section]
 wave 4 gate (G5) ──> release gate
 ```
@@ -105,8 +106,9 @@ wave 4 gate (G5) ──> release gate
     changes `tools/gm/model.py` and the skill's templates;
   - in wave 2, 4 changes `bricks/postgres/brick.yaml` and its docs, 6
     `bricks/bastion/`;
-  - in wave 3, 7 is `tools/gm/managed.py`, `model.py`'s managed lists
-    and `inject.py`, 8 is `bricks/bastion/`, and 9 is `faults/`.
+  - in wave 3, 7 is `tools/gm/managed.py`, `model.py`'s managed lists,
+    `inject.py` and `fill.py`, 8 is `bricks/bastion/`, and 9 is
+    `faults/`.
 
 ## Workflow deltas
 
@@ -540,7 +542,8 @@ Wave: 3
 Depends on: chunks 3, 5
 Architecture capture: none (the registry and the request kinds are
 W2's).
-Docker: light (a `postgres` 0.6.0 throwaway)
+Docker: light (a `postgres` 0.6.0 throwaway; one fake-aged `v11test-`
+game with a managed server, under 30 minutes)
 
 - Goal: the provider applies a managed server's parameter set, enables
   an allowlisted extension, and lists and downloads its logs;
@@ -568,14 +571,22 @@ Docker: light (a `postgres` 0.6.0 throwaway)
     `fogbank_admin` checked present, else a stop naming the node; after
     its data files, each database of `data.databases` `OWNER TO admin`,
     and every role the files create granted to `admin` `WITH ADMIN
-    OPTION, INHERIT FALSE, SET FALSE`, as `postgres`.
+    OPTION, INHERIT FALSE, SET FALSE`, as `postgres`;
+  - the fill on a `managed-db` server (master spec 6.9; spec D694):
+    its `ALTER SYSTEM` settings written instead as GM-marked lines of
+    the include through `managed.py`'s writer, then a reload; its
+    restore (the existing root-`script` form) removes them and
+    reloads; the writer keeps them through a parameter-set rewrite and
+    never shows them as part of the set.
 - Files: `tools/gm/managed.py` (new), `tools/tests/test_managed.py`
   (new); `tools/gm/model.py` (the lists), `tools/tests/test_model.py`;
-  `tools/gm/inject.py` (`load-data`'s step), `tools/tests/test_inject.py`.
+  `tools/gm/inject.py` (`load-data`'s step), `tools/tests/test_inject.py`;
+  `tools/gm/fill.py` (the managed branch), `tools/tests/test_fill.py`.
 - Spec sections:
   [master spec](master-spec.md#72-the-managed-mode) 7.2,
   [7.4](master-spec.md#74-the-parameter-set),
-  [7.5](master-spec.md#75-extensions), [7.6](master-spec.md#76-logs);
+  [7.5](master-spec.md#75-extensions), [7.6](master-spec.md#76-logs),
+  [6.9](master-spec.md#69-drift-restarts-fake-aging);
   items 4, 5.
 - Atoms: none.
 - Done when:
@@ -595,12 +606,18 @@ Docker: light (a `postgres` 0.6.0 throwaway)
     stops `load-data` with the node named;
   - a scenario without a managed server loads its data exactly as
     before (`test_inject.py`);
+  - the fake-aged deploy of a game with a managed server passes its
+    fill and clean-restart, sending no `ALTER SYSTEM` to it, and after
+    the hand-over its include holds no GM-marked line;
+  - a game without a managed server fills exactly as before
+    (`test_fill.py`);
   - `requests.py` is unchanged by the chunk, and `test_requests.py`
     still passes.
 - Verification: chunk checks.
 - Split rule: 7a the parameter set, extensions and the lists
-  (`managed.py`, `model.py`, their tests); 7b the logs and `load-data`'s
-  step (`managed.py`'s log actions, `inject.py`, their tests).
+  (`managed.py`, `model.py`, their tests); 7b the logs, `load-data`'s
+  step and the fill's managed branch (`managed.py`'s log actions,
+  `inject.py`, `fill.py`, their tests).
 
 ### Chunk 8 — The request path: write verbs, forms, the spool
 

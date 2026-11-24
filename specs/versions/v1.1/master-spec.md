@@ -17,7 +17,9 @@ D688); `pg_cron` off the allowlist (7.2, 7.4, 7.5, 7.8, 14 item 5, 19;
 spec D689); `cron.enable_superuser_jobs` never modifiable (7.4; spec
 D690); how `admin` comes to own the application databases, and a
 managed server's roles checked at the load (7.2; spec D691, D692);
-`admin` and the GM's reserved slots, a known limit (7.3; spec D693).
+`admin` and the GM's reserved slots, a known limit (7.3; spec D693); the
+fill's settings on a managed server through the include (6.9, 7.4; spec
+D694).
 
 The note below is the consolidation's, kept as written.
 
@@ -429,6 +431,14 @@ implementation's shift), shown in the console and kept for evaluation.
   (9.2). The players' changes are lost, like their other changes.
 - **Fake aging.**
   - The bill needs no history (9.2).
+  - On a `managed-db` server the fill cannot use `ALTER SYSTEM`
+    (7.4). It writes its server settings (`autovacuum_naptime`, v0.6's
+    fix 7) as GM-marked lines of the provider's include,
+    `/etc/fogbank/params.conf`, through the provider's own writer, and
+    reloads; its restore removes them and reloads, before the hand-over.
+    They are never part of the parameter set the console and the CLI
+    show, and a rewrite of the set keeps them while they stand (spec
+    D694).
   - The use figures have real samples only from the tail's start, and
     the pages say "use since `<the tail's start>`".
   - The real-aged game samples from deployment.
