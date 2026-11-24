@@ -942,9 +942,11 @@ def check_fault_dir(fault_dir, label_base=None, catalog_root=None):
                 out.append(f"{_rel(fault_dir / script, base)}: missing file")
     elif kind == TOPOLOGY_KIND:
         _check_topology_injection(data, injection, label, out)
+    elif kind == PROVIDER_KIND:
+        _check_provider_injection(injection, label, out)
     elif kind not in (None, "seed-file", "parameter"):
-        out.append(f"{label}: injection.kind: {kind} is not seed-file, state, parameter or "
-                   "topology")
+        out.append(f"{label}: injection.kind: {kind} is not seed-file, state, parameter, "
+                   "topology or provider")
     env_names = {}
     for pname, spec in params.items() if isinstance(params, dict) else ():
         env = fault_env_name(pname)
@@ -1250,6 +1252,7 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
     _check_difficulty(data, out)
     faults = _check_faults(data, nodes, bricks, sdir, catalog_root, out)
     _check_servers(data, nodes, bricks, faults, sdir, catalog_root, reservation_ratio, out)
+    _check_provider_faults(data, nodes, faults, out)
     _check_planting(data, faults, scheduled, minimum, out)
     answer_key = _check_answer_key(data, nodes, bricks, faults, routes, sdir, out)
     _check_issues(data, nodes, bricks, faults, expectation_ids(answer_key), out,
@@ -2124,6 +2127,7 @@ def _check_answer_key(data, nodes, bricks, faults, routes, sdir, out):
             if needed and not acceptable.get(name):
                 out.append(f"{label}: instances[{iid}].acceptable.{name}: missing")
         _check_behavioural(entry, fault, label, out)
+        _check_provider_answer_key(entry, fault, needs["fix"], label, out)
         _check_register_diff(entry, fault, out)
         _check_overview_diff(entry, fault, out)
     for entry in entries:
@@ -2203,9 +2207,13 @@ def _check_where(where, nodes, routes, p, out):
         if not REPORT_TOOL_RE.match(name):
             out.append(f"{label}: {p}: {where}: the tool is written in lowercase "
                        "(report:pgbadger)")
+    elif kind == "console" and name:
+        problem = _console_page_problem(name, nodes)
+        if problem:
+            out.append(f"{label}: {p}: {where}: {problem}")
     else:
-        out.append(f"{label}: {p}: {where!r} is not bastion, node:<name>, ui:<name> or "
-                   "report:<tool>")
+        out.append(f"{label}: {p}: {where!r} is not bastion, node:<name>, ui:<name>, "
+                   "report:<tool> or console:<page>")
 
 
 def _check_expectations(expectations, instances, out):
@@ -8687,3 +8695,147 @@ def _check_extensions(provider, p, out):
         if ext not in EXTENSION_ALLOWLIST:
             out.append(f"{label}: {p}.provider.extensions: {ext} is not on the allowlist "
                        f"({', '.join(EXTENSION_ALLOWLIST)}; master spec 7.5)")
+
+
+# --- v1.1: a fault the provider plants, and the answer key's provider keys
+# --- (master spec 10.2 to 10.4; capture W1: injection.kind provider, its
+# --- stages; expected_types, saving, console:<page>) ---
+
+PROVIDER_STAGES = ("seed", "state")
+CAPACITY_FAMILY = "capacity"
+COST_FAMILY = "cost"
+CONSOLE_PAGES = ("servers", "types", "events", "budget")   # and servers/<name> (master spec 8.2)
+# A provider fault's parameters restating its node's provider: fields
+# (master spec 10.3): parameter -> the field's path in provider:. `setting`
+# and `value` restate a parameter set's entry, pending at stage state.
+PROVIDER_RESTATED = {"kind": ("kind",), "type": ("type",), "size": ("storage", "size")}
+
+
+def _check_provider_injection(injection, label, out):
+    """`injection.kind: provider` (master spec 10.3): planted by the
+    scenario's provider: fields at render, stage seed (a type, an
+    allocation) or state (a pending parameter, applied at T0); no
+    seed_changes, scripts or parameter_changes."""
+    stage = injection.get("stage")
+    if stage is not None and stage not in PROVIDER_STAGES:
+        out.append(f"{label}: injection.stage: {stage}, but a provider fault is planted at seed "
+                   "(a type, an allocation) or state (a pending parameter, at T0)")
+    for key in ("seed_changes", "scripts", "parameter_changes"):
+        if key in injection:
+            out.append(f"{label}: injection.{key}: a provider fault has none (the scenario's "
+                       "provider: fields plant it)")
+
+
+def is_provider_fault(fault_data):
+    return _dict(_dict(fault_data).get("injection")).get("kind") == PROVIDER_KIND
+
+
+def _check_provider_faults(data, nodes, faults, out):
+    """Each provider fault instance's parameters equal its node's provider:
+    fields (master spec 10.3, 10.4)."""
+    label = "scenario.yaml"
+    by_name = {n.get("name"): n for n in nodes}
+    for inst in data.get("fault_instances") or []:
+        iid = _dict(inst).get("id")
+        fault = faults.get(iid)
+        if fault is None or not is_provider_fault(fault.data):
+            continue
+        p = f"fault_instances[{iid}]"
+        node = by_name.get(inst.get("node"))
+        if node is None:
+            continue                     # reported with the instance
+        if not is_server(node):
+            out.append(f"{label}: {p}.node: {node.get('name')} is no server (no provider:), but "
+                       f"fault {fault.id} is planted by a server's provider: fields")
+            continue
+        provider = _dict(node.get("provider"))
+        values = {k: v for k, v in _dict(inst.get("parameters")).items()}
+        for pname, spec in _dict(fault.data.get("parameters")).items():
+            if pname not in values:
+                values[pname] = _dict(spec).get("default")
+        for pname, path in PROVIDER_RESTATED.items():
+            if values.get(pname) is None:
+                continue
+            field_value = provider
+            for key in path:
+                field_value = _dict(field_value).get(key)
+            if not _restates(values[pname], field_value, pname == "size"):
+                out.append(f"{label}: {p}.parameters.{pname}: {values[pname]}, but node "
+                           f"{node.get('name')}'s provider.{'.'.join(path)} is {field_value} "
+                           "(a provider fault's parameters restate its node's fields)")
+        setting = values.get("setting")
+        if isinstance(setting, str):
+            stage = _dict(fault.data.get("injection")).get("stage")
+            section = "pending" if stage == "state" else "set"
+            entries = _dict(_dict(provider.get("parameters")).get(section))
+            if setting not in entries:
+                out.append(f"{label}: {p}.parameters.setting: {setting} is not in node "
+                           f"{node.get('name')}'s provider.parameters.{section} (fault {fault.id}"
+                           f" is planted at {stage})")
+            elif values.get("value") is not None \
+                    and not _restates(values["value"], entries[setting]):
+                out.append(f"{label}: {p}.parameters.value: {values['value']}, but node "
+                           f"{node.get('name')}'s provider.parameters.{section}.{setting} is "
+                           f"{entries[setting]}")
+
+
+def _restates(value, field_value, size=False):
+    if size:
+        try:
+            return parse_size(value) == parse_size(field_value)
+        except ValueError:
+            return False
+    if isinstance(value, str) and isinstance(field_value, str) and "," in value + field_value:
+        return [v.strip() for v in value.split(",")] == [v.strip() for v in field_value.split(",")]
+    return value == field_value or pg_equal(value, field_value)
+
+
+def _check_provider_answer_key(entry, fault, needs_fix, label, out):
+    """expected_types exactly on a capacity instance expecting fix, each a
+    type of the ladder; saving exactly on a cost instance, a positive
+    number (master spec 10.2, 10.4)."""
+    p = f"{label}: instances[{entry.get('instance')}]"
+    family = fault.data.get("family")
+    wanted = family == CAPACITY_FAMILY and needs_fix
+    types = entry.get("expected_types")
+    if wanted and "expected_types" not in entry:
+        out.append(f"{p}.expected_types: missing (a {CAPACITY_FAMILY} fault instance expecting "
+                   "fix names the types that resolve it)")
+    elif not wanted and "expected_types" in entry:
+        out.append(f"{p}.expected_types: only on a {CAPACITY_FAMILY} fault instance expecting "
+                   f"fix (fault {fault.id} is {family})")
+    elif wanted:
+        if not (isinstance(types, list) and types):
+            out.append(f"{p}.expected_types: not a non-empty list of types")
+        else:
+            ladder = server_types()
+            for name in types:
+                if name not in ladder:
+                    out.append(f"{p}.expected_types: {name!r} is not a type of the ladder "
+                               f"({', '.join(ladder)})")
+    saving = entry.get("saving")
+    if family == COST_FAMILY and "saving" not in entry:
+        out.append(f"{p}.saving: missing (a {COST_FAMILY} fault instance states the recommended "
+                   "change's monthly saving)")
+    elif family != COST_FAMILY and "saving" in entry:
+        out.append(f"{p}.saving: only on a {COST_FAMILY} fault instance (fault {fault.id} is "
+                   f"{family})")
+    elif "saving" in entry and not (_is_number(saving) and saving > 0):
+        out.append(f"{p}.saving: {saving!r} is not a positive number")
+
+
+def _console_page_problem(page, nodes):
+    """Why `console:<page>` is no page of the console (master spec 8.2), or
+    None: servers, servers/<server>, types, events, budget."""
+    servers = [n.get("name") for n in nodes if is_server(n)]
+    if not servers:
+        return "the scenario has no server, so no console (master spec 6.6)"
+    if page in CONSOLE_PAGES:
+        return None
+    kind, _, name = page.partition("/")
+    if kind == "servers" and name:
+        if name in servers:
+            return None
+        return f"{name} is not a server of the scenario ({', '.join(map(str, servers))})"
+    return (f"{page!r} is not a page of the console ({', '.join(CONSOLE_PAGES)} or "
+            "servers/<server>; master spec 8.2)")
