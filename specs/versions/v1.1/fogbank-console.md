@@ -1,4 +1,6 @@
-# v1.0 — Fogbank Cloud: the console, the CLI, pricing and the budget page
+> **Consolidated 2026-11-24** into the [v1.1 master spec](master-spec.md), which wins where they differ (spec D643; its questions O314–O325 closed by D631–D642). Kept as the working record until v1.1 is archived. Written for v1.0 (spec D625) and moved here when the owner made Fogbank its own version; its links to `../../open-questions.md` and the scenario now point at the v1.1 tree.
+
+# v1.1 (drafted for v1.0) — Fogbank Cloud: the console, the CLI, pricing and the budget page
 
 Status: draft v1, 2026-11-24.
 

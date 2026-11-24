@@ -1,11 +1,11 @@
 # answer-key.yaml — skerrow-ferries-cloud, built from
 # .claude/skills/scenario-format/templates/answer-key.yaml, with Fogbank Cloud's
-# fields (specs/versions/v1.0/fogbank-formats.md 2: expected_types, saving, and the
+# fields (the v1.1 master spec 10.2: expected_types, saving, and the
 # evidence location console:budget and the like). Sealed: never shipped to any node, never shown
 # to the players before their final answer. NOT DEPLOYABLE YET: see scenario.yaml's
 # header and gm/notes.md, "Missing items".
 #
-# Prices below are after price_scale 3 (fogbank-console.md 4), per month of 730 hours:
+# Prices below are after price_scale 3 (master spec 9.1), per month of 730 hours:
 #   bookings     managed mem.l 80 x 1.75 x 3 = 420, storage 200G x 0.40 x 3 = 240
 #   old-bookings std.l 60 x 3 = 180, storage 50G x 0.40 x 3 = 60
 #   booking-app  std.s 15 x 3 = 45, storage 10G = 12
@@ -48,7 +48,7 @@ instances:
         `fogbank resize`, and the job's next run completing (the players may move its
         time to verify, as the starter pack says); the report states the monthly cost
         of the change (std.m: +45 €).
-    expected_types: [std.m, mem.s]  # each fits host-1 at set-up (fogbank-cloud.md 5)
+    expected_types: [std.m, mem.s]  # each fits host-1 at set-up (master spec 6.5)
     sealed_check:
       script: faults/capacity-undersized-server/checks/fixed.sh
       at_handover: 1

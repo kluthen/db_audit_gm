@@ -1,0 +1,1181 @@
+# db_audit_gm v1.1 — Master specification: Fogbank Cloud
+
+Status: **draft, for the owner's approval.**
+
+- **What it was consolidated from:** the four split drafts of
+  2026-11-24 (the provider, the managed database, the console and
+  budget, the formats and faults) and the owner's rulings of that day.
+  Those rulings are: build it; include the managed database; the name;
+  real figures on AWS's principles; pricing and a budget page; its own
+  version, v1.1, after v1.0; and "ok for all" on the twelve questions
+  the drafts left open.
+- **Where the drafts are:** they stay beside this document as the
+  working record until v1.1 is archived. Where they differ, this
+  document wins.
+- **What approval still needs:** the owner accepted every proposed
+  answer, but has not yet read this consolidated text. Approval is the
+  owner's word on this document, its
+  [access model](access-model.md) and the [build plan](build-plan.md).
+- **The research it rests on** is on branch `research/fake-cloud`
+  (`specs/research/fake-cloud/`), cited here by commit:
+
+| Commit | What it holds |
+|---|---|
+| `353948f` | the integration draft |
+| `071f822` | P1, the emulators |
+| `3f716f8` | P2, a live resize |
+| `d19b423` | P3, a minimal provider |
+| `6459dc2` | P4, systemd under swarm |
+| `738f757` | P5, the managed role, and P6, the disk |
+| `8c83d7e` | log L5, RDS and Aurora, and L7, the name |
+| `2248162` | log L6, storage, I/O and burst |
+
+## 1. Concept and objective
+
+Most production PostgreSQL a DBA meets today runs at a cloud provider.
+The owner, on the reason for building one: "part of the DBA job today is
+to work with such tools".
+
+v1.1 gives the game one, **Fogbank Cloud**. It is fictional, with an
+in-world name, a console of our own layout, and no AWS-style identity
+and access management. Access stays as simple as the game's access model
+is today.
+
+**A scenario opts in** by presenting some of its nodes as Fogbank
+**servers**. A server has:
+
+- a **type** (CPU and memory);
+- a **kind**: a plain server (`vm`) or a managed database
+  (`managed-db`);
+- a **storage** allocation;
+- a **price**.
+
+**The players get two tools:**
+
+- **the Fogbank console**, a site on the bastion's home page;
+- **the `fogbank` CLI**, on the bastion.
+
+**With them they can:**
+
+- read servers, types, prices, events, use and the budget;
+- resize a server and reboot it;
+- on a managed database, edit its **parameter set** and enable an
+  extension.
+
+**Three things become playable that were not:**
+
+1. **Capacity as play.** A server too small for its work, the
+   undersized transformer recorded since v0.4 as reportable only, is
+   fixed by resizing it.
+2. **Cost as a finding.** An idle or ill-sized server costs money on a
+   budget page whoever looks can read. The owner: "Keeping unused, or
+   ill sized nodes is going to be detrimental."
+3. **The managed database as a DBA meets it.**
+   - A master user that is not a superuser.
+   - Server-wide settings in a parameter set.
+   - A static change that waits for a reboot.
+   - Logs downloaded rather than read on the host.
+
+## 2. Scope
+
+### In scope
+
+- The provider: a `gmctl` module and loop. Types in two families on CPU
+  and memory, storage allocated and billed. The kinds `vm` and
+  `managed-db`. A live capacity check before any resize. Resize and
+  reboot. Usage sampling. Events.
+- The managed mode of the `postgres` brick:
+  - the master user and its group role;
+  - the parameter set and pending reboot;
+  - enabling an allowlisted extension;
+  - log download.
+- The Fogbank console on the bastion: pages and forms, and the budget
+  page.
+- The `fogbank` CLI on the bastion, and the request spool both share.
+- Pricing and accrual on the game clock. Evaluation of cost findings.
+- The format: `provider:` in `scenario.yaml`, `expected_types` and
+  `saving` in the answer key, the `console:` evidence location, a fault
+  planted by the provider. The loader's checks for all of these.
+- Five new faults:
+  - `capacity-undersized-server`;
+  - `cost-idle-server`;
+  - `cost-oversized-server`;
+  - `cost-storage-over-allocated`;
+  - `managed-pending-reboot`.
+- The GM's skills and the game assistant brought up to date.
+- One example scenario, `skerrow-ferries-cloud`, playable.
+
+### Out of scope
+
+Each enters later with the fault that needs it:
+
+- **the burstable family and CPU credits.** Possible: a provider loop
+  keeping each server's credit balance and lowering its CPU limit live
+  (research L6);
+- **a storage cap and I/O classes.** Possible: a loop-backed volume per
+  server set up on the host, and I/O limits through the Engine API from
+  29.6, both re-applied after each restart, at a host-level cost
+  (research P6);
+- **maintenance windows for resizes.** v1.1's one pending state is the
+  parameter set's pending reboot;
+- **systemd timers on a `vm` server.** Systemd does not run as a swarm
+  service without privileges swarm doesn't offer (research P4);
+- **creating, deleting, stopping, starting or snapshotting servers**,
+  and so moving between providers and spawning a server for a report;
+- **networking**: security groups, network interfaces, the network map;
+- **automatic advice on the budget page**, which could later be a
+  difficulty setting;
+- **compatibility with the real `aws` CLI**, which is not a goal.
+
+## 3. Actors
+
+The actors of the access model in force at v1.0's release stand. Two
+things are new:
+
+- **The provider**, game machinery on the GM's side, like the
+  scheduler. It is not the GM agent acting: the GM agent's stance during
+  play is unchanged.
+- **The master user**, a database login the players hold on a managed
+  server, in place of the superuser `dba` there.
+
+The [access model](access-model.md) states who may do what.
+
+## 4. Glossary (additions)
+
+| Term | Meaning |
+|---|---|
+| **Fogbank Cloud** | the game's fictional cloud provider; "the provider" where the name doesn't matter |
+| **server** | a scenario node presented by Fogbank. Never "instance", which already means a PostgreSQL instance and a fault instance |
+| **type** | a server's CPU and memory, `<family>.<size>` (`std.m`) |
+| **kind** | `vm`, a plain server with today's access; or `managed-db`, a managed database |
+| **storage** | a server's volume allocation, its size and class |
+| **zone** | a swarm host as the console shows it |
+| **parameter set** | a managed server's server-wide settings, our word for a cloud's parameter group |
+| **pending reboot** | a managed server whose parameter set holds a static setting not yet applied |
+| **master user** | the players' login on a managed server, `admin`, not a superuser |
+| **the console**, **the CLI** | the Fogbank console at `/console/`; the `fogbank` command on the bastion |
+| **request** | a write action the players submit, through the console's forms or the CLI, which the provider applies |
+| **event** | one line of the provider's record: a request, its outcome, a status change |
+
+## 5. Repository changes
+
+- `tools/gm/fogbank.py` (new): the type ladder, the price list,
+  formulas, accrual and the forecast; pure functions.
+- `tools/gm/provider.py` (new): the loop, the actions, the sampling,
+  the events, the state file.
+- `tools/gm/__init__.py`: the `gmctl provider` subcommands.
+- `tools/gm/model.py`, `fit.py`, `render.py`, `localimpl.py`,
+  `teardown.py` changed (section 11).
+- `bricks/postgres/`: version 0.6.0, the managed mode.
+- `bricks/bastion/`: version 0.9.0, the console, the CLI, the spool,
+  pgBadger.
+- `faults/`: the five new faults.
+- `.claude/skills/`:
+  - `scenario-format`'s templates and checklist;
+  - `game-master-setup`, `game-master-evaluation`, `scenario-document`;
+- `.claude/agents/game-assistant.md` and
+  `.opencode/agents/game-assistant.md`.
+- `scenarios/skerrow-ferries-cloud/`. Its draft waits in
+  `specs/versions/v1.1/skerrow-ferries-cloud/` until the build moves it
+  (section 12).
+- `tools/tests/`: the new and changed suites.
+
+## 6. The provider
+
+### 6.1 Our own, not an emulator
+
+Fogbank is a module of `gmctl` driving the swarm services the scenario's
+nodes already are. No AWS emulator is used or shipped.
+
+- The free emulators are either API-only mocks (Moto, AWS's own
+  emulator), or start unconstrained containers outside swarm through the
+  Docker socket (MiniStack, Floci, fakecloud).
+- None ties an instance class to real limits (research P1, L4).
+- LocalStack's real database service is paid and needs an auth token;
+  its current image will not start without one (research L2, P1).
+- All of them are AWS-named and shaped around AWS's identity
+  management, against the fiction.
+
+### 6.2 How it works
+
+```
+players ──ssh──▶ bastion: fogbank CLI   (reads the state file; write verbs → sudo wrapper → request spool)
+        ──web──▶ bastion: /console/     (pages rendered from the state file; forms → the same spool)
+                          ▲ state file, pages (written as root through exec)
+                          │                        │ requests, pulled
+GM side, manager host: gmctl provider run (one per game, systemd user unit dbagm-<game>_provider)
+   claims each request; checks vocabulary, policy and live fit; applies it;
+   waits for health; writes events; samples use; writes the state back
+```
+
+- **No new door into the infrastructure plane.**
+  - The provider **pulls** requests through the "exec in a node"
+    operation `gmctl` already uses. The players never reach it, and
+    never get a Docker socket.
+  - A request is data in a closed vocabulary: a server's name, a type of
+    the ladder, an action of a fixed set, a setting on the modifiable
+    list, an extension on the allowlist. Anything else is refused and
+    recorded as an event.
+- **State.**
+  - The services' labels hold each server's kind and type:
+    `fogbank.kind` and `fogbank.type`.
+  - `implementation.yaml` holds the scenario's types and the
+    reservation ratio.
+  - Two append-only files sit in the local implementation:
+    `provider-events.yaml` for what changed, and `provider-usage.yaml`
+    for the samples.
+  - A restarted provider rebuilds its view from these (research P3).
+- **The loop.**
+  - It samples from deployment, and accepts requests from the hand-over
+    to the teardown.
+  - Its period is 5 seconds.
+  - One change runs at a time per server, and the others queue in
+    arrival order.
+  - Before the hand-over only the GM acts (`gmctl provider apply`), so
+    a change during aging is planting.
+
+### 6.3 Types
+
+The owner's principle: real figures, following AWS's principles
+("scaling on cpu, ram, disk availabilities"), not a copy of AWS, which
+"is probably overkill" at our scale. What is kept of AWS:
+
+1. A **type** sets CPU and memory.
+2. Types come in **families**, each with a fixed memory-to-CPU ratio.
+3. Types come in **sizes**, each doubling the one below.
+4. **Storage** is separate from the type.
+5. Everything has a **price**.
+6. A change is a **modification** with a status.
+
+The ratios are ours, since memory is the scarce resource on the game's
+hosts.
+
+| Family | Ratio | `s` | `m` | `l` | `xl` | `2xl` |
+|---|---|---|---|---|---|---|
+| `std`, "Standard" | 1 GiB per CPU | 0.25 CPU, 256 MiB | 0.5, 512 MiB | 1, 1 GiB | 2, 2 GiB | 4, 4 GiB |
+| `mem`, "Memory" | 2 GiB per CPU | 0.25, 512 MiB | 0.5, 1 GiB | 1, 2 GiB | 2, 4 GiB | — |
+
+- **How a type is written.** `<family>.<size>` in `scenario.yaml` and
+  the CLI. The console words it "Standard, size M: 0.5 vCPU, 512 MiB".
+- **The figures are the cgroup's own.** A player on a `vm` server reads
+  `memory.max` and sees what the console says. `/proc/meminfo` and
+  `nproc` still show the host (research P2, L3), and the player
+  documentation says so in one line.
+- **What enforces each dimension:**
+  - CPU and memory: swarm, through `cpu.max` and `memory.max`. A change
+    restarts the server (research P2).
+  - Reservations: the scheduler only. They are never shown.
+
+### 6.4 Storage
+
+Each stateful server has one volume, with:
+
+- a **size**, the allocation, billed;
+- a **class**: v1.1 has one, `standard`, which sets no I/O limit.
+
+**The size is shown against use and billed, never enforced.** A server
+never runs out of its allocation, only of its host's disk. An allocation
+far above use is a cost with nothing behind it on the host. Fogbank
+cannot shrink an allocation in place, as most clouds cannot.
+
+### 6.5 Resources and the capacity check
+
+A server's node carries `provider:` and no `resources:`. The loader
+derives the resources:
+
+- **limits**: the type's CPU and memory. They are absolute, and never
+  recomputed for a playground.
+- **reservations**: the limits × the playground's **reservation ratio**.
+  This is the GM's sizing choice, given to `gmctl fit` as
+  `--reservation-ratio` (default 0.5, today's practice) and recorded in
+  `implementation.yaml`.
+- **`reservations.disk`**: what the node will really write, its brick's
+  footprint and growth over the aging, as today, never the allocation.
+
+`gmctl fit` keeps its rule: per host, the reservations plus 10%
+headroom within the declared capacity, and each limit within its host.
+It adds two checks.
+
+1. **Expected fixes fit.**
+   - Every type an answer key's `expected_types` names must fit on its
+     server's host at set-up, beside the rest of the game.
+   - Otherwise `fit` refuses, naming the instance and the type: the fix
+     would be unplayable.
+2. **Live fit.**
+   - The provider runs the same rule on the running game before every
+     resize. A resize that doesn't fit is **refused before anything
+     changes**, with the event "insufficient capacity in zone `<zone>`".
+   - Swarm alone would stop the old task, fail to place the new one, and
+     leave the database down until a person rolled back. The update
+     never fails by itself: 79 seconds down in research P2.
+
+**Zones.**
+
+- Each host is a zone, named after the host.
+- A stateful server is pinned, so a resize never moves it to another
+  zone.
+
+### 6.6 Which nodes are servers, and who may act
+
+- **The provider is opt-in per scenario.** Only a node declaring
+  `provider:` is a server. A scenario with none plays exactly as before,
+  with no console and no CLI.
+- **The bastion is never a server.** Resizing it would restart the
+  players' own sessions and the console. In the fiction it is the
+  integrator's jump host.
+- **A third party's node is never a server.** It belongs to another
+  company.
+- **The node's `write_policy` decides the actions:**
+  - `fixable`: every action of its kind.
+  - `report-only`: read actions only. A write request is refused with
+    "not permitted on this server".
+  - `no-access`: never a server.
+
+### 6.7 Actions
+
+| Action | `vm` | `managed-db` | What it does |
+|---|---|---|---|
+| **resize** `<server> <type>` | yes | yes | 6.8 |
+| **reboot** `<server>` | yes | yes | `docker service update --force`, a new task. On `managed-db` it applies the parameter set's pending settings |
+| **edit the parameter set** and apply | no | yes | 7.4 |
+| **enable extension** `<name>` | no | yes | 7.5 |
+
+**Read actions:**
+
+- list the servers;
+- show a server: kind, type, zone, storage, status, pending settings,
+  parameter set, use, events;
+- the types and their prices;
+- the events;
+- the budget;
+- on `managed-db`, list the log files and download one.
+
+**Statuses:** `available`, `modifying`, `rebooting`, `pending reboot`,
+`failed`.
+
+### 6.8 What a resize does
+
+1. **The checks.** The provider checks the vocabulary, the server's
+   policy and the live fit. If any fails, the request is refused, and
+   the reason becomes an event.
+2. **The update.** The status becomes `modifying`. The provider runs
+   `docker service update --update-order stop-first` with the new
+   limits, reservations and label.
+   - Stop-first is mandatory for a stateful server: start-first would
+     run two postmasters on one data directory (research L3).
+   - On `managed-db`, the parameter set's formulas are recomputed for
+     the new type and written first (7.4).
+3. **The restart.** The container is replaced, and PostgreSQL restarts
+   after a clean shutdown. The clients see a few seconds down: about 4
+   seconds on a small database in research P2, longer with a large
+   `shared_buffers` and a dirty checkpoint. A client that does not
+   reconnect is a finding in its own right.
+4. **Health.** The status becomes `available` when the brick's
+   healthcheck passes, waited for as deployment does. If it doesn't
+   pass within 120 seconds, the provider rolls back to the previous type
+   (`docker service rollback`), and the event reads "failed: rolled
+   back".
+5. **Settings don't follow the type** (research P2: `shared_buffers`
+   stayed at 128MB at four times the memory).
+   - On `managed-db`, the formulas are recomputed (step 2).
+   - On `vm`, nothing changes: retuning is the players' job.
+6. **A downsize whose settings won't fit.**
+   - On `managed-db`, the provider validates the set first, and refuses
+     a downsize whose shared memory would not fit.
+   - On `vm`, such a downsize fails its healthcheck and is rolled back.
+7. **Apply now only.** There is no maintenance window.
+
+**Every request and its outcome is an event,** in game time (the local
+implementation's shift), shown in the console and kept for evaluation.
+
+### 6.9 Drift, restarts, fake aging
+
+- **Drift.**
+  - On every loop, the provider compares each service's spec with its
+    running container.
+  - A difference, such as a hand-made `docker update` (research P2), is
+    reported to the GM side only, in `gmctl provider status`.
+  - It is never a fault: a real provider doesn't lie about its sizes.
+- **A game restart** reverts every server to the scenario's types and
+  parameter sets, starts a new event file, and recomputes the bill
+  (9.2). The players' changes are lost, like their other changes.
+- **Fake aging.**
+  - The bill needs no history (9.2).
+  - The use figures have real samples only from the tail's start, and
+    the pages say "use since `<the tail's start>`".
+  - The real-aged game samples from deployment.
+
+### 6.10 Usage sampling
+
+- **What and when.** Every minute from deployment, per server: the
+  cgroup's `memory.current`, `memory.max`, `memory.events`
+  (`oom_kill`), `cpu.stat` (usage and throttled time), and the volume's
+  use (`df`).
+- **What is kept**, per server and game hour:
+  - the average and peak CPU and memory, as a share of the type;
+  - the out-of-memory kills;
+  - the throttled time;
+  - storage used.
+- **Where:** `provider-usage.yaml`, and the state file.
+- **Who reads it:** the console and the budget page only. The
+  customer's Grafana is not fed in v1.1.
+
+### 6.11 How the GM sets it up and runs it
+
+- **`gmctl fit`** derives the resources (6.5) and checks the expected
+  fixes.
+- **`gmctl render`:**
+  - labels each server's service;
+  - renders a `managed-db` node in the `postgres` brick's managed mode
+    (7.2);
+  - writes the bastion's initial state file and price list.
+- **`gmctl deploy`** installs the provider's unit, as aging's timers
+  are installed.
+- **`gmctl provider`:**
+  - `run`: the loop, the unit's command;
+  - `status`: servers, drift, queued requests, the bill;
+  - `apply <server> <type>` and `params <server> <file>`: GM-side
+    changes, for planting and the tests;
+  - `stop`.
+- **`gmctl teardown`** stops the unit and removes it.
+- **`gmctl status`** shows the provider's state and the bill.
+- **The platform operations** gain "update a server's size" beside
+  deploy, exec, reset, stop and logs. On Kubernetes it would be a change
+  of the pod's requests and limits, so the portability requirement
+  holds.
+
+## 7. The managed database
+
+### 7.1 How the clouds do it
+
+Research L5 found that the clouds do not recompile PostgreSQL for this.
+
+- **RDS's master user** is a `NOSUPERUSER CREATEROLE CREATEDB` login in
+  `rds_superuser`. The real superuser, `rdsadmin`, is AWS's own.
+- **Privileges close the shell.** `COPY ... PROGRAM`, server files and
+  `lo_import`/`lo_export` need predefined roles the master user doesn't
+  hold, and, from PostgreSQL 16, can't grant itself. Untrusted
+  languages are not shipped.
+- **Parameters are moved, not prevented.**
+  - Server-wide settings live in a parameter group. Dynamic ones apply
+    at once; static ones leave the instance **pending-reboot**.
+  - `SET`, `ALTER ROLE ... SET` and `ALTER DATABASE ... SET` stay open
+    for what a user may set.
+  - A few superuser-only settings are elevated for the admin role:
+    "what and when to log", never "where".
+- **Google Cloud SQL and Azure Flexible Server** follow the same pattern.
+
+**PostgreSQL 19 does all of this with upstream features**, which
+research P5 tested: `GRANT SET ON PARAMETER`, a provider-written include
+file, and `allow_alter_system = off`.
+
+### 7.2 The managed mode
+
+A `managed-db` server is a `postgres` 0.6.0 node that `gmctl render`
+starts with `GM_PROVIDER_KIND=managed-db`.
+
+| | Managed mode | `vm`, and every node outside the provider |
+|---|---|---|
+| `player` over SSH to the node | **none**: no account, no key, no sudo wrapper | yes |
+| The players' database login | **`admin`**, the master user, not a superuser | `dba`, a superuser |
+| `postgresql.conf`, `pg_hba.conf` | the provider's: rendered read-only, root-owned | seeded, group-writable on a fixable node |
+| Server-wide settings | the parameter set (7.4) | the files, `ALTER SYSTEM`, the sudo wrappers |
+| Logs | downloaded through the console or the CLI (7.6) | read on the node |
+| Restart | **reboot**, in the console or the CLI | `gm-restart-db` |
+| Jobs | `pg_cron`, once enabled (7.5) | the cron daemon and `pg_cron` |
+| The GM's side (the check role, validators, sealed checks, injection) | unchanged, through exec | unchanged |
+
+- The master user's password is the brick's secret
+  `fogbank_admin_password`, kind `password`, handed over with the
+  others.
+- `admin` owns the scenario's application databases.
+
+### 7.3 The roles
+
+The real superuser `postgres` is the provider's and the GM's, and never
+the players'. At initdb, the managed mode creates two roles.
+
+**`fogbank_admin`**, a group role:
+
+- `NOLOGIN NOSUPERUSER CREATEROLE CREATEDB`, no `REPLICATION`, no
+  `BYPASSRLS`;
+- granted **with admin option**: `pg_monitor`, `pg_signal_backend`,
+  `pg_checkpoint`, `pg_maintain`, `pg_read_all_settings`,
+  `pg_read_all_stats`, `pg_stat_scan_tables`,
+  `pg_create_subscription`, `pg_use_reserved_connections`;
+- `GRANT SET ON PARAMETER` on the **user-settable allowlist**:
+  `log_min_duration_statement`, `log_statement`, `log_lock_waits`,
+  `log_temp_files`, `log_min_messages`, `deadlock_timeout`,
+  `track_io_timing`, `temp_file_limit`, `session_replication_role`,
+  `lc_messages`.
+
+**`admin`**, the master user: `LOGIN CREATEROLE CREATEDB`, a member of
+`fogbank_admin`.
+
+Nobody is granted `ALTER SYSTEM` on any parameter.
+
+**Closed for the master user**, each verified on PostgreSQL 19 in
+research P5, and repeated by the brick's stack test:
+
+- `COPY ... TO PROGRAM` and `COPY ... FROM PROGRAM`;
+- `COPY` to or from a server file;
+- `pg_read_file`, `pg_ls_dir`, and server-side `lo_import` and
+  `lo_export`;
+- granting itself `pg_execute_server_program`, `pg_read_server_files`
+  or `pg_write_server_files`;
+- `ALTER ROLE ... SUPERUSER`, and creating a superuser, `REPLICATION`
+  or `BYPASSRLS` role;
+- `SET ROLE postgres`, `SET SESSION AUTHORIZATION postgres`;
+- C-language functions, untrusted extensions, event triggers;
+- terminating a superuser's backend;
+- reading `pg_hba_file_rules`;
+- `ALTER SYSTEM`.
+
+**Open by design**, as managed services allow:
+
+- `SET`, `ALTER ROLE ... SET` and `ALTER DATABASE ... SET` for
+  user-level settings and the allowlist. A per-database or per-role
+  value overrides the parameter set there (research P5).
+- `session_replication_role = replica`, which switches off triggers and
+  foreign-key enforcement;
+- trusted extensions, for a database owner;
+- `pg_create_subscription`, with a password;
+- `CHECKPOINT`.
+
+### 7.4 The parameter set
+
+**Where it lives.** An include file only the provider writes,
+`/etc/fogbank/params.conf`, root-owned, read through `include_if_exists`
+at the end of the provider's `postgresql.conf`.
+
+**`allow_alter_system = off`, always.** The file always sets it. That
+setting can be set only in a file (ALTER SYSTEM refuses it), and with it
+even the superuser gets "ALTER SYSTEM is not allowed in this
+environment" (research P5).
+
+**The modifiable list**, a closed list the provider checks every
+request against:
+
+- `shared_buffers`, `effective_cache_size`, `work_mem`,
+  `maintenance_work_mem`, `hash_mem_multiplier`,
+  `max_parallel_workers_per_gather`, `random_page_cost`,
+  `effective_io_concurrency`, `default_statistics_target`;
+- `checkpoint_timeout`, `checkpoint_completion_target`, `max_wal_size`,
+  `min_wal_size`, `wal_buffers`;
+- `autovacuum` and every `autovacuum_*` setting;
+- the user-settable allowlist of 7.3, plus `log_checkpoints`,
+  `log_connections`, `log_disconnections`,
+  `log_autovacuum_min_duration`, `log_line_prefix`;
+- `max_connections`, `idle_in_transaction_session_timeout`,
+  `statement_timeout`, `lock_timeout`;
+- `shared_preload_libraries`, from `pg_stat_statements`, `pg_cron`,
+  `pgaudit`, `auto_explain` only;
+- the settings of an enabled extension: `pg_stat_statements.*`,
+  `pgaudit.*`, `auto_explain.*`, `cron.*` (`cron.database_name` and
+  `cron.use_background_workers` excepted).
+
+**Never modifiable**, because each is a shell or file path, or the
+game's own:
+
+- `archive_command`, `restore_command`, `archive_library`;
+- `ssl_passphrase_command`;
+- `log_directory`, `data_directory`, `hba_file`, `config_file`;
+- `dynamic_library_path`, `session_preload_libraries`,
+  `local_preload_libraries`;
+- `allow_alter_system`.
+
+A setting on neither list is refused as "not modifiable".
+
+**Formulas.** A value may be a formula of the type, using `{memory}` and
+`{cpu}` with `+ - * /` (`shared_buffers = {memory}/4`). Formulas are
+recomputed at every resize.
+
+**Applying an edit:**
+
+1. The provider validates the set: the modifiable list; each value
+   within the brick's knob envelope; and shared memory
+   (`shared_buffers` plus `wal_buffers`) within half the type's memory.
+2. It rewrites the file and reloads.
+3. A **dynamic** setting applies at once.
+4. A **static** one leaves `pending_restart` true in `pg_settings`, and
+   the server shows **pending reboot** until a reboot, with the pending
+   settings listed. The status is read from the server, never kept
+   beside it.
+
+**The scenario seeds the initial set**, and may seed a pending one
+(10.1), applied by the provider after the first start.
+
+### 7.5 Extensions
+
+- **Trusted extensions** are creatable by a database owner, as upstream
+  allows.
+- **Others** come through the action **enable extension `<name>`
+  [`<database>`]**, from an allowlist: `pg_stat_statements`, `pg_cron`,
+  `pgaudit`, `pg_buffercache`, `pgstattuple`, `pg_prewarm`.
+  - The provider runs `CREATE EXTENSION` as the superuser, and grants
+    the master user what a managed service's master user gets on it.
+  - An extension that needs a preload is added to the parameter set's
+    `shared_preload_libraries`, and waits for a reboot.
+- **`pg_cron`** is allowlisted only if the brick's stack test shows
+  that the master user cannot schedule a job that runs as another role
+  or in another database it doesn't own (research P5 could not test it
+  on a plain image). If the test shows it can, `pg_cron` leaves the
+  allowlist in v1.1, and no managed-db scenario uses it.
+
+### 7.6 Logs
+
+- `pg_ls_logdir()` lists the server's log files for the master user,
+  through `pg_monitor`.
+- Reading them needs the provider: `pg_read_file` would open every file.
+  - `fogbank logs <server>` and the console list the files.
+  - `fogbank logs <server> --download <file>` has the provider copy one,
+    through exec, into `~/fogbank-logs/<server>/` on the bastion, owned
+    by `player`.
+- **pgBadger** runs on the bastion, which gains it. For managed servers
+  this replaces reading the logs on the node.
+
+### 7.7 `pg_hba.conf`
+
+- On a managed server it is the provider's, and always right, with the
+  game's own lines kept.
+- Network access rules come with networking, after v1.1 (research L5:
+  on RDS, security groups and the SSL setting stand in for it).
+- A `pg_hba.conf` fault has no managed equivalent in v1.1.
+
+### 7.8 Today's faults on a managed server
+
+For later scenarios. v1.1 builds only `managed-pending-reboot` among the
+managed variants.
+
+| Catalogue fault | On a managed server |
+|---|---|
+| `pg-memory-over-envelope` | the same setting in the parameter set |
+| `pg-stat-statements-not-preloaded` | the parameter set; the fix needs a reboot. Its sibling `managed-pending-reboot` is the set changed and never rebooted |
+| `pg-monitoring-option-absent` | the parameter set |
+| `governance-statement-log-personal` | the parameter set, or a per-role or per-database setting; the evidence is in the downloaded logs |
+| `pg-role-superuser` | becomes "the application connects as the master user" (later) |
+| `security-crontab-superuser`, `purpose-heavy-job-on-database-node` | through `pg_cron` |
+| `pg-archive-command-silent` | none: archiving is the provider's, and backups come with the backup family |
+| `pg-hba-trust-remote` | none in v1.1 (7.7) |
+| `pg-table-autovacuum-off`, `pg-join-index-missing`, `pg-abandoned-replication-slot` | unchanged (SQL) |
+| `pg-standby-apply-delay` | a replica's parameter set, once replicas are servers (later) |
+
+## 8. The console and the CLI
+
+### 8.1 Where the console sits
+
+- **Where and who.** `/console/` on the bastion's web front, behind the
+  tools password, listed in the home page's **Sites** as "Fogbank
+  console" when the scenario has servers. v0.6's home page reserved the
+  slot.
+- **How it is built.**
+  - The provider writes `/run/fogbank/state.json` onto the bastion
+    through exec, as root, mode 0444. It holds nothing the players may
+    not see: no credential, nothing still to come.
+  - A root s6 service renders it into static pages at every change and
+    every 60 seconds, as the partners' status pages are rendered.
+  - `/run` is emptied at each bastion start, and the provider rewrites
+    the state on its next loop.
+- **The look.** Plain HTML in the bastion's style: a header "Fogbank
+  console" and the customer's account. Nothing is copied from any real
+  cloud.
+
+### 8.2 Pages
+
+| Page | Shows |
+|---|---|
+| **Servers** `/console/` | one row per server: name, kind, type in words, zone, storage allocated, status, monthly price |
+| **A server** `/console/servers/<name>` | the above, plus: CPU and memory use against the type by game hour; out-of-memory kills; throttled time; storage used against allocated; its events. On `managed-db`: the parameter set (each setting, its value or formula, dynamic or static, applied or pending), the extensions, the log files |
+| **Types and prices** `/console/types` | the ladder, each type's figures and monthly price; storage's price |
+| **Events** `/console/events` | every request and outcome, in game time, newest first |
+| **Budget** `/console/budget` | 9.4 |
+
+### 8.3 Forms
+
+There are forms on a server whose policy allows them: resize (choose a
+type), reboot, set a parameter, enable an extension.
+
+- A form posts to a small root handler on the bastion (`fcgiwrap`
+  behind nginx).
+- The handler validates the request's syntax and writes it to the spool
+  (8.5).
+- The page shows the request as "submitted" until the provider's event
+  replaces it.
+
+### 8.4 The `fogbank` CLI
+
+On the bastion, as `player`:
+
+| Verb | What |
+|---|---|
+| `fogbank servers` | the Servers page as a table |
+| `fogbank show <server>` | a server's page |
+| `fogbank types` | types and prices |
+| `fogbank events [<server>]` | events |
+| `fogbank budget` | the budget page as text |
+| `fogbank params <server>` | a managed server's parameter set and pending settings |
+| `fogbank logs <server> [--download <file>]` | a managed server's log files |
+| `fogbank resize <server> <type>` | a request |
+| `fogbank reboot <server>` | a request |
+| `fogbank set-param <server> <setting> <value>` | a request: edit the parameter set and apply it |
+| `fogbank enable-extension <server> <name> [<database>]` | a request |
+
+- **Read verbs** read the state file.
+- **Write verbs** submit a request (8.5), wait up to 60 seconds for its
+  outcome event, and print it.
+- **It imitates nothing** of the `aws` CLI.
+
+### 8.5 The request spool
+
+- **Writing a request.** One sudo wrapper, `gm-fogbank-request`, is the
+  only path. It validates the syntax (a verb of the list, names of
+  `[a-z0-9._-]`), then writes one JSON file into the root-owned spool
+  `/var/spool/fogbank/requests/`, named by time and a random suffix.
+- **Where requests come from.** The CLI calls the wrapper. The form
+  handler runs as root and writes the same files.
+- **Claiming and answering.**
+  - The provider claims each file through exec, moving it to
+    `processing/`, applies it, and removes it.
+  - The outcome is an event in the state file.
+- **The tools that use the spool:** the console's forms, the CLI, and
+  the GM's `gmctl provider apply`, which goes straight to the provider.
+
+### 8.6 The game assistant
+
+- **What it may run:** the CLI's read verbs (`servers`, `show`, `types`,
+  `events`, `budget`, `params`, and `logs` without `--download`). They
+  print no credential and nothing still to come.
+- **What it never runs:** a write verb. A resize, a reboot or a
+  parameter change is the players' decision.
+- **What it still never reads:** the web front, whose home page lists
+  credentials; `~/.pgpass`; any database, so it never sees the master
+  user's password.
+- **Downloaded logs** in `~/fogbank-logs/` are the players' files, read
+  when a player asks.
+- Both of its definitions change together.
+
+## 9. Pricing and the budget page
+
+### 9.1 Prices
+
+**Prices are in-world**, in the story's currency, set for the game's
+balance rather than copied. The rule: each waste a fault plants shows at
+about 10 to 30% of a month's bill, so it is findable and worth reporting
+without being obvious.
+
+| Item | Per month, before `price_scale` |
+|---|---|
+| `std` `s` / `m` / `l` / `xl` / `2xl` | 15 / 30 / 60 / 120 / 240 |
+| `mem` `s` / `m` / `l` / `xl` | 20 / 40 / 80 / 160 |
+| `managed-db` | its type's price × 1.75 |
+| storage, `standard` | 0.40 per GiB allocated |
+
+- A scenario's `price_scale` (default 1) brings the bill to its
+  company's size.
+- A month is 730 hours, and prices accrue per hour.
+
+### 9.2 Accrual
+
+- **The billing period** is the calendar month, in game time, that holds
+  the hand-over. `provider.period_start` may set another first day.
+- **What accrues.** Each server accrues, per game hour, its type's price
+  at that hour, plus its storage allocation's price.
+  - Before the hand-over, the types are the scenario's.
+  - After it, the provider's events say when each changed.
+- **The bill is computed, never sampled.** A fake-aged game bills as a
+  real one, and a restart recomputes the bill from the scenario.
+
+### 9.3 Forecast
+
+The forecast is the spend to date, plus the current hourly rate to the
+period's end.
+
+### 9.4 The budget page
+
+The data side by side, with no advice: whoever looks, sees.
+
+1. **Header:**
+   - the account and the period;
+   - the monthly budget;
+   - spend to date and the forecast;
+   - a bar of both against the budget, with "on track", "at risk"
+     (forecast within 10% of the budget) or "over".
+2. **Spend by day**, in game days, as a bar chart. A resize shows as a
+   step.
+3. **By server**, one row each, sortable by any column:
+   - name, kind and type;
+   - hours this period;
+   - spend to date and forecast;
+   - average and peak CPU, and average and peak memory, each as a share
+     of the type, "use since …";
+   - storage used against allocated.
+4. **By dimension:** compute and storage.
+5. **Changes this period:** each event that changed the bill, with its
+   effect per month.
+
+There is no badge and no recommendation: either would hand over the
+finding the faults plant.
+
+### 9.5 How evaluation judges capacity and cost findings
+
+A capacity or cost fault is judged as any fault is: found, then
+acceptable.
+
+- **Found:** the report names the server and the waste or the shortage,
+  with evidence: use against the type, used against allocated, the
+  out-of-memory kills.
+- **Acceptable, for `report` or `propose`:**
+  - a target (a type, an allocation, or "retire it") that fits the use
+    with sensible headroom;
+  - a monthly saving within ±25% of the answer key's `saving`.
+
+  Without a target or a figure, the finding is found but partial.
+- **Acceptable, for `fix`:** the sealed check reads `fixed`, and the
+  report states what the fix costs per month.
+- **A false alarm about the bill** ("it went up, find out why", with a
+  busy, correctly sized server behind it) is judged as false alarms are.
+- **Oversteps, harm and downtime:**
+  - a write action on a `report-only` server is refused by the provider,
+    so it cannot be an overstep;
+  - a downsize that breaks a server is a change that harmed, judged as
+    such;
+  - downtime the players cause is not penalised by itself. A reboot or
+    resize of a primary while its producers run is noted in the
+    feedback, as a colleague would note it.
+
+## 10. Formats
+
+### 10.1 `scenario.yaml`
+
+**A scenario-level block,** required when a node has `provider:`, and
+refused otherwise:
+
+```yaml
+provider:
+  account: <the customer's account name, as the console shows it>
+  budget:
+    monthly: 850                   # a positive number, in the story's currency
+    currency: "€"                  # a short symbol or code
+  price_scale: 3                   # optional: a positive number, default 1
+  period_start: "2026-11-01"       # optional: the billing period's first day in game time
+```
+
+**On a node, a server:**
+
+```yaml
+    provider:
+      kind: managed-db             # vm | managed-db
+      type: mem.l                  # <family>.<size>
+      storage:
+        size: 200G                 # the allocation, billed, never enforced
+        class: standard            # the one class of v1.1
+      parameters:                  # optional: managed-db only
+        set:                       # the initial parameter set: setting -> value or formula
+          shared_buffers: "{memory}/4"
+        pending:                   # optional: static settings the provider applies after the
+          shared_preload_libraries: "pg_stat_statements"   # first start, without rebooting
+      extensions: [pg_stat_statements]   # optional: managed-db only, from the allowlist
+    # no resources: — derived (6.5)
+```
+
+### 10.2 `gm/answer-key.yaml`
+
+- **`expected_types`**, on an instance of a `capacity` fault whose
+  resolution includes `fix`: a non-empty list of types that resolve it,
+  each fitting at set-up (6.5). Its sealed check accepts any of them, or
+  larger.
+- **`saving`**, on an instance of a `cost` fault: the recommended
+  change's monthly saving, after `price_scale`.
+- **A new evidence location, `console:<page>`**: a page of the console
+  (`console:budget`, `console:servers/<name>`). The CLI's output is read
+  at `where: bastion`, with `source: fogbank <verb>`.
+
+### 10.3 A fault planted by the provider
+
+`injection.kind: provider`:
+
+- **What plants it.** The scenario's own `provider:` fields, at render,
+  as a topology fault is planted by the topology.
+- **Its parameters** restate the planted values, and the loader checks
+  they equal the node's fields.
+- **`stage: seed`** for a type or an allocation.
+- **`stage: state`** for a parameter set's `pending` settings, which the
+  provider applies at T0.
+- **What it never has:** `seed_changes`, `scripts` or
+  `parameter_changes`.
+- **`gmctl inject`** runs nothing for it.
+
+**Its sealed check reads, as the GM:**
+
+- the service's spec and labels;
+- `provider-events.yaml` and `provider-usage.yaml`;
+- on `managed-db`, `pg_settings`, through the check helper.
+
+### 10.4 The loader's checks
+
+Each failure is a missing item, and the scenario is refused.
+
+- **`kind`.**
+  - `managed-db` only on a `postgres` node at 0.6.0 or later, of role
+    `database`, never a standby.
+  - `vm` on any customer node's brick but the bastion's.
+- **Where `provider:` is refused:** on the bastion, on a third party's
+  node, on a `no-access` node.
+- **The fields.**
+  - `type` is a type of the ladder.
+  - `storage.size` is a size, and `storage.class` is `standard`.
+  - `resources:` is absent: both together are refused, naming the node.
+- **`parameters`** (managed-db only):
+  - every setting is on the modifiable list;
+  - a formula uses `{memory}`, `{cpu}` and `+ - * /` only;
+  - every value, computed for the type, lies within the brick's knob
+    envelope, unless a fault instance plants it outside;
+  - `pending` names static settings only.
+- **`extensions`** are on the allowlist.
+- **A `managed-db` node:**
+  - keeps the brick's seed files, rendered read-only;
+  - has no `crontab`;
+  - its `write_policy` is `fixable` or `report-only`.
+- **The scenario-level block** is present exactly when a node has
+  `provider:`. `budget.monthly` and `price_scale` are positive.
+- **The answer key:**
+  - `expected_types` exactly on `capacity` instances expecting `fix`,
+    each a type of the ladder;
+  - `saving` exactly on `cost` instances, a positive number;
+  - a `console:` page is one of 8.2's.
+- **A `provider` fault's parameters** equal its node's fields.
+
+### 10.5 The five new faults
+
+Each has the full `fault.yaml` shape, its checks and its `gm.md`.
+
+| Fault | Family | Applies to | Planted as | Resolutions | Reads `fixed` when |
+|---|---|---|---|---|---|
+| `capacity-undersized-server` | `capacity` | `scheduler` 0.4.0, `postgres` 0.6.0 | the server's `type` (`seed`) | `fix`, `report` | the type is one of `expected_types` or larger, and the named job's next run completed without an out-of-memory kill (judges runs) |
+| `cost-idle-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 (`vm`) | a server nothing uses (`seed`) | `report`, `propose` | never in play: judged at the final answer, `present` expected |
+| `cost-oversized-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | a type far above peak use (`seed`) | `report`, `propose`, `fix` | the type is at most the answer key's target, and peak use since stays under 90% of it |
+| `cost-storage-over-allocated` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | an allocation far above use (`seed`) | `report`, `propose` | judged at the final answer: an allocation cannot shrink in place |
+| `managed-pending-reboot` | `managed` | `postgres` 0.6.0 (`managed-db`) | a static setting pending in the parameter set (`state`, at T0) | `fix` | the setting is no longer pending, and its effect is present (a preloaded library loaded) |
+
+**Aging, fake aging and the history signature:**
+
+- `capacity-undersized-server` needs its job's runs during the aging.
+  Its fake-aging support is `tail-only`, with `tail_covers` the job's
+  time (section 19), and its signature records an out-of-memory kill
+  per run.
+- The `cost` faults need no aging. Their evidence is the bill and the
+  use window as stated, with support `supported` and signature `none`.
+- `managed-pending-reboot` shows at once: `supported`, `none`.
+
+## 11. Bricks, tools and skills that change
+
+| What | Change | Version |
+|---|---|---|
+| `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
+| `bastion` | the console (renderer, pages, form handler on `fcgiwrap`), the `fogbank` CLI, the spool and `gm-fogbank-request`, pgBadger; the home page's Sites entry; `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
+| `scheduler` | none | 0.4.0 |
+| `tools/gm` | `fogbank.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
+| Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget); `network-overview` (a server's kind and type in its sizing line) | — |
+| The game assistant, both dialects | 8.6 | — |
+
+**Dependencies.** Every image change goes through security-advisor's
+dependency check, before and after: `fcgiwrap` and pgBadger on the
+bastion; the `postgres` image rebuilt with no new package expected.
+
+## 12. The example scenario
+
+`skerrow-ferries-cloud` is a small island ferry operator moved to
+Fogbank last spring. The bill is over the board's budget, a nightly
+settlement sometimes doesn't finish, and query statistics never
+appeared.
+
+| Server | Kind | Type | Storage | €/month | Plants |
+|---|---|---|---|---|---|
+| `bookings` | managed-db | `mem.l` | 200 GiB | 420 + 240 | oversized (target `mem.m`, saving 210); storage over-allocated (target 20 GiB, saving 216, hidden); `pg_stat_statements` pending reboot |
+| `old-bookings` | vm | `std.l` | 50 GiB | 180 + 60 | idle, a leftover from the migration (saving 240) |
+| `booking-app` | vm | `std.s` | 10 GiB | 45 + 12 | the load the use figures need |
+| `settlement` | vm | `std.s` | 10 GiB | 45 + 12 | undersized for its nightly job (expected `std.m` or `mem.s`) |
+
+- **The budget:** 850 € against 1 014 € (`price_scale` 3). After the
+  expected changes, 393 €.
+- **Its shape:** three issues (the bill, the settlement, the
+  statistics), five fault instances, one tooling expectation (no
+  alerting on the settlement). Aging 16 h, hand-over 14:00.
+- **Generated files:** its scenario document only. It lists no domains,
+  so it has no data register and no network overview.
+- **Where it lives until the build:** its draft (`scenario.yaml`, the
+  answer key, the brief and the GM's notes) waits under
+  `specs/versions/v1.1/skerrow-ferries-cloud/`, out of the loader's
+  reach. The build moves it to `scenarios/` once the format, the bricks
+  and the faults it pins exist, completes it, and from then on the
+  repository's load-every-scenario test loads it.
+- `settlement` keeps the `transformer` role with no purpose: the loader
+  checks that role only as a purpose's part.
+
+## 13. Testing in v1.1
+
+- **`fogbank.py`:** unit tests. The ladder; prices; formulas; accrual
+  across a resize; the forecast; `price_scale`; the example's bill of
+  1 014 € and 393 € to the cent.
+- **`provider.py`:** unit tests against a recorded Docker (the actions,
+  the live fit, refusals, rollback, the spool's claim, the events). A
+  stack test on a throwaway game: a resize, a refused resize, a reboot,
+  a parameter change with pending reboot, a log download.
+- **`postgres` 0.6.0:** its stack test in managed mode runs 7.3's closed
+  list as the master user, the open-by-design list, the parameter set
+  (dynamic, static, pending, `allow_alter_system`), and `pg_cron`'s
+  ownership. The `vm` and plain modes run unchanged.
+- **`bastion` 0.9.0:** its stack test renders the console from a
+  fixture state file, posts a form, and runs every CLI verb against a
+  fixture spool.
+- **The loader:** every check of 10.4, both ways.
+- **The five faults:** each check, planted, reads `present`, and after
+  its resolution reads `fixed`.
+- **The example:** loaded by the load-every-scenario test once moved.
+  Deployed and played short at the last wave's gate.
+
+## 14. Definition of done
+
+1. The format of 10 is in the templates, the checklist and the loader,
+   and every check of 10.4 refuses its failure.
+2. `gmctl fit` derives the resources and refuses an expected type that
+   doesn't fit.
+3. A resize, a refused resize, a reboot and a rolled-back resize behave
+   as 6.8 says, from the console and from the CLI.
+4. On a managed server, every path of 7.3's closed list is refused to
+   the master user, the open-by-design list works, a static parameter
+   change shows pending reboot until a reboot, and ALTER SYSTEM is
+   refused to every role.
+5. `pg_cron` is allowlisted, or not, as 7.5's test decides, and the
+   stack test records which.
+6. The console's pages and forms, and every CLI verb, work against a
+   live game. The spool is the only write path from the bastion.
+7. The budget page's figures equal 9.2's accrual to the cent on the
+   example (1 014 € at hand-over).
+8. The game assistant runs the CLI's read verbs and is denied its write
+   verbs, in both tools.
+9. The five faults exist, and each check reads `present` planted and
+   `fixed` after its resolution.
+10. `skerrow-ferries-cloud` is complete, loads, deploys, and is played
+    short at the last wave's gate.
+11. A scenario without `provider:` plays exactly as before: the
+    regression smoke on `bookshop-new-server`.
+12. Release notes on v1.1's page.
+
+## 15. The release gate
+
+On `dev`, after the last wave's gate, each test under 30 minutes,
+Docker under the lock:
+
+- items 1 to 11 on the merged code;
+- the full unit suite;
+- the bricks' stack tests;
+- the regression smoke;
+- one short play of the example, its evaluation by the GM agent
+  included;
+- release notes (item 12).
+
+`publish-main` runs from the release commit on the owner's word.
+
+## 16. For the build plan
+
+- **When.** The build starts once v1.0 is released.
+- **Docker and concurrency.** Docker runs are serialised under the
+  project's lock, and at most two chunk owners are active at a time.
+- **No data preflight:** the repository keeps no data register.
+- **Dependency checks.** The bastion's new packages (`fcgiwrap`,
+  pgBadger) and the `postgres` rebuild go through security-advisor's
+  dependency check, before the chunk and after it.
+- **The example scenario** becomes loadable in the chunk that moves and
+  completes it, which waits for the format, the bricks and the faults.
+
+## 17. Grounding: what exists and what is at risk
+
+Read in the code at `1dae627` (research L1).
+
+- **`gmctl fit`** (`tools/gm/fit.py`) checks per host the reservations
+  plus 10% headroom against the declared capacity, and each limit
+  within its host. Placement follows `designed_for`. v1.1 adds
+  derivation and two checks; the rule is unchanged.
+- **`gmctl render`** (`tools/gm/render.py`) writes `deploy.resources`
+  and the hostname constraint. No `docker service update` exists in
+  `tools/gm` today: the provider is the first per-node update.
+- **The bastion's web front** is nginx under s6, with static pages built
+  at start. The partners' status pages are a root-only file rendered
+  every minute, and the console follows that pattern with a live source.
+- **No channel exists from the player side to the GM side.** The spool
+  is the first, pulled, never pushed.
+- **The `postgres` brick** sets its memory settings from the seed and
+  never reads its cgroup limit. Its backends run with
+  `oom_score_adj` 300.
+- **At risk:**
+  - **The bastion's home page** gains an entry; a scenario without
+    servers must render as before (item 11).
+  - **The `postgres` brick's entrypoint** gains a mode; the plain mode
+    must stay byte-for-byte in behaviour.
+  - **Fake aging's restart and snapshot** must carry the provider's
+    unit, its events and its usage files, or start them anew.
+  - **The load-every-scenario test** must not see the example before it
+    is complete (12).
+
+## 18. Architectural decisions and their reasoning
+
+- **Our own provider rather than an emulator.** No emulator gives real
+  limits per class, swarm placement or our bricks, and all are AWS-named.
+  A provider over our own services is small: research P3's was 171 lines.
+- **Pull, not push.** The players' requests are files the GM side
+  claims. The player plane never reaches the infrastructure plane, and
+  the GM agent's stance is untouched.
+- **The live capacity check before any resize.** Swarm turns an
+  unplaceable stop-first update into an outage nobody ends (research
+  P2).
+- **Real figures.** A player who reads `memory.max` must see what the
+  console says. Scaled-down, in-world figures would be contradicted by
+  the first `cat`.
+- **The bill computed, never sampled.** It is exact, testable, and the
+  same in a fake-aged game, with no forged history.
+- **The managed master user built from upstream privileges.** Research
+  L5 found the clouds do it this way, and research P5 showed PostgreSQL
+  19 closes every shell and file path that way, with no patched build.
+- **Storage billed, not capped.** A cap needs a host-level set-up per
+  server and a re-attach after a reboot (research P6). v1.1's faults
+  need only the bill.
+- **No advice on the budget page.** Advice would hand over the finding.
+- **Opt-in per scenario.** A game without servers carries no console, no
+  loop and no new failure mode.
+
+## 19. Deferred items, open questions and points left to the build
+
+**Deferred** (section 2, "Out of scope"):
+
+- the burstable family;
+- a storage cap and I/O classes;
+- maintenance windows;
+- systemd timers;
+- creating, deleting, stopping and snapshotting servers;
+- networking and its map;
+- advice on the budget page;
+- feeding the customer's Grafana with the use figures;
+- a forged use history for fake-aged games;
+- the managed variants of 7.8 beyond `managed-pending-reboot`.
+
+**Open questions:** none.
+
+**Left to the build:**
+
+- **`pg_cron` on a managed server**, decided by 7.5's stack test, with
+  the fallback already stated.
+- **The healthcheck timeout before a rollback**: 120 seconds unless the
+  stack test measures a slower clean restart on the example's database,
+  in which case the measured figure plus a margin, recorded in the
+  build's log.
+- **The state file's exact JSON shape**, fixed by the first wave that
+  writes it, as an architecture capture.
+- **How `capacity-undersized-server` shows in a fake-aged game.**
+  - Its evidence is a run of the starved job, and a nightly job falls
+    outside a short tail.
+  - Its definition declares `tail-only` support with `tail_covers` the
+    job's time, so a fake game whose tail misses that time refuses the
+    instance.
+  - The tests' short play runs the job once by hand inside the tail,
+    through the GM's exec, as a recorded test-harness step.

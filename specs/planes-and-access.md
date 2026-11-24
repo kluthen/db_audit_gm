@@ -1,6 +1,6 @@
 # Planes, access and rules
 
-Status: draft v21 (v1.0: Fogbank Cloud's access, draft, D626)
+Status: draft v22 (Fogbank Cloud's access moved to the v1.1 access model, D643)
 
 Who may reach what, what the player may change, how the rules are checked,
 and what is left to trust. At consolidation this document feeds the access
@@ -199,79 +199,28 @@ lives in, and the loader checks it (D143).
   model lists it as a known gap, and sealed checks judge the effective
   live state as everywhere else.
 
-### Fogbank Cloud (v1.0, draft)
+<a id="fogbank-cloud-v10-draft"></a>
 
-In a scenario with servers (D625, D626;
-[fogbank-cloud.md](versions/v1.0/fogbank-cloud.md) 7). This is
-proposed in detail, with O320, O322 and O325. v1.0's access model is
-written from this at consolidation.
+### Fogbank Cloud (from v1.1)
 
-**Players gain:**
+In a scenario with Fogbank servers (D625, D626, D643), stated in full in the
+[v1.1 access model](versions/v1.1/access-model.md), with its
+[master spec](versions/v1.1/master-spec.md) 6.6, 7 and 8:
 
-- **The Fogbank console**, `/console/` on the web front, behind the
-  tools password as every page is. It reads servers, types, events,
-  metrics and the budget, and its forms request actions (O319).
-- **The `fogbank` CLI** on the bastion, as `player`. Its write verbs go
-  through one sudo wrapper, `gm-fogbank-request`, which writes a
-  request into a root-owned spool on the bastion, and nothing else.
-- **The actions, on a server whose policy is `fixable`:** resize,
-  reboot, and on a `managed-db` server editing its parameter set and
-  enabling an allowlisted extension. On a `report-only` server the
-  provider refuses every write request.
-- **On a `managed-db` server, the master user `admin`**, with a password
-  handed over like the others (`fogbank_admin_password`). It is not a
-  superuser: a member of `fogbank_admin`, which holds `pg_monitor`,
-  `pg_signal_backend`, `pg_checkpoint`, `pg_maintain`,
-  `pg_read_all_settings`, `pg_read_all_stats`, `pg_stat_scan_tables`,
-  `pg_create_subscription` and `pg_use_reserved_connections`, with
-  CREATEROLE, CREATEDB and `SET` on an allowlist of superuser-only
-  settings ([fogbank-managed-db.md](versions/v1.0/fogbank-managed-db.md)
-  3).
-- **Log files** of a managed server, copied by the provider into
-  `~/fogbank-logs/` on the bastion, where pgBadger runs.
-
-**Players lose, on a `managed-db` server only:**
-
-- the SSH account `player` and every sudo wrapper on the node;
-- the superuser `dba`, and with it D34's operating-system access
-  through `COPY ... TO PROGRAM`, which the master user can't reach (a
-  gap closed, not a new one: D121's report-only `ALTER SYSTEM` gap does
-  not exist there, `ALTER SYSTEM` being off for everyone);
-- the configuration files and `pg_hba.conf`: the provider's, root-owned.
-
-A `vm` server keeps today's access unchanged: `player` over SSH and
-`dba` on a database. Being a server adds only the console's and the
-CLI's actions.
-
-**The GM:**
-
-- The provider (`gmctl provider run`) is the infrastructure plane's,
-  run by the GM's session as a systemd user unit on the manager host.
-  It holds the Docker access gmctl holds, and **pulls** the players'
-  requests through exec: the player side gains no path into the
-  infrastructure plane, and never a Docker socket.
-- The provider applies only requests in its closed vocabulary (a
-  server, a type, an action, a setting on the modifiable list, an
-  extension on the allowlist), and only from the hand-over.
-- The GM agent's stance is unchanged: during play it takes no action on
-  a request but stopping the game. Resizes and reboots are the
-  provider's, never the GM's.
-- The real superuser `postgres` of a managed server stays the GM's, as
-  on every node.
-
-**The game assistant** (O325):
-
-- It gains the CLI's read verbs; it never runs a write verb.
-- It still never reads the web front, `~/.pgpass`, or a database, so
-  never the master user's password.
-- Downloaded logs in `~/fogbank-logs/` are within its purview as the
-  players' files, read only when a player asks.
-
-**Trust.** The spool's requests are data, checked by the provider. A
-player with the tools password can submit any request the console
-offers, as they can already change anything a fixable node allows. On a
-classroom swarm, where students own hosts (Trust, above), the provider
-runs on the manager's host, which the GM operates.
+- **Players gain** the Fogbank console (`/console/`, behind the tools
+  password) and the `fogbank` CLI on the bastion. Their write requests
+  (resize, reboot, a managed server's parameter set, an allowlisted
+  extension) go through one sudo wrapper into a root-owned spool on the
+  bastion, and nothing else.
+- **On a `managed-db` server, players lose** the SSH account `player`,
+  the sudo wrappers, the superuser `dba` and the configuration files, and
+  gain the master user `admin`, not a superuser: D34's operating-system
+  access through `COPY ... TO PROGRAM` and D121's report-only `ALTER
+  SYSTEM` gap do not exist there. A `vm` server keeps today's access.
+- **The provider** (`gmctl provider run`) is the infrastructure plane's:
+  it pulls requests through exec, never listens for them; the player side
+  gets no Docker socket. The GM agent's stance is unchanged.
+- **The game assistant** gains the CLI's read verbs, never a write verb.
 
 ### The customer's data policy (v0.4, draft)
 

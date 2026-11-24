@@ -1,0 +1,155 @@
+# db_audit_gm v1.1 — Access model: Fogbank Cloud
+
+Status: **draft, for the owner's approval**, with the
+[master spec](master-spec.md) it accompanies.
+
+It revises the access model in force at v1.0's release. That is the
+[v0.7 access model](../v0.7/access-model.md) until v1.0 writes one, and
+through it v0.6's and v0.5's. The earlier model stays in force for v1.1
+games in everything this document does not change. Where they disagree,
+this one wins. It states only what Fogbank Cloud adds or changes, and
+only in a scenario with servers. A scenario without them keeps the
+earlier model unchanged.
+
+## 1. Purpose and scope
+
+Fogbank Cloud changes four things about who may do what:
+
+- **The players gain** a console and a CLI to read the provider and to
+  request changes to servers.
+- **On a managed database, the players lose** the shell and the
+  superuser, and gain a master user that is not a superuser.
+- **A new non-human actor, the provider,** applies their requests on
+  the GM's side.
+- **The game assistant gains** the CLI's read verbs.
+
+The fiction's access (the customer's staff, roles and partners) is
+unchanged. Fogbank has no accounts, roles or policies of its own.
+
+## 2. Actors
+
+The earlier actors stand: `initiator`, `player`,
+`session-participant`, `gm`, `network-visitor`, `assistant`. One is
+added:
+
+| Actor | Definition | How acquired | Stacks? |
+|---|---|---|---|
+| `provider` (new) | The Fogbank provider: game machinery on the GM's side (`gmctl provider run`), not the GM agent | Installed by `gmctl deploy` in a scenario with servers, as a systemd user unit on the manager host, for the game's life | No: it acts only on requests in its vocabulary and on the GM's own `gmctl provider` commands |
+
+## 3. Role assignment and lifecycle
+
+- **The master user `admin`** exists only on a `managed-db` server,
+  created at initdb by the brick's managed mode. Its password is a
+  per-game secret, handed over with the bastion and tools passwords.
+- **The provider** starts at deployment, sampling only. It accepts the
+  players' requests from the hand-over, and stops at teardown.
+- **A game restart** reverts every server to the scenario's types and
+  parameter sets, starting a new event record. The players' credentials
+  are kept, as before.
+
+## 4. Resources and operations (new)
+
+| Resource | Operations |
+|---|---|
+| The Fogbank console (`/console/`) | read pages; submit a request through a form |
+| The `fogbank` CLI | read verbs; write verbs (requests) |
+| The request spool on the bastion (`/var/spool/fogbank/requests/`) | write a request (only through `gm-fogbank-request` or the form handler); claim and remove (the provider) |
+| A server | resize; reboot; read its state, use and events |
+| A managed server's parameter set | read; edit and apply |
+| A managed server's extensions | enable one from the allowlist |
+| A managed server's logs | list; download to the bastion |
+| A managed server's database | connect as the master user |
+
+## 5. Permission matrix (new and changed rows)
+
+| Operation | `player` | `assistant` | `gm` (agent) | `provider` |
+|---|---|---|---|---|
+| Read the console (tools password) | yes | no (never the web front) | yes | — |
+| Run the CLI's read verbs | yes | **yes** | yes | — |
+| Submit a request (form or CLI write verb) | yes, on a `fixable` server | **no** | no during play, outside stopping the game | — |
+| Apply a request | — | — | — | yes, if it passes 6's conditions |
+| `gmctl provider apply` / `params` (a GM-side change) | — | — | yes, before the hand-over (planting) and in tests | applies it |
+| Connect to a managed server as `admin` | yes | no (never a database) | — | — |
+| Connect to a managed server as `dba` (superuser) | **no** (no such role there) | no | — | — |
+| SSH to a managed server as `player` | **no** (no account there) | no | — | — |
+| Read or edit a managed server's configuration files | **no** | no | through exec, as root | writes them, as root |
+| `ALTER SYSTEM` on a managed server | **no** (off for every role) | no | no | no (the parameter set is a file) |
+| Download a managed server's log file | yes (CLI or console) | no (it reads a downloaded copy when a player asks) | — | performs the copy |
+| SSH and `dba` on a `vm` server | as before | as before | as before | — |
+
+## 6. Conditions
+
+The provider applies a request only when all of these hold:
+
+- the game is past the hand-over;
+- the server exists, and its `write_policy` is `fixable`;
+- the action is in the fixed set, and its argument is in its vocabulary:
+  a type of the ladder, a setting on the modifiable list with a value
+  within its knob envelope, an extension on the allowlist;
+- for a resize, the live capacity check passes on the server's host;
+- no other change is in flight on that server, or the request waits its
+  turn.
+
+The master user holds what `fogbank_admin` holds
+([master spec](master-spec.md#73-the-roles) 7.3): `pg_monitor`,
+`pg_signal_backend`, `pg_checkpoint`, `pg_maintain`,
+`pg_read_all_settings`, `pg_read_all_stats`, `pg_stat_scan_tables`,
+`pg_create_subscription` and `pg_use_reserved_connections`, with
+`CREATEROLE`, `CREATEDB`, and `SET` on the user-settable allowlist.
+
+## 7. Denial behaviour
+
+| Attempt | What the actor sees |
+|---|---|
+| A write request on a `report-only` server | the event "refused: not permitted on this server" |
+| A resize that doesn't fit | the event "refused: insufficient capacity in zone `<zone>`"; nothing changes |
+| A setting off the modifiable list | the event "refused: `<setting>` is not modifiable" |
+| A value outside its envelope, or shared memory beyond the type | the event "refused", with the bound |
+| A malformed request | the wrapper or handler refuses it before the spool: the CLI prints the reason, the form shows it |
+| The master user's closed paths (`COPY PROGRAM`, server files, `ALTER SYSTEM`, a superuser) | PostgreSQL's own errors (research P5 records each) |
+| SSH to a managed server | the connection is refused: no `player` account |
+| The assistant asked for a write verb | it declines in-world, and tells the player to run it |
+
+## 8. Elevation, delegation and non-human actors
+
+- **The provider** holds the Docker access `gmctl` holds, on the GM's
+  side only. It never exposes it: it pulls requests, never listens for
+  them.
+- **The real superuser `postgres`** of a managed server is the
+  provider's and the GM's only.
+- **The master user** may create roles and grant them the predefined
+  roles it holds with admin option. It can grant no more than it holds:
+  never a superuser, never the server-file or program roles.
+- **The GM agent's stance is unchanged.** During play, a resize or a
+  reboot is never the GM's: it is the provider's, on the players'
+  request.
+
+## 9. Known gaps
+
+- **Open by design on a managed server**, as managed services allow:
+  - `session_replication_role = replica`, which switches off foreign
+    keys and triggers;
+  - per-database and per-role settings overriding the parameter set;
+  - `pg_create_subscription`, with a password, reaching other nodes of
+    the game's network;
+  - trusted extensions.
+- **The tools password** lets anyone holding it submit any request the
+  console offers, as it already opens every web interface.
+- **On a classroom swarm**, a student owning a host can reach the
+  containers there, as before. The provider runs on the manager's host,
+  which the GM operates.
+- **Drift.** A hand-made `docker update` on a host changes a server's
+  limits without the provider. It is reported to the GM side, never
+  corrected or shown to players.
+
+## 10. Changes from the earlier model
+
+- `provider` added (2).
+- On a `managed-db` server: the `player` SSH account, the sudo wrappers
+  and the `dba` superuser are removed, and the master user `admin` is
+  added. The earlier model's accepted gaps there are closed: a
+  superuser's operating-system access through `COPY ... TO PROGRAM`,
+  and `ALTER SYSTEM` on a report-only database.
+- The console, the CLI and the spool are added for players. The CLI's
+  read verbs are added for the assistant.
+- `vm` servers and nodes outside the provider: unchanged.

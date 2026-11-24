@@ -1,11 +1,13 @@
-# v1.0 — Fogbank Cloud: formats, checks, faults and bricks
+> **Consolidated 2026-11-24** into the [v1.1 master spec](master-spec.md), which wins where they differ (spec D643; its questions O314–O325 closed by D631–D642). Kept as the working record until v1.1 is archived. Written for v1.0 (spec D625) and moved here when the owner made Fogbank its own version; its links to `../../open-questions.md` and the scenario now point at the v1.1 tree.
+
+# v1.1 (drafted for v1.0) — Fogbank Cloud: formats, checks, faults and bricks
 
 Status: draft v1, 2026-11-24. Everything here is **(proposed)**. It is
 what [fogbank-cloud.md](fogbank-cloud.md),
 [fogbank-managed-db.md](fogbank-managed-db.md) and
 [fogbank-console.md](fogbank-console.md) need of the formats, written so
 the example scenario
-[`skerrow-ferries-cloud`](../../../scenarios/skerrow-ferries-cloud/scenario.yaml)
+[`skerrow-ferries-cloud`](skerrow-ferries-cloud/scenario.yaml)
 can use it. At consolidation it becomes the master spec's format
 section, and the `scenario-format` skill's templates follow at the build.
 

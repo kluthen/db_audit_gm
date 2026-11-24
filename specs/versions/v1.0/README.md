@@ -1,8 +1,7 @@
 # v1.0 — first release
 
-Status: draft. No master spec, no build plan. Fogbank Cloud's split
-drafts written on 2026-11-24 (D625–D629), awaiting the owner's batch
-on O314–O325.
+Status: draft. No master spec, no build plan. Fogbank Cloud, briefly
+placed here (D625), is v1.1 (D643).
 
 ## Scope
 
@@ -61,46 +60,10 @@ be needed for v1.0, is put to the owner:
 
 ## Fogbank Cloud
 
-Moved into v1.0 on 2026-11-24 (D625), overriding D205's "after v1.0".
-It is built after the junior week, which ends about 2026-11-28.
-
-- **What it is:** a fictional cloud provider the players use as a DBA
-  uses one today.
-  - Servers with a type, a kind (plain server or managed database), a
-    storage allocation and a price.
-  - The Fogbank console on the home page, with a budget page, and the
-    `fogbank` CLI.
-  - Resize, reboot, a managed database's parameter set with pending
-    reboot.
-  - Capacity and cost faults.
-  - The managed database is in the cut (D626). The name is the
-    spec-writer's pick under the owner's leave (D627). The figures are
-    real, on AWS's principles (D628). There is pricing and a budget
-    page (D629).
-- **The split drafts** (draft v1 each, not yet a master spec; the
-  master spec takes them at v1.0's consolidation):
-  - [fogbank-cloud.md](fogbank-cloud.md): the provider, types and
-    storage, fit, the actions, the GM's set-up, the definition of done;
-  - [fogbank-managed-db.md](fogbank-managed-db.md): the master user,
-    the parameter set, extensions, logs, the fault mapping;
-  - [fogbank-console.md](fogbank-console.md): the console, the CLI,
-    prices and accrual, the budget page, evaluation, the assistant;
-  - [fogbank-formats.md](fogbank-formats.md): `scenario.yaml` and
-    answer-key fields, the loader's checks, the five new faults, the
-    bricks and tools that change;
-  - the access changes:
-    [planes-and-access.md](../../planes-and-access.md#fogbank-cloud-v10-draft),
-    "Fogbank Cloud (v1.0, draft)".
-- **The example scenario:**
-  [`skerrow-ferries-cloud`](../../../scenarios/skerrow-ferries-cloud/scenario.yaml).
-  It cannot deploy until Fogbank is built. Until then it fails the
-  repository's load-every-scenario test (`test_repo_scenarios_load`) by
-  design, so the branch merges with the build, or the specs merge
-  without it.
-- **The research** is on branch `research/fake-cloud`, cited by commit
-  from the drafts.
-- **Open:** O314–O325, one batch for the owner. Then the build plan,
-  after the owner approves the spec.
+Placed in v1.0 on 2026-11-24 (D625), then made its own version the same
+day: **v1.1**, built once v1.0 is released (D643). v1.0 ships without
+it. Its master spec, access model, build plan, drafts and example
+scenario are on [v1.1's page](../v1.1/README.md).
 
 ## Beyond v1.0
 
@@ -118,7 +81,6 @@ It is built after the junior week, which ends about 2026-11-28.
 
 ## Open for this version
 
-- Fogbank Cloud: O314–O325 (above), then its build plan.
 - A definition of done, once the gaps above are placed, and which of
   the items v0.5 moved "probably v1.0+" it takes, if any (D233). Whether its
   release gate has an aged run is decided when that gate is planned; it
