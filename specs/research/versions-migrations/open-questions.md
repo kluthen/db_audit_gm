@@ -13,23 +13,70 @@ IDs. The draft section each question concerns is in
 
 These are rulings on the research branch. They go to the main
 registers (D numbers, closing O11's open part) only when the research
-is brought into `dev`, which has not been done. VM-Q19 came out of the
-VM-Q15 ruling and is open.
+is brought into `dev`, which has not been done.
+
+The owner on the panel, later on 2026-11-24: "buttons (number and value)
+need to be polished a bit, these were just propositions. the usage of
+this command pannel need to be well documented as well." The polished
+set and its documentation are in [control-panel.md](control-panel.md)
+(CP§). They raise VM-Q20 to VM-Q23.
 
 ## Open
 
-- **VM-Q19 (M§6.3): an Abort button on the control panel.**
-  - The owner's panel has three buttons: ready, executing, done.
-  - Recommended: a fourth, **Abort**, valid after Ready and before Done.
-    It undoes what Ready and Executing triggered: the old node, the old
-    release, maintenance off, the freeze lifted. The panel then returns
-    to its first state.
-  - Why: a real cutover has a no-go. Without Abort, players who find
-    the target wrong after Executing can't bring the application back,
-    so their choice to roll back turns into a forced desync.
-  - Kept out: anything more (pause, retry, free text). There is no
-    Abort after Done; reversing a finished cutover is a migration of its
-    own.
+- **VM-Q20 (CP§1–§3): the panel's buttons.**
+  - Recommended: **five buttons**, from the steps of a real cutover
+    where the DBA asks the application team to act:
+    1. **Freeze changes**: no release, no schema change, listed jobs
+       held. Valid from Not started.
+    2. **Stop the application**: the go. The application is put in
+       maintenance and its writes stop. Valid from Frozen.
+    3. **Start the application on `<target>`**: our side is done and
+       checked. The release, the connection, maintenance off. Valid from
+       Application stopped.
+    4. **Roll back to `<source>`**: the no-go. The old release and
+       connection, maintenance off, the freeze kept. Valid from
+       Application stopped, and from Running on `<target>` (VM-Q21).
+    5. **Close the change**: we are finished. The freeze is lifted and
+       the held jobs released. Valid from Frozen and from Running on
+       `<target>`.
+  - Pre-checks, the data move and validation are the players' own work,
+    with nothing to trigger, so they have no button: they go in the
+    report.
+  - The panel enforces the buttons' order, never readiness. Stop, Start
+    and Roll back ask for one confirmation.
+- **VM-Q21 (CP§2): Roll back after Start.**
+  - Recommended: yes, until Close. A real team can roll back for a
+    while after the hand-back.
+  - Writes the application made on the target are then the players'
+    problem (a reverse sync, or the loss stated in the report). Judging
+    that is the lesson.
+  - The alternative, Roll back only before Start, is simpler but leaves
+    a broken start with no way back.
+- **VM-Q22 (CP§5): one set for every mission.**
+  - Recommended: the same five buttons, labels and meanings in every
+    `change` mission. A mission fills in only the node names in the
+    labels and the actions behind each button.
+  - A mission may neither rename nor omit a button. A button its best
+    path doesn't need (Stop and Start under a blue/green cutover
+    through the players' own pooler) stays, unpressed.
+  - Missions with no application team (setting up a standby,
+    plan-only) have no panel.
+- **VM-Q23 (CP§4): what the application team says back.**
+  - Recommended: only that each action completed, and when. "Running on
+    records-new since 14:09", with no verdict such as "smoke test
+    passed".
+  - Whether the application works is read in its logs and dashboards.
+    A verdict from the application team would do part of the players'
+    checking for them.
+
+## Settled by VM-Q20
+
+- **VM-Q19 (M§6.3): an Abort button.**
+  - It was recommended as a fourth button after the owner's three.
+  - The polished set keeps it as **Roll back to `<source>`**, named for
+    what the application team does. It now leaves the panel Frozen, so
+    a retry can follow, and Close lifts the freeze.
+  - It stands or falls with VM-Q20 and VM-Q21.
 
 ## Answered 2026-11-24
 

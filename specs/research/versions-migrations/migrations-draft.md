@@ -3,7 +3,8 @@
 Status: draft v2 (research, 2026-11-24). The owner accepted every
 VM-Q's recommended answer on 2026-11-24, VM-Q15 replaced by a control
 panel (§6.3). These are rulings on the research branch, not yet in the
-main registers. VM-Q19 (an Abort button) is still open. What the VM-Q
+main registers. The polished control panel (VM-Q20 to VM-Q23) is open;
+it settles VM-Q19 (Abort) as Roll back. What the VM-Q
 answers settle here is settled. The rest stays `(proposed)` unless it
 restates a decision of record (D9, D48, D117, D126, D131, D250, D269,
 D272, D333, D396, D47) or the owner's direction of 2026-11-24 (quoted).
@@ -56,8 +57,10 @@ replication as v1.0-to-v2 exercises.
     exists.
 - **The dev team is a control panel, not the GM talking** (owner
   ruling on VM-Q15, 2026-11-24; §6). The players press one button per
-  step of the procedure on a panel on the bastion's web front: ready,
-  executing, done, plus abort (recommended, VM-Q19). Each press
+  step of the procedure on a panel on the bastion's web front. The
+  polished set is Freeze changes, Stop the application, Start the
+  application, Roll back, Close the change (proposed, VM-Q20 to VM-Q23;
+  [control-panel.md](control-panel.md)). Each press
   triggers the backend side's procedure for that step, as the mission
   defines it. There is no free text. The GM agent stays "stop only";
   the panel is game machinery, and the in-play procedures it runs
@@ -182,11 +185,21 @@ changes:
       - checks/standby-streaming.sh
       - checks/apps-on-target.sh
       - checks/downtime.sh                       # reads the producers' logs (§3.1)
-    panel:                                       # §6.3; absent: no backend coordination
-      ready:     {triggers: [freeze-releases],                   valid_when: [checks/target-loaded.sh]}
-      executing: {triggers: [app-maintenance-on],                valid_when: [checks/subscription-caught-up.sh]}
-      done:      {triggers: [repoint-app records-new, app-maintenance-off], valid_when: [checks/rows-match.sh]}
-      abort:     {triggers: [repoint-app records, app-maintenance-off, unfreeze-releases]}
+    panel:                                       # §6.3, control-panel.md §7.1; absent: no application team
+      apps: [shop-orders, shop-web, reports]
+      source: {node: records, label: "records"}
+      target: {node: records, label: "records (PostgreSQL 19)"}   # in place
+      maintenance: refuse
+      releases: {legacy: releases/legacy/, new: releases/pg19/}
+      held_jobs: [reports/nightly-report]
+      buttons:
+        freeze:   {actions: [freeze-releases, pause-jobs]}
+        stop:     {actions: [maintenance-on], delay: 1m}
+        start:    {actions: [deploy-release new, maintenance-off], delay: 2m,
+                   valid_when: [checks/engine-is-19.sh, checks/rows-match.sh]}
+        rollback: {actions: [deploy-release legacy, maintenance-off], delay: 1m}
+        close:    {actions: [resume-jobs, unfreeze-releases]}
+      expected: [freeze, stop, start, close]
     deliverables: [plan, rollback, execution-report, open-questions]   # judged on the report
     acceptable: >-
       any accepted method within the window and the downtime budget, no
@@ -295,72 +308,55 @@ simplified communication would be even easier (a control pannel with
 distinct button to notify our readiness, execution and end of
 procedure from our side, and triggering whatever procedure need to be
 done on the backend side) ?" Ruled: a control panel replaces the
-mailbox. The details below are proposed.
+mailbox. The owner then said: "buttons (number and value) need to be
+polished a bit, these were just propositions. the usage of this
+command pannel need to be well documented as well." The polished
+panel and its documentation are in [control-panel.md](control-panel.md).
+They are proposed, VM-Q20 to VM-Q23.
 
-**The buttons**, the same on every `change` mission:
+**The buttons** (control-panel §1–§2) come from the steps of a real
+cutover where the DBA asks the application team to act. The
+application team is the dev team's in-game name.
 
-| Button | The players say | The backend's procedure (examples; the mission defines it) |
+| Label | Declares | Valid from |
 |---|---|---|
-| **Ready** | "we are prepared; get ready on your side" | freeze the application's releases; drain a queue; stage the release |
-| **Executing** | "the cutover has started" | put the application in maintenance (writes refused, or held); stop a job |
-| **Done** | "our side is finished" | repoint the application's connection; deploy the release (the new column names, the PostgreSQL release); leave maintenance; lift the freeze |
-| **Abort** (recommended, VM-Q19) | "we are rolling back" | undo what Ready and Executing did: point back at the old node, the old release, leave maintenance, lift the freeze |
+| **Freeze changes** | "we are preparing": no release, no schema change, listed jobs held | Not started |
+| **Stop the application** | "go": the application in maintenance, its writes stopped | Frozen |
+| **Start the application on `<target>`** | "our side is done and checked": release, connection, maintenance off | Application stopped |
+| **Roll back to `<source>`** | "no-go": the old release and connection, maintenance off; the freeze stays | Application stopped; Running on `<target>` |
+| **Close the change** | "we are finished": the freeze lifted, held jobs released | Frozen; Running on `<target>` |
 
-- **Why Abort** (proposed): a real cutover has a no-go. Without the
-  button, players who press Executing and then find the target wrong
-  cannot get the application back onto the old side, so every failed
-  cutover becomes the backend's desync rather than a rollback they
-  chose. Abort is valid after Ready and before Done; it returns the
-  panel to its first state, so Ready can be pressed again. After Done
-  there is no Abort: rolling back a finished cutover is a migration of
-  its own. Four buttons is the minimum that covers a go and a no-go.
-- **No other input**: no free text, no request types, no parameters.
-  What each press does is the mission's, fixed at design time.
-- **Order is enforced, readiness is not** (proposed). The panel greys
-  out a button pressed out of order (Executing before Ready, Done
-  before Executing). It never checks whether the players' side is
-  really ready: pressing Executing before the target is in sync is
-  allowed, and its consequence (lost writes, failed reads) is the
-  lesson. Each button's `valid_when` checks (answer key, §4) run
-  GM-side at the press and are recorded, never shown to the players.
-- **Where**: a **Change** section on the bastion's home page, beside
-  its existing sections (Sites, Access, the starter pack), present only
-  in a game whose scenario has a `change` with a `panel:`; the page at
-  `/change/`, behind the tools password like the rest of the front
-  (`change` joins `docs`, `reports` and `status` among the paths a
-  `web_routes` entry may not take). It shows the four buttons, the
-  current step, and the history of presses with their times in the
-  customer's time zone (D129) and the backend's acknowledgement ("the
-  application is in maintenance since 14:12").
-- **How a press travels**: the same path as the fake cloud's console
-  forms (fake-cloud draft §2, §8): a small handler behind nginx writes
-  the press to a spool on the bastion; a GM-side loop pulls it through
-  the exec verb, runs the mission's procedure, and writes the step and
-  its time back for the page. Built once, it serves both the provider's
-  console and this panel. No new door into the infrastructure plane.
-- **What the procedures act on**: the scheduler nodes the dev team owns
-  (switch a node to the release's query repository; change one of its
-  connections; set it in maintenance, so its streams' calls fail or
-  wait, as the mission says), a job's schedule, the pooler when the
-  dev team owns it. Each is a named action of a small fixed set the
-  loop knows (`app-maintenance-on|off`, `deploy-release <name>`,
-  `repoint-app <node>`, `freeze-releases`, `unfreeze-releases`,
-  `pause-job <name>`), declared per mission in the answer key's
-  `panel:`, run with an optional delay in game time ("the release takes
-  two minutes to roll out").
-- **The log**: every press, its scenario and UTC time, the `valid_when`
-  results and each action's start and end, GM-side. It feeds the
-  downtime measure (§3: the planned outage runs from Executing's
-  maintenance to Done's; the measured one is still read from the
-  producers' logs, and the two are compared) and the evaluation (§6.5).
-- **The game assistant** reads the panel's state from a player-readable
-  file on the bastion (the step and the history), as it reads the rest
-  over SSH; it never presses a button: the cutover is the players'
-  decision (both definitions, CLAUDE.md "Two dialects").
-- **Reusable**: the panel, its handler, the loop and the action set are
-  the same for every `change` mission; a mission only fills `panel:`. A
-  change with no backend to coordinate (setting up a standby) has no
-  panel, and the home shows no Change section.
+- **Roll back settles VM-Q19**, the earlier "Abort".
+- **One fixed set** of five buttons for every `change` mission. A
+  mission fills in only the node names in the labels and the actions
+  behind each button (control-panel §5, VM-Q22).
+- **Order is enforced, readiness is not.** A button is greyed outside
+  its valid states, and the handler refuses and logs a stale press. An
+  early press is accepted. Its `valid_when` results are recorded
+  GM-side and judged afterwards (control-panel §4, §7.3).
+- **While an action runs**, the panel shows Stopping…, Starting…,
+  Rolling back… or Closing…, with the time it started and a one-line
+  description, and every button waits.
+- **Where**: a **Change** section on the bastion's home, beside Access,
+  Sites and Documents, only in a game with a panel. The page is at
+  `/change/`, so `change` joins the front's reserved paths. The players'
+  documentation is at `/docs/change-panel` (control-panel §6).
+- **How a press travels**: the fake cloud's console path (fake-cloud
+  draft §2, §8). A handler writes the press to a spool on the bastion,
+  and a GM-side loop pulls it through exec and runs the mission's
+  actions. The actions come from a fixed set: freeze, pause jobs,
+  maintenance, deploy a release, repoint (control-panel §7.2). There is
+  no new door into the infrastructure plane.
+- **The press log** feeds the downtime measure (§3) and the evaluation
+  (§6.5) (control-panel §7.4–§7.5):
+  - the planned outage runs from Stop's maintenance to Start's or Roll
+    back's end of it;
+  - the measured outage comes from the producers' logs;
+  - errors outside the planned outage are unplanned.
+- **The game assistant** learns the panel from the players' page and
+  reads its state file. It never presses a button (control-panel §8).
+- A change with no application to coordinate (setting up a standby, a
+  plan-only mission) has no panel.
 
 ### 6.4 The stance, with the panel in place
 
@@ -381,7 +377,7 @@ game":
   during play (maintenance, a release, a repoint) on the players'
   press, and the revised mapping is a handout delivered during play at
   a fixed scenario time. Both are written at design time and both are
-  bounded (four buttons, a fixed action set, the scenario's scheduled
+  bounded (five buttons, a fixed action set, the scenario's scheduled
   handouts). The owner's ruling on VM-Q15 implies the amendment.
   Proposed wording for when it reaches the spec: "in a `change`
   mission, the panel's procedures and the scenario's scheduled handouts
@@ -401,15 +397,18 @@ planted fault instances the GM may pick.
 
 | Failure mode or trap | What happens | Shows up | Judged |
 |---|---|---|---|
-| **Executing too early** | maintenance starts before the target is in sync or loaded | a long planned outage; or, if the method needs maintenance to stop writes, rows written between the last sync and Executing missing | the `valid_when` result at the press; downtime over budget; lost writes |
-| **Done too early** | the application is repointed and released before the data is verified | reads come back empty or partial; writes fail on missing tables or columns | lost or failed writes after Done; the feedback names the step skipped |
-| **The cutover without the panel** | the players repoint the pooler or switch the data by hand, never pressing Executing or Done | the application keeps writing to the old node (rows lost) or writes the old column names to the new schema (every write fails) | lost writes; errors after the cutover; a desync |
-| **Never pressing Done** | the application stays in maintenance | downtime grows to the end of the game | downtime over budget |
-| **Outside the window** | Executing pressed before or after the story's window | the press time against the window | a missed constraint |
-| **Abort not used** | the target is found wrong after Executing, and the players push on | a broken application after Done | the feedback: Abort was the step |
-| **The release still writes an old column** (planted) | the dev team's release has one query left on the legacy name | errors on one key after Done | *report*, or Abort and report; the dev team's bug, found by the players |
-| **The release needs a column the mapping dropped** (planted) | the dev team built against mapping v1, the players migrated v2 | errors after Done | *report*: the mapping change was not passed on |
-| **A job not paused** (planted) | a purpose's nightly job is not in the freeze, and runs during the cutover | writes to the old node mid-cutover | include it in the plan; *report* |
+| **No freeze** | the players sync or copy without pressing Freeze | a scheduled release or schema change of the application lands mid-sync; the subscription breaks or the copy is stale | the press log against the release's time; the plan |
+| **Stop too early** | maintenance starts long before the players can finish | a long planned outage | downtime against the budget and the scenario's best figure |
+| **Stop before the target is ready** | maintenance starts before the target is in sync or loaded, and the players then rush | rows written before the stop missing on the target | the `valid_when` result at Stop; lost writes |
+| **Start too early** | the application is switched before the data is checked | reads come back empty or partial; writes fail on missing tables or columns | the `valid_when` result at Start; failed or lost writes after Start |
+| **The cutover without the panel** | the players switch the data and never press Stop or Start, where the mission needs the application switched | the application keeps writing to the old node (rows lost), or writes the old column names to the new schema (every write fails) | errors outside the planned outage; lost writes; a desync |
+| **Never pressing Start** | the application stays in maintenance | downtime grows to the end of the game | downtime over budget |
+| **Never pressing Close** | the freeze stays and the held jobs never run | tonight's report missing (a `keep:` constraint) | Close absent from the log; the held job's runs |
+| **Outside the window** | Stop pressed before or after the story's window | the press time against the window | a missed constraint |
+| **Roll back not used** | the target is found wrong after Start, and the players push on | a broken application | the feedback: Roll back was the step |
+| **The release still writes an old column** (planted) | the dev team's release has one query left on the legacy name | errors on one key after Start | *report*, or Roll back and report: the dev team's bug, found by the players |
+| **The release needs a column the mapping dropped** (planted) | the dev team built against mapping v1, the players migrated v2 | errors after Start | *report*: the mapping change was not passed on |
+| **A job not held** (planted) | a purpose's nightly job is missing from the freeze's held jobs, and runs during the cutover | writes to the old node mid-cutover | include it in the plan; *report* |
 
 ## 7. PostgreSQL major upgrade
 
