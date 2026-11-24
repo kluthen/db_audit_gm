@@ -5,7 +5,9 @@ Status: **approved by the owner on 2026-11-24** with the
 wave 1: the spool's writers and root through the wrapper only (4, 8;
 spec D683, D684); the console on the open front, the master user's
 password on the home's Access section, the front's reach (3, 5, 9;
-spec D685, D686).
+spec D685, D686); the master user's password only in a game with a
+managed server, and its hold on the application databases and roles
+(3; spec D688, D691).
 
 It revises the access model in force at v1.0's release. That is the
 [v0.7 access model](../v0.7/access-model.md), and through it v0.6's and
@@ -45,8 +47,12 @@ added:
 
 - **The master user `admin`** exists only on a `managed-db` server,
   created at initdb by the brick's managed mode. Its password is a
-  per-game secret, shown with every other credential the players'
-  tools need on the bastion home's Access section (spec D675, D685).
+  per-game secret, existing only in a game with a `managed-db` server
+  (spec D688), shown with every other credential the players' tools
+  need on the bastion home's Access section and held in `~/.pgpass`
+  (spec D675, D685). At the data load it is made owner of the server's
+  application databases, and granted their roles with admin option, as
+  their creator would be (master spec 7.2; spec D691).
 - **The provider** starts at deployment, sampling only. It accepts the
   players' requests from the hand-over, and stops at teardown.
 - **A game restart** reverts every server to the scenario's types and

@@ -11,7 +11,13 @@ dependencies accepted for a time (11, 16; spec D682); the console on
 the open front, as every site has been since `bastion` 0.8.0, and the
 master user's password on the home's Access section (7.2, 8.1; spec
 D685); the example's forecast at hand-over, distinct from its monthly
-bill (12, 13, 14 item 7; spec D687).
+bill (12, 13, 14 item 7; spec D687). From chunk 3's findings: the master
+user's secret only in a game with a `managed-db` server (7.2, 11; spec
+D688); `pg_cron` off the allowlist (7.2, 7.4, 7.5, 7.8, 14 item 5, 19;
+spec D689); `cron.enable_superuser_jobs` never modifiable (7.4; spec
+D690); how `admin` comes to own the application databases, and a
+managed server's roles checked at the load (7.2; spec D691, D692);
+`admin` and the GM's reserved slots, a known limit (7.3; spec D693).
 
 The note below is the consolidation's, kept as written.
 
@@ -504,7 +510,7 @@ starts with `GM_PROVIDER_KIND=managed-db`.
 | Server-wide settings | the parameter set (7.4) | the files, `ALTER SYSTEM`, the sudo wrappers |
 | Logs | downloaded through the console or the CLI (7.6) | read on the node |
 | Restart | **reboot**, in the console or the CLI | `gm-restart-db` |
-| Jobs | `pg_cron`, once enabled (7.5) | the cron daemon and `pg_cron` |
+| Jobs | none in v1.1: `pg_cron` is off the allowlist (7.5) | the cron daemon and `pg_cron` |
 | The GM's side (the check role, validators, sealed checks, injection) | unchanged, through exec | unchanged |
 
 - The master user's password is the brick's secret
@@ -512,8 +518,27 @@ starts with `GM_PROVIDER_KIND=managed-db`.
   others: since `bastion` 0.8.0 that is the home page's Access section,
   which lists every credential the players' tools need, `dba`'s
   included (spec D675, D685). On a managed server it stands where
-  `dba`'s would.
-- `admin` owns the scenario's application databases.
+  `dba`'s would: on the Access section, and in `~/.pgpass` as `admin`'s.
+  - The secret exists only in a game with a `managed-db` server: the
+    `postgres` and `bastion` bricks declare it with the condition
+    `only_with_provider_kind: managed-db`, which holds when a node of the
+    scenario is a server of that kind, as `only_with_role` holds on a
+    node's role (spec D688).
+- `admin` owns the scenario's application databases. `gmctl load-data`
+  makes it so on a `managed-db` server, after the node's data files have
+  run as `postgres` (spec D691):
+  - each database of the node's `data.databases` is altered to
+    `OWNER TO admin`; the objects inside keep the owners the data files
+    gave them;
+  - `admin` is granted every role the data files create `WITH ADMIN
+    OPTION, INHERIT FALSE, SET FALSE`, as PostgreSQL grants a role's
+    creator (`createrole_self_grant` empty), so that it may make
+    itself a member of an application role, as a cloud's master user
+    may of the roles it created.
+- **The roles are made at initdb only.** Before its first step,
+  `load-data` checks that `admin` and `fogbank_admin` exist on the
+  server, and stops, naming the node, if either is missing (a data
+  directory initialised outside the managed mode; spec D692).
 
 ### 7.3 The roles
 
@@ -567,6 +592,15 @@ research P5, and repeated by the brick's stack test:
 - `pg_create_subscription`, with a password;
 - `CHECKPOINT`.
 
+**A known limit: the GM's reserve is shared** (spec D693).
+`pg_use_reserved_connections`, which `fogbank_admin` holds, lets
+`admin` take the two `reserved_connections` slots that are the GM check
+role's on every node. A sealed check can then be refused only if the
+players hold every ordinary slot and both reserved ones as `admin`.
+Accepted for v1.1, and stated in the brick's `docs/gm.md`; it is
+revisited with the managed variant "the application connects as the
+master user" (7.8), which would hold them all.
+
 ### 7.4 The parameter set
 
 **Where it lives.** An include file only the provider writes,
@@ -593,11 +627,11 @@ request against:
   `log_autovacuum_min_duration`, `log_line_prefix`;
 - `max_connections`, `idle_in_transaction_session_timeout`,
   `statement_timeout`, `lock_timeout`;
-- `shared_preload_libraries`, from `pg_stat_statements`, `pg_cron`,
-  `pgaudit`, `auto_explain` only;
+- `shared_preload_libraries`, from `pg_stat_statements`, `pgaudit`,
+  `auto_explain` only;
 - the settings of an enabled extension: `pg_stat_statements.*`,
-  `pgaudit.*`, `auto_explain.*`, `cron.*` (`cron.database_name` and
-  `cron.use_background_workers` excepted).
+  `pgaudit.*`, `auto_explain.*`. `cron.*` is not modifiable while
+  `pg_cron` is off the allowlist (7.5; spec D689).
 
 **Never modifiable**, because each is a shell or file path, or the
 game's own:
@@ -607,7 +641,11 @@ game's own:
 - `log_directory`, `data_directory`, `hba_file`, `config_file`;
 - `dynamic_library_path`, `session_preload_libraries`,
   `local_preload_libraries`;
-- `allow_alter_system`.
+- `allow_alter_system`;
+- `cron.database_name`, `cron.use_background_workers` and
+  `cron.enable_superuser_jobs`, which stay closed should `pg_cron`
+  return to the allowlist: the last lets jobs run as a superuser, the
+  provider's role (spec D690).
 
 A setting on neither list is refused as "not modifiable".
 
@@ -635,17 +673,20 @@ recomputed at every resize.
 - **Trusted extensions** are creatable by a database owner, as upstream
   allows.
 - **Others** come through the action **enable extension `<name>`
-  [`<database>`]**, from an allowlist: `pg_stat_statements`, `pg_cron`,
+  [`<database>`]**, from an allowlist: `pg_stat_statements`,
   `pgaudit`, `pg_buffercache`, `pgstattuple`, `pg_prewarm`.
   - The provider runs `CREATE EXTENSION` as the superuser, and grants
     the master user what a managed service's master user gets on it.
   - An extension that needs a preload is added to the parameter set's
     `shared_preload_libraries`, and waits for a reboot.
-- **`pg_cron`** is allowlisted only if the brick's stack test shows
-  that the master user cannot schedule a job that runs as another role
-  or in another database it doesn't own (research P5 could not test it
-  on a plain image). If the test shows it can, `pg_cron` leaves the
-  allowlist in v1.1, and no managed-db scenario uses it.
+- **`pg_cron` is off the allowlist in v1.1** (spec D689). The brick's
+  stack test (chunk 3, the build's wave log) found that the master user
+  can schedule no job as another role, nor in a database it may not
+  connect to, but can, once granted `schedule_in_database`, in a
+  database it doesn't own and may connect to, which 7.5's condition
+  excludes. No v1.1 scenario uses it: the example's nightly job runs on
+  a `vm` server. `pg_cron` may return with a later version's managed
+  variants of 7.8.
 
 ### 7.6 Logs
 
@@ -679,7 +720,7 @@ managed variants.
 | `pg-monitoring-option-absent` | the parameter set |
 | `governance-statement-log-personal` | the parameter set, or a per-role or per-database setting; the evidence is in the downloaded logs |
 | `pg-role-superuser` | becomes "the application connects as the master user" (later) |
-| `security-crontab-superuser`, `purpose-heavy-job-on-database-node` | through `pg_cron` |
+| `security-crontab-superuser`, `purpose-heavy-job-on-database-node` | through `pg_cron`, once it is allowlisted (after v1.1, 7.5) |
 | `pg-archive-command-silent` | none: archiving is the provider's, and backups come with the backup family |
 | `pg-hba-trust-remote` | none in v1.1 (7.7) |
 | `pg-table-autovacuum-off`, `pg-join-index-missing`, `pg-abandoned-replication-slot` | unchanged (SQL) |
@@ -1048,10 +1089,10 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 
 | What | Change | Version |
 |---|---|---|
-| `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
-| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
+| `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`, declared `only_with_provider_kind: managed-db`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
+| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; the master user's password on the home's Access section and in `~/.pgpass`, in a game with a `managed-db` server (7.2); `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
 | `scheduler` | none | 0.4.0 |
-| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
+| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files, a secret's `only_with_provider_kind`, 7.2); `inject.py` (`load-data`'s step on a `managed-db` server, 7.2); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
 | Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget); `network-overview` (a server's kind and type in its sizing line) | — |
 | The game assistant, both dialects | 8.6 | — |
 
@@ -1137,8 +1178,8 @@ appeared.
    the master user, the open-by-design list works, a static parameter
    change shows pending reboot until a reboot, and ALTER SYSTEM is
    refused to every role.
-5. `pg_cron` is allowlisted, or not, as 7.5's test decides, and the
-   stack test records which.
+5. `pg_cron` is off the extension allowlist, as 7.5's test decided:
+   the loader and the provider refuse it, its preload and its settings.
 6. The console's pages and forms, and every CLI verb, work against a
    live game. The spool is the only write path from the bastion.
 7. The budget page's figures equal 9.2's accrual and 9.3's forecast to
@@ -1261,8 +1302,6 @@ Read in the code at `1dae627` (research L1).
 
 **Left to the build:**
 
-- **`pg_cron` on a managed server**, decided by 7.5's stack test, with
-  the fallback already stated.
 - **The healthcheck timeout before a rollback**: 120 seconds unless the
   stack test measures a slower clean restart on the example's database,
   in which case the measured figure plus a margin, recorded in the

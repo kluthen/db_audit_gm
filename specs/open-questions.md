@@ -436,6 +436,22 @@ written, until v1.1 is archived.
   "instance"). Refs:
   [fogbank-console.md](versions/v1.1/fogbank-console.md) 8, 9.
 
+## v1.1: the build
+
+- **O330** (v1.1, raised 2026-11-24 from chunk 3's findings) — Fake
+  aging on a `managed-db` server. The fill sets
+  `autovacuum_naptime` with `ALTER SYSTEM` on every primary `postgres`
+  node (v0.6 fix 7, `fill.py`), and restores it the same way; with
+  `allow_alter_system = off` (7.4) a managed server refuses it, to
+  `postgres` too, so the example's fake-aged deploy (G5) fails there.
+  The deploy's hold is clear while `pg_cron` is off and archiving is
+  the provider's. Default (proposed): on a managed server the fill
+  writes the setting as a GM-marked line of the provider's include,
+  through `managed.py`'s writer, and its restore removes it before the
+  hand-over, never shown as the parameter set; placed in chunk 7.
+  Alternative: skip fix 7 there, recorded as not applied. Refs:
+  [build plan](versions/v1.1/build-plan.md) G6.
+
 
 ## v1.2: closed, kept until v1.2 is archived
 

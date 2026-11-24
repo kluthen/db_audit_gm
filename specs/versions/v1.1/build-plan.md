@@ -1,10 +1,17 @@
 # v1.1 — Build plan
 
-Status: v2 (2026-11-24): the request machinery built generically, one
-kind (capture W2, chunks 5, 7, 8; spec D680); D648's exposure class
-from wave 1's dependency checks (G4, spec D681); G4's preflight
-decisions (chunk 8; spec D682–D684); the example's forecast at
-hand-over (measurements; spec D687). v1, the first version,
+Status: v3 (2026-11-24): chunk 3's findings written in: the master
+user's secret only in a game with a `managed-db` server (capture W2,
+chunks 4, 6; spec D688); `pg_cron` off the allowlist and
+`cron.enable_superuser_jobs` never modifiable (chunk 7, measurements;
+spec D689, D690); `load-data`'s step on a managed server (chunks 7, 11;
+spec D691, D692); the shared reserve a known limit (spec D693); fake
+aging's `ALTER SYSTEM` on a managed server open (G6, spec O330). v2:
+the request machinery built generically, one kind (capture W2, chunks
+5, 7, 8; spec D680); D648's exposure class from wave 1's dependency
+checks (G4, spec D681); G4's preflight decisions (chunk 8; spec
+D682–D684); the example's forecast at hand-over (measurements; spec
+D687). v1, the first version,
 was written from the [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated on 2026-11-24 (spec
 D625–D643) and approved with them (G1, spec D678). The model is
@@ -63,6 +70,7 @@ released (G3).
 | G3 | v1.0 released: its release gate passed, merged into `dev` | v1.0's wave driver, owner | wave 1 | done (2026-11-24, on the owner's word without a gate of its own, spec D674) |
 | G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates, under D648's exposure class (spec D681) | security-advisor, called by the driver | chunks 3, 6, 8 | preflight run 2026-11-24 ([wave log](wave-log.md)): chunk 3 clear; chunks 6 and 8 cleared by the decisions taken under the owner's delegation: pgBadger's Perl XS dependencies accepted until a Debian 13 fix or 2027-02-01 (spec D682; its `.tech` note is security-advisor's, at the wave gates: wave 1's for `postgres`, wave 2's for the bastion); `fcgiwrap` as `www-data` through the wrapper, with its conditions (spec D683), and `sudo` for the wrappers only (spec D684), both in chunk 8 |
 | G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
+| G6 | Fake aging on a `managed-db` server (spec O330): the deploy's hold and the fill set server settings with `ALTER SYSTEM`, which `allow_alter_system = off` refuses there, to `postgres` too; ruled, and placed in a chunk, before wave 3's preflight | spec-writer, under the owner's delegation (the driver may ask the owner) | wave 3 (the chunk it is placed in); G5 | open |
 
 ## Waves
 
@@ -70,14 +78,14 @@ released (G3).
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | in progress |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | planned |
-| 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
+| 3 | 7, 8, 9 | wave 2; G4 for chunk 8; G6 ruled before its preflight | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
 wave 1 ──> wave 2: 4 (fit, render) ──> 5 (provider)   [capture W2: labels, implementation keys, state file, action registry, request kinds]
-                   4 ──> 6 (bastion 0.9.0, read side; G4)   [capture W2: state file]
-wave 2 ──> wave 3: 7 (managed actions); 8 (request path; G4); 9 (five faults)
+                   4 ──> 6 (bastion 0.9.0, read side; G4)   [capture W2: state file, the secret's condition]
+wave 2 ──> wave 3: 7 (managed actions, load-data's step; G6 if placed there); 8 (request path; G4); 9 (five faults)
 wave 3 ──> wave 4: 10 (skills, assistant) ──> 11 (the example)   [capture W4: the scenario document's Fogbank section]
 wave 4 gate (G5) ──> release gate
 ```
@@ -88,13 +96,17 @@ wave 4 gate (G5) ──> release gate
     `implementation.yaml` keys, the state file's JSON shape, the
     provider's action registry that chunk 7 plugs into, and the request
     machinery's kinds (the request's shape and `requests.py`'s
-    interface) that chunk 8 writes to and v1.2's panel will.
+    interface) that chunk 8 writes to and v1.2's panel will, and the
+    brick secret's condition `only_with_provider_kind` that chunk 6's
+    bastion declares.
   - In wave 4, 10 → 11 is a chain of two, fixed by capture W4.
 - **No shared source file** between chunks with no path between them:
   - in wave 1, 3 changes `bricks/postgres/` and the re-pins, while 1
     changes `tools/gm/model.py` and the skill's templates;
-  - in wave 3, 7 is `tools/gm/managed.py`, 8 is `bricks/bastion/`, and
-    9 is `faults/`.
+  - in wave 2, 4 changes `bricks/postgres/brick.yaml` and its docs, 6
+    `bricks/bastion/`;
+  - in wave 3, 7 is `tools/gm/managed.py`, `model.py`'s managed lists
+    and `inject.py`, 8 is `bricks/bastion/`, and 9 is `faults/`.
 
 ## Workflow deltas
 
@@ -151,7 +163,7 @@ wave 4 gate (G5) ──> release gate
 | Measurement or check | Who runs it | Records |
 |---|---|---|
 | The master user's closed list and open-by-design list (master spec 7.3) on the built `postgres` 0.6.0 | chunk 3's stack test | pass or fail per path, in the wave log |
-| `pg_cron` under the master user: whether it can schedule a job as another role or in a database it doesn't own (master spec 7.5) | chunk 3's stack test | allowlisted or not; chunk 7 takes the result |
+| `pg_cron` under the master user: whether it can schedule a job as another role or in a database it doesn't own (master spec 7.5) | chunk 3's stack test | done: it can, in a database it doesn't own; off the allowlist (spec D689), built by chunk 7 |
 | A clean restart's time on a database the example's size, against the 120 s rollback timeout (master spec 6.8, 19) | chunk 5's stack test | the figure; the timeout raised if needed |
 | A resize's downtime as a client sees it (research P2's 4 s, for comparison) | wave 2's gate | the figure, with machine and date |
 | The example's bill: 1 014 € a month at the planted types and 393 € a month after the expected changes; at hand-over, the spend to date and 9.3's forecast, 786.20 € and 1 000.11 € for a hand-over on 24 November at 14:00 (not the monthly 1 014 €; spec D687); to the cent (master spec 12, 14 item 7) | chunk 2's unit test; the live figures at G5, against 9.2 and 9.3 for that game's period and hand-over | both |
@@ -316,7 +328,7 @@ Docker: heavy
 
 Status: planned
 Wave: 2
-Depends on: chunks 1, 2
+Depends on: chunks 1, 2, 3
 Architecture capture: W2 (shared with 5, 6):
 - the labels `fogbank.kind` and `fogbank.type`;
 - `implementation.yaml`'s `provider:` block (the ratio, each server's
@@ -331,25 +343,43 @@ Architecture capture: W2 (shared with 5, 6):
   wrapper; the interface of `tools/gm/requests.py`, the claim-and-state
   library (register a kind with its spool, state file and handlers;
   claim; append an event; write the state back); `fogbank` the one kind
-  registered.
+  registered;
+- a brick secret's condition `only_with_provider_kind: <kind>` (spec
+  D688): the secret is generated and mounted only in a game where a
+  node is a server of that kind, as `only_with_role` is on a node's
+  role; the loader's brick check refuses a kind outside the format's.
 
-Docker: none
+Docker: none (the `postgres` brick changes in `brick.yaml` and its docs
+only, no image file; its build and stack test run at the wave gate)
 
 - Goal: a scenario with servers fits and renders: derived resources, the
   expected-fixes check, labels, the managed mode, and the bastion's
-  initial state and price list.
+  initial state and price list. The master user's secret reaches only a
+  game with a `managed-db` server.
 - Scope: in:
   - `gmctl fit --reservation-ratio` (default 0.5);
   - the expected-fixes check;
   - the render of labels and of `GM_PROVIDER_KIND`;
   - the initial state file and price list delivered to the bastion
     (a config);
-  - `localimpl` recording the provider's block.
+  - `localimpl` recording the provider's block;
+  - the condition `only_with_provider_kind` (W2): the loader's brick
+    check (`model.py`), `localimpl.node_secret_declarations`, and its
+    line in the format's documentation beside `only_with_role`;
+  - `postgres` 0.6.0's `fogbank_admin_password` declared with
+    `only_with_provider_kind: managed-db`, still `handed_over: true`
+    (master spec 7.2, spec D685), and its line in the brick's
+    `docs/gm.md`; 0.6.0 is unreleased, so no version bump.
 
-  Out: the live check and every action (chunk 5).
+  Out: the live check and every action (chunk 5); the bastion's own
+  declaration, its Access row and `~/.pgpass` (chunk 6).
 - Files: `tools/gm/fit.py`, `tools/gm/render.py`,
-  `tools/gm/localimpl.py`, `tools/tests/test_fit.py`,
-  `tools/tests/test_render.py`.
+  `tools/gm/localimpl.py`, `tools/gm/model.py` (the brick check),
+  `tools/tests/test_fit.py`, `tools/tests/test_render.py`,
+  `tools/tests/test_deploy.py`, `tools/tests/test_model.py`;
+  `bricks/postgres/brick.yaml`, `docs/gm.md`;
+  `.claude/skills/scenario-format/SKILL.md`,
+  `templates/brick.yaml`.
 - Spec sections:
   [master spec](master-spec.md#65-resources-and-the-capacity-check) 6.5,
   [6.11](master-spec.md#611-how-the-gm-sets-it-up-and-runs-it),
@@ -359,9 +389,21 @@ Docker: none
   - `fixture-fogbank` fits and renders, its stack file holding each
     server's type limits, ratio reservations and labels;
   - an expected type that doesn't fit is refused, naming the instance;
-  - every existing fit and render test is green.
+  - a scenario with no `managed-db` server generates, mounts and hands
+    over no `fogbank_admin_password`: the expectations chunk 3 marked
+    "until v1.1 chunk 4" or added for it in `test_fit.py` and
+    `test_deploy.py` revert to their 0.5.1 form;
+  - `fixture-fogbank` mounts it on its `managed-db` server, and
+    `gmctl status` shows it handed over;
+  - a brick naming an unknown kind in `only_with_provider_kind` is
+    refused by the loader;
+  - every existing fit and render test is green, and
+    `test_brick_docs.py` passes.
 - Verification: chunk checks.
-- Split rule: none expected (five files, two of them tests).
+- Split rule: 4a fit and render (`fit.py`, `render.py`, `localimpl.py`'s
+  provider block, their tests); 4b the secret's condition (`model.py`,
+  `localimpl.py`'s declarations, the `postgres` brick and its docs, the
+  format's documentation, the reverted expectations).
 
 ### Chunk 5 — The provider
 
@@ -450,6 +492,12 @@ Docker: heavy
   - the `fogbank` CLI's read verbs (`servers`, `show`, `types`,
     `events`, `budget`, `params`, `logs` without `--download`);
   - pgBadger installed;
+  - the master user's password (master spec 7.2, spec D685, D688): the
+    bastion declares `fogbank_admin_password` as the `postgres` brick
+    does (`only_with_provider_kind: managed-db`, `handed_over: true`);
+    when it is mounted, the home's Access section gains a row for the
+    managed databases (role `admin`, its password) and `~/.pgpass` an
+    `admin` line beside `dba`'s;
   - the re-pins to 0.9.0.
 
   Out: forms, write verbs, the spool and its wrapper (chunk 8).
@@ -467,14 +515,18 @@ Docker: heavy
 - Spec sections:
   [master spec](master-spec.md#81-where-the-console-sits) 8.1,
   [8.2](master-spec.md#82-pages), [8.4](master-spec.md#84-the-fogbank-cli),
-  [9.4](master-spec.md#94-the-budget-page), [7.6](master-spec.md#76-logs);
+  [9.4](master-spec.md#94-the-budget-page), [7.6](master-spec.md#76-logs),
+  [7.2](master-spec.md#72-the-managed-mode);
   items 6, 7, 11.
 - Atoms: none.
 - Done when:
   - the stack test renders every page from a fixture state file;
   - every read verb prints its page;
-  - a bastion with no state file serves its home page exactly as 0.8.0
-    did;
+  - with the secret mounted (a fixture value), the Access section shows
+    `admin`'s password and `~/.pgpass` holds its `admin` line, `player`
+    only;
+  - a bastion with no state file and no master user's secret serves its
+    home page and `~/.pgpass` exactly as 0.8.0 did;
   - pgBadger runs on a fixture log;
   - every scenario and fixture loads at 0.9.0.
 - Verification: chunk checks; G4's post-change check at wave 2's gate.
@@ -491,7 +543,8 @@ W2's).
 Docker: light (a `postgres` 0.6.0 throwaway)
 
 - Goal: the provider applies a managed server's parameter set, enables
-  an allowlisted extension, and lists and downloads its logs.
+  an allowlisted extension, and lists and downloads its logs;
+  `load-data` gives `admin` the application databases.
 - Scope: in:
   - the actions as verbs of the `fogbank` kind, registered on the
     provider's action registry (W2); the kind-agnostic machinery,
@@ -502,29 +555,52 @@ Docker: light (a `postgres` 0.6.0 throwaway)
   - "pending reboot" read from `pg_settings`;
   - the `pending` settings planted at T0;
   - recomputing formulas at a resize;
-  - enable extension, from the allowlist as chunk 3's measurement left
-    it;
+  - enable extension, from the allowlist without `pg_cron` (spec D689);
+  - `model.py`'s managed lists brought to 7.4 and 7.5 (spec D689,
+    D690), which the loader and the provider both read: `pg_cron` out
+    of `EXTENSION_ALLOWLIST` and `PRELOAD_LIBRARIES`, `"cron."` out of
+    `EXTENSION_SETTINGS`, `"cron.enable_superuser_jobs"` added to
+    `NEVER_MODIFIABLE` (`STATIC_SETTINGS` may keep its `cron.*` names);
   - log list and download into `~/fogbank-logs/<server>/` on the
-    bastion.
+    bastion;
+  - `load-data`'s step on a `managed-db` server (master spec 7.2; spec
+    D691, D692): before the node's first data file, `admin` and
+    `fogbank_admin` checked present, else a stop naming the node; after
+    its data files, each database of `data.databases` `OWNER TO admin`,
+    and every role the files create granted to `admin` `WITH ADMIN
+    OPTION, INHERIT FALSE, SET FALSE`, as `postgres`.
 - Files: `tools/gm/managed.py` (new), `tools/tests/test_managed.py`
-  (new).
+  (new); `tools/gm/model.py` (the lists), `tools/tests/test_model.py`;
+  `tools/gm/inject.py` (`load-data`'s step), `tools/tests/test_inject.py`.
 - Spec sections:
-  [master spec](master-spec.md#74-the-parameter-set) 7.4,
+  [master spec](master-spec.md#72-the-managed-mode) 7.2,
+  [7.4](master-spec.md#74-the-parameter-set),
   [7.5](master-spec.md#75-extensions), [7.6](master-spec.md#76-logs);
-  item 4.
+  items 4, 5.
 - Atoms: none.
 - Done when:
   - on a throwaway managed server, a dynamic change applies;
   - a static change shows pending reboot, until a reboot applies it;
   - a setting off the list and a value out of its envelope are refused,
     with nothing written;
+  - `cron.enable_superuser_jobs` and any `cron.*` setting are refused
+    as not modifiable, by the loader and by the provider;
   - a downsize whose shared memory won't fit is refused;
-  - an extension is enabled;
+  - an extension is enabled; `pg_cron` is refused, as an extension and
+    as a preload, by the loader and by the provider;
   - a log file lands on the bastion owned by `player`;
+  - after `load-data` on a throwaway managed server, `admin` owns each
+    database of the node's `data.databases`, can `GRANT <a data role>
+    TO admin` and `SET ROLE` to it, and a managed node lacking `admin`
+    stops `load-data` with the node named;
+  - a scenario without a managed server loads its data exactly as
+    before (`test_inject.py`);
   - `requests.py` is unchanged by the chunk, and `test_requests.py`
     still passes.
 - Verification: chunk checks.
-- Split rule: none expected (two files).
+- Split rule: 7a the parameter set, extensions and the lists
+  (`managed.py`, `model.py`, their tests); 7b the logs and `load-data`'s
+  step (`managed.py`'s log actions, `inject.py`, their tests).
 
 ### Chunk 8 — The request path: write verbs, forms, the spool
 
@@ -688,7 +764,7 @@ Docker: none
 
 Status: planned
 Wave: 4
-Depends on: chunks 1, 3, 6, 8, 9, 10 (capture W4)
+Depends on: chunks 1, 3, 6, 7, 8, 9, 10 (capture W4)
 Architecture capture: W4 (above).
 Docker: light (fit and render only; the deploy is G5's)
 

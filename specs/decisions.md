@@ -440,3 +440,41 @@ Take the next number from `doc-ids`; no ID is reused.
   [v1.1 master spec](versions/v1.1/master-spec.md#12-the-example-scenario)
   12, 14 item 7; [build plan](versions/v1.1/build-plan.md) measurements;
   the example's `gm/notes.md`.
+- **D688 (2026-11-24, spec-writer under the owner's delegation, "ok,
+  i'll [let] you resolve these conflicts as you can"; delegated, the
+  owner may revisit; found by chunk 3): `fogbank_admin_password` only
+  in a game with a `managed-db` server,** through a brick secret's
+  condition `only_with_provider_kind`, as `only_with_role`; the
+  `postgres` and `bastion` bricks declare it. It stays handed over: it
+  is `admin`'s, the players' master user (7.2, D685), not the
+  provider's. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#72-the-managed-mode)
+  7.2, 11; [build plan](versions/v1.1/build-plan.md) chunks 4, 6, W2.
+- **D689 (2026-11-24, spec-writer, delegated as D688; chunk 3's
+  measurement): `pg_cron` off the extension allowlist in v1.1,** with
+  its preload and `cron.*` settings: `admin` can schedule into a
+  database it doesn't own. No v1.1 scenario relies on it. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#75-extensions) 7.2,
+  7.4, 7.5, 7.8, 14 item 5; build plan chunk 7.
+- **D690 (2026-11-24, spec-writer, delegated as D688):
+  `cron.enable_superuser_jobs` never modifiable,** with
+  `cron.database_name` and `cron.use_background_workers`, should
+  `pg_cron` return: superuser jobs are the provider's. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#74-the-parameter-set)
+  7.4; build plan chunk 7 (`model.py`'s `NEVER_MODIFIABLE`).
+- **D691 (2026-11-24, spec-writer, delegated as D688): how `admin` owns
+  the application databases:** `load-data` on a `managed-db` server
+  alters each of `data.databases` to `OWNER TO admin` and grants it the
+  data files' roles `WITH ADMIN OPTION`, as their creator. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#72-the-managed-mode)
+  7.2; access model 3; build plan chunk 7; the example's background.
+- **D692 (2026-11-24, spec-writer, delegated as D688): a managed
+  server's roles checked at `load-data`,** which stops, naming the
+  node, when `admin` or `fogbank_admin` is missing; the loader and
+  `fit` cannot see a volume. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#72-the-managed-mode)
+  7.2; build plan chunk 7.
+- **D693 (2026-11-24, spec-writer, delegated as D688): `admin` taking
+  the GM's two reserved slots is a known limit of v1.1;** removing
+  `pg_use_reserved_connections` would rebuild `postgres` 0.6.0 for a
+  rare case. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#73-the-roles) 7.3.

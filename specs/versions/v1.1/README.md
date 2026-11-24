@@ -7,8 +7,10 @@ Wave 1 started the same day ([wave log](wave-log.md)). Amended in wave
 1 under the owner's delegation (the documents' status notes): the
 request machinery built generically for v1.2's panel (D680), the
 exposure class (D681), G4's decisions (D682–D684), the console on the
-open front (D685), the example's forecast at hand-over (D687); the
-build plan is at v2.
+open front (D685), the example's forecast at hand-over (D687); from
+chunk 3's findings, the master user's secret (D688), `pg_cron` off the
+allowlist (D689, D690), `load-data` on a managed server (D691, D692),
+the shared reserve a known limit (D693); the build plan is at v3.
 
 ## Goal
 
@@ -43,16 +45,16 @@ The research is on branch `research/fake-cloud`.
 |---|---|---|
 | [master-spec.md](master-spec.md) | The consolidated specification | approved (D678), amended in wave 1 |
 | [access-model.md](access-model.md) | Who may do what with Fogbank: a delta on the access model in force at v1.0's release | approved (D678), amended in wave 1 |
-| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v2 |
+| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v3 |
 | [wave-log.md](wave-log.md) | The build's execution record | the driver's |
 | [fogbank-cloud.md](fogbank-cloud.md), [fogbank-managed-db.md](fogbank-managed-db.md), [fogbank-console.md](fogbank-console.md), [fogbank-formats.md](fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; the working record until v1.1 is archived |
 | [skerrow-ferries-cloud/](skerrow-ferries-cloud/scenario.yaml) | The example scenario's draft: `scenario.yaml`, the answer key, the brief, the GM's notes | a draft out of the loader's reach until build plan chunk 11 moves it to `scenarios/` |
 
 ## Open
 
-- No open question. The points left to the build are in the master
-  spec, section 19; the gates still open are in the
-  [build plan](build-plan.md#gates).
+- **O330**: fake aging's `ALTER SYSTEM` on a managed server (G6). The
+  points left to the build are in the master spec, section 19; the
+  gates still open are in the [build plan](build-plan.md#gates).
 
 ## Release notes
 
