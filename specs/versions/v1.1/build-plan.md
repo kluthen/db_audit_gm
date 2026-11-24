@@ -48,17 +48,17 @@ released (G3).
 
 | Gate | What | Cleared by | Blocks | Status |
 |---|---|---|---|---|
-| G1 | The master spec, the access model and this plan approved | owner | every chunk | open |
-| G2 | `v1.1-fogbank-spec` merged into `dev` (after `doc-ids compare dev v1.1-fogbank-spec`; the example's draft stays under `specs/`) | owner's word, driver | wave 1 | open |
-| G3 | v1.0 released: its release gate passed, merged into `dev` | v1.0's wave driver, owner | wave 1 | open |
-| G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates | security-advisor, called by the driver | chunks 3, 6, 8 | open |
+| G1 | The master spec, the access model and this plan approved | owner | every chunk | done (2026-11-24, spec D678) |
+| G2 | `v1.1-fogbank-spec` merged into `dev` (after `doc-ids compare dev v1.1-fogbank-spec`; the example's draft stays under `specs/`) | owner's word, driver | wave 1 | done (2026-11-24, `dev` `e009486`, spec D678) |
+| G3 | v1.0 released: its release gate passed, merged into `dev` | v1.0's wave driver, owner | wave 1 | done (2026-11-24, on the owner's word without a gate of its own, spec D674) |
+| G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates | security-advisor, called by the driver | chunks 3, 6, 8 | preflight run 2026-11-24 ([wave log](wave-log.md)): chunk 3 clear; chunks 6 and 8 open on the owner's decisions |
 | G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
 
 ## Waves
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | planned |
+| 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | in progress |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | planned |
 | 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
@@ -149,7 +149,7 @@ wave 4 gate (G5) ──> release gate
 
 ### Chunk 1 — The format and the loader
 
-Status: planned
+Status: in progress
 Wave: 1
 Depends on: G1, G2, G3
 Architecture capture: W1: the scenario and node `provider:` keys as the
@@ -197,7 +197,7 @@ Docker: none
 
 ### Chunk 2 — `fogbank.py`: types, prices, formulas, the bill
 
-Status: planned
+Status: in progress
 Wave: 1
 Depends on: G1, G2, G3
 Architecture capture: W1: the module's functions (`ladder()`,

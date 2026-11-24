@@ -1,0 +1,61 @@
+# v1.1 — Wave log
+
+The execution record of the [build plan](build-plan.md): preflights,
+gates, what moved and why, reports to the owner, cost figures.
+
+## Wave 1 (started 2026-11-24)
+
+**Chunks**: 1 (format, loader), 2 (`fogbank.py`), 3 (`postgres` 0.6.0).
+Branch `v1.1-w1`, worktree `/home/bastien/work/db_audit_gm-wt/v1.1-w1`,
+cut from `dev` `573b8ae` (after G2's merge `e009486` and v1.2-spec's
+merge, both on the owner's word).
+
+**Gates at the start**: G1 and G2 done (D678); G3 done on the owner's
+word, v1.0 tagged without a gate of its own (D674); v1.0's carried
+gating list joins v1.1's release gate.
+
+**Preflight**: no intent record and no data register (plan, "Read
+first"), so no documentalist or data-steward pass. Capture W1 is the
+interface the plan's chunk texts state (chunk 1's keys, chunk 2's
+functions, chunk 3's `GM_PROVIDER_KIND`); nothing else is recorded.
+
+**G4 preflight** (security-advisor, 2026-11-24, lookups only):
+- Chunk 3, `postgres` 0.6.0: clear. PostgreSQL 19.0, PGDG
+  `19.0-2.pgdg13+1` (packaging revision); the existing exact pins
+  (`pg_cron`, `pgaudit`, `pgcluu`) still hold. Condition: build from a
+  freshly pulled `debian:13-slim` (13.8 since 2026-11-23) with `--pull
+  --no-cache`, else the cached 13.7 layer keeps glibc deb13u4 and OpenSSL
+  3.5.7.
+- Chunk 6, pgBadger on the bastion: **owner decision**. pgBadger 13.3
+  (PGDG) hard-depends on `libjson-xs-perl` (7 open, 4 critical) and
+  `libtext-csv-xs-perl` (8 open, `no-dsa` in trixie); fixes in
+  forky/sid only. Already in `postgres` since pgBadger came in,
+  untracked. Reachability read in the source: JSON::XS encode only;
+  three Text::CSV_XS issues (CPU, leak, a stray byte) on crafted
+  csvlogs, run as `player`, no privilege boundary. Proposed: accept
+  until a trixie fix or 2027-02-01, recorded as a `.tech` note.
+- Chunk 6/8, `fcgiwrap` 1.1.0-16 (libfcgi 2.4.5-0.1, spawn-fcgi
+  1.6.6-1): clear, with conditions: install `spawn-fcgi` with it and
+  assert no `systemd` pulled in; a unix socket mode 0660 root:www-data in
+  a directory `player` cannot reach, never TCP; nginx sets a fixed
+  `SCRIPT_FILENAME`. Design point for spec-writer: spec 8.3 runs it as
+  root; www-data plus the sudo wrapper would remove the root CGI.
+- Chunk 8, a new `sudo` on the bastion (1.9.16p2-3+deb13u5): clear, but
+  with 0.8.0's empty `player` password Debian's PAM `nullok` accepts it:
+  the sudoers file holds only the NOPASSWD wrapper line, and `player` is
+  never in the `sudo` group. Any helper written in Python (not on the
+  bastion) is a new runtime and needs its own check.
+- `.tech` and `SECURITY_TODO.md` untouched; post-change updates at the
+  wave gates.
+
+**Host**: junior-week games and their overnight agings run on this
+host until 2026-11-27. Owner, 2026-11-24: Docker runs in the afternoons
+only, and "ensure that this afternoon's session don't drop current
+game" (Tuesday's stack, maybe played this afternoon or Wednesday
+morning). The driver holds `/tmp/dbagm-docker.lock` while a game is
+played or ages.
+
+**Open with the owner**: v1.2's overlaps with v1.1 (v1.2's page, 16
+items; items 1, 3 and 14 bear on v1.1's waves 2 and 3); the stale
+"console behind the tools password" in v1.1's spec since D675; the G4
+decisions above.
