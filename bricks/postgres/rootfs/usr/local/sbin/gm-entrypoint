@@ -25,14 +25,25 @@
 #      scenario with a pooler node), PgBouncer's lookup role
 #      pgbouncer_lookup and its function gm_pgbouncer.lookup; not on a
 #      standby (standby.signal), whose roles come from its primary;
-#   8. writes the player's ~/.pgpass (not on a `no-access` node, which has
-#      no player) and, when crontab roles' secrets are mounted, the
+#   8. writes the player's ~/.pgpass (not on a `no-access` node nor in the
+#      managed mode, which have no player) and, when crontab roles' secrets are mounted, the
 #      crontab's password file /run/gm-cron/pgpass; on a standby
 #      (GM_STANDBY_OF), the replication password file
 #      /run/gm-replication/pgpass; with a vault (GM_VAULT_TARGET), the
 #      files vault-post reads, /run/gm-vault/target and credential.
 # Every start also gives the seeded files their owner and mode back
 # (step 4), as gm-reload-db and gm-restart-db do.
+#
+# The managed mode (v1.1 master spec 7.2 to 7.7; capture W1: the variable
+# GM_PROVIDER_KIND, the include path /etc/fogbank/params.conf, the secret
+# fogbank_admin_password, the roles' names), GM_PROVIDER_KIND=managed-db, a
+# Fogbank Cloud `managed-db` server: no `player` account, key, sudo rules or
+# ~/.pgpass, whatever the write policy (step 1); the seeded configuration
+# root-owned 0644 in a root-owned /etc/postgresql, postgresql.conf ending
+# with `allow_alter_system = off` and the include of the provider's
+# parameter set /etc/fogbank/params.conf (step 4); at initdb, the group
+# role fogbank_admin and the master user admin instead of `dba` (step 6).
+# The marker /run/gm/managed-db tells gm-reload-db and gm-restart-db.
 set -eu
 
 PG_MAJOR=19
@@ -56,6 +67,14 @@ ACCOUNTS_SRC=/usr/local/lib/gm/accounts  # the image's account files (Dockerfile
 ACCOUNTS_DIR=/run/gm-accounts            # what /etc/passwd, group, shadow, gshadow and
                                          # /etc/sudoers.d/gm-player link to
 OPTIONS_KNOWN="monitoring"               # brick.yaml's options:
+FOGBANK_DIR=$STATE_DIR/fogbank           # the provider's directory; /etc/fogbank links here
+                                         # (Dockerfile): on the root-owned volume gmstate
+FOGBANK_PARAMS=/etc/fogbank/params.conf  # the parameter set (master spec 7.4)
+MANAGED_MARKER=/run/gm/managed-db        # read by gm-reload-db and gm-restart-db
+# The master user's group role: its predefined roles, granted with admin
+# option, and the user-settable allowlist it may SET (master spec 7.3).
+FOGBANK_ROLES="pg_monitor, pg_signal_backend, pg_checkpoint, pg_maintain, pg_read_all_settings, pg_read_all_stats, pg_stat_scan_tables, pg_create_subscription, pg_use_reserved_connections"
+FOGBANK_SET_PARAMETERS="log_min_duration_statement, log_statement, log_lock_waits, log_temp_files, log_min_messages, deadlock_timeout, track_io_timing, temp_file_limit, session_replication_role, lc_messages"
 # The node's write policy and options, as render passes them (v0.3 capture
 # W1 item 5; v0.5 capture W1 item 0): unset means `fixable` and none.
 WRITE_POLICY=${GM_WRITE_POLICY:-fixable}
@@ -74,22 +93,24 @@ die() { log "fatal: $*"; exit 1; }
 # chmod_setgid <dir> <group> <mode>: chmod run with <group> as gid, so the
 # kernel keeps the setgid bit without CAP_FSETID (root is not in <group>).
 chmod_setgid() { setpriv --regid="$2" --clear-groups -- chmod "$3" "$1"; }
-# restore_seeded <file>...: owner postgres:pgconf, mode 0664 (the database
-# node is fixable only), content untouched. Opened without following a
-# symlink and changed through the open file, so a player's symlink or a
-# swap during the change never redirects root's chown or chmod; anything
-# but a regular file is left alone. Same code in gm-reload-db and
-# gm-restart-db.
+# restore_seeded <owner> <group> <mode> <file>...: the files' owner and
+# mode (postgres pgconf 0664 on a node as before, the database node being
+# fixable only; root root 0644 in the managed mode), content untouched.
+# Opened without following a symlink and changed through the open file, so
+# a player's symlink or a swap during the change never redirects root's
+# chown or chmod; anything but a regular file is left alone. Same code in
+# gm-reload-db and gm-restart-db.
 restore_seeded() {
     perl -e '
         use strict; use warnings; use Fcntl qw(O_RDONLY O_NOFOLLOW O_NONBLOCK);
-        my $uid = getpwnam("postgres"); my $gid = getgrnam("pgconf");
-        defined $uid && defined $gid or die "no postgres or pgconf\n";
+        my ($user, $group, $mode) = (shift, shift, oct(shift));
+        my $uid = getpwnam($user); my $gid = getgrnam($group);
+        defined $uid && defined $gid or die "no $user or $group\n";
         for my $p (@ARGV) {
             sysopen(my $fh, $p, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) or next;
             if (-f $fh) {
                 chown($uid, $gid, $fh) or warn "chown $p: $!\n";
-                chmod(0664, $fh) or warn "chmod $p: $!\n";
+                chmod($mode, $fh) or warn "chmod $p: $!\n";
             }
             close($fh);
         }' "$@"
@@ -123,6 +144,22 @@ without_player() {
         }' "$1"
 }
 
+# The managed mode (capture W1): managed-db; unset, empty or vm, the node
+# as before (a `vm` server, and every node outside the provider).
+case ${GM_PROVIDER_KIND:-} in
+    managed-db) managed=yes ;;
+    ''|vm) managed= ;;
+    *) die "GM_PROVIDER_KIND ${GM_PROVIDER_KIND} is not managed-db or vm" ;;
+esac
+# No player: a `no-access` node, or the managed mode.
+no_player=
+{ [ "$WRITE_POLICY" = no-access ] || [ -n "$managed" ]; } && no_player=yes
+if [ -n "$managed" ]; then
+    SEEDED_OWNERSHIP="root root 0644"
+else
+    SEEDED_OWNERSHIP="postgres pgconf 0664"
+fi
+
 # --- 1. /run and the accounts -------------------------------------------
 # Leftovers of a previous container (s6 state, sockets, pid files) must
 # not survive into this one.
@@ -131,13 +168,14 @@ find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
 cd /
 # The account files first: until they are written, no name resolves (the
 # links in /etc point into /run). By number, then. A `no-access` node (a
-# third party's, v0.5 master spec 10.2) has no `player` account, no group
-# of its own, no membership of pgconf and no sudo rules: the rules' file
-# is absent, which sudo's @includedir skips.
+# third party's, v0.5 master spec 10.2), and a node in the managed mode,
+# have no `player` account, no group of its own, no membership of pgconf
+# and no sudo rules: the rules' file is absent, which sudo's @includedir
+# skips.
 install -d -m 0755 "$ACCOUNTS_DIR"
 chown 0:0 "$ACCOUNTS_DIR"
-case $WRITE_POLICY in
-    no-access)
+case $no_player in
+    yes)
         for f in passwd shadow; do
             without_player "$ACCOUNTS_SRC/$f" "" > "$ACCOUNTS_DIR/$f"
         done
@@ -162,6 +200,7 @@ install -d -o root -g root -m 0755 /run/sshd
 install -d -o root -g root -m 0700 /run/sshd-keys
 install -d -o root -g root -m 0700 /run/gm
 install -d -o root -g root -m 1777 /run/tmp
+[ -n "$managed" ] && : > "$MANAGED_MARKER"
 
 # --- 2. sshd host key ---------------------------------------------------
 ssh-keygen -q -t ed25519 -N '' -C '' -f /run/sshd-keys/ssh_host_ed25519_key
@@ -177,13 +216,25 @@ for o in $OPTIONS; do
     esac
     [ "$o" = monitoring ] && with_monitoring=yes
 done
-required="dba_password"
-[ "$WRITE_POLICY" = no-access ] || required="player_ssh_pubkey $required"
+# The managed mode's players' login is the master user admin (secret
+# fogbank_admin_password), never `dba`: neither the role nor its secret.
+if [ -n "$managed" ]; then
+    required="fogbank_admin_password"
+else
+    required="dba_password"
+    [ -n "$no_player" ] || required="player_ssh_pubkey $required"
+fi
 [ -n "$with_monitoring" ] && required="$required monitoring_password"
 for s in $required; do
     [ -s "$SECRETS_DIR/$s" ] || die "secret $SECRETS_DIR/$s is missing or empty"
 done
-dba_password=$(read_secret dba_password)
+dba_password=
+admin_password=
+if [ -n "$managed" ]; then
+    admin_password=$(read_secret fogbank_admin_password)
+else
+    dba_password=$(read_secret dba_password)
+fi
 monitoring_password=
 [ -n "$with_monitoring" ] && monitoring_password=$(read_secret monitoring_password)
 # The standby mode: the primary's node name, and the replication role's
@@ -250,8 +301,16 @@ done
 unset f name role pw
 
 # --- 4. configuration, seeded once ---------------------------------------
-chown postgres:pgconf "$CONF_DIR"
-chmod_setgid "$CONF_DIR" pgconf 2775
+# The managed mode: the provider's configuration, root-owned, which
+# postgres reads and nobody else writes (master spec 7.2); the leading 0
+# clears the image's setgid bit, which a plain mode leaves on a directory.
+if [ -n "$managed" ]; then
+    chown root:root "$CONF_DIR"
+    chmod 00755 "$CONF_DIR"
+else
+    chown postgres:pgconf "$CONF_DIR"
+    chmod_setgid "$CONF_DIR" pgconf 2775
+fi
 # The marker lives on its own volume (gmstate), root-owned: neither player
 # (group pgconf) nor postgres can remove, rename or replace it.
 chown root:root "$STATE_DIR"
@@ -260,9 +319,20 @@ if [ ! -e "$MARKER" ]; then
     for f in $SEED_FILES; do
         [ -f "$SEED_DIR/$f" ] || die "seed file $SEED_DIR/$f is missing"
     done
+    # seed_install <owner> <group> <mode> <file>: a function, so its
+    # arguments never replace the entrypoint's own, passed on to /init.
+    seed_install() { install -o "$1" -g "$2" -m "$3" "$SEED_DIR/$4" "$CONF_DIR/$4"; }
     for f in $SEED_FILES; do
-        install -o postgres -g pgconf -m 0664 "$SEED_DIR/$f" "$CONF_DIR/$f"
+        seed_install $SEEDED_OWNERSHIP "$f"
     done
+    # The managed mode's trailer (master spec 7.4): ALTER SYSTEM off, which
+    # only a file can set, then the provider's parameter set, read last.
+    if [ -n "$managed" ]; then
+        printf '%s\n' '' \
+            '# --- Fogbank Cloud: the provider'"'"'s, DO NOT TAMPER (gm-entrypoint) ---' \
+            'allow_alter_system = off' \
+            "include_if_exists = '$FOGBANK_PARAMS'" >> "$CONF_DIR/postgresql.conf"
+    fi
     # Through Debian's crontab, as gm-crontab installs one: it checks the
     # file and writes it with its header, which `crontab -l` leaves out.
     if [ -f "$SEED_CRONTAB" ]; then
@@ -278,8 +348,25 @@ fi
 # Every start: the seeded files' owner and mode as seeded (a file a
 # player's `sed -i` left owned by `player` gets its owner back).
 for f in $SEED_FILES; do
-    restore_seeded "$CONF_DIR/$f"
+    restore_seeded $SEEDED_OWNERSHIP "$CONF_DIR/$f"
 done
+# The managed mode: the provider's directory and its parameter set,
+# root-owned; the set as first written holds `allow_alter_system = off`
+# only, until the provider writes the scenario's (master spec 7.4). A
+# symlink in their place is removed, never followed.
+if [ -n "$managed" ]; then
+    if [ -L "$FOGBANK_DIR" ] || { [ -e "$FOGBANK_DIR" ] && [ ! -d "$FOGBANK_DIR" ]; }; then
+        rm -f "$FOGBANK_DIR"
+    fi
+    install -d -o root -g root -m 0755 "$FOGBANK_DIR"
+    [ -L "$FOGBANK_DIR/params.conf" ] && rm -f "$FOGBANK_DIR/params.conf"
+    if [ ! -e "$FOGBANK_DIR/params.conf" ]; then
+        printf '%s\n' '# Fogbank Cloud: the parameter set, written by the provider only (DO NOT TAMPER)' \
+            'allow_alter_system = off' > "$FOGBANK_DIR/params.conf"
+        log "the parameter set $FOGBANK_PARAMS written: allow_alter_system = off"
+    fi
+    restore_seeded root root 0644 "$FOGBANK_DIR/params.conf"
+fi
 # Every start: cron's spool as Debian makes it, and postgres's crontab
 # postgres:crontab 0600, which cron requires of it (it skips a crontab of
 # another owner or mode). Nothing else runs yet, so nothing can swap the
@@ -327,10 +414,24 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     # postgres-exporter brick connects with; pg_stat_statements' view in
     # the database `postgres` (querying it still needs the library
     # preloaded by the seed postgresql.conf).
+    #   The managed mode (master spec 7.3): no `dba`; the group role
+    # fogbank_admin, its predefined roles with admin option and SET on the
+    # allowlist, and the master user admin in it. Nobody is granted ALTER
+    # SYSTEM on any parameter.
     pw_sql=$(sql_quote "$dba_password")
+    admin_sql=$(sql_quote "$admin_password")
     mon_sql=$(sql_quote "$monitoring_password")
     {
-        printf "CREATE ROLE dba LOGIN SUPERUSER PASSWORD '%s';\n" "$pw_sql"
+        if [ -n "$managed" ]; then
+            printf '%s\n' \
+                "CREATE ROLE fogbank_admin NOLOGIN NOSUPERUSER CREATEROLE CREATEDB NOREPLICATION NOBYPASSRLS;" \
+                "GRANT $FOGBANK_ROLES TO fogbank_admin WITH ADMIN OPTION;" \
+                "GRANT SET ON PARAMETER $FOGBANK_SET_PARAMETERS TO fogbank_admin;"
+            printf "CREATE ROLE admin LOGIN NOSUPERUSER CREATEROLE CREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '%s';\n" "$admin_sql"
+            printf 'GRANT fogbank_admin TO admin;\n'
+        else
+            printf "CREATE ROLE dba LOGIN SUPERUSER PASSWORD '%s';\n" "$pw_sql"
+        fi
         if [ -n "$with_monitoring" ]; then
             printf "CREATE ROLE monitoring LOGIN PASSWORD '%s';\n" "$mon_sql"
             printf "GRANT pg_monitor TO monitoring;\n"
@@ -342,7 +443,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     # The live configuration is in /etc/postgresql; remove initdb's copies
     # so there is only one place to look.
     rm -f "$PGDATA/postgresql.conf" "$PGDATA/pg_hba.conf"
-    log "cluster initialised: roles dba${with_monitoring:+ and monitoring} (option monitoring ${with_monitoring:+on}${with_monitoring:-off}), extension pg_stat_statements"
+    log "cluster initialised: roles ${managed:+fogbank_admin, admin (managed mode)}${managed:-dba}${with_monitoring:+ and monitoring} (option monitoring ${with_monitoring:+on}${with_monitoring:-off}), extension pg_stat_statements"
 fi
 
 # --- 7. the GM's roles --------------------------------------------------
@@ -403,10 +504,12 @@ elif [ -n "$gm_check_password" ] || [ -n "$lookup_password" ]; then
 fi
 
 # --- 8. player's home ---------------------------------------------------
-# Not on a `no-access` node: it has no player (step 1), and its home
-# volume is left as it is.
+# Not on a `no-access` node nor in the managed mode: they have no player
+# (step 1), and the home volume is left as it is.
 umask 077
-if [ "$WRITE_POLICY" != no-access ]; then
+if [ -n "$managed" ]; then
+    log "managed mode (managed-db): no player account, no sudo rules, no ~/.pgpass; the provider's configuration root-owned, the parameter set $FOGBANK_PARAMS"
+elif [ -z "$no_player" ]; then
     chown player:player "$PLAYER_HOME"
     chmod 0750 "$PLAYER_HOME"
     pw_pgpass=$(printf '%s' "$dba_password" | sed 's/[\\:]/\\&/g')
@@ -455,6 +558,6 @@ if [ -n "$VAULT_TARGET" ]; then
     log "vault $VAULT_TARGET${VAULT_CREDENTIAL:+, credential $VAULT_CREDENTIAL}: $VAULT_DIR written"
 fi
 umask 022
-unset dba_password monitoring_password gm_check_password lookup_password pw_sql mon_sql pw_pgpass cron_pgpass replication_password vault_credential
+unset dba_password admin_password monitoring_password gm_check_password lookup_password pw_sql admin_sql mon_sql pw_pgpass cron_pgpass replication_password vault_credential
 
 exec /init "$@"

@@ -61,7 +61,7 @@ The story as the players read it: `player/story.md`.
 | `bastion` | `bastion` 0.8.0 | bastion | yes | backend | report-only |
 | `partners-api` | `api` 0.1.1 | api | yes | backend | no-access |
 | `partners-backend` | `scheduler` 0.4.0 | producer | yes | backend | no-access |
-| `partners-db` | `postgres` 0.5.1 | database | yes | backend | no-access |
+| `partners-db` | `postgres` 0.6.0 | database | yes | backend | no-access |
 
 #### Node `bastion`
 
@@ -132,7 +132,7 @@ No knobs.
 
 #### Node `partners-db`
 
-- **Brick**: `postgres`, version 0.5.1 (pinned).
+- **Brick**: `postgres`, version 0.6.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

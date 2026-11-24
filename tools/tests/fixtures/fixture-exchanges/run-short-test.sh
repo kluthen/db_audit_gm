@@ -17,7 +17,7 @@
 # deployment to T0); that wait is not the run's.
 #
 # On a copy of tools/tests/fixtures/fixture-exchanges (bastion 0.8.0;
-# records, lab, partners-db: postgres 0.5.1; clinic-api, partners-api: api
+# records, lab, partners-db: postgres 0.6.0; clinic-api, partners-api: api
 # 0.1.1; interfaces, partners-backend: scheduler 0.4.0):
 #   gmctl compose --check -> the copy moved -> fit (2 CPU / 4G / 8G) ->
 #   render -> deploy -> load-data, then:
@@ -47,7 +47,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
 # deltas).
 # Usage: sh tools/tests/fixtures/fixture-exchanges/run-short-test.sh   (from anywhere)
@@ -57,7 +57,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=exchanges-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.5.1"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.6.0"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.4.0"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"

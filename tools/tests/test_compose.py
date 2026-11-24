@@ -155,7 +155,7 @@ class TestMerge(ComposeCopyTest):
         self.assertEqual(compose._target_nodes({"nodes": [
             {"name": "a", "brick": {"id": "api", "version": "0.1.1"}},
             {"name": "s", "brick": {"id": model.SCHEDULER_BRICK, "version": "0.4.0"}},
-            {"name": "p", "brick": {"id": "postgres", "version": "0.5.1"}},
+            {"name": "p", "brick": {"id": "postgres", "version": "0.6.0"}},
             {"name": "x", "brick": {"version": "0.1.0"}}, {"name": "y"}]}),
             {"a": "api", "s": "scheduler"})
 

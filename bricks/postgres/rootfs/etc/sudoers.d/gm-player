@@ -5,8 +5,9 @@
 # `-l` or one file and refuses anything else (capture W1 item 8). Nothing
 # else. Installed by the image at /usr/local/lib/gm/accounts/sudoers-gm-player;
 # /etc/sudoers.d/gm-player links to the copy gm-entrypoint writes into
-# /run/gm-accounts at each start, except on a `no-access` node, which has no
-# player and no rules (v0.5 master spec 10.2).
+# /run/gm-accounts at each start, except on a `no-access` node (v0.5 master
+# spec 10.2) and in the managed mode (v1.1 master spec 7.2), which have no
+# player and no rules.
 Defaults env_reset
 Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 Defaults !syslog

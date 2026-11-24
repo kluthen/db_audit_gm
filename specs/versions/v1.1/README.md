@@ -1,10 +1,17 @@
 # v1.1 — Fogbank Cloud
 
-Status: **master spec, access model and build plan drafted on
-2026-11-24, for the owner's approval.** The owner accepted every point
-the drafts left open ("ok for all", D631–D642), but has not yet read
-the consolidated documents. The build starts once v1.0 is released.
-Nothing is built yet.
+Status: **master spec, access model and build plan approved on
+2026-11-24** ("Approved, merge and start", D678), after the owner
+accepted every point the drafts left open ("ok for all", D631–D642).
+Wave 1 started the same day ([wave log](wave-log.md)). Amended in wave
+1 under the owner's delegation (the documents' status notes): the
+request machinery built generically for v1.2's panel (D680), the
+exposure class (D681), G4's decisions (D682–D684), the console on the
+open front (D685), the example's forecast at hand-over (D687); from
+chunk 3's findings, the master user's secret (D688), `pg_cron` off the
+allowlist (D689, D690), `load-data` on a managed server (D691, D692),
+the shared reserve a known limit (D693), the fill on a managed server
+(D694); the build plan is at v3.
 
 ## Goal
 
@@ -37,19 +44,18 @@ The research is on branch `research/fake-cloud`.
 
 | Document | Purpose | Status |
 |---|---|---|
-| [master-spec.md](master-spec.md) | The consolidated specification | draft, for the owner's approval |
-| [access-model.md](access-model.md) | Who may do what with Fogbank: a delta on the access model in force at v1.0's release | draft, for the owner's approval |
-| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | draft, for the owner's approval |
+| [master-spec.md](master-spec.md) | The consolidated specification | approved (D678), amended in wave 1 |
+| [access-model.md](access-model.md) | Who may do what with Fogbank: a delta on the access model in force at v1.0's release | approved (D678), amended in wave 1 |
+| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v3 |
+| [wave-log.md](wave-log.md) | The build's execution record | the driver's |
 | [fogbank-cloud.md](fogbank-cloud.md), [fogbank-managed-db.md](fogbank-managed-db.md), [fogbank-console.md](fogbank-console.md), [fogbank-formats.md](fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; the working record until v1.1 is archived |
-| [skerrow-ferries-cloud/](skerrow-ferries-cloud/scenario.yaml) | The example scenario's draft: `scenario.yaml`, the answer key, the brief, the GM's notes | a draft out of the loader's reach until build plan chunk 12 moves it to `scenarios/` |
+| [skerrow-ferries-cloud/](skerrow-ferries-cloud/scenario.yaml) | The example scenario's draft: `scenario.yaml`, the answer key, the brief, the GM's notes | a draft out of the loader's reach until build plan chunk 11 moves it to `scenarios/` |
 
 ## Open
 
-- The owner's approval of the master spec, the access model and the
-  build plan (build plan G1).
-- The merge of `v1.1-fogbank-spec` into `dev`, after the approval (G2).
-- Nothing else. The points left to the build are in the master spec,
-  section 19.
+- No open question (O330 closed by D694). The points left to the build
+  are in the master spec, section 19; the gates still open are in the
+  [build plan](build-plan.md#gates).
 
 ## Release notes
 

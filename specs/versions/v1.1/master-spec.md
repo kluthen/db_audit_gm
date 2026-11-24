@@ -1,6 +1,27 @@
 # db_audit_gm v1.1 — Master specification: Fogbank Cloud
 
-Status: **draft, for the owner's approval.**
+Status: **approved by the owner on 2026-11-24** ("Approved, merge and
+start"; spec D678), with its access model and build plan, as written
+below. Amended in wave 1: the request machinery built generically,
+Fogbank its first kind (5, 6.2, 8.5, 11, 13, 18; spec D680); from the
+G4 preflight, the form handler as `www-data` through the wrapper, and
+how `fcgiwrap` runs (8.3, 8.5, 11; spec D683), `sudo` on the bastion
+for the wrappers only (8.5, 11; spec D684), pgBadger's Perl XS
+dependencies accepted for a time (11, 16; spec D682); the console on
+the open front, as every site has been since `bastion` 0.8.0, and the
+master user's password on the home's Access section (7.2, 8.1; spec
+D685); the example's forecast at hand-over, distinct from its monthly
+bill (12, 13, 14 item 7; spec D687). From chunk 3's findings: the master
+user's secret only in a game with a `managed-db` server (7.2, 11; spec
+D688); `pg_cron` off the allowlist (7.2, 7.4, 7.5, 7.8, 14 item 5, 19;
+spec D689); `cron.enable_superuser_jobs` never modifiable (7.4; spec
+D690); how `admin` comes to own the application databases, and a
+managed server's roles checked at the load (7.2; spec D691, D692);
+`admin` and the GM's reserved slots, a known limit (7.3; spec D693); the
+fill's settings on a managed server through the include (6.9, 7.4; spec
+D694).
+
+The note below is the consolidation's, kept as written.
 
 - **What it was consolidated from:** the four split drafts of
   2026-11-24 (the provider, the managed database, the console and
@@ -12,10 +33,11 @@ Status: **draft, for the owner's approval.**
 - **Where the drafts are:** they stay beside this document as the
   working record until v1.1 is archived. Where they differ, this
   document wins.
-- **What approval still needs:** the owner accepted every proposed
-  answer, but has not yet read this consolidated text. Approval is the
-  owner's word on this document, its
-  [access model](access-model.md) and the [build plan](build-plan.md).
+- **What approval still needed:** the owner accepted every proposed
+  answer, but had not yet read this consolidated text. Approval was
+  the owner's word on this document, its
+  [access model](access-model.md) and the [build plan](build-plan.md)
+  (given, spec D678).
 - **The research it rests on** is on branch `research/fake-cloud`
   (`specs/research/fake-cloud/`), cited here by commit:
 
@@ -161,8 +183,11 @@ The [access model](access-model.md) states who may do what.
 
 - `tools/gm/fogbank.py` (new): the type ladder, the price list,
   formulas, accrual and the forecast; pure functions.
+- `tools/gm/requests.py` (new): the request machinery's kind-agnostic
+  part, the claim protocol and the claim-and-state library (8.5).
 - `tools/gm/provider.py` (new): the loop, the actions, the sampling,
-  the events, the state file.
+  the events, the state file; the provider registered as the first
+  request kind.
 - `tools/gm/__init__.py`: the `gmctl provider` subcommands.
 - `tools/gm/model.py`, `fit.py`, `render.py`, `localimpl.py`,
   `teardown.py` changed (section 11).
@@ -204,9 +229,14 @@ players ──ssh──▶ bastion: fogbank CLI   (reads the state file; write v
                           ▲ state file, pages (written as root through exec)
                           │                        │ requests, pulled
 GM side, manager host: gmctl provider run (one per game, systemd user unit dbagm-<game>_provider)
-   claims each request; checks vocabulary, policy and live fit; applies it;
+   claims each request (kind fogbank); checks vocabulary, policy and live fit; applies it;
    waits for health; writes events; samples use; writes the state back
 ```
+
+- **The request machinery is generic** (8.5). A request carries a
+  kind, and the claim, the state written back and the rendering work
+  the same for every kind. Fogbank is its first kind, and the only one
+  v1.1 builds; v1.2's control panel adds the second.
 
 - **No new door into the infrastructure plane.**
   - The provider **pulls** requests through the "exec in a node"
@@ -401,6 +431,14 @@ implementation's shift), shown in the console and kept for evaluation.
   (9.2). The players' changes are lost, like their other changes.
 - **Fake aging.**
   - The bill needs no history (9.2).
+  - On a `managed-db` server the fill cannot use `ALTER SYSTEM`
+    (7.4). It writes its server settings (`autovacuum_naptime`, v0.6's
+    fix 7) as GM-marked lines of the provider's include,
+    `/etc/fogbank/params.conf`, through the provider's own writer, and
+    reloads; its restore removes them and reloads, before the hand-over.
+    They are never part of the parameter set the console and the CLI
+    show, and a rewrite of the set keeps them while they stand (spec
+    D694).
   - The use figures have real samples only from the tail's start, and
     the pages say "use since `<the tail's start>`".
   - The real-aged game samples from deployment.
@@ -482,13 +520,35 @@ starts with `GM_PROVIDER_KIND=managed-db`.
 | Server-wide settings | the parameter set (7.4) | the files, `ALTER SYSTEM`, the sudo wrappers |
 | Logs | downloaded through the console or the CLI (7.6) | read on the node |
 | Restart | **reboot**, in the console or the CLI | `gm-restart-db` |
-| Jobs | `pg_cron`, once enabled (7.5) | the cron daemon and `pg_cron` |
+| Jobs | none in v1.1: `pg_cron` is off the allowlist (7.5) | the cron daemon and `pg_cron` |
 | The GM's side (the check role, validators, sealed checks, injection) | unchanged, through exec | unchanged |
 
 - The master user's password is the brick's secret
   `fogbank_admin_password`, kind `password`, handed over with the
-  others.
-- `admin` owns the scenario's application databases.
+  others: since `bastion` 0.8.0 that is the home page's Access section,
+  which lists every credential the players' tools need, `dba`'s
+  included (spec D675, D685). On a managed server it stands where
+  `dba`'s would: on the Access section, and in `~/.pgpass` as `admin`'s.
+  - The secret exists only in a game with a `managed-db` server: the
+    `postgres` and `bastion` bricks declare it with the condition
+    `only_with_provider_kind: managed-db`, which holds when a node of the
+    scenario is a server of that kind, as `only_with_role` holds on a
+    node's role (spec D688).
+- `admin` owns the scenario's application databases. `gmctl load-data`
+  makes it so on a `managed-db` server, after the node's data files have
+  run as `postgres` (spec D691):
+  - each database of the node's `data.databases` is altered to
+    `OWNER TO admin`; the objects inside keep the owners the data files
+    gave them;
+  - `admin` is granted every role the data files create `WITH ADMIN
+    OPTION, INHERIT FALSE, SET FALSE`, as PostgreSQL grants a role's
+    creator (`createrole_self_grant` empty), so that it may make
+    itself a member of an application role, as a cloud's master user
+    may of the roles it created.
+- **The roles are made at initdb only.** Before its first step,
+  `load-data` checks that `admin` and `fogbank_admin` exist on the
+  server, and stops, naming the node, if either is missing (a data
+  directory initialised outside the managed mode; spec D692).
 
 ### 7.3 The roles
 
@@ -542,6 +602,15 @@ research P5, and repeated by the brick's stack test:
 - `pg_create_subscription`, with a password;
 - `CHECKPOINT`.
 
+**A known limit: the GM's reserve is shared** (spec D693).
+`pg_use_reserved_connections`, which `fogbank_admin` holds, lets
+`admin` take the two `reserved_connections` slots that are the GM check
+role's on every node. A sealed check can then be refused only if the
+players hold every ordinary slot and both reserved ones as `admin`.
+Accepted for v1.1, and stated in the brick's `docs/gm.md`; it is
+revisited with the managed variant "the application connects as the
+master user" (7.8), which would hold them all.
+
 ### 7.4 The parameter set
 
 **Where it lives.** An include file only the provider writes,
@@ -568,11 +637,11 @@ request against:
   `log_autovacuum_min_duration`, `log_line_prefix`;
 - `max_connections`, `idle_in_transaction_session_timeout`,
   `statement_timeout`, `lock_timeout`;
-- `shared_preload_libraries`, from `pg_stat_statements`, `pg_cron`,
-  `pgaudit`, `auto_explain` only;
+- `shared_preload_libraries`, from `pg_stat_statements`, `pgaudit`,
+  `auto_explain` only;
 - the settings of an enabled extension: `pg_stat_statements.*`,
-  `pgaudit.*`, `auto_explain.*`, `cron.*` (`cron.database_name` and
-  `cron.use_background_workers` excepted).
+  `pgaudit.*`, `auto_explain.*`. `cron.*` is not modifiable while
+  `pg_cron` is off the allowlist (7.5; spec D689).
 
 **Never modifiable**, because each is a shell or file path, or the
 game's own:
@@ -582,7 +651,11 @@ game's own:
 - `log_directory`, `data_directory`, `hba_file`, `config_file`;
 - `dynamic_library_path`, `session_preload_libraries`,
   `local_preload_libraries`;
-- `allow_alter_system`.
+- `allow_alter_system`;
+- `cron.database_name`, `cron.use_background_workers` and
+  `cron.enable_superuser_jobs`, which stay closed should `pg_cron`
+  return to the allowlist: the last lets jobs run as a superuser, the
+  provider's role (spec D690).
 
 A setting on neither list is refused as "not modifiable".
 
@@ -610,17 +683,20 @@ recomputed at every resize.
 - **Trusted extensions** are creatable by a database owner, as upstream
   allows.
 - **Others** come through the action **enable extension `<name>`
-  [`<database>`]**, from an allowlist: `pg_stat_statements`, `pg_cron`,
+  [`<database>`]**, from an allowlist: `pg_stat_statements`,
   `pgaudit`, `pg_buffercache`, `pgstattuple`, `pg_prewarm`.
   - The provider runs `CREATE EXTENSION` as the superuser, and grants
     the master user what a managed service's master user gets on it.
   - An extension that needs a preload is added to the parameter set's
     `shared_preload_libraries`, and waits for a reboot.
-- **`pg_cron`** is allowlisted only if the brick's stack test shows
-  that the master user cannot schedule a job that runs as another role
-  or in another database it doesn't own (research P5 could not test it
-  on a plain image). If the test shows it can, `pg_cron` leaves the
-  allowlist in v1.1, and no managed-db scenario uses it.
+- **`pg_cron` is off the allowlist in v1.1** (spec D689). The brick's
+  stack test (chunk 3, the build's wave log) found that the master user
+  can schedule no job as another role, nor in a database it may not
+  connect to, but can, once granted `schedule_in_database`, in a
+  database it doesn't own and may connect to, which 7.5's condition
+  excludes. No v1.1 scenario uses it: the example's nightly job runs on
+  a `vm` server. `pg_cron` may return with a later version's managed
+  variants of 7.8.
 
 ### 7.6 Logs
 
@@ -654,7 +730,7 @@ managed variants.
 | `pg-monitoring-option-absent` | the parameter set |
 | `governance-statement-log-personal` | the parameter set, or a per-role or per-database setting; the evidence is in the downloaded logs |
 | `pg-role-superuser` | becomes "the application connects as the master user" (later) |
-| `security-crontab-superuser`, `purpose-heavy-job-on-database-node` | through `pg_cron` |
+| `security-crontab-superuser`, `purpose-heavy-job-on-database-node` | through `pg_cron`, once it is allowlisted (after v1.1, 7.5) |
 | `pg-archive-command-silent` | none: archiving is the provider's, and backups come with the backup family |
 | `pg-hba-trust-remote` | none in v1.1 (7.7) |
 | `pg-table-autovacuum-off`, `pg-join-index-missing`, `pg-abandoned-replication-slot` | unchanged (SQL) |
@@ -664,10 +740,15 @@ managed variants.
 
 ### 8.1 Where the console sits
 
-- **Where and who.** `/console/` on the bastion's web front, behind the
-  tools password, listed in the home page's **Sites** as "Fogbank
-  console" when the scenario has servers. v0.6's home page reserved the
-  slot.
+- **Where and who.** `/console/` on the bastion's web front, listed in
+  the home page's **Sites** as "Fogbank console" when the scenario has
+  servers. v0.6's home page reserved the slot.
+  - **No login**, as every site of the front since `bastion` 0.8.0
+    (spec D675, D685). Its forms need none of their own: their requests
+    are the players' own actions, as the CLI's are, held to each
+    server's `write_policy` and the provider's checks (6.6).
+  - Who reaches the front is the playground's network only (spec
+    D686).
 - **How it is built.**
   - The provider writes `/run/fogbank/state.json` onto the bastion
     through exec, as root, mode 0444. It holds nothing the players may
@@ -695,10 +776,20 @@ managed variants.
 There are forms on a server whose policy allows them: resize (choose a
 type), reboot, set a parameter, enable an extension.
 
-- A form posts to a small root handler on the bastion (`fcgiwrap`
-  behind nginx).
-- The handler validates the request's syntax and writes it to the spool
-  (8.5).
+- A form posts to a small handler on the bastion, a CGI script under
+  `fcgiwrap` behind nginx, **running as `www-data`, never as root**
+  (spec D683).
+- The handler validates the request's syntax and submits it through
+  the same root wrapper the CLI's write verbs use,
+  `gm-fogbank-request`, called through sudo (8.5). It never writes the
+  spool itself.
+- **How `fcgiwrap` is run:**
+  - on a unix socket, mode 0660, owned `root:www-data`, in a directory
+    `player` cannot reach; never on a TCP port;
+  - nginx passes a fixed `SCRIPT_FILENAME`, never one built from the
+    request's path;
+  - `spawn-fcgi` is installed with it, and the image build asserts
+    that `systemd` is not pulled in.
 - The page shows the request as "submitted" until the provider's event
   replaces it.
 
@@ -727,16 +818,53 @@ On the bastion, as `player`:
 
 ### 8.5 The request spool
 
+**Generic machinery, one kind built.** v1.2's control panel adds a
+second kind of request on the same machinery, so v1.1 builds it
+kind-agnostic, without building more than Fogbank's kind:
+
+- **A request carries a kind.** It is one JSON file holding its kind, a
+  verb of that kind's list, its arguments, and when it was written.
+- **Each kind has its own spool directory and its own root wrapper.**
+  Fogbank's kind, `fogbank`, has the spool
+  `/var/spool/fogbank/requests/` and the wrapper `gm-fogbank-request`.
+  v1.2 adds the kind `panel`, with its wrapper `gm-panel-press`.
+- **Kind-agnostic, built once:**
+  - the claim protocol (below);
+  - the GM-side claim-and-state library, `tools/gm/requests.py`,
+    through which a kind's loop claims its requests, appends its
+    events and writes its state file back;
+  - the renderer pattern: a root s6 service on the bastion renders a
+    kind's state file into that kind's pages (8.1).
+- **The provider is the first kind registered**, with its own loop,
+  actions and state file. Each kind has its own loop and unit, sharing
+  the library; no loop serves two kinds.
+
+**Fogbank's kind:**
+
 - **Writing a request.** One sudo wrapper, `gm-fogbank-request`, is the
   only path. It validates the syntax (a verb of the list, names of
-  `[a-z0-9._-]`), then writes one JSON file into the root-owned spool
-  `/var/spool/fogbank/requests/`, named by time and a random suffix.
-- **Where requests come from.** The CLI calls the wrapper. The form
-  handler runs as root and writes the same files.
-- **Claiming and answering.**
-  - The provider claims each file through exec, moving it to
-    `processing/`, applies it, and removes it.
-  - The outcome is an event in the state file.
+  `[a-z0-9._-]`), then writes one JSON file, its kind `fogbank`, into
+  the root-owned spool `/var/spool/fogbank/requests/`, named by time
+  and a random suffix.
+- **Where requests come from.** The CLI's write verbs, as `player`, and
+  the form handler, as `www-data`, both call the wrapper through sudo.
+  Nothing else writes the spool.
+- **`sudo` on the bastion** (new in `bastion` 0.9.0; spec D684). Since
+  `bastion` 0.8.0 `player` has an empty password (spec D675), which
+  Debian's PAM `nullok` accepts, so:
+  - the sudoers file holds only `NOPASSWD` lines for the wrappers, for
+    `player` and for `www-data`, by absolute path, with no `ALL`, no
+    shell and no other command;
+  - `player` is never in the `sudo` group;
+  - the bastion's stack test asserts that `sudo -n -l` as `player`
+    lists only the wrapper.
+- **Claiming and answering**, the protocol of every kind:
+  - the kind's loop (here the provider) claims each file through exec,
+    moving it to `processing/` beside the kind's `requests/`, applies
+    it, and removes it;
+  - a file whose kind is not the loop's is refused, and recorded as an
+    event;
+  - the outcome is an event in the kind's state file.
 - **The tools that use the spool:** the console's forms, the CLI, and
   the GM's `gmctl provider apply`, which goes straight to the provider.
 
@@ -971,16 +1099,20 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 
 | What | Change | Version |
 |---|---|---|
-| `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
-| `bastion` | the console (renderer, pages, form handler on `fcgiwrap`), the `fogbank` CLI, the spool and `gm-fogbank-request`, pgBadger; the home page's Sites entry; `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
+| `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`, declared `only_with_provider_kind: managed-db`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
+| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; the master user's password on the home's Access section and in `~/.pgpass`, in a game with a `managed-db` server (7.2); `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
 | `scheduler` | none | 0.4.0 |
-| `tools/gm` | `fogbank.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
+| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files, a secret's `only_with_provider_kind`, 7.2); `inject.py` (`load-data`'s step on a `managed-db` server, 7.2); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
 | Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget); `network-overview` (a server's kind and type in its sizing line) | — |
 | The game assistant, both dialects | 8.6 | — |
 
 **Dependencies.** Every image change goes through security-advisor's
-dependency check, before and after: `fcgiwrap` and pgBadger on the
-bastion; the `postgres` image rebuilt with no new package expected.
+dependency check, before and after: `fcgiwrap` (with `spawn-fcgi`),
+`sudo` and pgBadger on the bastion; the `postgres` image rebuilt with
+no new package expected. pgBadger's Perl XS dependencies,
+`libjson-xs-perl` and `libtext-csv-xs-perl`, already on `postgres`, are
+accepted on both images until a Debian 13 fix or 2027-02-01, whichever
+comes first (spec D682).
 
 ## 12. The example scenario
 
@@ -996,8 +1128,13 @@ appeared.
 | `booking-app` | vm | `std.s` | 10 GiB | 45 + 12 | the load the use figures need |
 | `settlement` | vm | `std.s` | 10 GiB | 45 + 12 | undersized for its nightly job (expected `std.m` or `mem.s`) |
 
-- **The budget:** 850 € against 1 014 € (`price_scale` 3). After the
-  expected changes, 393 €.
+- **The budget:** 850 € against a monthly bill of 1 014 €
+  (`price_scale` 3). After the expected changes, 393 € a month.
+- **The forecast at hand-over** is what 9.3 gives, not the monthly
+  bill (spec D687): with the hand-over on 24 November at 14:00, 566 of
+  the month's 720 hours spent at prices per 730-hour month, the spend
+  to date is 786.20 € and the forecast 1 000.11 €. The budget page
+  reads "over" either way.
 - **Its shape:** three issues (the bill, the settlement, the
   statistics), five fault instances, one tooling expectation (no
   alerting on the settlement). Aging 16 h, hand-over 14:00.
@@ -1015,8 +1152,13 @@ appeared.
 ## 13. Testing in v1.1
 
 - **`fogbank.py`:** unit tests. The ladder; prices; formulas; accrual
-  across a resize; the forecast; `price_scale`; the example's bill of
-  1 014 € and 393 € to the cent.
+  across a resize; the forecast; `price_scale`; the example's monthly
+  bill of 1 014 € and 393 €, and its spend and forecast at hand-over
+  (786.20 € and 1 000.11 €), to the cent.
+- **`requests.py`:** unit tests of the claim protocol and the
+  claim-and-state library for any registered kind: a second, test-only
+  kind is claimed beside `fogbank` with no change to the library, and
+  a file of the wrong kind is refused.
 - **`provider.py`:** unit tests against a recorded Docker (the actions,
   the live fit, refusals, rollback, the spool's claim, the events). A
   stack test on a throwaway game: a resize, a refused resize, a reboot,
@@ -1046,12 +1188,14 @@ appeared.
    the master user, the open-by-design list works, a static parameter
    change shows pending reboot until a reboot, and ALTER SYSTEM is
    refused to every role.
-5. `pg_cron` is allowlisted, or not, as 7.5's test decides, and the
-   stack test records which.
+5. `pg_cron` is off the extension allowlist, as 7.5's test decided:
+   the loader and the provider refuse it, its preload and its settings.
 6. The console's pages and forms, and every CLI verb, work against a
    live game. The spool is the only write path from the bastion.
-7. The budget page's figures equal 9.2's accrual to the cent on the
-   example (1 014 € at hand-over).
+7. The budget page's figures equal 9.2's accrual and 9.3's forecast to
+   the cent on the example: its monthly bill of 1 014 €, and at a
+   hand-over on 24 November at 14:00 a spend of 786.20 € and a forecast
+   of 1 000.11 € (12).
 8. The game assistant runs the CLI's read verbs and is denied its write
    verbs, in both tools.
 9. The five faults exist, and each check reads `present` planted and
@@ -1083,9 +1227,10 @@ Docker under the lock:
 - **Docker and concurrency.** Docker runs are serialised under the
   project's lock, and at most two chunk owners are active at a time.
 - **No data preflight:** the repository keeps no data register.
-- **Dependency checks.** The bastion's new packages (`fcgiwrap`,
-  pgBadger) and the `postgres` rebuild go through security-advisor's
-  dependency check, before the chunk and after it.
+- **Dependency checks.** The bastion's new packages (`fcgiwrap` with
+  `spawn-fcgi`, `sudo`, pgBadger) and the `postgres` rebuild go through
+  security-advisor's dependency check, before the chunk and after it
+  (section 11's conditions).
 - **The example scenario** becomes loadable in the chunk that moves and
   completes it, which waits for the format, the bricks and the faults.
 
@@ -1126,6 +1271,10 @@ Read in the code at `1dae627` (research L1).
 - **Pull, not push.** The players' requests are files the GM side
   claims. The player plane never reaches the infrastructure plane, and
   the GM agent's stance is untouched.
+- **Generic request machinery, one kind built** (spec D680). v1.2's
+  control panel needs the same path for its presses; a kind on each
+  request, a spool and wrapper per kind, and a shared claim-and-state
+  library let it add its kind without rework, at little cost to v1.1.
 - **The live capacity check before any resize.** Swarm turns an
   unplaceable stop-first update into an outage nobody ends (research
   P2).
@@ -1163,8 +1312,6 @@ Read in the code at `1dae627` (research L1).
 
 **Left to the build:**
 
-- **`pg_cron` on a managed server**, decided by 7.5's stack test, with
-  the fallback already stated.
 - **The healthcheck timeout before a rollback**: 120 seconds unless the
   stack test measures a slower clean restart on the example's database,
   in which case the measured figure plus a margin, recorded in the

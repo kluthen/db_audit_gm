@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from tools.gm import coherence, fit, localimpl, model, render
+from tools.gm import coherence, fit, fogbank, localimpl, model, render
 from tools.tests import REPO_ROOT, FIXTURES, FIXTURE_SCENARIO, ScenarioCopyTest
 from tools.tests.test_compose import OwnersAloneCase
 
@@ -76,7 +76,11 @@ class TestTemplateSchema(unittest.TestCase):
         schema = model.template_schema("scenario.yaml")
         self.assertIn("session_length_minutes", schema.fields)
         node = schema.fields["nodes"].child.item
-        self.assertFalse(node.fields["resources"].optional)
+        self.assertFalse(node.fields["name"].optional)
+        # from v1.1 resources: is optional in the template, a server's being derived; the
+        # loader still requires it on every other node (TestServerRefusals)
+        self.assertTrue(node.fields["resources"].optional)
+        self.assertFalse(node.fields["resources"].child.fields["limits"].optional)
         self.assertTrue(node.fields["data"].optional)
         self.assertTrue(node.fields["published_ports"].allow_empty)
         self.assertTrue(node.fields["parameters"].allow_empty)
@@ -156,8 +160,8 @@ class TestRefusals(RefusalAsserts, ScenarioCopyTest):
 
     def test_pinned_version_mismatch(self):
         self.edit_yaml("scenario.yaml",
-                       lambda d: self.node(d, "db")["brick"].update(version="0.6.0"))
-        self.assertRefused("nodes[db].brick", "0.6.0", "0.5.1")
+                       lambda d: self.node(d, "db")["brick"].update(version="0.7.0"))
+        self.assertRefused("nodes[db].brick", "0.7.0", "0.6.0")
 
     def test_unknown_brick(self):
         self.edit_yaml("scenario.yaml",
@@ -322,7 +326,7 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.8.0", "catalog"),
-            "db": ("postgres", "0.5.1", "catalog"),
+            "db": ("postgres", "0.6.0", "catalog"),
             "prometheus": ("prometheus", "0.2.2", "catalog"),
             "exporter": ("postgres-exporter", "0.2.1", "catalog"),
             "grafana": ("grafana", "0.4.0", "catalog")})
@@ -389,7 +393,7 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.8.0", "catalog"),
-            "db": ("postgres", "0.5.1", "catalog"),
+            "db": ("postgres", "0.6.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
             "producer": ("scheduler", "0.4.0", "catalog"),
             "consumer": ("scheduler", "0.4.0", "catalog"),
@@ -727,7 +731,7 @@ class TestParameterFaultRefusals(MountedCopyTest):
     def test_unknown_kind(self):
         self.fault(lambda d: d["injection"].update(kind="script"))
         self.assertRefused("fault.yaml: injection.kind: script is not seed-file, state, "
-                           "parameter or topology")
+                           "parameter, topology or provider")
 
     def test_changes_required(self):
         self.fault(lambda d: d["injection"].pop("parameter_changes"))
@@ -871,7 +875,8 @@ class TestAnswerKeyRefusals(MountedCopyTest):
     def test_where_forms(self):
         cases = {
             "the database node": "instances[f1].evidence[0].where: 'the database node' is not "
-                                 "bastion, node:<name>, ui:<name> or report:<tool>",
+                                 "bastion, node:<name>, ui:<name>, report:<tool> or "
+                                 "console:<page>",
             "node:ghost": "instances[f1].evidence[0].where: node:ghost: ghost is not a node of "
                           "the topology",
             "node:bastion": "instances[f1].evidence[0].where: node:bastion is the bastion; "
@@ -2983,9 +2988,9 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.8.0"), "db": ("postgres", "0.5.1"),
+            "bastion": ("bastion", "0.8.0"), "db": ("postgres", "0.6.0"),
             "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.4.0"),
-            "consumer": ("scheduler", "0.4.0"), "reporting": ("postgres", "0.5.1"),
+            "consumer": ("scheduler", "0.4.0"), "reporting": ("postgres", "0.6.0"),
             "bi": ("scheduler", "0.4.0"), "crm": ("scheduler", "0.4.0"),
             "gateway": ("scheduler", "0.4.0"), "prometheus": ("prometheus", "0.2.2"),
             "exporter": ("postgres-exporter", "0.2.1"), "grafana": ("grafana", "0.4.0")})
@@ -3167,7 +3172,7 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         shutil.copytree(src, self.scenario / "faults" / fid)
         def edit(d):
             d["id"] = fid
-            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.5.1"]},
+            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.6.0"]},
                                           {"id": "bastion", "versions": ["0.8.0"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
@@ -3250,7 +3255,7 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: monitoring listed more than once",
                            f"{self.S}: nodes[db].options: pgcluu is not an option of brick "
-                           "postgres 0.5.1 (it declares monitoring")
+                           "postgres 0.6.0 (it declares monitoring")
 
     def test_no_access_only_on_a_brick_declaring_it(self):
         self.on_node("exporter", lambda n: n.update(write_policy="no-access"))
@@ -3272,7 +3277,7 @@ class TestOptionRefusals(V05CopyTest):
     def test_fault_naming_an_option_the_brick_lacks(self):
         self.local_fault("fx-other", lambda d: d.update(requires_option="pgcluu"))
         self.instance("f9", "fx-other", "db")
-        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.5.1 "
+        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.6.0 "
                            "of node db does not declare")
 
     def test_fault_definition_never_both(self):
@@ -6188,3 +6193,476 @@ class TestDomainOverview(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- v1.1: Fogbank Cloud's servers (master spec 6.5, 6.6, 10; chunk 1) ------
+
+FIXTURE_FOGBANK = FIXTURES / "fixture-fogbank"
+
+
+class FogbankCopyTest(RefusalAsserts, ScenarioCopyTest):
+    """Each test works on a fresh copy of fixture-fogbank: a bastion, db (a
+    managed-db server, mem.m, shared_buffers {memory}/4 in its parameter set,
+    pg_stat_statements enabled) and archive (a vm server, std.s), both on the
+    scenario's own postgres 0.6.0; f1 a seed-file fault on archive."""
+
+    S = "scenario.yaml"
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-fogbank"
+        shutil.copytree(FIXTURE_FOGBANK, self.scenario)
+
+    def scenario_yaml(self, change):
+        self.edit_yaml(self.S, change)
+
+    def provider(self, name, **change):
+        """Set (or, with None, drop) keys of node `name`'s provider: block."""
+        def edit(d):
+            block = self.node(d, name)["provider"]
+            for key, value in change.items():
+                if value is None:
+                    block.pop(key, None)
+                else:
+                    block[key] = value
+        self.scenario_yaml(edit)
+
+    def parameter_set(self, section, **values):
+        def edit(d):
+            params = self.node(d, "db")["provider"].setdefault("parameters", {})
+            params.setdefault(section, {}).update(values)
+        self.scenario_yaml(edit)
+
+
+class TestFogbankFixture(unittest.TestCase):
+
+    def test_fixture_loads(self):
+        sc = model.load_scenario(FIXTURE_FOGBANK)
+        self.assertEqual(sc.id, "fixture-fogbank")
+        self.assertEqual(sc.bricks["db"].source, "catalog")
+        self.assertEqual(sc.bricks["db"].version, "0.6.0")
+        self.assertEqual([n["name"] for n in sc.nodes if model.is_server(n)], ["db", "archive"])
+        self.assertEqual({n["name"]: n["provider"]["kind"] for n in sc.nodes
+                          if model.is_server(n)}, {"db": "managed-db", "archive": "vm"})
+
+    def test_resources_derived(self):
+        sc = model.load_scenario(FIXTURE_FOGBANK)
+        # limits: the type's own; reservations: limits x 0.5; disk: the brick's footprint
+        self.assertEqual(sc.node("db")["resources"], {
+            "limits": {"cpu": 0.5, "memory": "1024M"},
+            "reservations": {"cpu": 0.25, "memory": "512M", "disk": "2.25G"}})
+        self.assertEqual(sc.node("archive")["resources"], {
+            "limits": {"cpu": 0.25, "memory": "256M"},
+            "reservations": {"cpu": 0.125, "memory": "128M", "disk": "2.25G"}})
+        self.assertEqual(sc.node("bastion")["resources"]["limits"],
+                         {"cpu": 0.25, "memory": "128M"})       # as written: no server
+
+    def test_reservation_ratio_is_a_parameter(self):
+        sc = model.load_scenario(FIXTURE_FOGBANK, reservation_ratio=0.25)
+        self.assertEqual(sc.node("db")["resources"], {
+            "limits": {"cpu": 0.5, "memory": "1024M"},
+            "reservations": {"cpu": 0.125, "memory": "256M", "disk": "2.25G"}})
+        self.assertEqual(model.DEFAULT_RESERVATION_RATIO, 0.5)
+
+    def test_ladder_is_fogbank(self):
+        self.assertEqual(list(model.server_types()), list(fogbank.ladder()))
+        self.assertEqual(model.server_types()["mem.l"].memory_mib, 2048)
+
+    def test_modifiable_list(self):
+        block = {"extensions": ["pgaudit"],
+                 "parameters": {"set": {"shared_preload_libraries": "auto_explain"}}}
+        for setting in ("shared_buffers", "autovacuum", "autovacuum_naptime", "lc_messages",
+                        "log_line_prefix", "pgaudit.log", "auto_explain.log_min_duration"):
+            self.assertTrue(model.modifiable_setting(setting, block), setting)
+        for setting in ("archive_command", "allow_alter_system", "cron.database_name",
+                        "pg_stat_statements.max", "cron.max_running_jobs", "fsync",
+                        "session_preload_libraries"):
+            self.assertFalse(model.modifiable_setting(setting, block), setting)
+
+
+class TestServerRefusals(FogbankCopyTest):
+    """A node's provider: (master spec 6.6, 10.1, 10.4)."""
+
+    def test_kind(self):
+        self.provider("archive", kind="bare-metal")
+        self.assertRefused("nodes[archive].provider.kind: bare-metal is not vm or managed-db")
+
+    def test_managed_db_needs_postgres_0_6_0(self):
+        # A scenario-local postgres at 0.5.9: the catalog's 0.6.0, its version
+        # lowered (the fixture itself uses the catalog's brick).
+        local = self.scenario / "bricks" / "postgres"
+        shutil.copytree(REPO_ROOT / "bricks" / "postgres", local,
+                        ignore=shutil.ignore_patterns("tests", "rootfs"))
+        path = local / "brick.yaml"
+        text = path.read_text()
+        self.assertIn("\nversion: 0.6.0\n", text)
+        path.write_text(text.replace("\nversion: 0.6.0\n", "\nversion: 0.5.9\n"))
+        def pin(d):
+            for name in ("db", "archive"):
+                self.node(d, name)["brick"]["version"] = "0.5.9"
+        self.scenario_yaml(pin)
+        self.edit_yaml("faults/fixture-random-page-cost/fault.yaml", lambda d: d[
+            "applies_to"]["bricks"][0]["versions"].append("0.5.9"))
+        missing = self.assertRefused("nodes[db].provider.kind: managed-db on postgres 0.5.9, "
+                                     "but only a postgres node at 0.6.0 or later")
+        self.assertFalse(any("nodes[archive].provider.kind" in m for m in missing))
+
+    def test_managed_db_role_database(self):
+        self.scenario_yaml(lambda d: self.node(d, "db").update(role="consumer"))
+        self.assertRefused("nodes[db].provider.kind: managed-db on a node of role consumer")
+
+    def test_managed_db_never_a_standby(self):
+        self.scenario_yaml(lambda d: self.node(d, "db").update(standby_of="archive"))
+        self.assertRefused("nodes[db].provider.kind: managed-db on a standby (standby_of "
+                           "archive)")
+
+    def test_vm_never_on_the_bastion(self):
+        def edit(d):
+            bastion = self.node(d, "bastion")
+            bastion.pop("resources")
+            bastion["provider"] = {"kind": "vm", "type": "std.s",
+                                   "storage": {"size": "10G", "class": "standard"}}
+        self.scenario_yaml(edit)
+        self.assertRefused("nodes[bastion].provider: the bastion is never a server")
+
+    def test_never_on_a_third_partys_node(self):
+        self.scenario_yaml(lambda d: d.update(third_parties=[{
+            "id": "old-host", "name": "Old Host Ltd", "stands_for": "a hosting company",
+            "role": "outbound", "nodes": ["archive"], "hostname": "old-host"}]))
+        self.assertRefused("nodes[archive].provider: a third party's node is never a server")
+
+    def test_never_on_a_no_access_node(self):
+        self.scenario_yaml(lambda d: self.node(d, "db").update(write_policy="no-access"))
+        self.assertRefused("nodes[db].provider: a no-access node is never a server")
+
+    def test_managed_db_policy(self):
+        self.scenario_yaml(lambda d: self.node(d, "db").pop("write_policy"))
+        self.assertRefused("nodes[db].write_policy: None, but a managed-db server is fixable "
+                           "or report-only")
+
+    def test_type_of_the_ladder(self):
+        self.provider("archive", type="std.3xl")
+        self.assertRefused("nodes[archive].provider.type: 'std.3xl' is not a type of the ladder")
+
+    def test_storage(self):
+        self.provider("archive", storage={"size": "lots", "class": "fast"})
+        self.assertRefused("nodes[archive].provider.storage.size: not a size: 'lots'",
+                           "nodes[archive].provider.storage.class: fast is not standard")
+
+    def test_provider_fields_required(self):
+        self.provider("archive", type=None, storage=None)
+        self.assertRefused("scenario.yaml: nodes[archive].provider.type: missing",
+                           "scenario.yaml: nodes[archive].provider.storage: missing")
+
+    def test_resources_and_provider_refused_together(self):
+        self.scenario_yaml(lambda d: self.node(d, "archive").update(
+            resources=self.node(d, "bastion")["resources"]))
+        self.assertRefused("nodes[archive]: both provider: and resources:")
+
+    def test_resources_required_without_provider(self):
+        self.scenario_yaml(lambda d: self.node(d, "bastion").pop("resources"))
+        self.assertRefused("scenario.yaml: nodes[bastion].resources: missing")
+
+    def test_managed_db_no_crontab(self):
+        def edit(d):
+            db = self.node(d, "db")
+            db["seed_files"]["crontab"] = "nodes/db/crontab"
+            db["crontab_roles"] = []
+        self.scenario_yaml(edit)
+        (self.scenario / "nodes/db/crontab").write_text("")
+        self.assertRefused("nodes[db].seed_files.crontab: a managed-db server has no crontab")
+
+    def test_managed_db_no_write_overrides(self):
+        self.scenario_yaml(lambda d: self.node(d, "db").update(
+            write_overrides=["/etc/postgresql"]))
+        self.assertRefused("nodes[db].write_overrides: a managed-db server's files are the "
+                           "provider's")
+
+
+class TestParameterSetRefusals(FogbankCopyTest):
+    """A managed-db server's parameters and extensions (master spec 7.4, 7.5,
+    10.4)."""
+
+    P = "scenario.yaml: nodes[db].provider.parameters"
+
+    def test_fixture_values_within_the_envelope(self):
+        self.parameter_set("set", shared_buffers="{memory}/4 + 0")
+        self.load()
+
+    def test_setting_not_modifiable(self):
+        self.parameter_set("set", archive_command="cp %p /tmp", fsync="off")
+        self.assertRefused(f"{self.P}.set.archive_command: not modifiable",
+                           f"{self.P}.set.fsync: not modifiable")
+
+    def test_extension_settings_need_the_extension(self):
+        self.parameter_set("set", **{"pgaudit.log": "ddl"})
+        self.assertRefused(f"{self.P}.set.pgaudit.log: not modifiable")
+        self.provider("db", extensions=["pg_stat_statements", "pgaudit"])
+        self.load()
+
+    def test_formula_grammar(self):
+        self.parameter_set("set", shared_buffers="({memory})/4",
+                           effective_cache_size="{disk}/2")
+        self.assertRefused(f"{self.P}.set.shared_buffers: formula '({{memory}})/4'",
+                           f"{self.P}.set.effective_cache_size: formula '{{disk}}/2'")
+
+    def test_formula_computed_for_the_type_within_the_envelope(self):
+        self.parameter_set("set", shared_buffers="{memory}/2")
+        self.assertRefused(f"{self.P}.set.shared_buffers: 512MB at mem.m lies above the "
+                           "envelope's max 256MB")
+
+    def test_formula_follows_the_type(self):
+        def retype(d, name):                        # f3 restates db's type
+            next(i for i in d["fault_instances"] if i["id"] == "f3")["parameters"]["type"] = name
+        self.provider("db", type="mem.s")           # {memory}/4: 128MB, within
+        self.scenario_yaml(lambda d: retype(d, "mem.s"))
+        self.load()
+        self.provider("db", type="mem.l")           # 512MB, above
+        self.scenario_yaml(lambda d: retype(d, "mem.l"))
+        self.assertRefused(f"{self.P}.set.shared_buffers: 512MB at mem.l lies above")
+
+    def test_value_within_the_envelope(self):
+        self.parameter_set("set", work_mem="512kB")
+        self.assertRefused(f"{self.P}.set.work_mem: 512kB lies below the envelope's min 1MB")
+
+    def test_pending_static_only(self):
+        self.parameter_set("pending", work_mem="8MB")
+        self.assertRefused(f"{self.P}.pending.work_mem: a dynamic setting; pending names "
+                           "static settings only")
+
+    def test_pending_static_setting(self):
+        self.parameter_set("pending", shared_preload_libraries="pg_stat_statements")
+        self.load()
+
+    def test_preload_libraries(self):
+        self.parameter_set("pending", shared_preload_libraries="pg_stat_statements, timescaledb")
+        self.assertRefused(f"{self.P}.pending.shared_preload_libraries: timescaledb is not one "
+                           "of pg_stat_statements, pg_cron, pgaudit, auto_explain")
+
+    def test_extensions_on_the_allowlist(self):
+        self.provider("db", extensions=["pg_stat_statements", "plpython3u"])
+        self.assertRefused("nodes[db].provider.extensions: plpython3u is not on the allowlist")
+
+    def test_parameters_and_extensions_managed_db_only(self):
+        self.provider("archive", parameters={"set": {"work_mem": "4MB"}},
+                      extensions=["pg_stat_statements"])
+        self.assertRefused("nodes[archive].provider.parameters: on a managed-db server only",
+                           "nodes[archive].provider.extensions: on a managed-db server only")
+
+
+class TestProviderBlockRefusals(FogbankCopyTest):
+    """The scenario-level provider: (master spec 10.1, 10.4)."""
+
+    def test_required_with_a_server(self):
+        self.scenario_yaml(lambda d: d.pop("provider"))
+        self.assertRefused("scenario.yaml: provider: missing (nodes db, archive are servers")
+
+    def test_refused_without_a_server(self):
+        def edit(d):
+            for name in ("db", "archive"):
+                node = self.node(d, name)
+                node.pop("provider")
+                node["resources"] = self.node(d, "bastion")["resources"]
+        self.scenario_yaml(edit)
+        self.assertRefused("scenario.yaml: provider: no node is a server")
+
+    def test_fields(self):
+        def edit(d):
+            d["provider"]["budget"]["monthly"] = 0
+            d["provider"]["price_scale"] = -1
+            d["provider"]["period_start"] = "November"
+        self.scenario_yaml(edit)
+        self.assertRefused("provider.budget.monthly: 0 is not a positive number",
+                           "provider.price_scale: -1 is not a positive number",
+                           "provider.period_start: 'November' is not a date")
+
+    def test_required_keys(self):
+        self.scenario_yaml(lambda d: d["provider"].pop("account"))
+        self.assertRefused("scenario.yaml: provider.account: missing")
+
+    def test_optional_keys(self):
+        def edit(d):
+            d["provider"].pop("price_scale")
+            d["provider"].pop("period_start")
+        self.scenario_yaml(edit)
+        self.load()
+
+
+class TestFogbankTemplates(unittest.TestCase):
+    """The templates hold v1.1's keys with their markers (chunk 1, Done when)."""
+
+    def test_scenario_template(self):
+        schema = model.template_schema("scenario.yaml")
+        block = schema.fields["provider"]
+        self.assertTrue(block.optional)
+        self.assertEqual({k: f.optional for k, f in block.child.fields.items()},
+                         {"account": False, "budget": False, "price_scale": True,
+                          "period_start": True})
+        self.assertEqual(set(block.child.fields["budget"].child.fields), {"monthly", "currency"})
+        node = schema.fields["nodes"].child.item
+        self.assertTrue(node.fields["resources"].optional)
+        server = node.fields["provider"]
+        self.assertTrue(server.optional)
+        self.assertEqual({k: f.optional for k, f in server.child.fields.items()},
+                         {"kind": False, "type": False, "storage": False, "parameters": True,
+                          "extensions": True})
+        self.assertEqual({k: f.optional for k, f in
+                          server.child.fields["storage"].child.fields.items()},
+                         {"size": False, "class": False})
+        params = server.child.fields["parameters"].child.fields
+        self.assertFalse(params["set"].optional)
+        self.assertTrue(params["set"].allow_empty)
+        self.assertTrue(params["pending"].optional)
+
+
+class TestProviderFaultRefusals(FogbankCopyTest):
+    """A fault the provider plants (master spec 10.3, 10.4): f2 archive's
+    type (seed), f3 db's type (seed), f4 db's pending
+    shared_preload_libraries (state)."""
+
+    def fault_yaml(self, fid, change):
+        self.edit_yaml(f"faults/{fid}/fault.yaml", change)
+
+    def instance(self, iid, **params):
+        def edit(d):
+            inst = next(i for i in d["fault_instances"] if i["id"] == iid)
+            inst["parameters"].update(params)
+        self.scenario_yaml(edit)
+
+    def test_provider_kind_loads(self):
+        sc = self.load()
+        self.assertTrue(model.is_provider_fault(sc.faults["f4"].data))
+        self.assertEqual(sc.faults["f4"].data["injection"]["stage"], "state")
+        self.assertFalse(model.is_provider_fault(sc.faults["f1"].data))
+
+    def test_stages(self):
+        self.fault_yaml("fixture-pending-reboot",
+                        lambda d: d["injection"].update(stage="after-data-load"))
+        self.assertRefused("faults/fixture-pending-reboot/fault.yaml: injection.stage: "
+                           "after-data-load, but a provider fault is planted at seed")
+
+    def test_nothing_else_plants_it(self):
+        self.fault_yaml("fixture-undersized-server", lambda d: d["injection"].update(
+            seed_changes=[{"file": "postgresql.conf", "change": "x"}], scripts=["inject/a.sh"]))
+        self.assertRefused("fixture-undersized-server/fault.yaml: injection.seed_changes: a "
+                           "provider fault has none",
+                           "fixture-undersized-server/fault.yaml: injection.scripts: a "
+                           "provider fault has none")
+
+    def test_type_restated(self):
+        self.instance("f2", type="std.m")
+        self.assertRefused("scenario.yaml: fault_instances[f2].parameters.type: std.m, but node "
+                           "archive's provider.type is std.s")
+
+    def test_size_restated(self):
+        self.fault_yaml("fixture-oversized-server", lambda d: d["parameters"].update(
+            size={"description": "the allocation", "default": None, "required": False}))
+        self.instance("f3", size="20480M")              # 20G, written otherwise
+        self.load()
+        self.instance("f3", size="30G")
+        self.assertRefused("fault_instances[f3].parameters.size: 30G, but node db's "
+                           "provider.storage.size is 20G")
+
+    def test_pending_setting_restated(self):
+        self.instance("f4", value="pg_cron")
+        self.assertRefused("fault_instances[f4].parameters.value: pg_cron, but node db's "
+                           "provider.parameters.pending.shared_preload_libraries is "
+                           "pg_stat_statements")
+        self.instance("f4", setting="max_connections")
+        self.assertRefused("fault_instances[f4].parameters.setting: max_connections is not in "
+                           "node db's provider.parameters.pending")
+
+    def test_on_a_server_only(self):
+        def edit(d):
+            next(i for i in d["fault_instances"] if i["id"] == "f2")["node"] = "bastion"
+        self.scenario_yaml(edit)
+        self.assertRefused("fault_instances[f2].node: bastion is no server")
+
+    def test_planted_value_may_lie_outside_the_envelope(self):
+        def edit(d):
+            params = self.node(d, "db")["provider"]["parameters"]
+            params["pending"] = {"shared_buffers": "512MB"}
+        self.scenario_yaml(edit)
+        self.assertRefused("nodes[db].provider.parameters.pending.shared_buffers: 512MB lies "
+                           "above the envelope's max 256MB")
+        self.instance("f4", setting="shared_buffers", value="512MB")
+        self.load()
+
+
+class TestProviderAnswerKeyRefusals(FogbankCopyTest):
+    """expected_types, saving, console:<page> (master spec 10.2, 10.4)."""
+
+    K = "gm/answer-key.yaml: instances"
+
+    def entry(self, iid, **change):
+        def edit(d):
+            entry = next(e for e in d["instances"] if e["instance"] == iid)
+            for key, value in change.items():
+                if value is None:
+                    entry.pop(key, None)
+                else:
+                    entry[key] = value
+        self.edit_yaml("gm/answer-key.yaml", edit)
+
+    def test_expected_types_required_on_capacity_expecting_fix(self):
+        self.entry("f2", expected_types=None)
+        self.assertRefused(f"{self.K}[f2].expected_types: missing")
+
+    def test_expected_types_only_there(self):
+        self.entry("f3", expected_types=["mem.s"])
+        self.assertRefused(f"{self.K}[f3].expected_types: only on a capacity fault instance "
+                           "expecting fix")
+
+    def test_expected_types_of_the_ladder(self):
+        self.entry("f2", expected_types=["std.m", "huge"])
+        self.assertRefused(f"{self.K}[f2].expected_types: 'huge' is not a type of the ladder")
+        self.entry("f2", expected_types=[])
+        self.assertRefused(f"{self.K}[f2].expected_types: not a non-empty list of types")
+
+    def test_saving_required_on_cost(self):
+        self.entry("f3", saving=None)
+        self.assertRefused(f"{self.K}[f3].saving: missing")
+
+    def test_saving_only_on_cost(self):
+        self.entry("f2", saving=10)
+        self.assertRefused(f"{self.K}[f2].saving: only on a cost fault instance")
+
+    def test_saving_positive(self):
+        self.entry("f3", saving=0)
+        self.assertRefused(f"{self.K}[f3].saving: 0 is not a positive number")
+
+    def test_console_pages(self):
+        evidence = [{"where": "console:invoices", "source": "s", "how": "h", "shows": "x"},
+                    {"where": "console:servers/bastion", "source": "s", "how": "h",
+                     "shows": "x"}]
+        self.entry("f3", evidence=evidence)
+        self.assertRefused("instances[f3].evidence[0].where: console:invoices: 'invoices' is "
+                           "not a page of the console",
+                           "instances[f3].evidence[1].where: console:servers/bastion: bastion "
+                           "is not a server of the scenario")
+        for page in ("servers", "servers/archive", "types", "events", "budget"):
+            self.assertIsNone(model._console_page_problem(
+                page, [{"name": "archive", "provider": {}}]), page)
+
+    def test_no_console_without_servers(self):
+        self.assertIn("no server, so no console",
+                      model._console_page_problem("budget", [{"name": "db"}]))
+
+
+class TestProviderTemplates(unittest.TestCase):
+    """The answer key's and the fault's v1.1 keys (chunk 1, Done when)."""
+
+    def test_answer_key_template(self):
+        inst = model.template_schema("answer-key.yaml").fields["instances"].child.item
+        self.assertTrue(inst.fields["expected_types"].optional)
+        self.assertTrue(inst.fields["saving"].optional)
+        text = " ".join((model.TEMPLATES_DIR / "answer-key.yaml").read_text()
+                        .replace("#", " ").split())
+        self.assertIn("console:<page>", text)
+
+    def test_fault_template(self):
+        text = " ".join((model.TEMPLATES_DIR / "fault.yaml").read_text().replace("#", " ")
+                        .split())
+        for item in ("seed-file | state | parameter | topology | provider",
+                     "state (provider only", "capacity", "cost"):
+            self.assertIn(item, text)

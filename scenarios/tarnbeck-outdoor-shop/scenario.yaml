@@ -74,7 +74,7 @@ nodes:
   - name: db
     brick:
       id: postgres
-      version: 0.5.1
+      version: 0.6.0
     options: [monitoring]           # the exporter's target (v0.5 master spec 17.5)
     role: database
     stateful: true

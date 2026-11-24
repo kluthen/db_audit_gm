@@ -1,0 +1,84 @@
+# Answer key of the fixture scenario fixture-fogbank (tools/tests, v1.1 chunk 1).
+scenario:
+  id: fixture-fogbank
+  version: 0.1.0
+notes: gm/notes.md
+
+instances:
+  - instance: f1
+    what: random_page_cost is 4.0, the spinning-disk default, on SSD storage.
+    why: the planner overprices index scans and favours sequential scans.
+    evidence:
+      - where: node:archive
+        source: postgresql.conf and SHOW random_page_cost
+        how: ssh archive, then psql -c 'SHOW random_page_cost'
+        shows: "4"
+    acceptable:
+      diagnosis: names random_page_cost as too high for SSD storage.
+      proposal: lower random_page_cost to about 1.1.
+    sealed_check:
+      script: faults/fixture-random-page-cost/checks/fixed.sh
+      at_handover: 1
+      notes: the scenario's own fault (faults/ in the fixture folder).
+    interactions: []
+    validators_left_red: []
+
+  - instance: f2
+    what: archive's type, std.s, is too small for its nightly export.
+    why: the export is killed out of memory.
+    evidence:
+      - where: console:servers/archive
+        source: the server's page, memory against its type and out-of-memory kills
+        how: open the console from the bastion
+        shows: memory at the type's limit, out-of-memory kills
+    acceptable:
+      diagnosis: names archive's type as too small.
+      fix: archive resized to one of expected_types or larger.
+    expected_types: [std.m, mem.s]
+    sealed_check:
+      script: faults/fixture-undersized-server/checks/fixed.sh
+      at_handover: 1
+      notes: a fixture fault, never planted.
+    interactions: []
+    validators_left_red: []
+  - instance: f3
+    what: db's type, mem.m, is far above its use.
+    why: the bill pays for memory nothing uses.
+    evidence:
+      - where: console:budget
+        source: the budget page, db's row
+        how: open the console from the bastion
+        shows: db the largest line
+      - where: bastion
+        source: fogbank servers
+        how: fogbank servers
+        shows: db at mem.m
+    acceptable:
+      diagnosis: names db as oversized for its use.
+      proposal: mem.s, saving about 20 a month.
+    saving: 20
+    sealed_check:
+      script: faults/fixture-oversized-server/checks/fixed.sh
+      at_handover: 1
+      notes: a fixture fault, never planted.
+    interactions: []
+    validators_left_red: []
+  - instance: f4
+    what: shared_preload_libraries waits for a reboot in db's parameter set.
+    why: pg_stat_statements is not loaded.
+    evidence:
+      - where: console:servers/db
+        source: the parameter set, pending reboot
+        how: open the console from the bastion
+        shows: shared_preload_libraries pending
+    acceptable:
+      diagnosis: names the setting pending a reboot.
+      fix: db rebooted, pg_stat_statements loaded.
+    sealed_check:
+      script: faults/fixture-pending-reboot/checks/fixed.sh
+      at_handover: 1
+      notes: a fixture fault, never planted.
+    interactions: []
+    validators_left_red: []
+
+tooling_expectations: []           # none in this scenario

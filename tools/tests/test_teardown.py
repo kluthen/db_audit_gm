@@ -46,7 +46,7 @@ class TestTeardown(DeployedGame):
         self.assertEqual(len(report.removed["service"]), 2)
         self.assertEqual(len(report.removed["volume"]), 10)   # db 7, bastion 3
         self.assertEqual(len(report.removed["config"]), 8)   # 2 brick pages from v0.6
-        self.assertEqual(len(report.removed["secret"]), 8)   # v0.5: TLS, replication, no monitoring; bastion 0.8.0: no player_password
+        self.assertEqual(len(report.removed["secret"]), 9)   # v0.5: TLS, replication, no monitoring; bastion 0.8.0: no player_password; fogbank_admin_password until v1.1 chunk 4
         self.assertEqual(report.removed["network"], [f"{self.gid}_backend"])
         self.assertIn("nothing carrying its label is left", report.text())
         # Every rm names an object listed by one of the game's labels.
@@ -304,7 +304,7 @@ class TestFailedSetupIsTornDown(RenderedGame):
         with self.assertRaises(state.SetupFailed):
             self.deploy(fake)
         self.assertEqual(len(fake.called("config", "rm")), 8)   # 2 brick pages from v0.6
-        self.assertEqual(len(fake.called("secret", "rm")), 8)   # bastion 0.8.0: no player_password
+        self.assertEqual(len(fake.called("secret", "rm")), 9)   # bastion 0.8.0: no player_password; fogbank_admin_password until v1.1 chunk 4
         self.assertEqual(teardown.leftovers(fake, self.gid), {})
 
 

@@ -1,0 +1,183 @@
+# v1.1 — Wave log
+
+The execution record of the [build plan](build-plan.md): preflights,
+gates, what moved and why, reports to the owner, cost figures.
+
+## Wave 1 (started 2026-11-24)
+
+**Chunks**: 1 (format, loader), 2 (`fogbank.py`), 3 (`postgres` 0.6.0).
+Branch `v1.1-w1`, worktree `/home/bastien/work/db_audit_gm-wt/v1.1-w1`,
+cut from `dev` `573b8ae` (after G2's merge `e009486` and v1.2-spec's
+merge, both on the owner's word).
+
+**Gates at the start**: G1 and G2 done (D678); G3 done on the owner's
+word, v1.0 tagged without a gate of its own (D674); v1.0's carried
+gating list joins v1.1's release gate.
+
+**Preflight**: no intent record and no data register (plan, "Read
+first"), so no documentalist or data-steward pass. Capture W1 is the
+interface the plan's chunk texts state (chunk 1's keys, chunk 2's
+functions, chunk 3's `GM_PROVIDER_KIND`); nothing else is recorded.
+
+**G4 preflight** (security-advisor, 2026-11-24, lookups only):
+- Chunk 3, `postgres` 0.6.0: clear. PostgreSQL 19.0, PGDG
+  `19.0-2.pgdg13+1` (packaging revision); the existing exact pins
+  (`pg_cron`, `pgaudit`, `pgcluu`) still hold. Condition: build from a
+  freshly pulled `debian:13-slim` (13.8 since 2026-11-23) with `--pull
+  --no-cache`, else the cached 13.7 layer keeps glibc deb13u4 and OpenSSL
+  3.5.7.
+- Chunk 6, pgBadger on the bastion: **owner decision**. pgBadger 13.3
+  (PGDG) hard-depends on `libjson-xs-perl` (7 open, 4 critical) and
+  `libtext-csv-xs-perl` (8 open, `no-dsa` in trixie); fixes in
+  forky/sid only. Already in `postgres` since pgBadger came in,
+  untracked. Reachability read in the source: JSON::XS encode only;
+  three Text::CSV_XS issues (CPU, leak, a stray byte) on crafted
+  csvlogs, run as `player`, no privilege boundary. Proposed: accept
+  until a trixie fix or 2027-02-01, recorded as a `.tech` note.
+- Chunk 6/8, `fcgiwrap` 1.1.0-16 (libfcgi 2.4.5-0.1, spawn-fcgi
+  1.6.6-1): clear, with conditions: install `spawn-fcgi` with it and
+  assert no `systemd` pulled in; a unix socket mode 0660 root:www-data in
+  a directory `player` cannot reach, never TCP; nginx sets a fixed
+  `SCRIPT_FILENAME`. Design point for spec-writer: spec 8.3 runs it as
+  root; www-data plus the sudo wrapper would remove the root CGI.
+- Chunk 8, a new `sudo` on the bastion (1.9.16p2-3+deb13u5): clear, but
+  with 0.8.0's empty `player` password Debian's PAM `nullok` accepts it:
+  the sudoers file holds only the NOPASSWD wrapper line, and `player` is
+  never in the `sudo` group. Any helper written in Python (not on the
+  bastion) is a new runtime and needs its own check.
+- `.tech` and `SECURITY_TODO.md` untouched; post-change updates at the
+  wave gates.
+
+**Host**: junior-week games and their overnight agings run on this
+host until 2026-11-27. Owner, 2026-11-24: Docker runs in the afternoons
+only, and "ensure that this afternoon's session don't drop current
+game" (Tuesday's stack, maybe played this afternoon or Wednesday
+morning). The driver holds `/tmp/dbagm-docker.lock` while a game is
+played or ages.
+
+**Open with the owner**: v1.2's overlaps with v1.1 (v1.2's page, 16
+items; items 1, 3 and 14 bear on v1.1's waves 2 and 3); the stale
+"console behind the tools password" in v1.1's spec since D675; the G4
+decisions above.
+
+**Chunk 2 merged** (da9e174; 3288d48): W1 signatures kept; 47 tests.
+Found: the forecast at hand-over is 1 000.11 € in the example's
+November (9.3 over a 720-h calendar month), not the 1 014 € the draft's
+notes and item 7 call the forecast; ruled (delegated) to keep the
+formulas and fix the wording, sent to spec-writer. For chunk 5 / W2:
+`bill` reads an event's `type:` from `at` on, written only for an applied
+change. Figures: 1 agent, 23 tool calls, 2.0M tokens in / 43k out, max
+context 115k, $1.71 at API prices.
+
+**Delegated rulings** (the owner, 2026-11-24: "ok, i'll [let] you resolve
+these conflicts as you can"; spec-writer, a44ee99..a66cbc1): D679 v1.2's
+16 overlaps accepted as proposed (the panel its own unit, a second
+request kind); D680 v1.1's request machinery generic, one kind
+(`fogbank`) built; D681 the exposure class from v1.1's checks on; D682
+pgBadger's Perl XS accepted to a Debian 13 fix or 2027-02-01; D683
+fcgiwrap as `www-data`, the handler through the sudo wrapper; D684
+sudoers wrapper lines only, `player` never in `sudo`; D685 the console on
+the open front; D686 O329 closed (default); D687 the forecast wording
+(1 000.11 € at the example's hand-over). Plan v2: chunks 4 (capture W2),
+5, 7, 8 revised; 1–3, 6, 9–11 unchanged. Names the spec-writer chose,
+accepted by the driver under the same delegation: `tools/gm/requests.py`,
+kind `fogbank`, `/var/spool/panel/requests/`, unit `dbagm-<game>_panel`,
+`panel-events.yaml`. `.tech` (exposure class, pgBadger note) is
+security-advisor's at waves 1 and 2's gates.
+
+**Chunk 3 dispatched** (Docker heavy, under the lock; `--pull
+--no-cache` per G4).
+
+**Chunk 1 merged** (a9724c7; 2767abe, 8be6051): 705 tests green
+(test_model, test_fogbank); `test_fit`/`test_render` left to the gate
+(they call docker). Interpretations, none against the spec: parameter
+values checked against the node's knob envelope; a managed-db node with
+`write_overrides` refused (7.2); provider-fault parameters matched by
+name; console pages `servers`, `servers/<server>`, `types`, `events`,
+`budget`. New public names in `model` (`server_types`,
+`server_resources`, `is_server`, `MODIFIABLE_SETTINGS`,
+`STATIC_SETTINGS` unchecked against PG 19, `EXTENSION_ALLOWLIST`...),
+which chunk 5 imports. Derived `resources` are written into the loaded
+data, never back to `scenario.yaml`. Open for chunk 9: whether a fault's
+own `evidence` may read `console:`. `fixture-fogbank` carries a local
+`postgres` 0.6.0 copy until chunk 3 merges (sent to chunk 3, with the
+`STATIC_SETTINGS` check). Figures: 1 agents, 112 tool calls, 19.8M tokens in / 93k out, max context 265k, $7.00 at API prices.
+
+**Chunk 3 merged** (b532259; 112c014, ff5ec1f): stack test 391 checks
+green, 1003 related unit tests; built `--pull --no-cache` (Debian 13.8,
+`postgresql-19` 19.0-2.pgdg13+1, OpenSSL 3.5.9-1~deb13u1, glibc
+2.41-12+deb13u5), no package added; three `v11test-pg` runs under the
+lock, nothing left behind. 35 scenarios and fixtures load at 0.6.0.
+- **Measurement, 7.3 lists**: every closed path refused to `admin`
+  (COPY program/file, `pg_read_file`, `pg_ls_dir`, server `lo_*`, the
+  `pg_*_server_*` roles, SUPERUSER/REPLICATION/BYPASSRLS, SET ROLE /
+  SESSION AUTHORIZATION postgres, C functions, untrusted extensions,
+  event triggers, terminating a superuser backend, `pg_hba_file_rules`,
+  ALTER SYSTEM, also to `postgres`); every open path allowed (user-level
+  SET and the ten allowlisted parameters, ALTER ROLE/DATABASE SET,
+  `session_replication_role`, `pgcrypto` by the owner, CREATE
+  SUBSCRIPTION with a password, CHECKPOINT, `pg_ls_logdir()`).
+- **Measurement, `pg_cron` (7.5): not allowlisted as 7.5 reads it.**
+  Never as another role, never in a database it can't connect to; yes in
+  a database it doesn't own but may connect to (with
+  `schedule_in_database`/`alter_job` granted, into any database open to
+  PUBLIC); the job always runs as `admin`. pg_cron's install revokes
+  those two from PUBLIC. Chunk 7 takes it.
+- `STATIC_SETTINGS` checked against `pg_settings`: one miss,
+  `cron.enable_superuser_jobs` (postmaster, modifiable), added to
+  `model.py`; spec-writer may prefer the never-modifiable list.
+- **Routed**: `fogbank_admin_password` is generated and handed over in
+  every game with a `postgres` node (render mounts every declared
+  secret, deploy hands over every handed-over password); six test
+  expectations marked "until v1.1 chunk 4". Restricting it is an
+  uncaptured decision, for chunk 4 via spec-writer. Also unbuilt: 7.2's
+  "application databases owned by `admin`" (a later loading step), and
+  no check that a managed node is new (`pgdata` given to a managed node
+  creates no roles). `pg_use_reserved_connections` lets `admin` take the
+  GM's two reserved slots (documented in the brick's `docs/gm.md`).
+- Figures: 1 agent, 123 tool calls, 28.9M tokens in / 141k out, max
+  context **331k** (over 300k: a heavy brick, three stack-test rounds,
+  and the 3b re-pin across 35 scenarios in one owner), $10.11 at API
+  prices.
+
+**Plan v3** (spec-writer, 7937755, 9ac161b; delegated): D688 the
+`only_with_provider_kind` secret key (the master user's password reaches
+only games with a managed-db server, handed over to the players, its
+Access row in chunk 6); D689 `pg_cron` off the allowlist for v1.1; D690
+`cron.enable_superuser_jobs` never modifiable; D691 `admin` owns the
+application databases (chunk 7's `load-data`); D692 the managed roles
+checked at `load-data`; D693 the reserved-slots known limit; D694 (O330
+closed, G6 cleared) fake aging's `ALTER SYSTEM` on a managed server goes
+through the provider's include as GM-marked lines, removed before
+hand-over (chunk 7).
+
+**G4 post-change** (security-advisor, 36d1296): clear, nothing
+introduced or fixed. `.tech` at postgres 0.6.0, Debian 13.8, D682's
+acceptance as a note, D681's exposure class on all 26 entries (cve-watch
+ignores the key so far: applied by hand at triage). For the owner: three
+OpenSSL CVEs of 2026-11-18 outside the G11 acceptance (QUIC
+RETIRE_CONNECTION_ID, CMS/PKCS#7 CRL quadratic CPU, EVP_EncodeBlock near
+INT_MAX), not reachable, proposed folded into it; whether cve-watch
+should honour `exposure`; 0.6.0's dpkg list against 0.5.1's left to a
+gate that runs docker.
+
+**Wave gate** (coding-executor, armenelos, 2026-11-24 13:55–14:18):
+1. Full unit suite: 1694 tests; 3 failures at a551b72, all
+   `fogbank_admin_password` reaching every game (`test_state`,
+   `test_teardown`), traced to chunk 3b, fixed fb3d88a (expectations
+   only, "until chunk 4"); rerun at 9ac161b OK (2 skipped), 6m38s.
+2. `sh -n` (356 files) and `py_compile` (490): clean, 13 s.
+3. `postgres` 0.6.0: `--pull --no-cache` build 21 s (image
+   `6db801b0a337`); stack test 391 PASS, 7m34s; managed node at rest
+   36 MiB of 512 MiB, CPU 0%.
+4. **GM regression smoke: blocked, not run.** Its bastion publishes host
+   ports 2222 and 8080, held by the live junior-week game's bastion; the
+   script has no port setting. Master spec 14 item 11 is not yet shown:
+   carried to the first window with the ports free, or wave 2's gate.
+- Noted: a `DeprecationWarning` at `tools/gm/model.py` (`re.split`
+  maxsplit positional); chunk 3's first 0.6.0 image `ff0f07e24a6b` left
+  untagged.
+- No wave sync: no intent record, no data register.
+
+**Figures, wave 1**: 9 agents, 614 tool calls, 95.2M tokens in / 542k
+out, max context 331k (chunk 3's owner), $37.88 at API prices.

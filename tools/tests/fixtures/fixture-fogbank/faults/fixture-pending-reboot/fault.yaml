@@ -1,0 +1,62 @@
+# Scenario-local fault of fixture-fogbank (tools/tests, v1.1 chunk 1): a
+# fault the provider plants (v1.1 master spec 10.3), loaded, never planted.
+id: fixture-pending-reboot
+version: 0.1.0
+title: A static setting waits for a reboot
+family: managed
+severity: low
+
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.6.0"]
+  preconditions: []
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the console shows it at once
+
+parameters:
+  setting:
+    description: the static setting pending in the parameter set
+    default: null
+    required: true
+  value:
+    description: its pending value
+    default: null
+    required: true
+
+injection:
+  kind: provider                    # planted by the node's provider: fields at render
+  stage: state
+  run_as: root
+
+evidence:
+  - where: bastion
+    source: the server's page in the Fogbank console
+    how: open the console from the bastion
+    shows: A static setting waits for a reboot
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+resolutions:
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: names the setting pending a reboot.
+  fix: the server rebooted, the setting applied.
+
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+complaint_template: >-
+  A static setting waits for a reboot.

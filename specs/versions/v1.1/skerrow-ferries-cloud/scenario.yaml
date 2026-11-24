@@ -33,10 +33,12 @@ background: >-
   bookings database is oversized for its use and its storage allocation is
   ten times what it holds, while the settlement server is too small for its
   nightly job. The data files create the roles skerrow (owner of the
-  databases, no login), booking_app (the application's login), settlement
+  tables, no login), booking_app (the application's login), settlement
   (the nightly job's login) and accountant (read access to settlements); the
   brick's managed mode creates admin, the players' master user, member of
-  fogbank_admin, not a superuser (v1.1 master spec 7.3).
+  fogbank_admin, not a superuser (v1.1 master spec 7.3), and load-data makes
+  it owner of the bookings server's databases and grants it those roles with admin
+  option (master spec 7.2).
 
 # --- Aging and difficulty ---------------------------------------------
 aging:
@@ -51,7 +53,7 @@ difficulty:
 provider:
   account: Skerrow Ferries Ltd
   budget:
-    monthly: 850                    # the board's figure; the forecast at hand-over is 1 014 (gm/notes.md)
+    monthly: 850                    # the board's figure; the bill is 1 014 a month, the forecast at hand-over 1 000.11 (gm/notes.md)
     currency: "€"
   price_scale: 3                    # a small company's bill: 1 014 € a month as planted
                                     # (master spec 9.1)

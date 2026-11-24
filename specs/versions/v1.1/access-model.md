@@ -1,11 +1,18 @@
 # db_audit_gm v1.1 — Access model: Fogbank Cloud
 
-Status: **draft, for the owner's approval**, with the
-[master spec](master-spec.md) it accompanies.
+Status: **approved by the owner on 2026-11-24** with the
+[master spec](master-spec.md) it accompanies (spec D678). Amended in
+wave 1: the spool's writers and root through the wrapper only (4, 8;
+spec D683, D684); the console on the open front, the master user's
+password on the home's Access section, the front's reach (3, 5, 9;
+spec D685, D686); the master user's password only in a game with a
+managed server, and its hold on the application databases and roles
+(3; spec D688, D691).
 
 It revises the access model in force at v1.0's release. That is the
-[v0.7 access model](../v0.7/access-model.md) until v1.0 writes one, and
-through it v0.6's and v0.5's. The earlier model stays in force for v1.1
+[v0.7 access model](../v0.7/access-model.md), and through it v0.6's and
+v0.5's, as changed by D675 and D676
+([v1.0 page](../v1.0/README.md#access-at-the-release)). The earlier model stays in force for v1.1
 games in everything this document does not change. Where they disagree,
 this one wins. It states only what Fogbank Cloud adds or changes, and
 only in a scenario with servers. A scenario without them keeps the
@@ -40,7 +47,12 @@ added:
 
 - **The master user `admin`** exists only on a `managed-db` server,
   created at initdb by the brick's managed mode. Its password is a
-  per-game secret, handed over with the bastion and tools passwords.
+  per-game secret, existing only in a game with a `managed-db` server
+  (spec D688), shown with every other credential the players' tools
+  need on the bastion home's Access section and held in `~/.pgpass`
+  (spec D675, D685). At the data load it is made owner of the server's
+  application databases, and granted their roles with admin option, as
+  their creator would be (master spec 7.2; spec D691).
 - **The provider** starts at deployment, sampling only. It accepts the
   players' requests from the hand-over, and stops at teardown.
 - **A game restart** reverts every server to the scenario's types and
@@ -53,7 +65,7 @@ added:
 |---|---|
 | The Fogbank console (`/console/`) | read pages; submit a request through a form |
 | The `fogbank` CLI | read verbs; write verbs (requests) |
-| The request spool on the bastion (`/var/spool/fogbank/requests/`) | write a request (only through `gm-fogbank-request` or the form handler); claim and remove (the provider) |
+| The request spool on the bastion (`/var/spool/fogbank/requests/`), the `fogbank` kind's (master spec 8.5) | write a request (only through `gm-fogbank-request`, which the CLI as `player` and the form handler as `www-data` call through sudo); claim and remove (the provider) |
 | A server | resize; reboot; read its state, use and events |
 | A managed server's parameter set | read; edit and apply |
 | A managed server's extensions | enable one from the allowlist |
@@ -64,7 +76,7 @@ added:
 
 | Operation | `player` | `assistant` | `gm` (agent) | `provider` |
 |---|---|---|---|---|
-| Read the console (tools password) | yes | no (never the web front) | yes | — |
+| Read the console (the open front, no login since `bastion` 0.8.0) | yes | no (never the web front) | yes | — |
 | Run the CLI's read verbs | yes | **yes** | yes | — |
 | Submit a request (form or CLI write verb) | yes, on a `fixable` server | **no** | no during play, outside stopping the game | — |
 | Apply a request | — | — | — | yes, if it passes 6's conditions |
@@ -115,6 +127,14 @@ The master user holds what `fogbank_admin` holds
 - **The provider** holds the Docker access `gmctl` holds, on the GM's
   side only. It never exposes it: it pulls requests, never listens for
   them.
+- **Root on the bastion is reached only through the wrapper.** The
+  form handler runs as `www-data` under `fcgiwrap`, never as root, and
+  submits through `gm-fogbank-request` by sudo, as the CLI does (spec
+  D683). The sudoers file holds only `NOPASSWD` lines for the wrappers,
+  for `player` and `www-data`; `player` is never in the `sudo` group,
+  so its empty password (spec D675), which Debian's PAM `nullok`
+  accepts, opens nothing else; the stack test asserts that
+  `sudo -n -l` as `player` lists only the wrapper (spec D684).
 - **The real superuser `postgres`** of a managed server is the
   provider's and the GM's only.
 - **The master user** may create roles and grant them the predefined
@@ -133,8 +153,12 @@ The master user holds what `fogbank_admin` holds
   - `pg_create_subscription`, with a password, reaching other nodes of
     the game's network;
   - trusted extensions.
-- **The tools password** lets anyone holding it submit any request the
-  console offers, as it already opens every web interface.
+- **Anyone who reaches the front** can read the console and submit any
+  request its forms offer, as anyone who reaches the bastion is acting
+  as a `player` (spec D675). The requests are the players' own actions,
+  held to each server's `write_policy` and the provider's checks; the
+  front is reached from the playground's network only, never published
+  beyond it: accepted on the trust line (spec D686).
 - **On a classroom swarm**, a student owning a host can reach the
   containers there, as before. The provider runs on the manager's host,
   which the GM operates.

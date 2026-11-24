@@ -2,6 +2,8 @@
 
 Status: companion of the [master spec](master-spec.md) (section 6.8),
 consolidated 2026-11-24, approved by the owner with it the same day.
+Amended the same day (spec D679): the panel listed under Sites, and
+the `panel` command.
 
 This document holds the text the players read:
 
@@ -28,14 +30,20 @@ Some things on the customer's systems are not yours to do. The
 applications, their releases, their scheduled jobs and their reports
 belong to the customer's teams. When you need one of those teams to act
 (run a report now, hold a release, restart an application on another
-database), you ask through the **control panel**: the home page's
-**Control panel**, at `/panel/`.
+database), you ask through the **control panel**: **Control panel**
+under the home page's **Sites**, at `/panel/`, or the `panel` command
+on the bastion.
 
 The panel lists, team by team, what each team offers to do on request.
 Each button says what the team will do. Below them, the history shows
 every request, who acted, and when it started and completed, in the
 customer's time zone. What this game's panel offers is described in
 **This game's control panel** (`/docs/panel-game`).
+
+On the bastion, `panel state` shows the panel's state and which
+buttons are available, `panel history` the requests and completions,
+and `panel press <button> [<choice>]` makes a request, as the page
+does, and waits for the team's answer.
 
 #### How buttons behave
 

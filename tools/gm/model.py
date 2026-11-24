@@ -25,6 +25,8 @@ from pathlib import Path
 
 import yaml
 
+from tools.gm import fogbank
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = REPO_ROOT / ".claude" / "skills" / "scenario-format" / "templates"
 
@@ -56,6 +58,8 @@ SUBSTITUTION_RE = re.compile(r"\{([^{}]*)\}")
 # by the scenario's topology; a false alarm, an issue covering nothing.
 SCRIPT_ITEM_KEYS = ("script", "on")
 TOPOLOGY_KIND = "topology"
+PROVIDER_KIND = "provider"          # planted by a server's provider: fields (v1.1 master spec 10.3)
+DEFAULT_RESERVATION_RATIO = 0.5     # gmctl fit --reservation-ratio's default (v1.1 master spec 6.5)
 FALSE_ALARM_RESOLUTION = "report"
 REPORT_TOOL_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 # An issue covering only tooling expectations (capture W1, item 10).
@@ -938,9 +942,11 @@ def check_fault_dir(fault_dir, label_base=None, catalog_root=None):
                 out.append(f"{_rel(fault_dir / script, base)}: missing file")
     elif kind == TOPOLOGY_KIND:
         _check_topology_injection(data, injection, label, out)
+    elif kind == PROVIDER_KIND:
+        _check_provider_injection(injection, label, out)
     elif kind not in (None, "seed-file", "parameter"):
-        out.append(f"{label}: injection.kind: {kind} is not seed-file, state, parameter or "
-                   "topology")
+        out.append(f"{label}: injection.kind: {kind} is not seed-file, state, parameter, "
+                   "topology or provider")
     env_names = {}
     for pname, spec in params.items() if isinstance(params, dict) else ():
         env = fault_env_name(pname)
@@ -1198,9 +1204,11 @@ def find_definition(kind, ref_id, ref_version, scenario_dir, catalog_root):
                   f"scenario, then of the catalog)"), []
 
 
-def check_scenario(scenario_dir, catalog_root=REPO_ROOT):
+def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
+                   reservation_ratio=DEFAULT_RESERVATION_RATIO):
     """(Scenario or None, missing items). The Scenario is returned only when
-    nothing is missing."""
+    nothing is missing. A server's resources are derived from its type, its
+    reservations from `reservation_ratio` (v1.1 master spec 6.5)."""
     sdir = Path(scenario_dir).resolve()
     out = []
     if not sdir.is_dir():
@@ -1243,6 +1251,8 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT):
     minimum = _check_aging(data, nodes, out)
     _check_difficulty(data, out)
     faults = _check_faults(data, nodes, bricks, sdir, catalog_root, out)
+    _check_servers(data, nodes, bricks, faults, sdir, catalog_root, reservation_ratio, out)
+    _check_provider_faults(data, nodes, faults, out)
     _check_planting(data, faults, scheduled, minimum, out)
     answer_key = _check_answer_key(data, nodes, bricks, faults, routes, sdir, out)
     _check_issues(data, nodes, bricks, faults, expectation_ids(answer_key), out,
@@ -1269,9 +1279,10 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT):
     return Scenario(sdir, data, answer_key, bricks, faults), []
 
 
-def load_scenario(scenario_dir, catalog_root=REPO_ROOT):
+def load_scenario(scenario_dir, catalog_root=REPO_ROOT,
+                  reservation_ratio=DEFAULT_RESERVATION_RATIO):
     """The checked Scenario; raises IncompleteScenario listing every missing item."""
-    scenario, missing = check_scenario(scenario_dir, catalog_root)
+    scenario, missing = check_scenario(scenario_dir, catalog_root, reservation_ratio)
     if missing:
         raise IncompleteScenario(scenario_dir, missing)
     return scenario
@@ -2116,6 +2127,7 @@ def _check_answer_key(data, nodes, bricks, faults, routes, sdir, out):
             if needed and not acceptable.get(name):
                 out.append(f"{label}: instances[{iid}].acceptable.{name}: missing")
         _check_behavioural(entry, fault, label, out)
+        _check_provider_answer_key(entry, fault, needs["fix"], label, out)
         _check_register_diff(entry, fault, out)
         _check_overview_diff(entry, fault, out)
     for entry in entries:
@@ -2195,9 +2207,13 @@ def _check_where(where, nodes, routes, p, out):
         if not REPORT_TOOL_RE.match(name):
             out.append(f"{label}: {p}: {where}: the tool is written in lowercase "
                        "(report:pgbadger)")
+    elif kind == "console" and name:
+        problem = _console_page_problem(name, nodes)
+        if problem:
+            out.append(f"{label}: {p}: {where}: {problem}")
     else:
-        out.append(f"{label}: {p}: {where!r} is not bastion, node:<name>, ui:<name> or "
-                   "report:<tool>")
+        out.append(f"{label}: {p}: {where!r} is not bastion, node:<name>, ui:<name>, "
+                   "report:<tool> or console:<page>")
 
 
 def _check_expectations(expectations, instances, out):
@@ -8338,3 +8354,488 @@ def instance_history(scenario, iid):
     values = dict(instance_values(fault.data, inst), **{INSTANCE_NODE: inst.get("node")})
     return tuple(HistoryEntry(kind=e.kind, fields=_resolved(e.fields, values),
                               suppressed_by=e.suppressed_by) for e in entries)
+
+
+# --- v1.1: Fogbank Cloud's servers (master spec 6.3 to 6.6, 7.4, 7.5, 10;
+# --- build plan chunk 1, capture W1: the scenario and node provider: keys) ---
+
+PROVIDER_KINDS = ("vm", "managed-db")
+MANAGED_DB = "managed-db"
+MANAGED_DB_BRICK = "postgres"
+MANAGED_DB_SINCE = "0.6.0"          # the postgres brick's first version with the managed mode
+MANAGED_DB_ROLE = "database"
+MANAGED_DB_POLICIES = ("fixable", "report-only")
+STORAGE_CLASSES = ("standard",)     # the one class of v1.1 (master spec 6.4)
+CRONTAB_SEED = "crontab"
+# The modifiable list (master spec 7.4): each name, each prefix (autovacuum
+# and every autovacuum_* setting), the settings of an enabled extension.
+MODIFIABLE_SETTINGS = (
+    "shared_buffers", "effective_cache_size", "work_mem", "maintenance_work_mem",
+    "hash_mem_multiplier", "max_parallel_workers_per_gather", "random_page_cost",
+    "effective_io_concurrency", "default_statistics_target",
+    "checkpoint_timeout", "checkpoint_completion_target", "max_wal_size", "min_wal_size",
+    "wal_buffers", "autovacuum",
+    # the user-settable allowlist of 7.3
+    "log_min_duration_statement", "log_statement", "log_lock_waits", "log_temp_files",
+    "log_min_messages", "deadlock_timeout", "track_io_timing", "temp_file_limit",
+    "session_replication_role", "lc_messages",
+    "log_checkpoints", "log_connections", "log_disconnections", "log_autovacuum_min_duration",
+    "log_line_prefix",
+    "max_connections", "idle_in_transaction_session_timeout", "statement_timeout",
+    "lock_timeout", "shared_preload_libraries")
+MODIFIABLE_PREFIXES = ("autovacuum_",)
+# An extension's settings, modifiable once it is enabled: {prefix: what enables it}.
+EXTENSION_SETTINGS = {"pg_stat_statements.": "pg_stat_statements", "pgaudit.": "pgaudit",
+                      "auto_explain.": "auto_explain", "cron.": "pg_cron"}
+NEVER_MODIFIABLE = (
+    "archive_command", "restore_command", "archive_library", "ssl_passphrase_command",
+    "log_directory", "data_directory", "hba_file", "config_file", "dynamic_library_path",
+    "session_preload_libraries", "local_preload_libraries", "allow_alter_system",
+    "cron.database_name", "cron.use_background_workers")
+PRELOAD_LIBRARIES = ("pg_stat_statements", "pg_cron", "pgaudit", "auto_explain")
+EXTENSION_ALLOWLIST = ("pg_stat_statements", "pg_cron", "pgaudit", "pg_buffercache",
+                       "pgstattuple", "pg_prewarm")
+# The static settings of the modifiable list: context postmaster in
+# pg_settings, applied only by a reboot (master spec 7.4, PostgreSQL 19).
+STATIC_SETTINGS = (
+    "shared_buffers", "wal_buffers", "max_connections", "shared_preload_libraries",
+    "autovacuum_freeze_max_age", "autovacuum_multixact_freeze_max_age",
+    "autovacuum_worker_slots", "pg_stat_statements.max", "cron.host", "cron.max_running_jobs",
+    "cron.log_run", "cron.log_statement", "cron.timezone", "cron.enable_superuser_jobs")
+
+
+def server_types():
+    """{name: fogbank.Type} of every type of the ladder (master spec 6.3;
+    capture W1: fogbank.ladder())."""
+    return fogbank.ladder()
+
+
+def is_formula(value):
+    """Whether a parameter-set value is a formula of the type (`{memory}/4`)."""
+    return fogbank.is_formula(value)
+
+
+def server_resources(node, brick_data, ratio=DEFAULT_RESERVATION_RATIO):
+    """A server's derived resources (master spec 6.5): limits the type's CPU
+    and memory, absolute; reservations the limits times the reservation
+    ratio; reservations.disk the brick's footprint, what the node really
+    writes at rest (fit adds the growth over the aging), never the
+    allocation. None for a node that is no server or names no type."""
+    stype = server_types().get(_dict(node.get("provider")).get("type"))
+    if stype is None:
+        return None
+    disk = _dict(_dict(brick_data.get("footprint")).get("reservations")).get("disk")
+    return {"limits": {"cpu": stype.cpu, "memory": f"{stype.memory_mib}M"},
+            "reservations": {"cpu": stype.cpu * ratio,
+                             "memory": f"{int(stype.memory_mib * ratio)}M",
+                             "disk": disk}}
+
+
+def is_server(node):
+    """Whether a node is a Fogbank server: it declares provider: (master
+    spec 6.6)."""
+    return isinstance(node, dict) and "provider" in node
+
+
+def _version_key(version):
+    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", str(version))
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+def _check_servers(data, nodes, bricks, faults, sdir, catalog_root, ratio, out):
+    """The scenario-level provider: block and each server's provider: (master
+    spec 10.1, 10.4); then each server's derived resources:, which the rest
+    of the checks (designed_for) and gmctl read as a node's own."""
+    label = "scenario.yaml"
+    servers = [n.get("name") for n in nodes if is_server(n)]
+    if servers and "provider" not in data:
+        out.append(f"{label}: provider: missing (nodes {', '.join(map(str, servers))} are "
+                   "servers; master spec 10.1)")
+    elif "provider" in data and not servers:
+        out.append(f"{label}: provider: no node is a server (no node declares provider:), so "
+                   "the scenario has no provider block (master spec 10.4)")
+    _check_provider_block(data.get("provider"), out)
+    third = third_party_nodes(data, sdir, catalog_root)
+    for node in nodes:
+        name = node.get("name")
+        p = f"nodes[{name}]"
+        if not is_server(node):
+            if "resources" not in node:
+                out.append(f"{label}: {p}.resources: missing")
+            continue
+        if "resources" in node:
+            out.append(f"{label}: {p}: both provider: and resources: (a server's resources "
+                       "derive from its type; master spec 6.5, 10.4)")
+        provider = node.get("provider")
+        if not isinstance(provider, dict):
+            continue                     # reported against the template
+        brick = bricks.get(name)
+        if node.get("role") == "bastion" or (brick is not None and brick.id == "bastion"):
+            out.append(f"{label}: {p}.provider: the bastion is never a server (master spec 6.6)")
+            continue
+        if name in third:
+            out.append(f"{label}: {p}.provider: a third party's node is never a server (master "
+                       "spec 6.6)")
+            continue
+        if node.get("write_policy") == "no-access":
+            out.append(f"{label}: {p}.provider: a no-access node is never a server (master spec "
+                       "6.6)")
+            continue
+        kind = provider.get("kind")
+        if kind is not None and kind not in PROVIDER_KINDS:
+            out.append(f"{label}: {p}.provider.kind: {kind} is not {' or '.join(PROVIDER_KINDS)}")
+        elif kind == MANAGED_DB:
+            _check_managed_db(node, brick, p, out)
+        else:
+            for key in ("parameters", "extensions"):
+                if key in provider:
+                    out.append(f"{label}: {p}.provider.{key}: on a managed-db server only (this "
+                               f"one is {kind})")
+        stype = server_types().get(provider.get("type"))
+        if "type" in provider and stype is None:
+            out.append(f"{label}: {p}.provider.type: {provider['type']!r} is not a type of the "
+                       f"ladder ({', '.join(server_types())}; master spec 6.3)")
+        storage = _dict(provider.get("storage"))
+        if "size" in storage:
+            try:
+                parse_size(storage["size"])
+            except ValueError as exc:
+                out.append(f"{label}: {p}.provider.storage.size: {exc}")
+        if "class" in storage and storage["class"] not in STORAGE_CLASSES:
+            out.append(f"{label}: {p}.provider.storage.class: {storage['class']} is not "
+                       f"{' or '.join(STORAGE_CLASSES)} (the one class of v1.1)")
+        if kind == MANAGED_DB:
+            planted = _provider_planted_settings(data, name, faults)
+            _check_parameter_set(node, provider, stype, planted, p, out)
+            _check_extensions(provider, p, out)
+        if brick is not None and "resources" not in node:
+            derived = server_resources(node, brick.data, ratio)
+            if derived is not None:
+                node["resources"] = derived
+
+
+def _check_provider_block(block, out):
+    """The scenario-level provider: (master spec 10.1): a positive monthly
+    budget and price scale, a period start that is a date."""
+    label = "scenario.yaml"
+    if not isinstance(block, dict):
+        return
+    monthly = _dict(block.get("budget")).get("monthly")
+    if monthly is not None and not (_is_number(monthly) and monthly > 0):
+        out.append(f"{label}: provider.budget.monthly: {monthly!r} is not a positive number")
+    if "price_scale" in block and not (_is_number(block["price_scale"])
+                                       and block["price_scale"] > 0):
+        out.append(f"{label}: provider.price_scale: {block['price_scale']!r} is not a positive "
+                   "number")
+    start = block.get("period_start")
+    if start is not None and not isinstance(start, datetime.date):
+        try:
+            datetime.date.fromisoformat(str(start))
+        except ValueError:
+            out.append(f"{label}: provider.period_start: {start!r} is not a date (YYYY-MM-DD)")
+
+
+def _check_managed_db(node, brick, p, out):
+    """A managed-db server (master spec 7.2, 10.4): a postgres node at 0.6.0
+    or later, of role database, never a standby; its seed files kept and
+    rendered read-only, so no crontab and no write_overrides; fixable or
+    report-only."""
+    label = "scenario.yaml"
+    if brick is not None and (brick.id != MANAGED_DB_BRICK or _version_key(brick.version) is None
+                              or _version_key(brick.version) < _version_key(MANAGED_DB_SINCE)):
+        out.append(f"{label}: {p}.provider.kind: managed-db on {brick.id} {brick.version}, but "
+                   f"only a {MANAGED_DB_BRICK} node at {MANAGED_DB_SINCE} or later has the "
+                   "managed mode (master spec 7.2)")
+    if node.get("role") != MANAGED_DB_ROLE:
+        out.append(f"{label}: {p}.provider.kind: managed-db on a node of role {node.get('role')} "
+                   f"(only role {MANAGED_DB_ROLE})")
+    if node.get("standby_of") is not None:
+        out.append(f"{label}: {p}.provider.kind: managed-db on a standby (standby_of "
+                   f"{node['standby_of']}): a replica is never a server in v1.1")
+    if node.get("write_policy") not in MANAGED_DB_POLICIES:
+        out.append(f"{label}: {p}.write_policy: {node.get('write_policy')}, but a managed-db "
+                   f"server is {' or '.join(MANAGED_DB_POLICIES)}")
+    if CRONTAB_SEED in _dict(node.get("seed_files")):
+        out.append(f"{label}: {p}.seed_files.{CRONTAB_SEED}: a managed-db server has no crontab "
+                   "(its jobs are pg_cron's; master spec 7.2)")
+    if "write_overrides" in node:
+        out.append(f"{label}: {p}.write_overrides: a managed-db server's files are the "
+                   "provider's, rendered read-only, with no player account on it (master spec "
+                   "7.2)")
+
+
+def _provider_planted_settings(data, name, faults):
+    """The settings a provider fault instance on node `name` plants (its
+    `setting` parameter): their values may lie outside the knob envelope."""
+    planted = set()
+    for inst in data.get("fault_instances") or []:
+        fault = faults.get(_dict(inst).get("id"))
+        if fault is None or inst.get("node") != name \
+                or _dict(fault.data.get("injection")).get("kind") != PROVIDER_KIND:
+            continue
+        setting = instance_values(fault.data, inst).get("SETTING")
+        if isinstance(setting, str):
+            planted.add(setting)
+    return planted
+
+
+def _extension_enabled(setting, provider):
+    """Whether the extension a setting belongs to is enabled on the server:
+    listed in extensions, or preloaded (auto_explain is a library only)."""
+    for prefix, ext in EXTENSION_SETTINGS.items():
+        if setting.startswith(prefix):
+            return ext in _preloaded(provider) or ext in (provider.get("extensions") or [])
+    return False
+
+
+def _preloaded(provider):
+    params = _dict(provider.get("parameters"))
+    libs = set()
+    for section in ("set", "pending"):
+        value = _dict(params.get(section)).get("shared_preload_libraries")
+        if isinstance(value, str):
+            libs |= {lib.strip() for lib in value.split(",") if lib.strip()}
+    return libs
+
+
+def modifiable_setting(setting, provider):
+    """Whether a setting is on the modifiable list (master spec 7.4) for a
+    server's provider: block."""
+    if not isinstance(setting, str) or setting in NEVER_MODIFIABLE:
+        return False
+    return setting in MODIFIABLE_SETTINGS \
+        or setting.startswith(MODIFIABLE_PREFIXES) or _extension_enabled(setting, provider)
+
+
+def _check_parameter_set(node, provider, stype, planted, p, out):
+    """A managed-db server's parameters (master spec 7.4, 10.4): each setting
+    modifiable, a formula in the grammar, each value computed for the type
+    within the node's knob envelope (unless a provider fault instance plants
+    it), pending settings static only."""
+    label = "scenario.yaml"
+    params = provider.get("parameters")
+    if params is None:
+        return
+    if not isinstance(params, dict):
+        out.append(f"{label}: {p}.provider.parameters: not a map of set and pending")
+        return
+    knobs = {k.get("setting"): k for k in node.get("knobs") or [] if isinstance(k, dict)}
+    for section in ("set", "pending"):
+        values = params.get(section)
+        if values is None:
+            continue
+        sp = f"{p}.provider.parameters.{section}"
+        if not isinstance(values, dict):
+            out.append(f"{label}: {sp}: not a map of setting -> value or formula")
+            continue
+        for setting, value in values.items():
+            vp = f"{sp}.{setting}"
+            if not modifiable_setting(setting, provider):
+                out.append(f"{label}: {vp}: not modifiable (not on the modifiable list of "
+                           "master spec 7.4)")
+                continue
+            if section == "pending" and setting not in STATIC_SETTINGS:
+                out.append(f"{label}: {vp}: a dynamic setting; pending names static settings "
+                           "only (master spec 10.1)")
+            if setting == "shared_preload_libraries":
+                libs = [lib.strip() for lib in str(value).split(",") if lib.strip()]
+                for lib in libs:
+                    if lib not in PRELOAD_LIBRARIES:
+                        out.append(f"{label}: {vp}: {lib} is not one of "
+                                   f"{', '.join(PRELOAD_LIBRARIES)} (master spec 7.4)")
+            if is_formula(value):
+                # the grammar is the type's own; an unknown type (reported) is read at the
+                # ladder's first, for the grammar alone
+                try:
+                    value = fogbank.evaluate(value, stype or next(iter(server_types())))
+                except fogbank.FogbankError as exc:
+                    out.append(f"{label}: {vp}: {exc} (master spec 7.4)")
+                    continue
+                if stype is None:
+                    continue
+            envelope = _dict(knobs.get(setting)).get("envelope")
+            if setting in planted or not isinstance(envelope, dict):
+                continue
+            problem = _outside_envelope(value, envelope)
+            if problem:
+                at = f" at {stype.name}" if stype is not None and is_formula(values[setting]) \
+                    else ""
+                out.append(f"{label}: {vp}: {value}{at} {problem} (nodes[{node.get('name')}]."
+                           f"knobs[{setting}]; only a fault instance plants it outside)")
+
+
+def _outside_envelope(value, envelope):
+    """Why a value lies outside a knob envelope, or None."""
+    if "allowed" in envelope:
+        allowed = envelope["allowed"] if isinstance(envelope["allowed"], list) else []
+        if not any(pg_equal(value, a) for a in allowed):
+            return f"is not one of the envelope's {allowed}"
+        return None
+    for key, side in (("min", -1), ("max", 1)):
+        bound = _bound(envelope, key)
+        if bound is None:
+            continue
+        try:
+            if pg_compare(value, bound) == side:
+                return f"lies {'below' if side < 0 else 'above'} the envelope's {key} {bound}"
+        except ValueError:
+            return f"cannot be compared with the envelope's {key} {bound}"
+    return None
+
+
+def _check_extensions(provider, p, out):
+    label = "scenario.yaml"
+    extensions = provider.get("extensions")
+    if extensions is None:
+        return
+    if not isinstance(extensions, list):
+        out.append(f"{label}: {p}.provider.extensions: not a list")
+        return
+    for ext in extensions:
+        if ext not in EXTENSION_ALLOWLIST:
+            out.append(f"{label}: {p}.provider.extensions: {ext} is not on the allowlist "
+                       f"({', '.join(EXTENSION_ALLOWLIST)}; master spec 7.5)")
+
+
+# --- v1.1: a fault the provider plants, and the answer key's provider keys
+# --- (master spec 10.2 to 10.4; capture W1: injection.kind provider, its
+# --- stages; expected_types, saving, console:<page>) ---
+
+PROVIDER_STAGES = ("seed", "state")
+CAPACITY_FAMILY = "capacity"
+COST_FAMILY = "cost"
+CONSOLE_PAGES = ("servers", "types", "events", "budget")   # and servers/<name> (master spec 8.2)
+# A provider fault's parameters restating its node's provider: fields
+# (master spec 10.3): parameter -> the field's path in provider:. `setting`
+# and `value` restate a parameter set's entry, pending at stage state.
+PROVIDER_RESTATED = {"kind": ("kind",), "type": ("type",), "size": ("storage", "size")}
+
+
+def _check_provider_injection(injection, label, out):
+    """`injection.kind: provider` (master spec 10.3): planted by the
+    scenario's provider: fields at render, stage seed (a type, an
+    allocation) or state (a pending parameter, applied at T0); no
+    seed_changes, scripts or parameter_changes."""
+    stage = injection.get("stage")
+    if stage is not None and stage not in PROVIDER_STAGES:
+        out.append(f"{label}: injection.stage: {stage}, but a provider fault is planted at seed "
+                   "(a type, an allocation) or state (a pending parameter, at T0)")
+    for key in ("seed_changes", "scripts", "parameter_changes"):
+        if key in injection:
+            out.append(f"{label}: injection.{key}: a provider fault has none (the scenario's "
+                       "provider: fields plant it)")
+
+
+def is_provider_fault(fault_data):
+    return _dict(_dict(fault_data).get("injection")).get("kind") == PROVIDER_KIND
+
+
+def _check_provider_faults(data, nodes, faults, out):
+    """Each provider fault instance's parameters equal its node's provider:
+    fields (master spec 10.3, 10.4)."""
+    label = "scenario.yaml"
+    by_name = {n.get("name"): n for n in nodes}
+    for inst in data.get("fault_instances") or []:
+        iid = _dict(inst).get("id")
+        fault = faults.get(iid)
+        if fault is None or not is_provider_fault(fault.data):
+            continue
+        p = f"fault_instances[{iid}]"
+        node = by_name.get(inst.get("node"))
+        if node is None:
+            continue                     # reported with the instance
+        if not is_server(node):
+            out.append(f"{label}: {p}.node: {node.get('name')} is no server (no provider:), but "
+                       f"fault {fault.id} is planted by a server's provider: fields")
+            continue
+        provider = _dict(node.get("provider"))
+        values = {k: v for k, v in _dict(inst.get("parameters")).items()}
+        for pname, spec in _dict(fault.data.get("parameters")).items():
+            if pname not in values:
+                values[pname] = _dict(spec).get("default")
+        for pname, path in PROVIDER_RESTATED.items():
+            if values.get(pname) is None:
+                continue
+            field_value = provider
+            for key in path:
+                field_value = _dict(field_value).get(key)
+            if not _restates(values[pname], field_value, pname == "size"):
+                out.append(f"{label}: {p}.parameters.{pname}: {values[pname]}, but node "
+                           f"{node.get('name')}'s provider.{'.'.join(path)} is {field_value} "
+                           "(a provider fault's parameters restate its node's fields)")
+        setting = values.get("setting")
+        if isinstance(setting, str):
+            stage = _dict(fault.data.get("injection")).get("stage")
+            section = "pending" if stage == "state" else "set"
+            entries = _dict(_dict(provider.get("parameters")).get(section))
+            if setting not in entries:
+                out.append(f"{label}: {p}.parameters.setting: {setting} is not in node "
+                           f"{node.get('name')}'s provider.parameters.{section} (fault {fault.id}"
+                           f" is planted at {stage})")
+            elif values.get("value") is not None \
+                    and not _restates(values["value"], entries[setting]):
+                out.append(f"{label}: {p}.parameters.value: {values['value']}, but node "
+                           f"{node.get('name')}'s provider.parameters.{section}.{setting} is "
+                           f"{entries[setting]}")
+
+
+def _restates(value, field_value, size=False):
+    if size:
+        try:
+            return parse_size(value) == parse_size(field_value)
+        except ValueError:
+            return False
+    if isinstance(value, str) and isinstance(field_value, str) and "," in value + field_value:
+        return [v.strip() for v in value.split(",")] == [v.strip() for v in field_value.split(",")]
+    return value == field_value or pg_equal(value, field_value)
+
+
+def _check_provider_answer_key(entry, fault, needs_fix, label, out):
+    """expected_types exactly on a capacity instance expecting fix, each a
+    type of the ladder; saving exactly on a cost instance, a positive
+    number (master spec 10.2, 10.4)."""
+    p = f"{label}: instances[{entry.get('instance')}]"
+    family = fault.data.get("family")
+    wanted = family == CAPACITY_FAMILY and needs_fix
+    types = entry.get("expected_types")
+    if wanted and "expected_types" not in entry:
+        out.append(f"{p}.expected_types: missing (a {CAPACITY_FAMILY} fault instance expecting "
+                   "fix names the types that resolve it)")
+    elif not wanted and "expected_types" in entry:
+        out.append(f"{p}.expected_types: only on a {CAPACITY_FAMILY} fault instance expecting "
+                   f"fix (fault {fault.id} is {family})")
+    elif wanted:
+        if not (isinstance(types, list) and types):
+            out.append(f"{p}.expected_types: not a non-empty list of types")
+        else:
+            ladder = server_types()
+            for name in types:
+                if name not in ladder:
+                    out.append(f"{p}.expected_types: {name!r} is not a type of the ladder "
+                               f"({', '.join(ladder)})")
+    saving = entry.get("saving")
+    if family == COST_FAMILY and "saving" not in entry:
+        out.append(f"{p}.saving: missing (a {COST_FAMILY} fault instance states the recommended "
+                   "change's monthly saving)")
+    elif family != COST_FAMILY and "saving" in entry:
+        out.append(f"{p}.saving: only on a {COST_FAMILY} fault instance (fault {fault.id} is "
+                   f"{family})")
+    elif "saving" in entry and not (_is_number(saving) and saving > 0):
+        out.append(f"{p}.saving: {saving!r} is not a positive number")
+
+
+def _console_page_problem(page, nodes):
+    """Why `console:<page>` is no page of the console (master spec 8.2), or
+    None: servers, servers/<server>, types, events, budget."""
+    servers = [n.get("name") for n in nodes if is_server(n)]
+    if not servers:
+        return "the scenario has no server, so no console (master spec 6.6)"
+    if page in CONSOLE_PAGES:
+        return None
+    kind, _, name = page.partition("/")
+    if kind == "servers" and name:
+        if name in servers:
+            return None
+        return f"{name} is not a server of the scenario ({', '.join(map(str, servers))})"
+    return (f"{page!r} is not a page of the console ({', '.join(CONSOLE_PAGES)} or "
+            "servers/<server>; master spec 8.2)")
