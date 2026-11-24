@@ -102,3 +102,40 @@ data, never back to `scenario.yaml`. Open for chunk 9: whether a fault's
 own `evidence` may read `console:`. `fixture-fogbank` carries a local
 `postgres` 0.6.0 copy until chunk 3 merges (sent to chunk 3, with the
 `STATIC_SETTINGS` check). Figures: 1 agents, 112 tool calls, 19.8M tokens in / 93k out, max context 265k, $7.00 at API prices.
+
+**Chunk 3 merged** (b532259; 112c014, ff5ec1f): stack test 391 checks
+green, 1003 related unit tests; built `--pull --no-cache` (Debian 13.8,
+`postgresql-19` 19.0-2.pgdg13+1, OpenSSL 3.5.9-1~deb13u1, glibc
+2.41-12+deb13u5), no package added; three `v11test-pg` runs under the
+lock, nothing left behind. 35 scenarios and fixtures load at 0.6.0.
+- **Measurement, 7.3 lists**: every closed path refused to `admin`
+  (COPY program/file, `pg_read_file`, `pg_ls_dir`, server `lo_*`, the
+  `pg_*_server_*` roles, SUPERUSER/REPLICATION/BYPASSRLS, SET ROLE /
+  SESSION AUTHORIZATION postgres, C functions, untrusted extensions,
+  event triggers, terminating a superuser backend, `pg_hba_file_rules`,
+  ALTER SYSTEM, also to `postgres`); every open path allowed (user-level
+  SET and the ten allowlisted parameters, ALTER ROLE/DATABASE SET,
+  `session_replication_role`, `pgcrypto` by the owner, CREATE
+  SUBSCRIPTION with a password, CHECKPOINT, `pg_ls_logdir()`).
+- **Measurement, `pg_cron` (7.5): not allowlisted as 7.5 reads it.**
+  Never as another role, never in a database it can't connect to; yes in
+  a database it doesn't own but may connect to (with
+  `schedule_in_database`/`alter_job` granted, into any database open to
+  PUBLIC); the job always runs as `admin`. pg_cron's install revokes
+  those two from PUBLIC. Chunk 7 takes it.
+- `STATIC_SETTINGS` checked against `pg_settings`: one miss,
+  `cron.enable_superuser_jobs` (postmaster, modifiable), added to
+  `model.py`; spec-writer may prefer the never-modifiable list.
+- **Routed**: `fogbank_admin_password` is generated and handed over in
+  every game with a `postgres` node (render mounts every declared
+  secret, deploy hands over every handed-over password); six test
+  expectations marked "until v1.1 chunk 4". Restricting it is an
+  uncaptured decision, for chunk 4 via spec-writer. Also unbuilt: 7.2's
+  "application databases owned by `admin`" (a later loading step), and
+  no check that a managed node is new (`pgdata` given to a managed node
+  creates no roles). `pg_use_reserved_connections` lets `admin` take the
+  GM's two reserved slots (documented in the brick's `docs/gm.md`).
+- Figures: 1 agent, 123 tool calls, 28.9M tokens in / 141k out, max
+  context **331k** (over 300k: a heavy brick, three stack-test rounds,
+  and the 3b re-pin across 35 scenarios in one owner), $10.11 at API
+  prices.

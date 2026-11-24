@@ -254,7 +254,12 @@ Docker: none
 
 ### Chunk 3 — `postgres` 0.6.0: the managed mode
 
-Status: in progress
+Status: merged (w1, b532259)
+Record: 112c014 (3a), ff5ec1f (3b), merged b532259. No spec deviation.
+Beyond its file list: `gm-reload-db`/`gm-restart-db` keep the provider's
+files root-owned; `/etc/fogbank` links to the `gmstate` volume; the
+stack test takes `GMTEST_STACK`. `fogbank_admin_password` now reaches
+every game with a `postgres` node, routed to chunk 4 (wave log).
 Wave: 1
 Depends on: G1, G2, G3, G4
 Architecture capture: W1: the environment variable `GM_PROVIDER_KIND`;
