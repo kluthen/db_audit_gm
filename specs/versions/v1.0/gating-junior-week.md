@@ -1,7 +1,12 @@
 # v1.0 gating: the junior week (2026-11-23 to 27)
 
 Status: draft v2. The owner ruled O307–O309 on 2026-11-22 (D622–D624);
-O306 and O310–O312 are open, their defaults tagged (proposed).
+O306 and O310–O312 are open, their defaults tagged (proposed). v1.0 was
+released on 2026-11-24 without a gate (D674): the week runs to Friday
+as planned, and its evidence is judged after it against v1.1's release
+gate, to which v1.0's gating list is carried; "v1.0's gate" below reads
+as that gate. v1.0's `main` (`2a310a4`: `bastion` 0.8.0, D675; the
+assistant's revision, D676) was published before Tuesday's game.
 
 The owner, 2026-11-22: "this week junior sessions will probably be used
 to gate the v1.0" (D621). This page says, for every item of the

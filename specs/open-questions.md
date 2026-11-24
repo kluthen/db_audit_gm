@@ -33,7 +33,9 @@ Questions resolved by the close of v0.7 (O274–O291, O299, O300–O302
 and O304) are listed in
 [archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)
 and mapped in [archive/v0.7/README.md](archive/v0.7/README.md#where-it-now-lives).
-O303 and O313 were never used (O313 reserved on 2026-11-22).
+O303 and O313 were never used (O313 reserved on 2026-11-22). O314 to
+O328 belong to branches not merged into `dev` when O329 was taken
+(`v1.1-fogbank-spec`, `v1.2-spec`).
 Take the next number from `doc-ids`; no ID is reused.
 
 v0.5 retargeted its questions on 2026-10-31 (D233): O53 and O54 to
@@ -274,7 +276,8 @@ Raised at v0.7's release gate and still open at its close (2026-11-22);
 v0.7's resolved questions, the game assistant's among them, are archived
 ([archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)).
 
-- **O305** (later, before v1.0 or as soon as a live OpenCode model is
+- **O305** (later, at v1.1's release gate, v1.0's gating carried there
+  by D674, or as soon as a live OpenCode model is
   available; raised by D614) — OpenCode's live rerun, deferred from
   v0.7's release gate: 7.7 in OpenCode on a live model (the assistant's
   skills, the GM's refusal of a skill not its own, `CLAUDE.md` loaded
@@ -292,7 +295,10 @@ v0.7's resolved questions, the game assistant's among them, are archived
 
 Raised by D621 (2026-11-22) for the week of 2026-11-23; each is the
 owner's, and none blocks the week's games, which are the GM's. O307,
-O308 and O309 were ruled the same day (D624, D623, D622).
+O308 and O309 were ruled the same day (D624, D623, D622). v1.0 was
+released on 2026-11-24 without a gate (D674): the week's evidence is
+judged against v1.1's release gate, and "v1.0's gate" below reads as
+that gate.
 
 - **O306** (before the week's evidence is judged; raised by D621) —
   D311 sets the stance check-list's form as a GM session played with
@@ -310,8 +316,9 @@ O308 and O309 were ruled the same day (D624, D623, D622).
   rests on the GM's side alone. Refs:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#3-evidence-what-is-kept-and-where)
   3.
-- **O311** (when v1.0's gate is planned; raised by D621) — Does the
-  week's four real agings count as v1.0's aged run (D193)? Default
+- **O311** (when v1.1's release gate is planned, D674; raised by D621)
+  — Does the week's four real agings count as v1.0's aged run (D193),
+  now the aged run of v1.1's gate, if it has one? Default
   (proposed): decided with v1.0's gate, the week's figures as its
   input. Refs:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#7-beyond-the-list-what-the-week-also-shows)
@@ -323,6 +330,23 @@ O308 and O309 were ruled the same day (D624, D623, D622).
   session. Refs:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
   item 5.
+
+## v1.0: the bastion's open access
+
+Raised at v1.0's release (D674) by the bastion's open access (D675).
+
+- **O329** (later, before v1.1's release gate; raised by D675) — With
+  no password, anyone who reaches the bastion's two ports acts as a
+  `player`, the `dba` password and Grafana's login one page away on the
+  home: before the hand-over too (the bastion is up from deployment,
+  through the aging, a fake game's fill and plantings included), and
+  from whatever network reaches the host. The owner ruled the access
+  open ("ONLY about the bastion access"); whether this reach is
+  accepted as is was not asked. Default (proposed): accepted on the
+  trust line (D13), a known gap of the access in force at v1.0; the
+  ports' reach is the playground's network, never published beyond it.
+  Refs: [versions/v1.0/README.md](versions/v1.0/README.md#access-at-the-release);
+  [planes-and-access.md](planes-and-access.md#credentials-and-the-way-in-d31).
 
 ## Beyond v1.0: the cloud provider
 

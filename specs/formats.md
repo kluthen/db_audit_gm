@@ -1,6 +1,6 @@
 # Formats: scenario, brick, fault
 
-Status: draft v42; its v0.5 items ruled with the v0.5 master spec (D339),
+Status: draft v43; its v0.5 items ruled with the v0.5 master spec (D339),
 amended in v0.5's build (D344, D345, D349, D354) and, after wave 2's gate,
 with its format items as built: the composed load's files, the partners'
 catalogue folder, the owners' traffic folder (D364, D369, D383), and
@@ -65,6 +65,8 @@ reach on `postgres_exporter` 0.21.1. Draft v42, at ISS-009's fix
 the answer key, the fault definitions' aging minimum and
 `option_absent`, the fifth exception's files and the derived Weekdays
 row, and "Fake aging"'s measured figures from the folder listing.
+Draft v43, at v1.0's release (D675): `bastion` 0.8.0 asks for no
+password and declares no `player_password`.
 
 What a scenario, a brick, a fault definition and, from v0.4, a purpose
 and a domain must contain, and how they are laid out, so that every scenario the GM designs or generates stays
@@ -461,7 +463,10 @@ The owner's requirements (D23), with the earlier rulings that apply:
   game, the bastion publishing its port and the tools password handed
   over whether or not the topology has a web interface; the page is its
   home, linking to the web interfaces when there are any (D224,
-  replacing D103). From v0.5 a scenario whose `third_parties:` carry a
+  replacing D103). From `bastion` 0.8.0 (v1.0) neither SSH nor the front
+  asks for a password: the bastion declares no `player_password`, its
+  `tools_password` is Grafana's alone, and the home opens on an Access
+  section listing every credential the players' tools need (D675). From v0.5 a scenario whose `third_parties:` carry a
   `player_doc` hands the players the partners' page,
   `player/partners.md`, mapped to the bastion's optional seed file
   `partners.md` exactly then ("Partners" below); v0.5's loader did not

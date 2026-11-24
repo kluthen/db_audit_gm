@@ -15,7 +15,7 @@ v0.1 is draft.
 | [v0.5](v0.5/README.md) | Domain definition, the veterinary clinic franchise the worked example (D233): a procedure for defining a domain (D235), the clinic's domains (data models, producer profiles, scheduler scripts, purposes; D192) with its richer governance, round trips, and the bricks, faults, topology and monitoring it needs (D238), brick options among them, for `postgres` only (D236, D262); a post-mortem collection begun beside it (D234) | released 2026-11-14: release gate passed on 2026-11-13, G15 cleared (D475); merged into `main` (`a56e5ac`); its long-running checks [v1.0 gating](#v10-gating) (D314); [master spec](v0.5/master-spec.md) and [access model](v0.5/access-model.md); [release notes](v0.5/README.md#release-notes); working record archived in [archive/v0.5/](../archive/v0.5/README.md) |
 | [v0.6](v0.6/README.md) | The bastion as the players' main activity point: one game's web front with a home page linking every site (D480), a documentation website, the network overview handout (D483), general-use tooling; moved in from v0.5 (D233); no front above several games, no reporting tool (D480, D481). Fake aging, a second aging mode for quick games beside real aging (D489–D493; [master spec](v0.6/master-spec.md#9-fake-aging) 9) | released 2026-11-20: release gate passed, G11 cleared (D599–D601); merged into `main` (`fceda75`); its long-running checks [v1.0 gating](#v10-gating) (D509, D597, D598); [master spec](v0.6/master-spec.md) and [access model](v0.6/access-model.md); [release notes](v0.6/README.md#release-notes); working record archived in [archive/v0.6/](../archive/v0.6/README.md) |
 | [v0.7](v0.7/README.md) | The game assistant, a player-side helper with the player's access and no background, a coach (D545–D554); the GM and the assistant as agents for Claude Code and OpenCode (D559–D561); the repository played from in game mode, the GM's memory kept clean (D555–D557) | released 2026-11-22: `main` `530ca24`, the first game-mode `main`, published from `dev` `1463c44` and pushed (D616); release gate passed 2026-11-21 on `v0.7-rg` (D612–D615), merged into `dev` (`8877a20`); OpenCode's live rerun deferred, a [v1.0 gating](#v10-gating) candidate (D614, O305); [master spec](v0.7/master-spec.md) and [access model](v0.7/access-model.md) approved 2026-11-19 (D574); [release notes](v0.7/README.md#release-notes); working record archived in [archive/v0.7/](../archive/v0.7/README.md) |
-| [v1.0](v1.0/README.md) | First release: the full pipeline scenario, reached through v0.2–v0.7 | draft |
+| [v1.0](v1.0/README.md) | First release: the full pipeline scenario, reached through v0.2–v0.7 | released 2026-11-24 on the owner's word: tag `v1.0` on `main` `2a310a4`, published from `dev` `1dae627` (D674); v0.1–v0.7 plus the bastion's open access, `bastion` 0.8.0 (D675), and the game assistant's revision (D676); no master spec, build plan or gate of its own, its [gating](#v10-gating) carried to v1.1's release gate; [release notes](v1.0/README.md#release-notes); archive after the junior week (2026-11-27) |
 
 **Beyond v1.0**:
 
@@ -171,7 +171,9 @@ hand-over, then played through as `player`) is a one-off check, not a
 standing item of every release gate (D193). v0.3's gate ran one, and it
 passed. None is planned before v1.0; whether v1.0's gate has one is
 decided when that gate is planned. In the owner's words: "it need to
-stay ponctual and not a regular thing. it takes too much time."
+stay ponctual and not a regular thing. it takes too much time." v1.0
+was released without a gate of its own (D674): the question is v1.1's
+release gate's now (O311).
 
 The gates of v0.4, v0.5 and v0.6 rely on the shorter checks, as v0.3
 defines them ([master spec](v0.3/master-spec.md) 11 and 8.5): the smoke
@@ -198,14 +200,18 @@ is not run in v0.5. Its long-running checks join the list below, under
 
 ### v1.0 gating
 
-Checks run once before the v1.0 tag, at the end of v0.7 (D566; v0.6's
-end before v0.7 was added), one-off as
-D193 makes the aged run; listed here so none is lost. Until then no
-release gate plays a full game for testing (the owner, D311: "We won't
-proceed to full game for testing until then"). What each runs on and
-how is set when v1.0's gate is planned; whether that gate also has an
-aged run is decided then (D193). The junior week of 2026-11-23 is
-probably used to gate v1.0 (D621): which items below it can cover, on
+**Carried to v1.1's release gate** (D674): v1.0 was tagged on the
+owner's word on 2026-11-24 with none of the checks below run and the
+junior week still going; none is waived. They run once at v1.1's
+release gate, one-off as D193 makes the aged run; listed here so none
+is lost. They were set to run once before the v1.0 tag, at the end of
+v0.7 (D566; v0.6's end before v0.7 was added). Until then no release
+gate plays a full game for testing (the owner, D311: "We won't proceed
+to full game for testing until then"). What each runs on and how is set
+when v1.1's gate is planned; whether that gate also has an aged run is
+decided then (D193, O311). The junior week of 2026-11-23 to 27, first
+meant to gate v1.0 (D621), keeps running to Friday; its evidence is
+judged after it against v1.1's gate: which items below it can cover, on
 which day and how, and which stay for a separate session, is in
 [v1.0/gating-junior-week.md](v1.0/gating-junior-week.md) (draft;
 D622–D624; O306, O310–O312 open).

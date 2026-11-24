@@ -12,6 +12,12 @@ user's own instructions and Claude Code's bundled skills among 9's known
 gaps (spec D609); OpenCode's refusal of paths outside the clone among
 9's partial speed bumps (spec D610). Amended in wave 4: that check an
 ask for the assistant, a refusal for the GM (spec D611).
+**Superseded after the release, in v1.0** (its text kept as approved):
+the bastion and its front ask for no password, so anyone reaching their
+ports acts as a `player`, and the assistant reads the bastion directly,
+not through the player's connection (2, 4, 5; spec D675, D676). The
+access in force at v1.0's release:
+[v1.0's page](../v1.0/README.md#access-at-the-release).
 
 ## 1. Purpose and scope
 

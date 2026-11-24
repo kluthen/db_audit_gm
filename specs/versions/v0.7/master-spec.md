@@ -29,6 +29,11 @@ release gate: the grid's one exception to its read-only session in
 6.15 (spec D613); the release gate's rerun of 7.7 in Claude Code only,
 OpenCode's live run deferred, in 7.7, 11 item 4 (a dated note), 12 and
 16 (spec D614); the Claude Code load check in 10 (spec D615).
+**Superseded after the release, in v1.0** (its text kept as approved):
+6.3's and 6.4's "the bastion takes passwords only" and the shared
+socket, by `bastion` 0.8.0's open access (spec D675); 6.4's reads and
+6.12's coaching, by the assistant's direct reads and quieter coaching
+(spec D676). The access in force: [v1.0's page](../v1.0/README.md#access-at-the-release).
 
 Baseline: the approved [v0.6 master spec](../v0.6/master-spec.md) and
 its [access model](../v0.6/access-model.md). Everything v0.6 specifies

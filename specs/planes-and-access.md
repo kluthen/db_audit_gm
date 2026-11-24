@@ -1,6 +1,7 @@
 # Planes, access and rules
 
-Status: draft v20
+Status: draft v21 (v1.0: the bastion's open access, D675; the game
+assistant's direct reads, D676)
 
 Who may reach what, what the player may change, how the rules are checked,
 and what is left to trust. At consolidation this document feeds the access
@@ -39,7 +40,10 @@ bastion from a root-only file the GM delivers, never proxied from a
 third party's node (D273;
 [v0.6 master spec](versions/v0.6/master-spec.md) 7). Route names `docs`,
 `reports` and `status` are the front's own and refused in `web_routes`.
-`jq` and `tmux` join the bastion's tooling.
+`jq` and `tmux` join the bastion's tooling. From `bastion` 0.8.0,
+released with v1.0, the front has no login at all, and its home opens
+on an Access section listing every credential the players' tools need;
+Grafana keeps its own login (D675; "Credentials and the way in" below).
 
 ## Planes (D42)
 
@@ -56,8 +60,13 @@ The teacher acts only at setup, through the GM session (D6).
 
 The game assistant (D545, D559) is a door from the player plane only: it
 holds the player's access and the credentials a player gives it, never
-the infrastructure plane. It reads what serves the players' audit, never
-`~/.pgpass`, `~/.ssh/` or `~/.psql_history`, never connects to a
+the infrastructure plane. From `bastion` 0.8.0, which asks for no
+password, it reads the bastion as `player` directly, one read-only
+command at a time over `ssh`, the player's shared connection optional;
+as a coach it holds back its own analysis, leaving the next step's
+result to the player (D676). It reads what serves the players' audit, never
+`~/.pgpass`, `~/.ssh/`, `~/.psql_history` or the web front (whose home
+lists every credential), never connects to a
 database, never reads the GM's side of the clone, never runs `gmctl` or
 `docker`, and never fetches this project's public material on the web.
 None of this is enforced by the system beyond its agent definitions
@@ -131,7 +140,9 @@ expected; changing SSH behaviour is not.
   the players Grafana administrators, so on a *report-only* Grafana node
   they can still change dashboards, data sources and alert rules through
   the UI. Accepted under light enforcement, like the superuser gap on
-  report-only databases (D121). Sealed checks judge Grafana's effective
+  report-only databases (D121). From `bastion` 0.8.0 the home's Access
+  section shows that password to whoever reaches the front (D675).
+  Sealed checks judge Grafana's effective
   live state (through its API), not only its provisioned files. The gap
   cannot arise in v0.2: its monitoring bricks are fixable only (D108).
 - The node-health script and its service list are configs, read-only on
@@ -156,16 +167,37 @@ lives in, and the loader checks it (D143).
 
 ### Credentials and the way in (D31)
 
-- The players log in to the bastion with a per-game password the GM hands
-  over. The bastion's SSH port is the only port published, and from v0.2
-  its web front's port (D77).
-- From v0.2, a second per-game password, the **tools password**, opens
-  the web front and Grafana's administrator account; the GM hands it over
-  with the bastion password (D79). In v0.2 and v0.3 a topology with no
-  web interface had no web front: the bastion published SSH only and no
-  tools password was handed over (D103). From v0.4 the web front runs in
-  every game, its home the starter-pack page, so both ports are
-  published and the tools password is always handed over (D221, D224).
+- Until `bastion` 0.7.0 the players logged in to the bastion with a
+  per-game password the GM handed over. The bastion's SSH port is the
+  only port published, and from v0.2 its web front's port (D77).
+- From v0.2, a second per-game password, the **tools password**, opened
+  the web front and opens Grafana's administrator account; the GM handed
+  it over with the bastion password (D79). In v0.2 and v0.3 a topology
+  with no web interface had no web front: the bastion published SSH only
+  and no tools password was handed over (D103). From v0.4 the web front
+  runs in every game, its home the starter-pack page, so both ports are
+  published (D221, D224).
+- **From `bastion` 0.8.0, released with v1.0, the bastion asks for no
+  password** (D675; the owner, 2026-11-23: "no passwords should be
+  required to access it, be it through ssh or web"). `player` logs in by
+  SSH with OpenSSH's `none` method: an empty password in the image,
+  `PermitEmptyPasswords yes`, `UsePAM no`; still `AllowUsers player`, no
+  root, no keys, no forwarding. The web front has no login. The secret
+  `player_password` is gone; `tools_password` stays, Grafana's
+  administrator password (user `admin`) only. The GM hands over the
+  bastion's address and ports; the home page opens on an Access section
+  (`<section id="access">`) listing every credential the players' tools
+  need: the SSH command's shape, the site, the inner hops' key,
+  PostgreSQL's `dba` role and its password, each route's login
+  (Grafana: `admin` and the tools password), where the partners'
+  credentials are. Only the bastion's access changed: the inner hops
+  below, every other node and their hardening stay. `AUDIT_WRITE` joins
+  the bastion's capabilities: sshd writes a Linux audit record for a
+  terminal session, and without it an interactive login is cut at once.
+- With no password, anyone who reaches the bastion's two ports is acting
+  as a player, before the hand-over too (the bastion is up from
+  deployment, through the aging): a known gap, accepted on the trust
+  line (proposed; O329).
 - From the bastion they reach other nodes as user `player`, with a per-game
   key pair: the private key sits in the player's home on the bastion, the
   public key in the node's authorized keys. Both halves travel as Swarm

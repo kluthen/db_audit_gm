@@ -1,6 +1,6 @@
 # GM stance
 
-Status: draft v16
+Status: draft v17 (v1.0: the game assistant's revision, D676)
 
 How the game master behaves and speaks with the people in its session, from
 setup to feedback. Settling this stance is v0.1's main goal (D15). The
@@ -22,7 +22,9 @@ D565).
 
 The players may also call on the **game assistant**, a player-side
 helper agent with their own access and none of the game's background
-(from v0.7; [v0.7 master spec](versions/v0.7/master-spec.md) 6). It and
+(from v0.7; [v0.7 master spec](versions/v0.7/master-spec.md) 6; from
+v1.0 it reads the bastion directly and coaches with less of its own
+analysis, D676). It and
 the GM never share a session and never communicate; the GM is not told
 it helped, and judges the report as the players' (D554, D8).
 

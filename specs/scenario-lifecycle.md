@@ -1,6 +1,6 @@
 # Game lifecycle
 
-Status: draft v14
+Status: draft v15 (v1.0: the bastion's open access at the hand-over, D675)
 
 From setup to teardown, as run by the GM in its agent session: the
 scenario, its local implementation, checks, deployment, aging, hand-over,
@@ -165,13 +165,16 @@ is no longer planned, moving a real-aged game being O232's.
 
 The player gets:
 
-- access to the bastion (credentials: D31);
+- access to the bastion (credentials: D31); from `bastion` 0.8.0, its
+  address and ports only, no password, the home page's Access section
+  listing every credential the players' tools need (D675);
 - legal access to every node of the topology, but not write access
   everywhere (see [planes-and-access.md](planes-and-access.md));
 - access to every monitoring tool in the stack (Grafana, Prometheus, …),
   which may or may not be correctly configured, with the web interfaces
-  published by the bastion's web front and opened with the per-game tools
-  password (D68, D77, D79). A topology may have no
+  published by the bastion's web front, opened with the per-game tools
+  password until `bastion` 0.7.0 and with no login from 0.8.0, Grafana
+  keeping its own (D68, D77, D79, D675). A topology may have no
   monitoring at all, and how well it is tooled can be a finding (D65).
   From v0.6 the front's home page links every site of the game and
   every document handed over, each a page of the documentation site,
