@@ -1,11 +1,12 @@
-# Research: several versions of a tool, and migration missions (D396, D272, O11)
+# Research: several versions of a tool, migration missions, and the players' control panel (D396, D272, O11)
 
 Status: research, 2026-11-24, on branch `research/versions-migrations`
 (from dev `1dae627`). **The owner ruled on 2026-11-24**: VM-Q1 to
 VM-Q18 are accepted as recommended ("otherwise ok"), and VM-Q15 is
-replaced by a control panel. The panel's polished buttons and its
-documentation (VM-Q20 to VM-Q23) are open, and they settle VM-Q19. The
-rulings stand on this branch. They reach the main registers (D numbers,
+replaced by a control panel. Ruled the same day on VM-Q22: the GM
+decides each scenario's buttons, and the panel becomes a game tool of
+its own. VM-Q19, Q20, Q21 and Q23 are superseded by that ruling, and
+VM-Q24 to VM-Q27 are open. The rulings stand on this branch. They reach the main registers (D numbers,
 closing O11's open part) only when the research is brought into `dev`.
 Nothing is built into the game. It advances D396 ("from v1.0: versions
 at a game-wide scope") and D272's migration exercises.
@@ -28,15 +29,16 @@ to the bricks. Added the same day:
 |---|---|
 | [versions-draft.md](versions-draft.md) | The version model, sub-bricks called engines, with the alternatives weighed. It covers the engine catalogue in `brick.yaml`, faults' engine ranges, images and pair images, what players and agents see, the `mysql` family, security and `.tech`, tests, footprint, the worked example (adding PostgreSQL 13) and the one-time work |
 | [migrations-draft.md](migrations-draft.md) | Migration missions. It covers the `change` resolution and its answer-key entry, downtime as a measured objective, what the GM plants, the dev team as a control panel on the bastion (summary; the detail is in control-panel.md), and the PostgreSQL upgrade methods. It also has the trap catalogues: major upgrade, schema-to-schema with a mapping, MySQL to PostgreSQL. It ends with provider moves (with the fake cloud), replication and hotfixes, and the order of work |
-| [control-panel.md](control-panel.md) | The application team's control panel. It covers where its five buttons come from (a real cutover's steps), each button, the state diagram, presses (early, out of order, running actions) and one set for every mission. It holds the players' page (`/docs/change-panel`, no spoilers) and the GM and author's side (`panel:`, the action set, `valid_when`, the press log, the downtime and evaluation), and how the game assistant learns it |
-| [open-questions.md](open-questions.md) | VM-Q20 to VM-Q23, open (the panel's polish); VM-Q19, settled by VM-Q20; VM-Q1 to VM-Q18, answered 2026-11-24, with the owner's words |
+| [control-panel.md](control-panel.md) | The players' control panel, a game tool of its own, usable in any scenario. It covers its uses (a report run on demand, a rerun, a producer paused, a cutover) and the declaration: `scenario.yaml` for what players see, the answer key for the GM side. It also covers the fixed action catalogue, the `cutover` template, and what stays fixed game-wide (look, behaviour, the press log, the stance). Player documentation is a generic page plus a page generated per scenario, spoiler-safe by construction. It ends with the author's guidance (buttons for a fault without giving it away), the D117 and D131 amendment, the game assistant, and its cost and place |
+| [open-questions.md](open-questions.md) | VM-Q24 to VM-Q27, open; VM-Q22, answered 2026-11-24 (the GM decides the buttons); VM-Q19, Q20, Q21 and Q23, superseded; VM-Q1 to VM-Q18, answered, with the owner's words |
 | [log.md](log.md) | The dated research log: L1, the game's code as it stands; L2, upstream facts (support dates, packages, pg_upgrade, logical replication, MySQL, tools), with sources; L3, how a game is exposed |
 
 Sibling research: `research/fake-cloud` (`738f757`),
 `specs/research/fake-cloud/`. Its managed database is one end of a
-provider move (migrations-draft §10, §8.6). The dev-team control panel
-(§6.3) uses the same request path as its console's forms (a handler on
-the bastion, a spool, a GM-side loop), so both are built once.
+provider move (migrations-draft §10, §8.6). The players' control panel
+(control-panel §5) uses the same request path as its console's forms (a
+handler on the bastion, a spool, a GM-side loop), so both are built
+once.
 
 ## Status snapshot
 
@@ -73,35 +75,43 @@ the bastion, a spool, a GM-side loop), so both are built once.
   (four methods, blue/green through PgBouncer the low-downtime one),
   schema-to-schema with a mapping, MySQL to PostgreSQL, and provider
   moves.
-- **The dev team is a control panel** (ruled VM-Q15; control-panel.md;
-  migrations-draft §6.3–§6.5).
-  - The polished buttons (proposed, VM-Q20): **Freeze changes**, **Stop
-    the application**, **Start the application on `<target>`**, **Roll
-    back to `<source>`**, **Close the change**. They are one fixed set
-    for every mission (VM-Q22). Roll back is the old "Abort" (VM-Q19,
-    settled by it).
-  - Each press runs the mission's backend procedure from a fixed action
-    set: freeze, hold jobs, maintenance, deploy a release, repoint.
-  - The panel enforces the buttons' order, never readiness.
-  - The players' documentation is drafted (`/docs/change-panel`, no
-    spoilers). The game assistant learns the panel from that page and
-    never presses a button.
-  - Its press log feeds the downtime measure and the evaluation. Early
-    presses, a cutover done outside the panel, and desync are failure
-    modes.
-  - The GM stays "stop only". The ruling implies amending D117 and D131
-    for `change` missions, since in-play procedures and scheduled
-    handouts change the load.
-- **Order** (ruled VM-Q13):
+- **The players' control panel is a game tool of its own** (ruled
+  VM-Q15 and VM-Q22; control-panel.md).
+  - The GM decides each scenario's buttons. The players use them to ask
+    the customer's teams for an action: run a report now (D265, D269),
+    rerun a job, pause a producer, a cutover.
+  - Buttons are declared in `scenario.yaml`'s `panel:` (what players
+    see). Their `valid_when` and expected use go in the answer key's
+    `panel:`.
+  - Actions come only from a fixed, game-wide catalogue, extended by a
+    build.
+  - The **`cutover` template** (Freeze changes, Stop the application,
+    Start the application on `<target>`, Roll back to `<source>`, Close
+    the change) is the recommended default for migrations, every
+    default changeable.
+  - Fixed game-wide: the look, greyed buttons, running actions, a
+    duplicate press refused, the press log and the state file, and the
+    GM agent only stopping the game.
+  - Player documentation is a generic page plus a generated page per
+    scenario, spoiler-safe by construction. The game assistant learns
+    from both and never presses.
+  - The press log feeds the downtime measure and the evaluation.
+  - The D117 and D131 amendment now covers every scenario with a panel.
+- **Order** (ruled VM-Q13, with the panel's step 0 proposed, VM-Q25):
+  0. the players' control panel on its own, before `change`;
   1. `change` and the downtime measure;
-  2. schema-to-schema with the control panel;
+  2. schema-to-schema with the `cutover` template;
   3. the engine axis with PostgreSQL 13;
   4. `pg_upgrade`;
   5. MySQL 8.4;
   6. provider moves.
 
   All of it comes after v1.0 (VM-Q7).
-- **Open**: VM-Q20 to VM-Q23, the panel's polish.
+- **Open**:
+  - VM-Q24: a closed-list choice on a button;
+  - VM-Q25: the panel first, on its own;
+  - VM-Q26: `run-report` before the fake cloud, which revises D269;
+  - VM-Q27: a routine panel by default, so its presence is no hint.
 
 ## Safety, as kept
 

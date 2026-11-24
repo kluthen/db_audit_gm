@@ -3,8 +3,9 @@
 Status: draft v2 (research, 2026-11-24). The owner accepted every
 VM-Q's recommended answer on 2026-11-24, VM-Q15 replaced by a control
 panel (§6.3). These are rulings on the research branch, not yet in the
-main registers. The polished control panel (VM-Q20 to VM-Q23) is open;
-it settles VM-Q19 (Abort) as Roll back. What the VM-Q
+main registers. The control panel is now a game tool of its own, its
+buttons decided by the GM (owner ruling on VM-Q22, 2026-11-24;
+[control-panel.md](control-panel.md)). What the VM-Q
 answers settle here is settled. The rest stays `(proposed)` unless it
 restates a decision of record (D9, D48, D117, D126, D131, D250, D269,
 D272, D333, D396, D47) or the owner's direction of 2026-11-24 (quoted).
@@ -55,16 +56,16 @@ replication as v1.0-to-v2 exercises.
     family (versions-draft §7);
   - moving providers (§10), once the fake cloud's managed database
     exists.
-- **The dev team is a control panel, not the GM talking** (owner
-  ruling on VM-Q15, 2026-11-24; §6). The players press one button per
-  step of the procedure on a panel on the bastion's web front. The
-  polished set is Freeze changes, Stop the application, Start the
-  application, Roll back, Close the change (proposed, VM-Q20 to VM-Q23;
-  [control-panel.md](control-panel.md)). Each press
-  triggers the backend side's procedure for that step, as the mission
-  defines it. There is no free text. The GM agent stays "stop only";
-  the panel is game machinery, and the in-play procedures it runs
-  amend D117 and D131 for `change` missions (§6.4).
+- **The dev team is reached through the players' control panel, not
+  the GM** (owner rulings on VM-Q15 and VM-Q22, 2026-11-24; §6). The
+  panel is a game tool of its own, usable in any scenario
+  ([control-panel.md](control-panel.md)), and the GM decides each
+  scenario's buttons. A migration mission uses the **`cutover`
+  template**: Freeze changes, Stop the application, Start the
+  application on `<target>`, Roll back to `<source>`, Close the change.
+  Each press runs actions from a fixed catalogue, and there is no free
+  text. The GM agent stays "stop only". The in-play actions amend D117
+  and D131 for every scenario with a panel (§6.4).
 
 ## 2. What the players are asked
 
@@ -185,25 +186,33 @@ changes:
       - checks/standby-streaming.sh
       - checks/apps-on-target.sh
       - checks/downtime.sh                       # reads the producers' logs (§3.1)
-    panel:                                       # §6.3, control-panel.md §7.1; absent: no application team
+    panel_path: [cutover-freeze, cutover-stop, cutover-start, cutover-close]
+                                                 # the expected presses (§6.3); the buttons themselves are
+                                                 # declared in scenario.yaml's panel: (control-panel §2.2),
+                                                 # their valid_when in the answer key's panel: (below)
+    deliverables: [plan, rollback, execution-report, open-questions]   # judged on the report
+    acceptable: >-
+      any accepted method within the window and the downtime budget, no
+      lost write; the plan names its pre-checks and its rollback
+
+panel:                                           # the GM side of scenario.yaml's panel (control-panel §2.3)
+  cutover-start:
+    valid_when: [checks/engine-is-19.sh, checks/rows-match.sh]
+```
+
+The matching `scenario.yaml` declaration (control-panel §2.2):
+
+```yaml
+panel:
+  teams: {app: "Application team"}
+  use:
+    - template: cutover
       apps: [shop-orders, shop-web, reports]
       source: {node: records, label: "records"}
       target: {node: records, label: "records (PostgreSQL 19)"}   # in place
       maintenance: refuse
       releases: {legacy: releases/legacy/, new: releases/pg19/}
       held_jobs: [reports/nightly-report]
-      buttons:
-        freeze:   {actions: [freeze-releases, pause-jobs]}
-        stop:     {actions: [maintenance-on], delay: 1m}
-        start:    {actions: [deploy-release new, maintenance-off], delay: 2m,
-                   valid_when: [checks/engine-is-19.sh, checks/rows-match.sh]}
-        rollback: {actions: [deploy-release legacy, maintenance-off], delay: 1m}
-        close:    {actions: [resume-jobs, unfreeze-releases]}
-      expected: [freeze, stop, start, close]
-    deliverables: [plan, rollback, execution-report, open-questions]   # judged on the report
-    acceptable: >-
-      any accepted method within the window and the downtime budget, no
-      lost write; the plan names its pre-checks and its rollback
 ```
 
 - **Change checks** are sealed checks of a new kind (proposed): each
@@ -301,99 +310,84 @@ this meets:
 
 A GM agent that plays the dev team breaks the first two and is D48.
 
-### 6.3 The control panel (owner ruling, VM-Q15)
+### 6.3 The control panel (owner rulings, VM-Q15 and VM-Q22)
 
-The owner, 2026-11-24, on the draft's scripted mailbox: "i believe
-simplified communication would be even easier (a control pannel with
-distinct button to notify our readiness, execution and end of
-procedure from our side, and triggering whatever procedure need to be
-done on the backend side) ?" Ruled: a control panel replaces the
-mailbox. The owner then said: "buttons (number and value) need to be
-polished a bit, these were just propositions. the usage of this
-command pannel need to be well documented as well." The polished
-panel and its documentation are in [control-panel.md](control-panel.md).
-They are proposed, VM-Q20 to VM-Q23.
+The owner ruled three times on 2026-11-24. VM-Q15 replaced the mailbox
+with a control panel. The owner then asked for the buttons to be
+polished and documented. Finally: "honest for the button, i'd leave
+that to the GM to decide. depending on the mission/fault we may need
+more or less interactions. (i clearly see starting batch processing
+for report manually, etc) So maybe that could become a tool in itself
+for some specific game purposes."
 
-**The buttons** (control-panel §1–§2) come from the steps of a real
-cutover where the DBA asks the application team to act. The
-application team is the dev team's in-game name.
+So the panel is now **a game tool of its own**, designed in
+[control-panel.md](control-panel.md):
 
-| Label | Declares | Valid from |
-|---|---|---|
-| **Freeze changes** | "we are preparing": no release, no schema change, listed jobs held | Not started |
-| **Stop the application** | "go": the application in maintenance, its writes stopped | Frozen |
-| **Start the application on `<target>`** | "our side is done and checked": release, connection, maintenance off | Application stopped |
-| **Roll back to `<source>`** | "no-go": the old release and connection, maintenance off; the freeze stays | Application stopped; Running on `<target>` |
-| **Close the change** | "we are finished": the freeze lifted, held jobs released | Frozen; Running on `<target>` |
-
-- **Roll back settles VM-Q19**, the earlier "Abort".
-- **One fixed set** of five buttons for every `change` mission. A
-  mission fills in only the node names in the labels and the actions
-  behind each button (control-panel §5, VM-Q22).
-- **Order is enforced, readiness is not.** A button is greyed outside
-  its valid states, and the handler refuses and logs a stale press. An
-  early press is accepted. Its `valid_when` results are recorded
-  GM-side and judged afterwards (control-panel §4, §7.3).
-- **While an action runs**, the panel shows Stopping…, Starting…,
-  Rolling back… or Closing…, with the time it started and a one-line
-  description, and every button waits.
-- **Where**: a **Change** section on the bastion's home, beside Access,
-  Sites and Documents, only in a game with a panel. The page is at
-  `/change/`, so `change` joins the front's reserved paths. The players'
-  documentation is at `/docs/change-panel` (control-panel §6).
-- **How a press travels**: the fake cloud's console path (fake-cloud
-  draft §2, §8). A handler writes the press to a spool on the bastion,
-  and a GM-side loop pulls it through exec and runs the mission's
-  actions. The actions come from a fixed set: freeze, pause jobs,
-  maintenance, deploy a release, repoint (control-panel §7.2). There is
-  no new door into the infrastructure plane.
+- **It is a general control panel on the bastion.** Through it the
+  players ask the customer's teams for an action. Any scenario may have
+  one, audit scenarios included: a report run on demand, a rerun, a
+  producer paused.
+- **The GM decides the buttons** per scenario, mission and fault: how
+  many, their labels, their states and order, and what each triggers.
+  Every action comes from a fixed, game-wide catalogue (control-panel
+  §2–§3).
+- **The `cutover` template** is the recommended default for a `change`
+  mission. It has five buttons: Freeze changes, Stop the application,
+  Start the application on `<target>`, Roll back to `<source>`, Close
+  the change (control-panel §4).
+  - Its defaults: roll back is available until Close, and the
+    application team acknowledges completion only.
+  - The GM may change any of them, drop a button or add one.
+- **A migration mission** declares the cutover in `scenario.yaml`'s
+  `panel:` (`use: [{template: cutover, ...}]`). Its GM side goes in the
+  answer key's `panel:` (`valid_when`, the expected path), and its
+  `change` entry points at both (§4).
 - **The press log** feeds the downtime measure (§3) and the evaluation
-  (§6.5) (control-panel §7.4–§7.5):
-  - the planned outage runs from Stop's maintenance to Start's or Roll
-    back's end of it;
-  - the measured outage comes from the producers' logs;
-  - errors outside the planned outage are unplanned.
-- **The game assistant** learns the panel from the players' page and
-  reads its state file. It never presses a button (control-panel §8).
+  (§6.5). The planned outage runs between the actions marked as an
+  outage's start and end (`maintenance-on` and `-off`). The measured
+  outage comes from the producers' logs, and errors outside the planned
+  outage are unplanned (control-panel §5.1).
+- **Players' documentation**: a generic page written once
+  (`/docs/panel`) and a page generated per scenario from its
+  declarations (`/docs/panel-game`), spoiler-safe by construction
+  (control-panel §6).
+- **The game assistant** learns the panel from those pages and reads
+  its state. It never presses a button (control-panel §9).
 - A change with no application to coordinate (setting up a standby, a
-  plan-only mission) has no panel.
+  plan-only mission) needs no cutover buttons.
 
-### 6.4 The stance, with the panel in place
+### 6.4 The stance
 
-Checked again against [gm-stance.md](../../gm-stance.md), "During the
-game":
+The panel's stance check is in control-panel §8:
 
-- **Stop only**: kept. The GM agent takes no action during play; the
-  panel's loop is game machinery, as the scheduler is and as the fake
-  cloud's provider loop would be.
-- **The report is the only interaction with the GM**: kept. A press is
-  addressed to the customer's dev team, not to the GM; nothing comes
-  back but the backend's fixed acknowledgement. No conversation, so
-  nothing for the GM to interpret or answer, which the mailbox still
-  had (its canned replies to free text).
-- **Customer interaction (D48)**: not engaged. Nobody plays a character.
-- **No events outside the schedule (D117, D131)**: **still changed**,
-  less than by the mailbox. The panel's procedures change the load
-  during play (maintenance, a release, a repoint) on the players'
-  press, and the revised mapping is a handout delivered during play at
-  a fixed scenario time. Both are written at design time and both are
-  bounded (five buttons, a fixed action set, the scenario's scheduled
-  handouts). The owner's ruling on VM-Q15 implies the amendment.
-  Proposed wording for when it reaches the spec: "in a `change`
-  mission, the panel's procedures and the scenario's scheduled handouts
-  are part of the schedule; nobody else, GM or player, touches the
-  load".
+- "Stop only" is kept;
+- the report stays the only interaction with the GM;
+- D48 is not engaged.
+
+D117 and D131 change, now for **every scenario with a panel**, not only
+`change` missions. Proposed wording:
+
+> In a scenario with a control panel, the actions its buttons run when
+> players press them, and the scenario's scheduled releases and
+> handouts, are part of the schedule. They are declared at design time,
+> drawn from the game's action catalogue, and run by the game's
+> machinery. Nobody else, GM or player, triggers, pauses or speeds up
+> the load, and the GM agent's only action during play stays stopping
+> the game.
 
 **Scheduled handouts** (proposed): a scenario may list files dropped on
-the bastion at a scenario time during play (the revised mapping, §8.3),
-each announced on the home page. They are not panel actions and need no
-press.
+the bastion at a scenario time during play, such as the revised mapping
+(§8.3), each announced on the home page. They need no button
+(control-panel §7.2).
 
 ### 6.5 Coordination traps and failure modes
 
-What the panel makes playable, judged from its log and the producers'
-logs. The failure modes are not planted. The last three rows are
-planted fault instances the GM may pick.
+What the panel makes playable when a mission uses the `cutover`
+template, as the template's buttons are named. It is judged from the
+press log and the producers' logs. The failure modes are not planted;
+the last three rows are planted fault instances the GM may pick. A
+mission with its own buttons draws its failure modes from the same
+pattern: a press too early, too late, out of the window, or never.
 
 | Failure mode or trap | What happens | Shows up | Judged |
 |---|---|---|---|
@@ -667,16 +661,23 @@ What that changes for each method, as it would in real life:
 
 ## 12. Order and cost
 
-Proposed order, each a release's worth or less (VM-Q13):
+The order was ruled with VM-Q13. The control panel's own place, step
+0 below, is proposed (VM-Q25):
 
+0. **The players' control panel** as a tool of its own
+   (control-panel.md): the page, the loop, the press log, the generic
+   documentation, the generator and its lint, and a first catalogue of
+   `run-job`, `run-report`, `pause-producer` and `resume-producer`.
+   Audit scenarios use it at once (a report run on demand, a rerun). Its
+   web handler is shared with the fake cloud's console forms.
 1. **The `change` resolution, change checks, the downtime measure, the
    plan-only mission** (§2–§4), on today's single engine, with
    replication set-up as the first `change`: no new image.
-2. **The schema-to-schema mission** (§8), PostgreSQL 19 on both sides:
-   no engine axis needed, the mapping handout and the reference
-   migration being the new parts; with **the dev-team control panel**
-   (§6.3, VM-Q15 ruled), whose web handler it shares with the fake
-   cloud's console forms.
+2. **The schema-to-schema mission** (§8), PostgreSQL 19 on both sides,
+   with the **`cutover` template** and its actions (freeze, maintenance,
+   release, repoint) added to the panel's catalogue. No engine axis is
+   needed; the mapping handout and the reference migration are the new
+   parts.
 3. **The engine axis** with a legacy PostgreSQL engine beside 19
    (versions-draft), and the first upgrade mission by dump/restore,
    logical replication or blue/green onto a pre-provisioned 19 node.

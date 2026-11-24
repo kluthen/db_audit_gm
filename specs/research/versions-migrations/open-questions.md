@@ -15,70 +15,90 @@ These are rulings on the research branch. They go to the main
 registers (D numbers, closing O11's open part) only when the research
 is brought into `dev`, which has not been done.
 
-The owner on the panel, later on 2026-11-24: "buttons (number and value)
-need to be polished a bit, these were just propositions. the usage of
-this command pannel need to be well documented as well." The polished
-set and its documentation are in [control-panel.md](control-panel.md)
-(CP§). They raise VM-Q20 to VM-Q23.
+The owner on the panel, twice more on 2026-11-24. First: "buttons
+(number and value) need to be polished a bit, these were just
+propositions. the usage of this command pannel need to be well
+documented as well." Then, on the polished set (VM-Q20 to VM-Q23):
+"honest for the button, i'd leave that to the GM to decide. depending
+on the mission/fault we may need more or less interactions. (i clearly
+see starting batch processing for report manually, etc) So maybe that
+could become a tool in itself for some specific game purposes." The
+panel is now a game tool of its own, in
+[control-panel.md](control-panel.md) (CP§). It raises VM-Q24 to VM-Q27.
 
 ## Open
 
-- **VM-Q20 (CP§1–§3): the panel's buttons.**
-  - Recommended: **five buttons**, from the steps of a real cutover
-    where the DBA asks the application team to act:
-    1. **Freeze changes**: no release, no schema change, listed jobs
-       held. Valid from Not started.
-    2. **Stop the application**: the go. The application is put in
-       maintenance and its writes stop. Valid from Frozen.
-    3. **Start the application on `<target>`**: our side is done and
-       checked. The release, the connection, maintenance off. Valid from
-       Application stopped.
-    4. **Roll back to `<source>`**: the no-go. The old release and
-       connection, maintenance off, the freeze kept. Valid from
-       Application stopped, and from Running on `<target>` (VM-Q21).
-    5. **Close the change**: we are finished. The freeze is lifted and
-       the held jobs released. Valid from Frozen and from Running on
-       `<target>`.
-  - Pre-checks, the data move and validation are the players' own work,
-    with nothing to trigger, so they have no button: they go in the
-    report.
-  - The panel enforces the buttons' order, never readiness. Stop, Start
-    and Roll back ask for one confirmation.
-- **VM-Q21 (CP§2): Roll back after Start.**
-  - Recommended: yes, until Close. A real team can roll back for a
-    while after the hand-back.
-  - Writes the application made on the target are then the players'
-    problem (a reverse sync, or the loss stated in the report). Judging
-    that is the lesson.
-  - The alternative, Roll back only before Start, is simpler but leaves
-    a broken start with no way back.
-- **VM-Q22 (CP§5): one set for every mission.**
-  - Recommended: the same five buttons, labels and meanings in every
-    `change` mission. A mission fills in only the node names in the
-    labels and the actions behind each button.
-  - A mission may neither rename nor omit a button. A button its best
-    path doesn't need (Stop and Start under a blue/green cutover
-    through the players' own pooler) stays, unpressed.
-  - Missions with no application team (setting up a standby,
-    plan-only) have no panel.
-- **VM-Q23 (CP§4): what the application team says back.**
-  - Recommended: only that each action completed, and when. "Running on
-    records-new since 14:09", with no verdict such as "smoke test
-    passed".
-  - Whether the application works is read in its logs and dashboards.
-    A verdict from the application team would do part of the players'
-    checking for them.
-
-## Settled by VM-Q20
-
-- **VM-Q19 (M§6.3): an Abort button.**
-  - It was recommended as a fourth button after the owner's three.
-  - The polished set keeps it as **Roll back to `<source>`**, named for
-    what the application team does. It now leaves the panel Frozen, so
-    a retry can follow, and Close lifts the freeze.
-  - It stands or falls with VM-Q20 and VM-Q21.
+- **VM-Q24 (CP§2.4): may a button take a choice?**
+  - "Run March's report now" needs a month. VM-Q15 ruled out free text
+    and request types.
+  - Recommended: one **closed list** per button at most (a period, a
+    job, a release), its values fixed by the scenario or computed
+    ("the last twelve months"), never free text.
+  - The alternative, one button per value, crowds the panel.
+- **VM-Q25 (CP§10, M§12): the panel's place in the order.**
+  - Recommended: **a step of its own, before the `change` resolution**
+    (step 0 of VM-Q13's order). It brings the page, the loop, the press
+    log, the documentation and generator, and a first catalogue
+    (`run-job`, `run-report`, `pause-producer` and `resume-producer`).
+  - Audit scenarios can use it at once. The `cutover` template's
+    actions come with the first `change` mission.
+- **VM-Q26 (CP§3, CP§8): `run-report` before the fake cloud.**
+  - D269 placed "run March's report now" later, on an instance spawned
+    for the occasion, so the live setup is barely disturbed.
+  - Recommended: allow `run-report` on a node the scenario names (the
+    live reporting server, or a pre-provisioned one) before spawning
+    exists, which revises D269's "on a spawned instance". The
+    disturbance to the live setup is then part of what the players
+    weigh. `on=spawned` comes with the fake cloud.
+  - The alternative keeps D269 as is, and the panel has no report run
+    until the fake cloud exists.
+- **VM-Q27 (CP§7.4): a panel's presence as a hint.**
+  - If only scenarios with a panel-related fault have a panel, its
+    presence alone is a hint.
+  - Recommended: **a routine panel by default** in every scenario with
+    scheduler jobs: one "Run a job now" button over all its jobs (a
+    choice), and one "Run a report now" where it has periodic reports.
+    The GM may remove it or add to it. Its presence then says nothing.
+  - The alternative is a panel only where the GM declares one, with the
+    designed-system rule (CP§6.2) as the only guard.
 
 ## Answered 2026-11-24
+
+### VM-Q22 (CP§5): one button set for every mission? Answered no
+
+- **The owner**, verbatim: "honest for the button, i'd leave that to the
+  GM to decide. depending on the mission/fault we may need more or less
+  interactions. (i clearly see starting batch processing for report
+  manually, etc) So maybe that could become a tool in itself for some
+  specific game purposes."
+- **Ruled**:
+  - **The GM decides a scenario's buttons**: how many, their labels,
+    their order and states, and what each triggers. They are decided
+    per mission and per fault, as fault selection is.
+  - **The panel becomes a game tool of its own**, usable in any
+    scenario.
+- **Draft**:
+  - CP§2: the declaration, in `scenario.yaml` for what players see and
+    in the answer key for the GM side.
+  - CP§3: the fixed action catalogue.
+  - CP§4: the five-button set as the **`cutover` template**, the
+    recommended default for a `change` mission.
+  - CP§5: what stays fixed game-wide.
+  - CP§6: the generic and generated player pages.
+  - CP§7: the author's guidance.
+  - CP§8: the stance, with the D117 and D131 amendment now covering
+    every scenario with a panel.
+
+### Superseded by the VM-Q22 ruling
+
+- **VM-Q20 (the five-button set)**: it is now the `cutover` template's
+  default set, not a fixed set (CP§4).
+- **VM-Q21 (Roll back after Start, until Close)**: now a template
+  default the GM may change.
+- **VM-Q23 (the application team acknowledges completion only)**: now a
+  template default the GM may change.
+- **VM-Q19 (an Abort button)**: it became the template's "Roll back to
+  `<source>`", superseded with VM-Q20.
 
 ### VM-Q15 (M§6): the dev team during play: a control panel
 
@@ -184,7 +204,7 @@ set and its documentation are in [control-panel.md](control-panel.md)
   - It reads the node's version and writes SQL for that version, with
     both dialects changed together.
   - With MySQL, the same assistant covers both engines.
-  - It reads the panel's state but never presses a button (M§6.3).
+  - It reads the panel's state but never presses a button (CP§9).
 - **VM-Q16 (M§3.1): a finer downtime measure.**
   - The scheduler's minute line gains a per-second error count, or the
     first and last error instants.

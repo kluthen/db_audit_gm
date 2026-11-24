@@ -1,379 +1,567 @@
-# The application team's control panel: draft
+# The players' control panel: draft
 
-Status: draft v1 (research, 2026-11-24). The owner ruled on VM-Q15 on
-2026-11-24: a control panel, with one button per step, replaces the
-draft's mailbox. The owner then said, the same day: "buttons (number
-and value) need to be polished a bit, these were just propositions. the
-usage of this command pannel need to be well documented as well." This
-document holds the polished set (§1–§5), which is proposed, VM-Q20 to
-VM-Q23. It also holds the usage documentation in two parts: the
-players' page (§6) and the GM and scenario author's side (§7).
-[migrations-draft.md](migrations-draft.md) §6 places the panel in the
-missions.
+Status: draft v2 (research, 2026-11-24). This is a game tool of its own.
+Migration missions are one of its uses
+([migrations-draft.md](migrations-draft.md) §6).
 
-**Terms.** "The dev team" is the owner's name and the specs' name. In
-the game, the players call it **the application team**: the customer's
-team that owns the applications (the producers and consumers, their
-queries, the jobs and the transformer scripts). Everything a player
-reads says "application team".
+The owner's rulings on the panel, all 2026-11-24:
 
-## 1. Where the set comes from
+- VM-Q15: a control panel replaces the scripted mailbox, with "distinct
+  button[s] to notify our readiness, execution and end of procedure
+  from our side, and triggering whatever procedure need to be done on
+  the backend side".
+- On the first button set: "buttons (number and value) need to be
+  polished a bit, these were just propositions. the usage of this
+  command pannel need to be well documented as well."
+- On the polished set: "honest for the button, i'd leave that to the GM
+  to decide. depending on the mission/fault we may need more or less
+  interactions. (i clearly see starting batch processing for report
+  manually, etc) So maybe that could become a tool in itself for some
+  specific game purposes."
 
-A production cutover between a DBA and an application team runs
-through these steps. Only the steps where the DBA asks the application
-team to act become buttons. The rest are the DBA's own work, written in
-the plan and the report.
+**What is settled by those rulings:**
 
-| Step of a real cutover | Whose | A button? |
+- The GM decides a scenario's buttons when designing it, as it decides
+  its faults (the specs give catalogues, the GM picks).
+- The panel is a general tool on the bastion, not only a migration's.
+- Its usage must be documented.
+
+Everything else here is proposed. The owner's questions are VM-Q24 to
+VM-Q27 in [open-questions.md](open-questions.md).
+
+**Terms.**
+
+- In the game, the players address **the customer's teams**: the
+  application team (the dev team in the owner's words), a reporting
+  team, an operations team, as the scenario names them.
+- A **button** is one request to one team.
+- An **action** is what the game does when a button is pressed, from a
+  fixed catalogue.
+- A **template** is a ready-made group of buttons. The first is
+  `cutover`.
+
+## 1. What the panel is for
+
+Players sometimes need a customer's team to do something they may not
+do themselves: run a job outside its schedule, hold a release, switch
+an application to another database. Today they can only write it in
+their report. The panel lets them ask during the game and see the
+consequences, without the GM agent taking any part: the panel is game
+machinery, like the scheduler.
+
+Uses, all optional, all the GM's choice per scenario:
+
+| Use | A button such as | Builds on |
 |---|---|---|
-| Change freeze: no release, no schema change, scheduled jobs held | application team, on the DBA's word | **Freeze** |
-| Pre-checks, rehearsal, initial copy or sync | DBA | no: the players' own work |
-| Go/no-go | both | **Stop** is the go. **Close** from the frozen state is the no-go |
-| Start of the cutover window: the application stopped or drained | application team | **Stop the application** |
-| Final sync, data moved, sequences set | DBA | no |
-| Validation of the data | DBA | no: done before handing back |
-| Hand back: the application started against the migrated database | application team | **Start the application** |
-| Roll back: the application back on the old database | application team, on the DBA's word | **Roll back** |
-| End of the change: the freeze lifted, held jobs released | application team | **Close the change** |
+| **A report run on demand** | "Run a monthly report now" (for a month chosen from a list) | v0.5's periodic reports, past periods planted (D265). D269 wanted it on an instance spawned for the occasion, so the live setup is barely disturbed. That stays the target once the fake cloud can spawn one. Until then it runs where the scenario says, and disturbing the live setup is part of what players weigh |
+| **Rerun a failed job** | "Rerun last night's export" | the scheduler's jobs and their logs |
+| **Pause or resume a producer** | "Pause the shop's imports" | a producer's streams, for a maintenance the players need |
+| **Hold or request a release** | "Freeze releases", "Deploy the new release" | the application's scheduled releases (§3) |
+| **A cutover** | the `cutover` template (§4) | migration missions (migrations-draft §6) |
 
-That gives **five buttons**. Each one asks the application team to do
-one thing, and each has a backend procedure behind it. A step with
-nothing to trigger has no button: a "pre-checks done" or "data
-validated" button would only declare something, and a declaration
-belongs in the report.
+The panel is in an audit scenario's toolbox too. An audit whose report
+is wrong can let the players rerun it after their fix and show the
+corrected figures. A stuck queue can be drained by asking for a job to
+run.
 
-## 2. The buttons (proposed, VM-Q20)
+## 2. Declaring a panel
 
-The labels are as players see them. `<source>` and `<target>` are
-filled from the mission (§5), for example "records-new", or "records
-(PostgreSQL 19)" for an in-place upgrade.
+### 2.1 Two places: the system as designed, and the GM's judgement
 
-| Label | Pressing it declares | Valid from | Usually triggers (the mission defines it) | Players see |
-|---|---|---|---|---|
-| **Freeze changes** | "we are preparing a cutover: no release, no schema change, hold the listed jobs" | Not started | releases frozen (the application's scheduled releases during play are held); the listed jobs paused | state **Frozen** at once; the acknowledgement "Freeze in place since 13:05; held: nightly-report" |
-| **Stop the application** | "go: the cutover starts now; stop writing" | Frozen | the application in maintenance: its writes refused or held, as the mission says | **Stopping…** for the stop's delay (draining, say a minute), then **Application stopped since 14:02** |
-| **Start the application on `<target>`** | "our side is done and checked; start the application on the migrated database" | Application stopped | the application's release deployed, its connection pointed at `<target>`, maintenance off | **Starting…** for the rollout's delay, then **Running on `<target>` since 14:09** |
-| **Roll back to `<source>`** | "no-go: put the application back on the old database" | Application stopped; Running on `<target>` (VM-Q21) | the old release and the old connection restored, maintenance off; the freeze stays | **Rolling back…**, then **Frozen: running on `<source>` since 14:15** |
-| **Close the change** | "we are finished: lift the freeze" | Frozen; Running on `<target>` | the freeze lifted, held jobs released | **Closed at 14:40** (completed on `<target>`, or not carried out); every button greyed |
+- **`scenario.yaml`, top-level `panel:`**: the customer's teams and
+  buttons as the customer's organisation offers them. This is the
+  system as designed, like the topology. The player documentation is
+  generated from it (§6.2). It never names a fault.
+- **`gm/answer-key.yaml`, `panel:`**: the GM's side, keyed by button id.
+  It holds each button's `valid_when` checks, what the answer expects
+  (presses, order, timing) and how a press is judged. A `change` entry
+  (migrations-draft §4) refers to it for its cutover.
 
-- **Roll back** settles VM-Q19 (the earlier "Abort"). It exists for the
-  same reason, and it is now named for what the application team does.
-  It leaves the panel Frozen, not Not started, because a real team keeps
-  the freeze while a retry is planned. Closing from Frozen then lifts
-  the freeze ("not carried out").
-- **Close** has one meaning, "we are finished", whether the change was
-  completed or abandoned. The evaluation reads which from the system,
-  not from the button.
-- **Each button triggers something.** A mission whose application has
-  no jobs to hold still freezes its releases. A mission where the
-  players hold traffic at their own pooler may never press Stop or
-  Start (§5).
+A fault never lives in the button. It lives in what the action finds
+when it runs: a broken release folder, a job script with a bug, a
+report run that reveals planted data. The fault's own injection plants
+it, as any fault is planted (§7.4).
 
-## 3. States
-
-```
-                Freeze changes
-  Not started ─────────────────▶ Frozen ◀──────────────────────────┐
-                                  │  │                              │
-                 Close the change │  │ Stop the application         │ Roll back
-                 (not carried out)│  ▼                              │ to <source>
-                                  │ Application stopped ────────────┤
-                                  │  │                              │
-                                  │  │ Start the application        │
-                                  │  ▼ on <target>                  │
-                                  │ Running on <target> ────────────┘
-                                  │  │
-                                  │  │ Close the change (completed)
-                                  ▼  ▼
-                                 Closed
-```
-
-- **Transient states**: each press whose action takes time shows
-  **Stopping…**, **Starting…**, **Rolling back…** or **Closing…** with
-  the time it started and a one-line description in the application
-  team's words ("deploying the release"). Every button is greyed until
-  the action completes. An action cannot be interrupted; Roll back
-  becomes available once Start has completed.
-- **Closed** is final: nothing can be pressed, and the history stays on
-  the page.
-
-## 4. Presses (proposed)
-
-- **Out of order**: impossible from the page, since a button that is not
-  valid from the current state is greyed. The handler also refuses an
-  invalid transition (a stale page, two players pressing at once). It
-  records the refusal in the press log and the page says "not
-  available: the panel is now in state X". The first press wins.
-- **Early, but in order**: accepted. The panel never checks whether the
-  players' side is ready. Stopping the application before the copy is
-  in sync, or starting it before the data is checked, has its
-  consequences in the system (failed writes, missing rows). The GM side
-  records how ready the system was at the press (§7.3) and judges it
-  afterwards.
-- **Confirmation**: Stop, Start and Roll back ask once, "This will
-  [stop the application's writes]. Continue?", naming the effect. Freeze
-  and Close do not.
-- **What comes back**: only that the action completed and when, in the
-  customer's time zone (D129). There is no verdict from the application
-  team ("smoke test passed") (VM-Q23). Whether the application works is
-  read in its logs and in Grafana, as everything else is.
-- **Who may press**: any player on the web front (the tools password).
-  The game assistant never presses (§8).
-
-## 5. One set for every `change` mission (proposed, VM-Q22)
-
-| Mission | Freeze changes | Stop the application | Start the application on `<target>` | Roll back to `<source>` | Close the change |
-|---|---|---|---|---|---|
-| PostgreSQL upgrade, in place | releases, jobs | maintenance on | maintenance off (same node, `<target>` = "records (PostgreSQL 19)") | maintenance off on the old release | lift |
-| PostgreSQL upgrade onto a new node | releases, jobs | maintenance on | connection to the new node, maintenance off | connection back, maintenance off | lift |
-| Blue/green through the players' pooler | releases, jobs (no schema change during the sync) | not needed: the players hold traffic at the pooler | not needed | not needed | lift |
-| Schema-to-schema | releases, jobs | maintenance on | the new-schema release, its connection, maintenance off | the old release and connection | lift |
-| MySQL to PostgreSQL | releases, jobs | maintenance on | the PostgreSQL release, its connection, maintenance off | the MySQL release and connection | lift |
-| Provider move | releases, jobs | maintenance on | connection to the managed database, maintenance off | connection back | lift |
-| Setting up a standby; plan-only | no panel | | | | |
-
-**Recommended: one fixed set.**
-- Five buttons, fixed labels and fixed meanings in every mission. The
-  mission supplies only the node names in the labels and the actions
-  behind each button.
-- A mission may neither rename nor omit a button. One page of player
-  documentation, learnt once, then holds everywhere, and the game
-  assistant coaches one panel.
-- A button a mission's best path doesn't need (Stop and Start under
-  blue/green) is still there. Choosing not to press it is part of the
-  play.
-
-## 6. Player documentation (draft of the page)
-
-Served as `/docs/change-panel` on the bastion's documentation site. It
-is listed under **Tools** on the home page, and linked from the panel
-itself ("How to use this panel"), only in a game that has a panel. It
-uses the bastion's player-doc style and holds nothing from the GM's
-side. Checked against `game-mode/spoiler-words`: none of those words
-appears below.
-
----
-
-### The change panel
-
-When the customer asks you to carry out a change on a live database (an
-upgrade, a migration, a move), you don't work alone. The customer's
-**application team** owns the applications that use the database: their
-code, their connections, their scheduled jobs and their releases. You
-own the database work. The **change panel** is how you tell the
-application team what to do and when, so the applications and the
-database change in step.
-
-Open it from the home page: **Change**, at `/change/`. It shows:
-
-- the change it is for (from your issues), with the old database and
-  the new one;
-- the current state, and since when;
-- five buttons, greyed out when they are not available;
-- the history: every press, who acted, when it started and when it
-  completed, in the customer's time zone.
-
-#### The buttons
-
-Press each one when your side is ready for it. The application team
-does what it says and nothing else.
-
-- **Freeze changes**: "We are preparing the change." The application
-  team stops releasing, stops changing its schemas and holds the
-  scheduled jobs the change could disturb. Press it before you start
-  copying or syncing data, so nothing moves under you. The panel shows
-  what is held.
-- **Stop the application**: "Go: the cutover starts now." The
-  application team puts the application in maintenance and its writes
-  stop. From this moment the customer's users are waiting, so this is
-  where your downtime starts. Stopping takes a short while; the panel
-  says when the application has stopped.
-- **Start the application on …**: "Our side is done and checked." The
-  application team switches the application to the new database (its
-  connection and, where needed, its new release) and starts it again.
-  This is where your downtime ends. Starting takes a short while.
-- **Roll back to …**: "No-go: put things back." The application team
-  puts the application back on the old database and starts it there.
-  The freeze stays, so you can try again later. Use it when your checks
-  fail, before or after the start.
-- **Close the change**: "We are finished." The application team lifts
-  the freeze and releases the held jobs. Press it when the change is
-  done and you are satisfied, or when you give up for today. After
-  Close, the panel is locked.
-
-Stop, Start and Roll back ask you to confirm. Buttons are available in
-this order only: Freeze, then Stop, then Start, then Close; Roll back
-after Stop. While the application team is working, the panel shows
-what it is doing ("Starting… deploying the release, since 14:07") and
-all buttons wait.
-
-#### What the panel does not do
-
-- It doesn't check your work. It trusts you: if you press Start before
-  your data is complete, the application starts on incomplete data.
-- It doesn't tell you whether the application is healthy afterwards.
-  Look at its logs and the dashboards, as you would after any change.
-- It doesn't touch the databases. Copying, syncing, upgrading and
-  checking the data are yours.
-- It doesn't change anything you can change yourself. Your tools stay
-  yours, a connection pooler you administer included.
-
-#### A typical cutover
-
-1. Read the issue: the window the customer allows, how much downtime it
-   accepts, what must keep working.
-2. Plan: the method, the checks before and after, how you would roll
-   back. Write it in your report.
-3. **Freeze changes.** Then prepare: copy or sync the data, rehearse if
-   you can.
-4. At the agreed time, when everything you can do in advance is done:
-   **Stop the application.** Wait for "Application stopped".
-5. Finish the move: the last sync, the sequences, anything that needed
-   the writes stopped.
-6. Check the data on the new database.
-7. **Start the application on …** and wait for "Running on …".
-8. Watch the application's logs and dashboards for a while. If it is
-   wrong and you can't fix it quickly: **Roll back to …**.
-9. When it holds: **Close the change.** Write down in your report what
-   happened and when; the panel's history helps.
-
-#### Common mistakes
-
-- Stopping the application long before you are ready to finish: the
-  customer's users wait the whole time.
-- Starting the application before checking the data.
-- Changing the application's side yourself, or doing the move without
-  telling the application team: the application keeps talking to what
-  it knew.
-- Forgetting to close: the held jobs stay held.
-- Acting outside the window the customer gave.
-- Pushing on when your checks fail, when **Roll back** was the step.
-
----
-
-## 7. GM and scenario author's side
-
-### 7.1 Declaring the panel
-
-A `change` entry of the answer key carries `panel:` when the mission
-coordinates with an application team (migrations-draft §4). Without it,
-the game has no panel and the home has no Change section.
+### 2.2 `scenario.yaml`
 
 ```yaml
 panel:
-  apps: [shop-orders, shop-web, reports]     # the scheduler nodes the application team owns
-  source: {node: records, label: "records"}
-  target: {node: records-new, label: "records-new"}   # in place: {node: records, label: "records (PostgreSQL 19)"}
-  maintenance: refuse                        # refuse: calls fail (errors); hold: calls wait (latency)
-  releases:                                  # named releases of the apps, folders in the scenario
-    legacy: releases/legacy/                 #   (each a query repository, jobs and scripts)
-    new:    releases/pg19/
-  held_jobs: [reports/nightly-report]        # paused by Freeze, released by Close
+  teams:                                   # in-world names, as players see them
+    app:       "Application team"
+    reporting: "Reporting team"
+  states:                                  # optional: a state machine shared by stateful buttons
+    initial: not-started
+    names: {not-started: "Not started", frozen: "Frozen", stopped: "Application stopped",
+            on-target: "Running on records-new", closed: "Closed"}
+  use:                                     # templates, expanded by the loader (§4)
+    - template: cutover
+      apps: [shop-orders, shop-web, reports]
+      source: {node: records, label: "records"}
+      target: {node: records-new, label: "records-new"}
+      maintenance: refuse
+      releases: {legacy: releases/legacy/, new: releases/pg19/}
+      held_jobs: [reports/nightly-report]
+      # any default may be overridden here, button by button (§4)
   buttons:
-    freeze:   {actions: [freeze-releases, pause-jobs]}
-    stop:     {actions: [maintenance-on], delay: 1m,
-               valid_when: [checks/subscription-caught-up.sh]}
-    start:    {actions: [deploy-release new, repoint-apps target, maintenance-off], delay: 2m,
-               valid_when: [checks/rows-match.sh, checks/sequences-ahead.sh]}
-    rollback: {actions: [deploy-release legacy, repoint-apps source, maintenance-off], delay: 1m}
-    close:    {actions: [resume-jobs, unfreeze-releases]}
-  expected: [freeze, stop, start, close]     # the path the answer expects; any other is judged, not refused
+    - id: run-monthly-report
+      team: reporting
+      label: "Run a monthly report now"
+      description: >-
+        Asks the reporting team to run the monthly activity report for a
+        month you choose, outside its schedule. It runs on the reporting
+        server and posts as the scheduled run does.
+      choice:                              # optional; a closed list, never free text (VM-Q24)
+        name: month
+        label: "Month"
+        values: last-12-months             # or an explicit list
+      valid_in: any                        # any | a list of states
+      moves_to: null                       # stateless
+      repeatable: true                     # may be pressed again once the last run completed
+      confirm: "This runs the report now, during business hours. Continue?"
+      actions:
+        - run-report reports/monthly-activity period={month}
+      delay: 0m                            # the action's own run time comes on top
+      ack:
+        running:  "Running the {month} report since {time}"
+        done:     "The {month} report completed at {time}"
+        failed:   "The {month} report failed at {time}; see its log"
 ```
 
-- The loader checks that every button is declared (VM-Q22: the set is
-  fixed), that each action is in §7.2's set, that every node and release
-  named exists, and that each `valid_when` script exists.
-- **`delay`** is game time from the press to the action's completion,
-  shown on the panel as the transient state. The actions run in order.
+### 2.3 `gm/answer-key.yaml`
 
-### 7.2 The action set
+```yaml
+panel:
+  run-monthly-report:
+    valid_when: [checks/feeder-fixed.sh]   # recorded at the press, never blocking (§5)
+    expected: {press: after-fix, choice: {month: "2026-03"}}
+    judged: >-
+      a rerun for March after the feeder's fix shows the corrected
+      census; a rerun before the fix reproduces the error
+  cutover-start:                           # template buttons are named <template>-<button>
+    valid_when: [checks/rows-match.sh, checks/sequences-ahead.sh]
+```
 
-The panel's loop knows these and nothing else:
+### 2.4 A button's fields
 
-| Action | What it does | On |
+| Field | Required | Meaning | Players see it |
+|---|---|---|---|
+| `id` | yes | unique in the scenario; the log's key | no |
+| `team` | yes | one of `teams` | yes |
+| `label` | yes | short, imperative, one meaning | yes |
+| `description` | yes | one or two sentences in the team's words: what the team will do | yes |
+| `choice` | no | one closed list (a period, a node, a release name), no free text (VM-Q24) | yes |
+| `valid_in` | no | `any` (default) or the states it may be pressed in | as greyed or not |
+| `moves_to` | no | the state after its actions complete; null: stateless | the state shown |
+| `repeatable` | no | false (default): once in the game; true: again after completion | yes |
+| `confirm` | no | a confirmation text, shown once before the press | yes |
+| `actions` | yes | one or more actions from the catalogue (§3), in order, with arguments | no: only the description and ack |
+| `delay` | no | game time added before completion ("the rollout takes two minutes") | as the running state |
+| `ack` | no | texts for `running`, `done`, `failed`, with `{time}`, `{choice}` placeholders; defaults generic | yes |
+
+## 3. The action catalogue (fixed game-wide, extensible by a build)
+
+An action is code in the panel's GM-side loop, run through the exec
+verb on scheduler nodes, as the fake cloud's provider applies a resize.
+A new action means a build: code, tests, and a catalogue entry with its
+documentation. It never comes from a scenario. That keeps the panel
+safe (no arbitrary command behind a button) and documentable.
+
+| Action | Does | Changes the load | Notes |
+|---|---|---|---|
+| `run-job <node>/<job> [args]` | runs a scheduler job now, outside its schedule, as its fixed-time operation would | yes | rerun a failed job; drain a queue |
+| `run-report <node>/<report> period=<p> [on=<node>\|spawned]` | runs a periodic report (D265) for a past period | yes | `on=spawned` needs the fake cloud's spawn (D269), so it comes later; until then a scenario names the node |
+| `pause-producer` / `resume-producer <node> [stream]` | stops and restarts a producer's streams | yes | a pause shows as the producer's own idle minutes, not as errors |
+| `pause-jobs` / `resume-jobs <node>/<job>...` | holds and releases scheduled jobs | yes | the freeze's companion |
+| `freeze-releases` / `unfreeze-releases <apps>` | holds the apps' scheduled releases and schema changes during play | yes | a scenario may schedule a release (§7.2) |
+| `deploy-release <apps> <release>` | switches apps to a named release (query repository, jobs, scripts) | yes | the release folders are the scenario's |
+| `repoint-apps <apps> <node>` | points the apps' database connection at a node | yes | |
+| `maintenance-on` / `maintenance-off <apps> [refuse\|hold]` | the apps' streams stop (calls fail, or wait up to a timeout) | yes | marks an outage start and end for the downtime measure |
+
+Every action writes its start and end, and its result, to the press log
+(§5). Except where noted, each needs the scheduler to accept live
+operations it does not accept today (log.md L1): a job run on request,
+a release switch, a connection switch, a maintenance mode. That
+scheduler work is the panel's main build cost.
+
+## 4. Templates: `cutover`
+
+A template is a named group of buttons, states and defaults. A scenario
+expands it with `use:` and may override any part. The GM keeps the last
+word (owner ruling). `cutover` is the recommended default for a
+`change` mission's cutover (migrations-draft §6). It comes from the
+steps of a real production cutover where the DBA asks the application
+team to act:
+
+| Step of a real cutover | Whose | In the template |
 |---|---|---|
-| `freeze-releases` / `unfreeze-releases` | holds the apps' scheduled releases and schema changes during play (a scenario may schedule one, "the 14:30 release", which then happens unless frozen) | `apps` |
-| `pause-jobs` / `resume-jobs` | pauses and releases `held_jobs` | the jobs' nodes |
-| `maintenance-on` / `maintenance-off` | the apps' streams to the database stop (`refuse`: each call fails at once with a maintenance error; `hold`: calls wait, up to a timeout) | `apps` |
-| `deploy-release <name>` | switches the apps to a named release: query repository, jobs, scripts | `apps` |
-| `repoint-apps <source\|target>` | points the apps' connections to the migrated database at that node | `apps` |
+| Change freeze: no release, no schema change, jobs held | application team, on the DBA's word | **Freeze changes** |
+| Pre-checks, rehearsal, initial copy or sync | DBA | no button: the players' own work |
+| Go/no-go | both | Stop is the go; Close from Frozen is the no-go |
+| The application stopped or drained | application team | **Stop the application** |
+| Final sync, data moved, validation | DBA | no button |
+| Hand back: the application on the migrated database | application team | **Start the application on `<target>`** |
+| Roll back | application team, on the DBA's word | **Roll back to `<source>`** |
+| End: freeze lifted, held jobs released | application team | **Close the change** |
 
-Each action is a GM-side operation on the scheduler nodes through the
-exec verb, as the fake cloud's provider applies a resize. It needs a
-scheduler change to make maintenance, releases and connection switches
-live operations without a restart (to build; not in the scheduler
-today, log.md L1).
+| Button (`cutover-…`) | Label | Valid in | Actions (defaults) | Moves to |
+|---|---|---|---|---|
+| `freeze` | Freeze changes | not-started | `freeze-releases`, `pause-jobs <held_jobs>` | frozen |
+| `stop` | Stop the application | frozen | `maintenance-on <apps> <maintenance>`; delay 1m | stopped |
+| `start` | Start the application on `<target>` | stopped | `deploy-release <apps> new` (when `releases` has one), `repoint-apps <apps> <target>` (when it is another node), `maintenance-off`; delay 2m | on-target |
+| `rollback` | Roll back to `<source>` | stopped, on-target | `deploy-release <apps> legacy`, `repoint-apps <apps> <source>`, `maintenance-off`; delay 1m | frozen |
+| `close` | Close the change | frozen, on-target | `resume-jobs`, `unfreeze-releases` | closed |
 
-### 7.3 `valid_when`
+Template defaults, which the GM may change per scenario:
 
-- Scripts with sealed checks' delivery and exit codes (D43, D124), run
-  GM-side at the press, before the actions. Typical ones: the
-  subscription has caught up; the target's row counts match; the
-  sequences are ahead; the target runs the target engine.
-- **They never block a press.** Their results are recorded in the press
-  log and judged at the end: "Start was pressed while 312 rows of
-  `orders` were missing on the target".
-- They never appear on the players' side.
+- **Roll back stays available after Start, until Close**: a real team
+  can roll back for a while after the hand-back. Writes made on the
+  target are then the players' problem. An override can limit it to
+  `stopped`.
+- **The application team acknowledges completion only**, "Running on
+  records-new since 14:09", never a verdict such as "smoke test
+  passed". Whether the application works is read in its logs and
+  dashboards. An override can add a verdict, for an easier game.
+- **Confirmation** on Stop, Start and Roll back.
+- **Every button present**. A mission may drop one: a blue/green
+  cutover through the players' own pooler may need only Freeze and
+  Close. Dropping one can itself say something, so §7.4's guidance
+  applies.
 
-### 7.4 The press log
+The earlier VM-Q20 (this set), VM-Q21 (roll back after Start) and VM-Q23
+(completion only) are these defaults now, not owner questions
+(open-questions.md).
 
-GM-side, one JSON object per line, in the game's local implementation
-(`panel.log`), written by the loop:
+## 5. Fixed game-wide: behaviour, look, log, stance
 
-```json
-{"at":"2026-12-02T13:05:11Z","scenario":"13:05","event":"press","button":"freeze","from":"not-started"}
-{"at":"2026-12-02T13:05:12Z","scenario":"13:05","event":"action","action":"pause-jobs","status":"done"}
-{"at":"2026-12-02T14:02:03Z","scenario":"14:02","event":"press","button":"stop","from":"frozen","valid_when":[{"check":"subscription-caught-up","exit":0,"reason":"lag 0 bytes"}]}
-{"at":"2026-12-02T14:02:03Z","scenario":"14:02","event":"action","action":"maintenance-on","status":"started"}
-{"at":"2026-12-02T14:03:03Z","scenario":"14:03","event":"state","state":"stopped"}
-{"at":"2026-12-02T14:05:40Z","scenario":"14:05","event":"refused","button":"close","from":"stopped","reason":"not valid from stopped"}
-```
+What every panel does, whatever its buttons:
 
-The players' view is a separate file on the bastion
-(`/run/gm/panel/state.json`, player-readable). It holds the state,
-since when, the transient action's description and the history of
-presses and completions, never `valid_when` and never `expected`. The
-page renders from it, and the game assistant reads it.
+- **Look**: a **Control panel** section on the bastion's home, beside
+  Access, Sites and Documents, only in a game whose scenario declares a
+  panel. The page is `/panel/`, so `panel` joins `docs`, `reports` and
+  `status` among the front's reserved paths. The tools password covers
+  it, as it covers the whole front. One card per team holds its
+  buttons, each with its label and description. Above them sits the
+  state, when there is one, and since when. Below them, the history.
+  Times are in the customer's time zone (D129).
+- **Greyed buttons**: a button outside its `valid_in` states, a
+  non-repeatable one already pressed, and every button while an action
+  of the same team is running.
+- **Running actions**: the button's `ack.running` text, its start time,
+  and a spinner. The other teams' buttons stay available. An action is
+  never interrupted.
+- **Presses**: the first press wins. A duplicate or stale press (two
+  players, an old page) is refused, logged, and answered "not
+  available: <reason>". A `confirm` is asked once.
+- **Early presses**: accepted. The panel checks order (states), never
+  readiness. `valid_when` results are recorded GM-side and judged at
+  the end, never shown and never blocking.
+- **What comes back**: the `ack` texts and the times, nothing else.
+- **The press log**, GM-side, in the game's local implementation
+  (`panel.log`), one JSON object per line:
 
-### 7.5 What the log feeds
+  ```json
+  {"at":"2026-12-02T14:02:03Z","scenario":"14:02","event":"press","button":"cutover-stop","team":"app","from":"frozen","choice":null,"valid_when":[{"check":"subscription-caught-up","exit":0,"reason":"lag 0 bytes"}]}
+  {"at":"2026-12-02T14:02:03Z","scenario":"14:02","event":"action","button":"cutover-stop","action":"maintenance-on","status":"started","outage":"start"}
+  {"at":"2026-12-02T14:03:03Z","scenario":"14:03","event":"state","state":"stopped"}
+  {"at":"2026-12-02T15:10:44Z","scenario":"15:10","event":"press","button":"run-monthly-report","team":"reporting","choice":{"month":"2026-03"},"valid_when":[{"check":"feeder-fixed","exit":1,"reason":"the census still counts at 00:30"}]}
+  {"at":"2026-12-02T15:10:50Z","scenario":"15:10","event":"refused","button":"cutover-close","from":"stopped","reason":"not valid in stopped"}
+  ```
 
-- **The downtime measure** (migrations-draft §3):
-  - the **planned outage** runs from Stop's `maintenance-on` to Start's
-    `maintenance-off`, or to Roll back's;
-  - the **measured outage** is read from the producers' logs, as
-    before;
-  - the evaluation sets one against the other. Errors outside the
-    planned outage are unplanned: a desync, a cutover done without the
-    panel, or a release that fails after Start.
-- **Lost writes**: writes the source accepted after Stop's completion
-  (maintenance not effective, an app outside `apps`). Writes the
-  source accepted after Start, when the apps should have been on the
-  target.
-- **The evaluation**, from the change entry:
-  - the path against `expected`;
-  - the window against Stop's press time;
-  - the `valid_when` results at Stop and Start;
-  - Close pressed or not, so whether the held jobs ran;
-  - Roll back used, and whether it was needed.
+- **The state file**, on the bastion (`/run/gm/panel/state.json`,
+  player-readable): the state and since when, each button's
+  availability, the running actions with their `ack.running` text, and
+  the history of presses and completions. It never holds `valid_when`,
+  `expected` or action names. The page renders from it; the game
+  assistant reads it.
+- **How a press travels**: the fake cloud's console path (fake-cloud
+  draft §2, §8). A small handler behind nginx writes the press to a
+  spool on the bastion, and the GM-side loop pulls it through exec,
+  runs the actions and writes the state back. It is built once for
+  both. There is no new door into the infrastructure plane.
+- **The GM agent only stops the game.** It never presses, never runs an
+  action, and never answers through the panel. The loop does all of
+  it, from the scenario's declarations.
 
-  The coordination failure modes are in migrations-draft §6.5.
-- **The scenario document** shows the `panel:` declaration in its
-  "Changes" section. The GM's feedback quotes the press times from the
-  log.
+### 5.1 What the log feeds
 
-## 8. The game assistant
+- **Downtime** (migrations-draft §3): actions marked `outage: start`
+  and `outage: end` (`maintenance-on` and `-off`) bound the planned
+  outage. The measured outage comes from the producers' logs, and errors
+  outside the planned outage are unplanned.
+- **Evaluation**: the answer key's `panel:` entries name what is
+  expected and how a press is judged. The GM reads the log at the final
+  answer, and the feedback quotes press times. The scenario document
+  shows the panel and, after the game, the log's summary.
 
-- **It learns the panel from the players' page.** It reads the
-  documentation site's sources over SSH as the player (the bastion's
-  `/opt/gm/docs/` pages, or `~/` copies), so it reads the same text as
-  §6 and nothing from §7. Its two definitions gain one line pointing it
-  at the page when a game has a panel (both dialects, CLAUDE.md "Two
-  dialects").
-- **It reads the panel's state** from `/run/gm/panel/state.json`, so it
-  can coach on timing: "you are frozen, your sync is caught up; when
-  you're ready, Stop is next".
-- **It never presses a button.** It has no web access to the front by
-  its stance, and a press is the players' decision, as any change to
-  the system is. Its stance already says it writes only the report, its
-  drafts and the tracking files. The panel adds one explicit line: "the
-  change panel's buttons are the players' to press, never yours".
+## 6. Player documentation
+
+### 6.1 The generic page (written once)
+
+Served at `/docs/panel` in every game with a panel, listed under
+**Tools**, and linked from the panel ("How the panel works"). It is part
+of the bastion brick's player material. It names no button of any
+scenario. Checked against `game-mode/spoiler-words`: no hit.
+
+---
+
+#### The control panel
+
+Some things on the customer's systems are not yours to do. The
+applications, their releases, their scheduled jobs and their reports
+belong to the customer's teams. When you need one of those teams to act
+(run a report now, hold a release, restart an application on another
+database), you ask through the **control panel**: the home page's
+**Control panel**, at `/panel/`.
+
+The panel lists, team by team, what each team offers to do on request.
+Each button says what the team will do. Below them, the history shows
+every request, who acted, and when it started and completed, in the
+customer's time zone. What this game's panel offers is described in
+**This game's control panel** (`/docs/panel-game`).
+
+##### How buttons behave
+
+- A button is greyed when it isn't available: the team is busy with
+  your previous request, the request makes no sense in the current
+  state, or it can only be asked once and already was.
+- Some requests ask you to confirm first, and some let you choose an
+  option from a list (a month, a release).
+- Some requests change a **state** the panel shows: for example "Frozen"
+  or "Application stopped". Buttons are available in the order the
+  state allows.
+- While a team is working, the panel says what it is doing and since
+  when. Its buttons wait until it has finished. Requests are never
+  interrupted.
+- If two of you press at once, the first request counts. The second is
+  refused with the reason.
+
+##### What the panel does not do
+
+- It doesn't check your work. The team does what you ask, when you ask.
+  If you ask too early, it happens too early.
+- It doesn't tell you whether the result is right. It tells you that
+  the team has finished. Check the result yourself: the logs, the data,
+  the dashboards.
+- It doesn't do your part. Anything you can do with your own access,
+  you do yourself.
+
+##### Good practice
+
+- Read what a button does before pressing it, and know why you need it.
+- Plan the requests that disturb the customer (a stop, a run during
+  business hours) and keep them short.
+- After each request, check its effect before the next one.
+- Write in your report what you asked, when, and what you saw. The
+  history helps.
+
+---
+
+### 6.2 The game's page (generated per scenario)
+
+`player/panel.md`, served at `/docs/panel-game`, is generated by a GM
+skill (`control-panel`) from `scenario.yaml`'s `panel:` alone, after the
+template expansion. It works like the `data-register` and
+`network-overview` skills: never edited by hand, regenerated rather
+than reconciled, and opening with `generated_from:` digests that the
+loader checks for staleness.
+
+It holds:
+
+- the teams;
+- one entry per button: its label, team, description, choice (its
+  label and values), whether it asks to confirm, whether it can be
+  asked again, and the states it is available in;
+- the states and their order, drawn as a diagram when there are any;
+- for a template, the template's own player text (the cutover's
+  walkthrough below).
+
+**Spoiler-safe by construction:**
+
+1. **Its only input is `scenario.yaml`'s `panel:`** and the templates'
+   player texts. It never reads the answer key, `valid_when`, `expected`,
+   the action names or their arguments.
+2. **The loader lints the player fields** (`label`, `description`,
+   `choice` labels, `confirm`, `ack`):
+   - against `game-mode/spoiler-words`;
+   - against every fault instance's fault id, its title and its
+     parameter values in the answer key.
+
+   A match refuses the scenario.
+3. **The designed-system rule**: a button must make sense in the
+   scenario with no fault planted, as the network overview describes the
+   system as designed (D483). The loader cannot check this; the GM
+   skill states it and the GM applies it (§7.4).
+
+Example, generated for the `cutover` template plus the report button
+above:
+
+---
+
+#### This game's control panel
+
+**Application team**
+
+- **Freeze changes**: the team stops releasing and changing its
+  schemas, and holds its scheduled jobs (here: the nightly report).
+  Available at the start.
+- **Stop the application**: the team puts the application in
+  maintenance, and its writes stop until you start it again. Asks to
+  confirm. Available once frozen.
+- **Start the application on records-new**: the team switches the
+  application to records-new, with its new release, and starts it.
+  Asks to confirm. Available once the application is stopped.
+- **Roll back to records**: the team puts the application back on
+  records, with its previous release, and starts it. The freeze stays.
+  Asks to confirm. Available once the application is stopped, and after
+  the start until the change is closed.
+- **Close the change**: the team lifts the freeze and releases the held
+  jobs. Available when frozen, or once running on records-new. After
+  it, the change's buttons are locked.
+
+States: Not started → Frozen → Application stopped → Running on
+records-new → Closed (Roll back returns to Frozen; Close from Frozen
+ends the change without carrying it out).
+
+A typical cutover:
+
+1. Freeze.
+2. Prepare: copy or sync your data.
+3. At the agreed time, Stop.
+4. Finish the move and check the data.
+5. Start.
+6. Watch the application.
+7. Close, or Roll back if it is wrong.
+
+Your downtime runs from Stop to Start.
+
+**Reporting team**
+
+- **Run a monthly report now**: the team runs the monthly activity
+  report for a month you choose (the last twelve), outside its schedule.
+  It runs on the reporting server and posts as the scheduled run does.
+  Asks to confirm. Can be asked again once the last run has finished.
+
+---
+
+### 6.3 Where players find it
+
+- **The home's Control panel section** links to `/panel/`,
+  `/docs/panel` and `/docs/panel-game`.
+- **Starter pack and README**: the README names the panel in one line
+  when the scenario has one.
+- **The issues**: a `change` issue tells the players to coordinate with
+  the application team through the panel.
+
+## 7. GM and scenario author's side
+
+### 7.1 The schema
+
+The fields are in §2.4, the two places in §2.1, and the loader's checks
+below:
+
+- every `team` is declared;
+- every action is in the catalogue (§3), with valid arguments naming
+  existing nodes, jobs, reports and release folders;
+- every state named is declared, and every `moves_to` is reachable;
+- every `valid_when` script exists;
+- the player fields pass the lint (§6.2);
+- the answer key's `panel:` names only declared buttons.
+
+### 7.2 Scheduled releases and handouts
+
+A scenario may schedule events during play that the panel interacts
+with:
+
+- **an application release** at a scenario time, which
+  `freeze-releases` holds;
+- **a handout** dropped on the bastion (migrations-draft §8.3), which
+  needs no button.
+
+Both are declared in `scenario.yaml` beside the panel. The amendment in
+§8 covers them.
+
+### 7.3 Choosing buttons
+
+- Start from what the customer's teams would plausibly offer a DBA
+  contractor for this system: run a report, rerun a job, pause an
+  import, the cutover for a change.
+- Prefer a template when one fits. Override its defaults only for a
+  reason the scenario states (an easier game, a story constraint).
+- Keep the set small. Every button is one request, one team, one
+  meaning.
+
+### 7.4 Designing buttons for a fault without giving it away
+
+- **The button is routine; the fault is in what it finds.** "Run a
+  monthly report now" exists because reports exist, not because March's
+  is wrong. The planted error is in the data, or in the feeder, as the
+  fault plants it.
+- **Offer the routine set, not the one button that matters.** If one
+  job's rerun is the fix's proof, offer "Rerun a job" for every job of
+  that node (a `choice` of jobs), not only that job.
+- **Describe in the team's words**, never a symptom: "runs the export
+  now", not "runs the export that has been failing".
+- **Don't add or drop a button only because of a fault.** Apply the
+  designed-system rule (§6.2): a button that only makes sense when the
+  fault is planted gives the fault away.
+- **Put the judgement in the answer key**: `valid_when` checks whether
+  the press came after the fix, and `expected` says what a good use
+  looks like.
+
+### 7.5 The scenario document
+
+The `scenario-document` skill's template gains a "Control panel"
+section with the declared teams and buttons, the template overrides and
+the answer key's `panel:` entries.
+
+## 8. The stance, and D117 and D131
+
+Checked against [gm-stance.md](../../gm-stance.md), "During the game":
+
+- **Stop only**: kept. The GM agent takes no action; the loop is
+  machinery, like the scheduler.
+- **The report is the only interaction with the GM**: kept. A press
+  goes to a customer's team, and only fixed acknowledgements come back.
+- **D48 (the GM in character)**: not engaged.
+- **No events outside the schedule (D117, D131)**: changed, now for
+  every scenario with a panel, not only `change` missions. Proposed
+  wording:
+
+  > In a scenario with a control panel, the actions its buttons run when
+  > players press them, and the scenario's scheduled releases and
+  > handouts, are part of the schedule. They are declared at design
+  > time, drawn from the game's action catalogue, and run by the game's
+  > machinery. Nobody else, GM or player, triggers, pauses or speeds up
+  > the load, and the GM agent's only action during play stays stopping
+  > the game.
+
+- **D269** ("run March's report now" on a spawned instance, later):
+  `run-report` is the panel's form of it. Running it on the live setup
+  before the fake cloud can spawn an instance revises D269's "on an
+  instance spawned for the occasion" (VM-Q26).
+
+## 9. The game assistant
+
+- **It learns the panel from the players' pages**: the generic one and
+  the game's own, read as the player from the documentation site's
+  sources on the bastion. Never the answer key.
+- **It reads the state file**, so it can coach on timing ("you are
+  frozen and your sync has caught up; Stop is next when you're ready").
+- **It never presses a button.** A request to a customer's team is the
+  players' decision. Both of its definitions gain the line "the control
+  panel's buttons are the players' to press, never yours", in the same
+  commit (CLAUDE.md, "Two dialects").
+
+## 10. Build cost and place
+
+- **The panel**: the handler and spool, shared with the fake cloud's
+  console; the GM-side loop; the page; the generic doc; the generator
+  skill and lint; the press log. Moderate.
+- **The scheduler's live operations** the catalogue needs (a job run on
+  request, maintenance, a release switch, a connection switch):
+  moderate. This is the main cost.
+- **Proposed place**: on its own, **before** the `change` resolution,
+  since audit scenarios use it too (a report run, a rerun). The first
+  catalogue would be `run-job`, `run-report`, `pause-producer` and
+  `resume-producer`, with `cutover`'s actions arriving with the first
+  `change` mission (VM-Q25).
