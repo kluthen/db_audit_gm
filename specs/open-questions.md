@@ -46,6 +46,12 @@ raised in v0.6's wave 4 and ruled at its G11 (D601), until a build
 touching the clinic loads pgaudit; and O305, OpenCode's live rerun,
 raised by the release gate's deferral (D614).
 
+O11 (which engine versions first; how upgrade scenarios fit the budget)
+was resolved on 2026-11-24 by D645 and D650, on branch `v1.2-spec`:
+PostgreSQL 13 first, in v1.2, its footprint in the
+[v1.2 master spec](versions/v1.2/master-spec.md) 5.5. D630 was reserved
+on that branch and never used.
+
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
 **later** = can wait for v1.0 or beyond.
@@ -70,21 +76,6 @@ for the next version (v0.1 until it closed, with none left open);
   config mounts, SSH
   Docker contexts into Windows or macOS machines. To test when v0.1 is
   built.
-- **O11** (later) — Which technology fills each v1.0 role beyond v0.2's
-  monitoring (settled: D69) and v0.3's producers and consumers (the
-  scheduler brick sending SQL to PostgreSQL, D115, D118; other targets
-  from v0.5). Narrowed for v0.4 by D190 and D202: transformation is
-  Python transformer scripts run by the extended scheduler brick (D203),
-  over several PostgreSQL instances, `postgres_fdw` one method among
-  others; another engine only if a purpose needs one, which none does
-  (D194). Until v1.0 each brick takes its tool's latest release; from
-  v1.0 versions are handled game-wide, older ones included (D396).
-  Still open: which engine versions first, and how
-  upgrade scenarios (both binaries, disk space) fit the budget, which
-  the direction for v1.0 to v2 makes an exercise (D272). Refs:
-  [versions/v1.0/README.md](versions/v1.0/README.md),
-  [versions/README.md](versions/README.md#from-v10-versions-at-a-game-wide-scope-d396),
-  [versions/v0.4/README.md](versions/v0.4/README.md).
 - **O12** (later) — Are network-level faults (segmentation, routing-mesh
   exposure) in scope? And the network layout itself (management network,
   zones, dual-homed nodes). v0.2 has one network and no network faults
@@ -339,6 +330,29 @@ no AWS-style IAM.
   bastion, a site on the game's home page (D480); the network map it
   makes mandatory (D482); the in-world name. Refs:
   [versions/README.md](versions/README.md#beyond-v10-a-fictional-cloud-provider-d205).
+
+## v1.2: versions, the control panel, change missions
+
+Raised when v1.2 was consolidated (D656), from the closed research
+`research/versions-migrations`. The master spec states each with its
+recommendation, in plain words, in its section 16.
+
+- **O326** (soon, v1.2 scope) — Are provider moves (a database moved to
+  or from the fictional cloud's managed database) in v1.2? They need
+  that managed database, whose research (O130's FC-Q1 to FC-Q16) awaits
+  the owner. Recommended: out of v1.2, after the provider; a move
+  between two self-hosted nodes is already a v1.2 mission. Refs:
+  [versions/v1.2/README.md](versions/v1.2/README.md).
+- **O327** (soon, v1.2 scope) — Is MySQL (the `mysql` brick, the
+  scheduler's driver, the legacy domain, the cross-engine mission; D654,
+  D655, D661) in v1.2? v1.2 is large without it. Recommended: a later
+  version, its tool prototype possibly earlier as research. Refs:
+  [versions/v1.2/master-spec.md](versions/v1.2/master-spec.md) 14.
+- **O328** (soon, v1.2 timing) — When does v1.2's build start?
+  Recommended: its build plan is written once the owner approves the
+  master spec and v1.0 is released; v1.2 assumes nothing of v1.1, whose
+  content is not set here. Refs:
+  [versions/v1.2/README.md](versions/v1.2/README.md).
 
 ## Roadmap: gaps and cross-version risks
 

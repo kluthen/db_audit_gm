@@ -16,11 +16,13 @@ v0.1 is draft.
 | [v0.6](v0.6/README.md) | The bastion as the players' main activity point: one game's web front with a home page linking every site (D480), a documentation website, the network overview handout (D483), general-use tooling; moved in from v0.5 (D233); no front above several games, no reporting tool (D480, D481). Fake aging, a second aging mode for quick games beside real aging (D489–D493; [master spec](v0.6/master-spec.md#9-fake-aging) 9) | released 2026-11-20: release gate passed, G11 cleared (D599–D601); merged into `main` (`fceda75`); its long-running checks [v1.0 gating](#v10-gating) (D509, D597, D598); [master spec](v0.6/master-spec.md) and [access model](v0.6/access-model.md); [release notes](v0.6/README.md#release-notes); working record archived in [archive/v0.6/](../archive/v0.6/README.md) |
 | [v0.7](v0.7/README.md) | The game assistant, a player-side helper with the player's access and no background, a coach (D545–D554); the GM and the assistant as agents for Claude Code and OpenCode (D559–D561); the repository played from in game mode, the GM's memory kept clean (D555–D557) | released 2026-11-22: `main` `530ca24`, the first game-mode `main`, published from `dev` `1463c44` and pushed (D616); release gate passed 2026-11-21 on `v0.7-rg` (D612–D615), merged into `dev` (`8877a20`); OpenCode's live rerun deferred, a [v1.0 gating](#v10-gating) candidate (D614, O305); [master spec](v0.7/master-spec.md) and [access model](v0.7/access-model.md) approved 2026-11-19 (D574); [release notes](v0.7/README.md#release-notes); working record archived in [archive/v0.7/](../archive/v0.7/README.md) |
 | [v1.0](v1.0/README.md) | First release: the full pipeline scenario, reached through v0.2–v0.7 | draft |
+| [v1.2](v1.2/README.md) | Several versions of a tool (a brick's engines, PostgreSQL 13 first), the players' control panel (requests to the customer's teams, buttons the GM's choice), change missions (measured downtime; replication set-up, a major upgrade, a schema-to-schema migration) (D644–D668) | draft: [master spec](v1.2/master-spec.md) and [access model](v1.2/access-model.md) consolidated 2026-11-24, awaiting approval; named by the owner, after v1.0; v1.1's content not set here |
 
 **Beyond v1.0**:
 
 - integrating other tools and databases, such as TimescaleDB, columnar
-  databases, MySQL and others (D47);
+  databases, MySQL and others (D47); MySQL 8.4 is designed in
+  [v1.2](v1.2/master-spec.md) 14 (D654), its version open (O327);
 - the GM playing the customer during the game, and the GM giving hints,
   node resets or extra time (D48).
 - a fictional cloud provider over the bricks, with capacity management
@@ -28,10 +30,13 @@ v0.1 is draft.
 - what v0.5 moved later (D233, D237; below).
 - from v1.0 to v2, DBA work with bits of devops: reports run on a
   spawned instance, migrations, replication set up by the players
-  (D272; below).
+  (D272; below). [v1.2](v1.2/README.md) takes the upgrades, replication
+  set-up, a schema-to-schema migration and reports run on demand
+  (D656, D665).
 - from v1.0, versions handled game-wide: older PostgreSQL majors, older
   and hand-installed tools, migrating up to standard; until then each
-  brick takes its tool's latest release (D396; below).
+  brick takes its tool's latest release (D396; below). [v1.2](v1.2/README.md)
+  brings engines and PostgreSQL 13 (D644, D645).
 
 Questions about the roadmap as a whole (gaps between v0.5 and v1.0,
 risks across versions) are in [open-questions.md](../open-questions.md),
@@ -91,11 +96,11 @@ replications, etc)."
 
 | Exercise | What the players do | Builds on |
 |---|---|---|
-| **A report on a spawned instance** | "run March's report now" on an instance spawned for the occasion, so the live setup is barely disturbed; possibly in v0.6, more probably v1.0 or after (D269) | v0.5's periodic reports, their past periods planted (D265) |
-| **Major-version upgrades** | PostgreSQL from one major version to the next | O11's upgrade scenarios: both binaries, the disk space, within the budget |
-| **Hotfixes** | applying a minor release or a patch to a running setup | the bricks' pinned versions (formats.md, "Versions and pins") |
-| **Moving providers** | migrating a database from one provider to another | the fictional cloud provider (D205, above): its managed database one end of a move, a self-hosted `postgres` node the other |
-| **Setting up replication** | building a standby and its replication themselves | v0.5's replication, a standby mode of `postgres` the seed sets up (D250); setting it up becomes the exercise |
+| **A report on a spawned instance** | "run March's report now" on an instance spawned for the occasion, so the live setup is barely disturbed; possibly in v0.6, more probably v1.0 or after (D269); from v1.2 run on demand through the control panel on a node the scenario names, the spawned instance waiting for the provider (D665) | v0.5's periodic reports, their past periods planted (D265) |
+| **Major-version upgrades** | PostgreSQL from one major version to the next | v1.2: PostgreSQL 13 to 19, four methods, the pair image for `pg_upgrade` (D645, D656) |
+| **Hotfixes** | applying a minor release or a patch to a running setup | the bricks' pinned versions (formats.md, "Versions and pins"); after v1.2's engines |
+| **Moving providers** | migrating a database from one provider to another | the fictional cloud provider (D205, above): its managed database one end of a move, a self-hosted `postgres` node the other; proposed out of v1.2 (O326) |
+| **Setting up replication** | building a standby and its replication themselves | v0.5's replication, a standby mode of `postgres` the seed sets up (D250); setting it up becomes the exercise; v1.2's first change mission (D651) |
 
 The spawned instance and the provider meet: once a node's type and
 service kind are the provider's (D205), spawning one for a report or a
@@ -119,8 +124,10 @@ tools, manual tools, etc and migrate up to standard."
   PostgreSQL majors (13 and the like), older tools, tools installed by
   hand rather than packaged, and the work of bringing them up to the
   customer's standard. It meets the major-version upgrades and hotfixes
-  above (D272) and O11's open part (which engine versions, the upgrade
-  scenarios' budget); not designed yet.
+  above (D272). **Designed in [v1.2](v1.2/master-spec.md)** 5: a
+  brick's engines, PostgreSQL 13 first, its footprint, built on demand
+  (D644–D647, D650, which with D645 closed O11's open part); install
+  layouts and older bases later (D649).
 - **`check_postgres`** stays the health node's checker for now; a
   switch to another tool is expected at some point, though it may stay
   in use with the older versions above from v1.0 (D399).
