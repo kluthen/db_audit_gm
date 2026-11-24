@@ -93,7 +93,10 @@ It is built after the junior week, which ends about 2026-11-28.
     "Fogbank Cloud (v1.0, draft)".
 - **The example scenario:**
   [`skerrow-ferries-cloud`](../../../scenarios/skerrow-ferries-cloud/scenario.yaml).
-  It cannot deploy until Fogbank is built.
+  It cannot deploy until Fogbank is built. Until then it fails the
+  repository's load-every-scenario test (`test_repo_scenarios_load`) by
+  design, so the branch merges with the build, or the specs merge
+  without it.
 - **The research** is on branch `research/fake-cloud`, cited by commit
   from the drafts.
 - **Open:** O314–O325, one batch for the owner. Then the build plan,

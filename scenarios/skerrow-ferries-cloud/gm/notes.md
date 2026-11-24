@@ -38,6 +38,16 @@ The bastion is not a server.
 - a `vm` database next to a managed one (`old-bookings` keeps `dba` and
   SSH).
 
+## Merging this branch
+
+`tools/tests/test_model.py`'s `test_repo_scenarios_load` loads every
+folder under `scenarios/`. On 2026-11-24 it fails on this scenario:
+"incomplete: 29 missing item(s)", as flag-and-refuse intends. So
+`v1.0-fogbank-spec` must not be merged into `dev` before Fogbank's build
+completes the scenario, unless the owner decides otherwise: for
+instance, merging the specs alone and keeping the scenario on the
+branch.
+
 ## Missing items (the scenario-format skill's flag list)
 
 The loader would refuse this scenario today. Every item stays missing
