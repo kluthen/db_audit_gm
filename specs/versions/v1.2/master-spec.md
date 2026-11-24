@@ -12,6 +12,16 @@ Section 16 states them as settled. The approval also confirms the point
 reviewed in context, section 6.10's wording that lets in-play actions
 be part of a scenario's schedule.
 
+Amended on 2026-11-24, before its build plan, by the settlement of its
+overlaps with v1.1, Fogbank Cloud (spec D679, under the owner's
+delegation): the panel reuses v1.1's request machinery as a second
+request kind, with its own wrapper, unit and `panel` CLI, listed under
+Sites, its log in the provider's event form (2, 3, 6.6, 6.7, 6.8, 11,
+13, 15, 16); an engine declares the managed mode (5.2, 9); the reserved
+paths beside v1.1's (6.6, 9); the security items after v1.1's checks
+(10, 13); v1.1 named (2, 16). The front's open access since `bastion`
+0.8.0 written in (6.6, 13; spec D685).
+
 The document was consolidated on 2026-11-24 on the owner's word
 ("agreed to your recomendations. I'll you have the spec writer crunch
 this and prepare a proper v1.2"), from the research record
@@ -70,7 +80,8 @@ reducing downtime is the goal.
     is there for in-place upgrades.
 - **The players' control panel** (section 6), for any scenario, audit
   scenarios included:
-  - its page and machinery;
+  - its page, its `panel` CLI, and its machinery on v1.1's request
+    machinery;
   - the action catalogue's first actions (run a job, run a report,
     pause and resume a producer), then the cutover's;
   - the `cutover` template;
@@ -106,8 +117,8 @@ reducing downtime is the goal.
   (section 14), for a later version, not set. Its migration-tool
   prototype may run earlier, as research.
 - **Moving providers**: out until the fictional cloud provider's
-  managed database exists. That work is still in research
-  (`research/fake-cloud`), with its owner questions unanswered.
+  managed database exists. v1.1, Fogbank Cloud, brings it; moving
+  providers is to be discussed at v1.3 (spec D677).
 - **Hotfix missions** (a minor-release change): later.
 - **Install layouts and older operating systems**: hand-installed
   servers, and an old engine on an older Debian, which a
@@ -133,7 +144,7 @@ The actors of earlier versions stand. Their rights change only as the
   never presses.
 - **The GM agent** still takes no action during play other than
   stopping the game. The panel's loop is game machinery, like the
-  scheduler.
+  scheduler and v1.1's provider: the access model's actor `panel`.
 - **The customer's teams** (the application team, a reporting team,
   whatever a scenario names) are not actors. They are in-world names
   for the panel's machinery.
@@ -203,6 +214,10 @@ found.
   - `settings_removed_after`: the engine's settings a newer engine
     lacks;
   - `pair_with`: the engines a pair image may combine it with;
+  - `managed`: whether the engine supports v1.1's managed mode (a
+    Fogbank `managed-db` server). The mode needs `GRANT SET ON
+    PARAMETER` (15), `CREATEROLE`'s limits (16) and `pg_maintain` (17):
+    19 declares it, 13 does not;
   - `notes`: an anchor in the brick's GM documentation;
   - `build` (optional): a build overlay for an engine whose recipe
     differs. If more than one or two engines of a brick need one, the
@@ -217,6 +232,11 @@ The statuses:
 
 **One brick version covers all of its engines.** Any change to the
 brick bumps its version once, and adding an engine is a change.
+
+**The managed mode is per engine.** The loader refuses a `managed-db`
+server on an engine without `managed`, so a PostgreSQL 13 node cannot
+be managed. A managed server's major upgrade is a provider action, left
+for later with moving providers (section 16).
 
 ### 5.3 Pins and images
 
@@ -517,12 +537,13 @@ Its defaults, each changeable per scenario:
 
 ### 6.6 Fixed behaviour and look
 
-- **Where**: a **Control panel** section on the bastion's home, beside
-  Access, Sites and Documents, only in a game with a panel.
-  - The page is at `/panel/`, behind the tools password like the whole
-    front.
-  - `panel` joins `docs`, `reports` and `status` among the paths a web
-    route may not take.
+- **Where**: the bastion's home lists **Control panel** under
+  **Sites**, as v1.1 lists its Fogbank console, only in a game with a
+  panel.
+  - The page is at `/panel/`, on the open front like every other site:
+    the front has had no login since `bastion` 0.8.0 (spec D675).
+  - `panel` joins `docs`, `reports`, `status` and v1.1's `console`
+    among the paths a web route may not take.
   - One card per team holds its buttons, each with its label and
     description. Above them sits the state, when there is one, and
     since when. Below them, the history.
@@ -542,22 +563,47 @@ Its defaults, each changeable per scenario:
   the end, never shown and never blocking.
 - **What comes back** is the acknowledgement texts and the times, and
   nothing else.
-- **How a press travels**:
-  1. A small handler behind the bastion's web server writes the press
-     to a spool on the bastion.
-  2. A GM-side loop, one per game and started at the hand-over, pulls
-     it through the exec verb.
-  3. The loop runs the actions and writes the state back.
+- **How a press travels: v1.1's request machinery, a second kind.**
+  v1.1 builds its request machinery generically ([v1.1 master
+  spec](../v1.1/master-spec.md#85-the-request-spool) 8.5): a request
+  carries a kind, each kind has its own spool directory and its own
+  root wrapper, and the claim protocol, the GM-side claim-and-state
+  library and the renderer pattern serve every kind. The panel is the
+  second kind, `panel`:
+  1. A press comes from the page's form, through v1.1's form handler,
+     or from the `panel` CLI. Either way it goes through the kind's
+     root wrapper, `gm-panel-press <button> [<choice>]`, which checks
+     the syntax and writes the press into the panel's own root-owned
+     spool, `/var/spool/panel/requests/`.
+  2. The panel's GM-side loop claims it through the exec verb, with
+     v1.1's claim protocol and claim-and-state library. The loop is
+     one per game, a systemd user unit of its own
+     (`dbagm-<game>_panel`) started at the hand-over. It runs in any
+     game with a panel, with or without Fogbank servers, and never
+     inside the provider's loop.
+  3. The loop runs the actions and writes the state file back, which a
+     root s6 service on the bastion renders into the page, as v1.1's
+     console is rendered.
 
-  This adds no door into the infrastructure plane. The same handler,
-  spool and loop pattern is meant to serve the fictional cloud
-  provider's console when that comes.
+  This adds no door into the infrastructure plane, and v1.2 builds no
+  web handler of its own.
+- **The `panel` CLI**, on the bastion, as v1.1's `fogbank` CLI is:
+  - `panel state`: the state and since when, each button's
+    availability, the running actions;
+  - `panel history`: the presses and completions;
+  - `panel press <button> [<choice>]`: a press through the wrapper,
+    waiting for its acknowledgement as v1.1's write verbs wait for
+    their outcome.
+
+  `state` and `history` read the state file, and the game assistant
+  may run them. `press` is the players' only.
 
 ### 6.7 The press log and the state file
 
-**The press log** is GM-side, `panel.log` in the game's local
-implementation, one JSON object per line. Every object carries `at`
-(UTC) and `scenario` (scenario time). The events:
+**The press log** is GM-side, `panel-events.yaml` in the game's local
+implementation, in the form of v1.1's `provider-events.yaml`: an
+append-only YAML file, one mapping per event. Every event carries `at`
+(UTC), `scenario` (scenario time) and `event`. The events:
 
 - `press`: `button`, `team`, `from` (the state), `choice`, and
   `valid_when` (each check's exit code and reason);
@@ -586,6 +632,9 @@ arguments. The page renders from it, and the game assistant reads it.
   log. The GM's feedback quotes press times.
 - **The scenario document**: a "Control panel" section showing the
   declaration and the answer key's entries.
+
+The loop writes the state file through v1.1's claim-and-state library,
+with the fields above.
 
 ### 6.8 The players' documentation
 
@@ -926,6 +975,8 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
 - **Versions and pins**: a node's brick pin gains `engine`. One brick
   version covers all its engines, and a new engine bumps the brick.
 - **Fault definitions**: `applies_to.bricks[].engines`.
+- **An engine entry's `managed`** (section 5.2), which the loader reads
+  for a `managed-db` server.
 - **The scenario**:
   - a top-level `panel:`;
   - scheduled handouts and releases;
@@ -935,22 +986,27 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
 - **The answer key**: `changes:`, and `panel:` (section 7.1, 6.3).
 - **The loader**:
   - pins and engines;
+  - a `managed-db` server refused on an engine without `managed`;
   - fault ranges;
   - the panel's checks (section 6.3);
   - the generated panel page's staleness and lint;
   - change entries naming existing issues, nodes and checks;
   - the difficulty score with changes.
-- **The bastion's web front**: `/panel/` and its reserved name; the
-  Control panel section; the two documentation pages.
+- **The bastion**: `/panel/` and its reserved name; the Control panel
+  entry under Sites; the two documentation pages; the `panel` CLI and
+  the `gm-panel-press` wrapper.
 
 ## 10. Security
 
 - **Dependency checks before the build plan.** The new technologies go
   through the security-advisor's dependency check: PostgreSQL 13's
   packages from PGDG (and the archive, for an exact minor), the pair
-  image's packages, and the panel's web handler on the bastion.
+  image's packages, and on the bastion only what the panel adds beyond
+  v1.1's form handler, which v1.1 checks (likely nothing).
 - **The exposure class in `.tech`**, a prerequisite of the build, made
-  by the security-advisor, who owns `.tech`.
+  by the security-advisor, who owns `.tech`. It applies from v1.1's
+  dependency checks on (spec D681), so v1.2 finds it in place and adds
+  its engines' entries.
   - **The owner's direction**: "We should probably relax .tech a bit, as
     normally none of these services will be exposed to internet, so
     security should be a minimal concern." A deliberately old version
@@ -961,8 +1017,9 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
     and needs no per-CVE acceptance. One owner ruling covers the
     class.
   - **Exposed**: the bastion (its SSH and web ports, published in host
-    mode), everything its web front proxies (Grafana, Prometheus,
-    pgwatch, the documentation, the panel), the hosts' engines, and
+    mode), everything its web front serves or proxies (Grafana,
+    Prometheus, pgwatch, the documentation, v1.1's `/console/`, the
+    panel), the hosts' engines, and
     anything on an internet-facing host outside the overlay. These keep
     today's full treatment. A game whose bastion runs on the shared VPS
     publishes its ports there.
@@ -984,8 +1041,11 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
   System line) and writes SQL for that version, no longer for
   "PostgreSQL 19" alone.
 - **It learns the panel from the players' pages**, the generic one and
-  the game's own, read as the player. It reads the panel's state file
-  to coach on timing. It never reads the answer key.
+  the game's own, read as the player. It reads the panel's state, with
+  `panel state` and `panel history` or the state file, to coach on
+  timing. It never reads the answer key.
+- **Its definitions change in v1.1 too** (the `fogbank` CLI's read
+  verbs). v1.2's changes are made on v1.1's text.
 - **It never presses a button.** A request to a customer's team is the
   players' decision. Its definitions gain the line "the control panel's
   buttons are the players' to press, never yours".
@@ -1030,14 +1090,18 @@ Read at the version's start (`dev` `1dae627`).
   a hidden file, and it has no live operation on request.
 - **`pgbouncer.ini` is player-writable** on a fixable pooler node.
 - **Only the bastion publishes ports.** Its web front proxies the other
-  user interfaces behind the tools password.
+  user interfaces, with no login of its own since `bastion` 0.8.0
+  (spec D675); Grafana keeps its login.
+- **v1.1 builds the request machinery the panel reuses** (section 6.6):
+  the form handler, the spool and its claim, the claim-and-state
+  library and the renderer pattern.
 - **At risk**:
   - the `postgres` brick's scripts and every stack test mounting its 19
     path;
   - fake aging's catalog queries;
   - the scheduler, which gains live operations;
-  - the bastion's web front, which gains a write path: the panel's
-    handler, the first form the front serves.
+  - the bastion's web front, which gains a second request kind on
+    v1.1's handler, the first having been Fogbank's forms.
 
 ## 14. MySQL and cross-engine migration (designed, for a later version)
 
@@ -1081,10 +1145,11 @@ migration-tool prototype may run earlier, as research.
    legacy-only faults exist.
 4. **Fake aging** fills and checks a game whose database runs 13.
 5. **The control panel**:
-   - the page and its handler, the loop, the press log and the state
-     file, with the behaviours of section 6.6 tested: greyed buttons, a
-     duplicate press refused, a running action, an early press logged
-     with its `valid_when`;
+   - the page, the `panel` kind on v1.1's request machinery (its
+     wrapper, spool and unit), the `panel` CLI, the loop, the press log
+     and the state file, with the behaviours of section 6.6 tested:
+     greyed buttons, a duplicate press refused, a running action, an
+     early press logged with its `valid_when`;
    - every catalogue action tested on a scheduler node;
    - the `cutover` template expands;
    - a routine panel is generated.
@@ -1123,24 +1188,27 @@ migration-tool prototype may run earlier, as research.
 - PostgreSQL to MySQL;
 - MariaDB;
 - a report run on a spawned instance;
+- a managed server's major upgrade, with moving providers (section
+  5.2);
 - the GM in character.
 
 **Settled with the approval** (the owner accepted each as recommended):
 
 - **Moving providers are out of v1.2** until the fictional cloud
   provider's managed database exists. A move between two self-hosted
-  nodes is already a v1.2 upgrade or schema mission.
+  nodes is already a v1.2 upgrade or schema mission. The cloud is v1.1,
+  Fogbank Cloud; moving providers is to be discussed at v1.3 (spec
+  D677).
 - **MySQL and cross-engine migration go to a later version, not set.**
   v1.2 is large without them. The migration-tool prototype may run
   earlier, as research.
 - **v1.2's build plan is written after this approval and after v1.0's
-  release.** v1.2 assumes nothing of v1.1, whose content is not set
-  here.
+  release.** v1.1 is Fogbank Cloud, built first; v1.2 builds after it
+  and reuses its request machinery (section 6.6, spec D679).
 
 **Left to the build**, under the constraints stated:
 
 - how the GM's connection reserve and the read rights are provided on
   13 (section 5.5);
 - how the scheduler's live operations are implemented (section 6.4);
-- the panel handler's technology on the bastion, subject to its
-  dependency check.
+- nothing more of the panel's handler: it is v1.1's (section 6.6).

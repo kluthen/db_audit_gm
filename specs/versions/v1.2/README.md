@@ -15,8 +15,10 @@ Status: **the master spec, its access model and companions were
 approved by the owner on 2026-11-24** ("it's approved"; D670), at
 `v1.2-spec` `febf0d2`. The same day the owner accepted O326–O328 as
 recommended (D671–D673). Then the owner kept v1.2 as approved and
-placed provider moves for discussion at v1.3 (D677). There is no build
-plan yet, and the remaining gates are below.
+placed provider moves for discussion at v1.3 (D677). Its overlaps with
+v1.1 were settled the same day under the owner's delegation (D679),
+and the approved documents amended accordingly (their status notes).
+There is no build plan yet, and the remaining gates are below.
 
 The version was opened on 2026-11-24 by the owner, who named it:
 "agreed to your recomendations. I'll you have the spec writer crunch
@@ -26,12 +28,12 @@ this and prepare a proper v1.2" (D656).
 
 - **v1.0 is released**: tag `v1.0`, `main` `2a310a4`, published from
   `dev` `1dae627`, the commit `v1.2-spec` branched from.
-- **v1.1 is Fogbank Cloud**, the fictional cloud provider, specified on
-  branch `v1.1-fogbank-spec` (tip `a0f27b0`): a master spec, an access
-  model and a build plan awaiting the owner's approval. The owner:
-  "we're begining to work on 1.1". Its content is on that branch, not
-  restated here.
-- v1.2 builds after v1.1. Its overlaps with v1.1 are below.
+- **v1.1 is Fogbank Cloud**, the fictional cloud provider
+  ([v1.1](../v1.1/README.md)): its master spec, access model and build
+  plan approved (D678), its build started on 2026-11-24. The owner:
+  "we're begining to work on 1.1".
+- v1.2 builds after v1.1. Its overlaps with v1.1, settled by D679, are
+  below.
 
 ## Goal
 
@@ -100,13 +102,15 @@ skills.
    - PostgreSQL 13's packages (PGDG for Debian 13, and the archive for
      an exact minor);
    - the pair image;
-   - the panel's web handler on the bastion.
+   - on the bastion, only what the panel adds beyond v1.1's form
+     handler, which v1.1 checks (likely nothing; D679).
 
    MySQL 8.4 and its migration tools are out of v1.2 (D672), and their
    check comes with their own version.
 3. **A v1.2 prerequisite, the security-advisor's** (to do): the
    exposure class in `.tech` (D648), with one platform entry per built
-   engine.
+   engine. The class applies from v1.1's dependency checks on (D681),
+   so v1.2 adds its engines' entries to it.
 4. **Done (2026-11-24, D671–D673)**: O326 to O328 answered.
 5. **v1.0 released**: done, 2026-11-23 (`main` `2a310a4`), so D673's
    condition is met. **v1.1 builds first** (the owner, "we're begining
@@ -121,7 +125,7 @@ skills.
 | Document | What |
 |---|---|
 | [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-11-24 |
-| [access-model.md](access-model.md) | Its access model: the panel, the `panel-loop` machine actor, the assistant, the wrappers |
+| [access-model.md](access-model.md) | Its access model, revising v1.1's: the panel, the `panel` machine actor, the assistant, the wrappers |
 | [control-panel-player.md](control-panel-player.md) | The players' documentation: the generic page, the `cutover` template's player text, an example of a generated game page |
 | [control-panel-author.md](control-panel-author.md) | The GM and author's documentation: the declaration, the action catalogue, the `cutover` template, designing buttons without giving a fault away, the press log |
 | [trap-catalogues.md](trap-catalogues.md) | The trap catalogues: major upgrade, schema-to-schema, coordination, and MySQL for later |
@@ -197,10 +201,18 @@ decisions log.
 ## v1.2 against v1.1: overlaps, and changes proposed to v1.2
 
 v1.1 was read on `v1.1-fogbank-spec` at `a0f27b0`: master spec
-sections 2, 3, 4, 6.2, 8 and 11. Nothing below has been applied to
-v1.2's approved documents. Each item is for the owner to accept, and
-those marked *spec change* would amend the approved master spec or
-access model when accepted.
+sections 2, 3, 4, 6.2, 8 and 11.
+
+**Settled on 2026-11-24 (D679, under the owner's delegation: "ok, i'll
+[let] you resolve these conflicts as you can").** Every proposal below
+is accepted as proposed; item 3 as its proposal, the panel's own unit.
+The items marked *spec change* are applied to the master spec, the
+access model and the companions (their status notes); items 8, 12 and
+13 are notes for the build plan, below; items 9 and 10 change nothing;
+item 15 was met by the merges. On v1.1's side, item 1 makes v1.1 build
+its request machinery generically (D680), and item 14's exposure class
+applies from v1.1's dependency checks (D681). The items are kept as
+written, for the record.
 
 1. **The press transport is built in v1.1.** v1.1 builds:
    - the bastion's form handler (`fcgiwrap` behind nginx);
@@ -284,3 +296,21 @@ access model when accepted.
 16. **The approved master spec says v1.1's content is not set** (status
     and section 16). *Spec change*, proposed: name v1.1 there as Fogbank
     Cloud, with no other change.
+
+## Notes for the build plan (from the v1.1 overlaps, D679)
+
+- **The `postgres` brick moves in v1.1** (item 8): v1.2's engine work
+  starts from v1.1's `postgres` 0.6.0, and master spec 5.8's one-time
+  list of literal majors includes v1.1's managed-mode scripts.
+- **The web front's reserved paths** (item 12): v1.1 adds `/console/`
+  and `/docs/fogbank`, v1.2 adds `/panel/`, `/docs/panel` and
+  `/docs/panel-game`. No clash, but both change the same loader check
+  and the home page: the chunk that adds v1.2's starts from v1.1's.
+- **The game assistant** (item 13): v1.1 changes both of its
+  definitions (the CLI's read verbs) and v1.2 changes them again (the
+  version reading, the panel's state, `panel state` and
+  `panel history`): v1.2's chunk edits v1.1's text, both dialects in
+  one commit.
+- **The panel's machinery** (items 1, 3): v1.2's chunk registers a
+  second request kind on v1.1's machinery (its wrapper, spool, unit and
+  renderer) and adds no handler.

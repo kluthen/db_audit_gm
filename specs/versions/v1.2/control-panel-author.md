@@ -2,7 +2,8 @@
 
 Status: companion of the [master spec](master-spec.md) (section 6),
 consolidated 2026-11-24, approved by the owner with it the same day.
-This is
+Amended the same day (spec D679): the press log in the form of v1.1's
+event file. This is
 the GM side, never shipped to the players. The `scenario-format` and
 `control-panel` skills draw on it.
 
@@ -166,9 +167,10 @@ Freeze and Close.
 
 ## 6. The press log and its uses
 
-`panel.log` in the game's local implementation holds one JSON object
-per line. Every line has `at` (UTC) and `scenario` (scenario time). The
-events:
+`panel-events.yaml` in the game's local implementation is in the form
+of v1.1's `provider-events.yaml`: append-only YAML, one mapping per
+event. Every event has `at` (UTC), `scenario` (scenario time) and
+`event`. The events:
 
 - `press`: `button`, `team`, `from`, `choice`, and `valid_when` as
   `{check, exit, reason}` per check;
@@ -177,11 +179,33 @@ events:
 - `state`: `state`;
 - `refused`: `button`, `from`, `reason`.
 
-```json
-{"at":"2026-12-02T14:02:03Z","scenario":"14:02","event":"press","button":"cutover-stop","team":"app","from":"frozen","choice":null,"valid_when":[{"check":"subscription-caught-up","exit":0,"reason":"lag 0 bytes"}]}
-{"at":"2026-12-02T14:02:03Z","scenario":"14:02","event":"action","button":"cutover-stop","action":"maintenance-on","status":"started","outage":"start"}
-{"at":"2026-12-02T14:03:03Z","scenario":"14:03","event":"state","state":"stopped"}
-{"at":"2026-12-02T15:10:50Z","scenario":"15:10","event":"refused","button":"cutover-close","from":"stopped","reason":"not valid in stopped"}
+```yaml
+- at: "2026-12-02T14:02:03Z"
+  scenario: "14:02"
+  event: press
+  button: cutover-stop
+  team: app
+  from: frozen
+  choice: null
+  valid_when:
+    - {check: subscription-caught-up, exit: 0, reason: "lag 0 bytes"}
+- at: "2026-12-02T14:02:03Z"
+  scenario: "14:02"
+  event: action
+  button: cutover-stop
+  action: maintenance-on
+  status: started
+  outage: start
+- at: "2026-12-02T14:03:03Z"
+  scenario: "14:03"
+  event: state
+  state: stopped
+- at: "2026-12-02T15:10:50Z"
+  scenario: "15:10"
+  event: refused
+  button: cutover-close
+  from: stopped
+  reason: "not valid in stopped"
 ```
 
 - **The downtime**: the planned outage runs between the `outage` marks.
