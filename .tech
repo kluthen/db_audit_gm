@@ -218,16 +218,22 @@
 #   one ruling for the class. A scenario routing a web path to one of these
 #   nodes moves it to "exposed" (checked at each gate).
 # - Flagged whatever the class: a vulnerability that reaches the host (a
-#   container escape; the kernel, Docker Engine, containerd, runc).
-# Package findings follow their lockfile's brick: bricks/api/requirements.txt
-# and postgres-exporter's SBOM are internal; prometheus', grafana's and
-# pgwatch's SBOMs exposed.
-# cve-watch does not read `exposure` yet (it ignores unknown platform keys;
-# lint clean): the sweep still writes to-do items for internal entries and
-# check still counts them in its exit code. Until cve-watch (dev_team, not the
-# advisor's to change) honours it, the advisor applies the class at triage:
-# an internal finding gets the triage line "internal game content (D648)",
-# never an [[ignore]] proposal.
+#   container escape; the kernel, Docker Engine, containerd, runc). `host =
+#   true` marks the entries that run on the host itself: both Docker Engine
+#   entries (armenelos and the VPS; containerd and runc ship with them) and
+#   Python, whose entry includes the GM host's python3 running tools/gmctl
+#   (its brick half, scheduler and api, being internal changes nothing: the
+#   entry is exposed as a whole). cve-watch flags their findings "reaches
+#   the host"; whether a Python match touches gmctl's path or only a brick's
+#   is judged at triage. Nothing else here runs on a host (every other entry
+#   is image content). Internal content reaching the host anyway (a
+#   privileged container, a mounted socket, a host path) is judged at triage.
+# Package findings follow their lockfile's brick ([exposure] below):
+# bricks/api/requirements.txt and postgres-exporter's SBOM are internal;
+# prometheus', grafana's and pgwatch's SBOMs stay exposed (the default). A
+# finding also present in an exposed SBOM stays exposed (GO-2026-5932, in
+# postgres-exporter's and in grafana's and prometheus'). postgres, pgbouncer
+# and scheduler have no lockfile or SBOM (Debian and PGDG packages only).
 schema = 1
 updated = 2026-11-24
 
@@ -255,11 +261,15 @@ lockfiles = [
     "bricks/pgwatch/sbom/pgwatch.cdx.json",
 ]
 
+[exposure]
+internal = ["bricks/api/requirements.txt", "bricks/postgres-exporter/sbom/"]  # D648, applied by D681: the api and postgres-exporter bricks
+
 # --- the game's host ----------------------------------------------------------
 
 [[platform]]
 name = "Docker Engine (armenelos, swarm manager)"
 exposure = "exposed"
+host = true
 version = "29.9.3"
 cpe = "cpe:2.3:a:docker:engine"
 source = "host: docker version on armenelos, 2026-11-16 (client and server 29.9.3, Go 1.26.10, containerd v2.4.2, runc 1.5.2; 29.9.1 on 2026-10-26). NVD (cve-watch latest --version 29.9.3): 0, 2026-11-16"
@@ -267,6 +277,7 @@ source = "host: docker version on armenelos, 2026-11-16 (client and server 29.9.
 [[platform]]
 name = "Docker Engine (VPS vps-5718ad52, swarm worker from v0.3 wave 3)"
 exposure = "exposed"
+host = true
 version = "29.9.2"
 cpe = "cpe:2.3:a:docker:engine"
 source = "host: ssh vps docker version, 2026-10-26 (client and server 29.9.2, Go 1.26.10, containerd v2.4.2, runc 1.5.2); upgraded by the owner from 28.5.1 the same day"
@@ -429,6 +440,7 @@ source = "bricks/grafana/Dockerfile ARG GRAFANA_VERSION=13.3.1, GRAFANA_BUILD=42
 [[platform]]
 name = "Python"
 exposure = "exposed"
+host = true
 version = "3.13.5"
 cpe = "cpe:2.3:a:python:python"
 source = "Debian python3.13 3.13.5-2+deb13u5 (apt, unpinned; dpkg-query 2026-11-16): scheduler 0.4.0 (with python3-psycopg 3.2.6-1, python3-yaml 6.0.2; its fill mode adds no import beyond the standard library and psycopg), api 0.1.1 (with python3-yaml 6.0.2 and libyaml-0-2 0.2.5-2, safe loading only, gate G11.1; its PyPI wheels in bricks/api/requirements.txt, no pip in the image) and the GM host's python3 running tools/gmctl (armenelos upgraded from 3.13.5-2+deb13u4 to deb13u5 on 2026-11-10 after its stale trixie main Packages list was removed; apt-cache policy python3.13: installed 3.13.5-2+deb13u5, candidate the same; dpkg-query on the host 2026-11-16: python3.13 3.13.5-2+deb13u5, python3-yaml 6.0.2-1+b2; tools/gm/fill.py imports only the standard library, PyYAML and tools/gm itself)"
