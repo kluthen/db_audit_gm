@@ -161,7 +161,10 @@ wave 4 gate (G5) ──> release gate
 
 ### Chunk 1 — The format and the loader
 
-Status: in progress
+Status: merged (w1, a9724c7)
+Record: 2767abe (1a), 8be6051 (1b), merged a9724c7. The scenario
+template went into 1a (the loader reads required keys from it). No spec
+deviation; interpretations listed in the wave log.
 Wave: 1
 Depends on: G1, G2, G3
 Architecture capture: W1: the scenario and node `provider:` keys as the

@@ -87,3 +87,18 @@ security-advisor's at waves 1 and 2's gates.
 
 **Chunk 3 dispatched** (Docker heavy, under the lock; `--pull
 --no-cache` per G4).
+
+**Chunk 1 merged** (a9724c7; 2767abe, 8be6051): 705 tests green
+(test_model, test_fogbank); `test_fit`/`test_render` left to the gate
+(they call docker). Interpretations, none against the spec: parameter
+values checked against the node's knob envelope; a managed-db node with
+`write_overrides` refused (7.2); provider-fault parameters matched by
+name; console pages `servers`, `servers/<server>`, `types`, `events`,
+`budget`. New public names in `model` (`server_types`,
+`server_resources`, `is_server`, `MODIFIABLE_SETTINGS`,
+`STATIC_SETTINGS` unchecked against PG 19, `EXTENSION_ALLOWLIST`...),
+which chunk 5 imports. Derived `resources` are written into the loaded
+data, never back to `scenario.yaml`. Open for chunk 9: whether a fault's
+own `evidence` may read `console:`. `fixture-fogbank` carries a local
+`postgres` 0.6.0 copy until chunk 3 merges (sent to chunk 3, with the
+`STATIC_SETTINGS` check). Figures: 1 agents, 112 tool calls, 19.8M tokens in / 93k out, max context 265k, $7.00 at API prices.
