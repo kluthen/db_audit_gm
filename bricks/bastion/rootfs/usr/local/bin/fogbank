@@ -1,0 +1,347 @@
+#!/usr/bin/perl
+# fogbank (DO NOT TAMPER): the Fogbank CLI on the bastion, as `player`
+# (v1.1 master spec 8.4, 7.6; capture W2 §4 and §5,
+# specs/versions/v1.1/fogbank-interfaces.md). Its read verbs read the state
+# file /run/fogbank/state.json and print the console's pages as text:
+#   fogbank servers               the Servers page, a table
+#   fogbank show <server>         a server's page
+#   fogbank types                 types and prices
+#   fogbank events [<server>]     events, newest first
+#   fogbank budget                the budget page
+#   fogbank params <server>       a managed server's parameter set
+#   fogbank logs <server>         a managed server's log files
+# Exit status: 0, or 1 when the state cannot be read or names no such
+# server, 2 on a usage error. It imitates nothing of any real cloud's CLI.
+use strict;
+use warnings;
+use utf8;
+use lib '/usr/local/lib/gm';
+use Fogbank qw(
+    load_state server_named type_of money signed_money share gtime gday gib storage_used
+    seconds memory_size event_detail events_newest
+);
+
+binmode STDOUT, ':encoding(UTF-8)';
+binmode STDERR, ':encoding(UTF-8)';
+
+my $USAGE = <<'USAGE';
+usage: fogbank <verb> [arguments]
+  servers               the servers: kind, type, zone, storage, status, monthly price
+  show <server>         a server: its figures, its use against its type, its events
+  types                 the types and their monthly prices, storage's price
+  events [<server>]     every request, outcome and change of status, newest first
+  budget                the budget: spend, forecast, by day, by server, changes
+  params <server>       a managed-db server's parameter set and pending settings
+  logs <server>         a managed-db server's log files
+The console shows the same at /console/ on the bastion's web site.
+USAGE
+
+sub usage_error {
+    my ($msg) = @_;
+    print STDERR "fogbank: $msg\n$USAGE";
+    exit 2;
+}
+
+sub fail {
+    my ($msg) = @_;
+    print STDERR "fogbank: $msg\n";
+    exit 1;
+}
+
+sub dash { my ($v) = @_; return defined $v && !ref $v && $v ne '' ? $v : "\x{2014}" }
+
+# table <columns> <rows>: aligned columns; a column whose name starts with
+# '>' is right-aligned (the '>' is not printed).
+sub table {
+    my ($cols, $rows) = @_;
+    my @right = map { /^>/ ? 1 : 0 } @$cols;
+    my @head = map { (my $c = $_) =~ s/^>//; $c } @$cols;
+    my @w = map { length } @head;
+    for my $r (@$rows) {
+        for my $i (0 .. $#head) { my $l = length dash($r->[$i]); $w[$i] = $l if $l > $w[$i] }
+    }
+    my $line = sub {
+        my @cells = @_;
+        my @out;
+        for my $i (0 .. $#head) {
+            my $c = $i < @cells ? $cells[$i] : '';
+            push @out, $right[$i] ? sprintf('%*s', $w[$i], $c) : sprintf('%-*s', $w[$i], $c);
+        }
+        (my $text = join '  ', @out) =~ s/\s+\z//;
+        return "$text\n";
+    };
+    my $out = $line->(@head);
+    $out .= $line->(map { dash($_) } @$_) for @$rows;
+    return $out;
+}
+
+sub bar {
+    my ($x, $max, $width) = @_;
+    $width //= 30;
+    my $n = defined $x && !ref $x && $max && $max > 0 ? int($width * $x / $max + 0.5) : 0;
+    $n = 0 if $n < 0;
+    $n = $width if $n > $width;
+    return '#' x $n . '.' x ($width - $n);
+}
+
+sub type_words {
+    my ($state, $name) = @_;
+    my $t = type_of($state, $name);
+    return dash($name) unless $t && defined $t->{label};
+    return "$name ($t->{label})";
+}
+
+sub storage_words {
+    my ($s) = @_;
+    my $st = ref $s->{storage} eq 'HASH' ? $s->{storage} : {};
+    return dash(join ' ', grep { defined && $_ ne '' } $st->{size}, $st->{class});
+}
+
+sub status_words {
+    my ($s) = @_;
+    my $text = dash($s->{status});
+    my $q = $s->{queued};
+    $text .= sprintf ', %d request%s queued', $q, $q == 1 ? '' : 's' if defined $q && !ref $q && $q > 0;
+    return $text;
+}
+
+sub footer {
+    my ($state) = @_;
+    return sprintf "\nFigures for %s, game time.\n", gtime($state->{now});
+}
+
+sub server_arg {
+    my ($state, $args, $verb) = @_;
+    usage_error("$verb needs a server's name") unless @$args;
+    usage_error("$verb takes one server's name") if @$args > 1;
+    my $s = server_named($state, $args->[0]);
+    fail("$args->[0] is not a server") unless $s;
+    return $s;
+}
+
+sub managed_arg {
+    my ($state, $args, $verb) = @_;
+    my $s = server_arg($state, $args, $verb);
+    fail("$verb does not apply to a " . dash($s->{kind}) . " server")
+        unless ($s->{kind} // '') eq 'managed-db';
+    return $s;
+}
+
+sub events_text {
+    my ($state, $server) = @_;
+    my @events = events_newest($state, $server);
+    return "No event yet.\n" unless @events;
+    my @cols = defined $server ? qw(AT EVENT REQUEST WHAT) : qw(AT SERVER EVENT REQUEST WHAT);
+    return table(\@cols, [map {
+        [gtime($_->{at}), (defined $server ? () : dash($_->{server})), dash($_->{event}), dash($_->{request}),
+         event_detail($_)]
+    } @events]);
+}
+
+sub params_text {
+    my ($s) = @_;
+    my $m = ref $s->{managed} eq 'HASH' ? $s->{managed} : {};
+    my @params = grep { ref $_ eq 'HASH' } @{ ref $m->{parameters} eq 'ARRAY' ? $m->{parameters} : [] };
+    my $out = @params
+        ? table([qw(SETTING VALUE), 'FOR THIS TYPE', qw(CONTEXT STATE)],
+                [map { [$_->{name}, $_->{value}, $_->{computed}, $_->{context}, $_->{state}] } @params])
+        : "No setting in the parameter set.\n";
+    my @pending = grep { defined && !ref } @{ ref $m->{pending_reboot} eq 'ARRAY' ? $m->{pending_reboot} : [] };
+    $out .= @pending ? 'Pending a reboot: ' . join(', ', @pending) . ".\n" : "No setting pending a reboot.\n";
+    return $out;
+}
+
+sub logs_text {
+    my ($s) = @_;
+    my $m = ref $s->{managed} eq 'HASH' ? $s->{managed} : {};
+    my @logs = grep { ref $_ eq 'HASH' } @{ ref $m->{logs} eq 'ARRAY' ? $m->{logs} : [] };
+    return "No log file listed yet.\n" unless @logs;
+    return table([qw(FILE >BYTES MODIFIED)], [map { [$_->{file}, $_->{bytes}, gtime($_->{modified})] } @logs]);
+}
+
+# --- the verbs ----------------------------------------------------------------
+sub do_servers {
+    my ($state, $args) = @_;
+    usage_error('servers takes no argument') if @$args;
+    my $cur = $state->{currency};
+    my $out = "Fogbank servers \x{2014} " . dash($state->{account}) . "\n\n";
+    if (@{ $state->{servers} }) {
+        $out .= table([qw(NAME KIND TYPE ZONE STORAGE STATUS >MONTHLY)], [map {
+            [$_->{name}, $_->{kind}, type_words($state, $_->{type}), $_->{zone}, storage_words($_),
+             status_words($_), money(ref $_->{price} eq 'HASH' ? $_->{price}{total} : undef, $cur)]
+        } @{ $state->{servers} }]);
+    } else {
+        $out .= "No server.\n";
+    }
+    $out .= "Requests open at the hand-over.\n" unless $state->{accepting};
+    return $out . footer($state);
+}
+
+sub do_show {
+    my ($state, $args) = @_;
+    my $s = server_arg($state, $args, 'show');
+    my $cur = $state->{currency};
+    my $price = ref $s->{price} eq 'HASH' ? $s->{price} : {};
+    my $out = sprintf "Server %s\n\n", $s->{name};
+    $out .= table([qw(WHAT VALUE)], [
+        ['Kind', $s->{kind}], ['Type', type_words($state, $s->{type})], ['Zone', $s->{zone}],
+        ['Storage', storage_words($s)], ['Status', status_words($s)],
+        ['Monthly price', sprintf('%s: compute %s, storage %s', money($price->{total}, $cur),
+                                  money($price->{compute}, $cur), money($price->{storage}, $cur))],
+    ]);
+    my $use = ref $s->{use} eq 'HASH' ? $s->{use} : {};
+    my $sum = ref $use->{summary} eq 'HASH' ? $use->{summary} : {};
+    my @hours = grep { ref $_ eq 'HASH' } @{ ref $use->{hours} eq 'ARRAY' ? $use->{hours} : [] };
+    $out .= "\nUse against the type\n";
+    $out .= defined $state->{use_since}
+        ? 'Since ' . gtime($state->{use_since}) . ", each figure a share of the type in force.\n"
+        : "No use measured yet.\n";
+    $out .= table([qw(WHAT VALUE)], [
+        ['CPU', sprintf('average %s, peak %s', share($sum->{cpu_avg}), share($sum->{cpu_peak}))],
+        ['Memory', sprintf('average %s, peak %s', share($sum->{memory_avg}), share($sum->{memory_peak}))],
+        ['Out-of-memory kills', $sum->{oom_kills}], ['Throttled time', seconds($sum->{throttled_seconds})],
+        ['Storage used', storage_used($s)],
+    ]);
+    if (@hours) {
+        $out .= "\nBy game hour, newest first\n";
+        $out .= table([qw(HOUR TYPE >SAMPLES >CPU-AVG >CPU-PEAK >MEM-AVG >MEM-PEAK >OOM >THROTTLED >STORAGE)], [map {
+            [gtime($_->{hour}), $_->{type}, $_->{samples}, share($_->{cpu_avg}), share($_->{cpu_peak}),
+             share($_->{memory_avg}), share($_->{memory_peak}), $_->{oom_kills}, seconds($_->{throttled_seconds}),
+             gib($_->{storage_used_gib})]
+        } reverse @hours]);
+    }
+    if (($s->{kind} // '') eq 'managed-db') {
+        my $m = ref $s->{managed} eq 'HASH' ? $s->{managed} : {};
+        $out .= "\nParameter set\n" . params_text($s);
+        my @ext = grep { ref $_ eq 'HASH' } @{ ref $m->{extensions} eq 'ARRAY' ? $m->{extensions} : [] };
+        $out .= "\nExtensions\n";
+        $out .= @ext ? table([qw(EXTENSION DATABASE)],
+                             [map { [$_->{name}, $_->{database} // '(the default database)'] } @ext])
+                     : "No extension enabled.\n";
+        $out .= "\nLog files\n" . logs_text($s);
+    }
+    $out .= "\nEvents, newest first\n" . events_text($state, $s->{name});
+    return $out . footer($state);
+}
+
+sub do_types {
+    my ($state, $args) = @_;
+    usage_error('types takes no argument') if @$args;
+    my $cur = $state->{currency};
+    my $out = "Fogbank types and prices: a month's compute, as a vm and as a managed-db server\n\n";
+    $out .= table([qw(TYPE >VCPU >MEMORY >MONTHLY-VM >MONTHLY-MANAGED-DB), 'IN WORDS'], [map {
+        my $m = ref $_->{monthly} eq 'HASH' ? $_->{monthly} : {};
+        [$_->{name}, $_->{cpu}, memory_size($_->{memory_mib}), money($m->{vm}, $cur),
+         money($m->{'managed-db'}, $cur), $_->{label}]
+    } grep { ref $_ eq 'HASH' } @{ $state->{types} }]);
+    $out .= "\nStorage, a month per GiB allocated\n";
+    $out .= table([qw(CLASS >PER-GIB)], [map { [$_->{class}, money($_->{monthly_per_gib}, $cur)] }
+                                         grep { ref $_ eq 'HASH' } @{ $state->{storage} }]);
+    return $out . footer($state);
+}
+
+sub do_events {
+    my ($state, $args) = @_;
+    usage_error('events takes at most one server\'s name') if @$args > 1;
+    my $server;
+    if (@$args) {
+        fail("$args->[0] is not a server") unless server_named($state, $args->[0]);
+        $server = $args->[0];
+    }
+    my $out = defined $server ? "Fogbank events of $server, newest first\n\n" : "Fogbank events, newest first\n\n";
+    return $out . events_text($state, $server) . footer($state);
+}
+
+sub do_budget {
+    my ($state, $args) = @_;
+    usage_error('budget takes no argument') if @$args;
+    my $cur = $state->{currency};
+    my $bill = $state->{bill};
+    my $out = "Fogbank budget \x{2014} " . dash($state->{account}) . "\n\n";
+    return $out . "No bill yet: the period's figures start at the hand-over.\n" . footer($state)
+        unless ref $bill eq 'HASH';
+    my $budget = ref $bill->{budget} eq 'HASH' ? $bill->{budget}{monthly} : undef;
+    my $period = ref $bill->{period} eq 'HASH' ? $bill->{period} : {};
+    my $scale = 0;
+    for my $v ($budget, $bill->{spend}, $bill->{forecast}) { $scale = $v if defined $v && !ref $v && $v > $scale }
+    my $mark = defined $budget && $scale ? int(30 * $budget / $scale + 0.5) : undef;
+    my $with_mark = sub {
+        my ($b) = @_;
+        substr($b, $mark - 1, 1) = '|' if defined $mark && $mark >= 1 && $mark <= length $b;
+        return "[$b]";
+    };
+    $out .= table([qw(WHAT VALUE)], [
+        ['Period', gtime($period->{start}) . ' to ' . gtime($period->{end})],
+        ['Monthly budget', money($budget, $cur)],
+        ['Spend to date', money($bill->{spend}, $cur) . '  ' . $with_mark->(bar($bill->{spend}, $scale))],
+        ['Forecast', money($bill->{forecast}, $cur) . '  ' . $with_mark->(bar($bill->{forecast}, $scale))],
+        ['Status', $bill->{status}],
+    ]);
+    $out .= "(| marks the monthly budget)\n";
+
+    my @days = grep { ref $_ eq 'HASH' } @{ ref $bill->{days} eq 'ARRAY' ? $bill->{days} : [] };
+    my $max = 0;
+    for (@days) { $max = $_->{spend} if defined $_->{spend} && !ref $_->{spend} && $_->{spend} > $max }
+    $out .= "\nSpend by day\n";
+    $out .= @days ? table([qw(DAY >SPEND), ''], [map { [gday($_->{day}), money($_->{spend}, $cur), bar($_->{spend}, $max)] } @days])
+                  : "No day in the period yet.\n";
+
+    my @bs = grep { ref $_ eq 'HASH' } @{ ref $bill->{servers} eq 'ARRAY' ? $bill->{servers} : [] };
+    $out .= "\nBy server, CPU and memory as a share of the type, "
+        . (defined $state->{use_since} ? 'use since ' . gtime($state->{use_since}) : 'no use measured yet') . "\n";
+    $out .= table([qw(SERVER KIND TYPE >HOURS >SPEND >FORECAST >CPU-AVG >CPU-PEAK >MEM-AVG >MEM-PEAK), 'STORAGE USED'], [map {
+        my $b = $_;
+        my $s = server_named($state, $b->{name} // '');
+        my $sum = $s && ref $s->{use} eq 'HASH' && ref $s->{use}{summary} eq 'HASH' ? $s->{use}{summary} : {};
+        [$b->{name}, $b->{kind}, $b->{type}, $b->{hours}, money($b->{spend}, $cur), money($b->{forecast}, $cur),
+         share($sum->{cpu_avg}), share($sum->{cpu_peak}), share($sum->{memory_avg}), share($sum->{memory_peak}),
+         $s ? storage_used($s) : undef]
+    } @bs]) if @bs;
+
+    my $dims = ref $bill->{dimensions} eq 'HASH' ? $bill->{dimensions} : {};
+    $out .= "\nBy dimension\n";
+    $out .= table([qw(DIMENSION >MONTHLY >SPEND >FORECAST)], [map {
+        my $v = ref $dims->{$_} eq 'HASH' ? $dims->{$_} : {};
+        [ucfirst, money($v->{monthly}, $cur), money($v->{spend}, $cur), money($v->{forecast}, $cur)]
+    } qw(compute storage)]);
+
+    my @changes = grep { ref $_ eq 'HASH' } @{ ref $bill->{changes} eq 'ARRAY' ? $bill->{changes} : [] };
+    $out .= "\nChanges this period\n";
+    $out .= @changes ? table([qw(AT SERVER FROM TO >EFFECT-PER-MONTH)], [map {
+        [gtime($_->{at}), $_->{server}, $_->{from}, $_->{to}, signed_money($_->{effect}, $cur)]
+    } reverse @changes]) : "No change this period.\n";
+    return $out . footer($state);
+}
+
+sub do_params {
+    my ($state, $args) = @_;
+    my $s = managed_arg($state, $args, 'params');
+    return "Parameter set of $s->{name}\n\n" . params_text($s) . footer($state);
+}
+
+sub do_logs {
+    my ($state, $args) = @_;
+    usage_error("logs: unknown option $_") for grep { /^-/ } @$args;
+    my $s = managed_arg($state, $args, 'logs');
+    return "Log files of $s->{name}, oldest first\n\n" . logs_text($s) . footer($state);
+}
+
+my %VERBS = (servers => \&do_servers, show => \&do_show, types => \&do_types, events => \&do_events,
+             budget => \&do_budget, params => \&do_params, logs => \&do_logs);
+
+my ($verb, @args) = @ARGV;
+if (!defined $verb) {
+    print STDERR $USAGE;
+    exit 2;
+}
+if ($verb eq 'help' || $verb eq '-h' || $verb eq '--help') {
+    print $USAGE;
+    exit 0;
+}
+usage_error("unknown verb '$verb'") unless $VERBS{$verb};
+my $state = eval { load_state() } or do {
+    (my $why = $@) =~ s/\s+\z//;
+    fail($why);
+};
+print $VERBS{$verb}->($state, \@args);
+exit 0;

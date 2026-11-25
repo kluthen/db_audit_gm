@@ -1,0 +1,13 @@
+#!/bin/sh
+# s6 service `console` (DO NOT TAMPER): the Fogbank console's pages (v1.1
+# master spec 8.1; capture W2 §4), as root: render-console writes them
+# under /run/web-front/www/console/ from the state file
+# /run/fogbank/state.json, then again at every change of the file and every
+# 60 seconds. Without the initial state (a game with no Fogbank server) it
+# asks s6 not to restart it and exits: no /console/ page exists.
+exec 2>&1
+if [ ! -f /opt/gm/fogbank/initial-state.json ]; then
+    s6-svc -O .
+    exit 0
+fi
+exec /usr/local/lib/gm/render-console --loop
