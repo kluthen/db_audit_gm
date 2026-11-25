@@ -72,7 +72,7 @@ released (G3).
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
-| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4 merged) |
+| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4 merged; 5, 6 paused at WIP) |
 | 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
 
@@ -422,7 +422,7 @@ only, no image file; its build and stack test run at the wave gate)
 
 ### Chunk 5 — The provider
 
-Status: planned
+Status: in progress (paused, WIP e5ee5d4 on v1.1-c5-provider)
 Wave: 2
 Depends on: chunks 2, 4 (capture W2)
 Architecture capture: W2 (above).
@@ -502,7 +502,7 @@ Docker: light (a throwaway `v11test-` game for its stack test)
 
 ### Chunk 6 — `bastion` 0.9.0: the console and the CLI's read side
 
-Status: planned
+Status: in progress (paused, WIP 395a65f on v1.1-c6-bastion-read)
 Wave: 2
 Depends on: chunk 4 (capture W2), G4
 Architecture capture: W2 (above).
