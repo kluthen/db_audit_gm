@@ -80,7 +80,7 @@ from . import localimpl, render, state, teardown
 from .docker import (copy_image, for_local_dir, image_id, network_subnets, probe_unattended,
                      running_containers, swarm_nodes)
 from .execnode import exec_node
-from .model import GmError, load_scenario
+from .model import GmError
 
 DEPLOY_STAGE = "deployed"
 HEALTH_TIMEOUT = 300            # seconds; the database brick's start period is 60 s
@@ -778,7 +778,8 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
         wait_healthy(docker, impl, timeout, sleep=sleep, clock=clock,
                      skip=result.monitoring_held)
         if fake:
-            result.hold = hold_actors(ldir, load_scenario(scenario_dir), impl, docker)
+            result.hold = hold_actors(ldir, localimpl.load_game_scenario(scenario_dir, ldir),
+                                      impl, docker)
     localimpl.set_stage(ldir, DEPLOY_STAGE)
     result.services = [node["service"] for name, node in impl["nodes"].items()
                        if name not in result.monitoring_held]

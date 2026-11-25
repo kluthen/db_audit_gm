@@ -2028,3 +2028,192 @@ class TestRenderFake(V03Rendered):
             self.render(handover_at(16), test_tail_floor="10m")
         with self.assertRaisesRegex(model.GmError, "at most 1h"):
             self.render(handover_at(16), aging="fake", test_tail_floor="2h")
+
+
+# --- v1.1 chunk 4: Fogbank Cloud's servers (master spec 6.5, 6.11, 7.2;
+# --- capture W2 §1, §2, §4) ---------------------------------------------------
+
+FOGBANK_FIXTURE = FIXTURES / "fixture-fogbank"
+
+
+class FogbankCopyTest(ScenarioCopyTest):
+    """A fresh copy of fixture-fogbank: a bastion, db (managed-db, mem.m)
+    and archive (vm, std.s), no scheduler node."""
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-fogbank"
+        shutil.copytree(FOGBANK_FIXTURE, self.scenario)
+        self.ldir = self.scenario / "local" / "laptop"
+
+    def fit(self, **kwargs):
+        return fit.fit(self.scenario, "laptop", **{**SUFFICIENT, **kwargs})
+
+    def render(self):
+        self.result = render.render(self.scenario, "laptop")
+        self.impl = localimpl.read_implementation(self.ldir)
+        self.gid = self.impl["game_id"]
+        self.stack = yaml.safe_load((self.ldir / "stack.yml").read_text())
+
+    def state(self):
+        return json.loads((self.ldir / "fogbank-state.json").read_text(encoding="utf-8"))
+
+
+# The keys of the state file, in order, at every level render writes (capture
+# W2 §4.2 to §4.6).
+STATE_KEYS = ["format", "kind", "source", "written_at", "now", "accepting", "account",
+              "currency", "use_since", "servers", "types", "storage", "events", "bill"]
+SERVER_KEYS = ["name", "kind", "type", "zone", "write_policy", "storage", "price", "status",
+               "queued", "use", "managed"]
+MANAGED_KEYS = ["parameters", "pending_reboot", "extensions", "logs"]
+TYPE_KEYS = ["name", "family", "size", "cpu", "memory_mib", "label", "monthly"]
+
+
+class TestRenderFogbank(FogbankCopyTest):
+
+    def setUp(self):
+        super().setUp()
+        self.fit()
+        self.render()
+
+    def test_labels_on_each_server_and_no_other_service(self):
+        services = self.stack["services"]
+        self.assertEqual(services["db"]["deploy"]["labels"],
+                         {"fogbank.kind": "managed-db", "fogbank.type": "mem.m"})
+        self.assertEqual(services["archive"]["deploy"]["labels"],
+                         {"fogbank.kind": "vm", "fogbank.type": "std.s"})
+        self.assertNotIn("labels", services["bastion"]["deploy"])
+        self.assertNotIn("labels", services["db"])         # no container label
+
+    def test_the_provider_kind_on_every_server_and_no_other_node(self):
+        services = self.stack["services"]
+        self.assertEqual(services["db"]["environment"]["GM_PROVIDER_KIND"], "managed-db")
+        self.assertEqual(services["archive"]["environment"]["GM_PROVIDER_KIND"], "vm")
+        self.assertNotIn("GM_PROVIDER_KIND", services["bastion"]["environment"])
+
+    def test_each_server_has_its_types_limits_and_the_ratios_reservations(self):
+        resources = self.stack["services"]["db"]["deploy"]["resources"]
+        self.assertEqual(resources, {"limits": {"cpus": "0.5", "memory": "1024M"},
+                                     "reservations": {"cpus": "0.25", "memory": "512M"}})
+        resources = self.stack["services"]["archive"]["deploy"]["resources"]
+        self.assertEqual(resources, {"limits": {"cpus": "0.25", "memory": "256M"},
+                                     "reservations": {"cpus": "0.125", "memory": "128M"}})
+
+    def test_the_initial_state_is_mounted_on_the_bastion(self):
+        name = f"{self.gid}_bastion_fogbank_state"
+        mounts = {m["source"]: m for m in self.stack["services"]["bastion"]["configs"]}
+        self.assertEqual(mounts[name], {"source": name,
+                                        "target": "/opt/gm/fogbank/initial-state.json",
+                                        "uid": "0", "gid": "0", "mode": 0o444})
+        self.assertEqual(self.stack["configs"][name], {"external": True, "name": name})
+        for node in ("db", "archive"):
+            self.assertNotIn(name, [m["source"] for m in self.stack["services"][node]["configs"]])
+        self.assertIn(self.ldir / "fogbank-state.json", self.result.rendered_files)
+
+    def test_the_initial_state_holds_the_static_keys(self):
+        state = self.state()
+        self.assertEqual(list(state), STATE_KEYS)
+        self.assertEqual({k: state[k] for k in ("format", "kind", "source", "accepting",
+                                                "account", "currency", "use_since", "events",
+                                                "bill")},
+                         {"format": 1, "kind": "fogbank", "source": "render", "accepting": False,
+                          "account": "Fixture Shop Ltd", "currency": "€", "use_since": None,
+                          "events": [], "bill": None})
+        self.assertRegex(state["written_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(state["now"], state["written_at"][:-1] + "+00:00")   # no shift
+        self.assertEqual([s["name"] for s in state["servers"]], ["db", "archive"])
+        for server in state["servers"]:
+            self.assertEqual(list(server), SERVER_KEYS)
+
+    def test_a_managed_server(self):
+        db = self.state()["servers"][0]
+        host = self.impl["nodes"]["db"]["host"]
+        self.assertEqual({k: v for k, v in db.items() if k != "managed"}, {
+            "name": "db", "kind": "managed-db", "type": "mem.m", "zone": host,
+            "write_policy": "fixable",
+            "storage": {"size": "20G", "gib": 20, "class": "standard", "used_gib": None},
+            "price": {"compute": 70.0, "storage": 8.0, "total": 78.0},
+            "status": "available", "queued": 0,
+            "use": {"summary": {"cpu_avg": None, "cpu_peak": None, "memory_avg": None,
+                                "memory_peak": None, "oom_kills": None,
+                                "throttled_seconds": None},
+                    "hours": []}})
+        self.assertEqual(list(db["managed"]), MANAGED_KEYS)
+        self.assertEqual(db["managed"], {
+            "parameters": [
+                {"name": "shared_buffers", "value": "{memory}/4", "computed": "256MB",
+                 "context": "static", "state": "applied"},
+                {"name": "work_mem", "value": "4MB", "computed": "4MB", "context": "dynamic",
+                 "state": "applied"},
+                {"name": "log_min_duration_statement", "value": "500ms", "computed": "500ms",
+                 "context": "dynamic", "state": "applied"}],
+            "pending_reboot": [],          # the scenario's pending is planted at T0
+            "extensions": [{"name": "pg_stat_statements", "database": None}],
+            "logs": []})
+
+    def test_a_vm_server(self):
+        archive = self.state()["servers"][1]
+        self.assertEqual((archive["kind"], archive["type"], archive["price"], archive["managed"]),
+                         ("vm", "std.s", {"compute": 15.0, "storage": 4.0, "total": 19.0}, None))
+
+    def test_the_price_list(self):
+        state = self.state()
+        self.assertEqual([t["name"] for t in state["types"]], list(model.server_types()))
+        for t in state["types"]:
+            self.assertEqual(list(t), TYPE_KEYS)
+        mem_m = next(t for t in state["types"] if t["name"] == "mem.m")
+        self.assertEqual(mem_m, {"name": "mem.m", "family": "mem", "size": "m", "cpu": 0.5,
+                                 "memory_mib": 1024, "label": "Memory, size M: 0.5 vCPU, 1 GiB",
+                                 "monthly": {"vm": 40.0, "managed-db": 70.0}})
+        self.assertEqual(state["storage"], [{"class": "standard", "monthly_per_gib": 0.4}])
+
+    def test_the_implementations_provider_block(self):
+        self.assertEqual(self.impl["provider"], {
+            "reservation_ratio": 0.5,
+            "servers": {"db": {"kind": "managed-db", "type": "mem.m",
+                               "storage": {"size": "20G", "class": "standard"}},
+                        "archive": {"kind": "vm", "type": "std.s",
+                                    "storage": {"size": "10G", "class": "standard"}}}})
+
+    def test_a_server_changed_since_fit_is_refused(self):
+        self.edit_yaml("scenario.yaml",
+                       lambda d: self.node(d, "archive")["provider"].update(type="std.m"))
+        self.edit_yaml("scenario.yaml", lambda d: d["fault_instances"][1]["parameters"].update(
+            type="std.m"))
+        with self.assertRaisesRegex(model.GmError, "servers .* changed since gmctl fit"):
+            render.render(self.scenario, "laptop")
+
+    def test_the_render_reads_the_recorded_ratio(self):
+        self.fit(reservation_ratio="0.25")
+        self.render()
+        resources = self.stack["services"]["db"]["deploy"]["resources"]
+        self.assertEqual(resources["reservations"], {"cpus": "0.125", "memory": "256M"})
+        self.assertEqual(self.impl["provider"]["reservation_ratio"], 0.25)
+
+
+class TestInitialFogbankState(FogbankCopyTest):
+
+    def test_the_game_time_is_shifted_and_the_price_scaled(self):
+        self.edit_yaml("scenario.yaml", lambda d: d["provider"].update(price_scale=3))
+        self.fit()
+        scenario = localimpl.load_game_scenario(self.scenario, self.ldir)
+        impl = dict(localimpl.read_implementation(self.ldir), timeline={"shift": 2})
+        now = datetime.datetime(2026, 11, 24, 15, 2, 41, 123, tzinfo=datetime.timezone.utc)
+        state = render.initial_fogbank_state(scenario, impl, now)
+        self.assertEqual(state["written_at"], "2026-11-24T15:02:41Z")
+        self.assertEqual(state["now"], "2026-11-24T17:02:41+02:00")
+        self.assertEqual(state["storage"], [{"class": "standard", "monthly_per_gib": 1.2}])
+        mem_l = next(t for t in state["types"] if t["name"] == "mem.l")
+        self.assertEqual(mem_l["monthly"], {"vm": 240.0, "managed-db": 420.0})   # W2 §4.4
+
+
+class TestRenderWithoutServers(RenderedFixture):
+
+    def test_no_label_no_provider_kind_no_state(self):
+        for svc in self.stack["services"].values():
+            self.assertNotIn("labels", svc["deploy"])
+            self.assertNotIn("GM_PROVIDER_KIND", svc["environment"])
+        self.assertNotIn("provider", self.impl)
+        self.assertFalse((self.ldir / "fogbank-state.json").exists())
+        self.assertNotIn("fogbank_state", [c["kind"] for n in self.impl["nodes"].values()
+                                           for c in n["configs"]])

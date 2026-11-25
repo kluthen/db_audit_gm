@@ -512,7 +512,7 @@ def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print):
     why = refusal(st, impl, record, now_utc())
     if why:
         raise GmError(f"clean-restart refused: {why}")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     docker = docker or for_local_dir(ldir)
     nodes = nodes or fill.Nodes(ldir, impl, docker)
     return CleanRestart(scenario, ldir, impl, st, record, nodes, docker, out).run()

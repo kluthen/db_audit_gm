@@ -83,7 +83,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import aging, deploy, inject, localimpl, model, render, snapshot, state, teardown
+from . import aging, deploy, inject, localimpl, render, snapshot, state, teardown
 from .docker import for_local_dir
 from .execnode import exec_node
 from .model import GmError
@@ -184,11 +184,13 @@ def check_snapshot_hosts(impl, record):
 
 def new_implementation(scenario, playground, old, game_id, subnet):
     """`implementation.yaml` for the new game id: each node on its host,
-    `snapshot_fit` and the overlay's subnet kept; its timeline added by
-    the restart's render."""
+    `snapshot_fit`, the overlay's subnet and the servers' reservation ratio
+    (v1.1 capture W2 §2) kept; its timeline added by the restart's
+    render."""
     hosts = {name: node.get("host") for name, node in old["nodes"].items()}
     impl = localimpl.build_implementation(scenario, playground, game_id, localimpl.now_iso(),
-                                          hosts, old.get("snapshot_fit"))
+                                          hosts, old.get("snapshot_fit"),
+                                          localimpl.reservation_ratio(old))
     if subnet:
         impl[localimpl.OVERLAY] = {"subnet": subnet}
     if old.get(localimpl.TEST_OVERRIDE):
@@ -522,7 +524,7 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
         raise GmError(f"state.yaml (game {st.get('game_id')}) and implementation.yaml (game "
                       f"{old}) disagree: nothing done")
     record, from_snapshot = snapshot_record(st)
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     render._check_fit(scenario, impl, playground)
     check_secret_files(scenario_dir, impl)
     systemd = systemd or aging.Systemd()

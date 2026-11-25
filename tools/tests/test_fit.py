@@ -12,8 +12,9 @@ from tools.tests import (BASE_LAYER, INSUFFICIENT, OWN_LAYER_SIZE, SUFFICIENT, U
 from tools.tests.test_deploy import RenderedGame
 from tools.tests.test_inject import FRAGMENTS
 from tools.tests.test_inject import DeployedGame as InjectableGame
-from tools.tests.test_render import (MANAGER, VPS_ENDPOINT, WORKER, MountedCopyTest,
-                                     TwoHostScenario, two_host_engine, two_hosts)
+from tools.tests.test_render import (MANAGER, VPS_ENDPOINT, WORKER, FogbankCopyTest,
+                                     MountedCopyTest, TwoHostScenario, two_host_engine,
+                                     two_hosts)
 
 
 class TestGameId(unittest.TestCase):
@@ -861,3 +862,124 @@ class TestFitMounted(MountedCopyTest):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --- v1.1 chunk 4: Fogbank Cloud's servers (master spec 6.5, 6.11; capture
+# --- W2 §2) --------------------------------------------------------------------
+
+class TestFitFogbank(FogbankCopyTest):
+
+    def impl(self):
+        return localimpl.read_implementation(self.ldir)
+
+    def test_fits_with_derived_resources_and_the_provider_block(self):
+        result = self.fit()
+        self.assertTrue(result.ok, result.text())
+        impl = self.impl()
+        self.assertEqual(impl["nodes"]["db"]["resources"],
+                         {"limits": {"cpu": 0.5, "memory": "1024M"},
+                          "reservations": {"cpu": 0.25, "memory": "512M", "disk": "2.25G"}})
+        self.assertEqual(impl["nodes"]["archive"]["resources"]["reservations"]["cpu"], 0.125)
+        self.assertEqual(list(impl["provider"]), ["reservation_ratio", "servers"])
+        self.assertEqual(impl["provider"]["reservation_ratio"], 0.5)
+        self.assertEqual(list(impl["provider"]["servers"]), ["db", "archive"])
+        self.assertIn("Servers: limits their types', reservations 0.5 of them", result.text())
+
+    def test_the_bastions_initial_state_config(self):
+        self.fit()
+        impl = self.impl()
+        gid = impl["game_id"]
+        configs = [c for c in impl["nodes"]["bastion"]["configs"]
+                   if c["kind"] == "fogbank_state"]
+        self.assertEqual(configs, [{"kind": "fogbank_state",
+                                    "name": f"{gid}_bastion_fogbank_state",
+                                    "file": "local/laptop/fogbank-state.json",
+                                    "path": "/opt/gm/fogbank/initial-state.json",
+                                    "uid": 0, "gid": 0, "mode": "0444"}])
+        for node in ("db", "archive"):
+            self.assertNotIn("fogbank_state", [c["kind"] for c in impl["nodes"][node]["configs"]])
+
+    def test_the_reservation_ratio(self):
+        result = self.fit(reservation_ratio="0.25")
+        self.assertTrue(result.ok, result.text())
+        impl = self.impl()
+        self.assertEqual(impl["provider"]["reservation_ratio"], 0.25)
+        self.assertEqual(impl["nodes"]["db"]["resources"]["reservations"]["memory"], "256M")
+        self.assertEqual(impl["nodes"]["db"]["resources"]["limits"]["memory"], "1024M")
+        # the commands after fit load the scenario at the recorded ratio (W2 §2)
+        scenario = localimpl.load_game_scenario(self.scenario, self.ldir)
+        self.assertEqual(scenario.node("db")["resources"]["reservations"]["cpu"], 0.125)
+        self.fit(reservation_ratio=1)
+        self.assertEqual(self.impl()["provider"]["reservation_ratio"], 1)
+
+    def test_a_restart_keeps_the_ratio(self):
+        from tools.gm import restart
+        self.fit(reservation_ratio="0.25")
+        old = self.impl()
+        scenario = localimpl.load_game_scenario(self.scenario, self.ldir)
+        new = restart.new_implementation(scenario, "laptop", old, "fixture-fogbank-zzzzzz", None)
+        self.assertEqual(new["provider"], old["provider"])
+        self.assertEqual(new["nodes"]["db"]["resources"], old["nodes"]["db"]["resources"])
+
+    def test_a_ratio_out_of_range_is_refused_writing_nothing(self):
+        for ratio in ("0", "-0.5", "1.5", "half", True):
+            with self.assertRaisesRegex(model.GmError,
+                                        "--reservation-ratio .*above 0 and at most 1"):
+                self.fit(reservation_ratio=ratio)
+        self.assertFalse(self.ldir.exists())
+
+    def test_the_expected_fixes_are_checked(self):
+        text = self.fit().text()
+        self.assertIn("expected fix f2: archive at std.m on gm-host: cpu: reservations 0.6 + "
+                      "headroom 0.2 = 0.8 of 2, limit 0.5: ok; memory:", text)
+        self.assertIn("expected fix f2: archive at mem.s on gm-host:", text)
+
+    def test_an_expected_type_that_does_not_fit_is_refused_naming_the_instance(self):
+        self.edit_yaml("gm/answer-key.yaml", lambda d: next(
+            e for e in d["instances"] if e["instance"] == "f2").update(
+                expected_types=["std.m", "std.2xl"]))
+        result = self.fit()
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.report.problems), 1)
+        problem = result.report.problems[0]
+        self.assertRegex(problem, r"^fault instance f2: expected type std\.2xl of server "
+                                  r"archive does not fit on gm-host .*cpu: .*limit 4\b")
+        self.assertIn("the fix would be unplayable", problem)
+        self.assertIn("does not fit; nothing deployed", result.text())
+        self.assertFalse((self.ldir / "implementation.yaml").exists())
+
+    def test_the_rest_of_the_game_counts_beside_the_expected_type(self):
+        # mem.xl at ratio 1: 2 CPUs reserved, which alone fit 2.5 CPUs with the
+        # headroom (2.25); beside db (0.5) and the bastion (0.1) they do not
+        self.edit_yaml("gm/answer-key.yaml", lambda d: next(
+            e for e in d["instances"] if e["instance"] == "f2").update(
+                expected_types=["mem.xl"]))
+        result = self.fit(cpu="2.5", memory="8G", disk="20G", reservation_ratio=1)
+        self.assertFalse(result.ok)
+        self.assertEqual(len(result.report.problems), 1, result.report.problems)
+        self.assertIn("fault instance f2: expected type mem.xl", result.report.problems[0])
+        self.assertIn("cpu: reservations 2.6 + headroom 0.25 = 2.85 of 2.5",
+                      result.report.problems[0])
+
+    def test_the_cli_option(self):
+        r = run_gmctl("fit", self.scenario, "--playground", "laptop", "--cpu", "2", "--memory",
+                      "4G", "--disk", "20G", "--reservation-ratio", "0.25")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("reservations 0.25 of them", r.stdout)
+        self.assertEqual(self.impl()["provider"]["reservation_ratio"], 0.25)
+        r = run_gmctl("fit", self.scenario, "--playground", "laptop",
+                      "--reservation-ratio", "2")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--reservation-ratio 2: give a number above 0 and at most 1", r.stderr)
+
+
+class TestFitWithoutServers(ScenarioCopyTest):
+
+    def test_no_provider_block_and_no_state_config(self):
+        result = fit.fit(self.scenario, "laptop", **SUFFICIENT)
+        impl = localimpl.read_implementation(self.scenario / "local" / "laptop")
+        self.assertNotIn("provider", impl)
+        self.assertNotIn("Servers:", result.text())
+        self.assertNotIn("expected fix", result.text())
+        self.assertNotIn("fogbank_state", [c["kind"] for n in impl["nodes"].values()
+                                           for c in n["configs"]])
