@@ -516,3 +516,9 @@ Take the next number from `doc-ids`; no ID is reused.
   `run` volume, the root filesystem being read-only). A resubmission
   costs less than a second reboot or resize. Now in:
   [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) 6.2, 6.3.
+- **D703 (2026-11-25, the owner, during wave 2: "from now on, one chunk
+  at a time"): κ = 1 for the rest of v1.1,** replacing κ = 2; a wave's
+  chunks run one after another in the waves table's order, membership,
+  edges and captures unchanged. Now in:
+  [build plan](versions/v1.1/build-plan.md) v5, waves and workflow
+  deltas.
