@@ -290,7 +290,7 @@ brief plus its WIP report below.
   the lock, on a `v11test-` copy of `fixture-fogbank` **with its bastion
   ports changed** (never 2222/8080); the clean-restart measurement
   (~1.5 GB at `mem.l`, dirty buffers, against 120 s).
-- Owner's choices to know (not W2 deviations): a node-side request with
+- The chunk owner's choices (not W2 deviations): a node-side request with
   origin `gm`, or a GM-side one without, is malformed; check 1's
   message is `<verb> is not a verb of fogbank` (chunk 8 to know); resize
   to the current type refused `<server> is already <type>`, unknown type
@@ -332,7 +332,7 @@ brief plus its WIP report below.
   README pins; overview and register digests; test expectations); then
   chunk checks, build and stack test under the lock, 6a/6b commits,
   merge.
-- Owner's choices: the Events page and `fogbank events` show status
+- The chunk owner's choices: the Events page and `fogbank events` show status
   events too; the inline sort script is the front's first.
 - Figures: 1 agent, 59 tool calls, 9.2M tokens in / 77k out, max
   context 238k, $4.43 at API prices.
