@@ -240,7 +240,7 @@ skipped (Docker hidden in the morning). No spec or W2 deviation.
   in `__init__.py`; chunk 3's "until chunk 4" expectations reverted in
   `test_state`/`test_teardown` too; `aldermoor-centre`'s network-overview
   digest recomputed (the catalog `postgres/brick.yaml` changed).
-- Owner's choices: a refit without `--reservation-ratio` goes back to
+- The chunk owner's choices: a refit without `--reservation-ratio` goes back to
   0.5; the expected-fixes check is CPU and memory only, reported as a
   capacity shortfall ("does not fit; nothing deployed"), not a refusal.
   Render now refuses a game whose servers or bastion state config
