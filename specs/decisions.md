@@ -485,3 +485,34 @@ Take the next number from `doc-ids`; no ID is reused.
   hand-over. Closes O330; clears G6. Now in:
   [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging)
   6.9; [build plan](versions/v1.1/build-plan.md) chunk 7, G6.
+- **D699 (2026-11-25, spec-writer, capture W2, delegated as D688): the
+  bastion's initial state is the state file itself,** rendered to
+  `local/<playground>/fogbank-state.json`, mounted as a config at
+  `/opt/gm/fogbank/initial-state.json` and copied into `/run/fogbank/`
+  at each bastion start; the price list is its `types` and `storage`,
+  no other file. Now in:
+  [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) 2, 4.1.
+- **D700 (2026-11-25, spec-writer, capture W2, delegated as D688): the
+  GM's requests go through a GM-side spool** in the local
+  implementation, claimed by the running provider as the players' are
+  (`origin: gm`), so one loop applies every change to a server;
+  `gmctl provider params` is the GM-only verb `params`, built by chunk
+  5 through the registry to chunk 7's handler. Rejected: `gmctl
+  provider apply` changing services itself, a second applier racing
+  the loop. Now in:
+  [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) 6.1, 6.2,
+  7; [build plan](versions/v1.1/build-plan.md) chunk 5.
+- **D701 (2026-11-25, spec-writer, capture W2, delegated as D688): the
+  action registry is two tables, `ACTIONS` (verbs) and `HOOKS`
+  (moments),** of `module:function` names imported at first use;
+  chunk 5 writes chunk 7's entries ahead, refused as "not available"
+  until `managed.py` exists, so chunk 7 changes no `provider.py`. Now
+  in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) 7;
+  [build plan](versions/v1.1/build-plan.md) chunks 5, 7.
+- **D702 (2026-11-25, spec-writer, capture W2, delegated as D688): a
+  request is never applied twice.** One claimed but left without an
+  outcome by a provider stop fails as "interrupted" at the next start;
+  one unclaimed when the bastion restarts is lost (its spool is on the
+  `run` volume, the root filesystem being read-only). A resubmission
+  costs less than a second reboot or resize. Now in:
+  [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) 6.2, 6.3.

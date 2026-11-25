@@ -1,6 +1,14 @@
 # v1.1 — Build plan
 
-Status: v3 (2026-11-24): chunk 3's findings written in: the master
+Status: v4 (2026-11-25): capture W2 recorded in
+[fogbank-interfaces.md](fogbank-interfaces.md) (spec D699–D702), and
+the chunks it touches brought to it: chunks 4 to 8 cite its sections;
+chunk 5 builds `gmctl provider params` and the GM-side spool (spec
+D700); chunk 6 copies the initial state into `/run` and reads the
+managed servers from it; chunk 7 implements `managed.py`'s registry
+entries and leaves `provider.py` unchanged (spec D701); chunk 8's spool
+sits on the `run` volume (spec D702). v3 (2026-11-24): chunk 3's
+findings written in: the master
 user's secret only in a game with a `managed-db` server (capture W2,
 chunks 4, 6; spec D688); `pg_cron` off the allowlist and
 `cron.enable_superuser_jobs` never modifiable (chunk 7, measurements;
@@ -92,8 +100,9 @@ wave 4 gate (G5) ──> release gate
 ```
 
 - **In-wave edges:**
-  - In wave 2, 4 → 5 and 4 → 6 are chains of two. Capture W2 fixes what
-    5 and 6 need of 4 at the wave preflight: the services' labels, the
+  - In wave 2, 4 → 5 and 4 → 6 are chains of two. Capture W2,
+    recorded in [fogbank-interfaces.md](fogbank-interfaces.md), fixes
+    what 5 and 6 need of 4 at the wave preflight: the services' labels, the
     `implementation.yaml` keys, the state file's JSON shape, the
     provider's action registry that chunk 7 plugs into, and the request
     machinery's kinds (the request's shape and `requests.py`'s
@@ -331,7 +340,8 @@ Docker: heavy
 Status: planned
 Wave: 2
 Depends on: chunks 1, 2, 3
-Architecture capture: W2 (shared with 5, 6):
+Architecture capture: W2 (shared with 5, 6), recorded in
+[fogbank-interfaces.md](fogbank-interfaces.md) (spec D699–D702):
 - the labels `fogbank.kind` and `fogbank.type`;
 - `implementation.yaml`'s `provider:` block (the ratio, each server's
   type and storage);
@@ -363,7 +373,8 @@ only, no image file; its build and stack test run at the wave gate)
   - the expected-fixes check;
   - the render of labels and of `GM_PROVIDER_KIND`;
   - the initial state file and price list delivered to the bastion
-    (a config);
+    (a config): `render.initial_fogbank_state`, its file and its
+    config entry (W2 §2, §4; spec D699);
   - `localimpl` recording the provider's block;
   - the condition `only_with_provider_kind` (W2): the loader's brick
     check (`model.py`), `localimpl.node_secret_declarations`, and its
@@ -385,7 +396,11 @@ only, no image file; its build and stack test run at the wave gate)
 - Spec sections:
   [master spec](master-spec.md#65-resources-and-the-capacity-check) 6.5,
   [6.11](master-spec.md#611-how-the-gm-sets-it-up-and-runs-it),
-  [7.2](master-spec.md#72-the-managed-mode); item 2.
+  [7.2](master-spec.md#72-the-managed-mode); item 2; capture W2
+  [§1](fogbank-interfaces.md#1-labels-and-the-environment),
+  [§2](fogbank-interfaces.md#2-the-implementations-provider-block),
+  [§4](fogbank-interfaces.md#4-the-state-file),
+  [§8](fogbank-interfaces.md#8-the-secret-condition-only_with_provider_kind).
 - Atoms: none.
 - Done when:
   - `fixture-fogbank` fits and renders, its stack file holding each
@@ -437,7 +452,12 @@ Docker: light (a throwaway `v11test-` game for its stack test)
   - the events and usage files;
   - drift detection;
   - the state file written back, including `fogbank.bill`'s figures;
-  - `gmctl provider run|status|apply|stop`;
+  - `gmctl provider run|status|apply|params|stop`: `apply` and `params`
+    submit through the GM-side spool to the running loop, `params` as
+    the GM-only verb whose handler is chunk 7's (W2 §6, §7; spec D700);
+  - the action registry, `ACTIONS` and `HOOKS`, written whole with
+    chunk 7's entries, which answer "not available" until it merges
+    (W2 §7; spec D701);
   - the unit installed by `deploy`, removed by `teardown`, carried or
     restarted by `restart` and `clean-restart`;
   - `gmctl status`'s provider line.
@@ -454,7 +474,13 @@ Docker: light (a throwaway `v11test-` game for its stack test)
   - `tools/tests/provider-stack-test.sh` (new).
 - Spec sections: [master spec](master-spec.md#6-the-provider) 6
   (6.2, 6.5 to 6.11), [8.5](master-spec.md#85-the-request-spool);
-  items 3, 6.
+  items 3, 6; capture W2
+  [§1](fogbank-interfaces.md#1-labels-and-the-environment),
+  [§2](fogbank-interfaces.md#2-the-implementations-provider-block),
+  [§4](fogbank-interfaces.md#4-the-state-file),
+  [§5](fogbank-interfaces.md#5-events-and-the-usage-file),
+  [§6](fogbank-interfaces.md#6-requests-and-the-kinds-spools),
+  [§7](fogbank-interfaces.md#7-the-action-registry).
 - Atoms: none.
 - Done when:
   - `test_requests.py` registers a second, test-only kind beside
@@ -489,6 +515,8 @@ Docker: heavy
 - Scope: in:
   - an s6 service rendering `/run/fogbank/state.json` into
     `/console/` (Servers, a server, Types and prices, Events, Budget);
+  - the initial state's config (W2 §2) copied into
+    `/run/fogbank/state.json` at each start, before the renderer;
   - the home page's Sites entry when the state file exists;
   - `/docs/fogbank`;
   - the `fogbank` CLI's read verbs (`servers`, `show`, `types`,
@@ -499,7 +527,8 @@ Docker: heavy
     does (`only_with_provider_kind: managed-db`, `handed_over: true`);
     when it is mounted, the home's Access section gains a row for the
     managed databases (role `admin`, its password) and `~/.pgpass` an
-    `admin` line beside `dba`'s;
+    `admin` line beside `dba`'s, one per `managed-db` server read from
+    the initial state (W2 §8);
   - the re-pins to 0.9.0.
 
   Out: forms, write verbs, the spool and its wrapper (chunk 8).
@@ -519,7 +548,11 @@ Docker: heavy
   [8.2](master-spec.md#82-pages), [8.4](master-spec.md#84-the-fogbank-cli),
   [9.4](master-spec.md#94-the-budget-page), [7.6](master-spec.md#76-logs),
   [7.2](master-spec.md#72-the-managed-mode);
-  items 6, 7, 11.
+  items 6, 7, 11; capture W2
+  [§2](fogbank-interfaces.md#2-the-implementations-provider-block),
+  [§4](fogbank-interfaces.md#4-the-state-file),
+  [§5](fogbank-interfaces.md#5-events-and-the-usage-file),
+  [§8](fogbank-interfaces.md#8-the-secret-condition-only_with_provider_kind).
 - Atoms: none.
 - Done when:
   - the stack test renders every page from a fixture state file;
@@ -549,9 +582,12 @@ game with a managed server, under 30 minutes)
   an allowlisted extension, and lists and downloads its logs;
   `load-data` gives `admin` the application databases.
 - Scope: in:
-  - the actions as verbs of the `fogbank` kind, registered on the
-    provider's action registry (W2); the kind-agnostic machinery,
-    `requests.py`, is used as chunk 5 left it, never changed;
+  - the actions as verbs of the `fogbank` kind, implemented as the
+    `managed.py` functions that chunk 5's `ACTIONS` and `HOOKS` name,
+    with their signatures (W2 §7; spec D701): `set_param`,
+    `enable_extension`, `download_log`, `set_params`, `initialize`,
+    `server_state`, `before_resize`; `requests.py` and `provider.py`
+    are used as chunk 5 left them, never changed;
   - validating a set (the modifiable list, the envelopes, the formulas,
     shared memory within the type);
   - writing the include and reloading;
@@ -587,7 +623,9 @@ game with a managed server, under 30 minutes)
   [7.4](master-spec.md#74-the-parameter-set),
   [7.5](master-spec.md#75-extensions), [7.6](master-spec.md#76-logs),
   [6.9](master-spec.md#69-drift-restarts-fake-aging);
-  items 4, 5.
+  items 4, 5; capture W2
+  [§4](fogbank-interfaces.md#4-the-state-file),
+  [§7](fogbank-interfaces.md#7-the-action-registry).
 - Atoms: none.
 - Done when:
   - on a throwaway managed server, a dynamic change applies;
@@ -611,8 +649,8 @@ game with a managed server, under 30 minutes)
     the hand-over its include holds no GM-marked line;
   - a game without a managed server fills exactly as before
     (`test_fill.py`);
-  - `requests.py` is unchanged by the chunk, and `test_requests.py`
-    still passes.
+  - `requests.py` and `provider.py` are unchanged by the chunk, and
+    `test_requests.py` still passes.
 - Verification: chunk checks.
 - Split rule: 7a the parameter set, extensions and the lists
   (`managed.py`, `model.py`, their tests); 7b the logs, `load-data`'s
@@ -641,7 +679,9 @@ Docker: heavy
     group (its password is empty since 0.8.0, and Debian's PAM
     `nullok` accepts it);
   - the root-owned spool in the kinds' layout,
-    `/var/spool/fogbank/requests/` with `processing/` beside it;
+    `/var/spool/fogbank/requests/` with `processing/` beside it, on the
+    `run` volume: `/var/spool/fogbank` a link to `/run/spool/fogbank`,
+    its directories made at each start (W2 §6.2; spec D702);
   - the form handler kind-agnostic: a form names its kind, the
     handler maps each kind to its wrapper and refuses any other, with
     `fogbank` the one kind mapped;
@@ -673,7 +713,9 @@ Docker: heavy
   [8.4](master-spec.md#84-the-fogbank-cli),
   [8.5](master-spec.md#85-the-request-spool),
   [11](master-spec.md#11-bricks-tools-and-skills-that-change); access
-  model 4 to 8; item 6.
+  model 4 to 8; item 6; capture W2
+  [§5](fogbank-interfaces.md#5-events-and-the-usage-file),
+  [§6](fogbank-interfaces.md#6-requests-and-the-kinds-spools).
 - Atoms: none.
 - Done when:
   - the wrapper refuses a malformed request before the spool;
