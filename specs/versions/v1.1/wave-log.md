@@ -188,3 +188,45 @@ answer on the three OpenSSL CVEs. The owner allowed teaching cve-watch
 the exposure class ("you may teach cve watch"), a dev_team change.
 Next: wave 2 (chunks 4, 5, 6), in a fresh session; its preflight reads
 plan v3.
+
+## Wave 2 (started 2026-11-25)
+
+**Chunks**: 4 (`fit` and `render`), 5 (the provider), 6 (`bastion`
+0.9.0, read side). Branch `v1.1-w2`, worktree
+`/home/bastien/work/db_audit_gm-wt/v1.1-w2`, cut from `dev` `ba097ed`
+(after wave 1's merge `a5ecacb`). Order: 4, then 5 and 6 side by side
+(κ = 2).
+
+**Gates at the start**: G1–G3 done; G4's preflight cleared chunk 6
+(D682–D684); G6 done (D694).
+
+**Preflight**: no intent record and no data register, so no
+documentalist or data-steward pass.
+
+**Capture W2** (spec-writer, `b8d765a`): recorded concretely, since
+5 and 6 run side by side on 4's interfaces, in
+[fogbank-interfaces.md](fogbank-interfaces.md): labels, the `provider:`
+block, the state file's JSON (with an example from `fogbank.py`),
+events, requests and `requests.py`'s interface, the action registry,
+`only_with_provider_kind`. Rulings, delegated: D699 the initial state
+is the state file itself, a config copied into `/run` at each start;
+D700 the GM's requests go through a GM-side spool claimed by the
+running provider (`gmctl provider params` a GM-only verb); D701 the
+registry as `module:function` tables, chunk 7's entries listed ahead
+("not available" until it merges); D702 a request never applied twice
+(interrupted ones fail, ones unclaimed at a bastion restart are lost).
+Plan v4: chunks 4–8 cite W2; 5 gains `params` and the GM-side spool;
+6 copies the initial state and reads managed servers from it; 7 leaves
+`provider.py` unchanged; 8's spool on the `run` volume. D695–D698 were
+skipped by `doc-ids next` (reserved elsewhere, nothing defined on any
+branch): a gap, not a loss.
+
+**For the owner, player-visible** (D702): a request in flight when the
+provider stops comes back "failed: interrupted, submit it again"; one
+submitted just before a bastion restart is lost and its CLI wait times
+out.
+
+**Host**: junior-week game `corrin-hall-box-office` live (bastion on
+2222/8080); Docker afternoons only, under the lock, never touching it.
+
+**Chunk 4 dispatched** (Docker none).
