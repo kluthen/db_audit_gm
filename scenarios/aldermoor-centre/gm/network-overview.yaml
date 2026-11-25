@@ -36,7 +36,7 @@ generated_from:
   nodes/pgwatch/sources.yaml: sha256:faa8d31ba0402e5b2c3cb6800b69a62ff3dd9e58e1b8f41baeda364b27275916
   nodes/health/crontab: sha256:613c55a3a62c5ece612b4e333a5b26369f9df944c5e7ae29f5e7a59eab77cd8e
   nodes/health/health.yaml: sha256:0e29c230544ee6c355d7b5d731e912265c04c6fac63369ec271cbfbfb268b3cc
-  catalog/bricks/postgres/brick.yaml: sha256:7888475fba19a251d2ae5de5ed1d3c76d0b883889eb386bbfa7122e82dcb8193
+  catalog/bricks/postgres/brick.yaml: sha256:5c5a12318f8bc837fd913e1d4edf3b96aef238b9ed5e19b9d9265b7cdfe9ed4d
   catalog/bricks/scheduler/brick.yaml: sha256:fa6e7b2a434f29bcbc8348fcb3f77fea828d406038712b2d9e19af1b583c96ba
   catalog/bricks/api/brick.yaml: sha256:8f5200ff43cd95d6c210f1482481b2d6dd0a035e5f7d6e091455aa1bdf2f8574
   catalog/bricks/prometheus/brick.yaml: sha256:3a7b2403cbfa1cf37adf6a4a37dcf901039c2d49816115a0e0c554d8b0d4d934

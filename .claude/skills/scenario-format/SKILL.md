@@ -928,7 +928,10 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
 - **Secrets**: each with its `kind`, `password` (with `handed_over: true`
   for one players type) or `key-pair` (with its `pair` and the `half`,
   `private` or `public`, mounted), and optionally `only_with_role`
-  (generated and mounted only when a node of the topology has that role).
+  (generated and mounted only when a node of the topology has that role)
+  and `only_with_provider_kind` (`vm` or `managed-db`: generated, mounted
+  and handed over only when a node of the scenario is a Fogbank server
+  of that kind; with both keys, both must hold; v1.1 capture W2 §8).
   A name two bricks declare is one secret and both declare it alike
   (`kind`, `handed_over`, `pair`, `half`).
 - **Mounted companion material** (`companion.mounted`), for each item: its

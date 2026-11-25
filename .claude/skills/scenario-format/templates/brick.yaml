@@ -14,7 +14,9 @@
 # specs/versions/v0.5/wave-log.md, items 1 and 5: `options`, `no-access`,
 # the `api` brick's seed files, the role `api`) and v0.6's (v0.6 master spec
 # 6.4 and 6.9; capture W1 of specs/versions/v0.6/wave-log.md, item 1: `base:`,
-# the bastion's seventh seed file); D59 dropped
+# the bastion's seventh seed file) and v1.1's (capture W2 §8 of
+# specs/versions/v1.1/fogbank-interfaces.md: a secret's
+# `only_with_provider_kind`); D59 dropped
 # `compatible_faults`. Do not
 # add, rename or drop a top-level key here; brick-specific extras go under
 # `extra`.
@@ -146,6 +148,10 @@ secrets:                            # per-game secrets gmctl deploy creates; may
                                     # kind certificate: certificate | key (<pair>.crt | <pair>.key)
     only_with_role: <pooler>        # optional: generated and mounted only when a node of the
                                     # topology has this role; absent: always
+    only_with_provider_kind: <managed-db>   # optional: vm | managed-db; generated, mounted and
+                                    # handed over only when a node of the scenario is a
+                                    # Fogbank server of this kind (v1.1 capture W2 §8); with
+                                    # only_with_role, both must hold; absent: always
     path: </opt/gm/secrets/<logical-name>>   # fixed in-container path
     uid: <0>
     gid: <0>

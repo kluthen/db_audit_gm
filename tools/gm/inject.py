@@ -2034,7 +2034,7 @@ def load_data(scenario_dir, playground, timeout=None, docker=None, out=print,
     if stage != DEPLOY_STAGE:
         raise GmError(f"game {st.get('game_id')} is at stage {stage}; load-data needs stage "
                       f"{DEPLOY_STAGE} (run gmctl deploy)")
-    scenario = model.load_scenario(scenario_dir, catalog_root)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir, catalog_root)
     impl = localimpl.read_implementation(ldir)
     steps = load_plans(scenario, impl, catalog_root)
     docker = docker or for_local_dir(ldir)
@@ -2253,7 +2253,7 @@ def inject(scenario_dir, playground, timeout=None, docker=None, out=print):
     if stage not in (DATA_STAGE, INJECT_STAGE):
         raise GmError(f"game {st.get('game_id')} is at stage {stage}; inject needs stage "
                       f"{DATA_STAGE} (run gmctl load-data), or {INJECT_STAGE} to replay")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     impl = localimpl.read_implementation(ldir)
     plan = inject_plan(scenario, impl)
     insts = {inst["id"]: inst for inst, _ in fault_instances(scenario, impl)}

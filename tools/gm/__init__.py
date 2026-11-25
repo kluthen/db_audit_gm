@@ -64,7 +64,8 @@ def _cmd_fit(args):
     from . import fit
     result = fit.fit(args.scenario_dir, args.playground, endpoint=args.endpoint,
                      cpu=args.cpu, memory=args.memory, disk=args.disk, hosts=args.host,
-                     mapping=args.map, overlay_range=args.overlay_range)
+                     mapping=args.map, overlay_range=args.overlay_range,
+                     reservation_ratio=args.reservation_ratio)
     print(result.text())
     return 0 if result.ok else 1
 
@@ -265,6 +266,9 @@ def build_parser():
                    help="place the scenario's designed host on a declared host (repeatable; "
                         "replaces the whole mapping; implied on one host)")
     _overlay_range_arg(p, "fit")
+    p.add_argument("--reservation-ratio", metavar="<ratio>",
+                   help="a Fogbank server's reservations as a share of its type's limits, "
+                        "above 0 and at most 1 (default 0.5; recorded in implementation.yaml)")
     p.set_defaults(func=_cmd_fit)
 
     p = sub.add_parser("render", help="write the stack file, the envelope files and the "

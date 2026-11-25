@@ -108,6 +108,7 @@ load.
 | Secrets `tls_certificate` and `tls_key` (kind `certificate`, pair `tls`, halves `certificate` and `key`) | `/opt/gm/secrets/tls.crt`, root `0444`; `/opt/gm/secrets/tls.key`, uid `0`, gid `102`, `0440`; on every node | `gmctl deploy`: one self-signed pair per game, with the host's `openssl` (see "TLS") |
 | Secret `gm_check_password` (kind `password`, not handed over) | `/opt/gm/secrets/gm_check_password`, root `0400`: root only | `gmctl deploy`; declared by this brick only (see "The GM check role and the reserve") |
 | Secret `pgbouncer_lookup_password` (kind `password`, not handed over, `only_with_role: pooler`) | `/opt/gm/secrets/pgbouncer_lookup_password`, root `0400`: root only | `gmctl deploy`, only in a scenario with a `pooler` node: the same secret as the `pgbouncer` node's (see "The PgBouncer lookup role") |
+| Secret `fogbank_admin_password` (kind `password`, handed over, `only_with_provider_kind: managed-db`) | `/opt/gm/secrets/fogbank_admin_password`, root `0400`: root only; on every `postgres` node of the game, read only on a `managed-db` server | `gmctl deploy`, only in a game with a `managed-db` server: the master user `admin`'s password, handed over to the players (see "Managed mode") |
 | Secrets `role_<role>_password` (kind `password`, not declared in `brick.yaml`), one per role of the node's `crontab_roles` | `/opt/gm/secrets/role_<role>_password`, root `0400`; written into the crontab's password file at each start | `gmctl render`, from `crontab_roles` in `scenario.yaml`: the game's secret of that name, the one any scheduler node naming the role holds (spec D167) |
 | Data | streamed in once, after deployment | `gmctl load-data`, from `data/<node>.sql` |
 
@@ -944,14 +945,16 @@ it behaves as 0.5.1 did, and any other value fails the container. The
 real superuser `postgres` stays the provider's and the GM's, never the
 players'.
 
-- **Rendered**: `gmctl render` passes `GM_PROVIDER_KIND` (v1.1 chunk 4)
-  and mounts the brick's secrets as on any `postgres` node. The mode
+- **Rendered**: `gmctl render` passes `GM_PROVIDER_KIND`, the server's
+  kind, on every Fogbank server and on no other node (v1.1 capture W2
+  §1), and mounts the brick's secrets as on any `postgres` node. The mode
   requires `fogbank_admin_password` (kind `password`, `handed_over: true`,
-  `0:0 0400`) and reads neither `player_ssh_pubkey` nor `dba_password`,
-  mounted or not. Until render learns the mode, it mounts and hands over
-  `fogbank_admin_password` on every `postgres` node, where it is unread:
-  no brick key yet restricts a secret to the mode (the option mechanism
-  is per node choice, `only_with_role` per topology).
+  `only_with_provider_kind: managed-db`, `0:0 0400`) and reads neither
+  `player_ssh_pubkey` nor `dba_password`, mounted or not. The secret
+  exists only in a game with a `managed-db` server (spec D688): there it
+  is generated, handed over and mounted on every `postgres` node, unread
+  on a `vm` server or a node outside the provider; in any other game it
+  is neither generated nor mounted.
 - **Accounts** (start-up step 1): no `player` account, group, membership
   of `pgconf`, sudo rules or `~/.pgpass`, whatever the write policy, by
   the same means as "`no-access`". `sshd` still runs (the health check

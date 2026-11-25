@@ -11,7 +11,8 @@ from tools.gm import deploy, docker, execnode, fit, localimpl, render, state, te
 from tools.gm.model import GmError
 from tools.tests import REPO_ROOT, SUFFICIENT, FakeDocker, ScenarioCopyTest, run_gmctl
 from tools.tests.test_render import (MANAGER, VPS_ENDPOINT, WORKER, AliasRendered,
-                                     StatusRendered, TwoHostScenario, V04Rendered, handover_at)
+                                     FogbankCopyTest, StatusRendered, TwoHostScenario,
+                                     V04Rendered, handover_at)
 
 
 def mode(path):
@@ -91,7 +92,7 @@ class TestCredentials(RenderedGame):
         sdir = self.ldir / "secrets"
         self.assertEqual(mode(sdir), 0o700)
         self.assertEqual(sorted(p.name for p in sdir.iterdir()),
-                         ["dba_password", "fogbank_admin_password", "gm_check_password",
+                         ["dba_password", "gm_check_password",
                           "player_ssh_key", "player_ssh_key.pub",
                           "replication_password", "tls.crt", "tls.key", "tools_password"])
         self.assertEqual(sorted(paths), sorted(sdir.iterdir()))
@@ -167,7 +168,7 @@ class TestDeploy(RenderedGame):
             f"{gid}_{s}" for s in ("player_ssh_key", "player_ssh_pubkey",
                                    "dba_password", "gm_check_password",
                                    "replication_password", "tls_certificate", "tls_key",
-                                   "fogbank_admin_password", "tools_password")))
+                                   "tools_password")))
         for kind in ("config", "secret"):
             for name, objlabels in fake.objects[kind].items():
                 self.assertEqual(objlabels, labels, name)
@@ -314,10 +315,6 @@ class TestSecretsByKind(ScenarioCopyTest):
              "file": rel + "tls.crt"},
             {"name": f"{gid}_tls_key", "secret": "tls_key", "kind": "certificate",
              "pair": "tls", "half": "key", "file": rel + "tls.key"},
-            # postgres 0.6.0's managed-mode secret, mounted on every postgres
-            # node until render restricts it to a managed-db server (v1.1 chunk 4)
-            {"name": f"{gid}_fogbank_admin_password", "secret": "fogbank_admin_password",
-             "kind": "password", "handed_over": True, "file": rel + "fogbank_admin_password"},
             {"name": f"{gid}_backup_key", "secret": "backup_key", "kind": "key-pair",
              "pair": "backup_key", "half": "private", "file": rel + "backup_key"},
         ])
@@ -326,8 +323,8 @@ class TestSecretsByKind(ScenarioCopyTest):
         sdir = self.ldir / "secrets"
         self.assertEqual(mode(sdir), 0o700)
         self.assertEqual(sorted(p.name for p in sdir.iterdir()), [
-            "backup_key", "backup_key.pub", "dba_password", "fogbank_admin_password",
-            "gm_check_password", "player_ssh_key", "player_ssh_key.pub", "replication_password",
+            "backup_key", "backup_key.pub", "dba_password", "gm_check_password",
+            "player_ssh_key", "player_ssh_key.pub", "replication_password",
             "tls.crt", "tls.key", "tools_password"])
         for path in sdir.iterdir():
             self.assertEqual(mode(path), 0o600, path.name)
@@ -389,7 +386,6 @@ class TestSecretsByKind(ScenarioCopyTest):
             "    replication_password: password",
             "    tls.crt: certificate tls",
             "    tls.key: private key of certificate tls",
-            "    fogbank_admin_password: password, handed over",   # until v1.1 chunk 4
         ])
         text = "\n".join(lines)
         for path in (self.ldir / "secrets").iterdir():
@@ -1071,3 +1067,75 @@ class TestHoldPlan(unittest.TestCase):
         from tools.gm import deploy
         self.assertEqual(deploy.hold_plan("db", {"auto": {}, "settings": {"archive_mode": "off"},
                                                  "roles": {}}), ("", []))
+
+
+class TestFogbankDeploy(FogbankCopyTest):
+    """fixture-fogbank deployed (v1.1 chunk 4; capture W2 §2, §8; spec
+    D688, D699): the master user's secret exists, as the game has a
+    managed-db server; the bastion's initial state is a config."""
+
+    def setUp(self):
+        super().setUp()
+        self.fit()
+        self.render()
+        self.fake = FakeDocker()
+        self.result = deploy.deploy(self.scenario, "laptop", docker=self.fake, timeout=30,
+                                    sleep=lambda s: None)
+
+    def mounts(self, node):
+        return {m["source"]: (m["target"], m["uid"], m["gid"], m["mode"])
+                for m in self.stack["services"][node]["secrets"]}
+
+    def test_the_master_users_secret_is_generated_and_handed_over(self):
+        gid = self.gid
+        secret = next(s for s in self.impl["secrets"]
+                      if s["secret"] == "fogbank_admin_password")
+        self.assertEqual(secret, {"name": f"{gid}_fogbank_admin_password",
+                                  "secret": "fogbank_admin_password", "kind": "password",
+                                  "handed_over": True,
+                                  "file": "local/laptop/secrets/fogbank_admin_password"})
+        path = self.ldir / "secrets" / "fogbank_admin_password"
+        self.assertEqual(mode(path), 0o600)
+        self.assertEqual(len(path.read_text().strip()), 16)       # a password players type
+        self.assertIn(f"{gid}_fogbank_admin_password",
+                      [c[-2] for c in self.fake.called("secret", "create")])
+
+    def test_mounted_on_the_managed_server_and_unread_on_the_vm(self):
+        name = f"{self.gid}_fogbank_admin_password"
+        mount = ("/opt/gm/secrets/fogbank_admin_password", "0", "0", 0o400)
+        self.assertEqual(self.mounts("db")[name], mount)
+        self.assertEqual(self.mounts("archive")[name], mount)     # a postgres node: unread
+        self.assertNotIn(name, self.mounts("bastion"))            # bastion 0.8.0: chunk 6's
+
+    def test_status_shows_it_handed_over(self):
+        lines = state.status_text(self.ldir).splitlines()
+        self.assertIn("    fogbank_admin_password: password, handed over", lines)
+
+    def test_the_initial_state_config_is_created_from_its_file(self):
+        name = f"{self.gid}_bastion_fogbank_state"
+        creates = {c[-2]: c[-1] for c in self.fake.called("config", "create")}
+        self.assertEqual(creates[name],
+                         str(self.scenario.resolve() / "local/laptop/fogbank-state.json"))
+
+
+class TestNoManagedServer(FogbankCopyTest):
+    """A game whose servers are all vm: no master user's secret (spec
+    D688)."""
+
+    def test_no_secret_without_a_managed_db_server(self):
+        def vm_only(d):
+            db = self.node(d, "db")
+            db["provider"] = {"kind": "vm", "type": "mem.m",
+                              "storage": db["provider"]["storage"]}
+            d["fault_instances"] = [i for i in d["fault_instances"] if i["id"] in ("f1", "f2")]
+            d["difficulty"]["score"] = 2
+        self.edit_yaml("scenario.yaml", vm_only)
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.update(
+            instances=[e for e in d["instances"] if e["instance"] in ("f1", "f2")]))
+        self.fit()
+        self.render()
+        names = [s["secret"] for s in self.impl["secrets"]]
+        self.assertNotIn("fogbank_admin_password", names)
+        for node in self.stack["services"].values():
+            self.assertNotIn(f"{self.gid}_fogbank_admin_password",
+                             [m["source"] for m in node["secrets"]])
