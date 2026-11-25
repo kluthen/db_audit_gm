@@ -55,7 +55,10 @@ Master spec 10.3; files, names and labels fixed by capture W2-A
                          each node sending or checking it; one a
                          `third_parties:` entry lists under `credentials:`
                          is handed over and mounted on the bastion too
-                         (spec D365, D433; W4 item 1).
+                         (spec D365, D433; W4 item 1). v1.1 (capture W2
+                         §8, spec D688): a secret with
+                         `only_with_provider_kind` only when a node is a
+                         server of that kind.
 
 v1.1 (master spec 6.5, 6.11; capture W2 §2, spec D699): in a scenario with
 servers, `fit` writes a top-level `provider:` into `implementation.yaml`
@@ -1025,10 +1028,19 @@ def unchosen_option_secrets(brick_data, node):
     return brought - kept
 
 
+def provider_kinds(scenario):
+    """The kinds of the scenario's servers (`provider.kind` of each node
+    declaring `provider:`)."""
+    return {(n.get(PROVIDER) or {}).get("kind") for n in scenario.nodes if is_server(n)}
+
+
 def node_secret_declarations(scenario, node):
     """The secrets a node mounts, as declarations: its brick's whose
     `only_with_role` condition holds (a node of the topology has that role;
-    v0.3 capture W1, item 3) and that no option the node leaves off brings
+    v0.3 capture W1, item 3) and whose `only_with_provider_kind` condition
+    holds (a node of the scenario is a server of that kind, decided
+    game-wide; v1.1 capture W2 §8, spec D688; with both keys, both), and
+    that no option the node leaves off brings
     alone (v0.5 W1 item 1), then one password `role_<role>_password`,
     root-only under /opt/gm/secrets/, per role a scheduler node's schedule
     or an `api` node's api.yaml names (v0.3 W1 item 7, spec D345) or a
@@ -1039,10 +1051,13 @@ def node_secret_declarations(scenario, node):
     per credential per game, handed over when a `third_parties:` entry lists
     it (W4 item 1: 16 characters, `gmctl status` showing it handed over)."""
     roles = topology_roles(scenario)
+    kinds = provider_kinds(scenario)
     brick = scenario.bricks[node["name"]].data
     off = unchosen_option_secrets(brick, node)
     out = [sec for sec in brick.get("secrets") or []
            if (sec.get("only_with_role") is None or sec.get("only_with_role") in roles)
+           and (sec.get("only_with_provider_kind") is None
+                or sec.get("only_with_provider_kind") in kinds)
            and sec.get("name") not in off]
     names = [role_secret_name(role)
              for role in dict.fromkeys(connection_roles(scenario, node) + crontab_roles(node))]

@@ -242,8 +242,7 @@ class TestFit(ScenarioCopyTest):
         self.assertEqual([s["name"] for s in db["secrets"]],
                          [gid + "_player_ssh_pubkey", gid + "_dba_password",
                           gid + "_gm_check_password", gid + "_replication_password",
-                          gid + "_tls_certificate", gid + "_tls_key",      # monitoring_password: the option is off
-                          gid + "_fogbank_admin_password"])  # every postgres node until v1.1 chunk 4
+                          gid + "_tls_certificate", gid + "_tls_key"])     # monitoring_password: the option is off
         bastion = impl["nodes"]["bastion"]
         self.assertEqual([v["name"] for v in bastion["volumes"]],
                          [f"{gid}_bastion_{v}" for v in ("home", "hostkeys", "run")])
@@ -257,7 +256,6 @@ class TestFit(ScenarioCopyTest):
             gid + "_replication_password": "local/laptop/secrets/replication_password",
             gid + "_tls_certificate": "local/laptop/secrets/tls.crt",
             gid + "_tls_key": "local/laptop/secrets/tls.key",
-            gid + "_fogbank_admin_password": "local/laptop/secrets/fogbank_admin_password",
             gid + "_tools_password": "local/laptop/secrets/tools_password",
         })
         self.assertEqual(impl["labels"], {"com.docker.stack.namespace": gid,

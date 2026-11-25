@@ -1384,6 +1384,18 @@ class TestBrickV03Refusals(V03CopyTest):
                                 f"{self.LABEL}: secrets[player_ssh_pubkey].only_with_role: proxy "
                                 "is not in the roles list")
 
+    def test_only_with_provider_kind(self):
+        """v1.1 capture W2 §8: a kind of server, vm or managed-db."""
+        self.assertBrickRefused(
+            lambda d: d["secrets"][0].update(only_with_provider_kind="managed-pg"),
+            f"{self.LABEL}: secrets[player_ssh_pubkey].only_with_provider_kind: managed-pg is "
+            "not a kind of server (vm, managed-db)")
+        for kind in ("vm", "managed-db"):
+            self.setUp()
+            problems = self.brick_problems(
+                lambda d: d["secrets"][0].update(only_with_provider_kind=kind))
+            self.assertNotIn("only_with_provider_kind", problems)
+
     def test_report_tools(self):
         self.assertBrickRefused(lambda d: d.update(report_tools=["PgBadger"]),
                                 f"{self.LABEL}: report_tools: 'PgBadger' is not a tool name in "

@@ -698,7 +698,9 @@ def _path_problem(path):
 def _check_brick_v03(data, label, out):
     """v0.3's brick keys (master spec 6.4; capture W1 of v0.3, items 3 and 5):
     the roles list, the growth per hour, writable_paths, seed.paths and
-    seed.modes, only_with_role, report_tools, snapshot, reserved parameters."""
+    seed.modes, only_with_role, report_tools, snapshot, reserved parameters;
+    v1.1 (capture W2 §8, spec D688): only_with_provider_kind a kind of
+    server."""
     roles = data.get("roles")
     for role in roles if isinstance(roles, list) else []:
         if role not in ROLES:
@@ -756,6 +758,10 @@ def _check_brick_v03(data, label, out):
         if role is not None and role not in ROLES:
             out.append(f"{label}: secrets[{_item_label(secret, i)}].only_with_role: {role} is not "
                        f"in the roles list ({' '.join(ROLES)})")
+        kind = _dict(secret).get("only_with_provider_kind")
+        if kind is not None and kind not in PROVIDER_KINDS:
+            out.append(f"{label}: secrets[{_item_label(secret, i)}].only_with_provider_kind: "
+                       f"{kind} is not a kind of server ({', '.join(PROVIDER_KINDS)})")
     tools = data.get("report_tools")
     if "report_tools" in data and not isinstance(tools, list):
         out.append(f"{label}: report_tools: not a list")
