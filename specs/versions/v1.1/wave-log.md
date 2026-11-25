@@ -230,3 +230,29 @@ out.
 2222/8080); Docker afternoons only, under the lock, never touching it.
 
 **Chunk 4 dispatched** (Docker none).
+
+**Chunk 4 merged** (0ff28fa; 9c1fc00, 082fc3c): 1723 tests green, 8
+skipped (Docker hidden in the morning). No spec or W2 deviation.
+- Outside its Files, all needed: `localimpl.load_game_scenario`, used by
+  every command after fit (aging, checks, cleanrestart, deploy, fill,
+  history, inject, restart, snapshot), so the recorded ratio reaches
+  `designed_for`; `restart.new_implementation` keeps it; the CLI option
+  in `__init__.py`; chunk 3's "until chunk 4" expectations reverted in
+  `test_state`/`test_teardown` too; `aldermoor-centre`'s network-overview
+  digest recomputed (the catalog `postgres/brick.yaml` changed).
+- Owner's choices: a refit without `--reservation-ratio` goes back to
+  0.5; the expected-fixes check is CPU and memory only, reported as a
+  capacity shortfall ("does not fit; nothing deployed"), not a refusal.
+  Render now refuses a game whose servers or bastion state config
+  changed since fit ("fit again").
+- For the gate: the six `docker stack config` tests (1 `test_deploy`, 5
+  `test_render`) skipped; `postgres`'s build and stack test.
+- For chunk 6: the bastion's own `fogbank_admin_password` declaration
+  must match `postgres`'s (`kind: password`, `handed_over: true`) or
+  `game_secrets` refuses the topology.
+- Figures: 1 agent, 127 tool calls, 25.1M tokens in / 88k out, max
+  context 286k, $8.11 at API prices.
+
+**Chunks 5 and 6 dispatched** side by side (κ = 2), each told to do its
+Docker-free work first and pause with a WIP commit if it reaches a
+Docker step before 13:00.
