@@ -536,3 +536,19 @@ post-change entry above (sudo ≥ deb13u5 with `--pull`, no `intercept`,
 no NOTBEFORE/NOTAFTER; fcgiwrap/spawn-fcgi versions to vet). Leftover:
 worktree `~/work/db_audit_gm-wt/v1.0-fogbank-spec` (branch
 `v1.1-fogbank-spec`, merged at G2), not this wave's.
+
+## Wave 3 (started 2026-11-26)
+
+The owner released the hold ("you may work on next wave", 2026-11-26).
+Branch `v1.1-w3` cut from `dev` `9f4d1d0`, worktree
+`~/work/db_audit_gm-wt/v1.1-w3`. Chunks 7, 8, 9, in that order (κ = 1).
+- **No wave preflight, no captures**: the repository keeps no intent
+  record (plan, Read first); chunk 7 names none, 8 and 9 use W2.
+- G4 for chunk 8: cleared at the preflight (D682–D684); its open notes
+  (sudo ≥ deb13u5 with `--pull`, no `intercept`, no NOTBEFORE/NOTAFTER;
+  `fcgiwrap`/`spawn-fcgi` resolved versions to vet) go to security-advisor
+  before chunk 8 is briefed.
+- Docker: compose containers `ignition-lab-*` running, not ours, left
+  alone.
+
+**Chunk 7 dispatched** (coding-leader, chunk mode).
