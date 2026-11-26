@@ -473,3 +473,35 @@ privilege boundary; D682's bastion half written. The 13.8 rebuild fixes
   NOTBEFORE/NOTAFTER; fcgiwrap/spawn-fcgi 0 advisories, resolved
   versions still to vet. The other eight bricks are still on 13.7, a
   refresh for later or the release gate.
+
+**Spec notes** (spec-writer, `f86a4a0`, plan v6, W2 v2): D704 usage
+file set aside with events at a restart; D705 `gmctl provider` as
+built (`apply`/`params` refused while the loop is down, `stop` keeps
+the unit, no GM reboot verb; 8.5 aligned with D700); D706 the unit's
+life as built; D707 events order and messages (chunk 8's wrapper uses
+`<verb> is not a verb of fogbank`); D708 status events on the Events
+page confirmed, `/console/index` 200 acceptable; D709 no
+`report_tools` on the bastion (evidence checks the target brick);
+D710 timeout 120 s stands, resize downtime ~9 s (6.8 corrected).
+D711/O332 reserved, unused. Plan v6: chunk 8 gains the wrapper's verb
+list and its message; chunk 9 reads only the current events and
+usage files.
+- **For the owner, O331**: the GM's planting (`gmctl provider
+  apply`/`params` during aging) shows to players as `(origin gm)` in
+  the console and `fogbank events`. Spec-writer's default: keep the
+  event, print no origin on a `gm` request (chunk 8, adds `Fogbank.pm`
+  to its files). Alternatives: hide `gm` requests; or plant only
+  through render (10.3).
+- No documentalist sync (no intent record); no data-steward (no
+  register). `doc-ids compare dev v1.1-w2`: 0 collisions.
+
+**Wave 2 report** to the owner, 2026-11-26. Figures (`agent-stats
+wave 2`): 13 agents, 791 tool calls, 116.9M tokens in / 712k out, max
+context 308k, $48.72 at API prices; by role coding-leader $33.09 (68%),
+spec-writer $6.93, driver $4.15, security-advisor $2.66,
+coding-executor $1.89; by chunk 4 $8.11, 5 $13.48, 6 $11.49, outside
+chunks $15.64. Over 300k: chunk 5's first resumed owner (308k, 105
+calls: it read the WIP whole and wrote 63 tests in one context).
+Waiting on the owner: the merge into `dev`; O331; the OpenSSL fold
+(four CVEs, open since wave 1). Seen at the gate, not filed: the GM
+session lists skills `design` and `doctor` (a `tools/play` matter).
