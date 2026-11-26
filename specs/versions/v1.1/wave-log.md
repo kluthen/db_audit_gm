@@ -552,3 +552,41 @@ Branch `v1.1-w3` cut from `dev` `9f4d1d0`, worktree
   alone.
 
 **Chunk 7 dispatched** (coding-leader, chunk mode).
+
+**G4 preflight for chunk 8** (security-advisor, 2026-11-26, report only,
+nothing committed): **CLEAR with conditions**, nothing for the owner.
+- Resolved on Debian 13.8 (`debian:13-slim` re-pulled): `sudo`
+  1.9.16p2-3+deb13u5, `fcgiwrap` 1.1.0-16, `spawn-fcgi` 1.6.6-1, and one
+  new transitive package, `libfcgi0t64` 2.4.5-0.1. sudo: 2 Debian
+  advisories, both unimportant and unreachable under the sudoers rules
+  (CVE-2026-82474 needs intercept; CVE-2005-1119 visudo); the upstream
+  three backported. fcgiwrap, spawn-fcgi, libfcgi: 0 (libfcgi 2.4.5 fixes
+  CVE-2025-23016, a heap overflow through the socket: why the socket stays
+  out of `player`'s reach).
+- **Correction**: `systemd` is already in bastion 0.9.0 (openssh-server's
+  `systemd | systemd-standalone-sysusers | systemd-sysusers`), so the
+  "no `systemd`" assert (master spec 8.3, chunk 8's Done when) would fail,
+  and systemd also satisfies fcgiwrap's `systemd | spawn-fcgi`.
+  **Driver's ruling: option (b)**, name `systemd-standalone-sysusers` in
+  the bastion's install: no `systemd` nor `libsystemd-shared` then, the
+  spec's assert holds as written, and a later package needing systemd
+  fails the build loudly. If sshd or the stack test breaks under it, the
+  chunk owner stops and reports; (a), keeping systemd and rewording the
+  assert, would go to spec-writer.
+- Conditions for chunk 8's brief: `--pull`; floors `SUDO_FLOOR`
+  deb13u5 (required), `LIBFCGI_FLOOR` 2.4.5-0.1 (recommended), asserted
+  with `dpkg --compare-versions`, no exact pins; `visudo -c`; the sudoers
+  rules (only NOPASSWD absolute paths, no SETENV/sudoedit/CHROOT/CWD/
+  NOTBEFORE/NOTAFTER/INTERCEPT, the postgres brick's Defaults, 0440
+  root:root, no group membership); spawn-fcgi under s6 on a unix socket;
+  nginx's fixed `SCRIPT_FILENAME`, `HTTP_PROXY ""`, small body size; the
+  handler execs the wrapper as a list, not a bash CGI; `brick.yaml` keeps
+  `SETUID`/`SETGID`/`AUDIT_WRITE`, no `no-new-privileges`.
+- **Plan gap**: `bricks/bastion/brick.yaml` (`sudo_wrappers: []  # no
+  sudo on the bastion`, the capability comments) and
+  `bricks/bastion/docs/gm.md` ("no `sudo` and no wrappers") are not in
+  chunk 8's Files: sent to spec-writer, with the ruling above.
+- For the wave gate's post-change check: bastion 0.9.0 into `.tech`'s
+  `sudo` source (deb13u5); fcgiwrap, spawn-fcgi, libfcgi in the
+  bastion's notes. When NVD analyses CVE-2026-82474 the sweep will raise
+  a high on `sudo`: proposed triage, not reachable.
