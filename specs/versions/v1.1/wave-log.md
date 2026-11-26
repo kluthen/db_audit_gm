@@ -511,3 +511,28 @@ session lists skills `design` and `doctor` (a `tools/play` matter).
 removed. The owner: "i'll let you adjudicate on the rest" (O331, the
 OpenSSL fold, the GM's extra skills) and "we won't work on wave 3 now
 though": **wave 3 held**. The driver's rulings follow on `dev`.
+
+**The driver's rulings after the merge** (owner's delegation,
+2026-11-26):
+- **O331 → D712** (spec-writer `f0e71a4`, plan v7, W2 v3): in the
+  players' state file a GM request appears as the customer's own
+  console request (`origin: console`; a one-setting `params` as
+  `set-param`); the events file and the GM's views keep `gm`. Built in
+  wave 3's chunk 8, in `Provider.build_state` (the state file is
+  player-readable, so not in the renderer); chunk 7's `set_params`
+  must match `set_param`; chunk 10's setup skill: one setting per
+  `params`.
+- **OpenSSL** (security-advisor `fbecbb9`, `.tech`): CVE-2026-107494,
+  -121482, -121481, -84785 folded into G11's acceptance, same review
+  (first trixie openssl DSA, or 2027-02-01).
+- **ISS-012** filed (`069c3e7`, Low): the GM's session shows the
+  bundled `design` and `doctor` skills.
+
+**Where v1.1 stands**: waves 1, 2 merged into `dev`; wave 3 (7, 8, 9)
+held by the owner, plan v7. When it starts: a fresh session reads the
+model, the plan's header, gates, waves and deltas, and this entry.
+Chunk 8's G4 preflight has security-advisor's notes in the G4
+post-change entry above (sudo ≥ deb13u5 with `--pull`, no `intercept`,
+no NOTBEFORE/NOTAFTER; fcgiwrap/spawn-fcgi versions to vet). Leftover:
+worktree `~/work/db_audit_gm-wt/v1.0-fogbank-spec` (branch
+`v1.1-fogbank-spec`, merged at G2), not this wave's.
