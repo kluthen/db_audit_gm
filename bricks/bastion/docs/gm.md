@@ -6,8 +6,11 @@ version 0.9.0, expected to evolve as games are played: 0.8.0 plus the
 Fogbank console's read side (v1.1 master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
 capture W2 §2, §4, §5 and §8): the console at `/console/`, the `fogbank`
 CLI's read verbs, `/docs/fogbank`, the managed databases' master user on
-Access and in `~/.pgpass`, and pgBadger. A game without Fogbank servers
-gets 0.8.0's bastion. 0.8.0 was 0.7.0 with the
+Access and in `~/.pgpass`, and pgBadger; and the request path (master
+spec 8.3, 8.5; spec D683, D684, D713): the CLI's write verbs and the
+console's forms, through the root wrapper `gm-fogbank-request` by `sudo`,
+into the request spool the provider claims. A game without Fogbank
+servers gets 0.8.0's bastion, `sudo` aside. 0.8.0 was 0.7.0 with the
 bastion's access opened (the owner's ruling of 2026-11-23, after the
 junior week's first game): SSH and the web front ask for no password,
 and the home's Access section lists every credential the players' tools
@@ -35,8 +38,21 @@ The image:
   (`trixie-pgdg`, `postgresql-client-19`, 19.0 at the 0.6.0 build, v0.6
   spec D587; the build asserts the client and libpq at 19 and no other
   major's client), `openssl` (for the players; it hashed the per-game
-  passwords until 0.7.0), `nano`, `vim-tiny`, `less`, `procps`. No
-  `sudo`.
+  passwords until 0.7.0), `nano`, `vim-tiny`, `less`, `procps`.
+- `sudo` from Debian (0.9.0, spec D684; gate G4), unpinned, the build
+  failing below `SUDO_FLOOR` (1.9.16p2-3+deb13u5): for the request
+  wrapper alone (see "Account, paths and write policy"). The build checks
+  the rules with `visudo -c`, their two lines, the file `root:root`
+  `0440`, that `sudo -l -U player` lists the wrapper alone and that the
+  group `sudo` has no member.
+- `fcgiwrap` 1.1.0 with `spawn-fcgi` 1.6.6 from Debian (0.9.0, spec D683,
+  D713; gate G4), unpinned, `libfcgi0t64` asserted at or above
+  `LIBFCGI_FLOOR` (2.4.5-0.1): the console's form handler, run by the s6
+  service `fcgiwrap`, never by the package's init script or a systemd
+  unit. The install names `systemd-standalone-sysusers`, which meets
+  `openssh-server`'s sysusers dependency, so neither `systemd` nor
+  `libsystemd-shared` is installed; the build asserts it, and that
+  `spawn-fcgi` and `fcgiwrap` are.
 - nginx 1.26.3 from Debian's own repository (package `nginx`), the web
   front. Its packaged site, logs and state directories are removed; its
   configuration is written at start-up.
@@ -193,7 +209,11 @@ published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
 | Fogbank initial state | `/opt/gm/fogbank/initial-state.json` | 0.9.0: config, root, `0444`, in a game with Fogbank servers only |
 | Fogbank state file | `/run/fogbank/state.json` | 0.9.0: root, `0444`, in `/run/fogbank/` (root, `0755`); the entrypoint's copy of the initial state at each start, then the provider's, written through exec every round, whole, through a temporary file renamed over it (capture W2 §4.1). Holds nothing the players may not see |
 | Fogbank console's pages | `/run/web-front/www/console/` | 0.9.0: `index.html`, `types.html`, `events.html`, `budget.html`, `servers/<name>.html`; root:www-data, `0750` folders, `0440` pages, each through a temporary file moved into place, by the s6 service `console` (root, `render-console --loop`) at every change of the state file (polled each second) and every 60 s; a server's page no longer in the state is removed |
-| Fogbank's shared code and CLI | `/usr/local/lib/gm/Fogbank.pm`, `/usr/local/lib/gm/render-console`, `/usr/local/bin/fogbank` | 0.9.0: the state's reader and wording (core `JSON::PP`), the renderer, the CLI's read verbs |
+| Fogbank's shared code and CLI | `/usr/local/lib/gm/Fogbank.pm`, `/usr/local/lib/gm/render-console`, `/usr/local/bin/fogbank` | 0.9.0: the state's reader and wording (core `JSON::PP`), the renderer (with the forms of a `fixable` server), the CLI's read and write verbs |
+| Request wrapper | `/usr/local/sbin/gm-fogbank-request` | 0.9.0: root, `0755`; run through `sudo` by `player` (origin `cli`) and `www-data` (origin `console`), nobody else; the spool's only writer (capture W2 §6.1, §6.2) |
+| sudo's rules | `/etc/sudoers.d/gm-player` | 0.9.0: root, `0440`, in the image; log `/run/gm/sudo.log` (root) |
+| Request spool | `/var/spool/fogbank`, a link in the image to `/run/spool/fogbank` | 0.9.0: `requests/` and `processing/`, root, `0700`, made at each start in a game with Fogbank servers (on the `run` volume: a request left unclaimed at a restart is lost, spec D702); files root `0600`, claimed by the provider through exec |
+| Form handler | `/usr/local/lib/gm/fogbank-form`; socket `/run/fcgiwrap/fcgiwrap.sock` | 0.9.0: root, `0755`, run as `www-data` by fcgiwrap; the socket `0660` `root:www-data` in `/run/fcgiwrap` (`root:www-data`, `0750`, made at each start in a game with Fogbank servers) |
 | `/docs/fogbank`'s source | `/usr/local/share/gm/fogbank.md` | 0.9.0: in the image, rendered at start-up in a game with Fogbank servers only |
 | sshd host key | `/var/lib/gm-sshd-keys/ssh_host_ed25519_key` | volume `hostkeys`, root, `0700` dir |
 | Password file | `/etc/shadow` | a plain file of the image, root:shadow, `0640`; `player`'s password empty, every other account locked (see below) |
@@ -298,7 +318,7 @@ What still holds: `AllowUsers player` (no other account logs in, and
 every other account's password stays locked), `PermitRootLogin no`, no
 public key (`PubkeyAuthentication no`, `AuthorizedKeysFile none`), no
 keyboard-interactive, no forwarding of any kind, the read-only root
-filesystem, and no `sudo`.
+filesystem, and `sudo` for Fogbank's request wrapper alone (0.9.0).
 
 ## Connections
 
@@ -408,8 +428,18 @@ override it in `~/.ssh/config`; nothing in the game depends on it.
 
 ### Account, paths and write policy
 
-- `player`, group `player`, no `sudo` and no wrappers (`sudo_wrappers:
-  []`; master spec 9.2). The players run the validator as `gm-validate`.
+- `player`, group `player` alone, never in `sudo` nor `www-data`. Since
+  0.9.0 (v1.1 master spec 8.5; spec D684) `sudo` runs one command as
+  root, with no password, for `player` and for `www-data`:
+  `/usr/local/sbin/gm-fogbank-request`, Fogbank's request wrapper
+  (`sudo_wrappers`), with any arguments, which the wrapper checks itself.
+  `/etc/sudoers.d/gm-player` (`root:root` `0440`, in the image) holds
+  those two `NOPASSWD` lines and the PostgreSQL brick's `Defaults`
+  (`env_reset`, `secure_path`, `!syslog`, `logfile=/run/gm/sudo.log`,
+  `lecture=never`, `!mail_badpass`), nothing else: no `ALL` command, no
+  other tag. `player`'s password is empty and Debian's PAM `nullok`
+  accepts it, so membership of `sudo` would open everything: the group
+  has no member. The players run the validator as `gm-validate`.
 - Writable: `/home/player` (`~/report.md`, notes; `~/.ssh/id_ed25519`
   and `~/.pgpass` are rewritten at each start), and the scratch space
   `/tmp` and `/var/tmp`, both links to `/run/tmp` (root, `1777`, emptied
@@ -473,19 +503,63 @@ Master spec 7.6; access model 5 ("Bastion and web front"), 6 and 7.
   (`/console/budget`, its by-server table sortable by an inline script,
   the front's only one), rendered by the s6 service `console` from
   `/run/fogbank/state.json`, never from anything the players may not see.
-  No login, no form in 0.9.0 (the forms, the write verbs and their spool
-  come with chunk 8). nginx: `location /console/`, `try_files $uri.html
+  No login. nginx: `location /console/`, `try_files $uri.html
   ${uri}index.html =404`; `/console` redirects to `/console/`; any other
-  path under it 404. Without the initial state (a game without Fogbank servers)
+  path under it 404, but `/console/request`. Without the initial state (a game without Fogbank servers)
   `console` asks s6 not to restart it, and neither `/console/`,
   `/docs/fogbank` nor the Sites entry exists.
+- **The console's forms** (0.9.0; master spec 8.3; spec D683, D713): a
+  `fixable` server's page carries a Requests section (resize to another
+  type of the ladder, reboot and, on `managed-db`, set a parameter,
+  enable an extension, download a listed log file). Each posts its kind
+  (`fogbank`), verb and arguments to `/console/request`, nginx's `location
+  = /console/request` (GET and POST alone, 4 KiB at most, no request
+  header passed, `HTTP_PROXY` empty, `SCRIPT_FILENAME` fixed to the
+  handler), on fcgiwrap's unix socket. The handler,
+  `/usr/local/lib/gm/fogbank-form` (Perl, as `www-data`), refuses a kind
+  it does not map to a wrapper before any wrapper runs, checks the
+  syntax (W2 §6.1: the kind's verbs, names `[a-z0-9._-]{1,63}`, a value of
+  1 to 256 printable characters, no other field), then submits through
+  `sudo -n /usr/local/sbin/gm-fogbank-request`, a list exec with a clean
+  environment; it never writes the spool. A 303 leads to the request's
+  page, `/console/request?kind=fogbank&id=<id>`, "submitted" (refreshed
+  every 3 s) until the state file holds its outcome event. A refusal is a
+  400 page with the reason. The s6 service `fcgiwrap` runs `spawn-fcgi -n
+  -s /run/fcgiwrap/fcgiwrap.sock -M 0660 -G www-data --
+  /command/s6-setuidgid www-data /usr/sbin/fcgiwrap` as root: spawn-fcgi
+  makes the socket (`0660` `root:www-data`, in `/run/fcgiwrap`,
+  `root:www-data` `0750`) and execs s6-setuidgid, which execs fcgiwrap as
+  `www-data` (spawn-fcgi's `-U` refuses root as the socket's owner, and
+  its `-u` gives the socket to that user). No process of the path runs as
+  root but the wrapper, and nothing listens on TCP.
+  Without the initial state the service stays down.
 - **The `fogbank` CLI** (0.9.0; master spec 8.4, 7.6): as `player`,
   `fogbank servers`, `show <server>`, `types`, `events [<server>]`,
   `budget`, `params <server>`, `logs <server>`, each printing its
   console page as text from the state file; exit 1 when the state cannot
-  be read or names no such server, 2 on a usage error. `logs
-  --download` and the write verbs are refused as usage errors until
-  chunk 8. The game assistant reads the console through it.
+  be read or names no such server, 2 on a usage error. Its write verbs
+  (`resize <server> <type>`, `reboot <server>`, `set-param <server>
+  <setting> <value>`, `enable-extension <server> <extension>
+  [<database>]`, `logs <server> --download <file>`) submit through `sudo
+  -n /usr/local/sbin/gm-fogbank-request` (`download-log` for the last),
+  print `submitted: request <id>`, then wait up to 60 s for its outcome
+  event in the state file and print it as `<outcome>: <message>`: exit 0
+  when `done`; 1 when `refused`, `failed` or no outcome in time; 2 when
+  the wrapper refuses the request as malformed, its reason printed. The
+  game assistant reads the console through it, and runs no write verb.
+- **The request wrapper** `gm-fogbank-request` (0.9.0; master spec 8.5;
+  capture W2 §6.1, §6.2; spec D707): `<verb> <argument>...`, the players'
+  verbs only (`resize`, `reboot`, `set-param`, `enable-extension`,
+  `download-log`; any other, `params` included, is `<verb> is not a verb
+  of fogbank`), names `[a-z0-9._-]{1,63}`, a value of 1 to 256 printable
+  UTF-8 characters, the origin from `SUDO_USER` (`player`: `cli`,
+  `www-data`: `console`, anyone else refused). A malformed request: its
+  reason on stderr, exit 2, nothing written. A well-formed one: one file,
+  W2 §6.1's keys in order, its kind `fogbank`, written as
+  `requests/.<id>.tmp` then renamed `requests/<id>.json`, its id printed.
+  No spool (a game without Fogbank servers): exit 1. On a VPS-hosted game
+  the open front makes the form an internet-reachable path to it: its
+  checks are the boundary.
 - **Style** (0.8.0): every page the front writes carries a small inline
   stylesheet (light and dark through `prefers-color-scheme`, a maximum
   width of 58rem, sections as cards, styled tables and code); no
@@ -569,7 +643,10 @@ terminal (PTY) session, even without PAM, and without
 command without a terminal (`ssh player@<address> <command>`) works
 without it. The web front needs none of its own: it listens on an
 unprivileged port, and `s6-setuidgid www-data` uses `SETUID` and
-`SETGID`, already in the list.
+`SETGID`, already in the list. 0.9.0: `sudo` is setuid root and needs
+`SETUID`, `SETGID` and `AUDIT_WRITE` (its audit record of each command),
+and `spawn-fcgi` `SETUID` and `SETGID` to become `www-data`; for the same
+reason `no-new-privileges` stays off on the bastion.
 
 ### What the GM uses
 
@@ -881,7 +958,24 @@ alone (`player`, `0600`), every read verb of `fogbank` over SSH as
 `player` and its refusals (exit 1 and 2), a state rewritten as the
 provider does re-rendered within seconds, pgBadger as `player` on a
 fixture log (`tests/fixtures/pgbadger-sample.log`) into `~/reports/`, and
-after a restart the initial state back in `/run`; then removes
+after a restart the initial state back in `/run`. The request path
+(0.9.0): before any Fogbank input, `fcgiwrap` down, no `/run/fcgiwrap`
+nor `/run/spool`, `/console/request` 404 and the wrapper finding no spool;
+with it, `sudo -n -l` as `player` (and `sudo -l -U www-data`) listing the
+wrapper alone, no member in the group `sudo`, ten other commands, users
+and options refused, the modes of the rules, the wrapper and the spool,
+neither `player` nor `www-data` reaching the spool, the wrapper refusing
+a caller outside sudo and some thirty malformed requests (exit 2, the
+reason, nothing written), a well-formed one landing as one file the
+claim's own syntax check (`tools/gm/requests.py`) takes, the CLI's write
+verbs (usage, the wrapper's reason, a reboot printing "submitted" then
+its outcome once the state holds it, a refusal exit 1, `logs
+--download`), `fcgiwrap` as `www-data` alone with its socket `0660`
+`root:www-data` out of `player`'s reach and no TCP port but 22 and 8080,
+a form posting the same file (origin `console`, through sudo), its page
+"submitted" then the outcome, the forms' refusals (an unknown kind, a
+malformed field: no sudo run, nothing written; over 4 KiB, another
+method), and each server's forms on its page. Then removes
 `issues.md`: the container refused. The
 validator is green in every state that starts. It removes everything it created, volumes, configs and secrets
 included. Needs a swarm manager, the bastion and postgres images built,
@@ -904,7 +998,12 @@ included. Needs a swarm manager, the bastion and postgres images built,
   front's errors; the front keeps no access log.
 - **Open access** (0.8.0, the owner's ruling of 2026-11-23): anyone who
   reaches the SSH port logs in as `player`, and anyone who reaches the
-  web port reads every page.
+  web port reads every page and, in a game with Fogbank servers, posts
+  the console's forms (0.9.0): the request wrapper's checks are the
+  boundary between the open front and root.
+- **A request left unclaimed when the bastion restarts is lost** (0.9.0,
+  spec D702): the spool is on the `run` volume; the CLI's wait times out
+  and the form's page stays "submitted".
 - **Plain HTTP** on the web front, and the home shows the `dba` password
   and, when Grafana is routed, the tools password (Grafana's
   administrator password): anyone who reaches the web port reads them,

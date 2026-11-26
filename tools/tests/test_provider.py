@@ -932,6 +932,67 @@ class TestStateFile(ProviderTest):
         self.round()
         self.assertTrue(self.runner.path(provider.STATE_PATH).exists())
 
+    def test_a_gm_request_is_in_the_players_form_in_the_state_only(self):
+        """Spec D712, W2 §5.1: a `gm` resize and a `gm` `params` of one
+        setting read in the state as the `console` resize and `set-param`
+        they amount to; the events file keeps `gm`."""
+        def request(ident, verb, args, origin, outcome, message, **fields):
+            server = args["server"]
+            append = self.p.spool.append_event
+            append({"event": "request", "request": ident, "verb": verb, "origin": origin,
+                    "server": server, "args": args, "message": ""})
+            append({"event": "status", "request": None, "verb": None, "origin": None,
+                    "server": server, "status": "modifying", "message": f"modifying {server}"})
+            append({"event": "outcome", "request": ident, "verb": verb, "origin": origin,
+                    "server": server, "outcome": outcome, "message": message, **fields})
+            append({"event": "status", "request": None, "verb": None, "origin": None,
+                    "server": server, "status": "available", "message": ""})
+        resize = {"server": "archive", "type": "std.m"}
+        request("20261124T150202Z-00000a", "resize", resize, "gm", "done",
+                "resized from std.s to std.m", type="std.m")
+        request("20261124T150302Z-00000b", "resize", resize, "console", "done",
+                "resized from std.s to std.m", type="std.m")
+        request("20261124T150402Z-00000c", "params", {"server": "db", "set": {"work_mem": "8MB"}},
+                "gm", "done", "work_mem set to 8MB")
+        request("20261124T150502Z-00000d", "set-param",
+                {"server": "db", "setting": "work_mem", "value": "8MB"}, "console", "done",
+                "work_mem set to 8MB")
+        path = self.ldir / provider.EVENTS_FILE
+        before = path.read_bytes()
+        state = self.p.build_state()
+        self.assertEqual(path.read_bytes(), before)
+        self.assertNotIn('"gm"', json.dumps(state, ensure_ascii=False))
+        events = state["events"]
+        self.assertEqual(len(events), 16)
+
+        def players(event):
+            return {k: v for k, v in event.items() if k not in ("seq", "at", "request")}
+        written = self.events()
+        for gm, console in ((events[0:4], events[4:8]), (events[8:12], events[12:16])):
+            self.assertEqual([players(e) for e in gm], [players(e) for e in console])
+            self.assertEqual([list(e) for e in gm], [list(e) for e in console])
+            first = gm[0]["seq"] - 1
+            self.assertEqual([(e["seq"], e["at"], e["request"]) for e in gm],
+                             [(e["seq"], e["at"], e["request"]) for e in written[first:first + 4]])
+        self.assertEqual(list(events[8]["args"]), ["server", "setting", "value"])
+        self.assertEqual([e["origin"] for e in written if e["event"] != "status"],
+                         ["gm", "gm", "console", "console", "gm", "gm", "console", "console"])
+        self.assertEqual(written[8]["verb"], "params")
+        self.assertEqual(state["bill"]["changes"][0]["to"], "std.m")
+
+    def test_a_gm_params_of_several_settings_changes_its_origin_only(self):
+        args = {"server": "db", "set": {"work_mem": "8MB", "maintenance_work_mem": "64MB"}}
+        self.p.spool.append_event({"event": "request", "request": "20261124T150402Z-00000c",
+                                   "verb": "params", "origin": "gm", "server": "db",
+                                   "args": args, "message": ""})
+        self.p.spool.append_event({"event": "outcome", "request": "20261124T150402Z-00000c",
+                                   "verb": "params", "origin": "gm", "server": "db",
+                                   "outcome": "refused", "message": "work_mem: from 1MB to 64MB"})
+        written = self.events()
+        events = self.p.build_state()["events"]
+        self.assertEqual(events, [e | {"origin": "console"} for e in written])
+        self.assertEqual([list(e) for e in events], [list(e) for e in written])
+
     def test_the_managed_hooks_state_replaces_renders(self):
         managed = {"parameters": [], "pending_reboot": ["shared_buffers"], "extensions": [],
                    "logs": []}

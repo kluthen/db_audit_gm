@@ -57,6 +57,10 @@ Open `http://<address>:<web port>/console/`, linked from the home page's
 
 The pages follow the account within a minute.
 
+A server's page also has its **Requests** (see "Asking Fogbank for a
+change" below), when the customer's contract lets you change that
+server.
+
 ## The `fogbank` command
 
 On the bastion, as you:
@@ -72,6 +76,38 @@ On the bastion, as you:
 | `fogbank logs <server>` | a `managed-db` server's log files |
 
 `fogbank help` lists them. A server's name is as on the Servers page.
+
+## Asking Fogbank for a change
+
+You ask Fogbank for a change with a **request**, from a server's page in
+the console or with `fogbank`. Fogbank applies each request in turn,
+one change at a time per server, and answers it with an **outcome**:
+`done`, `refused` (with the reason) or `failed`. Every request and its
+outcome show under **Events**. Requests open at the hand-over.
+
+| Command | The request |
+|---|---|
+| `fogbank resize <server> <type>` | change the server's type (a type of **Types and prices**) |
+| `fogbank reboot <server>` | reboot the server |
+| `fogbank set-param <server> <setting> <value>` | on a `managed-db` server, set a setting of its parameter set, and apply it: a static setting waits for a reboot |
+| `fogbank enable-extension <server> <extension> [<database>]` | on a `managed-db` server, enable an extension, in a database you name or the server's default one |
+| `fogbank logs <server> --download <file>` | on a `managed-db` server, copy one of its log files (as `fogbank logs <server>` lists them) into `~/fogbank-logs/<server>/` on the bastion |
+
+- `fogbank` prints `submitted: request <id>` at once, then waits up to a
+  minute for the outcome and prints it, such as `done: resized from
+  mem.l to mem.m`. It exits 0 when the request is done, and 1 when it is
+  refused or failed, or when no outcome came within the minute: the
+  request is still on its way, and `fogbank events <server>` shows its
+  outcome when it comes.
+- A request that is not well formed (a name that does not exist as
+  written, a value with a line break, a missing argument) is refused
+  before it is sent: `fogbank` prints why and exits 2.
+- In the console, a server's **Requests** section has a form for each:
+  resize, reboot and, on a `managed-db` server, set a parameter, enable an
+  extension and download a log file. A form leads to the request's page,
+  which shows "submitted" until the outcome replaces it.
+- Names are written in lowercase letters, digits, `.`, `_` and `-`; a
+  value has at most 256 characters.
 
 ## The budget
 

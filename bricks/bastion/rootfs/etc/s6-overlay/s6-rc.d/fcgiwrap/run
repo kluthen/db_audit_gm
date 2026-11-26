@@ -1,0 +1,21 @@
+#!/bin/sh
+# s6 service `fcgiwrap` (DO NOT TAMPER): the console's form handler
+# /usr/local/lib/gm/fogbank-form, a CGI script under fcgiwrap behind the
+# web front (v1.1 master spec 8.3; spec D683, D713). spawn-fcgi, as root,
+# makes the unix socket /run/fcgiwrap/fcgiwrap.sock, 0660 root:www-data,
+# in a directory root:www-data 0750 that `player` cannot reach
+# (gm-entrypoint makes it at each start), then execs in its place (-n: no
+# fork) s6-setuidgid, which becomes www-data (its groups www-data alone)
+# and execs fcgiwrap on that socket; no TCP socket, ever. (spawn-fcgi's
+# own -U refuses root as the socket's owner, and its -u makes the socket
+# the user's: hence -G alone, and the drop by s6-setuidgid.) Neither the
+# package's init script nor a systemd unit runs it. Without the initial
+# state (a game with no Fogbank server) it asks s6 not to restart it and
+# exits: nothing listens.
+exec 2>&1
+if [ ! -f /opt/gm/fogbank/initial-state.json ] || [ ! -d /run/fcgiwrap ]; then
+    s6-svc -O .
+    exit 0
+fi
+exec /usr/bin/spawn-fcgi -n -s /run/fcgiwrap/fcgiwrap.sock -M 0660 -G www-data \
+    -- /command/s6-setuidgid www-data /usr/sbin/fcgiwrap
