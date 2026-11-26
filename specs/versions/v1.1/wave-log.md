@@ -626,3 +626,40 @@ managed game) are still to run.
 
 **Chunk 7 resumes** (fresh coding-leader) for the live checks and the
 merge.
+
+**Chunk 7 merged** (`c0f89c0`; `ef32cc7` 7a, `8420d30` 7b, rebased
+with the live checks' fixes, all in the test scripts; no code bug
+found live). Live, on `v11test-` games, under the lock:
+`managed-stack-test.sh` 59/59 PASS (copy of `fixture-fogbank`, db with
+`appdb` and its log collector on); `managed-fill-test.sh` all PASS in
+1524 s (copy of `fixture-fill`, db `managed-db` `std.l`, `pg_cron` out
+of its seed and data). Nothing left behind; worktree removed, branch
+kept until the wave merges.
+- Done when all met, live where the item says so: dynamic change
+  (`work_mem` 8MB); static pending until reboot (`max_connections`
+  150; f4's pending planted by `initialize` at `injected`); refusals
+  with the include's md5 unchanged; `cron.*` refused (provider live,
+  loader unit); downsize refused at a fixed 256MB, formulas recomputed
+  `mem.m` ⇄ `mem.s`; `pgstattuple` enabled, `pg_cron` refused as
+  extension and preload; a log in `/home/player/fogbank-logs/db/`,
+  `player player` 644, size and first line matching; `load-data` stops
+  naming db without `admin`, then `admin` owns `appdb`, holds the data
+  roles (admin option, inherit false, set false), `GRANT`+`SET ROLE`
+  work; the fill with no `ALTER SYSTEM` (`allow_alter_system` off, no
+  log line, `auto.conf` unchanged), the `# gm:` naptime never in the
+  state's set and gone after the hand-over; D712's one-setting
+  `params`; `requests.py`/`provider.py` diff empty. Unit suites of the
+  touched modules OK.
+- For spec-writer at the gate: the `deploy.py` hold gap (above);
+  `fixture-fogbank`'s db seed has `logging_collector` off, so 7.6 has
+  nothing to list unless a scenario sets the brick's logging values
+  (chunk 11's example should).
+- Not seen live: `initialize`'s restart when seed and set disagree;
+  `server_state`'s per-minute cost not measured. The players' CLI and
+  console paths for the managed verbs wait for chunk 8.
+- `managed-fill-test.sh` only starts between about :35 and :45 past an
+  hour (render's whole-hour hand-over); exits 2 otherwise.
+- Figures: 2 agents, 224 tool calls, 35.8M tokens in / 177k out, max
+  context 334k (the first owner; over 300k), $16.40.
+
+**Chunk 8 dispatched** (coding-leader), with G4's conditions and D713.

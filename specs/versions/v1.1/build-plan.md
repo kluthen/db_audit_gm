@@ -686,7 +686,7 @@ game with a managed server, under 30 minutes)
 
 ### Chunk 8 — The request path: write verbs, forms, the spool
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: chunks 5, 6, G4
 Architecture capture: none (the request's shape and the kinds' spool
