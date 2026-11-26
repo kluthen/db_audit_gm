@@ -415,3 +415,29 @@ skipped; image built with `--pull`, local only.
   test now on `bastion:0.9.0`.
 - Figures: 2 agents, 176 tool calls, 30.8M tokens in / 155k out, max
   context 263k, $11.49.
+
+**Wave 2 gate** (2026-11-26, armenelos, on `3c31e08`, coding-executor,
+no fix needed, no commit):
+- Unit suite: 1814 OK, 2 skipped (`TestComposedLoad`, needs
+  `GM_TEST_COMPOSED_LOAD=1`, as at wave 1), 6m59s. Chunk 4's six
+  `docker stack config` tests now run and pass.
+- `sh -n` on 358 shell files, `py_compile` on 494 Python files: clean.
+- `postgres` 0.6.0: build (`--pull --no-cache`) 25 s; stack test 391
+  PASS in 481 s; `mdb` at rest 36 MiB of 512 MiB.
+- `bastion` 0.9.0: build cached (chunk 6's image); stack test 186 PASS
+  in 127 s.
+- Provider stack test: 37 PASS in 256 s; clean restart again 12 s
+  against 120 s.
+- **GM regression smoke** on `bookshop-new-server` through `tools/play
+  gm --dev` (v0.7's shim method): script 19 PASS in 22 s, the GM's
+  "VERDICT: PASS" in 5 turns, $0.52. Master spec 14 item 11, carried
+  from wave 1, shown.
+- `doc-ids lint spec`, `doc-get lint plan`: clean.
+- Seen: the GM session lists skills `design` and `doctor` besides
+  `plugin-authoring` (v0.7's known gap): new, a `tools/play` matter.
+  Wave 1's `postgres` image left dangling by the rebuild (nothing
+  pruned). Compose containers `ignition-lab-*` appeared at 11:43,
+  not ours, left alone.
+- Missing from the brief: the resize's downtime as a client sees it
+  (Measurements table); sent back to the gate agent. G4's post-change
+  check dispatched to security-advisor.
