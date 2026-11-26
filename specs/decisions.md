@@ -570,3 +570,15 @@ Take the next number from `doc-ids`; no ID is reused.
   pages, holds a GM request as a console one (`params` of one setting
   as `set-param`). Closes O331. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#82-pages)
   6.11, 8.1, 8.2; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) 4.1, 5.1, 7; [build plan](versions/v1.1/build-plan.md) chunks 7, 8, 10.
+- **D713 (2026-11-26, the driver under the owner's delegation for G4;
+  form by spec-writer): no `systemd` on the bastion, by naming
+  `systemd-standalone-sysusers` in its install.** G4's chunk 8 preflight
+  found `systemd` already in 0.9.0 (openssh-server's `systemd |
+  systemd-standalone-sysusers | systemd-sysusers`), so 8.3's assert would
+  fail as built; option (b) keeps `systemd` and `libsystemd-shared` out and
+  the assert as written. Fallback: if sshd or the stack test breaks under
+  (b), chunk 8 stops, and (a), keeping `systemd` and rewording the assert,
+  comes to spec-writer. With it: the build's floors and `visudo -c`, and the
+  bastion's `brick.yaml` and `docs/gm.md` in chunk 8's Files. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#83-forms) 8.3;
+  [build plan](versions/v1.1/build-plan.md) chunk 8.

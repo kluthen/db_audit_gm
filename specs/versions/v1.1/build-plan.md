@@ -1,6 +1,9 @@
 # v1.1 — Build plan
 
-Status: v7 (2026-11-26): the GM's requests in the players' form (spec
+Status: v8 (2026-11-26): G4's chunk 8 preflight (spec D713): no
+`systemd` by naming `systemd-standalone-sysusers`, the build's floors,
+the bastion's `brick.yaml` and `docs/gm.md` in chunk 8's Files.
+v7 (2026-11-26): the GM's requests in the players' form (spec
 D712, closing O331): chunk 8 builds it in the provider's state, chunk
 7's `set_params` matches `set_param`, chunk 10's setup plants one
 setting a `params`. v6 (2026-11-26): wave 2's notes written into the spec and W2
@@ -723,7 +726,15 @@ Docker: heavy
   - `fcgiwrap`'s conditions (G4): a unix socket, mode 0660,
     `root:www-data`, in a directory `player` cannot reach, never TCP;
     nginx sets a fixed `SCRIPT_FILENAME`; `spawn-fcgi` installed with
-    it, and the image build asserts that `systemd` is not pulled in;
+    it, and `systemd-standalone-sysusers` named in the install, so that
+    neither `systemd` nor `libsystemd-shared` is installed and the image
+    build's assert that `systemd` is not pulled in holds (spec D713; if
+    sshd or the stack test breaks under it, the chunk stops and
+    reports);
+  - the build's floors (G4, spec D713), asserted with `dpkg
+    --compare-versions`, no exact pins: `SUDO_FLOOR`
+    1.9.16p2-3+deb13u5 (required), `LIBFCGI_FLOOR` 2.4.5-0.1
+    (recommended); `visudo -c` at build;
   - "submitted" shown until the event arrives;
   - the players' form of a GM request (spec D712): `Provider.build_state`
     writes a `gm` request's events into the state file as a `console`
@@ -733,6 +744,10 @@ Docker: heavy
   - `tools/gm/provider.py` (`build_state` only),
     `tools/tests/test_provider.py`;
   - `bricks/bastion/Dockerfile`;
+  - `bricks/bastion/brick.yaml` (`sudo_wrappers`, the capability
+    comments, to name sudo), `bricks/bastion/docs/gm.md` (its "no
+    `sudo` and no wrappers" line, and the "No `sudo`" of the packages
+    and of what still holds);
   - `rootfs/usr/local/sbin/gm-fogbank-request` (new),
     `rootfs/etc/sudoers.d/gm-player` (new on the bastion);
   - `rootfs/usr/local/bin/fogbank`;

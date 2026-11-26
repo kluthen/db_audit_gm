@@ -828,7 +828,10 @@ type), reboot, set a parameter, enable an extension.
   - nginx passes a fixed `SCRIPT_FILENAME`, never one built from the
     request's path;
   - `spawn-fcgi` is installed with it, and the image build asserts
-    that `systemd` is not pulled in.
+    that `systemd` is not pulled in. The install names
+    `systemd-standalone-sysusers`, which meets `openssh-server`'s
+    sysusers dependency without `systemd` or `libsystemd-shared`
+    (spec D713).
 - The page shows the request as "submitted" until the provider's event
   replaces it.
 
