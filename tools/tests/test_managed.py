@@ -472,5 +472,91 @@ class TestServerState(ManagedTest):
         self.assertIn("autovacuum_naptime = '30s'", lines)
 
 
+# --- The GM's lines (master spec 6.9; spec D694) ---------------------------------------
+
+class TestGmLines(unittest.TestCase):
+    """managed.gm_lines_script and its removal, run with the local sh on a
+    temporary include (its directory moved, the reload a no-op)."""
+
+    def setUp(self):
+        import tempfile
+        self.dir = tempfile.mkdtemp(prefix="gmtest-fogbank.")
+        self.addCleanup(__import__("shutil").rmtree, self.dir, ignore_errors=True)
+        inc = managed.Include(game=GAME, params=[["autovacuum_naptime", "30s"],
+                                                 ["work_mem", "4MB"]])
+        self.path = f"{self.dir}/params.conf"
+        with open(self.path, "w") as handle:
+            handle.write(managed.include_text(inc, "mem.m"))
+
+    def run_script(self, script):
+        import subprocess
+        script = script.replace(managed.PARAMS_DIR, self.dir).replace(
+            f"runuser -u postgres -- {managed.PG_BIN}/pg_ctl reload -s -D {managed.PG_DATA}", ":")
+        subprocess.run(["sh", "-c", script], check=True)
+        with open(self.path) as handle:
+            return handle.read()
+
+    def test_written_last_then_removed_the_set_untouched(self):
+        with open(self.path) as handle:
+            before = handle.read()
+        text = self.run_script(managed.gm_lines_script({"autovacuum_naptime": "1s"}))
+        self.assertEqual(text, before + "autovacuum_naptime = '1s'  # gm: fill\n")
+        text = self.run_script(managed.gm_lines_script({"autovacuum_naptime": "2s"}))
+        self.assertEqual(text, before + "autovacuum_naptime = '2s'  # gm: fill\n")
+        inc = managed.parse_include(text)
+        self.assertEqual(inc.value("autovacuum_naptime"), "30s")   # the set's, never the GM's
+        self.assertEqual(inc.gm, [["autovacuum_naptime", "2s", "fill"]])
+        self.assertEqual(self.run_script(managed.gm_lines_removal_script(["autovacuum_naptime"])),
+                         before)
+        self.assertEqual(self.run_script(managed.gm_lines_removal_script(["autovacuum_naptime"])),
+                         before)                              # nothing to remove: unchanged
+
+    def test_is_managed(self):
+        self.assertTrue(managed.is_managed(db_node()))
+        self.assertFalse(managed.is_managed({"name": "archive", "provider": {"kind": "vm"}}))
+        self.assertFalse(managed.is_managed({"name": "bastion"}))
+
+
+# --- Logs (master spec 7.6) ------------------------------------------------------------
+
+class TestLogs(ManagedTest):
+
+    def test_listed_in_game_time(self):
+        self.ctx.impl[localimpl.TIMELINE] = {"shift": 2}
+        self.assertEqual(self.state()["logs"], [{"file": "postgresql-2026-11-24_000000.log",
+                                                 "bytes": 120,
+                                                 "modified": "2026-11-24T17:00:02+02:00"}])
+
+    def test_downloaded_into_the_players_home(self):
+        outcome = managed.download_log(self.ctx, self.request(
+            "download-log", file="postgresql-2026-11-24_000000.log"))
+        self.assertEqual(outcome.message, "downloaded to ~/fogbank-logs/db/"
+                                          "postgresql-2026-11-24_000000.log (12 bytes)")
+        (data, script), = self.server.delivered
+        self.assertEqual(data, b"LOG:  ready\n")
+        self.assertIn("d=/home/player/fogbank-logs/db", script)
+        self.assertIn('mv -f "$t" "$d/postgresql-2026-11-24_000000.log"', script)
+        self.assertEqual(self.statuses, [])            # no turn, no status
+
+    def test_a_file_not_listed_refused(self):
+        self.assertEqual(self.refused(lambda: managed.download_log(
+            self.ctx, self.request("download-log", file="postgresql.conf"))),
+            "postgresql.conf is not a log file of db")
+        self.assertEqual(self.server.delivered, [])
+
+    def test_the_delivery_script_runs_as_written(self):
+        import subprocess
+        import tempfile
+        home = tempfile.mkdtemp(prefix="gmtest-player.")
+        self.addCleanup(__import__("shutil").rmtree, home, ignore_errors=True)
+        script = managed.deliver_script("db", "x.log").replace(managed.PLAYER_HOME, home)
+        subprocess.run(["sh", "-c", script], input=b"line\n", check=True)
+        path = f"{home}/fogbank-logs/db/x.log"
+        with open(path, "rb") as handle:
+            self.assertEqual(handle.read(), b"line\n")
+        import os
+        self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o644")
+
+
 if __name__ == "__main__":
     unittest.main()

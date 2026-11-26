@@ -627,7 +627,89 @@ def server_state(ctx):
     return {"parameters": parameters,
             "pending_reboot": [p["name"] for p in parameters if p["state"] == "pending"],
             "extensions": [{"name": n, "database": d} for n, d, _ in st.include.extensions],
-            "logs": []}
+            "logs": [log_entry(ctx, entry) for entry in st.logs]}
+
+
+# --- The GM's lines (master spec 6.9; spec D694) ---------------------------------------
+
+FILL_TAG = "fill"
+
+
+def is_managed(node):
+    """Whether a scenario node is a managed-db server."""
+    return model.is_server(node) and (node.get("provider") or {}).get("kind") == MANAGED_DB
+
+
+def _gm_filter(names, tag):
+    """The grep keeping every line but `names`' GM-marked lines of `tag`."""
+    pattern = "^(" + "|".join(re.escape(n) for n in names) + ") = .*" + re.escape(GM_MARK + tag) + "$"
+    return f'{{ grep -v -E {shlex.quote(pattern)} "$f" || [ $? -eq 1 ]; }}'
+
+
+def _gm_script(body):
+    return (f"set -eu\nf={PARAMS_PATH}\n"
+            f't=$(mktemp "{PARAMS_DIR}/.params.XXXXXX")\n'
+            f'if {{ {body}; }} > "$t" && chmod 0644 "$t" && mv -f "$t" "$f"; then :; '
+            'else rm -f "$t"; exit 1; fi\n'
+            f"runuser -u postgres -- {PG_BIN}/pg_ctl reload -s -D {PG_DATA}\n")
+
+
+def gm_lines_script(settings, tag=FILL_TAG):
+    """Root's script writing `settings` ({name: value}) as GM-marked lines
+    at the end of the include (each replacing its own earlier one), then
+    reloading: the fill's server settings on a managed-db server, where
+    ALTER SYSTEM is off (spec D694). The provider's lines are kept."""
+    lines = "".join(f"{name} = {_quote(value)}{GM_MARK}{tag}\n" for name, value in settings.items())
+    return _gm_script(f"{_gm_filter(list(settings), tag)}; printf '%s' {shlex.quote(lines)}")
+
+
+def gm_lines_removal_script(names, tag=FILL_TAG):
+    """Root's script removing `names`' GM-marked lines of `tag`, then reloading."""
+    return _gm_script(_gm_filter(list(names), tag))
+
+
+# --- Logs (master spec 7.6) -----------------------------------------------------------
+
+LOGS_DIR = "fogbank-logs"           # in the player's home on the bastion
+PLAYER_HOME = "/home/player"
+
+
+def log_entry(ctx, entry):
+    """A log file as the state lists it (W2 §4.6): its time in game time."""
+    from .render import game_zone
+    moment = datetime.datetime.fromisoformat(entry["modified"]).replace(tzinfo=datetime.timezone.utc)
+    return {"file": entry["file"], "bytes": entry["bytes"],
+            "modified": moment.astimezone(game_zone(ctx.impl)).isoformat(timespec="seconds")}
+
+
+def deliver_script(server, name):
+    """The player's script on the bastion: the file from stdin into
+    ~/fogbank-logs/<server>/<name> (a temporary file there, renamed),
+    0644; run as `player`, so it is the player's and goes nowhere the
+    player may not write."""
+    d = shlex.quote(f"{PLAYER_HOME}/{LOGS_DIR}/{server}")
+    return (f"set -eu\numask 022\nd={d}\nmkdir -p \"$d\"\n"
+            't=$(mktemp "$d/.download.XXXXXX")\n'
+            f'cat > "$t" && chmod 0644 "$t" && mv -f "$t" "$d/{name}" || '
+            '{ rm -f "$t"; exit 1; }\n')
+
+
+def download_log(ctx, request):
+    """`logs <server> --download <file>` (master spec 7.6): one of the
+    server's log files, as pg_ls_logdir() lists it, copied into
+    ~/fogbank-logs/<server>/ on the bastion, owned by `player`."""
+    name = request.args.get("file")
+    server = server_for(ctx)
+    st = server.status()
+    if name not in [entry["file"] for entry in st.logs]:
+        raise requests.Refusal(f"{name} is not a log file of {ctx.server}")
+    data = server.read_log(f"{st.log_dir.rstrip('/')}/{name}")
+    r = server.deliver(data, deliver_script(ctx.server, name))
+    if r.returncode != 0:
+        err = r.stderr.decode("utf-8", "replace") if isinstance(r.stderr, bytes) else r.stderr
+        raise GmError(f"{ctx.bastion}: writing ~/{LOGS_DIR}/{ctx.server}/{name}: "
+                      f"{' '.join((err or '').split()) or f'exit {r.returncode}'}")
+    return requests.done(f"downloaded to ~/{LOGS_DIR}/{ctx.server}/{name} ({len(data)} bytes)")
 
 
 def before_resize(ctx, new_type):
