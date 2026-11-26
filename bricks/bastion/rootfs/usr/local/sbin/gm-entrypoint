@@ -505,8 +505,7 @@ if [ -f "$FOGBANK_INITIAL" ]; then
             types { }
             default_type text/html;
             charset utf-8;
-            index index.html;
-            try_files \$uri.html \$uri/ =404;
+            try_files \$uri.html \${uri}index.html =404;
             error_page 403 404 =404 /.gm-not-found;
         }"
 fi

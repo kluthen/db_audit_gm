@@ -1,0 +1,32 @@
+2026-11-24 15:00:01 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  connection authorized: user=admin database=bookings application_name=psql
+2026-11-24 15:00:02 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 412.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:03 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 39.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:04 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 4.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:05 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 415.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:06 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 42.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:07 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 7.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:08 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 418.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:09 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 45.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:10 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 10.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:11 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 421.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:12 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 48.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:13 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 13.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:14 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 424.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:15 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 51.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:16 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 16.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:17 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 427.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:18 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 54.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:19 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 19.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:20 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 430.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:21 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 57.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:22 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 22.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:23 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 433.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:24 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 60.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:25 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 25.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:26 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 436.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:27 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 63.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:28 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 28.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:29 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 439.501 ms  statement: select * from sailings where route_id = 12 order by departs_at;
+2026-11-24 15:00:30 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 66.211 ms  statement: select count(*) from bookings where sailing_id = 3301;
+2026-11-24 15:00:31 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  duration: 31.904 ms  statement: update bookings set seats = 2 where id = 88412;
+2026-11-24 15:00:40 UTC [4101]: user=admin,db=bookings,app=psql,client=10.0.1.7 LOG:  disconnection: session time: 0:00:39.120 user=admin database=bookings host=10.0.1.7 port=51644

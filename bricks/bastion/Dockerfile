@@ -7,10 +7,14 @@
 # and the monitoring web interfaces when the scenario routes any (v0.4
 # master spec 7.3, D224). Since 0.8.0 (the owner's ruling of 2026-11-23)
 # neither SSH nor the web front asks for a password; the home's Access
-# section lists the credentials the players' tools need.
+# section lists the credentials the players' tools need. 0.9.0 (v1.1
+# master spec 7.6, 8.1 to 8.4, 9.4; capture W2 §2, §4, §5, §8): the Fogbank
+# console (the s6 service `console`, render-console) and the `fogbank`
+# CLI's read verbs, both reading /run/fogbank/state.json, its player
+# documentation at /usr/local/share/gm/fogbank.md, and pgBadger.
 # Generic image: no scenario content. The starter pack and the secrets
 # arrive at run time at the fixed paths declared in brick.yaml.
-# Build:  docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
+# Build:  docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -54,6 +58,10 @@ ADD --checksum=sha256:e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8
 # v0.6 (master spec 7.7; gate G6, cleared 2026-11-17): jq, to read
 # Prometheus' API, and tmux, from Debian too, unpinned; jq also reads the
 # partners' status file (capture W2 item 1).
+# v1.1 (0.9.0; master spec 7.6, gate G4, spec D682): pgBadger from the
+# PGDG repository, as in the PostgreSQL brick, for the managed servers'
+# logs the players download; it brings Perl in full, whose core JSON::PP
+# render-console and the `fogbank` CLI read the state file with.
 RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
@@ -64,7 +72,7 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
         "postgresql-client-${PG_MAJOR}" \
         openssh-server openssh-client openssl procps less nano vim-tiny nginx cmark-gfm curl \
-        jq tmux zlib1g; \
+        jq tmux zlib1g pgbadger; \
     tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz; \
     tar -C / -Jxpf /tmp/s6-overlay-x86_64.tar.xz; \
     rm -f /tmp/s6-overlay-noarch.tar.xz /tmp/s6-overlay-x86_64.tar.xz; \
@@ -88,6 +96,8 @@ RUN set -eux; \
     curl --version; \
     jq --version; \
     tmux -V; \
+    pgbadger --version; \
+    perl -MJSON::PP -e 1; \
     test -f /etc/nginx/mime.types; \
     printf '| a |\n|---|\n| 1 |\n' | cmark-gfm -e table | grep -q '<table>'; \
     printf '<b>x</b>\n' | cmark-gfm | grep -q 'raw HTML omitted'
@@ -104,7 +114,7 @@ RUN set -eux; \
     # fixed in-container paths for the starter pack, secrets, validator,
     # and the mount point of the `hostkeys` volume
     install -d -m 0755 /opt/gm /opt/gm/starter /opt/gm/secrets /opt/gm/validator \
-        /opt/gm/docs /opt/gm/docs/bricks; \
+        /opt/gm/docs /opt/gm/docs/bricks /opt/gm/fogbank /usr/local/share/gm; \
     install -d -m 0700 /var/lib/gm-sshd-keys; \
     # read-only root: temporary files live under /run (see gm-entrypoint)
     rm -rf /tmp /var/tmp; \
@@ -113,18 +123,29 @@ RUN set -eux; \
 
 COPY --from=rootfs-modes /rootfs/ /
 COPY validator/validate.sh /opt/gm/validator/validate.sh
+# /docs/fogbank's source (v1.1 master spec 11), rendered at start-up in a
+# game with Fogbank servers only.
+COPY docs/fogbank.md /usr/local/share/gm/fogbank.md
 
 # Protected files: root-owned, read-only for everyone else.
 RUN set -eux; \
     chown -R root:root /etc/s6-overlay /usr/local/sbin /usr/local/bin /opt/gm/validator \
         /etc/ssh/sshd_config /etc/ssh/ssh_config.d/gm-game.conf /etc/motd /etc/profile.d/gm-bastion.sh; \
     chown root:root /usr/local/lib/gm/healthcheck /usr/local/lib/gm/html-ids /usr/local/lib/gm/pages.sh \
-        /usr/local/lib/gm/render-status; \
+        /usr/local/lib/gm/render-status /usr/local/lib/gm/render-console /usr/local/lib/gm/Fogbank.pm \
+        /usr/local/share/gm/fogbank.md; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/lib/gm/healthcheck /opt/gm/validator/validate.sh \
-        /usr/local/lib/gm/html-ids /usr/local/lib/gm/render-status \
+        /usr/local/lib/gm/html-ids /usr/local/lib/gm/render-status /usr/local/lib/gm/render-console \
+        /usr/local/bin/fogbank \
         /etc/s6-overlay/s6-rc.d/sshd/run /etc/s6-overlay/s6-rc.d/web-front/run \
-        /etc/s6-overlay/s6-rc.d/status-pages/run; \
-    chmod 0644 /usr/local/lib/gm/pages.sh; \
+        /etc/s6-overlay/s6-rc.d/status-pages/run /etc/s6-overlay/s6-rc.d/console/run; \
+    chmod 0644 /usr/local/lib/gm/pages.sh /usr/local/lib/gm/Fogbank.pm /usr/local/share/gm/fogbank.md; \
+    # the console's renderer and the CLI compile, and the CLI runs as
+    # player (v1.1): no state file at build, so `servers` exits 1
+    perl -c /usr/local/lib/gm/render-console; \
+    perl -c /usr/local/bin/fogbank; \
+    su -s /bin/sh player -c 'fogbank --help' | grep -q '^usage: fogbank'; \
+    if su -s /bin/sh player -c 'fogbank servers' 2>/dev/null; then exit 1; fi; \
     printf '# A\n\n## B c\n\n## B c\n\n[p](partners.md#b-c)\n' | cmark-gfm -e table \
         | perl /usr/local/lib/gm/html-ids | grep -q '<h2 id="b-c-1">'; \
     chmod 0644 /etc/ssh/sshd_config /etc/ssh/ssh_config.d/gm-game.conf /etc/motd /etc/profile.d/gm-bastion.sh; \
@@ -140,6 +161,8 @@ EXPOSE 22 8080
 # gm-entrypoint prepares /run, the sshd host key, the player's home,
 # starter pack and ~/reports/, the web front's configuration and pages,
 # then execs s6-overlay's /init,
-# which supervises `sshd`, `web-front` and `status-pages` (the partners'
-# status pages, every minute, when the game has a status file).
+# which supervises `sshd`, `web-front`, `status-pages` (the partners'
+# status pages, every minute, when the game has a status file) and
+# `console` (the Fogbank console's pages, when the game has Fogbank
+# servers).
 ENTRYPOINT ["/usr/local/sbin/gm-entrypoint"]
