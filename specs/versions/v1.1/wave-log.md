@@ -714,3 +714,36 @@ OKAY. Nothing left behind; worktree removed, branch kept.
   the live test in one context), $10.98.
 
 **Chunk 9 dispatched** (coding-leader).
+
+**Chunk 9 stopped** (WIP `9bd1ef6` on `v1.1-c9-five-faults`, worktree
+kept) on an **architectural decision nobody captured**: `gmctl check`
+(`tools/gm/checks.py`, outside the chunk's Files) runs a sealed check
+inside the node with only `FAULT_*`, `CHECK_WINDOW_SECONDS`,
+`CHECK_THRESHOLD` and `CHECK_SINCE`; nothing carries the host-side
+events and usage files, the server's current type or the answer key's
+`expected_types` into it, which master spec 10.3 and the chunk say the
+checks read. The owner's four points:
+1. what a provider fault's check receives (proposal: `CHECK_SERVER_TYPE`,
+   `CHECK_EXPECTED_TYPES` with the ladder's order, the server's current
+   events and usage lines as one-line JSON; or figures computed GM-side);
+2. where the capacity check judges "the named job's next run" (the job
+   runs on a scheduler node; sealed checks have no `on:`);
+3. `cost-oversized-server`'s "peak use since stays under 90%" right
+   after a downsize, when no game hour has closed (e.g. exit 3 "too
+   soon");
+4. the capacity history signature "an out-of-memory kill per run": no
+   `HISTORY_KINDS` kind, no OOM series scraped.
+- Built, live on `v11test-c9-4d4wnv` (14 PASS): `managed-pending-reboot`
+  (present while pending, fixed after a reboot), `cost-idle-server`,
+  `cost-storage-over-allocated` (present throughout). 706 unit tests
+  OK. Not started: `capacity-undersized-server`, `cost-oversized-server`.
+  Nothing left behind. The live script is in the driver's scratchpad
+  only.
+- Note: the pending-reboot check compares other settings' values as
+  text (blanks and case aside); `8MB` against `8192kB` would read
+  present (`gm.md` says so).
+- Figures so far: see the chunk's line at merge.
+
+**Routed to spec-writer** for the capture (and any master spec 10.3 /
+10.5 change), under the owner's delegation; anything that changes the
+players' or the GM's stated game goes to the owner.

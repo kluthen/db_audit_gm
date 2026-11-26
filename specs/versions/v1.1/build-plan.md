@@ -798,7 +798,7 @@ Docker: heavy
 
 ### Chunk 9 — The five faults
 
-Status: in progress
+Status: blocked (on a capture: what a provider fault's check receives)
 Wave: 3
 Depends on: chunks 1, 3, 5
 Architecture capture: none.
