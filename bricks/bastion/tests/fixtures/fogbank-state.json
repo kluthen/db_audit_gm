@@ -1,0 +1,72 @@
+{
+  "format": 1, "kind": "fogbank", "source": "provider",
+  "written_at": "2026-11-24T15:30:00Z", "now": "2026-11-24T15:30:00+00:00",
+  "accepting": true, "account": "Skerrow Ferries Ltd", "currency": "€",
+  "use_since": "2026-11-24T10:00:00+00:00",
+  "servers": [
+    {"name": "bookings", "kind": "managed-db", "type": "mem.m", "zone": "host-1",
+     "write_policy": "fixable",
+     "storage": {"size": "200G", "gib": 200, "class": "standard", "used_gib": 1.4},
+     "price": {"compute": 210.0, "storage": 240.0, "total": 450.0},
+     "status": "available", "queued": 0,
+     "use": {"summary": {"cpu_avg": 0.081, "cpu_peak": 0.312, "memory_avg": 0.142,
+                         "memory_peak": 0.155, "oom_kills": 0, "throttled_seconds": 0.0},
+             "hours": [{"hour": "2026-11-24T15:00:00+00:00", "type": "mem.m", "samples": 30,
+                        "cpu_avg": 0.074, "cpu_peak": 0.296, "memory_avg": 0.261,
+                        "memory_peak": 0.288, "oom_kills": 0, "throttled_seconds": 0.0,
+                        "storage_used_gib": 1.4}]},
+     "managed": {"parameters": [{"name": "shared_buffers", "value": "{memory}/4",
+                                 "computed": "256MB", "context": "static", "state": "applied"}],
+                 "pending_reboot": [],
+                 "extensions": [{"name": "pg_stat_statements", "database": null}],
+                 "logs": [{"file": "postgresql-2026-11-24_000000.log", "bytes": 48213,
+                           "modified": "2026-11-24T15:00:02+00:00"}]}},
+    {"name": "old-bookings", "kind": "vm", "type": "std.l", "zone": "host-1",
+     "write_policy": "fixable",
+     "storage": {"size": "50G", "gib": 50, "class": "standard", "used_gib": 1.1},
+     "price": {"compute": 180.0, "storage": 60.0, "total": 240.0},
+     "status": "available", "queued": 0,
+     "use": {"summary": {"cpu_avg": 0.002, "cpu_peak": 0.01, "memory_avg": 0.031,
+                         "memory_peak": 0.033, "oom_kills": 0, "throttled_seconds": 0.0},
+             "hours": []},
+     "managed": null}
+  ],
+  "types": [
+    {"name": "std.l", "family": "std", "size": "l", "cpu": 1, "memory_mib": 1024,
+     "label": "Standard, size L: 1 vCPU, 1 GiB", "monthly": {"vm": 180.0, "managed-db": 315.0}},
+    {"name": "mem.m", "family": "mem", "size": "m", "cpu": 0.5, "memory_mib": 1024,
+     "label": "Memory, size M: 0.5 vCPU, 1 GiB", "monthly": {"vm": 120.0, "managed-db": 210.0}}
+  ],
+  "storage": [{"class": "standard", "monthly_per_gib": 1.2}],
+  "events": [
+    {"seq": 1, "at": "2026-11-24T15:02:03+00:00", "event": "request",
+     "request": "20261124T150202Z-3f9a1c", "verb": "resize", "origin": "cli",
+     "server": "bookings", "args": {"server": "bookings", "type": "mem.m"}, "message": ""},
+    {"seq": 2, "at": "2026-11-24T15:02:04+00:00", "event": "status", "request": null,
+     "verb": null, "origin": null, "server": "bookings", "status": "modifying",
+     "message": "resizing from mem.l to mem.m"},
+    {"seq": 3, "at": "2026-11-24T15:02:41+00:00", "event": "outcome",
+     "request": "20261124T150202Z-3f9a1c", "verb": "resize", "origin": "cli",
+     "server": "bookings", "outcome": "done", "message": "resized from mem.l to mem.m",
+     "type": "mem.m"},
+    {"seq": 4, "at": "2026-11-24T15:02:41+00:00", "event": "status", "request": null,
+     "verb": null, "origin": null, "server": "bookings", "status": "available", "message": ""}
+  ],
+  "bill": {
+    "account": "Skerrow Ferries Ltd", "budget": {"monthly": 850, "currency": "€"},
+    "period": {"start": "2026-11-01T00:00:00+00:00", "end": "2026-12-01T00:00:00+00:00"},
+    "now": "2026-11-24T15:30:00+00:00",
+    "monthly": 690.0, "spend": 699.53, "forecast": 843.67, "status": "at risk",
+    "servers": [
+      {"name": "bookings", "kind": "managed-db", "type": "mem.m", "storage": "200G",
+       "hours": 567.5, "monthly": 450.0, "spend": 512.95, "forecast": 606.96},
+      {"name": "old-bookings", "kind": "vm", "type": "std.l", "storage": "50G",
+       "hours": 567.5, "monthly": 240.0, "spend": 186.58, "forecast": 236.71}
+    ],
+    "days": [{"day": "2026-11-01", "spend": 29.59}, {"day": "2026-11-24", "spend": 18.98}],
+    "dimensions": {"compute": {"monthly": 390.0, "spend": 466.31, "forecast": 547.78},
+                   "storage": {"monthly": 300.0, "spend": 233.22, "forecast": 295.89}},
+    "changes": [{"at": "2026-11-24T15:02:41+00:00", "server": "bookings",
+                 "from": "mem.l", "to": "mem.m", "effect": -210.0}]
+  }
+}

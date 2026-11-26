@@ -35,7 +35,7 @@ class TestGameId(unittest.TestCase):
 
 
 POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.6.0"
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.8.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.9.0"
 M = 1024 ** 2
 # the fixture's two images on the default fake engine: the shared base once
 FIXTURE_IMAGES = BASE_LAYER[1] + 2 * OWN_LAYER_SIZE         # 278M

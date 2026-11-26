@@ -10,8 +10,10 @@ html_escape() {
     sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g'
 }
 
-# page_open <title, escaped> [home]: the document's head and the body's
-# start; `home` leaves out the link home.
+# page_open <title, escaped> [home] [css]: the document's head and the
+# body's start; `home` leaves out the link home; <css>, the console's own
+# rules (v1.1), goes at the stylesheet's end. Without it every page is as
+# before.
 page_open() {
     cat <<PAGE
 <!DOCTYPE html>
@@ -53,6 +55,9 @@ blockquote { margin: 1rem 0; padding: 0.1rem 1rem; border-left: 4px solid var(--
 hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 nav.home { padding: 0.75rem 0; border-bottom: 1px solid var(--line); font-weight: 600; }
 nav.home a { text-decoration: none; }
+PAGE
+    [ -z "${3:-}" ] || printf '%s\n' "$3"
+    cat <<PAGE
 </style>
 </head>
 <body>
