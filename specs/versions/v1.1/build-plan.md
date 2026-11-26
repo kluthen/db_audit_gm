@@ -72,7 +72,7 @@ released (G3).
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
-| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4 merged; 5, 6 paused at WIP) |
+| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4, 5 merged; 6 paused at WIP) |
 | 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
 
@@ -422,7 +422,15 @@ only, no image file; its build and stack test run at the wave gate)
 
 ### Chunk 5 — The provider
 
-Status: in progress (paused, WIP e5ee5d4 on v1.1-c5-provider)
+Status: merged (w2, 29d3c03)
+Record: 278e324 (5a), 005130b (5b), merged 29d3c03. No spec or W2
+deviation. Stack test passed (resize, unfit refusal, reboot, drift,
+rollback via `wal_buffers` 1500MB on `std.m`, teardown with no unit
+left); the web front stays on 8080 (the format fixes it), SSH on
+22622. Clean restart of `archive` at `mem.l`: 12 s against 120 s.
+For W2/spec notes: the usage file is set aside with the events file
+at a restart; D700 followed over master spec 8.5's wording. Left: the
+bastion's spool claimed live only from chunk 8; no GM reboot verb.
 Wave: 2
 Depends on: chunks 2, 4 (capture W2)
 Architecture capture: W2 (above).

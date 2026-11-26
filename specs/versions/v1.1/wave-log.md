@@ -371,3 +371,23 @@ merged, worktree kept. Suite 1813 OK, 2 skipped; `test_provider.py`
 run this week so, you're free to do whatever". Docker any time, still
 under the lock, `v11test-*` only, never prune. Chunk 5 resumes for its
 stack test now.
+
+**Chunk 5 merged** (`29d3c03`; 278e324, 005130b): the stack test
+passed on its third run (game `v11test-provider-59qlfn`). Fixes, test
+only: SSH alone moved (22622), the web front kept on 8080 since the
+format fixes it (the test exits 2 if 22622 or 8080 is taken); the
+rollback's `wal_buffers` raised to 1500MB (the host's swap let 700MB
+fit `std.m`); the state file re-read for up to six 5 s rounds.
+**Measurement**: clean restart of `archive` at `mem.l`,
+`shared_buffers` 1GB, 823 MB table written: 12 s from rebooting to
+available, against the 120 s health timeout (no `pg_buffercache`, so
+dirty pages not counted). Post-merge: 340 tests of the touched
+modules OK; full suite 1813 OK before (no Python changed since).
+Nothing left: no `v11test-*` object, no provider unit.
+- For the gate: the provider stack test needs 22622 and 8080 free.
+- For spec-writer at the gate: W2 §5.2's usage file at a restart;
+  master spec 8.5's "straight to the provider" against D700.
+- Figures: 3 agents, 195 tool calls, 31.4M tokens in / 212k out, max
+  context 308k (the first resumed owner; over 300k), $13.48.
+
+**Chunk 6 resumes** next, from WIP `395a65f`.
