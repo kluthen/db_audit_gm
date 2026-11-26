@@ -1,18 +1,21 @@
-# v1.1 — Fogbank interfaces (capture W2)
+# v1.1 — Fogbank interfaces (captures W2 and W3)
 
-Status: v3 (2026-11-26), settled. v3: the players' form of a GM request
+Status: v4 (2026-11-27), settled. v4: capture W3, what a provider
+fault's sealed check receives (§10; spec D714–D717), recorded in wave 3
+when chunk 9 stopped on it. v3: the players' form of a GM request
 (§4.1, §4.2, §5.1, §7; spec D712). v2: wave 2's choices written in
 (§5.1, §5.2, §5.3, §6.3, §7; spec D704, D707). v1 (2026-11-25): capture
 W2 of the [build plan](build-plan.md), recorded before wave 2's code
 (spec D699–D702). Chunks 4, 5 and 6 build to it side by side; chunks 7 and 8
 plug into it in wave 3, and v1.2's panel adds the second request kind
-on it.
+on it. §10 is capture W3, which chunk 9 builds.
 
 The [master spec](master-spec.md) wins on behaviour. This document fixes
 what the spec leaves to the build: the names, keys, types and calls that
 three chunk owners must share without seeing each other's code. Nothing
 here is a chunk's to change. A change is a plan revision, made by
-spec-writer. Code cites it as "capture W2 §<n>".
+spec-writer. Code cites §1 to §9 as "capture W2 §<n>", §10 as "capture
+W3 §10.<n>".
 
 ## 1. Labels and the environment
 
@@ -783,3 +786,158 @@ HOOKS = {
 | §6.3 `requests.py` | 5 | 7, 8, v1.2's panel |
 | §7 `ACTIONS`, `HOOKS`, `Context` | 5 | 7 (`managed.py`) |
 | §8 `only_with_provider_kind` | 4 (the loader, `localimpl`, `postgres`) | 6 (the bastion's declaration) |
+| §10 A provider fault's sealed check (capture W3) | 9 (9a: §10.1 to §10.3, §10.6; 9b: §10.4, §10.5, §10.7) | 10 (`game-master-evaluation`'s too soon), 11 (`f1`'s `runner` and `key`) |
+
+## 10. A provider fault's sealed check (capture W3)
+
+Recorded on 2026-11-27, when chunk 9 stopped on it (spec D714–D717).
+Master spec 10.3 and 10.5 say what these checks judge. `gmctl check`
+(`tools/gm/checks.py`) runs every sealed check inside a node, while the
+events and usage files (§5) live on the host; this section fixes what
+`gmctl check` reads for such a check and what it hands it.
+
+### 10.1 Figures, not files
+
+- **For an instance whose fault has `injection.kind: provider`**,
+  `check_plan` reads on the GM side, before the check runs: the
+  server's `fogbank.type` label (`provider.service_type`), and the
+  current events and usage files (`requests.read_events`), never a set
+  aside one (§5.2; spec D704). It hands the check the figures of
+  §10.2 as environment variables, never the files' lines.
+- **Why figures** (spec D714):
+  - a check is POSIX shell by its contract, and parsing JSON lines in
+    shell is each script's own fragile code;
+  - the lines don't fit an environment: one usage line per server per
+    game hour, about 250 bytes, passes the 128 KiB one variable may hold
+    within a month of real aging;
+  - which hours count is one rule, written and tested once in Python.
+- Other instances get none of these variables.
+- **An error, nothing run:** a server whose label cannot be read, or
+  whose label is not the `type` of its last event carrying one. The
+  instance's line is `error`, naming `gmctl provider status`.
+
+### 10.2 The variables
+
+| Variable | Value |
+|---|---|
+| `CHECK_SERVER_TYPE` | the instance's node's current type: its label |
+| `CHECK_SERVER_TYPE_SINCE` | when that type took effect: the `at` of the server's last event carrying `type` (§5.1), as `YYYY-MM-DDTHH:MM:SSZ` in UTC; empty when there is none (the scenario's type, since the game began) |
+| `CHECK_LADDER` | every type in ladder order, `<name>:<cpu>:<memory MiB>`, space-separated (`std.s:0.25:256 std.m:0.5:512 ...`), from `fogbank.ladder()` |
+| `CHECK_EXPECTED_TYPES` | the instance's answer-key `expected_types`, space-separated; set only when the entry has them |
+| `CHECK_USE_HOURS` | the number of counted hours (below) |
+| `CHECK_USE_CPU_PEAK`, `CHECK_USE_MEMORY_PEAK` | the counted hours' highest `cpu_peak` and `memory_peak`, as the file writes them (shares of the type); empty when none is counted |
+| `CHECK_USE_OOM_KILLS` | the counted hours' `oom_kills`, summed |
+| `CHECK_USE_NEXT_SECONDS` | real seconds until the current game hour's record can be in the file: to that hour's end, plus `SAMPLE_PERIOD` (the provider writes a closed hour at its next sample, §5.3); at least 1 |
+
+**The counted hours** are the server's records in the current usage
+file whose `type` is `CHECK_SERVER_TYPE`, whose `cpu_peak` and
+`memory_peak` are not null, and whose hour ends after
+`CHECK_SERVER_TYPE_SINCE` (every one when it is empty).
+
+- The hour the type changed in counts when its last sample was at the
+  new type. Its earlier samples are shares of the previous type, lower
+  after a downsize, so they can only make a verdict stricter.
+- A check right after a resize so waits about an hour at most (§10.5).
+
+### 10.3 Comparing types
+
+- **"T, or larger" than E:** T has at least E's CPU and at least E's
+  memory. **"T at most" X:** at most X's CPU and at most its memory.
+- On v1.1's ladder these orders form one chain, which is also the price
+  order: `std.s`, `mem.s`, `std.m`, `mem.m`, `std.l`, `mem.l`, `std.xl`,
+  `mem.xl`, `std.2xl`. No two types are left incomparable. A later
+  ladder that breaks the chain keeps the rule as stated.
+- The check compares with `CHECK_LADDER`'s figures.
+
+### 10.4 The capacity check (`capacity-undersized-server`)
+
+- **Where it runs:** on the node that runs the job, through
+  `sealed_check.on: runner` (§10.6; spec D715). The fault's parameters:
+  - `runner`, required: the `scheduler` node whose job the type
+    starves. On a `scheduler` server, the server itself; on a `postgres`
+    server, the scheduler whose job's queries it serves;
+  - `job`: the job's name, as `check-runs` takes it;
+  - `key`: the job's key, for the signature (§10.7).
+
+  The `CHECK_SERVER_*` and `CHECK_USE_*` figures are the instance's node's,
+  the server's, wherever the check runs.
+- **The judged moment:** `CHECK_SINCE`, as for any check judging runs
+  (the hand-over, before it the planting, raised by `--since`; the check
+  raises it to the runner's last reload), raised on the GM side to
+  `CHECK_SERVER_TYPE_SINCE` when that is later. A run before the resize
+  never counts: 10.5 judges the job's next run.
+- **The verdict:**
+  - without `CHECK_EXPECTED_TYPES` (a `report` instance): present
+    throughout, judged on the report;
+  - `CHECK_SERVER_TYPE` not one of `CHECK_EXPECTED_TYPES` or larger:
+    present;
+  - a run of `job` completed since the judged moment (`check-runs
+    since`, then `check-runs runs <job> <since>`): fixed;
+  - else too soon, with the time to the job's next run (`check-runs
+    next <job>`), as every check judging runs.
+- **"Without an out-of-memory kill" is the run's completion.** A kill
+  ends the run unfinished:
+  - on a `scheduler` server it kills the program mid-run, so the log has
+    no `phase=end status=ok` for it;
+  - on a `postgres` server it kills the job's backend, so the run ends
+    in error.
+
+  The server's kill count is not read apart.
+
+### 10.5 The oversized check (`cost-oversized-server`)
+
+- **The target** is the instance's parameter `target`, a type: the
+  fault's own parameter, as the format has it, not an answer-key key.
+- **The verdict** (spec D716):
+  - `CHECK_SERVER_TYPE` not at most `target`: present;
+  - `CHECK_USE_HOURS` 0: too soon, first line
+    `remaining=$CHECK_USE_NEXT_SECONDS`. `gmctl check` prints it as
+    `<N> s of the window remain`;
+  - `CHECK_USE_CPU_PEAK` or `CHECK_USE_MEMORY_PEAK` at 0.9 or above, or
+    `CHECK_USE_OOM_KILLS` above 0: present. The downsize went too far, a
+    change that harmed (master spec 9.5);
+  - else fixed.
+- **"Peak use" is CPU and memory both**, as the console sets them
+  against the type. Memory is `memory.current`, page cache included
+  (§4.5): the fault's preconditions ask for data and cache that stay well
+  under the target's memory.
+- **One closed hour is enough.** 10.5 judges the peak since the change,
+  not over a day. When the players resized just before a busy period,
+  the GM reads the later hours on the console.
+
+### 10.6 `sealed_check.on`
+
+- A fault's `sealed_check` may name `on: <parameter>`, as an
+  `injection.scripts` item does (spec D459; spec D715):
+  - a required parameter of the fault;
+  - its value in the instance names a node of the topology that runs a
+    brick the fault's `applies_to` names.
+- **The loader** checks it as it checks a script's `on` (`model.py`).
+- **`gmctl check`** runs the check on that node, as `run_as`. A game
+  without that node is refused before anything runs, as `gmctl inject`
+  refuses a script's.
+- **The `scenario-format` skill** states it, with §10.2's variables, in
+  `SKILL.md` and the fault template.
+
+### 10.7 The capacity fault's history signature
+
+No new kind (spec D717). One `counter_per_call` entry:
+
+```yaml
+history:
+  - kind: counter_per_call          # an out-of-memory kill per run (master spec 10.5)
+    series: 'node_health_memory_oom_kills_total{node="{INSTANCE_NODE}"}'
+    key: '{KEY}'
+    node: '{RUNNER}'
+    per_call: 1
+```
+
+- The series is the `prometheus` brick's node-health companion's
+  (`memory.events` `oom_kill`), on the server.
+- A run counts one call under its job's key (the scheduler's
+  `docs/gm.md`), so the entry adds one kill per run on the runner.
+  Chunk 9b's test checks it for a script job's run in the fill's
+  records.
+- In a game whose tail lacks the series (no Prometheus, or the server
+  not scraped) the entry has nothing to ride on, and forges nothing. The
+  evidence is then the console's and the job's log.

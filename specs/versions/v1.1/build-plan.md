@@ -1,6 +1,10 @@
 # v1.1 — Build plan
 
-Status: v8 (2026-11-26): G4's chunk 8 preflight (spec D713): no
+Status: v9 (2026-11-27): capture W3, what a provider fault's sealed
+check receives (spec D714–D717, [fogbank-interfaces.md](fogbank-interfaces.md)
+§10): chunk 9 gains `checks.py`, `sealed_check.on` and their tests and
+splits in two; chunk 10's evaluation and chunk 11's `f1` follow it.
+v8 (2026-11-26): G4's chunk 8 preflight (spec D713): no
 `systemd` by naming `systemd-standalone-sysusers`, the build's floors,
 the bastion's `brick.yaml` and `docs/gm.md` in chunk 8's Files.
 v7 (2026-11-26): the GM's requests in the players' form (spec
@@ -117,7 +121,8 @@ wave 4 gate (G5) ──> release gate
     `bricks/bastion/`;
   - in wave 3, 7 is `tools/gm/managed.py`, `model.py`'s managed lists,
     `inject.py` and `fill.py`, 8 is `bricks/bastion/`, and 9 is
-    `faults/`.
+    `faults/`, `checks.py` and `model.py`'s sealed-check rules, after 7
+    is merged (κ = 1).
 
 ## Workflow deltas
 
@@ -801,43 +806,76 @@ Docker: heavy
 Status: blocked (on a capture: what a provider fault's check receives)
 Wave: 3
 Depends on: chunks 1, 3, 5
-Architecture capture: none.
+Architecture capture: W3
+([fogbank-interfaces.md](fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3)
+§10): the figures `gmctl check` hands a provider fault's check;
+`sealed_check.on`; the capacity and oversized verdicts; the capacity
+signature.
 Docker: light
 
 - Goal: the capacity and cost faults exist and their checks judge what
   master spec 10.5 says.
 - Scope: in:
+  - `gmctl check`'s figures for a provider fault's check (W3 §10.1 to
+    §10.3) and `sealed_check.on` (§10.6): the loader, `checks.py`, and
+    the `scenario-format` skill's lines;
   - `capacity-undersized-server` (`tail-only`, with `tail_covers` the
-    job's time);
+    job's time; W3 §10.4, §10.7);
   - `cost-idle-server`;
-  - `cost-oversized-server`;
+  - `cost-oversized-server` (W3 §10.5);
   - `cost-storage-over-allocated`;
   - `managed-pending-reboot`.
 
-  Each has its `fault.yaml`, `checks/fixed.sh`, `checks/probe.md`,
+  Each fault has its `fault.yaml`, `checks/fixed.sh`, `checks/probe.md`,
   `gm.md`, `aging.fake` and history signature.
 
   The checks read the current `provider-events.yaml` and
-  `provider-usage.yaml` only: a game restart sets both aside, and the
-  new game's use starts from its `use_since` (W2 §5.2; spec D704).
-- Files: `faults/capacity-undersized-server/`, `faults/cost-idle-server/`,
-  `faults/cost-oversized-server/`, `faults/cost-storage-over-allocated/`,
-  `faults/managed-pending-reboot/` (all new);
-  `tools/tests/test_fake_aging_faults.py`.
+  `provider-usage.yaml` only, through `gmctl check`'s figures: a game
+  restart sets both aside, and the new game's use starts from its
+  `use_since` (W2 §5.2; spec D704).
+- Files:
+  - `tools/gm/checks.py`, `tools/tests/test_checks.py`;
+  - `tools/gm/model.py` (`sealed_check.on`), `tools/tests/test_model.py`;
+  - `.claude/skills/scenario-format/SKILL.md`,
+    `.claude/skills/scenario-format/templates/fault.yaml`;
+  - `faults/capacity-undersized-server/`, `faults/cost-idle-server/`,
+    `faults/cost-oversized-server/`, `faults/cost-storage-over-allocated/`,
+    `faults/managed-pending-reboot/` (all new);
+  - `tools/tests/test_fake_aging_faults.py`.
 - Spec sections: [master spec](master-spec.md#105-the-five-new-faults)
   10.5, [10.3](master-spec.md#103-a-fault-planted-by-the-provider),
   [9.5](master-spec.md#95-how-evaluation-judges-capacity-and-cost-findings);
   item 9; capture W2
-  [§5](fogbank-interfaces.md#5-events-and-the-usage-file).
+  [§5](fogbank-interfaces.md#5-events-and-the-usage-file); capture W3
+  [§10](fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3).
 - Atoms: none.
 - Done when:
-  - each fault loads in `fixture-fogbank`;
+  - `gmctl check` hands a provider instance §10.2's figures, counts the
+    hours as §10.2 says, raises a capacity check's `CHECK_SINCE` to the
+    type's change, runs a check with `sealed_check.on` on the node its
+    parameter names, and refuses one whose node the game lacks (unit
+    tests, the files and the label faked);
+  - the loader refuses a `sealed_check.on` as it refuses a script's
+    `on` (unit tests);
+  - each fault loads in `fixture-fogbank`; the capacity fault in a copy
+    of it with a `scheduler` 0.4.0 server whose job outgrows `std.s`,
+    the fixture itself unchanged;
   - each check reads `present` planted and `fixed` after its
-    resolution, on a throwaway game;
+    resolution, on a throwaway game; `cost-oversized-server`'s reads
+    too soon after the downsize until a game hour at the new type has
+    closed;
   - the two report-only checks read `present` throughout.
 - Verification: chunk checks.
-- Split rule: 9a the capacity fault and the pending reboot; 9b the
-  three cost faults.
+- Split rule: split, as the brief passes five source files, each half
+  its own commit:
+  - 9a: W3 §10.1 to §10.3 and §10.6 (`checks.py`, `model.py`, their
+    tests, the `scenario-format` lines), with the three faults the WIP
+    `9bd1ef6b` built (`managed-pending-reboot`, `cost-idle-server`,
+    `cost-storage-over-allocated`), rechecked live on the new
+    `checks.py`;
+  - 9b: `capacity-undersized-server` and `cost-oversized-server` on it
+    (W3 §10.4, §10.5, §10.7), and their lines of
+    `test_fake_aging_faults.py`.
 
 ### Chunk 10 — The GM's skills and the game assistant
 
@@ -856,7 +894,8 @@ Docker: none
     naming the console and the master user; planting with `gmctl
     provider apply` and `params`, one setting a `params`, spec D712);
   - `game-master-evaluation` (the events file, `expected_types`,
-    `saving`, master spec 9.5);
+    `saving`, master spec 9.5; a provider check's too soon, capture W3
+    §10.4, §10.5);
   - `scenario-document`'s template (the Fogbank section);
   - `network-overview` (a server's kind and type in its sizing line);
   - `gmctl.md`;
@@ -905,6 +944,8 @@ Docker: light (fit and render only; the deploy is G5's)
     night's payments in memory: past 256 MiB on a busy night, well under
     512 MiB);
   - the data files;
+  - `f1`'s parameters gain `runner: settlement` and `key`, the key of
+    `settle-payments` in its `jobs.yaml` (capture W3 §10.4);
   - its README generated by the `scenario-document` skill.
 
   It lists no domains, so it has no data register and no network

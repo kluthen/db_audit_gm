@@ -25,7 +25,9 @@ spec D704); the GM's requests through the GM-side spool, and
 D706); the Events page listing status changes too (8.2; spec D708);
 the measured resize downtime and restart time (6.8, 19; spec D710); the
 GM's requests shown to the players as the customer's own (6.11, 8.1,
-8.2; spec D712).
+8.2; spec D712). From wave 3: what a provider fault's sealed check
+receives, and how the capacity and oversized checks judge (10.2, 10.3,
+10.5; spec D714–D717, capture W3).
 
 The note below is the consolidation's, kept as written.
 
@@ -1056,7 +1058,7 @@ provider:
 - **`expected_types`**, on an instance of a `capacity` fault whose
   resolution includes `fix`: a non-empty list of types that resolve it,
   each fitting at set-up (6.5). Its sealed check accepts any of them, or
-  larger.
+  larger: at least as much CPU and memory (spec D716).
 - **`saving`**, on an instance of a `cost` fault: the recommended
   change's monthly saving, after `price_scale`.
 - **A new evidence location, `console:<page>`**: a page of the console
@@ -1080,9 +1082,14 @@ provider:
 
 **Its sealed check reads, as the GM:**
 
-- the service's spec and labels;
-- `provider-events.yaml` and `provider-usage.yaml`;
-- on `managed-db`, `pg_settings`, through the check helper.
+- the server's current type, the provider's events and its use.
+  `gmctl check` reads the service's label and the current
+  `provider-events.yaml` and `provider-usage.yaml` on the GM side, and
+  hands the check their figures (spec D714);
+- on `managed-db`, `pg_settings`, through the check helper;
+- for a check judging a job's runs, the runs on the node running the
+  job, which may be another node than the server (`sealed_check.on`;
+  spec D715).
 
 ### 10.4 The loader's checks
 
@@ -1126,7 +1133,7 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 |---|---|---|---|---|---|
 | `capacity-undersized-server` | `capacity` | `scheduler` 0.4.0, `postgres` 0.6.0 | the server's `type` (`seed`) | `fix`, `report` | the type is one of `expected_types` or larger, and the named job's next run completed without an out-of-memory kill (judges runs) |
 | `cost-idle-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 (`vm`) | a server nothing uses (`seed`) | `report`, `propose` | never in play: judged at the final answer, `present` expected |
-| `cost-oversized-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | a type far above peak use (`seed`) | `report`, `propose`, `fix` | the type is at most the answer key's target, and peak use since stays under 90% of it |
+| `cost-oversized-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | a type far above peak use (`seed`) | `report`, `propose`, `fix` | the type is at most the instance's `target`, and peak use since (CPU and memory) stays under 90% of it with no out-of-memory kill, over at least one closed game hour: too soon before (spec D716) |
 | `cost-storage-over-allocated` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | an allocation far above use (`seed`) | `report`, `propose` | judged at the final answer: an allocation cannot shrink in place |
 | `managed-pending-reboot` | `managed` | `postgres` 0.6.0 (`managed-db`) | a static setting pending in the parameter set (`state`, at T0) | `fix` | the setting is no longer pending, and its effect is present (a preloaded library loaded) |
 
@@ -1135,7 +1142,7 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 - `capacity-undersized-server` needs its job's runs during the aging.
   Its fake-aging support is `tail-only`, with `tail_covers` the job's
   time (section 19), and its signature records an out-of-memory kill
-  per run.
+  per run, on the node-health series (spec D717).
 - The `cost` faults need no aging. Their evidence is the bill and the
   use window as stated, with support `supported` and signature `none`.
 - `managed-pending-reboot` shows at once: `supported`, `none`.

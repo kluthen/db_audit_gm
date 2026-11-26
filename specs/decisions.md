@@ -582,3 +582,34 @@ Take the next number from `doc-ids`; no ID is reused.
   bastion's `brick.yaml` and `docs/gm.md` in chunk 8's Files. Now in:
   [v1.1 master spec](versions/v1.1/master-spec.md#83-forms) 8.3;
   [build plan](versions/v1.1/build-plan.md) chunk 8.
+- **D714 (2026-11-27, spec-writer under the owner's delegation, capture
+  W3 item 1): a provider fault's sealed check gets figures, not the
+  provider's files.** `gmctl check` reads the label and the current
+  events and usage files on the GM side and hands the check the figures;
+  the checks are POSIX shell, ill-suited to parse JSON lines, and the
+  lines outgrow an environment variable. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#103-a-fault-planted-by-the-provider)
+  10.3; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3)
+  10.1, 10.2; [build plan](versions/v1.1/build-plan.md) chunk 9.
+- **D715 (2026-11-27, spec-writer under the owner's delegation, capture
+  W3 item 2): the capacity check runs where the job runs, through
+  `sealed_check.on`,** as a script's `on` (D459); its judged moment is
+  raised to the type's change, and a completed run is "without an
+  out-of-memory kill". This keeps 10.5's `postgres` servers, whose job
+  runs on a scheduler node. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#103-a-fault-planted-by-the-provider)
+  10.3; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3)
+  10.4, 10.6; [build plan](versions/v1.1/build-plan.md) chunks 9, 11.
+- **D716 (2026-11-27, spec-writer under the owner's delegation, capture
+  W3 item 3): types compare by CPU and memory, and the oversized check
+  waits for one closed hour at the new type.** Peak CPU and memory under
+  90% with no kill, else present; too soon before an hour closes. The
+  target is the instance's `target` parameter, as the format has it.
+  Now in: [v1.1 master spec](versions/v1.1/master-spec.md#105-the-five-new-faults)
+  10.2, 10.5; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3)
+  10.3, 10.5.
+- **D717 (2026-11-27, spec-writer under the owner's delegation, capture
+  W3 item 4): the capacity signature needs no new history kind.** A
+  `counter_per_call` on the node-health companion's
+  `node_health_memory_oom_kills_total`, one per run of the job's key,
+  already scraped wherever a Prometheus watches the server. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#105-the-five-new-faults) 10.5;
+  [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3) 10.7.
