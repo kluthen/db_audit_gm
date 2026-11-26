@@ -765,7 +765,8 @@ class TestSampling(ProviderTest):
 
     def test_the_sampling_script_reads_the_cgroup_and_the_volume(self):
         self.round()
-        call = [c for c in self.docker.calls if c[:2] == ["exec", "-i"]][0]
+        # the sample's exec (chunk 7's hooks read db's status through psql first)
+        call = [c for c in self.docker.calls if c[:2] == ["exec", "-i"] and "sh" in c][0]
         self.assertEqual(call[-4:], ["sh", "-s", "--", "/var/lib/postgresql/19/data"])
 
     def test_every_minute_into_the_game_hours_record(self):

@@ -30,7 +30,10 @@ virtual clock from the virtual T0 to the anchor:
      `fill.quiet` with the routine, its database and its original setting,
      then its setting put under `gm_vclock`. An actor `state.yaml`'s `hold`
      lists (turned off at the deploy) is neither turned off again nor
-     listed (W2 item 10);
+     listed (W2 item 10). On a v1.1 managed-db server, where ALTER SYSTEM
+     is off, the naptime is a GM-marked line of the provider's include
+     (`managed.gm_lines_script`), its restore the line's removal, a root
+     script (spec D694);
   4. the program: its JSON on standard input, a `PAUSE <instant>` at each
      `state` fault instance's virtual planting (its inject scripts run
      unchanged on their nodes with fix 11's session means at the pause's
@@ -68,7 +71,7 @@ from pathlib import Path
 
 import yaml
 
-from . import localimpl, model
+from . import localimpl, managed, model
 from .aging import STATE_KIND, iso, now_utc, parse_instant
 from .docker import for_local_dir
 from .execnode import exec_node, node_container, node_docker
@@ -624,12 +627,14 @@ def _system_restore(auto, name):
             else f"ALTER SYSTEM RESET {name};")
 
 
-def settings_plan(node, survey, sessions, held=()):
+def settings_plan(node, survey, sessions, held=(), system=True):
     """(the SQL quieting `node` for the fill, [quiet item]) from its survey
     (W1 item 8: each item says what was turned off, how, and how to
     restore it; `left_off` items stay off for clean-restart). An actor
     whose `what` is in `held` (the deploy's hold, W2 item 10) is left to
-    the hold: neither turned off again nor listed."""
+    the hold: neither turned off again nor listed. `system` false (a
+    managed-db server, v1.1): no ALTER SYSTEM, the server settings being
+    managed_settings_plan's."""
     auto, settings, roles = survey["auto"], survey["settings"], survey["roles"]
     names = [(n, v) for n, v in QUIET_SETTINGS if n in settings]
     sql, items = [], []
@@ -648,6 +653,9 @@ def settings_plan(node, survey, sessions, held=()):
                       "how": QUIET_MEANS + ": " + ", ".join(f"{d}/{r}" for d, r in sessions)
                       + "; " + ", ".join(f"{n} = {v}" for n, v in names),
                       "left_off": False, "restore": {"user": "postgres", "sql": restore}})
+    if not system:
+        sql.append("SELECT pg_catalog.pg_reload_conf();")
+        return UNSEEN_SQL + "\n".join(sql) + "\n", items
     sql.append(f"ALTER SYSTEM SET autovacuum_naptime = {quote_literal(NAPTIME)};")
     items.append({"node": node, "what": "autovacuum_naptime (fix 7)",
                   "how": f"ALTER SYSTEM SET autovacuum_naptime = {NAPTIME}", "left_off": False,
@@ -675,6 +683,29 @@ def settings_plan(node, survey, sessions, held=()):
                       "left_off": True, "restore": {"user": "postgres", "sql": restore}})
     sql.append("SELECT pg_catalog.pg_reload_conf();")
     return UNSEEN_SQL + "\n".join(sql) + "\n", items
+
+
+def managed_settings_plan(node, survey, held=()):
+    """(root's script, [quiet item]): a managed-db server's settings for the
+    fill (v1.1 master spec 6.9; spec D694), where ALTER SYSTEM is off: the
+    naptime as a GM-marked line of the provider's include, through
+    managed.py's writer, restored by its removal. pg_cron's launches and
+    archiving have no such means here (their settings are never
+    modifiable on a managed server): a survey needing them off refuses."""
+    settings = survey["settings"]
+    archiving = settings.get("archive_mode") in ("on", "always") and (
+        settings.get("archive_command") not in (None, "", "(disabled)")
+        or settings.get("archive_library") not in (None, ""))
+    for what, needed in ((PG_CRON_WHAT, PG_CRON_SWITCH in settings), (ARCHIVING_WHAT, archiving)):
+        if needed and what not in held:
+            raise GmError(f"node {node}: a managed-db server with {what} on: the fill cannot "
+                          "turn it off there (no ALTER SYSTEM, its settings not modifiable)")
+    item = {"node": node, "what": "autovacuum_naptime (fix 7)",
+            "how": f"autovacuum_naptime = '{NAPTIME}', a GM-marked line of "
+                   f"{managed.PARAMS_PATH} (spec D694)", "left_off": False,
+            "restore": {"user": "root",
+                        "script": managed.gm_lines_removal_script(["autovacuum_naptime"])}}
+    return managed.gm_lines_script({"autovacuum_naptime": NAPTIME}), [item]
 
 
 def held_whats(st, node):
@@ -858,11 +889,19 @@ class FillRun:
                        f"node {pg}: the settings' survey")
             survey = json.loads(_text(r).strip().splitlines()[-1])
             held = held_whats(self.st, pg)
-            sql, items = settings_plan(pg, survey, sessions, held)
+            is_managed = managed.is_managed(self.scenario.node(pg))
+            sql, items = settings_plan(pg, survey, sessions, held, system=not is_managed)
+            script = None
+            if is_managed:
+                script, more = managed_settings_plan(pg, survey, held)
+                items += more
             self.quiet += items
             self.record(quiet=self.quiet)
             _check(self.nodes.run(pg, "postgres", stdin=sql, argv=psql_argv("postgres")),
                    f"node {pg}: quieting the fill's sessions, the naptime and the real-clock actors")
+            if script is not None:
+                _check(self.nodes.run(pg, "root", stdin=script),
+                       f"node {pg}: the naptime in {managed.PARAMS_PATH}")
             if CRON_WHAT in held:
                 continue
             r = self.nodes.run(pg, "root", stdin=CRON_CHECK + "\n")
@@ -1042,9 +1081,12 @@ class FillRun:
         for item in sorted(self.quiet, key=lambda i: "routine" not in i):
             if item["left_off"] or item.get("restored_at"):
                 continue
-            r = self.nodes.run(item["node"], "postgres",
-                               stdin=UNSEEN_SQL + "\n".join(item["restore"]["sql"]) + "\n",
-                               argv=psql_argv(item["restore"].get("database") or "postgres"))
+            if item["restore"].get("script") and not item["restore"].get("sql"):
+                r = self.nodes.run(item["node"], "root", stdin=item["restore"]["script"] + "\n")
+            else:
+                r = self.nodes.run(item["node"], "postgres",
+                                   stdin=UNSEEN_SQL + "\n".join(item["restore"]["sql"]) + "\n",
+                                   argv=psql_argv(item["restore"].get("database") or "postgres"))
             if r.ok:
                 item["restored_at"] = at
             else:
