@@ -590,3 +590,9 @@ nothing committed): **CLEAR with conditions**, nothing for the owner.
   `sudo` source (deb13u5); fcgiwrap, spawn-fcgi, libfcgi in the
   bastion's notes. When NVD analyses CVE-2026-82474 the sweep will raise
   a high on `sudo`: proposed triage, not reachable.
+
+**Plan v8** (spec-writer `6013f38`, spec D713): the systemd ruling,
+option (b), with its fallback; the floors and `visudo -c` in chunk 8's
+scope; `bricks/bastion/brick.yaml` and `docs/gm.md` (its three "no
+`sudo`" places) in chunk 8's Files; master spec 8.3 gains how the assert
+is met, the assert unchanged. Lints clean. Chunk 7 untouched by it.
