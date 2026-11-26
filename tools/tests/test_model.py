@@ -6291,6 +6291,19 @@ class TestFogbankFixture(unittest.TestCase):
                         "session_preload_libraries"):
             self.assertFalse(model.modifiable_setting(setting, block), setting)
 
+    def test_pg_cron_off_the_lists(self):
+        # master spec 7.4, 7.5 (spec D689, D690): not allowlisted, not preloadable, its
+        # settings not modifiable even were it listed or preloaded
+        self.assertNotIn("pg_cron", model.EXTENSION_ALLOWLIST)
+        self.assertNotIn("pg_cron", model.PRELOAD_LIBRARIES)
+        self.assertNotIn("cron.", model.EXTENSION_SETTINGS)
+        self.assertIn("cron.enable_superuser_jobs", model.NEVER_MODIFIABLE)
+        block = {"extensions": ["pg_cron"],
+                 "parameters": {"set": {"shared_preload_libraries": "pg_cron"}}}
+        for setting in ("cron.enable_superuser_jobs", "cron.max_running_jobs", "cron.log_run",
+                        "cron.timezone", "cron.database_name"):
+            self.assertFalse(model.modifiable_setting(setting, block), setting)
+
 
 class TestServerRefusals(FogbankCopyTest):
     """A node's provider: (master spec 6.6, 10.1, 10.4)."""
@@ -6449,7 +6462,18 @@ class TestParameterSetRefusals(FogbankCopyTest):
     def test_preload_libraries(self):
         self.parameter_set("pending", shared_preload_libraries="pg_stat_statements, timescaledb")
         self.assertRefused(f"{self.P}.pending.shared_preload_libraries: timescaledb is not one "
-                           "of pg_stat_statements, pg_cron, pgaudit, auto_explain")
+                           "of pg_stat_statements, pgaudit, auto_explain")
+
+    def test_pg_cron_refused_as_an_extension_a_preload_and_its_settings(self):
+        # master spec 7.5, 14 item 5 (spec D689, D690)
+        self.provider("db", extensions=["pg_stat_statements", "pg_cron"])
+        self.parameter_set("set", shared_preload_libraries="pg_stat_statements, pg_cron",
+                           **{"cron.enable_superuser_jobs": "on", "cron.log_run": "off"})
+        self.assertRefused("nodes[db].provider.extensions: pg_cron is not on the allowlist",
+                           f"{self.P}.set.shared_preload_libraries: pg_cron is not one of "
+                           "pg_stat_statements, pgaudit, auto_explain",
+                           f"{self.P}.set.cron.enable_superuser_jobs: not modifiable",
+                           f"{self.P}.set.cron.log_run: not modifiable")
 
     def test_extensions_on_the_allowlist(self):
         self.provider("db", extensions=["pg_stat_statements", "plpython3u"])

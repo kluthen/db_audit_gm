@@ -8391,16 +8391,18 @@ MODIFIABLE_SETTINGS = (
     "lock_timeout", "shared_preload_libraries")
 MODIFIABLE_PREFIXES = ("autovacuum_",)
 # An extension's settings, modifiable once it is enabled: {prefix: what enables it}.
+# No cron.*: pg_cron is off the allowlist in v1.1 (master spec 7.4, 7.5; spec D689).
 EXTENSION_SETTINGS = {"pg_stat_statements.": "pg_stat_statements", "pgaudit.": "pgaudit",
-                      "auto_explain.": "auto_explain", "cron.": "pg_cron"}
+                      "auto_explain.": "auto_explain"}
+# pg_cron's three stay closed should it return to the allowlist (spec D690).
 NEVER_MODIFIABLE = (
     "archive_command", "restore_command", "archive_library", "ssl_passphrase_command",
     "log_directory", "data_directory", "hba_file", "config_file", "dynamic_library_path",
     "session_preload_libraries", "local_preload_libraries", "allow_alter_system",
-    "cron.database_name", "cron.use_background_workers")
-PRELOAD_LIBRARIES = ("pg_stat_statements", "pg_cron", "pgaudit", "auto_explain")
-EXTENSION_ALLOWLIST = ("pg_stat_statements", "pg_cron", "pgaudit", "pg_buffercache",
-                       "pgstattuple", "pg_prewarm")
+    "cron.database_name", "cron.use_background_workers", "cron.enable_superuser_jobs")
+PRELOAD_LIBRARIES = ("pg_stat_statements", "pgaudit", "auto_explain")
+EXTENSION_ALLOWLIST = ("pg_stat_statements", "pgaudit", "pg_buffercache", "pgstattuple",
+                       "pg_prewarm")
 # The static settings of the modifiable list: context postmaster in
 # pg_settings, applied only by a reboot (master spec 7.4, PostgreSQL 19).
 STATIC_SETTINGS = (
