@@ -505,3 +505,9 @@ calls: it read the WIP whole and wrote 63 tests in one context).
 Waiting on the owner: the merge into `dev`; O331; the OpenSSL fold
 (four CVEs, open since wave 1). Seen at the gate, not filed: the GM
 session lists skills `design` and `doctor` (a `tools/play` matter).
+
+**Merged** into `dev` as `834c2c4` on the owner's word ("merge"),
+2026-11-26; worktree and branches `v1.1-w2`, `v1.1-c4-fit-render`
+removed. The owner: "i'll let you adjudicate on the rest" (O331, the
+OpenSSL fold, the GM's extra skills) and "we won't work on wave 3 now
+though": **wave 3 held**. The driver's rulings follow on `dev`.
