@@ -339,3 +339,8 @@ brief plus its WIP report below.
 
 **Where the wave stands**: 4 merged; 5 then 6 to resume, Docker from
 13:00 only; the corrin-hall junior-week game still live (2222/8080).
+
+**Resumed** 2026-11-26 09:58 (fresh driver session): chunk 5 alone
+(κ = 1), a fresh owner on the original brief plus its WIP report,
+from `e5ee5d4`. Docker from 13:00, under the lock, never on 2222/8080;
+Docker-free 5b work first. Chunk 6 waits for 5's merge.
