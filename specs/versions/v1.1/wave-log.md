@@ -441,3 +441,13 @@ no fix needed, no commit):
 - Missing from the brief: the resize's downtime as a client sees it
   (Measurements table); sent back to the gate agent. G4's post-change
   check dispatched to security-advisor.
+- **Measurement, a resize's downtime as a client sees it**
+  (armenelos, 2026-11-26 10:47–10:51Z, throwaway `v11test-resize`,
+  `archive` std.s ⇄ std.m through `gmctl provider apply`, three runs):
+  **8.83 s, 8.99 s, 9.03 s**, from the first failed to the first OK
+  `pg_isready` probe (every ~0.18 s, from the bastion as `player`).
+  Research P2 saw 3.8 s on a bare `postgres:19`; the brick's entrypoint
+  likely takes the difference (not profiled). Every failed probe was "no
+  answer" (stop-first). The request waits up to one 5 s loop round
+  before it starts; not counted. Script kept in the driver's scratchpad
+  only.
