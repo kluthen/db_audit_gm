@@ -596,3 +596,33 @@ option (b), with its fallback; the floors and `visudo -c` in chunk 8's
 scope; `bricks/bastion/brick.yaml` and `docs/gm.md` (its three "no
 `sudo`" places) in chunk 8's Files; master spec 8.3 gains how the assert
 is met, the assert unchanged. Lints clean. Chunk 7 untouched by it.
+
+**Chunk 7 paused** (WIP, context heavy at ~100 calls, no blocker):
+`29de7bc` 7a (parameter set, extensions, lists), `a5797b2` 7b (logs,
+`load-data`'s managed step, the fill's managed branch) on
+`v1.1-c7-managed-actions`, not merged. 281 tests of the touched modules
+OK, `test_model` 661 OK. Every Done when has unit evidence; the live
+checks (a throwaway managed server, `load-data` on it, the fake-aged
+managed game) are still to run.
+- Outside the Files line: a one-line test-only change to
+  `test_provider.py` (`TestSampling` picks the `sh` exec, `initialize` now
+  reads status first).
+- For spec-writer at the gate: the deploy's hold (`deploy.py`) would send
+  `ALTER SYSTEM` to a managed-db server that archives or preloads
+  `pg_cron`; the fill now refuses that case; no v1.1 scenario does it.
+- The owner's choices: extension default database `postgres`; pending
+  settings planted at `injected` (real game) or after the clean restart
+  (fake); `initialize` restarts only when the set holds a static setting
+  the server lacks; `pgaudit` created after its reboot from
+  `server_state`; a rolled-back resize's formulas recomputed after two
+  sampling rounds.
+- Risks: the PG 19 SQL unproven live (`status_sql()`'s `pg_read_file` on
+  the include's symlink, `pg_ls_dir`/`pg_stat_file`, `GRANT … WITH ADMIN
+  OPTION, INHERIT FALSE, SET FALSE`); `server_state` execs on every
+  managed server each minute.
+- Figures so far: 1 agent, 104 tool calls, 21.7M tokens in / 111k out,
+  max context 334k (over 300k: wrote both halves and 35+ tests in one
+  context), $8.15.
+
+**Chunk 7 resumes** (fresh coding-leader) for the live checks and the
+merge.
