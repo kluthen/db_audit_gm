@@ -451,3 +451,25 @@ no fix needed, no commit):
   answer" (stop-first). The request waits up to one 5 s loop round
   before it starts; not counted. Script kept in the driver's scratchpad
   only.
+
+**G4 post-change** (security-advisor, `7f1dede`, `.tech`): CLEAR for
+wave 2. Bastion 0.9.0 (Debian 13.8) adds five packages: pgbadger
+13.3-1.pgdg13+1, libjson-xs-perl, libtext-csv-xs-perl,
+libcommon-sense-perl, libtypes-serialiser-perl (Perl itself was there
+since 0.7.0). No sudo, fcgiwrap or spawn-fcgi slipped in. pgBadger is
+**exposed** under D681 (its reports served at `/reports/`); the 7
+JSON::XS CVEs have no path (encode only), Text::CSV_XS's 8 cross no
+privilege boundary; D682's bastion half written. The 13.8 rebuild fixes
+14 glibc advisories, krb5's DSA-6650-1, nghttp2 CVE-2026-58055; postgres
+0.6.0 gets sudo deb13u5 (CVE-2026-96512). No new third-party Python.
+- For the owner (open since wave 1): fold the OpenSSL CVEs that G11's
+  acceptance doesn't name into it (same review: first trixie DSA or
+  2027-02-01)? Now four: CVE-2026-107494, -121482, -121481 and the new
+  -84785 (QUIC; a player's own `curl --http3` only). 0.9.0 doesn't
+  change the picture. Optional: Perl as its own CPE'd platform
+  (advisor: no, 5 backport false positives).
+- For chunk 8's preflight: sudo ≥ 1.9.16p2-3+deb13u5 (build with
+  `--pull`), no `intercept` in sudoers (CVE-2026-82474), no
+  NOTBEFORE/NOTAFTER; fcgiwrap/spawn-fcgi 0 advisories, resolved
+  versions still to vet. The other eight bricks are still on 13.7, a
+  refresh for later or the release gate.
