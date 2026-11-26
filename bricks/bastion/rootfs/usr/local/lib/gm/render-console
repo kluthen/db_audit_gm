@@ -48,6 +48,8 @@ td.chart { width: 60%; }
 table.sortable th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 table.sortable th[aria-sort=ascending] button::after { content: " \25B2"; }
 table.sortable th[aria-sort=descending] button::after { content: " \25BC"; }
+form.request { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.8rem 0; }
+form.request input, form.request select, form.request button { font: inherit; }
 CSS
 
 # The budget page's sorting, any column (master spec 9.4): no external
@@ -365,8 +367,65 @@ HTML
         $out .= "</section>\n";
     }
 
+    $out .= request_forms($state, $s) if ($s->{write_policy} // '') eq 'fixable';
     $out .= "<section id=\"events\">\n<h2>Events</h2>\n" . events_table($state, $s->{name}) . "</section>\n";
     return $out;
+}
+
+# The forms of a `fixable` server (master spec 8.3; W2 §4.3): resize,
+# reboot and, on `managed-db`, set a parameter, enable an extension and
+# download a log file. Each posts its kind, its verb and its arguments to
+# the form handler, /console/request (fogbank-form, as www-data), which
+# submits it through the kind's wrapper; its page shows "submitted" until
+# the outcome event.
+sub request_forms {
+    my ($state, $s) = @_;
+    my $name = $s->{name};
+    return '' unless valid_name($name);
+    my $form = sub {
+        my ($verb, $fields, $button) = @_;
+        return qq{<form class="request" method="post" action="/console/request">\n}
+            . qq{<input type="hidden" name="kind" value="fogbank">\n}
+            . qq{<input type="hidden" name="verb" value="$verb">\n}
+            . qq{<input type="hidden" name="server" value="$name">\n}
+            . $fields . qq{<button type="submit">$button</button>\n</form>\n};
+    };
+    my $pattern = 'pattern="[a-z0-9._\-]{1,63}" maxlength="63" required';
+    my $out = qq{<section id="requests">\n<h2>Requests</h2>\n};
+    $out .= $state->{accepting}
+        ? "<p class=\"note\">Fogbank applies each request in turn; its outcome shows under Events.</p>\n"
+        : "<p class=\"note\">Requests open at the hand-over.</p>\n";
+    my @types = grep { ref $_ eq 'HASH' && valid_name($_->{name}) && $_->{name} ne ($s->{type} // '') }
+                @{ $state->{types} };
+    if (@types) {
+        my $options = join '', map {
+            sprintf qq{<option value="%s">%s</option>\n}, $_->{name},
+                h(defined $_->{label} ? "$_->{name}: $_->{label}" : $_->{name})
+        } @types;
+        $out .= $form->('resize', qq{<label>Resize to <select name="type" required>\n$options</select></label>\n},
+                        'Resize');
+    }
+    $out .= $form->('reboot', '', 'Reboot');
+    if (($s->{kind} // '') eq 'managed-db') {
+        $out .= $form->('set-param',
+            qq{<label>Setting <input name="setting" $pattern></label>\n}
+            . qq{<label>Value <input name="value" maxlength="256" required></label>\n}, 'Set and apply');
+        $out .= $form->('enable-extension',
+            qq{<label>Extension <input name="extension" $pattern></label>\n}
+            . qq{<label>Database <input name="database" pattern="[a-z0-9._\\-]{1,63}" maxlength="63" }
+            . qq{placeholder="the default database"></label>\n}, 'Enable');
+        my $m = ref $s->{managed} eq 'HASH' ? $s->{managed} : {};
+        my @logs = grep { ref $_ eq 'HASH' && valid_name($_->{file}) }
+                   @{ ref $m->{logs} eq 'ARRAY' ? $m->{logs} : [] };
+        if (@logs) {
+            my $options = join '', map { sprintf qq{<option value="%s">%s</option>\n}, $_->{file}, $_->{file} } @logs;
+            $out .= $form->('download-log',
+                qq{<label>Log file <select name="file" required>\n$options</select></label>\n}
+                . qq{<span class="note">into <code>~/fogbank-logs/$name/</code> on the bastion</span>\n},
+                'Download');
+        }
+    }
+    return $out . "</section>\n";
 }
 
 sub types_page {

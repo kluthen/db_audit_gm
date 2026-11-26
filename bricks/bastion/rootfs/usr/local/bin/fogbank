@@ -10,11 +10,25 @@
 #   fogbank budget                the budget page
 #   fogbank params <server>       a managed server's parameter set
 #   fogbank logs <server>         a managed server's log files
-# Exit status: 0, or 1 when the state cannot be read or names no such
-# server, 2 on a usage error. It imitates nothing of any real cloud's CLI.
+# Its write verbs submit a request through Fogbank's root wrapper,
+# `sudo -n /usr/local/sbin/gm-fogbank-request` (master spec 8.5; W2 §6.1),
+# the only way into the request spool, print "submitted", then wait up to
+# 60 s for the request's outcome event in the state file and print it:
+#   fogbank resize <server> <type>
+#   fogbank reboot <server>
+#   fogbank set-param <server> <setting> <value>
+#   fogbank enable-extension <server> <extension> [<database>]
+#   fogbank logs <server> --download <file>   (the wrapper's download-log)
+# Exit status: 0 (a write verb: its outcome `done`), 1 when the state
+# cannot be read or names no such server, or a request's outcome is
+# `refused` or `failed` or does not come within 60 s, 2 on a usage error
+# or a request the wrapper refuses as malformed. It imitates nothing of
+# any real cloud's CLI.
 use strict;
 use warnings;
 use utf8;
+use IPC::Open3 ();
+use Symbol ();
 use lib '/usr/local/lib/gm';
 use Fogbank qw(
     load_state server_named type_of money signed_money share gtime gday gib storage_used
@@ -33,8 +47,19 @@ usage: fogbank <verb> [arguments]
   budget                the budget: spend, forecast, by day, by server, changes
   params <server>       a managed-db server's parameter set and pending settings
   logs <server>         a managed-db server's log files
+Requests, each waiting up to 60 seconds for its outcome:
+  resize <server> <type>                change a server's type
+  reboot <server>                       reboot a server
+  set-param <server> <setting> <value>  set a managed-db server's parameter and apply it
+  enable-extension <server> <extension> [<database>]
+                                        enable an extension on a managed-db server
+  logs <server> --download <file>       copy a managed-db server's log file
+                                        into ~/fogbank-logs/<server>/
 The console shows the same at /console/ on the bastion's web site.
 USAGE
+
+my $WRAPPER = '/usr/local/sbin/gm-fogbank-request';
+my $WAIT = 60;          # seconds a write verb waits for its outcome (master spec 8.4)
 
 sub usage_error {
     my ($msg) = @_;
@@ -321,13 +346,69 @@ sub do_params {
 
 sub do_logs {
     my ($state, $args) = @_;
-    usage_error("logs: unknown option $_") for grep { /^-/ } @$args;
-    my $s = managed_arg($state, $args, 'logs');
+    my @args = @$args;
+    if (grep { $_ eq '--download' } @args) {
+        usage_error('usage: logs <server> --download <file>')
+            unless @args == 3 && $args[1] eq '--download' && $args[0] !~ /^-/;
+        request($state, 'download-log', $args[0], $args[2]);
+    }
+    usage_error("logs: unknown option $_") for grep { /^-/ } @args;
+    my $s = managed_arg($state, \@args, 'logs');
     return "Log files of $s->{name}, oldest first\n\n" . logs_text($s) . footer($state);
 }
 
+# request <state> <verb> <argument>...: the request through the wrapper by
+# sudo (a list exec, no shell), "submitted", then its outcome event, read
+# from the state file each second for up to $WAIT seconds. Never returns.
+sub request {
+    my ($state, $verb, @args) = @_;
+    my ($in, $out, $err) = (undef, undef, Symbol::gensym());
+    my $pid = eval { IPC::Open3::open3($in, $out, $err, '/usr/bin/sudo', '-n', $WRAPPER, $verb, @args) };
+    fail("cannot run sudo: $@") unless $pid;
+    close $in;
+    my ($said, $why) = do { local $/; (readline($out) // '', readline($err) // '') };
+    waitpid $pid, 0;
+    my $rc = $? & 127 ? 1 : $? >> 8;
+    utf8::decode($why);
+    my ($id) = $said =~ /\A([0-9]{8}T[0-9]{6}Z-[0-9a-f]{6})\n\z/;
+    unless ($rc == 0 && defined $id) {
+        $why =~ s/\s+\z//;
+        $why = "the request could not be submitted (exit $rc)" if $why eq '';
+        print STDERR "fogbank: $why\n";
+        exit($rc == 2 ? 2 : 1);
+    }
+    local $| = 1;
+    print "submitted: request $id\n";
+    my $deadline = time + $WAIT;
+    while (1) {
+        my $now = eval { load_state() };
+        if ($now) {
+            my ($outcome) = grep { ref $_ eq 'HASH' && ($_->{event} // '') eq 'outcome'
+                                   && ($_->{request} // '') eq $id } @{ $now->{events} };
+            if ($outcome) {
+                print event_detail($outcome), "\n";
+                exit(($outcome->{outcome} // '') eq 'done' ? 0 : 1);
+            }
+        }
+        last if time >= $deadline;
+        sleep 1;
+    }
+    print STDERR "fogbank: no outcome within $WAIT s; the request stays submitted, and "
+        . "`fogbank events` shows its outcome when it comes\n";
+    exit 1;
+}
+
+sub do_write {
+    my ($verb) = @_;
+    return sub {
+        my ($state, $args) = @_;
+        request($state, $verb, @$args);
+    };
+}
+
 my %VERBS = (servers => \&do_servers, show => \&do_show, types => \&do_types, events => \&do_events,
-             budget => \&do_budget, params => \&do_params, logs => \&do_logs);
+             budget => \&do_budget, params => \&do_params, logs => \&do_logs,
+             map { $_ => do_write($_) } qw(resize reboot set-param enable-extension));
 
 my ($verb, @args) = @ARGV;
 if (!defined $verb) {

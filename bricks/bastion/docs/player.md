@@ -89,7 +89,10 @@ site. Your own audit report stays yours: write it where you like
   hosting provider, the home lists the **Fogbank console** under Sites,
   at `http://<address>:<web port>/console/`, and **Fogbank Cloud** under
   Tools, at `/docs/fogbank`: how to read the console and the `fogbank`
-  command on the bastion, which shows the same as text (`fogbank help`).
+  command on the bastion, which shows the same as text (`fogbank help`),
+  and how to ask Fogbank for a change (resize or reboot a server, set a
+  managed database's parameter, enable an extension, download a log
+  file), from the console's forms or with `fogbank`.
   Its managed databases take the role `admin`, whose password the home's
   Access section shows; `~/.pgpass` holds it for each of them.
 - "502 Bad Gateway" means the interface is not up (yet); try again in a
@@ -195,7 +198,9 @@ ssh -M -S ~/.ssh/dbagm-<game>.sock -fN -p <port> player@<address>
 
 Do not change SSH, the validator, `~/.ssh/id_ed25519`, `~/.pgpass`, or the
 file `~/.gm-starter-copied`. Most of the bastion is read-only anyway.
-There is no `sudo` here, and `player` has no password to change.
+`player` has no password to change, and `sudo` runs one thing only: in a
+game where the company has servers at Fogbank Cloud, Fogbank's own
+request command, which `fogbank` and the console's forms use for you.
 
 ## Good to know
 

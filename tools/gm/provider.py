@@ -385,6 +385,38 @@ def bill(scenario_data, impl, st, events, now):
     return fogbank.bill(scenario_data, events, period, now)
 
 
+def players_form(events):
+    """The events as the state file holds them (master spec 8.2; spec
+    D712; W2 §5.1): a `gm` request's request and outcome events carry the
+    origin `console`, and a `params` whose `set` holds one setting is the
+    `set-param` it amounts to, its request event's `args` `{server,
+    setting, value}`. Everything else is copied as it is; the list given
+    is left unchanged."""
+    single = {}
+    for e in events:
+        if e.get("event") == "request" and e.get("origin") == GM_ORIGIN \
+                and e.get("verb") == "params":
+            args = e.get("args") or {}
+            settings = args.get("set")
+            if isinstance(settings, dict) and len(settings) == 1:
+                (setting, value), = settings.items()
+                single[e.get("request")] = {"server": args.get("server"),
+                                            "setting": setting, "value": value}
+    shown = []
+    for e in events:
+        if e.get("origin") != GM_ORIGIN:
+            shown.append(e)
+            continue
+        e = dict(e, origin="console")
+        args = single.get(e.get("request"))
+        if args is not None:
+            e["verb"] = "set-param"
+            if e.get("event") == "request":
+                e["args"] = dict(args)
+        shown.append(e)
+    return shown
+
+
 # --- Usage (master spec 6.10; W2 §4.5, §5.3) ---------------------------------------
 
 SAMPLE_SCRIPT = """\
@@ -848,7 +880,7 @@ class Provider:
                     srv["managed"] = managed[name]
                 elif name in self.managed:
                     srv["managed"] = self.managed[name]
-        state["events"] = events
+        state["events"] = players_form(events)
         state["bill"] = fogbank.bill(data, events, period, now) if period else None
         return state
 

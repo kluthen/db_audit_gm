@@ -107,21 +107,33 @@ protected_files:
   - /run/fogbank                    # the Fogbank state file, root 0444: the entrypoint's
                                     # copy, then the provider's (v1.1, W2 §4.1)
   - /opt/gm/fogbank                 # the initial state render mounts (W2 §2)
+  - /etc/sudoers.d/gm-player        # 0.9.0: sudo for the request wrapper alone (spec D684)
+  - /usr/local/sbin/gm-fogbank-request   # the `fogbank` kind's root wrapper, the spool's only
+                                    # writer (master spec 8.5)
+  - /usr/local/lib/gm/fogbank-form  # the console's form handler, as www-data (spec D683)
+  - /run/spool/fogbank              # the request spool, root 0700, made at each start
+                                    # (/var/spool/fogbank links to it; W2 §6.2)
 player_access:
   ssh_account: player               # no password (0.8.0): an empty one, sshd's `none` method
   group: player
-  sudo_wrappers: []                 # no sudo on the bastion (master spec 9.2)
-capabilities:                       # added back after cap_drop: ALL
+  sudo_wrappers:                    # 0.9.0 (v1.1 master spec 8.5; spec D684): sudo runs this
+                                    # alone, NOPASSWD, for player (the CLI's write verbs) and
+                                    # www-data (the form handler); player is in no sudo group
+    - /usr/local/sbin/gm-fogbank-request   # Fogbank's request wrapper: any arguments, which
+                                    # it checks itself (W2 §6.1)
+capabilities:                       # added back after cap_drop: ALL; no-new-privileges stays off:
+                                    # sudo is setuid root (0.9.0)
   - AUDIT_WRITE                     # sshd: the Linux audit record of a terminal (PTY) session;
-                                    # without it an interactive login is cut right after it opens
+                                    # without it an interactive login is cut right after it opens;
+                                    # sudo's audit record of each command (0.9.0)
   - CHOWN                           # entrypoint: ownership of the home, its files, /run
   - DAC_OVERRIDE                    # entrypoint: emptying /run, writing in the player's home
   - FOWNER                          # entrypoint: modes on files it does not own
   - KILL                            # s6: signals to the player's sessions at shutdown
   - NET_BIND_SERVICE                # sshd on port 22 (Docker sets ip_unprivileged_port_start=0,
                                     # other platforms may not)
-  - SETGID                          # sshd, s6-setuidgid
-  - SETUID                          # sshd, s6-setuidgid
+  - SETGID                          # sshd, s6-setuidgid, spawn-fcgi, sudo (setuid root, 0.9.0)
+  - SETUID                          # sshd, s6-setuidgid, spawn-fcgi, sudo (setuid root, 0.9.0)
   - SYS_CHROOT                      # sshd privilege separation
 
 # --- Runtime ----------------------------------------------------------
