@@ -23,7 +23,9 @@ D694). From wave 2: the usage file set aside at a game restart (6.9;
 spec D704); the GM's requests through the GM-side spool, and
 `gmctl provider` and the unit as built (6.11, 8.5; spec D700, D705,
 D706); the Events page listing status changes too (8.2; spec D708);
-the measured resize downtime and restart time (6.8, 19; spec D710).
+the measured resize downtime and restart time (6.8, 19; spec D710); the
+GM's requests shown to the players as the customer's own (6.11, 8.1,
+8.2; spec D712).
 
 The note below is the consolidation's, kept as written.
 
@@ -490,7 +492,8 @@ implementation's shift), shown in the console and kept for evaluation.
     changes, for planting and the tests. Each writes a request with
     origin `gm` into the GM-side spool, which the running loop claims
     (8.5). While the loop is not running they are refused, nothing
-    submitted;
+    submitted. The players see them as the customer's own (8.2), and
+    the GM plants a parameter one setting a `params`;
   - `stop`: stops the unit and leaves it installed.
 
   There is no GM `reboot`: the tests reach the other verbs' `gm` origin
@@ -772,7 +775,8 @@ managed variants.
 - **How it is built.**
   - The provider writes `/run/fogbank/state.json` onto the bastion
     through exec, as root, mode 0444. It holds nothing the players may
-    not see: no credential, nothing still to come.
+    not see: no credential, nothing still to come, no sign of the GM
+    (8.2).
   - A root s6 service renders it into static pages at every change and
     every 60 seconds, as the partners' status pages are rendered.
   - `/run` is emptied at each bastion start, and the provider rewrites
@@ -790,6 +794,21 @@ managed variants.
 | **Types and prices** `/console/types` | the ladder, each type's figures and monthly price; storage's price |
 | **Events** `/console/events` | every request, outcome and change of a server's status, in game time, newest first |
 | **Budget** `/console/budget` | 9.4 |
+
+**The GM's requests look like the customer's own.** A player must not
+be able to tell a change the GM planted from the customer's own
+history, by what is shown or by what is missing.
+
+- The state file, which every players' view reads and `player` may read
+  itself, holds a GM request (`gmctl provider apply` or `params`, 6.11)
+  as the request the customer's staff would have made from the console:
+  - its origin is `console`;
+  - a `params` of one setting is the `set-param` it amounts to, with
+    the same events as that `set-param`'s.
+- A `params` of several settings is for the tests; the GM plants a
+  parameter one setting a request.
+- The GM's own records keep the origin `gm`: the events file, which
+  evaluation reads, and `gmctl provider status`'s GM-side requests.
 
 ### 8.3 Forms
 

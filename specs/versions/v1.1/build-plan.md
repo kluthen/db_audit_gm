@@ -1,6 +1,9 @@
 # v1.1 — Build plan
 
-Status: v6 (2026-11-26): wave 2's notes written into the spec and W2
+Status: v7 (2026-11-26): the GM's requests in the players' form (spec
+D712, closing O331): chunk 8 builds it in the provider's state, chunk
+7's `set_params` matches `set_param`, chunk 10's setup plants one
+setting a `params`. v6 (2026-11-26): wave 2's notes written into the spec and W2
 (spec D704–D710); chunk 8's wrapper refuses a verb with the provider's
 text, chunk 9's checks read the current files only; the measurements'
 records filled. v5 (2026-11-25): one chunk at a time for the rest of v1.1,
@@ -639,7 +642,8 @@ game with a managed server, under 30 minutes)
   [master spec](master-spec.md#72-the-managed-mode) 7.2,
   [7.4](master-spec.md#74-the-parameter-set),
   [7.5](master-spec.md#75-extensions), [7.6](master-spec.md#76-logs),
-  [6.9](master-spec.md#69-drift-restarts-fake-aging);
+  [6.9](master-spec.md#69-drift-restarts-fake-aging),
+  [8.2](master-spec.md#82-pages);
   items 4, 5; capture W2
   [§4](fogbank-interfaces.md#4-the-state-file),
   [§7](fogbank-interfaces.md#7-the-action-registry).
@@ -666,6 +670,9 @@ game with a managed server, under 30 minutes)
     the hand-over its include holds no GM-marked line;
   - a game without a managed server fills exactly as before
     (`test_fill.py`);
+  - `set_params` with one setting appends the same status events and
+    outcome, its message included, as `set_param` for that setting and
+    value (W2 §7; spec D712);
   - `requests.py` and `provider.py` are unchanged by the chunk, and
     `test_requests.py` still passes.
 - Verification: chunk checks.
@@ -717,8 +724,14 @@ Docker: heavy
     `root:www-data`, in a directory `player` cannot reach, never TCP;
     nginx sets a fixed `SCRIPT_FILENAME`; `spawn-fcgi` installed with
     it, and the image build asserts that `systemd` is not pulled in;
-  - "submitted" shown until the event arrives.
+  - "submitted" shown until the event arrives;
+  - the players' form of a GM request (spec D712): `Provider.build_state`
+    writes a `gm` request's events into the state file as a `console`
+    request's, a `params` of one setting as `set-param` (W2 §5.1); the
+    events file keeps `gm`.
 - Files:
+  - `tools/gm/provider.py` (`build_state` only),
+    `tools/tests/test_provider.py`;
   - `bricks/bastion/Dockerfile`;
   - `rootfs/usr/local/sbin/gm-fogbank-request` (new),
     `rootfs/etc/sudoers.d/gm-player` (new on the bastion);
@@ -731,10 +744,12 @@ Docker: heavy
 
   `bastion` stays 0.9.0, unreleased.
 - Spec sections: [master spec](master-spec.md#83-forms) 8.3,
+  [8.2](master-spec.md#82-pages),
   [8.4](master-spec.md#84-the-fogbank-cli),
   [8.5](master-spec.md#85-the-request-spool),
   [11](master-spec.md#11-bricks-tools-and-skills-that-change); access
   model 4 to 8; item 6; capture W2
+  [§4](fogbank-interfaces.md#4-the-state-file),
   [§5](fogbank-interfaces.md#5-events-and-the-usage-file),
   [§6](fogbank-interfaces.md#6-requests-and-the-kinds-spools).
 - Atoms: none.
@@ -753,7 +768,16 @@ Docker: heavy
   - `sudo -n -l` as `player` lists only the wrapper, `player` is not
     in the `sudo` group, and `sudo` as `player` refuses any other
     command (the stack test);
-  - against a running provider, a CLI resize prints its outcome.
+  - against a running provider, a CLI resize prints its outcome;
+  - `test_provider.py`: from an events file holding a `gm` `resize` and
+    a `gm` `params` of one setting beside a `console` `resize` and
+    `set-param`, the built state's events for each pair differ only in
+    `seq`, `at` and `request`, and the state's JSON holds no `gm`; the
+    events file is unchanged;
+  - the stack test: a `gmctl provider apply` before the hand-over shows
+    in `/run/fogbank/state.json`, `fogbank events` and the Events page
+    as a `console` resize, rendered as a console resize is, with no
+    `gm` in any of them.
 - Verification: chunk checks; G4's post-change check at wave 3's gate.
 - Split rule: none expected (the files are small; one stack test).
 
@@ -814,7 +838,8 @@ Docker: none
   the assistant reads the CLI.
 - Scope: in:
   - `game-master-setup` (the ratio, the provider's unit, the hand-over
-    naming the console and the master user);
+    naming the console and the master user; planting with `gmctl
+    provider apply` and `params`, one setting a `params`, spec D712);
   - `game-master-evaluation` (the events file, `expected_types`,
     `saving`, master spec 9.5);
   - `scenario-document`'s template (the Fogbank section);
@@ -833,7 +858,8 @@ Docker: none
 - Spec sections:
   [master spec](master-spec.md#11-bricks-tools-and-skills-that-change) 11,
   [8.6](master-spec.md#86-the-game-assistant),
-  [9.5](master-spec.md#95-how-evaluation-judges-capacity-and-cost-findings);
+  [9.5](master-spec.md#95-how-evaluation-judges-capacity-and-cost-findings),
+  [8.2](master-spec.md#82-pages);
   access model 5; item 8.
 - Atoms: none.
 - Done when:

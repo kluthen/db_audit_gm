@@ -47,15 +47,15 @@ The research is on branch `research/fake-cloud`.
 |---|---|---|
 | [master-spec.md](master-spec.md) | The consolidated specification | approved (D678), amended in wave 1 |
 | [access-model.md](access-model.md) | Who may do what with Fogbank: a delta on the access model in force at v1.0's release | approved (D678), amended in wave 1 |
-| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v4 |
+| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v7 |
 | [wave-log.md](wave-log.md) | The build's execution record | the driver's |
-| [fogbank-interfaces.md](fogbank-interfaces.md) | Capture W2: the labels, `implementation.yaml`'s provider block, the state file, events, requests and `requests.py`, the action registry, the secret's condition, which chunks 4 to 8 build to | settled v1 (D699–D702) |
+| [fogbank-interfaces.md](fogbank-interfaces.md) | Capture W2: the labels, `implementation.yaml`'s provider block, the state file, events, requests and `requests.py`, the action registry, the secret's condition, which chunks 4 to 8 build to | settled v3 (D699–D702, D704, D707, D712) |
 | [fogbank-cloud.md](fogbank-cloud.md), [fogbank-managed-db.md](fogbank-managed-db.md), [fogbank-console.md](fogbank-console.md), [fogbank-formats.md](fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; the working record until v1.1 is archived |
 | [skerrow-ferries-cloud/](skerrow-ferries-cloud/scenario.yaml) | The example scenario's draft: `scenario.yaml`, the answer key, the brief, the GM's notes | a draft out of the loader's reach until build plan chunk 11 moves it to `scenarios/` |
 
 ## Open
 
-- No open question (O330 closed by D694). The points left to the build
+- No open question (O330 closed by D694, O331 by D712). The points left to the build
   are in the master spec, section 19; the gates still open are in the
   [build plan](build-plan.md#gates).
 

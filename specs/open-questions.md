@@ -452,8 +452,9 @@ written, until v1.1 is archived.
   hand-over, never shown as the parameter set; placed in chunk 7.
   Alternative: skip fix 7 there, recorded as not applied. Refs:
   [build plan](versions/v1.1/build-plan.md) G6.
-- **O331** (v1.1, for the owner before wave 3's chunk 8; raised
-  2026-11-26 from wave 2's notes, D705, D708) — The GM's requests on
+- **O331** (**closed**, D712; v1.1, raised 2026-11-26 from wave 2's
+  notes, D705, D708; ruled as a console request, `params` of one
+  setting as `set-param`) — The GM's requests on
   the players' screens. The console and `fogbank events` list every
   event of the current file, from deployment, and print a request's
   origin. A change the GM plants during aging with `gmctl provider

@@ -1,6 +1,7 @@
 # v1.1 — Fogbank interfaces (capture W2)
 
-Status: v2 (2026-11-26), settled. v2: wave 2's choices written in
+Status: v3 (2026-11-26), settled. v3: the players' form of a GM request
+(§4.1, §4.2, §5.1, §7; spec D712). v2: wave 2's choices written in
 (§5.1, §5.2, §5.3, §6.3, §7; spec D704, D707). v1 (2026-11-25): capture
 W2 of the [build plan](build-plan.md), recorded before wave 2's code
 (spec D699–D702). Chunks 4, 5 and 6 build to it side by side; chunks 7 and 8
@@ -132,7 +133,8 @@ provider:
 - **Who reads it:** the console's renderer (root), the CLI as `player`,
   the game assistant through the CLI, and the form handler.
 - **What it never holds** (master spec 8.1): no credential, no drift, no
-  answer-key value, and no request before its claim.
+  answer-key value, no request before its claim, and no origin `gm`
+  (§5.1, the players' form).
 - **One builder for the static keys.** Chunk 4's
   `render.initial_fogbank_state(scenario, impl, now) -> dict` builds the
   render-time state. The provider starts from its result at every write
@@ -154,7 +156,7 @@ provider:
 | `servers` | list (§4.3), in the scenario's order | | |
 | `types` | list (§4.4) | | |
 | `storage` | list (§4.4) | | |
-| `events` | list: the current events file's events (§5.1) | `[]` | |
+| `events` | list: the current events file's events (§5.1), a GM request's in the players' form | `[]` | |
 | `bill` | `fogbank.bill(scenario, events, period, now)`, as it returns it; `null` while no hand-over time is known | `null` | |
 
 - **The bill's period** is `fogbank.period(handover,
@@ -359,13 +361,30 @@ The bill's figures are `fogbank.bill`'s own, for these two servers at
 | `event` | `request` (a request claimed), `outcome` (its result) or `status` (a server's status changed) |
 | `request` | the request's id; `null` on a status event |
 | `verb` | the request's verb. `null` on a status event, and on a malformed request that names none |
-| `origin` | `cli`, `console` or `gm` (§6.1); `null` on a status event |
+| `origin` | `cli`, `console` or `gm` (§6.1); `null` on a status event. Never `gm` in the state file (the players' form, below) |
 | `server` | the server it concerns: the request's `args.server`, copied by `requests.py` (the kind's `subject`, §6.3). `null` when there is none |
 | `args` | optional, on a request event only: the request's `args` |
 | `outcome` | optional, on an outcome event only: `done`, `refused` or `failed` |
 | `status` | optional, on a status event only: the new status (§4.3) |
 | `message` | string, possibly empty. The console and the CLI show an outcome as `<outcome>: <message>` |
 | `type` | optional, on an outcome that changed the billed type only: a resize done (the new type), a resize rolled back (the previous type), the GM's `apply`. `fogbank.bill` reads it |
+
+**The players' form of a GM request** (master spec 8.2; spec D712).
+`Provider.build_state` copies the events file's events into the state
+file (§4.2), and changes only these in the copy:
+
+- the `request` and `outcome` events of an origin `gm` request carry
+  `origin: console`;
+- when that request is a `params` whose `set` holds one setting, they
+  also carry `verb: set-param`, and the request event `args` as
+  `{"server", "setting", "value"}`, in that order;
+- nothing else: `seq`, `at`, `request`, `message`, `type` and the
+  status events are copied as they are. A `params` of several settings
+  (the tests') changes its origin only.
+
+`fogbank.bill` reads the events file's events, unchanged. The events
+file, `gmctl provider status`, the evaluation and the sealed checks keep
+`gm`.
 
 **Order.** A request's events come as its `request` event, the status
 events of its course, its `outcome` event, and then the server's final
@@ -685,6 +704,9 @@ HOOKS = {
 - **An action** is called as `function(ctx, request) -> requests.Outcome`.
   It may raise `requests.Refusal`. A `resize` done, or rolled back,
   returns `type` in `Outcome.fields` (§5.1).
+- **`set_params` with one setting** appends the same status events and
+  outcome, its message included, as `set_param` for that setting and
+  value, so that §5.1's players' form holds (spec D712).
 - **A hook:**
   - `initialize(ctx) -> bool` is called on each loop round, per
     `managed-db` server, until it returns `True`, and again after a game

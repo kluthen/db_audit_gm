@@ -562,3 +562,11 @@ Take the next number from `doc-ids`; no ID is reused.
   s:** a clean restart at the example's size took 12 s; three resizes
   were down 8.83 to 9.03 s, not research P2's 4 s. Now in: [master spec](versions/v1.1/master-spec.md#68-what-a-resize-does)
   6.8, 19; [build plan](versions/v1.1/build-plan.md) measurements.
+- **D712 (2026-11-26, the driver under the owner's delegation, "i'll
+  let you adjudicate on the rest"; form by spec-writer): the GM's
+  requests look like the customer's own.** A player must not tell a
+  planted change from the customer's history, by a label or its
+  absence; the state file is player-readable, so it, not only the
+  pages, holds a GM request as a console one (`params` of one setting
+  as `set-param`). Closes O331. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#82-pages)
+  6.11, 8.1, 8.2; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) 4.1, 5.1, 7; [build plan](versions/v1.1/build-plan.md) chunks 7, 8, 10.
