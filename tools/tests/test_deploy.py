@@ -549,7 +549,7 @@ if __name__ == "__main__":
 # --- Several hosts (v0.3 capture W3, items 3 and 6; D173, D181) -------------
 
 POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.6.0"
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.8.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.9.0"
 
 
 class TestHostDockers(TwoHostScenario):
@@ -1112,7 +1112,7 @@ class TestFogbankDeploy(FogbankCopyTest):
         mount = ("/opt/gm/secrets/fogbank_admin_password", "0", "0", 0o400)
         self.assertEqual(self.mounts("db")[name], mount)
         self.assertEqual(self.mounts("archive")[name], mount)     # a postgres node: unread
-        self.assertNotIn(name, self.mounts("bastion"))            # bastion 0.8.0: chunk 6's
+        self.assertEqual(self.mounts("bastion")[name], mount)     # bastion 0.9.0: Access, ~/.pgpass
 
     def test_status_shows_it_handed_over(self):
         lines = state.status_text(self.ldir).splitlines()
