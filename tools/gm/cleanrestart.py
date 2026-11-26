@@ -34,6 +34,10 @@ order, the contract `history` (chunk 10) and the tells (chunk 12) read:
 
 Progress in `state.yaml` `clean_restart` (W2 item 8); the stage stays
 `injected` until `start-load`, which requires `clean_restart.outcome: ok`.
+
+v1.1 (master spec 6.9, 6.11): once it is ok, a game with Fogbank servers
+has its provider's unit restarted: the provider rebuilds its view, and its
+sampling, held during the fill, starts with the tail.
 """
 
 import json
@@ -285,6 +289,8 @@ class CleanRestartResult:
     at: str = None
     services: list = field(default_factory=list)
     reason: str = None
+    provider_unit: str = None       # v1.1: the Fogbank provider's unit, restarted
+    provider_note: str = None       # v1.1: why it was not
 
     def text(self):
         out = [f"Game {self.game_id}: clean-restart."]
@@ -300,6 +306,11 @@ class CleanRestartResult:
         if self.ok:
             out.append(f"  every service restarted at {self.at} ({len(self.services)} services, the "
                        "monitoring included): the anchor")
+            if self.provider_unit:
+                out.append(f"  Fogbank provider: unit {self.provider_unit} restarted; the use "
+                           "figures start at the tail's start")
+            elif self.provider_note:
+                out.append(f"  Fogbank provider: {self.provider_note}")
             out.append("Next: gmctl start-load.")
         else:
             out.append(f"FAILED: {self.reason}")
@@ -500,10 +511,30 @@ def refusal(st, impl, record, now=None):
     return None
 
 
-def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print):
+def restart_provider(result, impl, systemd):
+    """v1.1 (master spec 6.9, 6.11): once the clean restart is ok, the
+    game's provider unit restarted, its view rebuilt and its sampling from
+    the tail's start. Not done, and said, when the manager does not answer
+    or the unit is not installed; the restart stays ok."""
+    from . import aging, provider
+    if not result.ok or not provider.has_servers(impl):
+        return
+    unit = provider.unit_name(impl["game_id"])
+    try:
+        result.provider_unit = provider.restart_unit(systemd or aging.Systemd(),
+                                                     impl["game_id"])
+    except GmError as exc:
+        result.provider_note = f"unit {unit} not restarted: {exc}"
+        return
+    if result.provider_unit is None:
+        result.provider_note = f"unit {unit} is not installed: nothing restarted"
+
+
+def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print, systemd=None):
     """`gmctl clean-restart <scenario-dir> --playground <name>`; returns a
     CleanRestartResult. GmError on a refusal (nothing done, nothing
-    recorded); a failure is recorded in `state.yaml` `clean_restart`."""
+    recorded); a failure is recorded in `state.yaml` `clean_restart`.
+    `systemd`: the user's manager, for a game with Fogbank servers (v1.1)."""
     from . import fill
     ldir = localimpl.local_dir(scenario_dir, playground)
     st = localimpl.require_stage(ldir, INJECT_STAGE)
@@ -515,4 +546,6 @@ def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print):
     scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     docker = docker or for_local_dir(ldir)
     nodes = nodes or fill.Nodes(ldir, impl, docker)
-    return CleanRestart(scenario, ldir, impl, st, record, nodes, docker, out).run()
+    result = CleanRestart(scenario, ldir, impl, st, record, nodes, docker, out).run()
+    restart_provider(result, impl, systemd)
+    return result

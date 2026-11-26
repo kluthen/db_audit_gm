@@ -11,7 +11,10 @@ unrelated volumes), never images, never the swarm.
 Before any Docker object (v0.3 capture W2, item 5; spec D173), `gmctl
 teardown` stops, disables and removes the game's host timers, the
 persistent systemd user units `dbagm-<game_id>_*` (`aging`); a unit left
-fails the teardown as a labelled object does.
+fails the teardown as a labelled object does. v1.1 (master spec 6.11): the
+game's Fogbank provider unit, `dbagm-<game_id>_provider.service`, is
+stopped, disabled and removed first (`provider.remove_unit`), so its
+enablement goes with it.
 
 When nothing labelled is left, `gmctl teardown` records it: stage
 `torn-down` and the teardown record `{stage, reason, at}` in `state.yaml`
@@ -254,7 +257,12 @@ def teardown(scenario_dir, playground, reason=None, docker=None, timeout=TEARDOW
                       f"(game {game_id}) disagree: nothing removed")
     check_game_id(game_id)
     docker = docker or for_local_dir(ldir)
-    timers, note = aging.remove_game_timers(systemd or aging.Systemd(), game_id, st)
+    systemd = systemd or aging.Systemd()
+    from . import provider
+    unit = provider.remove_unit(systemd, game_id) if provider.has_servers(impl) else None
+    timers, note = aging.remove_game_timers(systemd, game_id, st)
+    if unit and unit not in timers:
+        timers = [unit] + timers
     report = remove_game_objects(docker, game_id, timeout=timeout, sleep=sleep, clock=clock,
                                  snapshot_ids=snapshot_ids(st, game_id))
     report.timers, report.timer_note = timers, note
