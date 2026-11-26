@@ -4,14 +4,24 @@ scenarios use carries `aging.fake`, a `history:` unless `real-only`, the
 `gm.md` "Fake aging" note where `tail-only` or `real-only`, and a
 `# measured:` comment on each number of its history, naming the reference
 member or the calibration file it was read from; and every instance of a
-covered scenario resolves its signature's placeholders."""
+covered scenario resolves its signature's placeholders.
+
+From v1.1 (master spec 10.5, build plan chunk 9) the faults Fogbank's
+provider plants: each passes the loader with the support and signature
+10.5 states, and loads in a copy of fixture-fogbank in place of the
+fixture's own instance."""
 
 import re
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 from tools.gm import model
 from tools.gm.model import REPO_ROOT
+from tools.tests import FIXTURES
 
 # The scenarios fake aging covers in v0.6 (master spec 9.8).
 COVERED = ("tarnbeck-outdoor-shop", "tarnbeck-outdoor-campaign")
@@ -121,6 +131,87 @@ class FakeAgingFaults(unittest.TestCase):
                         self.assertIsNone(re.search(r"\{[A-Z][A-Z0-9_]*\}", text),
                                           "a placeholder left unresolved")
 
+
+# --- v1.1: the faults the provider plants (master spec 10.5) ---------------------
+
+FIXTURE_FOGBANK = FIXTURES / "fixture-fogbank"
+# fault id -> (aging.fake.support, history kind none?) as master spec 10.5 states
+PROVIDER_FAULTS = {
+    "cost-idle-server": ("supported", True),
+    "cost-storage-over-allocated": ("supported", True),
+    "managed-pending-reboot": ("supported", True),
+}
+# fault id -> (the fixture's instance it replaces, its node, its parameters, the
+# answer key's extra keys)
+IN_FIXTURE = {
+    "cost-idle-server": ("f1", "archive", {"type": "std.s"}, {"saving": 6}),
+    "cost-storage-over-allocated": ("f1", "archive", {"size": "10G"}, {"saving": 1}),
+    "managed-pending-reboot": ("f4", "db", {"setting": "shared_preload_libraries",
+                                            "value": "pg_stat_statements"}, {}),
+}
+
+
+class ProviderFaults(unittest.TestCase):
+    """The faults of master spec 10.5: the loader, their fake-aging
+    support and history signature, and each loading in fixture-fogbank."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="provider-faults-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_each_fault_passes_the_loader(self):
+        for fid in sorted(PROVIDER_FAULTS):
+            with self.subTest(fault=fid):
+                self.assertEqual(model.check_fault_dir(REPO_ROOT / "faults" / fid), [])
+
+    def test_support_and_signature_as_stated(self):
+        for fid, (support, none) in sorted(PROVIDER_FAULTS.items()):
+            with self.subTest(fault=fid):
+                data = model.strict_load((REPO_ROOT / "faults" / fid / "fault.yaml").read_text())
+                self.assertTrue(model.is_provider_fault(data))
+                fake = model.fault_fake_aging(data)
+                self.assertEqual(fake.support, support)
+                kinds = [entry.kind for entry in model.fault_history(data) or ()]
+                if none:
+                    self.assertEqual(kinds, ["none"])
+                else:
+                    self.assertTrue(kinds and "none" not in kinds, kinds)
+
+    def fixture_with(self, fid):
+        """A copy of fixture-fogbank whose instance IN_FIXTURE names is `fid`."""
+        iid, node, params, extra = IN_FIXTURE[fid]
+        sdir = self.tmp / fid
+        shutil.copytree(FIXTURE_FOGBANK, sdir)
+        scenario = yaml.safe_load((sdir / "scenario.yaml").read_text())
+        inst = next(i for i in scenario["fault_instances"] if i["id"] == iid)
+        inst.update(fault={"id": fid, "version": "0.1.0"}, node=node, parameters=params)
+        (sdir / "scenario.yaml").write_text(yaml.safe_dump(scenario, sort_keys=False))
+        key = yaml.safe_load((sdir / "gm" / "answer-key.yaml").read_text())
+        entry = next(e for e in key["instances"] if e["instance"] == iid)
+        entry["sealed_check"]["script"] = f"faults/{fid}/checks/fixed.sh"
+        entry.update(extra)
+        (sdir / "gm" / "answer-key.yaml").write_text(yaml.safe_dump(key, sort_keys=False))
+        return sdir
+
+    def test_each_fault_loads_in_fixture_fogbank(self):
+        for fid in sorted(PROVIDER_FAULTS):
+            with self.subTest(fault=fid):
+                iid = IN_FIXTURE[fid][0]
+                sc = model.load_scenario(self.fixture_with(fid))
+                inst = next(i for i in sc.data["fault_instances"] if i["id"] == iid)
+                self.assertEqual(inst["fault"]["id"], fid)
+                self.assertEqual(sc.faults[iid].dir, REPO_ROOT / "faults" / fid)
+
+    def test_a_restated_parameter_that_differs_is_refused(self):
+        sdir = self.fixture_with("cost-storage-over-allocated")
+        scenario = yaml.safe_load((sdir / "scenario.yaml").read_text())
+        inst = next(i for i in scenario["fault_instances"] if i["id"] == "f1")
+        inst["parameters"]["size"] = "50G"
+        (sdir / "scenario.yaml").write_text(yaml.safe_dump(scenario, sort_keys=False))
+        with self.assertRaises(model.IncompleteScenario) as caught:
+            model.load_scenario(sdir)
+        self.assertIn("parameters.size: 50G, but node archive's provider.storage.size is 10G",
+                      "\n".join(caught.exception.missing))
 
 if __name__ == "__main__":
     unittest.main()

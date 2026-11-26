@@ -1,0 +1,115 @@
+# Catalog fault: a static setting waits for a reboot in a managed server's
+# parameter set (v1.1 master spec 10.3, 10.5). A provider fault: the
+# scenario's provider.parameters.pending names the setting, and the
+# provider applies it at T0 with a reload, never a restart (stage state;
+# tools/gm/managed.py's initialize). The parameter set shows the new value,
+# the server runs the old one, and its status reads "pending reboot" for as
+# long as nobody reboots it.
+
+# --- Identity ---------------------------------------------------------
+id: managed-pending-reboot
+version: 0.1.0
+title: A static setting has waited weeks for a reboot that never happened
+family: managed
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.6.0"]
+  preconditions:
+    - a managed-db server (provider.kind managed-db, v1.1 master spec 7.2) whose provider.parameters.pending names the setting, a static one (model.STATIC_SETTINGS)
+    - for shared_preload_libraries, the libraries named in the node's provider.extensions where they need an extension (pg_stat_statements), so the evidence shows the extension created and its view refusing
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the console and pg_settings show it at once
+  fake:                             # v1.1 master spec 10.5
+    support: supported
+    reason: >-
+      the pending setting is the parameter set's state, planted by the
+      provider after the clean restart, and it shows at once
+    plant_in: any
+    fill:
+      emulate: []
+# The history signature (v1.1 master spec 10.5): no Prometheus trail. A
+# setting pending a reboot changes no series the exporters read.
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  setting:
+    description: >-
+      the static setting pending in the parameter set, restating the node's
+      provider.parameters.pending entry (shared_preload_libraries in the
+      usual case)
+    default: null
+    required: true
+  value:
+    description: >-
+      its pending value, restating that entry; for shared_preload_libraries
+      a comma-separated list of libraries
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: provider                    # planted by the node's provider.parameters.pending
+  stage: state                      # the provider applies it at T0, with a reload
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: bastion
+    source: fogbank servers and fogbank params {server}
+    how: fogbank servers; fogbank params {server}
+    shows: the server's status "pending reboot"; the parameter set lists the setting under "Pending a reboot"
+  - where: bastion
+    source: the server's page in the Fogbank console (/console/ on the bastion's web site)
+    how: open the console, Servers, then the server
+    shows: status pending reboot, the setting marked pending, no reboot in its events since
+  - where: bastion
+    source: psql from the bastion, as the master user admin
+    how: psql -h {server} -U admin -d postgres -c "SELECT name, setting, pending_restart FROM pg_settings WHERE pending_restart"; psql -h {server} -U admin -d postgres -c 'SHOW shared_preload_libraries'
+    shows: the setting with pending_restart true; the value in effect is still the old one (for pg_stat_statements, SELECT * FROM pg_stat_statements fails with "must be loaded via shared_preload_libraries")
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names the setting as changed in the parameter set but never applied: it
+    is static, so it waits for a reboot, and the server still runs the old
+    value (for shared_preload_libraries, the library is not loaded and what
+    depends on it, the statement statistics, does not work).
+  fix: >-
+    the server rebooted through Fogbank (the console's Reboot or fogbank
+    reboot), so the setting is no longer pending and its value is the one
+    in effect (for shared_preload_libraries, every library named loaded);
+    the report says the reboot drops every connection for a few seconds,
+    and when it was done.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  We turned on query statistics on the database weeks ago, in Fogbank's
+  console, but the statistics view still says it is not loaded. Can you
+  find out why?

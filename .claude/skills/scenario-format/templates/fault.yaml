@@ -306,12 +306,21 @@ sealed_check:
                                     # 12); absent: the check judges the live state, as in v0.3.
                                     # Never with behavioural; the answer key then gives the
                                     # instance's judges (the same) and threshold, and no window
+  "on": <runner>                    # optional: a required parameter whose value names the node the
+                                    # check runs on, as a script item's on (v1.1 capture W3
+                                    # §10.6, spec D715); absent: the instance's node. Quoted:
+                                    # YAML reads a bare on as true
   # Contract (master spec 8.1, v0.3 master spec 6.5, v0.4 master spec 6.5):
   # POSIX shell, fed on stdin to `sh -s` in the target container,
   # parameters as FAULT_<NAME> environment variables (a behavioural check
   # also gets CHECK_WINDOW_SECONDS and CHECK_THRESHOLD; a check with judges
   # gets CHECK_THRESHOLD and CHECK_SINCE, the judged moment as a UTC instant
-  # YYYY-MM-DDTHH:MM:SSZ).
+  # YYYY-MM-DDTHH:MM:SSZ). From v1.1 a provider fault's check (injection.kind
+  # provider) also gets its server's figures, read by gmctl check on the GM
+  # side (capture W3 §10.2): CHECK_SERVER_TYPE, CHECK_SERVER_TYPE_SINCE,
+  # CHECK_LADDER, CHECK_EXPECTED_TYPES (when the answer key has them),
+  # CHECK_USE_HOURS, CHECK_USE_CPU_PEAK, CHECK_USE_MEMORY_PEAK,
+  # CHECK_USE_OOM_KILLS and CHECK_USE_NEXT_SECONDS; never the files.
   # Exit 0: the fault is no longer present in the EFFECTIVE LIVE STATE;
   # exit 1: still present; exit 3: too soon to tell, the remaining window
   # on the first output line; any other code: error.

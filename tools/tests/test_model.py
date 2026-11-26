@@ -5160,6 +5160,61 @@ class TestFaultForms(V05CopyTest):
         self.assertIn("faults/fx-elsewhere/inject/30-gone.sh: missing file",
                       self.fault_problems("fx-elsewhere"))
 
+    # a sealed check run on another node (v1.1 capture W3 §10.6, spec D715)
+
+    def check_elsewhere(self, on="feeder", **kwargs):
+        self.elsewhere_fault(**kwargs)
+        self.edit_yaml("faults/fx-elsewhere/fault.yaml",
+                       lambda d: d["sealed_check"].update(on=on))
+
+    def test_sealed_check_on_another_node_accepted(self):
+        self.check_elsewhere()
+        self.plant_elsewhere("producer")
+        self.assertEqual(self.fault_problems("fx-elsewhere"), "")
+        sc = self.load()
+        inst = next(i for i in sc.data["fault_instances"] if i["id"] == "f9")
+        self.assertEqual(model.check_node(inst, sc.faults["f9"]), "producer")
+        f1 = next(i for i in sc.data["fault_instances"] if i["id"] == "f1")
+        self.assertEqual(model.check_node(f1, sc.faults["f1"]), f1["node"])   # no on:
+
+    def test_sealed_check_on_refused_as_a_scripts_on(self):
+        for kwargs, on, fragment in (
+                ({"declared": False}, "feeder", "sealed_check.on: feeder is not a parameter of "
+                                                "the fault (the parameter whose value names the "
+                                                "node the sealed check runs on)"),
+                ({"required": False}, "feeder", "sealed_check.on: parameter feeder is not "
+                                                "required (required: true): the node the sealed "
+                                                "check runs on is the instance's choice"),
+                ({}, "", "sealed_check.on: missing (the fault parameter naming the node the "
+                         "sealed check runs on)")):
+            with self.subTest(fragment=fragment):
+                shutil.rmtree(self.scenario / "faults" / "fx-elsewhere", ignore_errors=True)
+                self.check_elsewhere(on=on, **kwargs)
+                self.assertIn(fragment, self.fault_problems("fx-elsewhere"))
+
+    def test_sealed_check_on_unquoted_refused(self):
+        self.check_elsewhere()
+        path = self.scenario / "faults" / "fx-elsewhere" / "fault.yaml"
+        path.write_text(path.read_text().replace("'on': feeder", "on: feeder"))
+        self.assertIn('sealed_check: a key YAML read as true: a bare on: is a boolean; write '
+                      '"on": <parameter>', self.fault_problems("fx-elsewhere"))
+
+    def test_sealed_check_on_a_value_naming_no_node_refused(self):
+        self.check_elsewhere()
+        self.edit_yaml("faults/fx-elsewhere/fault.yaml", lambda d: d["injection"].update(
+            scripts=["inject/10-here.sh"]))
+        self.plant_elsewhere("nowhere")
+        self.assertRefused(f"{self.S}: fault_instances[f9].parameters.feeder: nowhere is not a "
+                           "node of the topology (fault fx-elsewhere runs its sealed check on "
+                           "it)")
+
+    def test_sealed_check_on_a_node_whose_brick_applies_to_omits_refused(self):
+        self.check_elsewhere()
+        self.plant_elsewhere("lab-api")
+        self.assertRefused(f"{self.S}: fault_instances[f9].parameters.feeder: lab-api runs api "
+                           "0.1.1, which fault fx-elsewhere does not apply to (it runs its "
+                           "sealed check there")
+
     # (b) a topology fault
 
     def topology_fault(self, fid="fx-absent", **extra):
