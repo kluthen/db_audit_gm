@@ -18,8 +18,9 @@ from tools.gm.model import GmError
 from tools.tests import FIXTURES, FakeDocker, ScenarioCopyTest, run_gmctl
 from tools.tests.test_aging import AgingGame, FakeSystemd
 from tools.tests.test_deploy import MANAGER_NETWORKS, VPS_NETWORKS
-from tools.tests.test_inject import FRAGMENTS
-from tools.tests.test_render import MANAGER, WORKER, StatusRendered, TwoHostScenario, handover_at
+from tools.tests.test_inject import FRAGMENTS, ScriptedDocker
+from tools.tests.test_render import (MANAGER, WORKER, FogbankCopyTest, StatusRendered,
+                                     TwoHostScenario, handover_at)
 from tools.tests.test_snapshot import FakePipe, StaticGame
 
 WORDS = "Yes, restart the game, we accept losing our changes"
@@ -851,3 +852,62 @@ class TestFakeNoHistory(FakeGameMixin, HandedOverAged):
         self.assertEqual(st["load"]["t0"], result.t0)            # T0 at the restart
         self.assertNotIn(self.REFUSED, st["plantings"])
         self.assertIn("f2", st["plantings"])
+
+
+class TestFogbankRestart(RestartMixin, FogbankCopyTest):
+    """fixture-fogbank handed over, with no snapshot (recorded as not
+    fitting), restarted (v1.1 master spec 6.9, 6.11; capture W2 §5.2): the
+    old provider unit removed, the new game's installed and started, the
+    events and usage files renamed aside, every server back at the
+    scenario's type."""
+
+    playground = "laptop"
+
+    def setUp(self):
+        super().setUp()
+        self.fit()
+        self.render()
+        self.fake = ScriptedDocker(reply=lambda run: (0, "done\n", ""))
+        self.systemd = FakeSystemd(self.tmp)
+        self.clock = [0.0]
+        self.printed = []
+        deploy.deploy(self.scenario, "laptop", docker=self.fake, timeout=30, sleep=self.tick,
+                      clock=lambda: self.clock[0], systemd=self.systemd)
+        impl = localimpl.read_implementation(self.ldir)
+        impl["snapshot_fit"] = {"fits": False, "why": "host gm-host: disk short by 1G"}
+        localimpl.write_implementation(self.ldir, impl)
+        localimpl.update_state(self.ldir, lambda st: st.update(
+            snapshot={"status": snapshot.NOT_FITTING}))
+        localimpl.set_stage(self.ldir, "handed-over")
+        (self.ldir / "provider-events.yaml").write_text(
+            '- {"seq": 1, "at": "2026-11-24T15:02:41+00:00", "event": "outcome", "request": '
+            '"20261124T150202Z-3f9a1c", "verb": "resize", "origin": "cli", "server": "archive", '
+            '"outcome": "done", "message": "resized from std.s to std.m", "type": "std.m"}\n')
+        (self.ldir / "provider-usage.yaml").write_text('- {"server": "archive"}\n')
+
+    def test_the_unit_is_carried_to_the_new_game_and_the_types_revert(self):
+        old = self.gid
+        result = self.restart()
+        new = result.to_game
+        self.assertEqual(self.systemd.files(), {f"dbagm-{new}_provider.service"})
+        self.assertEqual(self.systemd.active, {f"dbagm-{new}_provider.service"})
+        self.assertNotIn(f"dbagm-{old}_provider.service", self.systemd.enabled)
+        self.assertFalse((self.ldir / "provider-events.yaml").exists())
+        self.assertFalse((self.ldir / "provider-usage.yaml").exists())
+        kept = sorted(p.name for p in self.ldir.glob("provider-*-*.yaml"))
+        self.assertEqual(len(kept), 2, kept)
+        self.assertEqual(kept[0].replace("provider-events-", ""),
+                         kept[1].replace("provider-usage-", ""))
+        stack = yaml.safe_load((self.ldir / "stack.yml").read_text())
+        self.assertEqual(stack["services"]["archive"]["deploy"]["labels"]["fogbank.type"],
+                         "std.s")
+        self.assertEqual(stack["services"]["archive"]["deploy"]["resources"]["limits"],
+                         {"cpus": "0.25", "memory": "256M"})
+        self.assertIn(f"provider unit dbagm-{new}_provider.service started, the old events "
+                      f"kept as {kept[0]}", result.text())
+
+    def test_refused_while_the_manager_does_not_answer(self):
+        self.systemd.up = False
+        with self.assertRaisesRegex(GmError, "does not answer, and game .* has a Fogbank "
+                                             "provider unit to remove; nothing done"):
+            self.restart()

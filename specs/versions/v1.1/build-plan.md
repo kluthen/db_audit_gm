@@ -1,26 +1,12 @@
 # v1.1 — Build plan
 
-Status: v4 (2026-11-25): capture W2 recorded in
-[fogbank-interfaces.md](fogbank-interfaces.md) (spec D699–D702), and
-the chunks it touches brought to it: chunks 4 to 8 cite its sections;
-chunk 5 builds `gmctl provider params` and the GM-side spool (spec
-D700); chunk 6 copies the initial state into `/run` and reads the
-managed servers from it; chunk 7 implements `managed.py`'s registry
-entries and leaves `provider.py` unchanged (spec D701); chunk 8's spool
-sits on the `run` volume (spec D702). v3 (2026-11-24): chunk 3's
-findings written in: the master
-user's secret only in a game with a `managed-db` server (capture W2,
-chunks 4, 6; spec D688); `pg_cron` off the allowlist and
-`cron.enable_superuser_jobs` never modifiable (chunk 7, measurements;
-spec D689, D690); `load-data`'s step on a managed server (chunks 7, 11;
-spec D691, D692); the shared reserve a known limit (spec D693); the
-fill's settings on a managed server through the include (chunk 7, G6;
-spec D694, closing O330). v2:
-the request machinery built generically, one kind (capture W2, chunks
-5, 7, 8; spec D680); D648's exposure class from wave 1's dependency
-checks (G4, spec D681); G4's preflight decisions (chunk 8; spec
-D682–D684); the example's forecast at hand-over (measurements; spec
-D687). v1, the first version,
+Status: v5 (2026-11-25): one chunk at a time for the rest of v1.1,
+κ = 1 (workflow deltas, waves; spec D703). v4 (2026-11-25): capture W2
+recorded in [fogbank-interfaces.md](fogbank-interfaces.md) and the
+chunks it touches brought to it (spec D699–D702). v3 (2026-11-24):
+chunk 3's findings written in (spec D688–D694, closing O330). v2: the
+request machinery built generically, G4's preflight decisions, the
+example's forecast at hand-over (spec D680–D687). v1, the first version,
 was written from the [master spec](master-spec.md) and
 [access model](access-model.md) as consolidated on 2026-11-24 (spec
 D625–D643) and approved with them (G1, spec D678). The model is
@@ -86,7 +72,7 @@ released (G3).
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
-| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4 merged) |
+| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4, 5 merged; 6 paused at WIP) |
 | 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
 
@@ -94,11 +80,16 @@ released (G3).
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
 wave 1 ──> wave 2: 4 (fit, render) ──> 5 (provider)   [capture W2: labels, implementation keys, state file, action registry, request kinds]
                    4 ──> 6 (bastion 0.9.0, read side; G4)   [capture W2: state file, the secret's condition]
+                   run in the order 4, 5, 6 (κ = 1)
 wave 2 ──> wave 3: 7 (managed actions, load-data's step, the fill on a managed server); 8 (request path; G4); 9 (five faults)
+                   run in the order 7, 8, 9 (κ = 1)
 wave 3 ──> wave 4: 10 (skills, assistant) ──> 11 (the example)   [capture W4: the scenario document's Fogbank section]
 wave 4 gate (G5) ──> release gate
 ```
 
+- **Order.** From wave 2 on, a wave's chunks run one after another, in
+  the order of the waves table (κ = 1, spec D703); the edges and the
+  no-shared-file rule below still hold.
 - **In-wave edges:**
   - In wave 2, 4 → 5 and 4 → 6 are chains of two. Capture W2,
     recorded in [fogbank-interfaces.md](fogbank-interfaces.md), fixes
@@ -121,8 +112,10 @@ wave 4 gate (G5) ──> release gate
 
 ## Workflow deltas
 
-- **κ = 2**: at most two active chunk owners in total, v1.0's
-  included, if any is still active. Driven from the top-level session.
+- **κ = 1** for the rest of v1.1, on the owner's word (spec D703): one
+  active chunk owner at a time; the next chunk starts, or resumes, only
+  once the previous one is merged into the wave branch. Driven from the
+  top-level session.
 - **Docker is serialised.**
   - Every Docker-using step runs under `flock /tmp/dbagm-docker.lock
     <command>`, and under `systemd-inhibit
@@ -429,7 +422,15 @@ only, no image file; its build and stack test run at the wave gate)
 
 ### Chunk 5 — The provider
 
-Status: planned
+Status: merged (w2, 29d3c03)
+Record: 278e324 (5a), 005130b (5b), merged 29d3c03. No spec or W2
+deviation. Stack test passed (resize, unfit refusal, reboot, drift,
+rollback via `wal_buffers` 1500MB on `std.m`, teardown with no unit
+left); the web front stays on 8080 (the format fixes it), SSH on
+22622. Clean restart of `archive` at `mem.l`: 12 s against 120 s.
+For W2/spec notes: the usage file is set aside with the events file
+at a restart; D700 followed over master spec 8.5's wording. Left: the
+bastion's spool claimed live only from chunk 8; no GM reboot verb.
 Wave: 2
 Depends on: chunks 2, 4 (capture W2)
 Architecture capture: W2 (above).
@@ -509,7 +510,7 @@ Docker: light (a throwaway `v11test-` game for its stack test)
 
 ### Chunk 6 — `bastion` 0.9.0: the console and the CLI's read side
 
-Status: planned
+Status: in progress (paused, WIP 395a65f on v1.1-c6-bastion-read)
 Wave: 2
 Depends on: chunk 4 (capture W2), G4
 Architecture capture: W2 (above).

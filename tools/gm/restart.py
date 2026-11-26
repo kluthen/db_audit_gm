@@ -59,6 +59,14 @@ The rebuild, in order:
    `completed`; the snapshot record and its copies unchanged, for a
    second restart and for teardown.
 
+v1.1 (master spec 6.9, 6.11; capture W2 §5.2): in a game with Fogbank
+servers, the old game's provider unit is removed with its timers, the
+events file renamed aside (the new game's first event is `seq` 1, so the
+bill is recomputed), and every server rendered at the scenario's type
+and parameter set, the players' changes lost like the rest; the new
+game's unit is written and enabled as the setup step's last act and
+started once the game is `handed-over`.
+
 A failure from step 3 on tears down what the restart deployed, records
 `failed` (failure stage `handed-over`) and the restart's record `failed`
 with its reason; the snapshot stays.
@@ -465,6 +473,8 @@ class RestartResult:
     planted: list = field(default_factory=list)     # [(instance, script)], no snapshot
     loaded: object = None                           # load-data's steps, no snapshot
     seed: int = None
+    provider_unit: str = None                       # v1.1: the new game's provider unit
+    events_kept: str = None                         # v1.1: the old events file, renamed
 
     def text(self):
         how = "from the hand-over snapshot" if self.from_snapshot else "with no history"
@@ -496,6 +506,11 @@ class RestartResult:
             if self.t0:
                 out.append(f"  load started at once, T0 {self.t0}, every timeline change "
                            "already applied")
+        if self.provider_unit:
+            out.append(f"  Fogbank servers back at the scenario's types and parameter sets; "
+                       f"provider unit {self.provider_unit} started"
+                       + (f", the old events kept as {self.events_kept}"
+                          if self.events_kept else ""))
         out.append(f"Stage {HANDED_OVER}; the four hours still count from the first hand-over.")
         return "\n".join(out)
 
@@ -527,10 +542,13 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
     scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     render._check_fit(scenario, impl, playground)
     check_secret_files(scenario_dir, impl)
+    from . import provider
+    servers = provider.has_servers(impl)
     systemd = systemd or aging.Systemd()
-    if not systemd.reachable() and aging.records_timer(st):
+    if not systemd.reachable() and (aging.records_timer(st) or servers):
+        what = "host timers" if aging.records_timer(st) else "a Fogbank provider unit"
         raise GmError(f"restart refused: the user's systemd manager does not answer, and game "
-                      f"{old} has host timers to remove; nothing done")
+                      f"{old} has {what} to remove; nothing done")
     docker = docker or for_local_dir(ldir)
     lines = [deploy.ensure_swarm(docker)]
     lines += deploy.check_hosts(docker, impl)
@@ -560,12 +578,19 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
     current = [old]
 
     def undo():
+        if servers:
+            provider.remove_unit(systemd, current[0])
         return teardown.remove_game_objects(docker, current[0], sleep=sleep, clock=clock).text()
 
     try:
         with state.setup_step(ldir, HANDED_OVER, undo=undo):
+            if servers:
+                provider.remove_unit(systemd, old)
             aging.remove_game_timers(systemd, old, st)
             teardown.remove_game_objects(docker, old, sleep=sleep, clock=clock)
+            if servers:
+                kept = provider.rotate_events(ldir)
+                result.events_kept = kept.name if kept else None
             new_impl = new_implementation(scenario, playground, impl, new, subnet)
             switch_game(ldir, new_impl, new)
             current[0] = new
@@ -594,6 +619,9 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
                     result.t0 = aging.iso(aging.now_utc())
                     started = start_schedulers(ldir, new_impl, docker, result.t0)
                     result.running = {n: r["running_at"] for n, r in started.items()}
+            if servers:
+                result.provider_unit = provider.install_unit(systemd, new, scenario_dir,
+                                                             playground, start=False)
     except state.SetupFailed as exc:
         def failed(s):
             last = (s.get("restarts") or [None])[-1]
@@ -622,4 +650,6 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
                 aging.write_earliest(s, new_impl, aging.parse_instant(result.t0))
         localimpl.enter_stage(s, HANDED_OVER, finished)
     localimpl.update_state(ldir, close)
+    if servers:
+        provider.start_unit(systemd, new)
     return result

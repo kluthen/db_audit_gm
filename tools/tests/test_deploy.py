@@ -19,6 +19,12 @@ def mode(path):
     return stat.S_IMODE(os.stat(path).st_mode)
 
 
+def fake_systemd(root, up=True):
+    """test_aging's FakeSystemd (imported here: test_aging imports this module)."""
+    from tools.tests.test_aging import FakeSystemd
+    return FakeSystemd(root, up=up)
+
+
 def declare_secrets(scenario, brick, *secrets):
     """Make catalog brick `brick` scenario-local (same id and version) and
     add `secrets` to the ones it declares; each gets a mount under
@@ -1079,8 +1085,9 @@ class TestFogbankDeploy(FogbankCopyTest):
         self.fit()
         self.render()
         self.fake = FakeDocker()
+        self.systemd = fake_systemd(self.tmp)
         self.result = deploy.deploy(self.scenario, "laptop", docker=self.fake, timeout=30,
-                                    sleep=lambda s: None)
+                                    sleep=lambda s: None, systemd=self.systemd)
 
     def mounts(self, node):
         return {m["source"]: (m["target"], m["uid"], m["gid"], m["mode"])
@@ -1116,6 +1123,58 @@ class TestFogbankDeploy(FogbankCopyTest):
         creates = {c[-2]: c[-1] for c in self.fake.called("config", "create")}
         self.assertEqual(creates[name],
                          str(self.scenario.resolve() / "local/laptop/fogbank-state.json"))
+
+    def test_the_providers_unit_is_installed_and_started_once_deployed(self):
+        unit = f"dbagm-{self.gid}_provider.service"
+        self.assertEqual(self.systemd.files(), {unit})
+        self.assertIn(unit, self.systemd.enabled)
+        self.assertIn(unit, self.systemd.active)
+        self.assertEqual([c[0] for c in self.systemd.calls],
+                         ["daemon-reload", "enable", "start"])
+        self.assertEqual(self.systemd.called("enable"), [["enable", unit]])
+        text = (self.systemd.unit_dir / unit).read_text()
+        self.assertIn(f"provider run {self.scenario.resolve()} --playground laptop\n", text)
+        self.assertIn(f"Fogbank provider: unit {unit} started", self.result.text())
+
+    def test_status_shows_the_providers_lines(self):
+        lines = state.status_text(self.ldir).splitlines()
+        self.assertIn(f"  provider: not started (unit dbagm-{self.gid}_provider.service)", lines)
+        self.assertIn("    db (managed-db): mem.m, unknown", lines)
+
+
+class TestFogbankDeployRefusals(FogbankCopyTest):
+    """A game with Fogbank servers needs the user's systemd manager (v1.1
+    master spec 6.11)."""
+
+    def setUp(self):
+        super().setUp()
+        self.fit()
+        self.render()
+        self.fake = FakeDocker()
+
+    def test_refused_while_the_manager_does_not_answer(self):
+        with self.assertRaisesRegex(GmError, "systemd manager does not answer: .*nothing "
+                                             "deployed"):
+            deploy.deploy(self.scenario, "laptop", docker=self.fake, timeout=30,
+                          sleep=lambda s: None, systemd=fake_systemd(self.tmp, up=False))
+        self.assertEqual(self.fake.called("stack", "deploy"), [])
+        self.assertEqual(localimpl.read_state(self.ldir)["stage"], "rendered")
+
+    def test_a_unit_that_cannot_be_enabled_fails_the_step_and_is_removed(self):
+        systemd = fake_systemd(self.tmp)
+        run = systemd.run
+
+        def no_enable(*args, check=True):
+            if args[0] == "enable":
+                raise GmError("systemctl --user enable: Unit file is masked")
+            return run(*args, check=check)
+        systemd.run = no_enable
+        with self.assertRaisesRegex(state.SetupFailed, "Unit file is masked"):
+            deploy.deploy(self.scenario, "laptop", docker=self.fake, timeout=30,
+                          sleep=lambda s: None, systemd=systemd)
+        self.assertEqual(systemd.files(), set())
+        self.assertEqual(self.fake.objects["service"], {})
+        self.assertEqual(localimpl.read_state(self.ldir)["stage"], "failed")
 
 
 class TestNoManagedServer(FogbankCopyTest):
