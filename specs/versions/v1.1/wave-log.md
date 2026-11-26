@@ -391,3 +391,27 @@ Nothing left: no `v11test-*` object, no provider unit.
   context 308k (the first resumed owner; over 300k), $13.48.
 
 **Chunk 6 resumes** next, from WIP `395a65f`.
+
+**Chunk 6 merged** (`dcf603c`; b428095 6a, 52b0b2f 6b): stack test
+186 checks (stack `gmtest-bastion`, 22222/28080), suite 1814 OK, 2
+skipped; image built with `--pull`, local only.
+- Done when all met: every page from W2 §4.7's fixture; every read
+  verb over SSH; the secret (`:`, `\`, `'`, `&`) in Access and
+  `~/.pgpass` (600 player, managed server only); 0.8.0 vs 0.9.0
+  without Fogbank inputs byte-identical (`index.html`, `/docs`, served
+  files, `nginx.conf`, `.pgpass`); pgBadger 13.3 (PGDG) on
+  `tests/fixtures/pgbadger-sample.log`; 37 scenarios/fixtures load at
+  0.9.0 (`fixture-v04-refusals` keeps 0.4.0 on purpose).
+- Fixed in the WIP: `/console/` answered 404 (nginx `try_files`).
+- The chunk owner's choices: split 6a/6b as the whole brick then the re-pins;
+  Events show status events (spec 8.2: requests and outcomes; for
+  spec-writer); `/console/index` answers 200; `report_tools:
+  [pgbadger]` not added (for spec-writer: needed or not).
+- Risks: the budget's sort is the front's first inline script, no CSP
+  on `/console/` (as on the home and docs); the console only shows
+  `fogbank.bill`'s figures.
+- For the gate: G4 post-change (pgBadger 13.3-1.pgdg13+1, Perl
+  5.40.1, libjson-xs-perl; D682's `.tech` note); the provider stack
+  test now on `bastion:0.9.0`.
+- Figures: 2 agents, 176 tool calls, 30.8M tokens in / 155k out, max
+  context 263k, $11.49.

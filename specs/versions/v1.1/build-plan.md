@@ -72,7 +72,7 @@ released (G3).
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
-| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4, 5 merged; 6 paused at WIP) |
+| 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | in progress (4, 5, 6 merged; the gate next) |
 | 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
 
@@ -510,7 +510,15 @@ Docker: light (a throwaway `v11test-` game for its stack test)
 
 ### Chunk 6 — `bastion` 0.9.0: the console and the CLI's read side
 
-Status: in progress (paused, WIP 395a65f on v1.1-c6-bastion-read)
+Status: merged (w2, dcf603c)
+Record: b428095 (6a), 52b0b2f (6b), merged dcf603c. No spec or W2
+deviation. The split moved: 6a holds the whole brick (renderer, CLI,
+pgBadger, tested together), 6b the re-pins (5 scenarios, 32
+fixtures, the two bastion faults' `applies_to`). Stack test 186
+checks; 0.9.0 without Fogbank inputs byte-identical to 0.8.0. The
+Events page and `fogbank events` list status events too (spec 8.2
+says requests and outcomes: for spec-writer). `report_tools:
+[pgbadger]` not added to the bastion's `brick.yaml`.
 Wave: 2
 Depends on: chunk 4 (capture W2), G4
 Architecture capture: W2 (above).
