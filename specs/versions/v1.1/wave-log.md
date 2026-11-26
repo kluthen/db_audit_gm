@@ -366,3 +366,8 @@ merged, worktree kept. Suite 1813 OK, 2 skipped; `test_provider.py`
 - Figures so far (both owners): 2 agents, 153 tool calls, 28.9M
   tokens in / 194k out, max context 308k (over 300k: the resumed
   owner read the WIP whole and wrote 63 tests in one context), $12.21.
+
+**Docker window lifted** 2026-11-26 10:25, owner: "no more game will
+run this week so, you're free to do whatever". Docker any time, still
+under the lock, `v11test-*` only, never prune. Chunk 5 resumes for its
+stack test now.
