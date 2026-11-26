@@ -185,3 +185,50 @@ class TestRecord(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestProviderRestart(unittest.TestCase):
+    """v1.1 (master spec 6.9, 6.11): once ok, a game with Fogbank servers
+    has its provider's unit restarted; the restart stays ok when it cannot
+    be."""
+
+    IMPL = {"game_id": "g1", "provider": {"servers": {"db": {"kind": "vm", "type": "std.s"}}}}
+
+    def setUp(self):
+        from tools.tests.test_aging import FakeSystemd
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.systemd = FakeSystemd(Path(tmp.name))
+        self.systemd.unit_dir.mkdir(parents=True)
+        (self.systemd.unit_dir / "dbagm-g1_provider.service").write_text("[Unit]\n")
+
+    def result(self, ok=True):
+        result = cleanrestart.CleanRestartResult("g1")
+        result.ok, result.at = ok, "2026-11-24T10:00:00Z"
+        return result
+
+    def test_the_unit_is_restarted_once_the_restart_is_ok(self):
+        result = self.result()
+        cleanrestart.restart_provider(result, self.IMPL, self.systemd)
+        self.assertEqual(self.systemd.calls, [["restart", "dbagm-g1_provider.service"]])
+        self.assertIn("Fogbank provider: unit dbagm-g1_provider.service restarted; the use "
+                      "figures start at the tail's start", result.text())
+
+    def test_nothing_on_a_failed_restart_or_a_game_with_no_server(self):
+        cleanrestart.restart_provider(self.result(ok=False), self.IMPL, self.systemd)
+        cleanrestart.restart_provider(self.result(), {"game_id": "g1"}, self.systemd)
+        self.assertEqual(self.systemd.calls, [])
+
+    def test_a_unit_that_cannot_be_restarted_is_said_and_the_restart_stays_ok(self):
+        self.systemd.up = False
+        result = self.result()
+        cleanrestart.restart_provider(result, self.IMPL, self.systemd)
+        self.assertTrue(result.ok)
+        self.assertIn("Fogbank provider: unit dbagm-g1_provider.service not restarted: Failed "
+                      "to connect to user scope bus", result.text())
+        (self.systemd.unit_dir / "dbagm-g1_provider.service").unlink()
+        self.systemd.up = True
+        result = self.result()
+        cleanrestart.restart_provider(result, self.IMPL, self.systemd)
+        self.assertIn("unit dbagm-g1_provider.service is not installed: nothing restarted",
+                      result.text())

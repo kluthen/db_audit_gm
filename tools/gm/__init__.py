@@ -21,6 +21,10 @@ Python 3, standard library plus PyYAML. Modules:
 - `checks`     `validate` and `check`, the evaluation's live evidence;
 - `snapshot`   the hand-over snapshot, each volume by its brick's method (v0.3);
 - `restart`    the whole-game restart, from the snapshot or with no history (v0.3);
+- `requests`   the request machinery: kinds, their spools, the claim, the events and
+               the state file written back, kind-agnostic (v1.1);
+- `provider`   `provider`, Fogbank Cloud's provider: the first kind of request, its
+               loop, actions and unit (v1.1);
 - `teardown`   removing everything carrying the game's label.
 - `compose`    `compose`, merging the composed domains' producer fragments into the
                scenario folder, at design time (v0.5).
@@ -228,6 +232,32 @@ def _cmd_logs(args):
                          tail=args.tail, follow=args.follow)
 
 
+def _cmd_provider(args):
+    from . import provider
+    if args.action == "run":
+        return provider.run(args.scenario_dir, args.playground)
+    if args.action == "status":
+        print(provider.status_text(args.scenario_dir, args.playground))
+        return 0
+    if args.action == "stop":
+        unit = provider.stop(args.scenario_dir, args.playground)
+        print(f"Unit {unit} stopped (systemctl --user start {unit} starts it again; gmctl "
+              "teardown removes it).")
+        return 0
+    if args.action == "apply":
+        ident, event = provider.apply(args.scenario_dir, args.playground, args.server, args.type,
+                                      timeout=args.timeout)
+    else:
+        ident, event = provider.params(args.scenario_dir, args.playground, args.server,
+                                       args.file, timeout=args.timeout)
+    if event is None:
+        print(f"request {ident}: no outcome within {args.timeout} s (it waits in the GM-side "
+              "spool or its server's queue; gmctl provider status)", file=sys.stderr)
+        return 1
+    print(f"request {ident}: {provider.outcome_text(event)}")
+    return 0 if event.get("outcome") == "done" else 1
+
+
 def _cmd_teardown(args):
     from . import teardown
     print(teardown.teardown(args.scenario_dir, args.playground, reason=args.reason).text())
@@ -422,6 +452,37 @@ def build_parser():
     p.add_argument("--tail", type=int, metavar="N", help="only the last N lines")
     p.add_argument("--follow", action="store_true", help="keep following the logs")
     p.set_defaults(func=_cmd_logs)
+
+    p = sub.add_parser("provider", help="Fogbank Cloud's provider: the loop that runs a game's "
+                                        "servers (its unit's command), its status, and the "
+                                        "GM's own changes")
+    actions = p.add_subparsers(dest="action", metavar="<action>")
+    actions.required = True
+    a = actions.add_parser("run", help="the loop, every 5 seconds, until stopped or the game is "
+                                       "torn down (the unit dbagm-<game>_provider runs it)")
+    _scenario_args(a)
+    a = actions.add_parser("status", help="the loop, each server's type, status, queue and "
+                                          "drift, the GM-side requests waiting, the bill")
+    _scenario_args(a)
+    a = actions.add_parser("apply", help="resize a server from the GM side (planting, tests): "
+                                         "a request the running loop claims; exit 0 done, "
+                                         "1 refused, failed or no outcome")
+    _scenario_args(a)
+    a.add_argument("server", metavar="<server>")
+    a.add_argument("type", metavar="<type>", help="a type of the ladder (mem.l)")
+    a.add_argument("--timeout", type=int, default=600, metavar="SECONDS",
+                   help="how long to wait for the outcome (default 600)")
+    a = actions.add_parser("params", help="set a managed-db server's parameter set from a "
+                                          "file of settings to values, from the GM side; exit "
+                                          "0 done, 1 refused, failed or no outcome")
+    _scenario_args(a)
+    a.add_argument("server", metavar="<server>")
+    a.add_argument("file", metavar="<file>", help="a YAML mapping, setting to value")
+    a.add_argument("--timeout", type=int, default=600, metavar="SECONDS",
+                   help="how long to wait for the outcome (default 600)")
+    a = actions.add_parser("stop", help="stop the game's provider unit (teardown removes it)")
+    _scenario_args(a)
+    p.set_defaults(func=_cmd_provider)
 
     p = sub.add_parser("teardown", help="remove everything carrying the game's label, "
                                         "volumes included (never images or the swarm)")
