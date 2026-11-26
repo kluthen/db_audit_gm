@@ -747,3 +747,28 @@ checks read. The owner's four points:
 **Routed to spec-writer** for the capture (and any master spec 10.3 /
 10.5 change), under the owner's delegation; anything that changes the
 players' or the GM's stated game goes to the owner.
+
+**Capture W3** (spec-writer `cdea12e`, plan v9, D714–D717;
+`fogbank-interfaces.md` §10, v4): D714 `gmctl check` hands a provider
+fault's check GM-side figures (`CHECK_SERVER_TYPE`, `_SINCE`,
+`CHECK_LADDER`, `CHECK_EXPECTED_TYPES`, `CHECK_USE_HOURS`/`_CPU_PEAK`/
+`_MEMORY_PEAK`/`_OOM_KILLS`/`_NEXT_SECONDS`), not the files' lines
+(POSIX checks; the 128 KiB variable limit; the hours rule written once in
+Python); D715 `sealed_check.on: <parameter>` as a script's `on` (D459),
+the capacity fault's `runner`, `job`, `key`, `CHECK_SINCE` raised to the
+type change; D716 "larger" = at least CPU and memory, the oversized
+verdict with exit 3 "too soon" until one closed hour at the new type
+(10.5's "answer key's target" a slip: the fault's own `target`); D717
+the capacity signature a `counter_per_call` on the node-health
+companion's `node_health_memory_oom_kills_total`, no new kind. Master
+spec 10.2, 10.3, 10.5 brought to it. Chunk 9 split now: 9a W3 §10.1–10.3,
+§10.6 with the three built faults rechecked; 9b the capacity and
+oversized faults. Chunk 10 (too soon in evaluation) and 11 (`f1`'s
+`runner: settlement`, `key`) touched. Lints clean. No owner question;
+three interpretations of 10.5 relayed to the owner in the report: peak
+use is CPU and memory (memory with page cache, as the console shows);
+one closed hour is enough; a completed run is "without an OOM kill".
+- No documentalist capture (no intent record): W3 lives in the spec.
+
+**Chunk 9 resumes** (fresh coding-leader) from WIP `9bd1ef6`, rebased
+onto `v1.1-w3` for W3.
