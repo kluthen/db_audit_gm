@@ -61,6 +61,12 @@ else, the hold turns off each primary `postgres` node's real-clock actors
 (`pg_cron`'s launches, archiving, the cron daemon), in `fill.quiet`'s item
 form, `left_off`, recorded in `state.yaml` as `hold: {at, items}` for the
 fill to leave alone and clean-restart to restore.
+
+v1.1 (master spec 6.11): a game with Fogbank servers gets its provider's
+unit, `dbagm-<game>_provider.service` (`provider.install_unit`), written
+and enabled as the setup step's last act, and started once the stage is
+`deployed`; refused, nothing deployed, while the user's systemd manager
+does not answer. A failed setup step removes the unit with the rest.
 """
 
 import ipaddress
@@ -80,7 +86,7 @@ from . import localimpl, render, state, teardown
 from .docker import (copy_image, for_local_dir, image_id, network_subnets, probe_unattended,
                      running_containers, swarm_nodes)
 from .execnode import exec_node
-from .model import GmError, load_scenario
+from .model import GmError
 
 DEPLOY_STAGE = "deployed"
 HEALTH_TIMEOUT = 300            # seconds; the database brick's start period is 60 s
@@ -673,6 +679,7 @@ class DeployResult:
     host_lines: list = field(default_factory=list)  # a several-host playground's hosts
     monitoring_held: list = field(default_factory=list)   # a fake game's, at zero
     hold: list = None                               # a fake game's hold items
+    provider_unit: str = None                       # a game with Fogbank servers (v1.1)
 
     def text(self):
         if self.host_lines:
@@ -707,6 +714,9 @@ class DeployResult:
             where = f"host {host}" if self.several_hosts else "the swarm host"
             out.append(f"  node {node}: port {port['published']} on {where} "
                        f"(container port {port['target']})")
+        if self.provider_unit:
+            out.append(f"  Fogbank provider: unit {self.provider_unit} started (gmctl provider "
+                       "status)")
         out.append("Stage deployed.")
         return "\n".join(out)
 
@@ -721,11 +731,14 @@ def deployable(st):
 
 
 def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, docker=None,
-           keygen=ssh_keygen, sleep=time.sleep, clock=time.monotonic, overlay_range=None):
+           keygen=ssh_keygen, sleep=time.sleep, clock=time.monotonic, overlay_range=None,
+           systemd=None):
     """`gmctl deploy`; returns a DeployResult, raises GmError on a refusal
     (nothing done) or state.SetupFailed on a failure (recorded).
     `overlay_range`: `--overlay-range`, this run's range in place of the
-    playground's (W3-b, item 2)."""
+    playground's (W3-b, item 2). `systemd`: the user's manager, for a game
+    with Fogbank servers (v1.1)."""
+    from . import aging, provider
     ldir = localimpl.local_dir(scenario_dir, playground)
     if overlay_range is not None:
         localimpl.parse_overlay_range(overlay_range)
@@ -741,6 +754,13 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
     if not stack_file.is_file():
         raise GmError(f"{stack_file} is missing: run gmctl render")
     docker = docker or for_local_dir(ldir)
+    servers = provider.has_servers(impl)
+    if servers:
+        systemd = systemd or aging.Systemd()
+        if not systemd.reachable():
+            raise GmError(f"game {gid} has Fogbank servers, and the user's systemd manager does "
+                          "not answer: their provider's unit cannot be installed; nothing "
+                          "deployed")
 
     if init_swarm and docker.hosts:
         raise GmError("--init-swarm on a playground of several hosts: the swarm's membership is "
@@ -764,6 +784,8 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
         result.endpoint = f"{pg.get('name', ldir.name)}, {len(declared)} hosts"
         result.host_lines = state.host_lines(declared, "  ")
     def undo():
+        if servers:
+            provider.remove_unit(systemd, gid)
         return teardown.remove_game_objects(docker, gid, sleep=sleep, clock=clock).text()
     fake = localimpl.is_fake(impl)
     if localimpl.monitoring_held(impl, localimpl.read_restart_record(ldir)):
@@ -778,8 +800,14 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
         wait_healthy(docker, impl, timeout, sleep=sleep, clock=clock,
                      skip=result.monitoring_held)
         if fake:
-            result.hold = hold_actors(ldir, load_scenario(scenario_dir), impl, docker)
+            result.hold = hold_actors(ldir, localimpl.load_game_scenario(scenario_dir, ldir),
+                                      impl, docker)
+        if servers:
+            result.provider_unit = provider.install_unit(systemd, gid, scenario_dir, playground,
+                                                         start=False)
     localimpl.set_stage(ldir, DEPLOY_STAGE)
+    if servers:
+        provider.start_unit(systemd, gid)
     result.services = [node["service"] for name, node in impl["nodes"].items()
                        if name not in result.monitoring_held]
     result.ports = [(name, port, node.get("host")) for name, node in impl["nodes"].items()

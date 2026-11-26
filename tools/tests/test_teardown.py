@@ -1,11 +1,11 @@
 """gmctl teardown, exec and logs (tools/gm/teardown.py, tools/gm/execnode.py),
 and the teardown of a failed setup; Docker stubbed."""
 
-from tools.gm import build_parser, execnode, fit, localimpl, state, teardown
+from tools.gm import build_parser, deploy, execnode, fit, localimpl, state, teardown
 from tools.gm.model import GmError
 from tools.tests import SUFFICIENT, FakeDocker, ScenarioCopyTest, run_gmctl
 from tools.tests.test_deploy import POSTGRES, RenderedGame, TwoHostRendered
-from tools.tests.test_render import WORKER
+from tools.tests.test_render import WORKER, FogbankCopyTest
 
 
 class DeployedGame(RenderedGame):
@@ -46,7 +46,7 @@ class TestTeardown(DeployedGame):
         self.assertEqual(len(report.removed["service"]), 2)
         self.assertEqual(len(report.removed["volume"]), 10)   # db 7, bastion 3
         self.assertEqual(len(report.removed["config"]), 8)   # 2 brick pages from v0.6
-        self.assertEqual(len(report.removed["secret"]), 9)   # v0.5: TLS, replication, no monitoring; bastion 0.8.0: no player_password; fogbank_admin_password until v1.1 chunk 4
+        self.assertEqual(len(report.removed["secret"]), 8)   # v0.5: TLS, replication, no monitoring; bastion 0.8.0: no player_password
         self.assertEqual(report.removed["network"], [f"{self.gid}_backend"])
         self.assertIn("nothing carrying its label is left", report.text())
         # Every rm names an object listed by one of the game's labels.
@@ -304,7 +304,7 @@ class TestFailedSetupIsTornDown(RenderedGame):
         with self.assertRaises(state.SetupFailed):
             self.deploy(fake)
         self.assertEqual(len(fake.called("config", "rm")), 8)   # 2 brick pages from v0.6
-        self.assertEqual(len(fake.called("secret", "rm")), 9)   # bastion 0.8.0: no player_password; fogbank_admin_password until v1.1 chunk 4
+        self.assertEqual(len(fake.called("secret", "rm")), 8)   # bastion 0.8.0: no player_password
         self.assertEqual(teardown.leftovers(fake, self.gid), {})
 
 
@@ -429,3 +429,38 @@ class TestFailedDeployPerHost(TwoHostRendered):
         self.assertEqual(fake.on_host(WORKER).names("volume"), [])
         self.assertEqual(fake.names("volume"), [])
         self.assertEqual(localimpl.read_state(self.ldir)["failure"]["stage"], "deployed")
+
+
+class TestFogbankTeardown(FogbankCopyTest):
+    """A game with Fogbank servers: teardown stops, disables and removes
+    its provider's unit, and leaves none (v1.1 master spec 6.11)."""
+
+    def setUp(self):
+        super().setUp()
+        self.fit()
+        self.render()
+        from tools.tests.test_aging import FakeSystemd
+        self.fake = FakeDocker()
+        self.systemd = FakeSystemd(self.tmp)
+        deploy.deploy(self.scenario, "laptop", docker=self.fake, timeout=30,
+                      sleep=lambda s: None, systemd=self.systemd)
+        self.unit = f"dbagm-{self.gid}_provider.service"
+        self.assertIn(self.unit, self.systemd.active)
+
+    def test_teardown_leaves_no_unit(self):
+        report = teardown.teardown(self.scenario, "laptop", docker=self.fake,
+                                   sleep=lambda s: None, systemd=self.systemd)
+        self.assertEqual(self.systemd.files(), set())
+        self.assertEqual(self.systemd.active | self.systemd.enabled, set())
+        self.assertEqual(self.systemd.called("disable"), [["disable", "--now", self.unit]])
+        self.assertEqual(report.timers, [self.unit])
+        self.assertIn(f"Host timers removed: {self.unit}; none of the game's systemd units is "
+                      "left.", report.text())
+
+    def test_a_manager_that_does_not_answer_fails_the_teardown(self):
+        self.systemd.up = False
+        with self.assertRaisesRegex(GmError, "does not answer, and game .* has host timers: "
+                                             f"{self.unit}: nothing removed"):
+            teardown.teardown(self.scenario, "laptop", docker=self.fake, sleep=lambda s: None,
+                              systemd=self.systemd)
+        self.assertTrue(self.fake.objects["service"])

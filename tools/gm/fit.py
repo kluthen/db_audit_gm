@@ -37,6 +37,15 @@ fault declares `needs_unshared_host` (a node that may exhaust its memory)
 is refused on a shared host, naming the mapping to change, as a node
 publishing ports off the manager is; a playground whose only hosts are
 shared is refused for such a scenario.
+
+v1.1 (master spec 6.5, 6.11; capture W2 §2): a Fogbank server's resources
+derive from its type, its reservations at the playground's reservation
+ratio, `--reservation-ratio` (above 0, at most 1; default 0.5), recorded
+in `implementation.yaml`'s `provider:`. The capacity rule is unchanged. A
+second check, the expected fixes: every type an answer key's
+`expected_types` names must fit on its server's host at set-up, beside the
+rest of the game (each type in turn, the other nodes as fitted); otherwise
+`fit` does not fit, naming the instance and the type.
 """
 
 import re
@@ -47,8 +56,9 @@ from pathlib import Path
 from . import localimpl
 from .docker import (Docker, DockerError, EngineUnreachable, engine_name, inspect_image,
                      server_version, swarm_nodes)
-from .model import (REPO_ROOT, GmError, format_size, has_scheduler_nodes, load_scenario,
-                    parse_cpu, parse_duration, parse_size)
+from .model import (DEFAULT_RESERVATION_RATIO, REPO_ROOT, GmError, format_size,
+                    has_scheduler_nodes, is_server, load_scenario, parse_cpu, parse_duration,
+                    parse_size, server_resources)
 
 # Headroom kept free on every dimension, as a share of the declared capacity
 # (master spec 10.3: "the sum of reservations plus headroom").
@@ -287,6 +297,83 @@ def placed_capacity_check(scenario, declared, placement, images, engine):
                           snapshot_fits=why is None, snapshot_why=why), checks
 
 
+def parse_ratio(value):
+    """`--reservation-ratio` as a number above 0 and at most 1 (master spec
+    6.5); GmError otherwise."""
+    try:
+        ratio = float(value)
+    except (TypeError, ValueError):
+        ratio = None
+    if isinstance(value, bool) or ratio is None or not 0 < ratio <= 1:
+        raise GmError(f"--reservation-ratio {value}: give a number above 0 and at most 1 (a "
+                      "server's reservations are its type's limits times it); nothing written")
+    return int(ratio) if ratio == 1 else ratio
+
+
+def expected_fixes(scenario):
+    """`[(instance id, node, type)]`: every type an answer key's
+    `expected_types` names, with the node its instance is on, in the answer
+    key's order (master spec 6.5, 10.2)."""
+    node_of = {inst.get("id"): inst.get("node")
+               for inst in scenario.data.get("fault_instances") or []}
+    out = []
+    for entry in (scenario.answer_key or {}).get("instances") or []:
+        for name in entry.get("expected_types") or []:
+            out.append((entry.get("instance"), node_of.get(entry.get("instance")), name))
+    return out
+
+
+def expected_fixes_check(scenario, declared, placement, ratio):
+    """Master spec 6.5, check 1: each expected type fits on its server's
+    host at set-up, beside the rest of the game. For each in turn, the
+    server's resources at that type (`server_resources` at `ratio`) and
+    every other node placed there as fitted: the CPU and memory
+    reservations plus headroom within the host's capacity, and the type's
+    limits within the host. The disk does not depend on the type. Returns
+    `(lines, problems)`; a problem names the instance and the type."""
+    fixes = expected_fixes(scenario)
+    if not fixes:
+        return [], []
+    hosts = localimpl.playground_hosts(declared)
+    by_name = {h.get("name"): h for h in hosts}
+    parsers = {"cpu": parse_cpu, "memory": parse_size}
+    lines, problems = [], []
+    for iid, server, tname in fixes:
+        node = next((n for n in scenario.nodes if n["name"] == server), None)
+        if not is_server(node):
+            problems.append(f"fault instance {iid}: expected_types names {tname}, but node "
+                            f"{server} is no server (no provider:)")
+            continue
+        where = placement[server]
+        host = hosts[0] if len(hosts) == 1 else by_name[where]
+        cap = {key: parse(host["capacity"][key]) for key, parse in parsers.items()}
+        placed = [n for n in scenario.nodes
+                  if n["name"] != server and (len(hosts) == 1 or placement[n["name"]] == where)]
+        resized = server_resources(dict(node, provider=dict(node["provider"], type=tname)),
+                                   scenario.bricks[server].data, ratio)
+        parts, short = [], []
+        for key, parse in parsers.items():
+            reserved = parse(resized["reservations"][key]) + sum(
+                parse(n["resources"]["reservations"][key]) for n in placed)
+            headroom = cap[key] * HEADROOM
+            need = reserved + headroom
+            limit = parse(resized["limits"][key])
+            ok = need <= cap[key] and limit <= cap[key]
+            text = (f"{key}: reservations {_fmt(key, reserved)} + headroom "
+                    f"{_fmt(key, headroom)} = {_fmt(key, need)} of {_fmt(key, cap[key])}, "
+                    f"limit {_fmt(key, limit)}")
+            parts.append(f"{text}: {'ok' if ok else 'too much'}")
+            if not ok:
+                short.append(text)
+        lines.append(f"expected fix {iid}: {server} at {tname} on {where}: {'; '.join(parts)}")
+        if short:
+            problems.append(f"fault instance {iid}: expected type {tname} of server {server} "
+                            f"does not fit on {where} beside the rest of the game "
+                            f"({'; '.join(short)}): the fix would be unplayable (master spec "
+                            "6.5)")
+    return lines, problems
+
+
 @dataclass
 class FitResult:
     ok: bool
@@ -295,6 +382,7 @@ class FitResult:
     local_dir: Path
     report: CapacityReport
     game_id: str = None
+    reservation_ratio: float = None     # in a scenario with servers (master spec 6.5)
 
     def text(self):
         pg = self.playground
@@ -321,6 +409,9 @@ class FitResult:
             endpoint = pg.get("docker_endpoint") or "local engine"
             out.append(f"Playground {pg['name']}: {pg['platform']}, {endpoint}, capacity cpu "
                        f"{cap['cpu']}, memory {cap['memory']}, disk {cap['disk']}")
+        if self.reservation_ratio is not None:
+            out.append(f"Servers: limits their types', reservations {self.reservation_ratio:g} "
+                       "of them (--reservation-ratio)")
         out.append(f"Capacity check (headroom {HEADROOM:.0%} of capacity, nothing recomputed):")
         out += [f"  {line}" for line in self.report.lines]
         if self.ok:
@@ -702,13 +793,16 @@ def _game_to_keep(ldir, scenario_id):
 
 
 def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=None,
-        catalog_root=REPO_ROOT, docker=None, hosts=None, mapping=None, overlay_range=None):
-    """Load and check the scenario, declare the playground (`hosts`,
-    `mapping` and `overlay_range`: the `--host`, `--map` and
+        catalog_root=REPO_ROOT, docker=None, hosts=None, mapping=None, overlay_range=None,
+        reservation_ratio=None):
+    """Load and check the scenario, its servers' resources derived at
+    `reservation_ratio` (`--reservation-ratio`, default 0.5), declare the
+    playground (`hosts`, `mapping` and `overlay_range`: the `--host`, `--map` and
     `--overlay-range` options), read the images from the
     manager's engine (`docker`, by default the declared manager's), place
-    each node on its host, run the capacity check per host, and write
-    implementation.yaml and state.yaml (stage fitted).
+    each node on its host, run the capacity check per host and the expected
+    fixes' check, and write implementation.yaml and state.yaml (stage
+    fitted).
 
     Raises IncompleteScenario (listing every missing item) or GmError for a
     refusal (a declaration it cannot place the scenario on, an unreachable
@@ -716,7 +810,9 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     returns a FitResult whose `ok` is False when capacity is short.
     """
     ldir = localimpl.local_dir(scenario_dir, playground)
-    scenario = load_scenario(scenario_dir, catalog_root)
+    ratio = parse_ratio(DEFAULT_RESERVATION_RATIO if reservation_ratio is None
+                        else reservation_ratio)
+    scenario = load_scenario(scenario_dir, catalog_root, ratio)
     unsupported = localimpl.check_supported(scenario)
     if unsupported:
         raise GmError("cannot fit this scenario: " + "; ".join(unsupported))
@@ -737,8 +833,14 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     except (KeyError, ValueError) as exc:
         raise GmError(f"playground {playground}: capacity incomplete or invalid ({exc})") \
             from None
+    fix_lines, fix_problems = expected_fixes_check(scenario, declared, placement, ratio)
+    report.lines += fix_lines
+    report.problems += fix_problems
+    report.ok = not report.problems
+    servers = any(is_server(n) for n in scenario.nodes)
     result = FitResult(ok=report.ok, scenario_id=scenario.id, playground=declared,
-                       local_dir=ldir, report=report)
+                       local_dir=ldir, report=report,
+                       reservation_ratio=ratio if servers else None)
     state = localimpl.read_state(ldir)
     if not report.ok:
         if keep is not None and state and state.get("stage") != localimpl.FAILED:
@@ -754,7 +856,7 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
         created = previous.get("created_at") or now
     snapshot_fit = {"fits": report.snapshot_fits, "why": report.snapshot_why}
     impl = localimpl.build_implementation(scenario, playground, game_id, created, placement,
-                                          snapshot_fit)
+                                          snapshot_fit, ratio)
     localimpl.write_implementation(ldir, impl)
     if keep is not None and state is not None:
         localimpl.set_stage(ldir, "fitted", now)

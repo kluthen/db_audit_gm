@@ -742,7 +742,7 @@ class TestVerb(unittest.TestCase):
                    mock.patch.object(history, "selection",
                                      lambda *a: [("f8", "fixture-dropped-index", PLANT,
                                                   SIGNATURE)]),
-                   mock.patch("tools.gm.model.load_scenario", lambda d: None),
+                   mock.patch("tools.gm.model.load_scenario", lambda *a, **k: None),
                    mock.patch.object(history, "fill_drivers", lambda *a: DRIVERS),
                    mock.patch.dict("os.environ", {}, clear=False)]
         for p in patches:

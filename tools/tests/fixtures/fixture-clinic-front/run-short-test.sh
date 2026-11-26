@@ -4,7 +4,7 @@
 # the clinic's starter pack read through the bastion's front as player. On
 # one host, a few minutes: the bastion alone, no whole-clinic deployment.
 #
-# On a copy of tools/tests/fixtures/fixture-clinic-front (bastion 0.8.0; the
+# On a copy of tools/tests/fixtures/fixture-clinic-front (bastion 0.9.0; the
 # clinic's seven handouts as handed over; its nine partners with a player
 # document, on no node, admitting nothing):
 #   fit (the laptop playground, 2 CPU / 4G / 8G) -> render (the status file:
@@ -27,7 +27,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the image built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
 # Run it under the host lock (build plan, workflow deltas).
 # Usage: sh tools/tests/fixtures/fixture-clinic-front/run-short-test.sh   (from anywhere)
 set -eu
@@ -37,7 +37,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 cd "$REPO"                          # the helpers below import tools.gm
 GMCTL="python3 $REPO/tools/gmctl"
 PG=clinic-front-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.8.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.9.0"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 DOCS="readme:README.md data-policy:data-policy.md issues:issues.md story:story.md"

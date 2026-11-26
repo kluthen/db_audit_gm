@@ -71,10 +71,27 @@
 #     the dba password, Grafana's login (user admin, the tools password)
 #     while Grafana is routed, the partners' page while there is one; the
 #     inline stylesheet's light and dark schemes.
+#   - 0.9.0 (v1.1 master spec 7.2, 7.6, 8.1 to 8.4, 9.4; capture W2 §2,
+#     §4, §5, §8): without the initial state and the master user's secret,
+#     no state file, the console service down, no /console/, no Fogbank
+#     on the home, ~/.pgpass the dba line alone, `fogbank` refused; then,
+#     the initial state (tests/fixtures/fogbank-state.json, W2 §4.7's
+#     example) and fogbank_admin_password (with `:`, `\`, `'` and `&`)
+#     mounted: the state copied to /run/fogbank/state.json (root 0444),
+#     every console page rendered from it (Servers, each server, Types and
+#     prices, Events, Budget; root:www-data 0440), /console redirected, any
+#     other path under it 404; Sites' "Fogbank console" and Tools'
+#     /docs/fogbank; Access's managed databases row with admin's password;
+#     ~/.pgpass's admin line for the managed-db server only, player 0600;
+#     every read verb of `fogbank` over SSH as player, its errors' exit
+#     codes, `logs --download` and the write verbs refused; a state the
+#     provider rewrites re-rendered within seconds; after a restart, /run
+#     holds the initial state again; pgBadger, as player, on a fixture log
+#     (tests/fixtures/pgbadger-sample.log) into ~/reports/.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), both images built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 # debian:13-slim (the stub's image), an OpenSSH client (8.4 or later) and
 # curl on this host, and free TCP ports GMTEST_BASTION_PORT (default 22222)
@@ -86,7 +103,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PG_FIXTURES=$HERE/../../postgres/tests/fixtures
 STARTER=$HERE/fixtures/starter
 STACK=gmtest-bastion
-IMAGE=127.0.0.1:5000/dbagm/bastion:0.8.0
+IMAGE=127.0.0.1:5000/dbagm/bastion:0.9.0
 PG_IMAGE=127.0.0.1:5000/dbagm/postgres:0.6.0
 BASTION=${STACK}_bastion
 DB=${STACK}_db
@@ -97,8 +114,9 @@ PORT=${GMTEST_BASTION_PORT:-22222}
 WPORT=${GMTEST_BASTION_WEB_PORT:-28080}
 export GMTEST_BASTION_PORT=$PORT GMTEST_BASTION_WEB_PORT=$WPORT
 LABEL=dbagm.test=chunk3-bastion
-CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream"
-SECRETS="player_ssh_key player_ssh_pubkey dba_password tools_password monitoring_password http_demo_customer"
+CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream fogbank_state"
+SECRETS="player_ssh_key player_ssh_pubkey dba_password tools_password monitoring_password http_demo_customer fogbank_admin_password"
+FOGBANK_STATE=$HERE/fixtures/fogbank-state.json
 VOLUMES="bastion_home bastion_hostkeys bastion_run db_pgdata db_pgconf db_home db_gmstate db_pglog db_run db_cronspool"
 
 failures=0
@@ -171,6 +189,10 @@ DEMO_KEY=$(head -c 1024 /dev/urandom | LC_ALL=C tr -dc 'abcdefghjkmnpqrstuvwxyzA
 printf '%s' "$DEMO_KEY" > "$tmp/http_demo_customer"
 [ "${#DEMO_KEY}" -eq 16 ] || { echo "could not make the credential" >&2; exit 2; }
 sed "s/{{credential:demo_customer}}/$DEMO_KEY/" "$STARTER/partners.md" > "$tmp/partners.resolved"
+# The managed servers' master user's password (0.9.0; master spec 7.2):
+# the characters .pgpass escapes, a quote, and one the home must escape.
+ADMIN_PASSWORD="F:$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')'a\\&b"
+printf '%s' "$ADMIN_PASSWORD" > "$tmp/fogbank_admin_password"
 
 docker config create -l "$LABEL" "${STACK}_starter_readme" "$STARTER/README.md" >/dev/null
 docker config create -l "$LABEL" "${STACK}_starter_story" "$STARTER/story.md" >/dev/null
@@ -185,6 +207,7 @@ docker config create -l "$LABEL" "${STACK}_seed_postgresql_conf" "$PG_FIXTURES/p
 docker config create -l "$LABEL" "${STACK}_seed_pg_hba_conf" "$PG_FIXTURES/pg_hba.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_envelopes" "$PG_FIXTURES/envelopes.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_stub_upstream" "$HERE/fixtures/stub-upstream.pl" >/dev/null
+docker config create -l "$LABEL" "${STACK}_fogbank_state" "$FOGBANK_STATE" >/dev/null
 
 docker secret create -l "$LABEL" "${STACK}_player_ssh_key" "$tmp/id" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_player_ssh_pubkey" "$tmp/id.pub" >/dev/null
@@ -192,6 +215,7 @@ docker secret create -l "$LABEL" "${STACK}_dba_password" "$tmp/dba_password" >/d
 docker secret create -l "$LABEL" "${STACK}_tools_password" "$tmp/tools_password" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_monitoring_password" "$tmp/monitoring_password" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_http_demo_customer" "$tmp/http_demo_customer" >/dev/null
+docker secret create -l "$LABEL" "${STACK}_fogbank_admin_password" "$tmp/fogbank_admin_password" >/dev/null
 
 info "deploying stack $STACK (bastion published on ports $PORT and $WPORT)"
 docker stack deploy --resolve-image never -c "$HERE/stack.test.yml" "$STACK" >/dev/null 2>&1
@@ -621,6 +645,24 @@ code=$(web "$URL/status/northfield-lab/")
 [ "$st" = "false false" ] && [ "$code" = 404 ] \
     && pass "without the status file: status-pages down ($st), /status/northfield-lab/ 404" \
     || fail "without the status file: status-pages $st, /status/: $code"
+# No Fogbank server in this game yet (0.9.0): no initial state, no master
+# user's secret; the bastion is 0.8.0's.
+st=$(gm /command/s6-svstat -o up,wantedup /run/service/console 2>&1)
+code=$(web "$URL/console/")
+[ "$st" = "false false" ] && [ "$code" = 404 ] \
+    && pass "without the initial state: console down ($st), /console/ 404" \
+    || fail "without the initial state: console $st, /console/: $code"
+check "without the initial state: no /run/fogbank" sh -c "! docker exec $B test -e /run/fogbank"
+web "$URL/" >/dev/null
+check "without the initial state: no Fogbank on the home" sh -c "! grep -qi -e fogbank -e '/console' $tmp/b"
+pgpass_escape() { printf '%s' "$1" | sed 's/[\\:]/\\&/g'; }
+printf '*:*:*:dba:%s\n' "$(pgpass_escape "$DBA_PASSWORD")" > "$tmp/pgpass.dba"
+gm cat /home/player/.pgpass > "$tmp/pgpass"
+cmp -s "$tmp/pgpass" "$tmp/pgpass.dba" && pass "without the master user's secret: ~/.pgpass holds dba's line alone" \
+    || fail "without the master user's secret, ~/.pgpass: $(sed 's/:[^:]*$/:.../' "$tmp/pgpass")"
+w=$(pb fogbank servers 2>&1); rc=$?
+[ "$rc" = 1 ] && [ "$w" = "fogbank: no Fogbank state (/run/fogbank/state.json: No such file or directory)" ] \
+    && pass "without the state file, fogbank servers exits 1 ($w)" || fail "fogbank without a state: exit $rc: $w"
 users=$(gm ps -o user= -C nginx | sort -u | tr '\n' ' ')
 [ "$users" = "www-data " ] && pass "nginx runs as www-data" || fail "nginx users: $users"
 m=$(gm stat -c '%a %U:%G' /run/web-front /run/web-front/nginx.conf /run/web-front/www/index.html | tr '\n' ' ')
@@ -767,6 +809,207 @@ done
 [ -z "$bad" ] && pass "no page for an absent document (404)" || fail "absent documents' pages:$bad"
 out=$(pb gm-validate 2>&1); rc=$?
 [ "$rc" -eq 0 ] && pass "gm-validate green without a data policy" || fail "validator without a data policy: exit $rc: $out"
+
+# --- Fogbank servers (0.9.0): the console and the CLI's read side -----------------
+# As a game with Fogbank servers (master spec 8.1; capture W2 §2, §4.1,
+# §8): render's initial state mounted, and fogbank_admin_password with a
+# managed-db server among them. The fixture is W2 §4.7's example, a
+# provider's write, uncut: every page is rendered from it.
+info "mounting the Fogbank initial state and the master user's secret"
+docker service update --detach \
+    --config-add "source=${STACK}_fogbank_state,target=/opt/gm/fogbank/initial-state.json,uid=0,gid=0,mode=0444" \
+    --secret-add "source=${STACK}_fogbank_admin_password,target=/opt/gm/secrets/fogbank_admin_password,uid=0,gid=0,mode=0400" \
+    "$BASTION" >/dev/null 2>&1
+if B5=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with Fogbank servers healthy ($B5)"
+    B=$B5
+else
+    fail "bastion with Fogbank servers did not become healthy"
+fi
+m=$(gm stat -c '%a %U:%G' /run/fogbank /run/fogbank/state.json | tr '\n' ' ')
+[ "$m" = "755 root:root 444 root:root " ] && gm cat /run/fogbank/state.json | cmp -s - "$FOGBANK_STATE" \
+    && pass "the initial state copied whole to /run/fogbank/state.json ($m)" \
+    || fail "the state file: $m"
+check "player cannot write the state file" sh -c "! timeout 30 ssh $SSH_OPTS player@127.0.0.1 'echo {} > /run/fogbank/state.json' </dev/null"
+check "player cannot read the master user's secret file" sh -c "! timeout 30 ssh $SSH_OPTS player@127.0.0.1 cat /opt/gm/secrets/fogbank_admin_password </dev/null"
+i=0
+while [ "$i" -lt 30 ] && [ "$(web "$URL/console/budget")" != 200 ]; do
+    sleep 1; i=$((i + 1))
+done
+st=$(gm /command/s6-svstat -o up,wantedup /run/service/console 2>&1)
+[ "$st" = "true true" ] && pass "the console service up (s6-svstat: $st)" || fail "console service: $st"
+# Every page, from the fixture (master spec 8.2, 9.4).
+fb_page() {  # fb_page <path> <description> <fixed string...>: 200, HTML in UTF-8, each string in it
+    p=$1; d=$2; shift 2
+    code=$(web "$URL$p")
+    miss=
+    for s in "$@"; do grep -qF -- "$s" "$tmp/b" || miss="$miss [$s]"; done
+    if [ "$code" = 200 ] && [ -z "$miss" ] && grep -qi '^Content-Type: text/html; charset=utf-8' "$tmp/h" \
+       && grep -qF '<h1>Fogbank console</h1>' "$tmp/b" && grep -qF 'Skerrow Ferries Ltd' "$tmp/b" \
+       && grep -qF 'Figures for 2026-11-24 15:30, game time.' "$tmp/b"; then
+        pass "$p: $d"
+    else
+        fail "$p: $code, missing:$miss"
+    fi
+}
+fb_page /console/ "Servers: both servers, their kind, type, zone, storage, status, monthly price" \
+    '<a href="/console/servers/bookings">bookings</a></td><td>managed-db</td><td>Memory, size M: 0.5 vCPU, 1 GiB <code>mem.m</code></td><td>host-1</td><td>200G standard</td><td>available</td><td class="num">450.00 €</td>' \
+    '<a href="/console/servers/old-bookings">old-bookings</a></td><td>vm</td>' '240.00 €'
+fb_page /console/servers/bookings "a managed-db server: its figures, use, hours, parameter set, extensions, log files, events" \
+    '450.00 €: compute 210.00 €, storage 240.00 €' 'average 8.1%, peak 31.2%' '1.4 GiB of 200 GiB (0.7%)' \
+    '<td>2026-11-24 15:00</td><td><code>mem.m</code></td><td class="num">30</td>' \
+    '<td><code>shared_buffers</code></td><td><code>{memory}/4</code></td><td><code>256MB</code></td><td>static</td><td>applied</td>' \
+    'pg_stat_statements' 'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m'
+fb_page /console/servers/old-bookings "a vm server: its figures and use, no managed part, no event" \
+    '240.00 €: compute 180.00 €, storage 60.00 €' '1.1 GiB of 50 GiB (2.2%)' 'No event yet.'
+check "/console/servers/old-bookings: no parameter set on a vm server" sh -c "! grep -q 'id=\"parameters\"' $tmp/b"
+fb_page /console/types "Types and prices: the ladder, each kind's monthly price, storage's" \
+    '<td><code>mem.m</code></td><td>Memory, size M: 0.5 vCPU, 1 GiB</td><td class="num">0.5</td><td class="num">1 GiB</td><td class="num">120.00 €</td><td class="num">210.00 €</td>' \
+    '<td>standard</td><td class="num">1.20 €</td>'
+fb_page /console/events "Events: every request, outcome and status, newest first" \
+    'resize type mem.m (origin cli)' 'modifying: resizing from mem.l to mem.m' 'done: resized from mem.l to mem.m'
+w=$(grep -o '<td>[a-z]*</td><td>[^<]*\(<code>[^<]*</code>\)\?</td><td>[a-z]' "$tmp/b" | sed 's/^<td>\([a-z]*\)<.*/\1/' | tr '\n' ' ')
+[ "$w" = "status outcome status request " ] && pass "/console/events: newest first ($w)" || fail "/console/events order: $w"
+fb_page /console/budget "Budget: header, bar, by day, by server (sortable), by dimension, changes" \
+    '<tr><th>Monthly budget</th><td>850.00 €</td></tr>' '<tr><th>Spend to date</th><td>699.53 €</td></tr>' \
+    '<tr><th>Forecast</th><td>843.67 €</td></tr>' '<strong>at risk</strong>' 'class="meter"' \
+    '<td>2026-11-01</td>' '<td>2026-11-24</td>' '<table class="sortable">' \
+    '<td class="num" data-sort="512.95">512.95 €</td><td class="num" data-sort="606.96">606.96 €</td>' \
+    '<tr><td>Compute</td><td class="num">390.00 €</td><td class="num">466.31 €</td><td class="num">547.78 €</td></tr>' \
+    '<td class="num">-210.00 €</td>'
+grep -qi -e 'recommend' -e 'badge' "$tmp/b" && fail "/console/budget: advice on the page" \
+    || pass "/console/budget: no badge, no recommendation"
+code=$(web "$URL/console")
+[ "$code" = 301 ] && grep -qi '^Location: /console/' "$tmp/h" && pass "/console redirects to /console/" \
+    || fail "/console: $code $(grep -i '^location' "$tmp/h")"
+bad=
+for p in /console/servers/nothing /console/nothing /console/budget.html /console/servers/ \
+         /console/servers/bookings.html; do
+    code=$(web "$URL$p")
+    [ "$code" = 404 ] || bad="$bad $p:$code"
+done
+code=$(web -X POST -d x "$URL/console/budget")
+[ "$code" = 404 ] || [ "$code" = 405 ] || bad="$bad POST:$code"
+[ -z "$bad" ] && pass "any other path under /console/ 404, a POST refused" || fail "under /console/:$bad"
+m=$(gm stat -c '%a %U:%G' /run/web-front/www/console /run/web-front/www/console/servers \
+    /run/web-front/www/console/index.html /run/web-front/www/console/servers/bookings.html | tr '\n' ' ')
+[ "$m" = "750 root:www-data 750 root:www-data 440 root:www-data 440 root:www-data " ] \
+    && pass "the console's files ($m)" || fail "the console's files: $m"
+# The home: Sites' console first, Tools' /docs/fogbank last (master spec 8.1).
+code=$(web "$URL/")
+w=$(homelinks "$tmp/b")
+[ "$code" = 200 ] && [ "$w" = "/console/ /other/ /stub/ /reports/ /docs/readme /docs/story /docs/issues /docs/bricks/bastion /docs/bricks/postgres /docs/fogbank " ] \
+    && section "$tmp/b" sites | grep -qF '<a href="/console/">Fogbank console</a>' \
+    && pass "the home: Fogbank console first under Sites, /docs/fogbank last under Tools ($w)" \
+    || fail "the home with Fogbank: $code, links $w"
+admin_html=$(printf '%s' "$ADMIN_PASSWORD" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g')
+section "$tmp/b" access > "$tmp/access"
+if grep -qF 'The managed databases (Fogbank)' "$tmp/access" \
+   && grep -qF '<code>psql -h bookings -U admin -d &lt;database&gt;</code>' "$tmp/access" \
+   && ! grep -qF 'psql -h old-bookings' "$tmp/access" \
+   && grep -qF "Role <code>admin</code>, the master user, password <code>$admin_html</code>" "$tmp/access" \
+   && grep -qF "Role <code>dba</code>, password <code>$dba_html</code>" "$tmp/access"; then
+    pass "Access: the managed databases' row, admin's password (HTML-escaped), bookings only; dba's kept"
+else
+    fail "Access with Fogbank: $(cat "$tmp/access")"
+fi
+code=$(web "$URL/docs/fogbank")
+[ "$code" = 200 ] && grep -qF 'Fogbank Cloud' "$tmp/b" && grep -qF 'fogbank servers' "$tmp/b" \
+    && pass "/docs/fogbank: the console's and the CLI's documentation" || fail "/docs/fogbank: $code"
+# ~/.pgpass: dba's line, then admin's for each managed-db server (W2 §8).
+{ cat "$tmp/pgpass.dba"; printf 'bookings:*:*:admin:%s\n' "$(pgpass_escape "$ADMIN_PASSWORD")"; } > "$tmp/pgpass.admin"
+gm cat /home/player/.pgpass > "$tmp/pgpass"
+m=$(gm stat -c '%a %U:%G' /home/player/.pgpass)
+cmp -s "$tmp/pgpass" "$tmp/pgpass.admin" && [ "$m" = "600 player:player" ] \
+    && pass "~/.pgpass: dba's line, then bookings' admin line, escaped; none for the vm server ($m)" \
+    || fail "~/.pgpass with Fogbank ($m): $(sed 's/:[^:]*$/:.../' "$tmp/pgpass")"
+# The read verbs over SSH, as player (master spec 8.4).
+fb_cli() {  # fb_cli <verb...> -- <fixed string...>: exit 0, each string in the output
+    args=
+    while [ "$1" != -- ]; do args="$args $1"; shift; done
+    shift
+    out=$(pb fogbank $args 2>&1); rc=$?
+    miss=
+    for s in "$@"; do printf '%s\n' "$out" | grep -qF -- "$s" || miss="$miss [$s]"; done
+    if [ "$rc" = 0 ] && [ -z "$miss" ]; then
+        pass "fogbank$args: $(printf '%s\n' "$out" | head -n 1)"
+    else
+        fail "fogbank$args: exit $rc, missing:$miss: $out"
+    fi
+}
+fb_cli servers -- 'Fogbank servers — Skerrow Ferries Ltd' \
+    'bookings      managed-db  mem.m (Memory, size M: 0.5 vCPU, 1 GiB)  host-1  200G standard  available  450.00 €' \
+    'old-bookings  vm' 'Figures for 2026-11-24 15:30, game time.'
+fb_cli show bookings -- 'Server bookings' 'Monthly price  450.00 €: compute 210.00 €, storage 240.00 €' \
+    'average 8.1%, peak 31.2%' 'shared_buffers  {memory}/4' 'pg_stat_statements' \
+    'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m'
+fb_cli show old-bookings -- 'Server old-bookings' '240.00 €: compute 180.00 €, storage 60.00 €'
+fb_cli types -- 'Fogbank types and prices' '120.00 €            210.00 €' 'standard   1.20 €'
+fb_cli events -- 'Fogbank events, newest first' 'modifying: resizing from mem.l to mem.m' \
+    'resize type mem.m (origin cli)'
+fb_cli events old-bookings -- 'Fogbank events of old-bookings, newest first' 'No event yet.'
+fb_cli budget -- 'Fogbank budget — Skerrow Ferries Ltd' 'Spend to date   699.53 €' 'Forecast        843.67 €' \
+    'Status          at risk' 'Compute    390.00 €  466.31 €  547.78 €' '-210.00 €'
+fb_cli params bookings -- 'Parameter set of bookings' 'shared_buffers  {memory}/4  256MB          static   applied' \
+    'No setting pending a reboot.'
+fb_cli logs bookings -- 'Log files of bookings, oldest first' 'postgresql-2026-11-24_000000.log  48213  2026-11-24 15:00'
+fb_err() {  # fb_err <exit> <first line> <verb...>
+    want=$1; line=$2; shift 2
+    out=$(pb fogbank "$@" 2>&1); rc=$?
+    [ "$rc" = "$want" ] && [ "$(printf '%s\n' "$out" | head -n 1)" = "$line" ] \
+        && pass "fogbank $*: exit $rc ($line)" || fail "fogbank $*: exit $rc: $out"
+}
+fb_err 1 'fogbank: nothing is not a server' show nothing
+fb_err 1 'fogbank: params does not apply to a vm server' params old-bookings
+fb_err 2 'fogbank: logs: unknown option --download' logs bookings --download postgresql-2026-11-24_000000.log
+fb_err 2 "fogbank: unknown verb 'resize'" resize bookings mem.l
+# A state the provider rewrites (W2 §4.1: whole, through a rename), as root:
+# the pages follow within seconds, a server's page gone with it.
+gm sh -c "jq -c '.servers[0].status = \"rebooting\" | .servers |= .[:1]' /run/fogbank/state.json > /run/fogbank/.state.json.tmp \
+    && chmod 0444 /run/fogbank/.state.json.tmp && mv -f /run/fogbank/.state.json.tmp /run/fogbank/state.json"
+i=0
+while [ "$i" -lt 15 ] && ! { web "$URL/console/" >/dev/null; grep -qF '<td>rebooting</td>' "$tmp/b"; }; do
+    sleep 1; i=$((i + 1))
+done
+code=$(web "$URL/console/servers/old-bookings")
+[ "$i" -lt 15 ] && [ "$code" = 404 ] \
+    && pass "a rewritten state re-rendered within ${i} s: the new status, a server no longer listed gone (404)" \
+    || fail "re-render: after ${i} s, /console/servers/old-bookings $code"
+w=$(pb fogbank servers 2>&1 | grep -c rebooting)
+[ "$w" = 1 ] && pass "fogbank servers reads the rewritten state" || fail "fogbank after the rewrite: $w"
+# pgBadger on the bastion (master spec 7.6): on a log as a download leaves
+# it (~/fogbank-logs/<server>/), its report into ~/reports/, as player.
+timeout 60 ssh $SSH_OPTS player@127.0.0.1 \
+    'mkdir -p ~/fogbank-logs/bookings && cat > ~/fogbank-logs/bookings/postgresql-2026-11-24_000000.log' \
+    < "$HERE/fixtures/pgbadger-sample.log"
+w=$(pb "pgbadger -q -f stderr --prefix '%t [%p]: user=%u,db=%d,app=%a,client=%h ' -o ~/reports/bookings.html ~/fogbank-logs/bookings/postgresql-2026-11-24_000000.log && ls ~/reports" 2>&1)
+code=$(web "$URL/reports/bookings.html")
+if printf '%s\n' "$w" | grep -qx bookings.html && [ "$code" = 200 ] && grep -qi 'pgbadger' "$tmp/b" \
+   && grep -qi 'sailings' "$tmp/b"; then
+    pass "pgBadger runs on the bastion as player: a fixture log's report in ~/reports/, served"
+else
+    fail "pgBadger on the bastion: $w; /reports/bookings.html $code"
+fi
+info "pgBadger: $(pb pgbadger --version 2>&1 | head -n 1)"
+# A restart empties /run: the initial state again (W2 §4.1; spec D699).
+info "restarting the bastion with Fogbank servers"
+docker service update --force --detach "$BASTION" >/dev/null 2>&1
+if B6=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion restarted with Fogbank servers healthy ($B6)"
+    B=$B6
+else
+    fail "bastion with Fogbank servers did not restart"
+fi
+i=0
+while [ "$i" -lt 30 ] && [ "$(web "$URL/console/servers/old-bookings")" != 200 ]; do
+    sleep 1; i=$((i + 1))
+done
+gm cat /run/fogbank/state.json | cmp -s - "$FOGBANK_STATE" && [ "$(web "$URL/console/servers/old-bookings")" = 200 ] \
+    && web "$URL/console/" >/dev/null && ! grep -qF '<td>rebooting</td>' "$tmp/b" \
+    && pass "after a restart: /run/fogbank/state.json the initial state again, every page back" \
+    || fail "after a restart: the state or the pages not the initial state's"
+out=$(pb gm-validate 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "gm-validate green with Fogbank servers" || fail "validator with Fogbank: exit $rc: $out"
 
 # --- partners.md naming a credential with no secret: the container is refused -----
 info "partners.md back, its credential's secret not mounted"

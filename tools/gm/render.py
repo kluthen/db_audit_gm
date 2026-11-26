@@ -90,6 +90,15 @@ into `implementation.yaml`'s `timeline` and the restart record
 (`local/<playground>/fake-aging.yaml`), appends the restart's story line to
 the bastion's `story.md`, and keeps the monitoring's nodes at zero
 replicas until clean-restart. A real render removes a leftover record.
+
+v1.1 master spec 6.11 and 7.2; capture W2 §1, §2 and §4 (spec D699): the
+scenario loads at the reservation ratio `fit` recorded. Each server's
+service carries the Swarm service labels `fogbank.kind` (its kind) and
+`fogbank.type` (the scenario's type), and every server `GM_PROVIDER_KIND`,
+its kind: a `managed-db` server is a `postgres` node in the brick's managed
+mode. In a scenario with servers, render writes the bastion's initial
+state, `local/<playground>/fogbank-state.json` (initial_fogbank_state: the
+state file's static keys, the price list among them), mounted as a config.
 """
 
 import datetime
@@ -103,11 +112,12 @@ from pathlib import Path
 
 import yaml
 
-from . import localimpl
+from . import fogbank, localimpl
 from .model import admitted_incidents
-from .model import (CUSTOMER_TIMEZONE, HANDOVER_MOMENT_RE, REAL_ONLY, REPO_ROOT, WEEKDAYS,
-                    GmError, fault_fake_aging, has_scheduler_nodes, is_scheduler_node,
-                    load_scenario, parse_cpu, parse_duration, parse_mode)
+from .model import (CUSTOMER_TIMEZONE, HANDOVER_MOMENT_RE, REAL_ONLY, REPO_ROOT,
+                    STATIC_SETTINGS, WEEKDAYS, GmError, fault_fake_aging, has_scheduler_nodes,
+                    is_scheduler_node, is_server, load_scenario, parse_cpu, parse_duration,
+                    parse_mode, parse_size)
 
 COMPOSE_VERSION = "3.8"
 RENDERABLE_STAGES = ("fitted", "rendered")
@@ -686,7 +696,8 @@ def service_environment(brick, node, nodes=None):
     """`TZ=UTC`, the node's write policy (write_policy_environment, when
     the node gives one), its options (options_environment, when the node
     gives them: its brick declares `options:`), `GM_STANDBY_OF` (when the
-    node gives `standby_of`: a `postgres` node), then the brick parameters
+    node gives `standby_of`: a `postgres` node), `GM_PROVIDER_KIND` (when
+    the node gives `provider_kind`: a server, capture W2 §1), then the brick parameters
     as GM_<NAME> variables:
     the scenario's value, else the brick's default; unset parameters are
     left out. By `shape` (capture W1, item 2): a node-map parameter is
@@ -700,6 +711,8 @@ def service_environment(brick, node, nodes=None):
         env.update(options_environment(node))
     if "standby_of" in node:
         env["GM_STANDBY_OF"] = str(node.get("standby_of") or "")
+    if "provider_kind" in node:
+        env[PROVIDER_KIND_VARIABLE] = str(node["provider_kind"])
     values = node.get("parameters") or {}
     for name, spec in (brick.get("parameters") or {}).items():
         spec = spec or {}
@@ -715,6 +728,128 @@ def service_environment(brick, node, nodes=None):
             value = "true" if value else "false"
         env["GM_" + re.sub(r"[^A-Za-z0-9]", "_", str(name)).upper()] = str(value)
     return env
+
+
+# --- Fogbank Cloud's servers (v1.1 capture W2 §1, §4) ------------------------
+
+PROVIDER_KIND_VARIABLE = "GM_PROVIDER_KIND"
+KIND_LABEL, TYPE_LABEL = "fogbank.kind", "fogbank.type"
+STATE_FORMAT = 1
+STATE_KIND = "fogbank"
+STATE_SOURCE = "render"
+SERVER_STATUS = "available"
+USE_FIGURES = ("cpu_avg", "cpu_peak", "memory_avg", "memory_peak", "oom_kills",
+               "throttled_seconds")
+_GIB = 1024 ** 3
+
+
+def server_labels(node):
+    """A server's Swarm service labels (capture W2 §1): its kind and its
+    type, the scenario's; `{}` for any other node."""
+    if not is_server(node):
+        return {}
+    provider = node.get("provider") or {}
+    return {KIND_LABEL: str(provider.get("kind")), TYPE_LABEL: str(provider.get("type"))}
+
+
+def game_zone(impl):
+    """Game time's zone (capture W2 §3): UTC plus `timeline.shift` hours,
+    or plus 0 when there is no timeline or no shift."""
+    shift = (impl.get(localimpl.TIMELINE) or {}).get("shift") or 0
+    return datetime.timezone(datetime.timedelta(hours=shift))
+
+
+def _number(value):
+    return int(value) if float(value).is_integer() else round(float(value), 3)
+
+
+def _managed_state(provider, stype):
+    """A managed-db server's `managed` as render writes it (capture W2
+    §4.6): the scenario's `set`, each applied, computed for the scenario's
+    type; no pending reboot; the scenario's extensions on the default
+    database; no log yet."""
+    params = []
+    for name, value in ((provider.get("parameters") or {}).get("set") or {}).items():
+        params.append({"name": name, "value": value,
+                       "computed": fogbank.evaluate(value, stype) if fogbank.is_formula(value)
+                       else value,
+                       "context": "static" if name in STATIC_SETTINGS else "dynamic",
+                       "state": "applied"})
+    return {"parameters": params, "pending_reboot": [],
+            "extensions": [{"name": ext, "database": None}
+                           for ext in provider.get("extensions") or []],
+            "logs": []}
+
+
+def _server_state(node, inode, scale):
+    """A server as render knows it (capture W2 §4.3)."""
+    provider = node.get("provider") or {}
+    kind, stype = provider.get("kind"), provider.get("type")
+    storage = provider.get("storage") or {}
+    return {
+        "name": node["name"],
+        "kind": kind,
+        "type": stype,
+        "zone": inode.get("host"),
+        "write_policy": node.get("write_policy"),
+        "storage": {"size": str(storage.get("size")),
+                    "gib": _number(parse_size(storage.get("size")) / _GIB),
+                    "class": storage.get("class"), "used_gib": None},
+        "price": fogbank.price(stype, kind, storage, scale)._asdict(),
+        "status": SERVER_STATUS,
+        "queued": 0,
+        "use": {"summary": {figure: None for figure in USE_FIGURES}, "hours": []},
+        "managed": _managed_state(provider, stype) if kind == "managed-db" else None,
+    }
+
+
+def price_list(scale):
+    """The state file's `types` and `storage` (capture W2 §4.4): every
+    type of the ladder in ladder order, its month on each kind, and the
+    storage's price per GiB a month, all after `scale`."""
+    types = [{"name": t.name, "family": t.family, "size": t.size, "cpu": t.cpu,
+              "memory_mib": t.memory_mib, "label": t.label,
+              "monthly": {kind: fogbank.price(t.name, kind, None, scale).compute
+                          for kind in fogbank.KINDS}}
+             for t in fogbank.ladder().values()]
+    first = next(iter(fogbank.ladder()))
+    storage = [{"class": "standard",
+                "monthly_per_gib": fogbank.price(first, "vm", _GIB, scale).storage}]
+    return types, storage
+
+
+def initial_fogbank_state(scenario, impl, now):
+    """The bastion's initial state (capture W2 §2, §4; spec D699): the
+    state file's static keys at `now` (an aware real instant), as render
+    knows them. `written_at` is `now` in UTC, `now` the game time; no
+    request accepted, no use, no event and no bill yet. The provider starts
+    from this result at every write and fills in the live keys."""
+    block = scenario.data.get("provider") or {}
+    scale = block.get("price_scale", 1)
+    real = now.astimezone(UTC).replace(microsecond=0)
+    types, storage = price_list(scale)
+    return {
+        "format": STATE_FORMAT,
+        "kind": STATE_KIND,
+        "source": STATE_SOURCE,
+        "written_at": real.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "now": real.astimezone(game_zone(impl)).isoformat(timespec="seconds"),
+        "accepting": False,
+        "account": block.get("account"),
+        "currency": (block.get("budget") or {}).get("currency"),
+        "use_since": None,
+        "servers": [_server_state(node, impl["nodes"][node["name"]], scale)
+                    for node in scenario.nodes if is_server(node)],
+        "types": types,
+        "storage": storage,
+        "events": [],
+        "bill": None,
+    }
+
+
+def state_json(state):
+    """The state file's text: UTF-8 JSON, one trailing newline."""
+    return json.dumps(state, ensure_ascii=False, indent=2) + "\n"
 
 
 def _cpus(value):
@@ -779,6 +914,9 @@ def build_stack(scenario, impl, held=False):
             choices["options"] = node.get("options") or []
         if localimpl.is_postgres_node(scenario, node):
             choices["standby_of"] = localimpl.standby_of(node) or ""
+        labels = server_labels(node)
+        if labels:
+            choices["provider_kind"] = labels[KIND_LABEL]
         svc["environment"] = service_environment(brick, choices,
                                                  {n["name"] for n in scenario.nodes})
         svc["healthcheck"] = _healthcheck(brick["healthcheck"])
@@ -802,6 +940,8 @@ def build_stack(scenario, impl, held=False):
                                  "memory": str(reservations["memory"])},
             },
         }
+        if labels:
+            svc["deploy"]["labels"] = labels
         services[name] = svc
         for v in inode["volumes"]:
             volumes[v["name"]] = {"name": v["name"],
@@ -915,6 +1055,15 @@ def _check_fit(scenario, impl, playground):
     if any([c for c in inode["configs"] if c.get("kind") == localimpl.BRICK_DOC_CONFIG]
            != docs.get(name, []) for name, inode in impl["nodes"].items()):
         raise GmError("the brick pages changed since gmctl fit: fit again")
+    if impl.get(localimpl.PROVIDER) != localimpl.provider_block(
+            scenario, localimpl.reservation_ratio(impl)):
+        raise GmError("the scenario's servers (provider: kind, type or storage) changed since "
+                      "gmctl fit: fit again")
+    state = localimpl.fogbank_state_configs(scenario, playground, impl["game_id"])
+    if any([c for c in inode["configs"] if c.get("kind") == localimpl.FOGBANK_STATE_KIND]
+           != state.get(name, []) for name, inode in impl["nodes"].items()):
+        raise GmError("the bastion's initial state (its config) changed since gmctl fit: fit "
+                      "again")
     for node in scenario.nodes:
         if [c for c in impl["nodes"][node["name"]]["configs"]
                 if c.get("kind") == localimpl.SEED_KIND] \
@@ -965,7 +1114,7 @@ def render(scenario_dir, playground, handover=None, catalog_root=REPO_ROOT, test
         raise GmError(f"no game on playground {playground}: run gmctl fit first")
     localimpl.require_stage(ldir, *RENDERABLE_STAGES)
     impl = localimpl.read_implementation(ldir)
-    scenario = load_scenario(scenario_dir, catalog_root)
+    scenario = load_scenario(scenario_dir, catalog_root, localimpl.reservation_ratio(impl))
     _check_fit(scenario, impl, playground)
     scheduled = has_scheduler_nodes(scenario.data)
     if aging == FAKE_AGING and not scheduled:
@@ -1047,13 +1196,19 @@ def write_rendered(scenario, playground, ldir, impl, timeline, record=None):
     partners' status file too (`rendered` secret, capture W2 item 1),
     computed first, so a refusal writes nothing. A fake game's monitoring
     stays at zero replicas while `record` (the restart record; None: the
-    one on disk) has no `restart` (W2 item 7)."""
+    one on disk) has no `restart` (W2 item 7). v1.1: with servers, the
+    bastion's initial state (initial_fogbank_state, capture W2 §2),
+    computed first too."""
     if record is None:
         record = localimpl.read_restart_record(ldir)
     held = localimpl.monitoring_held({**impl, localimpl.TIMELINE: timeline}, record)
     status = [(sec, status_file(scenario, impl, timeline, localimpl.now_iso()))
               for sec in impl.get("secrets") or [] if sec.get("kind") == localimpl.RENDERED
               and sec.get("secret") == localimpl.PARTNERS_STATUS]
+    fogbank_state = None
+    if impl.get(localimpl.PROVIDER) is not None:
+        fogbank_state = initial_fogbank_state(scenario, {**impl, localimpl.TIMELINE: timeline},
+                                              datetime.datetime.now(UTC))
     envelope_files = []
     for node in scenario.nodes:
         name = node["name"]
@@ -1083,6 +1238,10 @@ def write_rendered(scenario, playground, ldir, impl, timeline, record=None):
 
     for sec, content in status:
         write_status_file(scenario.dir / sec["file"], content)
+    if fogbank_state is not None:
+        path = scenario.dir / localimpl.fogbank_state_file(playground)
+        localimpl.write_text(path, state_json(fogbank_state))
+        rendered_files.append(path)
 
     if timeline is None:
         impl.pop(localimpl.TIMELINE, None)

@@ -188,3 +188,320 @@ answer on the three OpenSSL CVEs. The owner allowed teaching cve-watch
 the exposure class ("you may teach cve watch"), a dev_team change.
 Next: wave 2 (chunks 4, 5, 6), in a fresh session; its preflight reads
 plan v3.
+
+## Wave 2 (started 2026-11-25)
+
+**Chunks**: 4 (`fit` and `render`), 5 (the provider), 6 (`bastion`
+0.9.0, read side). Branch `v1.1-w2`, worktree
+`/home/bastien/work/db_audit_gm-wt/v1.1-w2`, cut from `dev` `ba097ed`
+(after wave 1's merge `a5ecacb`). Order: 4, then 5 and 6 side by side
+(κ = 2).
+
+**Gates at the start**: G1–G3 done; G4's preflight cleared chunk 6
+(D682–D684); G6 done (D694).
+
+**Preflight**: no intent record and no data register, so no
+documentalist or data-steward pass.
+
+**Capture W2** (spec-writer, `b8d765a`): recorded concretely, since
+5 and 6 run side by side on 4's interfaces, in
+[fogbank-interfaces.md](fogbank-interfaces.md): labels, the `provider:`
+block, the state file's JSON (with an example from `fogbank.py`),
+events, requests and `requests.py`'s interface, the action registry,
+`only_with_provider_kind`. Rulings, delegated: D699 the initial state
+is the state file itself, a config copied into `/run` at each start;
+D700 the GM's requests go through a GM-side spool claimed by the
+running provider (`gmctl provider params` a GM-only verb); D701 the
+registry as `module:function` tables, chunk 7's entries listed ahead
+("not available" until it merges); D702 a request never applied twice
+(interrupted ones fail, ones unclaimed at a bastion restart are lost).
+Plan v4: chunks 4–8 cite W2; 5 gains `params` and the GM-side spool;
+6 copies the initial state and reads managed servers from it; 7 leaves
+`provider.py` unchanged; 8's spool on the `run` volume. D695–D698 were
+skipped by `doc-ids next` (reserved elsewhere, nothing defined on any
+branch): a gap, not a loss.
+
+**For the owner, player-visible** (D702): a request in flight when the
+provider stops comes back "failed: interrupted, submit it again"; one
+submitted just before a bastion restart is lost and its CLI wait times
+out.
+
+**Host**: junior-week game `corrin-hall-box-office` live (bastion on
+2222/8080); Docker afternoons only, under the lock, never touching it.
+
+**Chunk 4 dispatched** (Docker none).
+
+**Chunk 4 merged** (0ff28fa; 9c1fc00, 082fc3c): 1723 tests green, 8
+skipped (Docker hidden in the morning). No spec or W2 deviation.
+- Outside its Files, all needed: `localimpl.load_game_scenario`, used by
+  every command after fit (aging, checks, cleanrestart, deploy, fill,
+  history, inject, restart, snapshot), so the recorded ratio reaches
+  `designed_for`; `restart.new_implementation` keeps it; the CLI option
+  in `__init__.py`; chunk 3's "until chunk 4" expectations reverted in
+  `test_state`/`test_teardown` too; `aldermoor-centre`'s network-overview
+  digest recomputed (the catalog `postgres/brick.yaml` changed).
+- The chunk owner's choices: a refit without `--reservation-ratio` goes back to
+  0.5; the expected-fixes check is CPU and memory only, reported as a
+  capacity shortfall ("does not fit; nothing deployed"), not a refusal.
+  Render now refuses a game whose servers or bastion state config
+  changed since fit ("fit again").
+- For the gate: the six `docker stack config` tests (1 `test_deploy`, 5
+  `test_render`) skipped; `postgres`'s build and stack test.
+- For chunk 6: the bastion's own `fogbank_admin_password` declaration
+  must match `postgres`'s (`kind: password`, `handed_over: true`) or
+  `game_secrets` refuses the topology.
+- Figures: 1 agent, 127 tool calls, 25.1M tokens in / 88k out, max
+  context 286k, $8.11 at API prices.
+
+**Chunks 5 and 6 dispatched** side by side (κ = 2), each told to do its
+Docker-free work first and pause with a WIP commit if it reaches a
+Docker step before 13:00.
+
+**Paused** on the owner's word ("ok pause for now", 2026-11-25
+morning), both chunks at a WIP commit, worktrees kept, nothing merged,
+no Docker step run. Then the owner: "from now on, one chunk at a time"
+and "update the plan so that it's only one at a time from now on as
+well": **plan v5, κ = 1 for the rest of v1.1** (spec D703, spec-writer
+`5605e0a`). Wave 2 resumes with chunk 5 alone; chunk 6 resumes only
+once 5 is merged. Each resumes with a fresh owner on the original
+brief plus its WIP report below.
+
+**Chunk 5 paused**: WIP `e5ee5d4` on `v1.1-c5-provider`, worktree
+`/home/bastien/work/db_audit_gm-wt/v1.1-c5-provider`. New files only.
+- Done: `tools/gm/requests.py` (W2 §6.3, names no kind; claim is one
+  exec of a shell script moving `requests/<id>.json` into
+  `processing/`, base64 back; D702 recovery on a Spool's first claim;
+  exec failure moves nothing; events `- {json}` under a lock); 
+  `tools/tests/test_requests.py`, 17 tests green (a test-only kind
+  `test-panel` beside `fogbank`; wrong kind refused; no Fogbank word in
+  `requests.py`). `tools/gm/provider.py` drafted whole (registry per W2
+  §7, chunk 7's verbs "not available"; dispatcher checks 1–6; resize
+  stop-first with rollback at `HEALTH_TIMEOUT` = 120 s; reboot; the loop,
+  sampling, drift, usage, state write-back; unit helpers
+  `dbagm-<gid>_provider.service`), compiles and imports, **no unit tests
+  yet**. Full suite not run.
+- Next: the `provider` subparser in `__init__.py`; `test_provider.py`
+  against a recorded Docker (every action, refusal, rollback, queueing,
+  claim; the state's keys exactly W2 §4.7); the unit in `deploy.py`
+  (with a `systemd=` parameter; `TestFogbankDeploy` must pass a fake),
+  `teardown.py` (`provider.remove_unit` before
+  `aging.remove_game_timers`), `restart.py`, `cleanrestart.py`;
+  `state.py`'s status lines; `provider-stack-test.sh` from 13:00 under
+  the lock, on a `v11test-` copy of `fixture-fogbank` **with its bastion
+  ports changed** (never 2222/8080); the clean-restart measurement
+  (~1.5 GB at `mem.l`, dirty buffers, against 120 s).
+- The chunk owner's choices (not W2 deviations): a node-side request with
+  origin `gm`, or a GM-side one without, is malformed; check 1's
+  message is `<verb> is not a verb of fogbank` (chunk 8 to know); resize
+  to the current type refused `<server> is already <type>`, unknown type
+  `<type> is not a type (<ladder>)`; `params`' `set` keys checked as
+  names, values as `value`.
+- Open: how the stack test makes a resize fail its healthcheck while
+  the old type stays healthy (check research P2's method first).
+- Figures: 1 agent, 48 tool calls, 6.7M tokens in / 85k out, max
+  context 244k, $4.12 at API prices.
+
+**Chunk 6 paused**: WIP `395a65f` on `v1.1-c6-bastion-read`, worktree
+`/home/bastien/work/db_audit_gm-wt/v1.1-c6-bastion-read`. All in
+`bricks/bastion/`, checked on the host.
+- Done: `rootfs/usr/local/lib/gm/Fogbank.pm` (shared reader and
+  wording, JSON::PP); `render-console` (six pages into
+  `/run/web-front/www/console/`, root:www-data 0440, `--loop` on change
+  and every 60 s; budget sorting by a small inline script); s6 service
+  `console` (stops itself without an initial state); `fogbank` CLI read
+  verbs (W2 §5.1 wording; exit 1 unknown server or state, 2 usage;
+  `logs --download` and write verbs refused until chunk 8);
+  `pages.sh`'s `page_open` optional CSS (callers byte-identical);
+  `gm-entrypoint` (copy into `/run/fogbank/state.json`, Sites and
+  `/docs/fogbank`, nginx `location /console/`, the Access row and
+  `~/.pgpass` `admin` lines; nothing of it without the config or the
+  secret); `docs/fogbank.md`; `tests/fixtures/fogbank-state.json` (W2
+  §4.7's example). `sh -n`, `perl -c`, the renderer and every read verb
+  run on the host; suite baseline 1723 OK before changes.
+- Next: Dockerfile (pgbadger, the doc, `/opt/gm/fogbank`, modes, build
+  checks, 0.9.0 with `--pull`); `brick.yaml` (0.9.0, the secret's
+  declaration identical to `postgres` 0.6.0's, `/run/fogbank`
+  protected); `docs/player.md`, `docs/gm.md`; the stack test's Fogbank
+  phase (fixture config and secret with `:`, `\`, `'`; pages, Access,
+  `.pgpass` 0600 player only, read verbs over SSH, re-render, `/run`
+  after restart, pgBadger on a fixture log still to write; cleanup;
+  ports 22222/28080, stack `gmtest-bastion`); the "exactly as 0.8.0"
+  comparison in `v11test-*` containers; 6b re-pins as chunk 3b did (5
+  scenarios, 34 fixtures; `applies_to` of
+  `docs-overview-backup-claimed` and `governance-register-flow-undeclared`;
+  README pins; overview and register digests; test expectations); then
+  chunk checks, build and stack test under the lock, 6a/6b commits,
+  merge.
+- The chunk owner's choices: the Events page and `fogbank events` show status
+  events too; the inline sort script is the front's first.
+- Figures: 1 agent, 59 tool calls, 9.2M tokens in / 77k out, max
+  context 238k, $4.43 at API prices.
+
+**Where the wave stands**: 4 merged; 5 then 6 to resume, Docker from
+13:00 only; the corrin-hall junior-week game still live (2222/8080).
+
+**Resumed** 2026-11-26 09:58 (fresh driver session): chunk 5 alone
+(κ = 1), a fresh owner on the original brief plus its WIP report,
+from `e5ee5d4`. Docker from 13:00, under the lock, never on 2222/8080;
+Docker-free 5b work first. Chunk 6 waits for 5's merge.
+
+**Chunk 5 paused again** (10:20, only Docker left): `278e324` (5a),
+`ef8b456` (5b) on `v1.1-c5-provider`, WIP `e5ee5d4` folded in; not
+merged, worktree kept. Suite 1813 OK, 2 skipped; `test_provider.py`
+63 tests against a recorded Docker. Done when 1, 2, 3, 5, 6 met; 4
+(the stack test, `provider-stack-test.sh`, bastion on 22622/28680,
+~10 min) not run.
+- The chunk owner's choices: the usage file renamed aside with the events
+  file at a restart (W2 §5.2 names only events: a W2 note for
+  spec-writer); `apply`/`params` refused while the loop is down;
+  `provider stop` leaves the unit installed; `provider run` exits 0
+  when not deployed or the unit is another game's; no systemd manager
+  refuses deploy/restart of a game with servers; D700 followed over
+  master spec 8.5's "straight to the provider" (8.5's wording to fix).
+- Risks: the stack test's rollback (via `wal_buffers` 700MB on
+  `std.m`) unproven; the bastion's spool can't be claimed live until
+  chunk 8 (0.8.0's read-only root); no GM reboot verb, the stack test
+  uses `provider.request` directly; managed-db resize params wait for
+  chunk 7's hooks.
+- Figures so far (both owners): 2 agents, 153 tool calls, 28.9M
+  tokens in / 194k out, max context 308k (over 300k: the resumed
+  owner read the WIP whole and wrote 63 tests in one context), $12.21.
+
+**Docker window lifted** 2026-11-26 10:25, owner: "no more game will
+run this week so, you're free to do whatever". Docker any time, still
+under the lock, `v11test-*` only, never prune. Chunk 5 resumes for its
+stack test now.
+
+**Chunk 5 merged** (`29d3c03`; 278e324, 005130b): the stack test
+passed on its third run (game `v11test-provider-59qlfn`). Fixes, test
+only: SSH alone moved (22622), the web front kept on 8080 since the
+format fixes it (the test exits 2 if 22622 or 8080 is taken); the
+rollback's `wal_buffers` raised to 1500MB (the host's swap let 700MB
+fit `std.m`); the state file re-read for up to six 5 s rounds.
+**Measurement**: clean restart of `archive` at `mem.l`,
+`shared_buffers` 1GB, 823 MB table written: 12 s from rebooting to
+available, against the 120 s health timeout (no `pg_buffercache`, so
+dirty pages not counted). Post-merge: 340 tests of the touched
+modules OK; full suite 1813 OK before (no Python changed since).
+Nothing left: no `v11test-*` object, no provider unit.
+- For the gate: the provider stack test needs 22622 and 8080 free.
+- For spec-writer at the gate: W2 §5.2's usage file at a restart;
+  master spec 8.5's "straight to the provider" against D700.
+- Figures: 3 agents, 195 tool calls, 31.4M tokens in / 212k out, max
+  context 308k (the first resumed owner; over 300k), $13.48.
+
+**Chunk 6 resumes** next, from WIP `395a65f`.
+
+**Chunk 6 merged** (`dcf603c`; b428095 6a, 52b0b2f 6b): stack test
+186 checks (stack `gmtest-bastion`, 22222/28080), suite 1814 OK, 2
+skipped; image built with `--pull`, local only.
+- Done when all met: every page from W2 §4.7's fixture; every read
+  verb over SSH; the secret (`:`, `\`, `'`, `&`) in Access and
+  `~/.pgpass` (600 player, managed server only); 0.8.0 vs 0.9.0
+  without Fogbank inputs byte-identical (`index.html`, `/docs`, served
+  files, `nginx.conf`, `.pgpass`); pgBadger 13.3 (PGDG) on
+  `tests/fixtures/pgbadger-sample.log`; 37 scenarios/fixtures load at
+  0.9.0 (`fixture-v04-refusals` keeps 0.4.0 on purpose).
+- Fixed in the WIP: `/console/` answered 404 (nginx `try_files`).
+- The chunk owner's choices: split 6a/6b as the whole brick then the re-pins;
+  Events show status events (spec 8.2: requests and outcomes; for
+  spec-writer); `/console/index` answers 200; `report_tools:
+  [pgbadger]` not added (for spec-writer: needed or not).
+- Risks: the budget's sort is the front's first inline script, no CSP
+  on `/console/` (as on the home and docs); the console only shows
+  `fogbank.bill`'s figures.
+- For the gate: G4 post-change (pgBadger 13.3-1.pgdg13+1, Perl
+  5.40.1, libjson-xs-perl; D682's `.tech` note); the provider stack
+  test now on `bastion:0.9.0`.
+- Figures: 2 agents, 176 tool calls, 30.8M tokens in / 155k out, max
+  context 263k, $11.49.
+
+**Wave 2 gate** (2026-11-26, armenelos, on `3c31e08`, coding-executor,
+no fix needed, no commit):
+- Unit suite: 1814 OK, 2 skipped (`TestComposedLoad`, needs
+  `GM_TEST_COMPOSED_LOAD=1`, as at wave 1), 6m59s. Chunk 4's six
+  `docker stack config` tests now run and pass.
+- `sh -n` on 358 shell files, `py_compile` on 494 Python files: clean.
+- `postgres` 0.6.0: build (`--pull --no-cache`) 25 s; stack test 391
+  PASS in 481 s; `mdb` at rest 36 MiB of 512 MiB.
+- `bastion` 0.9.0: build cached (chunk 6's image); stack test 186 PASS
+  in 127 s.
+- Provider stack test: 37 PASS in 256 s; clean restart again 12 s
+  against 120 s.
+- **GM regression smoke** on `bookshop-new-server` through `tools/play
+  gm --dev` (v0.7's shim method): script 19 PASS in 22 s, the GM's
+  "VERDICT: PASS" in 5 turns, $0.52. Master spec 14 item 11, carried
+  from wave 1, shown.
+- `doc-ids lint spec`, `doc-get lint plan`: clean.
+- Seen: the GM session lists skills `design` and `doctor` besides
+  `plugin-authoring` (v0.7's known gap): new, a `tools/play` matter.
+  Wave 1's `postgres` image left dangling by the rebuild (nothing
+  pruned). Compose containers `ignition-lab-*` appeared at 11:43,
+  not ours, left alone.
+- Missing from the brief: the resize's downtime as a client sees it
+  (Measurements table); sent back to the gate agent. G4's post-change
+  check dispatched to security-advisor.
+- **Measurement, a resize's downtime as a client sees it**
+  (armenelos, 2026-11-26 10:47–10:51Z, throwaway `v11test-resize`,
+  `archive` std.s ⇄ std.m through `gmctl provider apply`, three runs):
+  **8.83 s, 8.99 s, 9.03 s**, from the first failed to the first OK
+  `pg_isready` probe (every ~0.18 s, from the bastion as `player`).
+  Research P2 saw 3.8 s on a bare `postgres:19`; the brick's entrypoint
+  likely takes the difference (not profiled). Every failed probe was "no
+  answer" (stop-first). The request waits up to one 5 s loop round
+  before it starts; not counted. Script kept in the driver's scratchpad
+  only.
+
+**G4 post-change** (security-advisor, `7f1dede`, `.tech`): CLEAR for
+wave 2. Bastion 0.9.0 (Debian 13.8) adds five packages: pgbadger
+13.3-1.pgdg13+1, libjson-xs-perl, libtext-csv-xs-perl,
+libcommon-sense-perl, libtypes-serialiser-perl (Perl itself was there
+since 0.7.0). No sudo, fcgiwrap or spawn-fcgi slipped in. pgBadger is
+**exposed** under D681 (its reports served at `/reports/`); the 7
+JSON::XS CVEs have no path (encode only), Text::CSV_XS's 8 cross no
+privilege boundary; D682's bastion half written. The 13.8 rebuild fixes
+14 glibc advisories, krb5's DSA-6650-1, nghttp2 CVE-2026-58055; postgres
+0.6.0 gets sudo deb13u5 (CVE-2026-96512). No new third-party Python.
+- For the owner (open since wave 1): fold the OpenSSL CVEs that G11's
+  acceptance doesn't name into it (same review: first trixie DSA or
+  2027-02-01)? Now four: CVE-2026-107494, -121482, -121481 and the new
+  -84785 (QUIC; a player's own `curl --http3` only). 0.9.0 doesn't
+  change the picture. Optional: Perl as its own CPE'd platform
+  (advisor: no, 5 backport false positives).
+- For chunk 8's preflight: sudo ≥ 1.9.16p2-3+deb13u5 (build with
+  `--pull`), no `intercept` in sudoers (CVE-2026-82474), no
+  NOTBEFORE/NOTAFTER; fcgiwrap/spawn-fcgi 0 advisories, resolved
+  versions still to vet. The other eight bricks are still on 13.7, a
+  refresh for later or the release gate.
+
+**Spec notes** (spec-writer, `f86a4a0`, plan v6, W2 v2): D704 usage
+file set aside with events at a restart; D705 `gmctl provider` as
+built (`apply`/`params` refused while the loop is down, `stop` keeps
+the unit, no GM reboot verb; 8.5 aligned with D700); D706 the unit's
+life as built; D707 events order and messages (chunk 8's wrapper uses
+`<verb> is not a verb of fogbank`); D708 status events on the Events
+page confirmed, `/console/index` 200 acceptable; D709 no
+`report_tools` on the bastion (evidence checks the target brick);
+D710 timeout 120 s stands, resize downtime ~9 s (6.8 corrected).
+D711/O332 reserved, unused. Plan v6: chunk 8 gains the wrapper's verb
+list and its message; chunk 9 reads only the current events and
+usage files.
+- **For the owner, O331**: the GM's planting (`gmctl provider
+  apply`/`params` during aging) shows to players as `(origin gm)` in
+  the console and `fogbank events`. Spec-writer's default: keep the
+  event, print no origin on a `gm` request (chunk 8, adds `Fogbank.pm`
+  to its files). Alternatives: hide `gm` requests; or plant only
+  through render (10.3).
+- No documentalist sync (no intent record); no data-steward (no
+  register). `doc-ids compare dev v1.1-w2`: 0 collisions.
+
+**Wave 2 report** to the owner, 2026-11-26. Figures (`agent-stats
+wave 2`): 13 agents, 791 tool calls, 116.9M tokens in / 712k out, max
+context 308k, $48.72 at API prices; by role coding-leader $33.09 (68%),
+spec-writer $6.93, driver $4.15, security-advisor $2.66,
+coding-executor $1.89; by chunk 4 $8.11, 5 $13.48, 6 $11.49, outside
+chunks $15.64. Over 300k: chunk 5's first resumed owner (308k, 105
+calls: it read the WIP whole and wrote 63 tests in one context).
+Waiting on the owner: the merge into `dev`; O331; the OpenSSL fold
+(four CVEs, open since wave 1). Seen at the gate, not filed: the GM
+session lists skills `design` and `doctor` (a `tools/play` matter).

@@ -130,7 +130,7 @@ def validate(scenario_dir, playground, docker=None):
     """`gmctl validate`; returns a ValidateResult (its `exit_code` is the
     command's). Raises GmError on a refusal (nothing run)."""
     ldir, impl = _deployed_game(scenario_dir, playground, state.DEPLOYED_STAGES, "validate")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     docker = docker or for_local_dir(ldir)
     result = ValidateResult(impl["game_id"])
     labels = {GREEN: "green", RED: "red"}
@@ -344,7 +344,7 @@ def check(scenario_dir, playground, docker=None, instances=None, since=None, now
         if since > (now or aging.now_utc()):
             raise GmError(f"--since {aging.iso(since)} is in the future: give the time the "
                           "players' report dates their fix at")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     plan = check_plan(scenario, impl, instances, localimpl.read_state(ldir), since)
     docker = docker or for_local_dir(ldir)
     result = CheckResult(impl["game_id"])

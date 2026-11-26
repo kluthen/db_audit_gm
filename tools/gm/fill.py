@@ -1124,7 +1124,7 @@ def fill(scenario_dir, playground, docker=None, nodes=None, out=print, now=None)
     record = localimpl.read_restart_record(ldir)
     current = now or now_utc()
     check_record(record, current)
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     impl = localimpl.read_implementation(ldir)
     nodes = nodes or Nodes(ldir, impl, docker)
     poolers = {}

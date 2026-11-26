@@ -325,7 +325,7 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-monitoring")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.8.0", "catalog"),
+            "bastion": ("bastion", "0.9.0", "catalog"),
             "db": ("postgres", "0.6.0", "catalog"),
             "prometheus": ("prometheus", "0.2.2", "catalog"),
             "exporter": ("postgres-exporter", "0.2.1", "catalog"),
@@ -392,7 +392,7 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-load")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.8.0", "catalog"),
+            "bastion": ("bastion", "0.9.0", "catalog"),
             "db": ("postgres", "0.6.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
             "producer": ("scheduler", "0.4.0", "catalog"),
@@ -1383,6 +1383,18 @@ class TestBrickV03Refusals(V03CopyTest):
         self.assertBrickRefused(lambda d: d["secrets"][0].update(only_with_role="proxy"),
                                 f"{self.LABEL}: secrets[player_ssh_pubkey].only_with_role: proxy "
                                 "is not in the roles list")
+
+    def test_only_with_provider_kind(self):
+        """v1.1 capture W2 §8: a kind of server, vm or managed-db."""
+        self.assertBrickRefused(
+            lambda d: d["secrets"][0].update(only_with_provider_kind="managed-pg"),
+            f"{self.LABEL}: secrets[player_ssh_pubkey].only_with_provider_kind: managed-pg is "
+            "not a kind of server (vm, managed-db)")
+        for kind in ("vm", "managed-db"):
+            self.setUp()
+            problems = self.brick_problems(
+                lambda d: d["secrets"][0].update(only_with_provider_kind=kind))
+            self.assertNotIn("only_with_provider_kind", problems)
 
     def test_report_tools(self):
         self.assertBrickRefused(lambda d: d.update(report_tools=["PgBadger"]),
@@ -2988,7 +3000,7 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.8.0"), "db": ("postgres", "0.6.0"),
+            "bastion": ("bastion", "0.9.0"), "db": ("postgres", "0.6.0"),
             "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.4.0"),
             "consumer": ("scheduler", "0.4.0"), "reporting": ("postgres", "0.6.0"),
             "bi": ("scheduler", "0.4.0"), "crm": ("scheduler", "0.4.0"),
@@ -3173,7 +3185,7 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         def edit(d):
             d["id"] = fid
             d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.6.0"]},
-                                          {"id": "bastion", "versions": ["0.8.0"]}]
+                                          {"id": "bastion", "versions": ["0.9.0"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
                                                "change": "random_page_cost = 4.0"}]
@@ -4848,7 +4860,7 @@ class TestRegisterRefusals(RegisterCopyTest):
         def fault(d):
             d["id"] = "fixture-register-change"
             d["family"] = "security"
-            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.8.0"]}]
+            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.9.0"]}]
             d["injection"]["seed_changes"] = [{"file": "data-register.md",
                                                "change": "the handout as the skill wrote it"}]
         self.edit_yaml("faults/fixture-register-change/fault.yaml", fault)
