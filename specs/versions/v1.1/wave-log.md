@@ -344,3 +344,25 @@ brief plus its WIP report below.
 (κ = 1), a fresh owner on the original brief plus its WIP report,
 from `e5ee5d4`. Docker from 13:00, under the lock, never on 2222/8080;
 Docker-free 5b work first. Chunk 6 waits for 5's merge.
+
+**Chunk 5 paused again** (10:20, only Docker left): `278e324` (5a),
+`ef8b456` (5b) on `v1.1-c5-provider`, WIP `e5ee5d4` folded in; not
+merged, worktree kept. Suite 1813 OK, 2 skipped; `test_provider.py`
+63 tests against a recorded Docker. Done when 1, 2, 3, 5, 6 met; 4
+(the stack test, `provider-stack-test.sh`, bastion on 22622/28680,
+~10 min) not run.
+- The chunk owner's choices: the usage file renamed aside with the events
+  file at a restart (W2 §5.2 names only events: a W2 note for
+  spec-writer); `apply`/`params` refused while the loop is down;
+  `provider stop` leaves the unit installed; `provider run` exits 0
+  when not deployed or the unit is another game's; no systemd manager
+  refuses deploy/restart of a game with servers; D700 followed over
+  master spec 8.5's "straight to the provider" (8.5's wording to fix).
+- Risks: the stack test's rollback (via `wal_buffers` 700MB on
+  `std.m`) unproven; the bastion's spool can't be claimed live until
+  chunk 8 (0.8.0's read-only root); no GM reboot verb, the stack test
+  uses `provider.request` directly; managed-db resize params wait for
+  chunk 7's hooks.
+- Figures so far (both owners): 2 agents, 153 tool calls, 28.9M
+  tokens in / 194k out, max context 308k (over 300k: the resumed
+  owner read the WIP whole and wrote 63 tests in one context), $12.21.
