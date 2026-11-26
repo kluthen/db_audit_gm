@@ -663,3 +663,54 @@ kept until the wave merges.
   context 334k (the first owner; over 300k), $16.40.
 
 **Chunk 8 dispatched** (coding-leader), with G4's conditions and D713.
+
+**Chunk 8 merged** (`52a6c96`; `8284e7b`). Bastion image built with
+`--pull`; stack test 255 PASS; new live game test
+`tools/tests/request-stack-test.sh` 28/28 PASS (every CLI write verb and
+form against the provider: resize, reboot, set-param done and refused,
+form set-param and enable-extension, `logs --download`). Unit suites
+of the touched modules OK. `cve-watch check` counts unchanged from
+`v1.1-w3`. An independent reviewer pass on the root-reachable path:
+OKAY. Nothing left behind; worktree removed, branch kept.
+- Done when all met: ~30 malformed cases refused (exit 2, spool empty),
+  as `player` and `www-data`, the wrapper refuses outside sudo; one
+  root 0600 file per request, parsed by `requests.parse`; the form's
+  file `origin: console`; `kind=panel` 400 with no sudo call; spool root
+  0700 under `/run/spool`, unreachable; only `fcgiwrap` as `www-data`, no
+  caps, socket 0660 `root:www-data` in `/run/fcgiwrap` (0750), TCP only
+  22 and 8080; image: sudo deb13u5, fcgiwrap 1.1.0-16, spawn-fcgi
+  1.6.6-1, libfcgi0t64 2.4.5-0.1, systemd-standalone-sysusers
+  257.13-1~deb13u1, no `systemd`/`libsystemd-shared`, sshd fine (D713's
+  option (b) holds); `sudo -n -l` lists only the wrapper, `sudo` group
+  empty, ten other uses refused; CLI resize prints `done: resized from
+  std.m to std.s`; D712's two new `test_provider` tests red then green;
+  a GM apply reads as a console resize in state, `fogbank events` and the
+  Events page.
+- **Deviation from G4's condition 10** (not the spec): `spawn-fcgi -U
+  root` fails ("I will not set uid to 0"); built as `spawn-fcgi -n -s
+  /run/fcgiwrap/fcgiwrap.sock -M 0660 -G www-data -- /command/s6-setuidgid
+  www-data /usr/sbin/fcgiwrap`. For security-advisor to confirm at the
+  gate.
+- Outside the Files line, accepted by the driver (needed by the chunk's
+  own scope): `render-console`, `docs/fogbank.md`, `brick.yaml`'s
+  `protected_files`, `tools/tests/request-stack-test.sh`.
+- The owner's choices (no `ui_ux/` tree): the forms are a "Requests"
+  section before Events on a fixable server's page; resize offers the
+  ladder minus the current type; a `download-log` form too (W2 §6.1 and
+  access model 5 allow it; master spec 8.3 lists four forms: for
+  spec-writer); the request's page refreshes every 3 s, no limit; CLI
+  exits 0 done, 1 refused/failed/timed out, 2 malformed. The live test
+  writes the hand-over stage straight into `state.yaml`. The bastion
+  stack test keeps its stack name `gmtest-bastion`.
+- For the gate: `.tech` (sudo's entry says no sudo on the bastion;
+  fcgiwrap, spawn-fcgi, libfcgi0t64 missing). **No rate limit on
+  `/console/request`** (reviewer's note): a flood on the open front makes
+  spool files, sudo log lines on the `run` volume and queued actions; an
+  nginx `limit_req` would close it: for security-advisor's verdict.
+- Risk: a request in the spool at a bastion restart is lost (D702): the
+  CLI times out, the form's page stays "submitted".
+- Figures: 2 agents, 156 tool calls, 29.3M tokens in / 156k out, max
+  context 339k (over 300k: one owner built the brick, the stack test and
+  the live test in one context), $10.98.
+
+**Chunk 9 dispatched** (coding-leader).

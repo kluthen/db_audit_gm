@@ -798,7 +798,7 @@ Docker: heavy
 
 ### Chunk 9 — The five faults
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: chunks 1, 3, 5
 Architecture capture: none.
