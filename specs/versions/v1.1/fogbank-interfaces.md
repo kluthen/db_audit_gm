@@ -1,8 +1,9 @@
 # v1.1 — Fogbank interfaces (capture W2)
 
-Status: v1 (2026-11-25), settled. Capture W2 of the
-[build plan](build-plan.md), recorded before wave 2's code (spec
-D699–D702). Chunks 4, 5 and 6 build to it side by side; chunks 7 and 8
+Status: v2 (2026-11-26), settled. v2: wave 2's choices written in
+(§5.1, §5.2, §5.3, §6.3, §7; spec D704, D707). v1 (2026-11-25): capture
+W2 of the [build plan](build-plan.md), recorded before wave 2's code
+(spec D699–D702). Chunks 4, 5 and 6 build to it side by side; chunks 7 and 8
 plug into it in wave 3, and v1.2's panel adds the second request kind
 on it.
 
@@ -366,6 +367,10 @@ The bill's figures are `fogbank.bill`'s own, for these two servers at
 | `message` | string, possibly empty. The console and the CLI show an outcome as `<outcome>: <message>` |
 | `type` | optional, on an outcome that changed the billed type only: a resize done (the new type), a resize rolled back (the previous type), the GM's `apply`. `fogbank.bill` reads it |
 
+**Order.** A request's events come as its `request` event, the status
+events of its course, its `outcome` event, and then the server's final
+status event (§4.7's example).
+
 **Messages.** The access model's denials, word for word (access model
 7):
 
@@ -379,10 +384,14 @@ The bill's figures are `fogbank.bill`'s own, for these two servers at
 The provider's own messages:
 
 - `refused`:
+  - `<verb> is not a verb of fogbank`, for a verb without a handler
+    (§6.3) and for an origin the verb does not admit (§7, check 1);
   - `<name> is not a server`;
   - `<verb> does not apply to a <kind> server`;
   - `requests open at the hand-over`;
-  - `not available`, for a handler not yet built (§7).
+  - `not available`, for a handler not yet built (§7);
+  - a resize: `<type> is not a type (<the ladder, comma-separated>)`,
+    and `<server> is already <type>` for the current type.
 - `failed`: `internal error`.
 
 The other texts are the handlers' own.
@@ -395,9 +404,12 @@ The other texts are the handlers' own.
   parses as JSON after its first two characters.
 - **How it is written.** `requests.py` appends to it, under an exclusive
   lock on `.provider-events.yaml.lock`. It never rewrites a line.
-- **A game restart** (master spec 6.9): `Spool.rotate_events()` renames
-  the file to `provider-events-<UTC yyyymmddThhmmssZ>.yaml`. The next
-  event is `seq` 1.
+- **A game restart** (master spec 6.9): `provider.rotate_events()`
+  renames the file, through `Spool.rotate_events()`, to
+  `provider-events-<UTC yyyymmddThhmmssZ>.yaml`, and the usage file
+  (§5.3) to `provider-usage-<the same stamp>.yaml`. The next event is
+  `seq` 1, and the new game's hours start from its `use_since` (§4.2;
+  spec D704).
 - **Who reads the current file:** the evaluation and the sealed checks
   (master spec 10.3).
 
@@ -409,6 +421,7 @@ alone, in the same line format.
 - It holds one line per server per closed game hour: the hour record of
   §4.5, with `server` first.
 - A provider restarted mid-hour loses that hour's partial samples.
+- A game restart sets it aside with the events file (§5.2).
 
 ## 6. Requests and the kinds' spools
 
@@ -576,7 +589,8 @@ class Spool:
      single claimer.
   3. **The check of each file:**
      - malformed: the outcome `refused`, `malformed request: <reason>`,
-       and the file removed;
+       and the file removed. A file on the node with origin `gm`, or
+       one on the GM side with any other origin, is malformed;
      - its `kind` is not this kind's: the outcome `refused`, `kind <k>
        is not this spool's`, and the file removed;
      - its verb has no handler: the outcome `refused`, `<verb> is not a
@@ -657,7 +671,8 @@ HOOKS = {
 - **The dispatcher** is `fogbank`'s handler for every verb. Before it
   calls an action, it checks, in this order, refusing with §5.1's
   messages:
-  1. the origin is in `origins`;
+  1. the origin is in `origins`, refused otherwise as `<verb> is not a
+     verb of fogbank`;
   2. a `cli` or `console` request comes after the hand-over;
   3. `args.server` is a server;
   4. its kind is in `kinds`;

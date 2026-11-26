@@ -19,7 +19,11 @@ D690); how `admin` comes to own the application databases, and a
 managed server's roles checked at the load (7.2; spec D691, D692);
 `admin` and the GM's reserved slots, a known limit (7.3; spec D693); the
 fill's settings on a managed server through the include (6.9, 7.4; spec
-D694).
+D694). From wave 2: the usage file set aside at a game restart (6.9;
+spec D704); the GM's requests through the GM-side spool, and
+`gmctl provider` and the unit as built (6.11, 8.5; spec D700, D705,
+D706); the Events page listing status changes too (8.2; spec D708);
+the measured resize downtime and restart time (6.8, 19; spec D710).
 
 The note below is the consolidation's, kept as written.
 
@@ -396,10 +400,11 @@ It adds two checks.
    - On `managed-db`, the parameter set's formulas are recomputed for
      the new type and written first (7.4).
 3. **The restart.** The container is replaced, and PostgreSQL restarts
-   after a clean shutdown. The clients see a few seconds down: about 4
-   seconds on a small database in research P2, longer with a large
-   `shared_buffers` and a dirty checkpoint. A client that does not
-   reconnect is a finding in its own right.
+   after a clean shutdown. The clients see about 9 seconds down (8.8 to
+   9.0 s measured on the example's `archive`, `std.s` to `std.m` and
+   back; research P2 saw about 4 s on a bare `postgres:19`), longer
+   with a large `shared_buffers` and a dirty checkpoint. A client that
+   does not reconnect is a finding in its own right.
 4. **Health.** The status becomes `available` when the brick's
    healthcheck passes, waited for as deployment does. If it doesn't
    pass within 120 seconds, the provider rolls back to the previous type
@@ -427,8 +432,10 @@ implementation's shift), shown in the console and kept for evaluation.
     reported to the GM side only, in `gmctl provider status`.
   - It is never a fault: a real provider doesn't lie about its sizes.
 - **A game restart** reverts every server to the scenario's types and
-  parameter sets, starts a new event file, and recomputes the bill
-  (9.2). The players' changes are lost, like their other changes.
+  parameter sets, sets the events and usage files aside and starts new
+  ones, and recomputes the bill (9.2). The use figures start again from
+  the new game's first sample. The players' changes are lost, like
+  their other changes.
 - **Fake aging.**
   - The bill needs no history (9.2).
   - On a `managed-db` server the fill cannot use `ALTER SYSTEM`
@@ -469,12 +476,25 @@ implementation's shift), shown in the console and kept for evaluation.
   - writes the bastion's initial state file and price list.
 - **`gmctl deploy`** installs the provider's unit, as aging's timers
   are installed.
+  - With no user systemd manager answering, the deploy and the game
+    restart of a game with servers are refused, nothing done. A clean
+    restart still completes, and says the unit could not be restarted.
 - **`gmctl provider`:**
-  - `run`: the loop, the unit's command;
-  - `status`: servers, drift, queued requests, the bill;
+  - `run`: the loop, the unit's command. It exits 0, doing nothing,
+    when its game is not deployed or the unit is another game's, and
+    its loop ends when the game leaves the deployed stages (`failed`
+    included);
+  - `status`: servers, drift, queued requests, the GM-side requests not
+    yet claimed, the bill;
   - `apply <server> <type>` and `params <server> <file>`: GM-side
-    changes, for planting and the tests;
-  - `stop`.
+    changes, for planting and the tests. Each writes a request with
+    origin `gm` into the GM-side spool, which the running loop claims
+    (8.5). While the loop is not running they are refused, nothing
+    submitted;
+  - `stop`: stops the unit and leaves it installed.
+
+  There is no GM `reboot`: the tests reach the other verbs' `gm` origin
+  through the spool's library.
 - **`gmctl teardown`** stops the unit and removes it.
 - **`gmctl status`** shows the provider's state and the bill.
 - **The platform operations** gain "update a server's size" beside
@@ -768,7 +788,7 @@ managed variants.
 | **Servers** `/console/` | one row per server: name, kind, type in words, zone, storage allocated, status, monthly price |
 | **A server** `/console/servers/<name>` | the above, plus: CPU and memory use against the type by game hour; out-of-memory kills; throttled time; storage used against allocated; its events. On `managed-db`: the parameter set (each setting, its value or formula, dynamic or static, applied or pending), the extensions, the log files |
 | **Types and prices** `/console/types` | the ladder, each type's figures and monthly price; storage's price |
-| **Events** `/console/events` | every request and outcome, in game time, newest first |
+| **Events** `/console/events` | every request, outcome and change of a server's status, in game time, newest first |
 | **Budget** `/console/budget` | 9.4 |
 
 ### 8.3 Forms
@@ -865,8 +885,11 @@ kind-agnostic, without building more than Fogbank's kind:
   - a file whose kind is not the loop's is refused, and recorded as an
     event;
   - the outcome is an event in the kind's state file.
-- **The tools that use the spool:** the console's forms, the CLI, and
-  the GM's `gmctl provider apply`, which goes straight to the provider.
+- **The tools that use the spool:** the console's forms and the CLI.
+  The GM's `gmctl provider apply` and `params` write to a GM-side spool
+  in the local implementation, which the running provider claims as it
+  claims the players' (origin `gm`), so one loop applies every change
+  to a server (spec D700).
 
 ### 8.6 The game assistant
 
@@ -1312,10 +1335,10 @@ Read in the code at `1dae627` (research L1).
 
 **Left to the build:**
 
-- **The healthcheck timeout before a rollback**: 120 seconds unless the
-  stack test measures a slower clean restart on the example's database,
-  in which case the measured figure plus a margin, recorded in the
-  build's log.
+- **The healthcheck timeout before a rollback**: 120 seconds, kept. A
+  clean restart on a database the example's size (`archive` at `mem.l`,
+  `shared_buffers` 1GB, 823 MB written) took 12 s to be available
+  (spec D710).
 - **The state file's exact JSON shape**, fixed by the first wave that
   writes it, as an architecture capture.
 - **How `capacity-undersized-server` shows in a fake-aged game.**

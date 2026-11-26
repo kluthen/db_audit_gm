@@ -452,6 +452,22 @@ written, until v1.1 is archived.
   hand-over, never shown as the parameter set; placed in chunk 7.
   Alternative: skip fix 7 there, recorded as not applied. Refs:
   [build plan](versions/v1.1/build-plan.md) G6.
+- **O331** (v1.1, for the owner before wave 3's chunk 8; raised
+  2026-11-26 from wave 2's notes, D705, D708) — The GM's requests on
+  the players' screens. The console and `fogbank events` list every
+  event of the current file, from deployment, and print a request's
+  origin. A change the GM plants during aging with `gmctl provider
+  apply` or `params` (6.2, 6.11; access model 5) therefore shows after
+  the hand-over as `resize type <t> (origin gm)`, naming the game
+  master beside the planted fault. Default (proposed): keep the event,
+  realistic history and a fair clue, but show no origin on a `gm`
+  request, as a change made in the account; in chunk 8, `Fogbank.pm`
+  (chunk 6's) added to its files. Alternatives: hide `gm` requests and
+  their status events from the players' views; or plant only through
+  the scenario's fields at render (10.3), the access model's row
+  narrowed to the tests. Refs:
+  [master spec](versions/v1.1/master-spec.md#611-how-the-gm-sets-it-up-and-runs-it)
+  6.11; [build plan](versions/v1.1/build-plan.md) chunks 8, 10.
 
 
 ## v1.2: closed, kept until v1.2 is archived

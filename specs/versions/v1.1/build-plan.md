@@ -1,6 +1,9 @@
 # v1.1 — Build plan
 
-Status: v5 (2026-11-25): one chunk at a time for the rest of v1.1,
+Status: v6 (2026-11-26): wave 2's notes written into the spec and W2
+(spec D704–D710); chunk 8's wrapper refuses a verb with the provider's
+text, chunk 9's checks read the current files only; the measurements'
+records filled. v5 (2026-11-25): one chunk at a time for the rest of v1.1,
 κ = 1 (workflow deltas, waves; spec D703). v4 (2026-11-25): capture W2
 recorded in [fogbank-interfaces.md](fogbank-interfaces.md) and the
 chunks it touches brought to it (spec D699–D702). v3 (2026-11-24):
@@ -168,8 +171,8 @@ wave 4 gate (G5) ──> release gate
 |---|---|---|
 | The master user's closed list and open-by-design list (master spec 7.3) on the built `postgres` 0.6.0 | chunk 3's stack test | pass or fail per path, in the wave log |
 | `pg_cron` under the master user: whether it can schedule a job as another role or in a database it doesn't own (master spec 7.5) | chunk 3's stack test | done: it can, in a database it doesn't own; off the allowlist (spec D689), built by chunk 7 |
-| A clean restart's time on a database the example's size, against the 120 s rollback timeout (master spec 6.8, 19) | chunk 5's stack test | the figure; the timeout raised if needed |
-| A resize's downtime as a client sees it (research P2's 4 s, for comparison) | wave 2's gate | the figure, with machine and date |
+| A clean restart's time on a database the example's size, against the 120 s rollback timeout (master spec 6.8, 19) | chunk 5's stack test | done: 12 s from rebooting to available (`archive` at `mem.l`, `shared_buffers` 1GB, an 823 MB table written), in chunk 5's stack test and again at wave 2's gate; the timeout stays 120 s (spec D710) |
+| A resize's downtime as a client sees it (research P2's 4 s, for comparison) | wave 2's gate | done: 8.83 s, 8.99 s, 9.03 s (armenelos, 2026-11-26; `archive` `std.s` ⇄ `std.m` by `gmctl provider apply`, `pg_isready` every ~0.18 s from the bastion, every failed probe "no answer"); master spec 6.8 now says about 9 s (spec D710) |
 | The example's bill: 1 014 € a month at the planted types and 393 € a month after the expected changes; at hand-over, the spend to date and 9.3's forecast, 786.20 € and 1 000.11 € for a hand-over on 24 November at 14:00 (not the monthly 1 014 €; spec D687); to the cent (master spec 12, 14 item 7) | chunk 2's unit test; the live figures at G5, against 9.2 and 9.3 for that game's period and hand-over | both |
 | The example's short play | G5 | the transcript's summary and the GM agent's evaluation, in the wave log |
 
@@ -702,6 +705,10 @@ Docker: heavy
   - the write verbs (`resize`, `reboot`, `set-param`,
     `enable-extension`, `logs --download`), each waiting up to 60 s for
     its event;
+  - the wrapper's verbs are the players' (`resize`, `reboot`,
+    `set-param`, `enable-extension`, `download-log`); any other,
+    `params` included, is malformed, with the provider's text `<verb>
+    is not a verb of fogbank` (W2 §5.1; spec D707);
   - the forms and their handler, a CGI script under `fcgiwrap` behind
     nginx, **running as `www-data`, never root** (spec D683), which
     submits through `gm-fogbank-request` by sudo, as the CLI's write
@@ -770,6 +777,10 @@ Docker: light
 
   Each has its `fault.yaml`, `checks/fixed.sh`, `checks/probe.md`,
   `gm.md`, `aging.fake` and history signature.
+
+  The checks read the current `provider-events.yaml` and
+  `provider-usage.yaml` only: a game restart sets both aside, and the
+  new game's use starts from its `use_since` (W2 §5.2; spec D704).
 - Files: `faults/capacity-undersized-server/`, `faults/cost-idle-server/`,
   `faults/cost-oversized-server/`, `faults/cost-storage-over-allocated/`,
   `faults/managed-pending-reboot/` (all new);
@@ -777,7 +788,8 @@ Docker: light
 - Spec sections: [master spec](master-spec.md#105-the-five-new-faults)
   10.5, [10.3](master-spec.md#103-a-fault-planted-by-the-provider),
   [9.5](master-spec.md#95-how-evaluation-judges-capacity-and-cost-findings);
-  item 9.
+  item 9; capture W2
+  [§5](fogbank-interfaces.md#5-events-and-the-usage-file).
 - Atoms: none.
 - Done when:
   - each fault loads in `fixture-fogbank`;
