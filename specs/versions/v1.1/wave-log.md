@@ -943,3 +943,45 @@ after one fix**.
 
 **G4 post-change** dispatched (security-advisor), with chunk 8's
 `spawn-fcgi` invocation and `/console/request`'s rate limit.
+
+**G4 post-change** (security-advisor, `15e6f47`, `.tech`): **CLEAR**.
+Bastion 0.9.0 (168 → 171 packages): adds sudo deb13u5, fcgiwrap
+1.1.0-16, spawn-fcgi 1.6.6-1, libfcgi0t64 2.4.5-0.1,
+systemd-standalone-sysusers; removes systemd, libsystemd-shared (D713
+works). sudo's 2 Debian findings unreachable (when NVD analyses
+CVE-2026-82474 the sweep raises it high: triage not reachable); the rest
+0. `.tech`: sudo's entry gains the bastion; new exposed entries `libfcgi`
+and `spawn-fcgi`; Docker Engine re-read (armenelos 29.10.0, VPS 29.9.2,
+both above D724's floor). `cve-watch check` counts unchanged (19 / 23 /
+124).
+- **Chunk 8's `spawn-fcgi` deviation confirmed**: root only to bind the
+  socket, then `s6-setuidgid www-data`; nothing runs as root longer than
+  it should.
+- **Chunk 12's Engine API call**: no privilege boundary crossed.
+- **Flood cap needed before the release** (not a wave-3 blocker: 0.9.0
+  unreleased, availability not privilege): `player`'s SSH has no password
+  either (D675), so an nginx limit alone doesn't close it; each request
+  now makes work outside the bastion (the provider's unbounded per-server
+  queue, events, real resizes and reboots, spool and sudo log on the
+  `run` volume), internet-reachable on a VPS game. Proposed: the wrapper
+  refuses at 16 pending ("too many requests waiting"), the provider
+  refuses a change at 3 queued for a server ("busy"); nginx `limit_req`
+  on POST `/console/request` (12 r/m, burst 6, 429) as defence in depth;
+  a CSRF check (Sec-Fetch-Site / Origin) in `fogbank-form`. Behaviour the
+  players see: for the owner and spec-writer.
+- For the owner: containerd and runc as their own `.tech` host entries
+  (now only in the Docker entries' notes).
+- `doc-ids compare dev v1.1-w3`: 0 collisions.
+
+**Wave 3 report** to the owner, 2026-11-27. Figures (`agent-stats wave
+3`, 2026-11-26 21:00 → 2026-11-27 07:23): 18 agents, 1 335 tool calls,
+184.2M tokens in / 1.0M out, max context 339k, $87.87 at API prices; by
+role coding-leader $59.12 (67%), driver $9.62, spec-writer $9.07,
+security-advisor $3.99, coding-executor $2.52, codebase-explorer $2.33,
+reviewer $1.22; by chunk 7 $16.40, 8 $10.98, 9 $23.95, 12 $11.35,
+outside chunks $25.20. Over 300k: chunk 8's owner (339k: brick, stack
+test and live test in one context) and chunk 7's first owner (334k: both
+halves and their tests in one context). Two usage-limit stops (chunk 9,
+the gate), both resumed by message. Waiting on the owner: the merge into
+`dev`; the flood cap and CSRF check (placement and wording); the nginx
+limit now or with them; containerd/runc entries.
