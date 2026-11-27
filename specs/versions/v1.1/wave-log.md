@@ -843,3 +843,30 @@ Chunks 10 and 11 revised (11 depends on 12; `booking-app`'s jobs must fit
 9, before the gate. Its peek: no documentalist (no intent record), no
 data-steward (no register), no security-advisor (no new dependency).
 In-wave edges: it follows 9, 7, 5, 4 (κ = 1). **Chunk 12 dispatched**.
+
+**Chunk 12 stopped** (WIP `05f0039` on `v1.1-c12-no-swap`, worktree
+kept): **`docker service update` silently drops `--memory-swap`** on
+Docker 29.10.0 (API 1.57, this host), in every form tried
+(`v11test-swapprobe`): `SwapBytes` stays nil, `memory.swap.max` =
+`memory.max`. `service create --memory-swap 0` works, and a later CLI
+`update --limit-memory` and a `rollback` keep it (spec-writer's test was
+likely a create). The Engine API works on an existing service: POST
+`/services/<id>/update` (unversioned path; `/v1.47/` answers 200 and
+drops the field) with the inspected spec plus `SwapBytes: 0`, through
+`docker system dial-stdio`; survives a CLI resize, a rollback, a scale
+to 0 and back; prototype ~25 lines in the driver's scratchpad.
+- The owner proposes: keep render's zero replicas and `start_servers`'
+  call sites, `start_servers` sends the API update; `update_args`'
+  `--memory-swap 0` dropped (a CLI resize keeps `SwapBytes`). A new
+  Docker transport beside `tools/gm/docker.py`: an architectural
+  decision, **routed to spec-writer** (D718's rationale to correct).
+- Live on `v11test-noswap-y5uqjm`: servers at 0 replicas in the stack
+  file, deploy healthy, the bastion at Docker's default; db and archive
+  still with swap (the update's swap ignored). D719's hold refusal and
+  D723's runner test met by unit tests; a game without servers renders
+  and deploys as before. 751 unit tests OK. Nothing left behind.
+- Found: `TestFogbankRestart.test_the_unit_is_carried_to_the_new_game_
+  and_the_types_revert` already failing on `v1.1-w3` (its
+  `ScriptedDocker` answered "done" to `inject.managed_roles`' read):
+  fixed in the WIP's test. `provider-stack-test.sh`'s header comment on
+  swap now stale (for the gate).
