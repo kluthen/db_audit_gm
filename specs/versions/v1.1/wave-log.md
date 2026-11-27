@@ -792,3 +792,34 @@ Extra in 9a: the loader refuses an unquoted `on:` (YAML `true`).
     GM's exec as a recorded test-harness step, as master spec 19 says the
     short play does; the throwaway game may take the loader's minimum
     fake aging; the signature is proven by the unit test.
+
+**Chunk 9 merged** (`baee239`; `cd6a85f` 9a, `9f35bd2` 9b, the WIP
+squashed). 763 unit tests of the touched modules OK. Live game
+`v11test-provider-faults-wmg7yr`, all PASS in 1499 s: f3
+`cost-oversized-server` db `mem.m` → `mem.s`, too soon ("1453 s of the
+window remain") then fixed after the hour ("peaks CPU 4%, memory 8%, no
+out-of-memory kill, over 1 closed game hour"); f2
+`capacity-undersized-server` on a `scheduler` 0.4.0 `export` at `std.s`:
+the job by hand through `gmctl exec` killed (exit 137, `oom_kill` up,
+only the run's process, the container stayed), present; resized to
+`std.m`, too soon; the job again completed, fixed; its check ran on
+`export` with `CHECK_SINCE` raised to the resize. D717's signature by
+unit test (0 kills before the planting, 1 per run after). Nothing left
+behind; worktree removed, branch kept.
+- Outside the Files line (under `tools/tests/`, dev-only):
+  `fixtures/fogbank-export/`, `provider-faults-test.sh` (starts only
+  between :35 and :48 UTC, ~25 min, under the lock).
+- **Finding, for spec-writer: swap doubles a server's memory.** On a host
+  with swap Docker gives a service as much swap as its memory
+  (`memory.swap.max` = `memory.max`): a job is killed only above about
+  twice the type's memory (320 MiB completed at `std.s`; the fixture's
+  job sized at 640 MiB). Touches master spec 10.5 and the example's
+  `settle-payments` ("passes 256 MiB, well under 512 MiB"), and maybe
+  the provider's service spec.
+- The loader checks `runner` only against `applies_to`, so a postgres
+  runner passes and the check says it cannot judge (as W3 §10.6).
+- Figures: 4 agents, 384 tool calls, 52.9M tokens in / 226k out, max
+  context 238k, $23.95.
+
+**Every chunk of wave 3 merged.** Before the gate: the spec notes go to
+spec-writer (a swap ruling may change code under test).

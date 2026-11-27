@@ -803,7 +803,13 @@ Docker: heavy
 
 ### Chunk 9 — The five faults
 
-Status: in progress
+Status: merged (w3, baee239)
+Record: cd6a85f (9a), 9f35bd2 (9b), merged baee239. No spec deviation.
+Outside the Files line, under `tools/tests/`: the fixture directory
+`fixtures/fogbank-export/` and the live test `provider-faults-test.sh`.
+`capacity-undersized-server` fixes `tail_covers: ["02:00"]` (driver's
+ruling). Swap doubles a server's effective memory: the fault's `gm.md`
+says so; for spec-writer (wave log).
 Wave: 3
 Depends on: chunks 1, 3, 5
 Architecture capture: W3
