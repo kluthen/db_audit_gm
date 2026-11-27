@@ -870,3 +870,21 @@ to 0 and back; prototype ~25 lines in the driver's scratchpad.
   `ScriptedDocker` answered "done" to `inject.managed_roles`' read):
   fixed in the WIP's test. `provider-stack-test.sh`'s header comment on
   swap now stale (for the gate).
+
+**Swap mechanism ruled** (spec-writer `1a9b92e`, plan v11, D724; D718
+amended): interfaces §11 (v6). `docker.set_service_swap` in
+`tools/gm/docker.py`, gmctl's one direct Engine API call: GET the
+service, set only `SwapBytes` and replicas, POST the update on the
+unversioned path with `Version.Index`, read back, raise naming the
+service and engine if `SwapBytes` isn't kept; over `docker system
+dial-stdio` through `Docker.run` (ssh hosts, contexts, the test stub
+apply). `provider.start_servers` calls it after `stack_deploy`, before
+the health wait; `update_args` unchanged. **Engine floor API 1.52 /
+Docker 29.0**, checked at deploy and restart for a game with servers
+(manager client and server, each server's host); below it the game is
+refused naming the host. armenelos 29.10.0, the VPS worker 29.9.2 per
+`.tech`: both above. `fill.py` unchanged (§11.4). Master spec 6.9
+names the floor. Not seen live yet: a reboot's `update --force`
+keeping `SwapBytes` (the chunk's live check covers it).
+
+**Chunk 12 resumes** (fresh coding-leader) from WIP `05f0039`.

@@ -999,7 +999,7 @@ Docker: light (fit and render only; the deploy is G5's)
 
 ### Chunk 12 — Servers with no swap
 
-Status: blocked (on the swap mechanism: `service update` drops `--memory-swap`)
+Status: in progress
 Wave: 3 (inserted after chunk 9's merge, before the wave's gate; spec
 D718)
 Depends on: chunks 4, 5, 7, 9
