@@ -1479,8 +1479,11 @@ Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59): a fault instance is accepted on a node when the fault's
 `applies_to` names the node's brick and version (`tools/gm/model.py`).
 This list is every catalog fault (`faults/`) whose `applies_to` names
-`postgres` `0.6.0`, and no other; all also name `0.5.1` and `0.5.0`
-(0.6.0 changes nothing outside the managed mode). The v0.5 faults (master spec 17.2, the clinic's:
+`postgres` `0.6.0`, and no other. v1.1's five provider faults (master
+spec 10.5: `managed-pending-reboot`, `cost-idle-server`,
+`cost-oversized-server`, `cost-storage-over-allocated`,
+`capacity-undersized-server`) name `0.6.0` alone; all others also name
+`0.5.1` and `0.5.0` (0.6.0 changes nothing outside the managed mode). The v0.5 faults (master spec 17.2, the clinic's:
 `pg-archive-command-silent`, `governance-statement-log-personal`,
 `pg-standby-apply-delay`, `purpose-herd-use-dropped`,
 `security-policy-ownership-end-dropped`, `pg-monitoring-option-absent`) name
@@ -1491,8 +1494,12 @@ This list is every catalog fault (`faults/`) whose `applies_to` names
 `pg-stat-statements-not-preloaded` also name `0.1.0` and `0.1.1`. A scenario's
 own `faults/` folder may define more for itself (the test fixture
 `tools/tests/fixtures/fixture-audit` defines two); those are the
-scenario's, not the brick's, and are not listed here. These are the
-faults of a node as before: on a node in the managed mode a file or
+scenario's, not the brick's, and are not listed here. The provider
+faults are a server's (a node with `provider:`): the provider plants each
+from the node's `provider:` fields, nothing runs on the node at
+injection, and their sealed checks read `gmctl check`'s figures (capture
+W3 §10.2); each fault's `gm.md` says what a scenario using it must
+provide. The others are the faults of a node as before: on a node in the managed mode a file or
 sudo-wrapper fault has no meaning (a `pg_hba.conf` fault has no managed
 equivalent in v1.1, master spec 7.7); master spec 7.8 maps today's faults
 to a managed server.
@@ -1517,6 +1524,11 @@ to a managed server.
 | `purpose-herd-use-dropped` | state, after the data load (its script on this node, spec D459) | the node holding `vet-antimicrobial-use`'s source and target (`clinic`, `office`): parameter `target_node` names it; the script `inject/20-planted-report.sh` rewrites the planted daily use and last year's report as the faulty feeder query (the instance's seed change, on the runner) would have written them, as `postgres` over the local socket, unseen; the fault's sealed check runs on the runner |
 | `security-policy-ownership-end-dropped` | state, after the data load | vet-portal composed in parameter `database` (`portal`): the policy `portal_animals_scope` on `portal_animals`, rewritten by `inject/10-drop-ownership-end.sh` as `postgres` over the local socket, unseen, its owner branch without `o.until_at IS NULL`; load-data's step (2c) `gm_check_read` on the portal's tables, which the sealed check finds first (spec D432); the check evaluates the live policies through `check-psql` as `gm_check` with `portal.owner_id` set to a former owner, `portal_keeper_granted` read through a session-local function (`gm_check` may not execute it) |
 | `pg-monitoring-option-absent` | topology (`option_absent: monitoring`, spec D459) | the option `monitoring` not chosen on the node while a monitoring node logs in as `monitoring` ("Option `monitoring`"): the cluster initialised without the role; nothing runs at injection; resolved by *report* or *propose* (spec D462), the GM creating the role as the initdb step does with the game's `monitoring_password`, which `postgres-exporter` declares; the sealed check reads `pg_roles` through `check-psql` |
+| `managed-pending-reboot` | provider (state: the node's `provider.parameters.pending`, applied at T0 with a reload) | a managed-db server (`provider.kind` `managed-db`) whose parameter set has a static setting pending (`shared_preload_libraries` in the usual case, the libraries the node's `provider.extensions` need); the master user `admin`, who reads `pg_settings` but cannot restart; fixed by a reboot through Fogbank |
+| `cost-idle-server` | provider (seed: the node's `provider:` fields and the topology) | a vm server no flow, job, purpose or other node uses, its brick running idle; report or propose only |
+| `cost-oversized-server` | provider (seed: the node's `provider.type`) | a server (vm or managed-db) two or more steps of the ladder above parameter `target`, its data and cache well under the target's memory; a resize through Fogbank for the fix |
+| `cost-storage-over-allocated` | provider (seed: the node's `provider.storage.size`) | a server (vm or managed-db) whose data, after the load and the aging, stays a tenth or less of the allocation; report or propose only |
+| `capacity-undersized-server` | provider (seed: the node's `provider.type`) | a server serving a job of a scheduler node (parameter `runner`, where the sealed check runs, `sealed_check.on`) whose queries need more memory than the planted type's; the server scraped by the prometheus brick's node-health companion for the history signature; a resize through Fogbank for the fix |
 
 Every state fault's scripts run as root and query as `postgres` over the
 local socket, so they need the GM's `local all postgres peer` line in
