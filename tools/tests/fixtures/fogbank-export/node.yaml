@@ -1,0 +1,29 @@
+# The node entry a copy of fixture-fogbank gains for the capacity fault
+# (v1.1 build plan, chunk 9b; master spec 10.5): export, a scheduler 0.4.0
+# server (vm, std.s, 256 MiB) whose nightly script job builds more in
+# memory than the type holds. tools/tests/test_fake_aging_faults.py and
+# tools/tests/provider-faults-test.sh append it to their copy's `nodes:`
+# (with the `aging:` a scheduler node requires), its seed files copied to
+# the copy's nodes/export/; the fixture itself is unchanged.
+name: export
+brick:
+  id: scheduler
+  version: 0.4.0
+role: transformer
+stateful: true
+networks: [backend]
+write_policy: fixable
+provider:
+  kind: vm
+  type: std.s                       # 0.25 CPU, 256 MiB: the job needs about 640 MiB
+  storage:
+    size: 10G
+    class: standard
+parameters: {}
+published_ports: []
+seed_files:
+  queries.yaml: nodes/export/queries.yaml
+  jobs.yaml: nodes/export/jobs.yaml
+  schedule.yaml: nodes/export/schedule.yaml
+  scripts/: nodes/export/scripts/
+knobs: []
