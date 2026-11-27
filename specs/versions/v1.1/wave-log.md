@@ -772,3 +772,23 @@ one closed hour is enough; a completed run is "without an OOM kill".
 
 **Chunk 9 resumes** (fresh coding-leader) from WIP `9bd1ef6`, rebased
 onto `v1.1-w3` for W3.
+
+**Chunk 9 paused** again (WIP, ~100 calls; a usage-limit stop in
+between, resumed by message): rebased onto `v1.1-w3`; **9a committed**
+`cd6a85f` (W3 §10.1–10.3, §10.6 in `checks.py` and `model.py`, the
+`scenario-format` lines, the three faults; live on `v11test-c9-9oulp4`
+14 PASS; 852 unit tests OK); **9b WIP** `ef020cf` (both faults complete
+as files; `cost-oversized-server` loads in f3's slot; the capacity fault
+passes the loader, not yet in a `scheduler` copy; neither run live).
+Extra in 9a: the loader refuses an unquoted `on:` (YAML `true`).
+- Driver's rulings for the resume:
+  - `tail_covers` is a literal `"HH:MM"` in a fault definition, so the
+    capacity fault fixes `"02:00"` and its preconditions require the job
+    at 02:00 scenario time (as `scheduler-batch-at-peak` fixes
+    `"12:00"`). Accepted; for spec-writer at the gate: master spec 10.5
+    and 19 read "the job's time", and chunk 11's `settle-payments` must
+    run at 02:00.
+  - The capacity fault's live check runs the job by hand through the
+    GM's exec as a recorded test-harness step, as master spec 19 says the
+    short play does; the throwaway game may take the loader's minimum
+    fake aging; the signature is proven by the unit test.
