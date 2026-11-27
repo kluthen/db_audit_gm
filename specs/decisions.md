@@ -621,6 +621,7 @@ Take the next number from `doc-ids`; no ID is reused.
   only, set after a zero-replica deploy (a stack file can't), built by
   inserted chunk 12. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#63-types)
   6.3, 6.8, 6.9, 12; [build plan](versions/v1.1/build-plan.md) chunks 11, 12.
+  **Amended by D724**: the mechanism (`service update` cannot set it).
 - **D719 (2026-11-27, spec-writer under the owner's delegation, wave 3's
   notes): a fake game refuses a `managed-db` server that archives or
   preloads `pg_cron`,** at the deployment's hold, with the fill's
@@ -650,3 +651,15 @@ Take the next number from `doc-ids`; no ID is reused.
   evaluation after the players' fix. No new loader rule for one fault.
   Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#104-the-capacity-check-capacity-undersized-server)
   10.4; [build plan](versions/v1.1/build-plan.md) chunk 12.
+- **D724 (2026-11-27, spec-writer under the owner's delegation, chunk
+  12's stop): a server's swap is set through the Engine API, gmctl's one
+  direct call.** `docker service update` drops `--memory-swap`, so
+  `start_servers` sends each server's spec back with `SwapBytes` 0 and
+  its replicas over `docker system dial-stdio`, then reads it back; the
+  CLI's resize, rollback and scale keep it. It needs Engine 29.0 (API
+  1.52) on the manager and the servers' hosts, else the game is refused.
+  Rejected: creating servers with `docker service create`, which would
+  repeat the stack's networks, configs, secrets and namespace label as
+  flags. Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#11-a-servers-swap)
+  §11; [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9;
+  [build plan](versions/v1.1/build-plan.md) chunk 12.

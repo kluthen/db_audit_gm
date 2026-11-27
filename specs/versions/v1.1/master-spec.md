@@ -28,7 +28,7 @@ GM's requests shown to the players as the customer's own (6.11, 8.1,
 8.2; spec D712). From wave 3: what a provider fault's sealed check
 receives, and how the capacity and oversized checks judge (10.2, 10.3,
 10.5; spec D714–D717, capture W3); a server with no swap (6.3, 6.8, 6.9, 12;
-spec D718); the hold's refusal on a managed server (6.9; spec D719);
+spec D718) and the engine it needs (6.9; spec D724); the hold's refusal on a managed server (6.9; spec D719);
 when 7.6 has files to list (7.6, 12; spec D720); the log download form and
 the console's and CLI's request behaviour as built (8.3, 8.4; spec
 D721); the capacity fault's job at 02:00 (10.5, 12, 19; spec D722).
@@ -450,7 +450,11 @@ implementation's shift), shown in the console and kept for evaluation.
 - **Deployment.** A stack file cannot set a service's swap (`docker
   stack deploy` refuses `memswap_limit`), so the servers are deployed
   at zero replicas and started with their swap set to 0, at the game's
-  deployment and at a game restart (6.3; spec D718).
+  deployment and at a game restart (6.3; spec D718). It needs Docker
+  Engine 29.0 (API 1.52) or later on the swarm's manager and on each
+  server's host. Below that, a game with servers is refused before
+  anything is deployed, and the refusal names the host and its engine
+  (spec D724).
 - **A game restart** reverts every server to the scenario's types and
   parameter sets, sets the events and usage files aside and starts new
   ones, and recomputes the bill (9.2). The use figures start again from

@@ -1,6 +1,7 @@
 # v1.1 — Fogbank interfaces (captures W2 and W3)
 
-Status: v5 (2026-11-27), settled. v5: wave 3's note on the capacity
+Status: v6 (2026-11-27), settled. v6: a server's swap, how it is set and
+kept (§11; spec D724), recorded when chunk 12 stopped on it. v5: wave 3's note on the capacity
 check's runner (§10.4, §10.6; spec D723). v4: capture W3, what a provider
 fault's sealed check receives (§10; spec D714–D717), recorded in wave 3
 when chunk 9 stopped on it. v3: the players' form of a GM request
@@ -16,7 +17,7 @@ what the spec leaves to the build: the names, keys, types and calls that
 three chunk owners must share without seeing each other's code. Nothing
 here is a chunk's to change. A change is a plan revision, made by
 spec-writer. Code cites §1 to §9 as "capture W2 §<n>", §10 as "capture
-W3 §10.<n>".
+W3 §10.<n>", §11 as "interfaces §11.<n>".
 
 ## 1. Labels and the environment
 
@@ -788,6 +789,7 @@ HOOKS = {
 | §7 `ACTIONS`, `HOOKS`, `Context` | 5 | 7 (`managed.py`) |
 | §8 `only_with_provider_kind` | 4 (the loader, `localimpl`, `postgres`) | 6 (the bastion's declaration) |
 | §10 A provider fault's sealed check (capture W3) | 9 (9a: §10.1 to §10.3, §10.6; 9b: §10.4, §10.5, §10.7) | 10 (`game-master-evaluation`'s too soon), 11 (`f1`'s `runner` and `key`) |
+| §11 A server's swap | 12 (`docker.py`, `provider.start_servers`, the floor in `deploy` and `restart`) | 7's resize and reboot and the hold's and clean-restart's scale (they keep it), 7's fill (§11.4) |
 
 ## 10. A provider fault's sealed check (capture W3)
 
@@ -948,3 +950,112 @@ history:
 - In a game whose tail lacks the series (no Prometheus, or the server
   not scraped) the entry has nothing to ride on, and forges nothing. The
   evidence is then the console's and the job's log.
+
+## 11. A server's swap
+
+Recorded on 2026-11-27, when chunk 12 stopped on it (spec D724). Master
+spec 6.3 and 6.9 say a server has no swap and is started with it at
+the deployment and at a game restart; this section fixes how the swap
+is set, what keeps it, and the engine it needs. Probed on armenelos,
+Docker Engine 29.10.0, API 1.57.
+
+### 11.1 What sets it, what keeps it
+
+- **The field** is Swarm's `Spec.TaskTemplate.Resources.SwapBytes`, the
+  swap alone. At 0, the container has `memory.swap.max` 0 and its
+  `HostConfig.MemorySwap` equals its `Memory`. Unset (null), Docker
+  gives the container as much swap as memory.
+- **No CLI call sets it on an existing service.** `docker service
+  update` drops `--memory-swap` (and `--memory-swappiness`) in every
+  form, with or without `--limit-memory`, at any replica count.
+  `docker stack deploy` refuses `memswap_limit`. `docker service create
+  --memory-swap 0` sets it, but the servers are the stack's services.
+- **These keep it once set**, since they send the inspected spec back:
+  `docker service update` (a resize's limits and label, a reboot's
+  `--force`); `docker service rollback` after a resize (the previous
+  spec has it); `docker service scale` (the hold's scale-up, a fake
+  game's clean-restart). Probed: a resize, a rollback, a scale to 0 and
+  back.
+- **`docker stack deploy` of the game's stack clears it** (the stack
+  file has none) and puts the servers back at zero replicas. Its two
+  callers, the deployment and a game restart, start the servers again
+  (§11.2).
+- **Below API 1.52 the field is lost.** A call on a versioned path
+  below 1.52 drops it (`/v1.47/services/<id>/update` answers 200 and
+  leaves `SwapBytes` null). A CLI that negotiates below 1.52 would do
+  the same on each call above. §11.3's floor covers the client too.
+
+### 11.2 `docker.set_service_swap` and `provider.start_servers`
+
+`set_service_swap(docker, service, swap, replicas)`, in
+`tools/gm/docker.py`, is gmctl's one direct call to the Engine API. It
+runs on the manager's `Docker` (a service is swarm-scoped):
+
+1. it reads the service: `GET /services/<service>`;
+2. it sets `Spec.TaskTemplate.Resources.SwapBytes` to `swap` and
+   `Spec.Mode.Replicated.Replicas` to `replicas`, and changes nothing
+   else;
+3. it sends the update: `POST /services/<ID>/update?version=<Version.Index>`
+   with that spec;
+4. it reads the service again. If `SwapBytes` is not `swap`, it raises
+   a `GmError` that names the service and the engine
+   (`Docker.describe()`, its version). It retries nothing.
+
+How it talks to the engine:
+
+- **The transport** is `docker system dial-stdio`, run through
+  `Docker.run` with bytes in and bytes out. This is the CLI's own
+  transport, so `-H ssh://…`, a host's context and the unit tests' stub
+  apply to it as to every other call. Each exchange is one HTTP/1.1
+  request with `Connection: close`.
+- **The answer** is parsed with `http.client`, chunked bodies included:
+  the engine chunks any body over 2 KiB, a service's inspect included.
+  A non-2xx answer raises a `DockerError` that carries the daemon's
+  `message`.
+- **The unversioned path** is used for the read and the write alike, so
+  the spec is read and written in the daemon's own API version, in one
+  shape. The function does not read the spec with `docker service
+  inspect`, which reads at the CLI's negotiated version, possibly an
+  older shape.
+- **No `X-Registry-Auth` header** is sent: the images are the hosts'
+  own (`--resolve-image never`), and the daemon's default
+  `registryAuthFrom=spec` applies.
+
+`provider.start_servers(docker, impl, held)` calls `set_service_swap(…, 0,
+replicas)` for each server, with `replicas` 0 for a node in `held` and
+1 for any other. `deploy.py` and `restart.py` call it right after their
+`stack_deploy` and before the health wait. Every other change to a
+service stays on the CLI.
+
+### 11.3 The engine floor
+
+- **API 1.52, Docker Engine 29.0.** It is the field's first API
+  version: 29.10.0's CLI offers `service create --memory-swap` from
+  API 1.52 (`DOCKER_API_VERSION=1.51` hides it).
+- **When it is checked:** at the start of the deployment and of a game
+  restart, before either changes anything, and only for a game with
+  servers.
+- **What is checked:**
+  - on the manager, `docker version`'s `.Client.APIVersion` and
+    `.Server.APIVersion`, because the update and §11.1's CLI calls go
+    there;
+  - on each server's host, `.Server.APIVersion`, because that engine
+    creates the container from the spec and an older one would ignore
+    the field and give swap.
+- **Below the floor** the game is refused: "<host>: Docker Engine <v>
+  (API <a>) cannot run a server without swap; a game with servers
+  needs Docker Engine 29.0 (API 1.52) or later". A game without servers
+  is not checked and deploys as before.
+- §11.2's read-back is the backstop for an engine above the floor that
+  still drops the field.
+
+### 11.4 What the fill relies on
+
+`fill.py`'s `Nodes.limits` reads the container's `HostConfig.Memory` and
+`MemorySwap`. Its `set_limits` raises them for the fill (768 MiB,
+`memory-swap` equal, so no swap) and then restores the saved pair with
+a container `docker update`. The container is created by the engine
+from the task's spec, whichever call set `SwapBytes`. With swap 0,
+`MemorySwap` equals `Memory`, so the restore gives back
+`memory.swap.max` 0. §11.2 changes nothing here, and `fill.py` is
+unchanged.

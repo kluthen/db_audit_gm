@@ -1,6 +1,11 @@
 # v1.1 — Build plan
 
-Status: v10 (2026-11-27): wave 3's notes (spec D718–D723): chunk 12
+Status: v11 (2026-11-27): chunk 12's stop (spec D724): a server's swap
+set through the Engine API over `docker system dial-stdio`
+([fogbank-interfaces.md](fogbank-interfaces.md) §11), with the engine
+floor checked before a game with servers deploys; chunk 12 gains
+`tools/gm/docker.py` and its test, and `update_args` adds no swap
+flag. v10 (2026-11-27): wave 3's notes (spec D718–D723): chunk 12
 inserted into wave 3, before its gate, for servers with no swap, the
 hold's refusal on a managed server and the capacity check's runner
 tested first; chunk 11's example sized at the type's memory, its job at
@@ -129,8 +134,8 @@ wave 4 gate (G5) ──> release gate
     `inject.py` and `fill.py`, 8 is `bricks/bastion/`, and 9 is
     `faults/`, `checks.py` and `model.py`'s sealed-check rules, after 7
     is merged (κ = 1); 12, inserted after 9 is merged, is `render.py`,
-    `deploy.py`, `restart.py`, `provider.py`'s resize arguments and the
-    capacity fault's files.
+    `deploy.py`, `restart.py`, `provider.py`'s start of the servers,
+    `docker.py`'s swap call and the capacity fault's files.
 
 ## Workflow deltas
 
@@ -999,26 +1004,40 @@ Wave: 3 (inserted after chunk 9's merge, before the wave's gate; spec
 D718)
 Depends on: chunks 4, 5, 7, 9
 Architecture capture: none (master spec 6.3 and 6.9 fix the
-behaviour; the code's shape is the chunk's).
+behaviour; [fogbank-interfaces.md](fogbank-interfaces.md#11-a-servers-swap)
+§11 fixes the mechanism and the engine floor, spec D724).
 Docker: light (one throwaway `v11test-` game, then
 `provider-faults-test.sh` again, about 25 minutes, under the lock)
 
 - Goal: a server's container has no swap, at deployment, after a
   resize and its rollback, and after a game restart, so a process is
-  killed at its type's memory on any host (master spec 6.3; spec D718).
+  killed at its type's memory on any host (master spec 6.3; spec D718,
+  D724).
   With it, two small notes of wave 3 (spec D719, D723).
 - Scope: in:
   - `render.py`: every server (a node with `provider:`) at zero
     replicas in the stack file, since `docker stack deploy` refuses
     `memswap_limit`;
-  - one function, in `provider.py`, that updates each server's service
-    with `--memory-swap 0` (Swarm's `SwapBytes`, the swap alone: 0
-    gives `memory.swap.max` 0) and the replicas render would otherwise
-    have given it (0 for a held node, which keeps the swap when it is
-    scaled later), called by `deploy.py` and `restart.py` right after
-    their `stack_deploy` and before the health wait;
-  - `provider.update_args` adds `--memory-swap 0` to a resize; a
-    rollback restores the spec, swap included;
+  - `docker.set_service_swap` (interfaces §11.2): the service's spec
+    read and sent back with `SwapBytes` and its replicas set, through
+    the Engine API's unversioned path over `docker system dial-stdio`
+    via `Docker.run`, the answer parsed with `http.client` (chunked
+    included), the spec read back and a `GmError` naming the engine
+    when `SwapBytes` is not what was sent, because
+    `docker service update` drops `--memory-swap`;
+  - `provider.start_servers` (interfaces §11.2): `set_service_swap(…,
+    0, replicas)` for each server, `replicas` being what render would
+    otherwise have given it (0 for a held node, which keeps the swap
+    when it is scaled later); called by `deploy.py` and `restart.py`
+    right after their `stack_deploy` and before the health wait;
+  - the engine floor (interfaces §11.3), API 1.52 (Docker Engine
+    29.0): checked at the start of the deployment and of a game
+    restart, for a game with servers only, on the manager (client and
+    server) and on each server's host; below it, refused with §11.3's
+    message, before anything changes;
+  - `provider.update_args` unchanged: a CLI resize keeps the spec's
+    `SwapBytes`, and its rollback restores the previous spec, swap
+    included (interfaces §11.1);
   - nodes that are not servers keep Docker's default;
   - the hold (`deploy.py`'s `hold_actors`) on a `managed-db` node whose
     survey needs `pg_cron`'s launches or archiving turned off refuses
@@ -1034,32 +1053,51 @@ Docker: light (one throwaway `v11test-` game, then
     and `std.m` with no swap (its 640 MiB would now die at `std.m`),
     and its comments and `provider-faults-test.sh`'s with it.
 
-  `fill.py` is unchanged: it reads `HostConfig.MemorySwap`, which
-  equals `Memory` when the service's swap is 0, and restores that.
+  `fill.py` is unchanged (interfaces §11.4): it reads the container's
+  `HostConfig.MemorySwap`, which equals `Memory` when the service's
+  swap is 0, whichever call set it, and restores that.
 - Files:
+  - `tools/gm/docker.py` (`set_service_swap`, the floor's version
+    read), `tools/tests/test_docker.py` (new: the exchange over a
+    stubbed `Docker.run`, a chunked answer, an error answer, a
+    read-back without `SwapBytes`);
   - `tools/gm/render.py`, `tools/tests/test_render.py`;
-  - `tools/gm/provider.py` (the start function, `update_args`),
+  - `tools/gm/provider.py` (`start_servers`, the floor's check),
     `tools/tests/test_provider.py`;
-  - `tools/gm/deploy.py` (the call, the hold's refusal),
+  - `tools/gm/deploy.py` (the floor, the call, the hold's refusal),
     `tools/tests/test_deploy.py`;
-  - `tools/gm/restart.py` (the call), `tools/tests/test_restart.py`;
+  - `tools/gm/restart.py` (the floor, the call),
+    `tools/tests/test_restart.py`;
   - `faults/capacity-undersized-server/checks/fixed.sh`, `fault.yaml`,
     `gm.md`; `tools/tests/test_checks.py` or
     `tools/tests/test_fake_aging_faults.py`, where the fault's tests
     are;
   - `tools/tests/fixtures/fogbank-export/`,
-    `tools/tests/provider-faults-test.sh`.
+    `tools/tests/provider-faults-test.sh`;
+    `tools/tests/provider-stack-test.sh`'s header comment (its failed
+    resize no longer counts Docker's default swap; the test itself is
+    not rerun).
 - Spec sections: [master spec](master-spec.md#63-types) 6.3,
   [6.8](master-spec.md#68-what-a-resize-does),
   [6.9](master-spec.md#69-drift-restarts-fake-aging),
   [10.5](master-spec.md#105-the-five-new-faults); capture W3
-  [§10.4](fogbank-interfaces.md#104-the-capacity-check-capacity-undersized-server).
+  [§10.4](fogbank-interfaces.md#104-the-capacity-check-capacity-undersized-server);
+  interfaces [§11](fogbank-interfaces.md#11-a-servers-swap).
 - Atoms: none.
 - Done when:
   - on a throwaway game, every server's container reads
-    `memory.swap.max` 0 after the deployment, after a resize and after
-    its rollback, and after a game restart; a node that is not a
-    server reads its memory, Docker's default;
+    `memory.swap.max` 0, and its `HostConfig.MemorySwap` equals its
+    `Memory`, after the deployment, after a resize and after its
+    rollback, after a reboot, and after a game restart; its service
+    keeps the stack's namespace label; a node that is not a server
+    reads its memory, Docker's default;
+  - the floor refuses a game with servers when the manager's client or
+    server, or a server's host, answers an API version below 1.52, with
+    the host named, before anything is deployed or replaced, and a game
+    without servers is not checked (unit tests, the versions stubbed);
+  - `set_service_swap` raises a `GmError` naming the engine when the
+    read-back has no `SwapBytes` 0, and sends the update on the
+    unversioned path with the inspected `Version.Index` (unit tests);
   - the health wait and the hold run as before on a game with servers;
     a held server keeps swap 0 when it is scaled up;
   - a game without servers renders and deploys exactly as before
@@ -1071,10 +1109,10 @@ Docker: light (one throwaway `v11test-` game, then
   - `provider-faults-test.sh` passes again: the fixture's job killed at
     `std.s`, completed at `std.m`, both with no swap.
 - Verification: chunk checks.
-- Split rule: none expected (small changes in five source files, one
-  live test). If it grows, 12a the swap (render, provider, deploy,
-  restart, the fixture, the live test), 12b the hold's refusal and the
-  capacity fault's files.
+- Split rule: none expected (small changes in six source files, one
+  live test). If it grows, 12a the swap (docker, render, provider,
+  deploy, restart, the fixture, the live test), 12b the hold's refusal
+  and the capacity fault's files.
 
 ## Release gate
 
