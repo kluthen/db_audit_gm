@@ -817,7 +817,7 @@ Outside the Files line, under `tools/tests/`: the fixture directory
 `fixtures/fogbank-export/` and the live test `provider-faults-test.sh`.
 `capacity-undersized-server` fixes `tail_covers: ["02:00"]` (driver's
 ruling). Swap doubles a server's effective memory: the fault's `gm.md`
-says so; for spec-writer (wave log).
+says so; ruled by spec D718 (no swap), built by chunk 12.
 Wave: 3
 Depends on: chunks 1, 3, 5
 Architecture capture: W3
@@ -994,7 +994,7 @@ Docker: light (fit and render only; the deploy is G5's)
 
 ### Chunk 12 — Servers with no swap
 
-Status: planned
+Status: in progress
 Wave: 3 (inserted after chunk 9's merge, before the wave's gate; spec
 D718)
 Depends on: chunks 4, 5, 7, 9

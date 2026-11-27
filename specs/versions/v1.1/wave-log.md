@@ -823,3 +823,23 @@ behind; worktree removed, branch kept.
 
 **Every chunk of wave 3 merged.** Before the gate: the spec notes go to
 spec-writer (a swap ruling may change code under test).
+
+**Wave 3's spec notes** (spec-writer `c285b62`, plan v10, D718–D723, no
+owner question): D718 a server has no swap (`memory.swap.max` 0; others
+keep Docker's default), brought back to 6.3's "the cgroup's own"
+figures; D719 the deploy's hold refuses a `managed-db` server archiving
+or preloading `pg_cron` in a fake game; D720 7.6 lists log files only
+with the seed's file logging on (the example's `bookings` seed carries
+it); D721 chunk 8's choices confirmed (a fifth form, download a log; the
+Requests section; resize's ladder; 3 s refresh; CLI exit codes in 8.4);
+D722 `tail_covers: "02:00"` written in (10.5, 12, 19); D723 the loader's
+`runner` check stays, the capacity check tests its runner first. Swarm
+behaviour tested by spec-writer on throwaway services (`--memory-swap 0`
+survives update and rollback; `stack deploy` refuses `memswap_limit`).
+Chunks 10 and 11 revised (11 depends on 12; `booking-app`'s jobs must fit
+`std.s` with no swap, unmeasured).
+
+**Chunk 12 inserted** ("Servers with no swap", D718, D719, D723), after
+9, before the gate. Its peek: no documentalist (no intent record), no
+data-steward (no register), no security-advisor (no new dependency).
+In-wave edges: it follows 9, 7, 5, 4 (κ = 1). **Chunk 12 dispatched**.
