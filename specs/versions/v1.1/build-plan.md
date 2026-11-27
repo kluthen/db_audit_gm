@@ -999,7 +999,13 @@ Docker: light (fit and render only; the deploy is G5's)
 
 ### Chunk 12 — Servers with no swap
 
-Status: in progress
+Status: merged (w3, a4e8006)
+Record: 07a76ca, merged a4e8006. No spec deviation. Within D724's
+mechanism: `docker.dial` keeps dial-stdio's input open until the engine
+closes (a closed input gets 499), `Docker.run` gains `binary=`; a
+reboot's `update --force` keeps `SwapBytes` (seen live). Outside the
+Files line: the test doubles (`tools/tests/__init__.py`,
+`test_inject.py`, `test_aging.py`).
 Wave: 3 (inserted after chunk 9's merge, before the wave's gate; spec
 D718)
 Depends on: chunks 4, 5, 7, 9

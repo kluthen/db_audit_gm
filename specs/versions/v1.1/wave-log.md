@@ -888,3 +888,25 @@ names the floor. Not seen live yet: a reboot's `update --force`
 keeping `SwapBytes` (the chunk's live check covers it).
 
 **Chunk 12 resumes** (fresh coding-leader) from WIP `05f0039`.
+
+**Chunk 12 merged** (`a4e8006`; `07a76ca`, the WIP squashed). Live
+throwaway game 42 PASS: db and archive `memory.swap.max` 0 and
+`MemorySwap` = `Memory` after deploy, resize, rollback, more resizes, a
+reboot, a scale to 0 and back, and the game restart; namespace label
+kept; the bastion at Docker's default. `provider-faults-test.sh` all
+PASS in 1522 s (the job killed at `std.s`, completed at `std.m`, swap 0
+at both). 822 unit tests of the touched modules OK (`TestEngineFloor` 6,
+`test_docker` 11). Nothing left behind; worktree removed, branch kept.
+- Within D724, confirmed by the driver: dial-stdio answers 499 if its
+  input closes first, so `docker.dial` feeds the request from a thread
+  and holds the pipe open; `Docker.run(binary=)`. A reboot's
+  `update --force` keeps the swap (live).
+- Outside the Files line: the test doubles (`tools/tests/__init__.py`,
+  `test_inject.py`, `test_aging.py`).
+- Risks: dial-stdio over `ssh://` or a remote context not tried (no
+  VPS); a non-JSON 2xx would fail raw.
+- Figures: 2 agents, 199 tool calls, 26.1M tokens in / 129k out, max
+  context 204k, $11.35.
+
+**Every chunk of wave 3 merged** (7, 8, 9, 12). **Wave 3 gate**
+dispatched (coding-executor, verification level wave gate).
