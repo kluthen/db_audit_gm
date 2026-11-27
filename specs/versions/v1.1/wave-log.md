@@ -910,3 +910,36 @@ at both). 822 unit tests of the touched modules OK (`TestEngineFloor` 6,
 
 **Every chunk of wave 3 merged** (7, 8, 9, 12). **Wave 3 gate**
 dispatched (coding-executor, verification level wave gate).
+
+**Wave 3 gate** (2026-11-27 05:06–07:12 CET, armenelos, on `bef20a5`,
+coding-executor; two usage-limit stops, resumed by message): **passes
+after one fix**.
+- **Fix `d703564`** (docs only): `test_brick_docs`'s
+  `test_supported_faults_agree_with_applies_to` failed for `postgres` and
+  `scheduler` (spec D59): chunk 9's five faults name `postgres` 0.6.0
+  (and four `scheduler` 0.4.0) but the bricks' `docs/gm.md` "Supported
+  faults" tables didn't list them; a gap in chunk 9's Files line. Rows
+  and notes added; no image content changes.
+- Unit suite: 1912 OK, 3 skipped, 433 s (`TestComposedLoad` as before;
+  chunk 5a's `test_chunk_7s_verbs_are_not_available_until_it_merges` now
+  skips for good).
+- `sh -n` on 368 shell files, `py_compile` on 498 Python files: clean.
+  The suite itself leaves
+  `tools/tests/fixtures/fixture-archive/planted/__pycache__/` (from
+  `test_partners.py`, v0.5); removed.
+- `bastion` 0.9.0: build `--pull --no-cache` 20 s (sha256:6c80e73da137,
+  190 MB); stack test 255 PASS in 167 s.
+- GM regression smoke on `bookshop-new-server`: script 19 PASS in 22 s;
+  the GM's "VERDICT: PASS" in 6 turns, 54 s, $0.53 (one Bash call
+  refused by the allowlist and rerun). Master spec 14 item 11 shown.
+- Provider stack test: 37 PASS in 255 s; clean restart 13 s against
+  120 s.
+- `doc-ids lint spec`, `doc-get lint plan`: clean. The stale swap
+  comment was already fixed by chunk 12.
+- Seen, not fixed: a `DeprecationWarning` in `model.py` `_uri_host`
+  (`re.split` positional `maxsplit`, v0.4); the forever-skipping chunk 5a
+  test; ISS-012. The previous `bastion:0.9.0` image dangling; nothing
+  pruned. Nothing of ours left behind.
+
+**G4 post-change** dispatched (security-advisor), with chunk 8's
+`spawn-fcgi` invocation and `/console/request`'s rate limit.
