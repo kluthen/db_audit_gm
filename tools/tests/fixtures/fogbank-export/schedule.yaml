@@ -1,0 +1,11 @@
+# Schedule of the copy's export node, in scenario time (template:
+# .claude/skills/scenario-format/templates/schedule.yaml): the one
+# connection its job names, and no stream.
+intensity: 1.0
+connections:
+  db:
+    driver: sql/postgresql
+    target: db:5432/postgres
+    role: admin
+    pool: {per-call: true}
+streams: []

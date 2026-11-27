@@ -972,6 +972,12 @@ def check_fault_dir(fault_dir, label_base=None, catalog_root=None):
     script = (data.get("sealed_check") or {}).get("script")
     if script and not (fault_dir / str(script)).is_file():
         out.append(f"{_rel(fault_dir / str(script), base)}: missing file (sealed_check.script)")
+    if "on" in _dict(data.get("sealed_check")):       # capture W3 §10.6 (spec D715)
+        _check_on_parameter(data["sealed_check"]["on"], params, f"{label}: sealed_check",
+                            "the sealed check", out)
+    if True in _dict(data.get("sealed_check")):
+        out.append(f"{label}: sealed_check: a key YAML read as true: a bare on: is a boolean; "
+                   'write "on": <parameter>')
     kinds = _resolution_kinds(data)
     acceptance = data.get("acceptance") or {}
     for kind_name, key in (("propose", "proposal"), ("fix", "fix"), ("improve", "improvement")):
@@ -1017,16 +1023,23 @@ def _script_item(item, i, params, label, out):
     if not (isinstance(script, str) and script):
         out.append(f"{p}.script: missing (a script item with on: names its script)")
         script = None
+    _check_on_parameter(on, params, p, "the script", out)
+    return script
+
+
+def _check_on_parameter(on, params, p, what, out):
+    """`<p>.on`: a required parameter of the fault, whose value in the
+    instance names the node `what` runs on (spec D459; a sealed check's,
+    capture W3 §10.6, spec D715)."""
     spec = _dict(params).get(on) if isinstance(on, str) else None
     if not (isinstance(on, str) and on):
-        out.append(f"{p}.on: missing (the fault parameter naming the node the script runs on)")
+        out.append(f"{p}.on: missing (the fault parameter naming the node {what} runs on)")
     elif not isinstance(params, dict) or on not in params:
         out.append(f"{p}.on: {on} is not a parameter of the fault (the parameter whose value "
-                   "names the node the script runs on)")
+                   f"names the node {what} runs on)")
     elif not _dict(spec).get("required"):
-        out.append(f"{p}.on: parameter {on} is not required (required: true): the node the "
-                   "script runs on is the instance's choice")
-    return script
+        out.append(f"{p}.on: parameter {on} is not required (required: true): the node {what} "
+                   "runs on is the instance's choice")
 
 
 def _check_topology_injection(data, injection, label, out):
@@ -1930,16 +1943,28 @@ def script_node(item, inst, fault):
     return value
 
 
+def check_node(inst, fault):
+    """The node a fault's sealed check runs on for an instance: the
+    instance's node, or the one its `sealed_check.on` parameter names
+    (capture W3 §10.6, spec D715), or None when that is unset."""
+    return script_node(_dict(fault.data.get("sealed_check")), inst, fault)
+
+
 def _check_script_nodes(inst, fault, by_name, bricks, p, out):
     """A script run on another node (W5 Preflight corrections item 1 (a),
-    spec D459): its parameter's value names a node of the topology whose
+    spec D459), and a sealed check run on another node (capture W3 §10.6,
+    spec D715): its parameter's value names a node of the topology whose
     brick the fault's applies_to names."""
     label = "scenario.yaml"
     injection = _dict(fault.data.get("injection"))
     scripts = injection.get("scripts")
-    if injection.get("kind") != "state" or not isinstance(scripts, list):
-        return
-    for item in scripts:
+    items = []
+    if injection.get("kind") == "state" and isinstance(scripts, list):
+        items = [(item, script_path(item)) for item in scripts]
+    sealed = _dict(fault.data.get("sealed_check"))
+    if "on" in sealed:
+        items.append((sealed, "its sealed check"))
+    for item, what in items:
         on = script_on(item)
         if not isinstance(on, str):
             continue
@@ -1949,12 +1974,12 @@ def _check_script_nodes(inst, fault, by_name, bricks, p, out):
             continue                     # a required parameter left unset: reported above
         if not isinstance(node, str) or node not in by_name:
             out.append(f"{where}: {node} is not a node of the topology (fault {fault.id} runs "
-                       f"{script_path(item)} on it)")
+                       f"{what} on it)")
             continue
         brick = bricks.get(node)
         if brick is not None and not _applies_to_brick(fault, brick):
             out.append(f"{where}: {node} runs {brick.id} {brick.version}, which fault "
-                       f"{fault.id} does not apply to (it runs {script_path(item)} there; "
+                       f"{fault.id} does not apply to (it runs {what} there; "
                        "applies_to names every brick a script runs on)")
 
 

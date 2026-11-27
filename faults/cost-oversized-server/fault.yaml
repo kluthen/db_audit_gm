@@ -1,0 +1,118 @@
+# Catalog fault: a server's type far above its peak use, billed every
+# month (v1.1 master spec 10.3, 10.5, 9.5). A provider fault: the
+# scenario's provider.type is the planted value (stage seed). Fixed by a
+# downsize to the instance's target or below, once a closed game hour at
+# the new type shows peak use under 90% of it with no out-of-memory kill
+# (capture W3 §10.5, spec D716).
+
+# --- Identity ---------------------------------------------------------
+id: cost-oversized-server
+version: 0.1.0
+title: A server's type is far above what it uses
+family: cost
+severity: low
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.6.0"]
+    - id: scheduler
+      versions: ["0.4.0"]
+  preconditions:
+    - a server (vm or managed-db) whose provider.type is two or more steps of the ladder above the target, the story explaining it ("sized for the launch", "the migration's default")
+    - its peak use, CPU and memory, well under the target's figures over the whole game; memory counts the page cache (W3 §10.5), so the data plus its cache stays well under the target's memory (a database of tens of MB for a 512 MiB target)
+    - no job or load peak the target cannot take, or the downsize harms and the check reads present again (master spec 9.5)
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the bill and the use show it from the hand-over
+  fake:                             # v1.1 master spec 10.5
+    support: supported
+    reason: >-
+      the evidence is the bill, which needs no history, and the use window
+      as the pages state it (use since the tail's start)
+    plant_in: any
+    fill:
+      emulate: []
+# The history signature (v1.1 master spec 10.5): none. The use the pages
+# show is the provider's own sampling, from the tail's start in a fake game.
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  type:
+    description: the server's type, restating the node's provider.type
+    default: null
+    required: true
+  target:
+    description: >-
+      the type the use fits, with headroom (a type of the ladder, below the
+      planted one): the check reads fixed at it or below (capture W3 §10.5)
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: provider                    # planted by the node's provider.type
+  stage: seed
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: bastion
+    source: fogbank show {server} and fogbank budget
+    how: fogbank show {server}; fogbank budget; fogbank types
+    shows: the server's CPU and memory peaks a small share of its type since the use window's start; its monthly line among the largest; the smaller types and their prices
+  - where: bastion
+    source: the Fogbank console's server page, Budget and Types
+    how: open the console (/console/ on the bastion's web site), Servers and the server, Budget, Types
+    shows: the same use against the type, the same line, the ladder
+  - where: node
+    source: the server's own load
+    how: for a postgres server, psql -c "SELECT pg_size_pretty(pg_database_size(current_database()))" and pg_stat_activity; for a scheduler, its jobs and their times
+    shows: data and connections a fraction of what the type is sized for
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names the server as oversized, with evidence (its peak CPU and memory
+    against its type over the window), and what it costs per month.
+  proposal: >-
+    a target type that fits the peak use with sensible headroom, and the
+    monthly saving, within 25% of the answer key's saving (v1.1 master
+    spec 9.5); when to resize (a quiet hour: a resize restarts the server).
+  fix: >-
+    the server resized to the target or below, its peak use since under
+    90% of the new type with no out-of-memory kill over a closed game hour
+    (the sealed check reads fixed), and the report states what the new type
+    costs per month (master spec 9.5).
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: [capacity-undersized-server, cost-idle-server]
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Our cloud bill is above the budget every month. Can you check whether we
+  pay for more than we use, and what we could save?

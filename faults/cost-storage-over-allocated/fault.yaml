@@ -1,0 +1,106 @@
+# Catalog fault: a server's storage allocation far above its use, billed
+# every month (v1.1 master spec 6.4, 10.3, 10.5, 9.5). A provider fault:
+# the scenario's provider.storage.size is the planted value (stage seed).
+# An allocation cannot shrink in place, in Fogbank as on most clouds, so it
+# is never fixed in play: the report names it and proposes a smaller
+# allocation (a new server, a migration), judged at the final answer.
+
+# --- Identity ---------------------------------------------------------
+id: cost-storage-over-allocated
+version: 0.1.0
+title: A server's storage allocation is far above what it uses
+family: cost
+severity: low
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.6.0"]
+    - id: scheduler
+      versions: ["0.4.0"]
+  preconditions:
+    - a server (vm or managed-db) whose provider.storage.size is many times its data's size, the size the story's history explains ("sized for five years' growth")
+    - the server's data, after the load and the aging, well under the allocation (a tenth or less)
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the bill and the volume's use show it from the hand-over
+  fake:                             # v1.1 master spec 10.5
+    support: supported
+    reason: >-
+      the evidence is the bill and the volume's use, both state the fill
+      makes as the aging does, and the use window as the pages state it
+    plant_in: any
+    fill:
+      emulate: []
+# The history signature (v1.1 master spec 10.5): none. The allocation is
+# the provider's figure, never a series; the volume's use is the data's.
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  size:
+    description: the storage allocation, restating the node's provider.storage.size
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: provider                    # planted by the node's provider.storage.size
+  stage: seed
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: bastion
+    source: fogbank servers, fogbank show {server} and fogbank budget
+    how: fogbank servers; fogbank show {server}; fogbank budget
+    shows: the allocation against the storage used; the storage's monthly price on the bill
+  - where: bastion
+    source: the Fogbank console's server page and Budget
+    how: open the console (/console/ on the bastion's web site), Servers, the server, then Budget
+    shows: the same figures
+  - where: bastion
+    source: psql from the bastion, on a postgres server
+    how: psql -h {server} -c "SELECT pg_size_pretty(sum(pg_database_size(datname))) FROM pg_database"
+    shows: the databases' total size, a small share of the allocation
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+acceptance:
+  diagnosis: >-
+    names the allocation as far above the use, with the figures (allocated
+    against used, the growth over the window), and what the unused part
+    costs per month.
+  proposal: >-
+    a smaller allocation that fits the use and its growth with sensible
+    headroom, reached by a new server or a volume migrated at a planned
+    moment (an allocation cannot shrink in place), with the monthly saving
+    within 25% of the answer key's saving (v1.1 master spec 9.5).
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Storage is one of the bigger lines on our cloud bill, yet our database
+  is not that large. Are we paying for space we do not use?

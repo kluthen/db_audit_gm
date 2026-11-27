@@ -1,0 +1,10 @@
+# Fixed-time operations of the copy's export node, in scenario time
+# (template: .claude/skills/scenario-format/templates/jobs.yaml): the
+# nightly export at 02:00, as capacity-undersized-server's tail_covers
+# has it; its connection opened by the program, never used by the script.
+jobs:
+  - name: nightly-export
+    key: export.nightly
+    connections:
+      source: db
+    at: "0 2 * * *"

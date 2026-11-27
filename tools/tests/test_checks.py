@@ -4,17 +4,21 @@ import argparse
 import contextlib
 import datetime
 import io
+import json
 import unittest
 from unittest import mock
 
 import yaml
 
 import tools.gm as gm
-from tools.gm import checks, localimpl, model
+from tools.gm import checks, localimpl, model, provider
+from tools.gm.execnode import ExecResult
 from tools.gm.model import GmError
 from tools.tests import REPO_ROOT, run_gmctl
 from tools.tests.test_deploy import RenderedGame
 from tools.tests.test_inject import F2_ENV, FRAGMENTS, DeployedGame, script_name
+from tools.tests.test_provider import RecordedDocker
+from tools.tests.test_render import FogbankCopyTest
 
 VALIDATOR = "/opt/gm/validator/validate.sh"
 
@@ -443,3 +447,204 @@ class TestCommandLine(RenderedGame):
         proc = run_gmctl("validate", self.scenario, "--playground", "laptop")
         self.assertEqual(proc.returncode, 2)
         self.assertIn("player/story.md", proc.stdout)
+
+
+# --- v1.1: a provider fault's figures (capture W3 §10; spec D714 to D716) -------------
+
+PROVIDER_NOW = datetime.datetime(2026, 11, 24, 15, 30, tzinfo=datetime.timezone.utc)
+PROVIDER_HANDOVER = "2026-11-24T13:00:00Z"
+LADDER = ("std.s:0.25:256 std.m:0.5:512 std.l:1:1024 std.xl:2:2048 std.2xl:4:4096 "
+          "mem.s:0.25:512 mem.m:0.5:1024 mem.l:1:2048 mem.xl:2:4096")
+
+
+def usage_line(server, hour, stype, cpu, memory, oom=0):
+    return {"server": server, "hour": hour, "type": stype, "samples": 60 if cpu else 0,
+            "cpu_avg": cpu, "cpu_peak": cpu, "memory_avg": memory, "memory_peak": memory,
+            "oom_kills": oom, "throttled_seconds": 0.0, "storage_used_gib": 1.2}
+
+
+class TestProviderFigures(FogbankCopyTest):
+    """fixture-fogbank at stage injected: f1 a seed-file fault on archive;
+    f2 (archive, std.s, expected std.m or mem.s), f3 (db, mem.m) and f4 (db)
+    provider faults. The labels are RecordedDocker's, the events and usage
+    files written here, the check's run recorded (exec_node faked)."""
+
+    def setUp(self):
+        super().setUp()
+        self.fit()
+        self.render()
+        for stage in ("deployed", "data-loaded", "injected"):
+            localimpl.set_stage(self.ldir, stage, "2026-11-24T12:00:00Z")
+        self.docker = RecordedDocker(self.impl, self.ldir)
+        self.runs = []
+        self.replies = {}
+
+        def fake_exec(ldir, node, user, stdin=None, env=None, docker=None, **kwargs):
+            self.runs.append({"node": node, "user": user, "env": dict(env or {})})
+            rc, out = self.replies.get(node, (1, "still there\n"))
+            return ExecResult(node, user, f"{node}.ctr", rc, out, "")
+        patch = mock.patch.object(checks, "exec_node", fake_exec)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def check(self, **kwargs):
+        self.runs.clear()
+        return checks.check(self.scenario, "laptop", docker=self.docker, now=PROVIDER_NOW,
+                            **kwargs)
+
+    def envs(self, **kwargs):
+        result = self.check(**kwargs)
+        return result, dict(zip([line.instance for line in result.lines
+                                 if line.returncode is not None],
+                                [run["env"] for run in self.runs]))
+
+    def write(self, name, records):
+        with open(self.ldir / name, "a", encoding="utf-8") as handle:
+            for record in records:
+                handle.write("- " + json.dumps(record) + "\n")
+
+    def event(self, seq, at, server, stype, outcome="done"):
+        return {"seq": seq, "at": at, "event": "outcome", "request": f"r{seq}",
+                "verb": "resize", "origin": "console", "server": server, "outcome": outcome,
+                "message": "", "type": stype}
+
+    def label(self, node, stype):
+        self.docker.services[self.impl["nodes"][node]["service"]]["labels"]["fogbank.type"] = \
+            stype
+
+    def test_a_provider_instance_gets_the_figures_and_no_other(self):
+        result, envs = self.envs()
+        self.assertEqual(result.exit_code, 1)
+        self.assertEqual([k for k in envs["f1"] if k.startswith("CHECK_")], [])
+        self.assertEqual({k: v for k, v in envs["f2"].items() if k.startswith("CHECK_")}, {
+            "CHECK_SERVER_TYPE": "std.s", "CHECK_SERVER_TYPE_SINCE": "",
+            "CHECK_LADDER": LADDER, "CHECK_EXPECTED_TYPES": "std.m mem.s",
+            "CHECK_USE_HOURS": "0", "CHECK_USE_CPU_PEAK": "", "CHECK_USE_MEMORY_PEAK": "",
+            "CHECK_USE_OOM_KILLS": "0",
+            "CHECK_USE_NEXT_SECONDS": "1860"})          # 30 min to 16:00, plus a sample
+        self.assertEqual(envs["f3"]["CHECK_SERVER_TYPE"], "mem.m")
+        self.assertNotIn("CHECK_EXPECTED_TYPES", envs["f3"])     # a cost instance
+        self.assertEqual(envs["f2"]["FAULT_TYPE"], "std.s")
+        self.assertEqual([run["node"] for run in self.runs], ["archive", "archive", "db", "db"])
+
+    def test_the_counted_hours(self):
+        self.write(provider.USAGE_FILE, [
+            usage_line("archive", "2026-11-24T12:00:00+00:00", "std.s", 0.4, 0.97, 2),
+            usage_line("archive", "2026-11-24T13:00:00+00:00", "std.s", 0.6, 0.5, 1),
+            usage_line("archive", "2026-11-24T14:00:00+00:00", "std.s", None, None),
+            usage_line("db", "2026-11-24T13:00:00+00:00", "mem.m", 0.05, 0.3)])
+        self.write("provider-usage-20261124T110000Z.yaml", [       # a restart set it aside
+            usage_line("archive", "2026-11-24T10:00:00+00:00", "std.s", 0.99, 0.99, 9)])
+        _, envs = self.envs()
+        self.assertEqual({k: envs["f2"][k] for k in ("CHECK_USE_HOURS", "CHECK_USE_CPU_PEAK",
+                                                     "CHECK_USE_MEMORY_PEAK",
+                                                     "CHECK_USE_OOM_KILLS")},
+                         {"CHECK_USE_HOURS": "2", "CHECK_USE_CPU_PEAK": "0.6",
+                          "CHECK_USE_MEMORY_PEAK": "0.97", "CHECK_USE_OOM_KILLS": "3"})
+        self.assertEqual((envs["f3"]["CHECK_USE_HOURS"], envs["f3"]["CHECK_USE_CPU_PEAK"]),
+                         ("1", "0.05"))
+        # a resize to std.m at 14:20: only std.m hours ending after it count, the
+        # hour it happened in when its last sample was at std.m
+        self.label("archive", "std.m")
+        self.write(provider.EVENTS_FILE, [self.event(1, "2026-11-24T14:20:07+00:00",
+                                                     "archive", "std.m")])
+        self.write(provider.USAGE_FILE, [
+            usage_line("archive", "2026-11-24T13:00:00+00:00", "std.m", 0.9, 0.9, 5),
+            usage_line("archive", "2026-11-24T14:00:00+00:00", "std.m", 0.3, 0.45)])
+        _, envs = self.envs()
+        self.assertEqual({k: envs["f2"][k] for k in (
+            "CHECK_SERVER_TYPE", "CHECK_SERVER_TYPE_SINCE", "CHECK_USE_HOURS",
+            "CHECK_USE_CPU_PEAK", "CHECK_USE_MEMORY_PEAK", "CHECK_USE_OOM_KILLS")}, {
+            "CHECK_SERVER_TYPE": "std.m", "CHECK_SERVER_TYPE_SINCE": "2026-11-24T14:20:07Z",
+            "CHECK_USE_HOURS": "1", "CHECK_USE_CPU_PEAK": "0.3", "CHECK_USE_MEMORY_PEAK": "0.45",
+            "CHECK_USE_OOM_KILLS": "0"})
+
+    def test_the_next_hour_in_game_time(self):
+        for now, seconds in ((datetime.datetime(2026, 11, 24, 15, 59, 59,
+                                                tzinfo=datetime.timezone.utc), 61),
+                             (datetime.datetime(2026, 11, 24, 15, 0,
+                                                tzinfo=datetime.timezone.utc), 3660)):
+            self.assertEqual(checks.next_hour_seconds(self.impl, now), seconds)
+
+    def test_a_label_the_last_change_contradicts_is_an_error(self):
+        self.write(provider.EVENTS_FILE, [
+            self.event(1, "2026-11-24T14:00:00+00:00", "archive", "std.m"),
+            {"seq": 2, "at": "2026-11-24T14:01:00+00:00", "event": "status", "request": None,
+             "verb": None, "origin": None, "server": "archive", "status": "available",
+             "message": ""}])
+        result = self.check()
+        self.assertEqual(result.exit_code, 2)
+        f2 = next(line for line in result.lines if line.instance == "f2")
+        self.assertEqual((f2.verdict, f2.returncode), ("error", None))
+        self.assertIn("server archive's label says std.s, but its last change in "
+                      "provider-events.yaml (seq 1) says std.m", f2.reason)
+        self.assertIn("gmctl provider status", f2.reason)
+        self.assertEqual([run["node"] for run in self.runs], ["archive", "db", "db"])
+        # a rolled-back resize carries the previous type: label and event agree
+        self.write(provider.EVENTS_FILE, [self.event(3, "2026-11-24T14:05:00+00:00",
+                                                     "archive", "std.s", "failed")])
+        _, envs = self.envs()
+        self.assertEqual(envs["f2"]["CHECK_SERVER_TYPE_SINCE"], "2026-11-24T14:05:00Z")
+
+    def test_a_label_that_cannot_be_read_is_an_error(self):
+        del self.docker.services[self.impl["nodes"]["db"]["service"]]["labels"]["fogbank.type"]
+        result = self.check()
+        self.assertEqual([(line.instance, line.verdict) for line in result.lines],
+                         [("f1", "present"), ("f2", "present"), ("f3", "error"),
+                          ("f4", "error")])
+        self.assertIn("the type label of server db cannot be read", result.lines[2].reason)
+        self.assertIn("gmctl provider status", result.lines[2].reason)
+
+    def judging_runs(self):
+        self.edit_yaml("faults/fixture-undersized-server/fault.yaml",
+                       lambda d: d["sealed_check"].update(judges="runs"))
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d["instances"][1]["sealed_check"]
+                       .update(judges="runs", threshold=0))
+        localimpl.set_stage(self.ldir, "handed-over", PROVIDER_HANDOVER)
+
+    def test_a_check_judging_runs_judges_from_the_type_change(self):
+        self.judging_runs()
+        _, envs = self.envs()
+        self.assertEqual(envs["f2"]["CHECK_SINCE"], PROVIDER_HANDOVER)
+        self.assertNotIn("CHECK_SINCE", envs["f3"])
+        # a resize before the hand-over leaves it; one after raises it
+        self.label("archive", "std.m")
+        self.write(provider.EVENTS_FILE, [self.event(1, "2026-11-24T12:30:00+00:00",
+                                                     "archive", "std.m")])
+        self.assertEqual(self.envs()[1]["f2"]["CHECK_SINCE"], PROVIDER_HANDOVER)
+        self.label("archive", "std.l")
+        self.write(provider.EVENTS_FILE, [self.event(2, "2026-11-24T14:10:00+00:00",
+                                                     "archive", "std.l")])
+        self.assertEqual(self.envs()[1]["f2"]["CHECK_SINCE"], "2026-11-24T14:10:00Z")
+        # --since later still raises it past the change
+        self.assertEqual(self.envs(since="2026-11-24T14:40:00Z")[1]["f2"]["CHECK_SINCE"],
+                         "2026-11-24T14:40:00Z")
+        # the too-soon line names the raised moment
+        self.replies["archive"] = (3, "remaining=600 no run since\n")
+        f2 = self.check().lines[1]
+        self.assertEqual((f2.verdict, f2.since), ("too-soon", "2026-11-24T14:10:00Z"))
+
+    def runner_parameter(self):
+        def fault(d):
+            d["parameters"]["runner"] = {"description": "the node the check runs on",
+                                         "default": None, "required": True}
+            d["sealed_check"]["on"] = "runner"
+        self.edit_yaml("faults/fixture-undersized-server/fault.yaml", fault)
+        self.edit_yaml("scenario.yaml", lambda d: d["fault_instances"][1]["parameters"]
+                       .update(runner="db"))
+
+    def test_a_check_with_on_runs_on_the_node_its_parameter_names(self):
+        self.runner_parameter()
+        _, envs = self.envs()
+        self.assertEqual([run["node"] for run in self.runs], ["archive", "db", "db", "db"])
+        self.assertEqual((envs["f2"]["CHECK_SERVER_TYPE"], envs["f2"]["FAULT_RUNNER"]),
+                         ("std.s", "db"))                  # the server's figures, not db's
+
+    def test_a_check_on_a_node_the_game_lacks_refused_before_running(self):
+        self.runner_parameter()
+        scenario = model.load_scenario(self.scenario)
+        impl = dict(self.impl, nodes={k: v for k, v in self.impl["nodes"].items() if k != "db"})
+        with self.assertRaisesRegex(GmError, "fault instance f2 \\(fixture-undersized-server\\): "
+                                             "its sealed check runs on parameter runner's node "
+                                             "'db', which is not a node of game"):
+            checks.check_plan(scenario, impl, instances=["f2"])
