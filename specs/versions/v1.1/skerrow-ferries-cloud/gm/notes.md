@@ -48,7 +48,7 @@ folder under `scenarios/`. Under `scenarios/`, this draft failed it
 ("incomplete: 29 missing item(s)"), as flag-and-refuse intends. So it
 waits here, under `specs/versions/v1.1/`, out of the loader's reach.
 The spec branch then merges into `dev` whole and green. Build plan chunk
-12 moves the draft to `scenarios/skerrow-ferries-cloud/` and completes
+11 moves the draft to `scenarios/skerrow-ferries-cloud/` and completes
 it, and from that chunk on the test loads it.
 
 ## Missing items (the scenario-format skill's flag list)

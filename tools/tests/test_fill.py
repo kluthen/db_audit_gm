@@ -699,3 +699,47 @@ class TestParsing(FilledGame):
         with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
             with self.assertRaises(SystemExit):
                 build_parser().parse_args(["fill", str(self.scenario)])
+
+
+class TestManagedServer(FilledGame):
+    """v1.1 (master spec 6.9; spec D694): on a managed-db server, where ALTER
+    SYSTEM is off, the naptime is a GM-marked line of the provider's include,
+    written by managed.py's writer and removed at the fill's end. db stands
+    for a managed-db server here (managed.is_managed patched); the include
+    itself is test_managed's, the whole the chunk's Docker check."""
+
+    def setUp(self):
+        super().setUp()
+        patch = mock.patch.object(fill.managed, "is_managed", lambda node: node["name"] == "db")
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_no_alter_system_the_naptime_in_the_include(self):
+        result = self.fill()
+        self.assertTrue(result.ok, result.text())
+        db = self.nodes.ran(lambda r: r["node"] == "db")
+        self.assertFalse([r for r in db if "ALTER SYSTEM" in r["stdin"]])
+        written = [r for r in db if r["user"] == "root"
+                   and r["stdin"] == fill.managed.gm_lines_script({"autovacuum_naptime": "1s"})]
+        removed = [r for r in db if r["user"] == "root" and r["stdin"] ==
+                   fill.managed.gm_lines_removal_script(["autovacuum_naptime"]) + "\n"]
+        self.assertEqual((len(written), len(removed)), (1, 1))
+        self.assertLess(self.nodes.runs.index(written[0]), self.nodes.runs.index(removed[0]))
+        item = next(i for i in self.st()["fill"]["quiet"] if i["what"] == "autovacuum_naptime (fix 7)")
+        self.assertEqual(item["restore"], {"user": "root", "script":
+                         fill.managed.gm_lines_removal_script(["autovacuum_naptime"])})
+        self.assertTrue(item["restored_at"])
+
+    def test_the_sql_keeps_the_sessions_quieting(self):
+        sql, items = fill.settings_plan("db", SURVEY, [("shop", "shop_app")], system=False)
+        self.assertNotIn("ALTER SYSTEM", sql)
+        self.assertIn('ALTER ROLE "shop_app" IN DATABASE "shop"', sql)
+        self.assertEqual(len(items), 1)
+
+    def test_pg_cron_or_archiving_on_refused_unless_held(self):
+        survey = {**SURVEY, "settings": dict(SURVEY["settings"], **{
+            "cron.launch_active_jobs": "on"})}
+        with self.assertRaisesRegex(GmError, "managed-db server with pg_cron's job runs on"):
+            fill.managed_settings_plan("db", survey)
+        script, items = fill.managed_settings_plan("db", survey, held={fill.PG_CRON_WHAT})
+        self.assertEqual([i["what"] for i in items], ["autovacuum_naptime (fix 7)"])

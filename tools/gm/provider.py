@@ -32,6 +32,14 @@ registry (§7).
   `fogbank.type` label, and the wait for the new container's health; past
   HEALTH_TIMEOUT, `docker service rollback`, "failed: rolled back".
   **Reboot**: `docker service update --force`, the same wait.
+- **No swap** (master spec 6.3; spec D718, D724; interfaces §11): a
+  server is deployed at zero replicas, since a stack file cannot set its
+  swap, and `start_servers` sets its swap to 0 and its replicas through
+  the Engine API (`docker.set_service_swap`), at the deployment and at a
+  game restart; a resize's `docker service update` sends the spec back,
+  swap included, and its rollback restores the previous one.
+  `engine_floor_refusal` refuses a game with servers on an engine below API
+  1.52 (Docker Engine 29.0), the field's first.
 - **The unit** is installed by `deploy`, removed by `teardown`, replaced by
   a game restart (a new game id, a new events file) and restarted by a
   fake game's `clean-restart`, whose tail is where the use figures start.
@@ -51,7 +59,8 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
 from . import aging, fogbank, localimpl, render, requests
-from .docker import for_local_dir, running_containers
+from .docker import (api_version_tuple, api_versions, for_local_dir, running_containers,
+                     set_service_swap)
 from .model import GmError, is_server, parse_cpu, parse_size, server_resources
 
 # --- The kind (W2 §6.3) -------------------------------------------------------
@@ -206,13 +215,69 @@ def _cpus(value):
 def update_args(service, resources, new_type):
     """`docker service update` of a resize (master spec 6.8 step 2): stop
     first, the new limits and reservations and the type label together, so
-    `docker service rollback` restores all three."""
+    `docker service rollback` restores all three. The service's swap is
+    kept: the CLI sends its spec back (interfaces §11.1)."""
     limits, reserve = resources["limits"], resources["reservations"]
     return ["service", "update", "--detach", "--update-order", "stop-first",
             "--rollback-order", "stop-first",
             "--limit-cpu", _cpus(limits["cpu"]), "--limit-memory", str(limits["memory"]),
             "--reserve-cpu", _cpus(reserve["cpu"]), "--reserve-memory", str(reserve["memory"]),
             "--label-add", f"{render.TYPE_LABEL}={new_type}", service]
+
+
+def game_servers(impl):
+    return list(((impl or {}).get(localimpl.PROVIDER) or {}).get("servers") or {})
+
+
+def start_servers(docker, impl, held=()):
+    """Each server's service, deployed at zero replicas (render.build_stack),
+    set to swap 0 and the replicas render would otherwise have given it: 0
+    for a node in `held`, which keeps its swap when it is scaled later; 1
+    for any other (master spec 6.9; spec D718, D724; interfaces §11.2).
+    `docker` is the manager's. Called right after the stack's deployment,
+    before the health wait. Returns the servers."""
+    servers = game_servers(impl)
+    for name in servers:
+        set_service_swap(docker, impl["nodes"][name]["service"], 0,
+                         0 if name in held else 1)
+    return servers
+
+
+# The engine a server without swap needs (interfaces §11.3): `SwapBytes`'s
+# first API version.
+API_FLOOR = "1.52"
+ENGINE_FLOOR = "29.0"
+
+
+def _below_floor(label, version):
+    engine, api = version
+    if api_version_tuple(api) >= api_version_tuple(API_FLOOR):
+        return None
+    return (f"{label}: Docker Engine {engine or 'unknown'} (API {api or 'unknown'}) cannot run "
+            f"a server without swap; a game with servers needs Docker Engine {ENGINE_FLOOR} "
+            f"(API {API_FLOOR}) or later")
+
+
+def engine_floor_refusal(docker, impl):
+    """Why a game with servers cannot run on these engines, None when it
+    can (interfaces §11.3): the manager's client and server, and each
+    server's host's server, at API 1.52 or later, each one below named.
+    Nothing is checked for a game without servers. Asked before the
+    deployment or a game restart changes anything."""
+    servers = game_servers(impl)
+    if not servers:
+        return None
+    manager = api_versions(docker)
+    refusals = [_below_floor(f"{docker.describe()} (its docker client)", manager["client"]),
+                _below_floor(docker.describe(), manager["server"])]
+    seen = {id(docker)}
+    for name in servers:
+        host = docker.on_host(impl["nodes"][name].get("host"))
+        if id(host) in seen:
+            continue
+        seen.add(id(host))
+        refusals.append(_below_floor(host.describe(), api_versions(host)["server"]))
+    return "; ".join(r for r in refusals if r) or None
 
 
 def container_health(docker, service, container):
@@ -383,6 +448,38 @@ def bill(scenario_data, impl, st, events, now):
     if period is None:
         return None
     return fogbank.bill(scenario_data, events, period, now)
+
+
+def players_form(events):
+    """The events as the state file holds them (master spec 8.2; spec
+    D712; W2 §5.1): a `gm` request's request and outcome events carry the
+    origin `console`, and a `params` whose `set` holds one setting is the
+    `set-param` it amounts to, its request event's `args` `{server,
+    setting, value}`. Everything else is copied as it is; the list given
+    is left unchanged."""
+    single = {}
+    for e in events:
+        if e.get("event") == "request" and e.get("origin") == GM_ORIGIN \
+                and e.get("verb") == "params":
+            args = e.get("args") or {}
+            settings = args.get("set")
+            if isinstance(settings, dict) and len(settings) == 1:
+                (setting, value), = settings.items()
+                single[e.get("request")] = {"server": args.get("server"),
+                                            "setting": setting, "value": value}
+    shown = []
+    for e in events:
+        if e.get("origin") != GM_ORIGIN:
+            shown.append(e)
+            continue
+        e = dict(e, origin="console")
+        args = single.get(e.get("request"))
+        if args is not None:
+            e["verb"] = "set-param"
+            if e.get("event") == "request":
+                e["args"] = dict(args)
+        shown.append(e)
+    return shown
 
 
 # --- Usage (master spec 6.10; W2 §4.5, §5.3) ---------------------------------------
@@ -848,7 +945,7 @@ class Provider:
                     srv["managed"] = managed[name]
                 elif name in self.managed:
                     srv["managed"] = self.managed[name]
-        state["events"] = events
+        state["events"] = players_form(events)
         state["bill"] = fogbank.bill(data, events, period, now) if period else None
         return state
 

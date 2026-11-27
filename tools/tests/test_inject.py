@@ -48,11 +48,12 @@ class ScriptedDocker(FakeDocker):
         # W2-g item 1): node -> [SLOTS_SQL row]; a node not here holds none.
         self.slots = {}
 
-    def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None):
+    def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None,
+            **kwargs):
         args = [str(a) for a in args]
         if args[:2] != ["exec", "-i"]:
             return super().run(args, input=input, stdin=stdin, capture=capture, check=check,
-                               timeout=timeout)
+                               timeout=timeout, **kwargs)
         self.calls.append(args)
         i, user, env = 2, None, {}
         while args[i].startswith("-"):
@@ -1725,3 +1726,77 @@ class TestVirtualSql(unittest.TestCase):
         sql = inject.after_virtual_t0_sql("2026-11-20T22:00:00Z")
         self.assertIn("'2026-11-20T22:00:00Z'", sql)
         self.assertIn("'timestamp with time zone', 'timestamp without time zone', 'date'", sql)
+
+
+class TestManagedStep(unittest.TestCase):
+    """v1.1 (master spec 7.2; spec D691, D692): load-data on a managed-db
+    server, exec_node stubbed. Its roles read before anything runs, admin
+    and fogbank_admin required; after its data file, its data.databases
+    owned by admin and every role the file created granted to admin."""
+
+    ROLES = ["admin", "fogbank_admin", "gm_check", "postgres"]
+
+    def setUp(self):
+        self.ldir = Path(tempfile.mkdtemp(prefix="gmtest-managed."))
+        self.addCleanup(shutil.rmtree, self.ldir, ignore_errors=True)
+        self.data = self.ldir / "db.sql"
+        self.data.write_text("CREATE ROLE shop_owner;\nCREATE ROLE shop_app LOGIN;\n")
+        self.roles = list(self.ROLES)
+        self.runs = []
+
+    def exec_node(self, ldir, node, user, stdin=None, timeout=None, docker=None, argv=None,
+                  env=None):
+        text = stdin.read().decode() if hasattr(stdin, "read") else stdin
+        self.runs.append({"node": node, "user": user, "stdin": text, "argv": argv})
+        if text == inject.roles_sql():
+            return execnode.ExecResult(node, user, "c", 0, json.dumps(self.roles) + "\n", "")
+        if "CREATE ROLE shop_owner" in (text or ""):
+            self.roles += ["shop_app", "shop_owner"]
+        return execnode.ExecResult(node, user, "c", 0, "", "")
+
+    def plans(self, managed):
+        return inject.LoadPlans([("db", "data/db.sql", self.data)], [], [], [], {}, "g", set(),
+                                managed=managed)
+
+    def load(self, managed):
+        result = inject.LoadResult("g")
+        with mock.patch.object(inject, "exec_node", self.exec_node):
+            inject.load_steps(self.ldir, self.plans(managed), None, result, out=lambda *a: None)
+        return result
+
+    def test_admin_owns_the_databases_and_holds_the_files_roles(self):
+        result = self.load([("db", ["shop", "shop-archive"])])
+        kinds = [("roles" if r["stdin"] == inject.roles_sql() else
+                  "data" if "CREATE ROLE" in r["stdin"] else
+                  "admin" if "OWNER TO admin" in r["stdin"] else r["stdin"]) for r in self.runs]
+        self.assertEqual(kinds, ["roles", "data", "roles", "admin"])
+        sql = self.runs[-1]["stdin"]
+        self.assertTrue(sql.startswith(inject.UNSEEN_SQL))
+        self.assertEqual(sql[len(inject.UNSEEN_SQL):].splitlines(), [
+            'ALTER DATABASE "shop" OWNER TO admin;',
+            'ALTER DATABASE "shop-archive" OWNER TO admin;',
+            'GRANT "shop_app" TO admin WITH ADMIN OPTION, INHERIT FALSE, SET FALSE;',
+            'GRANT "shop_owner" TO admin WITH ADMIN OPTION, INHERIT FALSE, SET FALSE;'])
+        self.assertTrue(all(r["user"] == "postgres" for r in self.runs))
+        self.assertEqual(result.managed, [("db", ["shop", "shop-archive"],
+                                           ["shop_app", "shop_owner"])])
+        self.assertIn("db: admin owns shop, shop-archive; granted shop_app, shop_owner with "
+                      "admin option", result.text())
+
+    def test_a_managed_server_without_its_roles_stops_naming_the_node(self):
+        self.roles = ["gm_check", "postgres"]
+        with self.assertRaisesRegex(GmError, "node db is a managed-db server without the "
+                                             "role.s. admin, fogbank_admin"):
+            self.load([("db", ["shop"])])
+        self.assertEqual(len(self.runs), 1)           # before the first data file
+
+    def test_without_a_managed_server_nothing_changes(self):
+        self.load([])
+        self.assertEqual(len(self.runs), 1)
+        self.assertIn("CREATE ROLE shop_owner", self.runs[0]["stdin"])
+
+    def test_the_plan_names_the_managed_servers_only(self):
+        fixture = Path(__file__).resolve().parent / "fixtures" / "fixture-fogbank"
+        sc = model.load_scenario(fixture)
+        impl = {"game_id": "g", "nodes": {n["name"]: {} for n in sc.nodes}}
+        self.assertEqual(inject.managed_plan(sc, impl), [("db", [])])

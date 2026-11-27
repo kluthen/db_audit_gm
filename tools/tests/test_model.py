@@ -5160,6 +5160,61 @@ class TestFaultForms(V05CopyTest):
         self.assertIn("faults/fx-elsewhere/inject/30-gone.sh: missing file",
                       self.fault_problems("fx-elsewhere"))
 
+    # a sealed check run on another node (v1.1 capture W3 §10.6, spec D715)
+
+    def check_elsewhere(self, on="feeder", **kwargs):
+        self.elsewhere_fault(**kwargs)
+        self.edit_yaml("faults/fx-elsewhere/fault.yaml",
+                       lambda d: d["sealed_check"].update(on=on))
+
+    def test_sealed_check_on_another_node_accepted(self):
+        self.check_elsewhere()
+        self.plant_elsewhere("producer")
+        self.assertEqual(self.fault_problems("fx-elsewhere"), "")
+        sc = self.load()
+        inst = next(i for i in sc.data["fault_instances"] if i["id"] == "f9")
+        self.assertEqual(model.check_node(inst, sc.faults["f9"]), "producer")
+        f1 = next(i for i in sc.data["fault_instances"] if i["id"] == "f1")
+        self.assertEqual(model.check_node(f1, sc.faults["f1"]), f1["node"])   # no on:
+
+    def test_sealed_check_on_refused_as_a_scripts_on(self):
+        for kwargs, on, fragment in (
+                ({"declared": False}, "feeder", "sealed_check.on: feeder is not a parameter of "
+                                                "the fault (the parameter whose value names the "
+                                                "node the sealed check runs on)"),
+                ({"required": False}, "feeder", "sealed_check.on: parameter feeder is not "
+                                                "required (required: true): the node the sealed "
+                                                "check runs on is the instance's choice"),
+                ({}, "", "sealed_check.on: missing (the fault parameter naming the node the "
+                         "sealed check runs on)")):
+            with self.subTest(fragment=fragment):
+                shutil.rmtree(self.scenario / "faults" / "fx-elsewhere", ignore_errors=True)
+                self.check_elsewhere(on=on, **kwargs)
+                self.assertIn(fragment, self.fault_problems("fx-elsewhere"))
+
+    def test_sealed_check_on_unquoted_refused(self):
+        self.check_elsewhere()
+        path = self.scenario / "faults" / "fx-elsewhere" / "fault.yaml"
+        path.write_text(path.read_text().replace("'on': feeder", "on: feeder"))
+        self.assertIn('sealed_check: a key YAML read as true: a bare on: is a boolean; write '
+                      '"on": <parameter>', self.fault_problems("fx-elsewhere"))
+
+    def test_sealed_check_on_a_value_naming_no_node_refused(self):
+        self.check_elsewhere()
+        self.edit_yaml("faults/fx-elsewhere/fault.yaml", lambda d: d["injection"].update(
+            scripts=["inject/10-here.sh"]))
+        self.plant_elsewhere("nowhere")
+        self.assertRefused(f"{self.S}: fault_instances[f9].parameters.feeder: nowhere is not a "
+                           "node of the topology (fault fx-elsewhere runs its sealed check on "
+                           "it)")
+
+    def test_sealed_check_on_a_node_whose_brick_applies_to_omits_refused(self):
+        self.check_elsewhere()
+        self.plant_elsewhere("lab-api")
+        self.assertRefused(f"{self.S}: fault_instances[f9].parameters.feeder: lab-api runs api "
+                           "0.1.1, which fault fx-elsewhere does not apply to (it runs its "
+                           "sealed check there")
+
     # (b) a topology fault
 
     def topology_fault(self, fid="fx-absent", **extra):
@@ -6291,6 +6346,19 @@ class TestFogbankFixture(unittest.TestCase):
                         "session_preload_libraries"):
             self.assertFalse(model.modifiable_setting(setting, block), setting)
 
+    def test_pg_cron_off_the_lists(self):
+        # master spec 7.4, 7.5 (spec D689, D690): not allowlisted, not preloadable, its
+        # settings not modifiable even were it listed or preloaded
+        self.assertNotIn("pg_cron", model.EXTENSION_ALLOWLIST)
+        self.assertNotIn("pg_cron", model.PRELOAD_LIBRARIES)
+        self.assertNotIn("cron.", model.EXTENSION_SETTINGS)
+        self.assertIn("cron.enable_superuser_jobs", model.NEVER_MODIFIABLE)
+        block = {"extensions": ["pg_cron"],
+                 "parameters": {"set": {"shared_preload_libraries": "pg_cron"}}}
+        for setting in ("cron.enable_superuser_jobs", "cron.max_running_jobs", "cron.log_run",
+                        "cron.timezone", "cron.database_name"):
+            self.assertFalse(model.modifiable_setting(setting, block), setting)
+
 
 class TestServerRefusals(FogbankCopyTest):
     """A node's provider: (master spec 6.6, 10.1, 10.4)."""
@@ -6449,7 +6517,18 @@ class TestParameterSetRefusals(FogbankCopyTest):
     def test_preload_libraries(self):
         self.parameter_set("pending", shared_preload_libraries="pg_stat_statements, timescaledb")
         self.assertRefused(f"{self.P}.pending.shared_preload_libraries: timescaledb is not one "
-                           "of pg_stat_statements, pg_cron, pgaudit, auto_explain")
+                           "of pg_stat_statements, pgaudit, auto_explain")
+
+    def test_pg_cron_refused_as_an_extension_a_preload_and_its_settings(self):
+        # master spec 7.5, 14 item 5 (spec D689, D690)
+        self.provider("db", extensions=["pg_stat_statements", "pg_cron"])
+        self.parameter_set("set", shared_preload_libraries="pg_stat_statements, pg_cron",
+                           **{"cron.enable_superuser_jobs": "on", "cron.log_run": "off"})
+        self.assertRefused("nodes[db].provider.extensions: pg_cron is not on the allowlist",
+                           f"{self.P}.set.shared_preload_libraries: pg_cron is not one of "
+                           "pg_stat_statements, pgaudit, auto_explain",
+                           f"{self.P}.set.cron.enable_superuser_jobs: not modifiable",
+                           f"{self.P}.set.cron.log_run: not modifiable")
 
     def test_extensions_on_the_allowlist(self):
         self.provider("db", extensions=["pg_stat_statements", "plpython3u"])

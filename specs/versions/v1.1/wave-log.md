@@ -536,3 +536,452 @@ post-change entry above (sudo ≥ deb13u5 with `--pull`, no `intercept`,
 no NOTBEFORE/NOTAFTER; fcgiwrap/spawn-fcgi versions to vet). Leftover:
 worktree `~/work/db_audit_gm-wt/v1.0-fogbank-spec` (branch
 `v1.1-fogbank-spec`, merged at G2), not this wave's.
+
+## Wave 3 (started 2026-11-26)
+
+The owner released the hold ("you may work on next wave", 2026-11-26).
+Branch `v1.1-w3` cut from `dev` `9f4d1d0`, worktree
+`~/work/db_audit_gm-wt/v1.1-w3`. Chunks 7, 8, 9, in that order (κ = 1).
+- **No wave preflight, no captures**: the repository keeps no intent
+  record (plan, Read first); chunk 7 names none, 8 and 9 use W2.
+- G4 for chunk 8: cleared at the preflight (D682–D684); its open notes
+  (sudo ≥ deb13u5 with `--pull`, no `intercept`, no NOTBEFORE/NOTAFTER;
+  `fcgiwrap`/`spawn-fcgi` resolved versions to vet) go to security-advisor
+  before chunk 8 is briefed.
+- Docker: compose containers `ignition-lab-*` running, not ours, left
+  alone.
+
+**Chunk 7 dispatched** (coding-leader, chunk mode).
+
+**G4 preflight for chunk 8** (security-advisor, 2026-11-26, report only,
+nothing committed): **CLEAR with conditions**, nothing for the owner.
+- Resolved on Debian 13.8 (`debian:13-slim` re-pulled): `sudo`
+  1.9.16p2-3+deb13u5, `fcgiwrap` 1.1.0-16, `spawn-fcgi` 1.6.6-1, and one
+  new transitive package, `libfcgi0t64` 2.4.5-0.1. sudo: 2 Debian
+  advisories, both unimportant and unreachable under the sudoers rules
+  (CVE-2026-82474 needs intercept; CVE-2005-1119 visudo); the upstream
+  three backported. fcgiwrap, spawn-fcgi, libfcgi: 0 (libfcgi 2.4.5 fixes
+  CVE-2025-23016, a heap overflow through the socket: why the socket stays
+  out of `player`'s reach).
+- **Correction**: `systemd` is already in bastion 0.9.0 (openssh-server's
+  `systemd | systemd-standalone-sysusers | systemd-sysusers`), so the
+  "no `systemd`" assert (master spec 8.3, chunk 8's Done when) would fail,
+  and systemd also satisfies fcgiwrap's `systemd | spawn-fcgi`.
+  **Driver's ruling: option (b)**, name `systemd-standalone-sysusers` in
+  the bastion's install: no `systemd` nor `libsystemd-shared` then, the
+  spec's assert holds as written, and a later package needing systemd
+  fails the build loudly. If sshd or the stack test breaks under it, the
+  chunk owner stops and reports; (a), keeping systemd and rewording the
+  assert, would go to spec-writer.
+- Conditions for chunk 8's brief: `--pull`; floors `SUDO_FLOOR`
+  deb13u5 (required), `LIBFCGI_FLOOR` 2.4.5-0.1 (recommended), asserted
+  with `dpkg --compare-versions`, no exact pins; `visudo -c`; the sudoers
+  rules (only NOPASSWD absolute paths, no SETENV/sudoedit/CHROOT/CWD/
+  NOTBEFORE/NOTAFTER/INTERCEPT, the postgres brick's Defaults, 0440
+  root:root, no group membership); spawn-fcgi under s6 on a unix socket;
+  nginx's fixed `SCRIPT_FILENAME`, `HTTP_PROXY ""`, small body size; the
+  handler execs the wrapper as a list, not a bash CGI; `brick.yaml` keeps
+  `SETUID`/`SETGID`/`AUDIT_WRITE`, no `no-new-privileges`.
+- **Plan gap**: `bricks/bastion/brick.yaml` (`sudo_wrappers: []  # no
+  sudo on the bastion`, the capability comments) and
+  `bricks/bastion/docs/gm.md` ("no `sudo` and no wrappers") are not in
+  chunk 8's Files: sent to spec-writer, with the ruling above.
+- For the wave gate's post-change check: bastion 0.9.0 into `.tech`'s
+  `sudo` source (deb13u5); fcgiwrap, spawn-fcgi, libfcgi in the
+  bastion's notes. When NVD analyses CVE-2026-82474 the sweep will raise
+  a high on `sudo`: proposed triage, not reachable.
+
+**Plan v8** (spec-writer `6013f38`, spec D713): the systemd ruling,
+option (b), with its fallback; the floors and `visudo -c` in chunk 8's
+scope; `bricks/bastion/brick.yaml` and `docs/gm.md` (its three "no
+`sudo`" places) in chunk 8's Files; master spec 8.3 gains how the assert
+is met, the assert unchanged. Lints clean. Chunk 7 untouched by it.
+
+**Chunk 7 paused** (WIP, context heavy at ~100 calls, no blocker):
+`29de7bc` 7a (parameter set, extensions, lists), `a5797b2` 7b (logs,
+`load-data`'s managed step, the fill's managed branch) on
+`v1.1-c7-managed-actions`, not merged. 281 tests of the touched modules
+OK, `test_model` 661 OK. Every Done when has unit evidence; the live
+checks (a throwaway managed server, `load-data` on it, the fake-aged
+managed game) are still to run.
+- Outside the Files line: a one-line test-only change to
+  `test_provider.py` (`TestSampling` picks the `sh` exec, `initialize` now
+  reads status first).
+- For spec-writer at the gate: the deploy's hold (`deploy.py`) would send
+  `ALTER SYSTEM` to a managed-db server that archives or preloads
+  `pg_cron`; the fill now refuses that case; no v1.1 scenario does it.
+- The owner's choices: extension default database `postgres`; pending
+  settings planted at `injected` (real game) or after the clean restart
+  (fake); `initialize` restarts only when the set holds a static setting
+  the server lacks; `pgaudit` created after its reboot from
+  `server_state`; a rolled-back resize's formulas recomputed after two
+  sampling rounds.
+- Risks: the PG 19 SQL unproven live (`status_sql()`'s `pg_read_file` on
+  the include's symlink, `pg_ls_dir`/`pg_stat_file`, `GRANT … WITH ADMIN
+  OPTION, INHERIT FALSE, SET FALSE`); `server_state` execs on every
+  managed server each minute.
+- Figures so far: 1 agent, 104 tool calls, 21.7M tokens in / 111k out,
+  max context 334k (over 300k: wrote both halves and 35+ tests in one
+  context), $8.15.
+
+**Chunk 7 resumes** (fresh coding-leader) for the live checks and the
+merge.
+
+**Chunk 7 merged** (`c0f89c0`; `ef32cc7` 7a, `8420d30` 7b, rebased
+with the live checks' fixes, all in the test scripts; no code bug
+found live). Live, on `v11test-` games, under the lock:
+`managed-stack-test.sh` 59/59 PASS (copy of `fixture-fogbank`, db with
+`appdb` and its log collector on); `managed-fill-test.sh` all PASS in
+1524 s (copy of `fixture-fill`, db `managed-db` `std.l`, `pg_cron` out
+of its seed and data). Nothing left behind; worktree removed, branch
+kept until the wave merges.
+- Done when all met, live where the item says so: dynamic change
+  (`work_mem` 8MB); static pending until reboot (`max_connections`
+  150; f4's pending planted by `initialize` at `injected`); refusals
+  with the include's md5 unchanged; `cron.*` refused (provider live,
+  loader unit); downsize refused at a fixed 256MB, formulas recomputed
+  `mem.m` ⇄ `mem.s`; `pgstattuple` enabled, `pg_cron` refused as
+  extension and preload; a log in `/home/player/fogbank-logs/db/`,
+  `player player` 644, size and first line matching; `load-data` stops
+  naming db without `admin`, then `admin` owns `appdb`, holds the data
+  roles (admin option, inherit false, set false), `GRANT`+`SET ROLE`
+  work; the fill with no `ALTER SYSTEM` (`allow_alter_system` off, no
+  log line, `auto.conf` unchanged), the `# gm:` naptime never in the
+  state's set and gone after the hand-over; D712's one-setting
+  `params`; `requests.py`/`provider.py` diff empty. Unit suites of the
+  touched modules OK.
+- For spec-writer at the gate: the `deploy.py` hold gap (above);
+  `fixture-fogbank`'s db seed has `logging_collector` off, so 7.6 has
+  nothing to list unless a scenario sets the brick's logging values
+  (chunk 11's example should).
+- Not seen live: `initialize`'s restart when seed and set disagree;
+  `server_state`'s per-minute cost not measured. The players' CLI and
+  console paths for the managed verbs wait for chunk 8.
+- `managed-fill-test.sh` only starts between about :35 and :45 past an
+  hour (render's whole-hour hand-over); exits 2 otherwise.
+- Figures: 2 agents, 224 tool calls, 35.8M tokens in / 177k out, max
+  context 334k (the first owner; over 300k), $16.40.
+
+**Chunk 8 dispatched** (coding-leader), with G4's conditions and D713.
+
+**Chunk 8 merged** (`52a6c96`; `8284e7b`). Bastion image built with
+`--pull`; stack test 255 PASS; new live game test
+`tools/tests/request-stack-test.sh` 28/28 PASS (every CLI write verb and
+form against the provider: resize, reboot, set-param done and refused,
+form set-param and enable-extension, `logs --download`). Unit suites
+of the touched modules OK. `cve-watch check` counts unchanged from
+`v1.1-w3`. An independent reviewer pass on the root-reachable path:
+OKAY. Nothing left behind; worktree removed, branch kept.
+- Done when all met: ~30 malformed cases refused (exit 2, spool empty),
+  as `player` and `www-data`, the wrapper refuses outside sudo; one
+  root 0600 file per request, parsed by `requests.parse`; the form's
+  file `origin: console`; `kind=panel` 400 with no sudo call; spool root
+  0700 under `/run/spool`, unreachable; only `fcgiwrap` as `www-data`, no
+  caps, socket 0660 `root:www-data` in `/run/fcgiwrap` (0750), TCP only
+  22 and 8080; image: sudo deb13u5, fcgiwrap 1.1.0-16, spawn-fcgi
+  1.6.6-1, libfcgi0t64 2.4.5-0.1, systemd-standalone-sysusers
+  257.13-1~deb13u1, no `systemd`/`libsystemd-shared`, sshd fine (D713's
+  option (b) holds); `sudo -n -l` lists only the wrapper, `sudo` group
+  empty, ten other uses refused; CLI resize prints `done: resized from
+  std.m to std.s`; D712's two new `test_provider` tests red then green;
+  a GM apply reads as a console resize in state, `fogbank events` and the
+  Events page.
+- **Deviation from G4's condition 10** (not the spec): `spawn-fcgi -U
+  root` fails ("I will not set uid to 0"); built as `spawn-fcgi -n -s
+  /run/fcgiwrap/fcgiwrap.sock -M 0660 -G www-data -- /command/s6-setuidgid
+  www-data /usr/sbin/fcgiwrap`. For security-advisor to confirm at the
+  gate.
+- Outside the Files line, accepted by the driver (needed by the chunk's
+  own scope): `render-console`, `docs/fogbank.md`, `brick.yaml`'s
+  `protected_files`, `tools/tests/request-stack-test.sh`.
+- The owner's choices (no `ui_ux/` tree): the forms are a "Requests"
+  section before Events on a fixable server's page; resize offers the
+  ladder minus the current type; a `download-log` form too (W2 §6.1 and
+  access model 5 allow it; master spec 8.3 lists four forms: for
+  spec-writer); the request's page refreshes every 3 s, no limit; CLI
+  exits 0 done, 1 refused/failed/timed out, 2 malformed. The live test
+  writes the hand-over stage straight into `state.yaml`. The bastion
+  stack test keeps its stack name `gmtest-bastion`.
+- For the gate: `.tech` (sudo's entry says no sudo on the bastion;
+  fcgiwrap, spawn-fcgi, libfcgi0t64 missing). **No rate limit on
+  `/console/request`** (reviewer's note): a flood on the open front makes
+  spool files, sudo log lines on the `run` volume and queued actions; an
+  nginx `limit_req` would close it: for security-advisor's verdict.
+- Risk: a request in the spool at a bastion restart is lost (D702): the
+  CLI times out, the form's page stays "submitted".
+- Figures: 2 agents, 156 tool calls, 29.3M tokens in / 156k out, max
+  context 339k (over 300k: one owner built the brick, the stack test and
+  the live test in one context), $10.98.
+
+**Chunk 9 dispatched** (coding-leader).
+
+**Chunk 9 stopped** (WIP `9bd1ef6` on `v1.1-c9-five-faults`, worktree
+kept) on an **architectural decision nobody captured**: `gmctl check`
+(`tools/gm/checks.py`, outside the chunk's Files) runs a sealed check
+inside the node with only `FAULT_*`, `CHECK_WINDOW_SECONDS`,
+`CHECK_THRESHOLD` and `CHECK_SINCE`; nothing carries the host-side
+events and usage files, the server's current type or the answer key's
+`expected_types` into it, which master spec 10.3 and the chunk say the
+checks read. The owner's four points:
+1. what a provider fault's check receives (proposal: `CHECK_SERVER_TYPE`,
+   `CHECK_EXPECTED_TYPES` with the ladder's order, the server's current
+   events and usage lines as one-line JSON; or figures computed GM-side);
+2. where the capacity check judges "the named job's next run" (the job
+   runs on a scheduler node; sealed checks have no `on:`);
+3. `cost-oversized-server`'s "peak use since stays under 90%" right
+   after a downsize, when no game hour has closed (e.g. exit 3 "too
+   soon");
+4. the capacity history signature "an out-of-memory kill per run": no
+   `HISTORY_KINDS` kind, no OOM series scraped.
+- Built, live on `v11test-c9-4d4wnv` (14 PASS): `managed-pending-reboot`
+  (present while pending, fixed after a reboot), `cost-idle-server`,
+  `cost-storage-over-allocated` (present throughout). 706 unit tests
+  OK. Not started: `capacity-undersized-server`, `cost-oversized-server`.
+  Nothing left behind. The live script is in the driver's scratchpad
+  only.
+- Note: the pending-reboot check compares other settings' values as
+  text (blanks and case aside); `8MB` against `8192kB` would read
+  present (`gm.md` says so).
+- Figures so far: see the chunk's line at merge.
+
+**Routed to spec-writer** for the capture (and any master spec 10.3 /
+10.5 change), under the owner's delegation; anything that changes the
+players' or the GM's stated game goes to the owner.
+
+**Capture W3** (spec-writer `cdea12e`, plan v9, D714–D717;
+`fogbank-interfaces.md` §10, v4): D714 `gmctl check` hands a provider
+fault's check GM-side figures (`CHECK_SERVER_TYPE`, `_SINCE`,
+`CHECK_LADDER`, `CHECK_EXPECTED_TYPES`, `CHECK_USE_HOURS`/`_CPU_PEAK`/
+`_MEMORY_PEAK`/`_OOM_KILLS`/`_NEXT_SECONDS`), not the files' lines
+(POSIX checks; the 128 KiB variable limit; the hours rule written once in
+Python); D715 `sealed_check.on: <parameter>` as a script's `on` (D459),
+the capacity fault's `runner`, `job`, `key`, `CHECK_SINCE` raised to the
+type change; D716 "larger" = at least CPU and memory, the oversized
+verdict with exit 3 "too soon" until one closed hour at the new type
+(10.5's "answer key's target" a slip: the fault's own `target`); D717
+the capacity signature a `counter_per_call` on the node-health
+companion's `node_health_memory_oom_kills_total`, no new kind. Master
+spec 10.2, 10.3, 10.5 brought to it. Chunk 9 split now: 9a W3 §10.1–10.3,
+§10.6 with the three built faults rechecked; 9b the capacity and
+oversized faults. Chunk 10 (too soon in evaluation) and 11 (`f1`'s
+`runner: settlement`, `key`) touched. Lints clean. No owner question;
+three interpretations of 10.5 relayed to the owner in the report: peak
+use is CPU and memory (memory with page cache, as the console shows);
+one closed hour is enough; a completed run is "without an OOM kill".
+- No documentalist capture (no intent record): W3 lives in the spec.
+
+**Chunk 9 resumes** (fresh coding-leader) from WIP `9bd1ef6`, rebased
+onto `v1.1-w3` for W3.
+
+**Chunk 9 paused** again (WIP, ~100 calls; a usage-limit stop in
+between, resumed by message): rebased onto `v1.1-w3`; **9a committed**
+`cd6a85f` (W3 §10.1–10.3, §10.6 in `checks.py` and `model.py`, the
+`scenario-format` lines, the three faults; live on `v11test-c9-9oulp4`
+14 PASS; 852 unit tests OK); **9b WIP** `ef020cf` (both faults complete
+as files; `cost-oversized-server` loads in f3's slot; the capacity fault
+passes the loader, not yet in a `scheduler` copy; neither run live).
+Extra in 9a: the loader refuses an unquoted `on:` (YAML `true`).
+- Driver's rulings for the resume:
+  - `tail_covers` is a literal `"HH:MM"` in a fault definition, so the
+    capacity fault fixes `"02:00"` and its preconditions require the job
+    at 02:00 scenario time (as `scheduler-batch-at-peak` fixes
+    `"12:00"`). Accepted; for spec-writer at the gate: master spec 10.5
+    and 19 read "the job's time", and chunk 11's `settle-payments` must
+    run at 02:00.
+  - The capacity fault's live check runs the job by hand through the
+    GM's exec as a recorded test-harness step, as master spec 19 says the
+    short play does; the throwaway game may take the loader's minimum
+    fake aging; the signature is proven by the unit test.
+
+**Chunk 9 merged** (`baee239`; `cd6a85f` 9a, `9f35bd2` 9b, the WIP
+squashed). 763 unit tests of the touched modules OK. Live game
+`v11test-provider-faults-wmg7yr`, all PASS in 1499 s: f3
+`cost-oversized-server` db `mem.m` → `mem.s`, too soon ("1453 s of the
+window remain") then fixed after the hour ("peaks CPU 4%, memory 8%, no
+out-of-memory kill, over 1 closed game hour"); f2
+`capacity-undersized-server` on a `scheduler` 0.4.0 `export` at `std.s`:
+the job by hand through `gmctl exec` killed (exit 137, `oom_kill` up,
+only the run's process, the container stayed), present; resized to
+`std.m`, too soon; the job again completed, fixed; its check ran on
+`export` with `CHECK_SINCE` raised to the resize. D717's signature by
+unit test (0 kills before the planting, 1 per run after). Nothing left
+behind; worktree removed, branch kept.
+- Outside the Files line (under `tools/tests/`, dev-only):
+  `fixtures/fogbank-export/`, `provider-faults-test.sh` (starts only
+  between :35 and :48 UTC, ~25 min, under the lock).
+- **Finding, for spec-writer: swap doubles a server's memory.** On a host
+  with swap Docker gives a service as much swap as its memory
+  (`memory.swap.max` = `memory.max`): a job is killed only above about
+  twice the type's memory (320 MiB completed at `std.s`; the fixture's
+  job sized at 640 MiB). Touches master spec 10.5 and the example's
+  `settle-payments` ("passes 256 MiB, well under 512 MiB"), and maybe
+  the provider's service spec.
+- The loader checks `runner` only against `applies_to`, so a postgres
+  runner passes and the check says it cannot judge (as W3 §10.6).
+- Figures: 4 agents, 384 tool calls, 52.9M tokens in / 226k out, max
+  context 238k, $23.95.
+
+**Every chunk of wave 3 merged.** Before the gate: the spec notes go to
+spec-writer (a swap ruling may change code under test).
+
+**Wave 3's spec notes** (spec-writer `c285b62`, plan v10, D718–D723, no
+owner question): D718 a server has no swap (`memory.swap.max` 0; others
+keep Docker's default), brought back to 6.3's "the cgroup's own"
+figures; D719 the deploy's hold refuses a `managed-db` server archiving
+or preloading `pg_cron` in a fake game; D720 7.6 lists log files only
+with the seed's file logging on (the example's `bookings` seed carries
+it); D721 chunk 8's choices confirmed (a fifth form, download a log; the
+Requests section; resize's ladder; 3 s refresh; CLI exit codes in 8.4);
+D722 `tail_covers: "02:00"` written in (10.5, 12, 19); D723 the loader's
+`runner` check stays, the capacity check tests its runner first. Swarm
+behaviour tested by spec-writer on throwaway services (`--memory-swap 0`
+survives update and rollback; `stack deploy` refuses `memswap_limit`).
+Chunks 10 and 11 revised (11 depends on 12; `booking-app`'s jobs must fit
+`std.s` with no swap, unmeasured).
+
+**Chunk 12 inserted** ("Servers with no swap", D718, D719, D723), after
+9, before the gate. Its peek: no documentalist (no intent record), no
+data-steward (no register), no security-advisor (no new dependency).
+In-wave edges: it follows 9, 7, 5, 4 (κ = 1). **Chunk 12 dispatched**.
+
+**Chunk 12 stopped** (WIP `05f0039` on `v1.1-c12-no-swap`, worktree
+kept): **`docker service update` silently drops `--memory-swap`** on
+Docker 29.10.0 (API 1.57, this host), in every form tried
+(`v11test-swapprobe`): `SwapBytes` stays nil, `memory.swap.max` =
+`memory.max`. `service create --memory-swap 0` works, and a later CLI
+`update --limit-memory` and a `rollback` keep it (spec-writer's test was
+likely a create). The Engine API works on an existing service: POST
+`/services/<id>/update` (unversioned path; `/v1.47/` answers 200 and
+drops the field) with the inspected spec plus `SwapBytes: 0`, through
+`docker system dial-stdio`; survives a CLI resize, a rollback, a scale
+to 0 and back; prototype ~25 lines in the driver's scratchpad.
+- The owner proposes: keep render's zero replicas and `start_servers`'
+  call sites, `start_servers` sends the API update; `update_args`'
+  `--memory-swap 0` dropped (a CLI resize keeps `SwapBytes`). A new
+  Docker transport beside `tools/gm/docker.py`: an architectural
+  decision, **routed to spec-writer** (D718's rationale to correct).
+- Live on `v11test-noswap-y5uqjm`: servers at 0 replicas in the stack
+  file, deploy healthy, the bastion at Docker's default; db and archive
+  still with swap (the update's swap ignored). D719's hold refusal and
+  D723's runner test met by unit tests; a game without servers renders
+  and deploys as before. 751 unit tests OK. Nothing left behind.
+- Found: `TestFogbankRestart.test_the_unit_is_carried_to_the_new_game_
+  and_the_types_revert` already failing on `v1.1-w3` (its
+  `ScriptedDocker` answered "done" to `inject.managed_roles`' read):
+  fixed in the WIP's test. `provider-stack-test.sh`'s header comment on
+  swap now stale (for the gate).
+
+**Swap mechanism ruled** (spec-writer `1a9b92e`, plan v11, D724; D718
+amended): interfaces §11 (v6). `docker.set_service_swap` in
+`tools/gm/docker.py`, gmctl's one direct Engine API call: GET the
+service, set only `SwapBytes` and replicas, POST the update on the
+unversioned path with `Version.Index`, read back, raise naming the
+service and engine if `SwapBytes` isn't kept; over `docker system
+dial-stdio` through `Docker.run` (ssh hosts, contexts, the test stub
+apply). `provider.start_servers` calls it after `stack_deploy`, before
+the health wait; `update_args` unchanged. **Engine floor API 1.52 /
+Docker 29.0**, checked at deploy and restart for a game with servers
+(manager client and server, each server's host); below it the game is
+refused naming the host. armenelos 29.10.0, the VPS worker 29.9.2 per
+`.tech`: both above. `fill.py` unchanged (§11.4). Master spec 6.9
+names the floor. Not seen live yet: a reboot's `update --force`
+keeping `SwapBytes` (the chunk's live check covers it).
+
+**Chunk 12 resumes** (fresh coding-leader) from WIP `05f0039`.
+
+**Chunk 12 merged** (`a4e8006`; `07a76ca`, the WIP squashed). Live
+throwaway game 42 PASS: db and archive `memory.swap.max` 0 and
+`MemorySwap` = `Memory` after deploy, resize, rollback, more resizes, a
+reboot, a scale to 0 and back, and the game restart; namespace label
+kept; the bastion at Docker's default. `provider-faults-test.sh` all
+PASS in 1522 s (the job killed at `std.s`, completed at `std.m`, swap 0
+at both). 822 unit tests of the touched modules OK (`TestEngineFloor` 6,
+`test_docker` 11). Nothing left behind; worktree removed, branch kept.
+- Within D724, confirmed by the driver: dial-stdio answers 499 if its
+  input closes first, so `docker.dial` feeds the request from a thread
+  and holds the pipe open; `Docker.run(binary=)`. A reboot's
+  `update --force` keeps the swap (live).
+- Outside the Files line: the test doubles (`tools/tests/__init__.py`,
+  `test_inject.py`, `test_aging.py`).
+- Risks: dial-stdio over `ssh://` or a remote context not tried (no
+  VPS); a non-JSON 2xx would fail raw.
+- Figures: 2 agents, 199 tool calls, 26.1M tokens in / 129k out, max
+  context 204k, $11.35.
+
+**Every chunk of wave 3 merged** (7, 8, 9, 12). **Wave 3 gate**
+dispatched (coding-executor, verification level wave gate).
+
+**Wave 3 gate** (2026-11-27 05:06–07:12 CET, armenelos, on `bef20a5`,
+coding-executor; two usage-limit stops, resumed by message): **passes
+after one fix**.
+- **Fix `d703564`** (docs only): `test_brick_docs`'s
+  `test_supported_faults_agree_with_applies_to` failed for `postgres` and
+  `scheduler` (spec D59): chunk 9's five faults name `postgres` 0.6.0
+  (and four `scheduler` 0.4.0) but the bricks' `docs/gm.md` "Supported
+  faults" tables didn't list them; a gap in chunk 9's Files line. Rows
+  and notes added; no image content changes.
+- Unit suite: 1912 OK, 3 skipped, 433 s (`TestComposedLoad` as before;
+  chunk 5a's `test_chunk_7s_verbs_are_not_available_until_it_merges` now
+  skips for good).
+- `sh -n` on 368 shell files, `py_compile` on 498 Python files: clean.
+  The suite itself leaves
+  `tools/tests/fixtures/fixture-archive/planted/__pycache__/` (from
+  `test_partners.py`, v0.5); removed.
+- `bastion` 0.9.0: build `--pull --no-cache` 20 s (sha256:6c80e73da137,
+  190 MB); stack test 255 PASS in 167 s.
+- GM regression smoke on `bookshop-new-server`: script 19 PASS in 22 s;
+  the GM's "VERDICT: PASS" in 6 turns, 54 s, $0.53 (one Bash call
+  refused by the allowlist and rerun). Master spec 14 item 11 shown.
+- Provider stack test: 37 PASS in 255 s; clean restart 13 s against
+  120 s.
+- `doc-ids lint spec`, `doc-get lint plan`: clean. The stale swap
+  comment was already fixed by chunk 12.
+- Seen, not fixed: a `DeprecationWarning` in `model.py` `_uri_host`
+  (`re.split` positional `maxsplit`, v0.4); the forever-skipping chunk 5a
+  test; ISS-012. The previous `bastion:0.9.0` image dangling; nothing
+  pruned. Nothing of ours left behind.
+
+**G4 post-change** dispatched (security-advisor), with chunk 8's
+`spawn-fcgi` invocation and `/console/request`'s rate limit.
+
+**G4 post-change** (security-advisor, `15e6f47`, `.tech`): **CLEAR**.
+Bastion 0.9.0 (168 → 171 packages): adds sudo deb13u5, fcgiwrap
+1.1.0-16, spawn-fcgi 1.6.6-1, libfcgi0t64 2.4.5-0.1,
+systemd-standalone-sysusers; removes systemd, libsystemd-shared (D713
+works). sudo's 2 Debian findings unreachable (when NVD analyses
+CVE-2026-82474 the sweep raises it high: triage not reachable); the rest
+0. `.tech`: sudo's entry gains the bastion; new exposed entries `libfcgi`
+and `spawn-fcgi`; Docker Engine re-read (armenelos 29.10.0, VPS 29.9.2,
+both above D724's floor). `cve-watch check` counts unchanged (19 / 23 /
+124).
+- **Chunk 8's `spawn-fcgi` deviation confirmed**: root only to bind the
+  socket, then `s6-setuidgid www-data`; nothing runs as root longer than
+  it should.
+- **Chunk 12's Engine API call**: no privilege boundary crossed.
+- **Flood cap needed before the release** (not a wave-3 blocker: 0.9.0
+  unreleased, availability not privilege): `player`'s SSH has no password
+  either (D675), so an nginx limit alone doesn't close it; each request
+  now makes work outside the bastion (the provider's unbounded per-server
+  queue, events, real resizes and reboots, spool and sudo log on the
+  `run` volume), internet-reachable on a VPS game. Proposed: the wrapper
+  refuses at 16 pending ("too many requests waiting"), the provider
+  refuses a change at 3 queued for a server ("busy"); nginx `limit_req`
+  on POST `/console/request` (12 r/m, burst 6, 429) as defence in depth;
+  a CSRF check (Sec-Fetch-Site / Origin) in `fogbank-form`. Behaviour the
+  players see: for the owner and spec-writer.
+- For the owner: containerd and runc as their own `.tech` host entries
+  (now only in the Docker entries' notes).
+- `doc-ids compare dev v1.1-w3`: 0 collisions.
+
+**Wave 3 report** to the owner, 2026-11-27. Figures (`agent-stats wave
+3`, 2026-11-26 21:00 → 2026-11-27 07:23): 18 agents, 1 335 tool calls,
+184.2M tokens in / 1.0M out, max context 339k, $87.87 at API prices; by
+role coding-leader $59.12 (67%), driver $9.62, spec-writer $9.07,
+security-advisor $3.99, coding-executor $2.52, codebase-explorer $2.33,
+reviewer $1.22; by chunk 7 $16.40, 8 $10.98, 9 $23.95, 12 $11.35,
+outside chunks $25.20. Over 300k: chunk 8's owner (339k: brick, stack
+test and live test in one context) and chunk 7's first owner (334k: both
+halves and their tests in one context). Two usage-limit stops (chunk 9,
+the gate), both resumed by message. Waiting on the owner: the merge into
+`dev`; the flood cap and CSRF check (placement and wording); the nginx
+limit now or with them; containerd/runc entries.

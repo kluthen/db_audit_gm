@@ -8,7 +8,11 @@
 #      in a game with Fogbank servers (v1.1, capture W2 §2 and §4.1),
 #      copies the initial state /opt/gm/fogbank/initial-state.json to
 #      /run/fogbank/state.json, the state file the console and the
-#      `fogbank` CLI read, before s6 starts the console's renderer;
+#      `fogbank` CLI read, before s6 starts the console's renderer, and
+#      makes the request spool (/var/spool/fogbank, a link in the image to
+#      /run/spool/fogbank: requests/ and processing/, root 0700; W2 §6.2,
+#      spec D702) and the form handler's socket directory (/run/fcgiwrap,
+#      root:www-data 0750; spec D683);
 #   2. creates the sshd host key in the `hostkeys` volume, once;
 #   3. checks the secrets, and writes partners.md with the partners'
 #      credentials handed over in place of its {{credential:<name>}}
@@ -63,6 +67,11 @@ FOGBANK_INITIAL=/opt/gm/fogbank/initial-state.json   # the initial state, in a g
 FOGBANK_DIR=/run/fogbank            # the state file's directory (W2 §4.1)
 FOGBANK_DOC=/usr/local/share/gm/fogbank.md   # /docs/fogbank, the console's and the CLI's
                                     # player documentation
+SPOOL_RUN=/run/spool                # the kinds' request spools (W2 §6.2): /var/spool/<kind>
+                                    # links here, the root filesystem being read-only
+FCGI_DIR=/run/fcgiwrap              # the form handler's unix socket (spec D683)
+FORM_HANDLER=/usr/local/lib/gm/fogbank-form   # the console's form handler, nginx's fixed
+                                    # SCRIPT_FILENAME
 
 . /usr/local/lib/gm/pages.sh
 log() { printf 'gm-entrypoint: %s\n' "$*" >&2; }
@@ -110,6 +119,18 @@ if [ -f "$FOGBANK_INITIAL" ]; then
     install -o root -g root -m 0444 "$FOGBANK_INITIAL" "$FOGBANK_DIR/.state.json.tmp"
     mv -f "$FOGBANK_DIR/.state.json.tmp" "$FOGBANK_DIR/state.json"
     log "Fogbank state copied into $FOGBANK_DIR/state.json"
+    # The `fogbank` kind's spool (master spec 8.5; W2 §6.2): its only
+    # writer is the root wrapper gm-fogbank-request, its only claimer the
+    # provider, through exec. A request left in it by a previous container
+    # is gone with /run (spec D702).
+    install -d -o root -g root -m 0755 "$SPOOL_RUN"
+    install -d -o root -g root -m 0700 "$SPOOL_RUN/fogbank" "$SPOOL_RUN/fogbank/requests" \
+        "$SPOOL_RUN/fogbank/processing"
+    [ "$(readlink /var/spool/fogbank)" = "$SPOOL_RUN/fogbank" ] \
+        || die "/var/spool/fogbank is not the image's link to $SPOOL_RUN/fogbank"
+    # The form handler's socket, made by spawn-fcgi (s6 service fcgiwrap),
+    # in a directory nginx (www-data) reaches and `player` does not.
+    install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$FCGI_DIR"
 fi
 
 # --- 2. sshd host key ---------------------------------------------------
@@ -507,6 +528,31 @@ if [ -f "$FOGBANK_INITIAL" ]; then
             charset utf-8;
             try_files \$uri.html \${uri}index.html =404;
             error_page 403 404 =404 /.gm-not-found;
+        }
+        # The console's forms (master spec 8.3; spec D683, D713): POST a
+        # form, GET a request's page, both to the handler fogbank-form, a
+        # CGI script under fcgiwrap as www-data, on its unix socket alone.
+        # SCRIPT_FILENAME is fixed, never built from the request; no
+        # request header is passed, and HTTP_PROXY is empty.
+        location = /console/request {
+            limit_except GET POST { deny all; }
+            error_page 403 =404 /.gm-not-found;
+            client_max_body_size 4k;
+            fastcgi_pass unix:$FCGI_DIR/fcgiwrap.sock;
+            fastcgi_pass_request_headers off;
+            fastcgi_param SCRIPT_FILENAME $FORM_HANDLER;
+            fastcgi_param SCRIPT_NAME /console/request;
+            fastcgi_param REQUEST_METHOD \$request_method;
+            fastcgi_param QUERY_STRING \$query_string;
+            fastcgi_param CONTENT_TYPE \$content_type;
+            fastcgi_param CONTENT_LENGTH \$content_length;
+            fastcgi_param REQUEST_URI \$request_uri;
+            fastcgi_param SERVER_PROTOCOL \$server_protocol;
+            fastcgi_param GATEWAY_INTERFACE CGI/1.1;
+            fastcgi_param SERVER_NAME \$server_name;
+            fastcgi_param SERVER_PORT \$server_port;
+            fastcgi_param REMOTE_ADDR \$remote_addr;
+            fastcgi_param HTTP_PROXY \"\";
         }"
 fi
 cat > "$WEB_DIR/nginx.conf" <<EOF

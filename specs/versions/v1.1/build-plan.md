@@ -1,6 +1,23 @@
 # v1.1 — Build plan
 
-Status: v7 (2026-11-26): the GM's requests in the players' form (spec
+Status: v11 (2026-11-27): chunk 12's stop (spec D724): a server's swap
+set through the Engine API over `docker system dial-stdio`
+([fogbank-interfaces.md](fogbank-interfaces.md) §11), with the engine
+floor checked before a game with servers deploys; chunk 12 gains
+`tools/gm/docker.py` and its test, and `update_args` adds no swap
+flag. v10 (2026-11-27): wave 3's notes (spec D718–D723): chunk 12
+inserted into wave 3, before its gate, for servers with no swap, the
+hold's refusal on a managed server and the capacity check's runner
+tested first; chunk 11's example sized at the type's memory, its job at
+02:00 and `bookings`' file logging on; chunk 10's `gmctl.md` names the
+servers' start. v9 (2026-11-27): capture W3, what a provider fault's sealed
+check receives (spec D714–D717, [fogbank-interfaces.md](fogbank-interfaces.md)
+§10): chunk 9 gains `checks.py`, `sealed_check.on` and their tests and
+splits in two; chunk 10's evaluation and chunk 11's `f1` follow it.
+v8 (2026-11-26): G4's chunk 8 preflight (spec D713): no
+`systemd` by naming `systemd-standalone-sysusers`, the build's floors,
+the bastion's `brick.yaml` and `docs/gm.md` in chunk 8's Files.
+v7 (2026-11-26): the GM's requests in the players' form (spec
 D712, closing O331): chunk 8 builds it in the provider's state, chunk
 7's `set_params` matches `set_param`, chunk 10's setup plants one
 setting a `params`. v6 (2026-11-26): wave 2's notes written into the spec and W2
@@ -79,7 +96,7 @@ released (G3).
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
-| 3 | 7, 8, 9 | wave 2; G4 for chunk 8 | planned; held by the owner (2026-11-26: "we won't work on wave 3 now") |
+| 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
 | 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
 
 ```
@@ -87,8 +104,9 @@ G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0
 wave 1 ──> wave 2: 4 (fit, render) ──> 5 (provider)   [capture W2: labels, implementation keys, state file, action registry, request kinds]
                    4 ──> 6 (bastion 0.9.0, read side; G4)   [capture W2: state file, the secret's condition]
                    run in the order 4, 5, 6 (κ = 1)
-wave 2 ──> wave 3: 7 (managed actions, load-data's step, the fill on a managed server); 8 (request path; G4); 9 (five faults)
-                   run in the order 7, 8, 9 (κ = 1)
+wave 2 ──> wave 3: 7 (managed actions, load-data's step, the fill on a managed server); 8 (request path; G4); 9 (five faults);
+                   12 (servers with no swap, after 9)
+                   run in the order 7, 8, 9, 12 (κ = 1)
 wave 3 ──> wave 4: 10 (skills, assistant) ──> 11 (the example)   [capture W4: the scenario document's Fogbank section]
 wave 4 gate (G5) ──> release gate
 ```
@@ -114,7 +132,10 @@ wave 4 gate (G5) ──> release gate
     `bricks/bastion/`;
   - in wave 3, 7 is `tools/gm/managed.py`, `model.py`'s managed lists,
     `inject.py` and `fill.py`, 8 is `bricks/bastion/`, and 9 is
-    `faults/`.
+    `faults/`, `checks.py` and `model.py`'s sealed-check rules, after 7
+    is merged (κ = 1); 12, inserted after 9 is merged, is `render.py`,
+    `deploy.py`, `restart.py`, `provider.py`'s start of the servers,
+    `docker.py`'s swap call and the capacity fault's files.
 
 ## Workflow deltas
 
@@ -590,7 +611,7 @@ Docker: heavy
 
 ### Chunk 7 — The managed actions
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: chunks 3, 5
 Architecture capture: none (the registry and the request kinds are
@@ -683,7 +704,7 @@ game with a managed server, under 30 minutes)
 
 ### Chunk 8 — The request path: write verbs, forms, the spool
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: chunks 5, 6, G4
 Architecture capture: none (the request's shape and the kinds' spool
@@ -723,7 +744,15 @@ Docker: heavy
   - `fcgiwrap`'s conditions (G4): a unix socket, mode 0660,
     `root:www-data`, in a directory `player` cannot reach, never TCP;
     nginx sets a fixed `SCRIPT_FILENAME`; `spawn-fcgi` installed with
-    it, and the image build asserts that `systemd` is not pulled in;
+    it, and `systemd-standalone-sysusers` named in the install, so that
+    neither `systemd` nor `libsystemd-shared` is installed and the image
+    build's assert that `systemd` is not pulled in holds (spec D713; if
+    sshd or the stack test breaks under it, the chunk stops and
+    reports);
+  - the build's floors (G4, spec D713), asserted with `dpkg
+    --compare-versions`, no exact pins: `SUDO_FLOOR`
+    1.9.16p2-3+deb13u5 (required), `LIBFCGI_FLOOR` 2.4.5-0.1
+    (recommended); `visudo -c` at build;
   - "submitted" shown until the event arrives;
   - the players' form of a GM request (spec D712): `Provider.build_state`
     writes a `gm` request's events into the state file as a `console`
@@ -733,6 +762,10 @@ Docker: heavy
   - `tools/gm/provider.py` (`build_state` only),
     `tools/tests/test_provider.py`;
   - `bricks/bastion/Dockerfile`;
+  - `bricks/bastion/brick.yaml` (`sudo_wrappers`, the capability
+    comments, to name sudo), `bricks/bastion/docs/gm.md` (its "no
+    `sudo` and no wrappers" line, and the "No `sudo`" of the packages
+    and of what still holds);
   - `rootfs/usr/local/sbin/gm-fogbank-request` (new),
     `rootfs/etc/sudoers.d/gm-player` (new on the bastion);
   - `rootfs/usr/local/bin/fogbank`;
@@ -783,46 +816,85 @@ Docker: heavy
 
 ### Chunk 9 — The five faults
 
-Status: planned
+Status: merged (w3, baee239)
+Record: cd6a85f (9a), 9f35bd2 (9b), merged baee239. No spec deviation.
+Outside the Files line, under `tools/tests/`: the fixture directory
+`fixtures/fogbank-export/` and the live test `provider-faults-test.sh`.
+`capacity-undersized-server` fixes `tail_covers: ["02:00"]` (driver's
+ruling). Swap doubles a server's effective memory: the fault's `gm.md`
+says so; ruled by spec D718 (no swap), built by chunk 12.
 Wave: 3
 Depends on: chunks 1, 3, 5
-Architecture capture: none.
+Architecture capture: W3
+([fogbank-interfaces.md](fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3)
+§10): the figures `gmctl check` hands a provider fault's check;
+`sealed_check.on`; the capacity and oversized verdicts; the capacity
+signature.
 Docker: light
 
 - Goal: the capacity and cost faults exist and their checks judge what
   master spec 10.5 says.
 - Scope: in:
+  - `gmctl check`'s figures for a provider fault's check (W3 §10.1 to
+    §10.3) and `sealed_check.on` (§10.6): the loader, `checks.py`, and
+    the `scenario-format` skill's lines;
   - `capacity-undersized-server` (`tail-only`, with `tail_covers` the
-    job's time);
+    job's time; W3 §10.4, §10.7);
   - `cost-idle-server`;
-  - `cost-oversized-server`;
+  - `cost-oversized-server` (W3 §10.5);
   - `cost-storage-over-allocated`;
   - `managed-pending-reboot`.
 
-  Each has its `fault.yaml`, `checks/fixed.sh`, `checks/probe.md`,
+  Each fault has its `fault.yaml`, `checks/fixed.sh`, `checks/probe.md`,
   `gm.md`, `aging.fake` and history signature.
 
   The checks read the current `provider-events.yaml` and
-  `provider-usage.yaml` only: a game restart sets both aside, and the
-  new game's use starts from its `use_since` (W2 §5.2; spec D704).
-- Files: `faults/capacity-undersized-server/`, `faults/cost-idle-server/`,
-  `faults/cost-oversized-server/`, `faults/cost-storage-over-allocated/`,
-  `faults/managed-pending-reboot/` (all new);
-  `tools/tests/test_fake_aging_faults.py`.
+  `provider-usage.yaml` only, through `gmctl check`'s figures: a game
+  restart sets both aside, and the new game's use starts from its
+  `use_since` (W2 §5.2; spec D704).
+- Files:
+  - `tools/gm/checks.py`, `tools/tests/test_checks.py`;
+  - `tools/gm/model.py` (`sealed_check.on`), `tools/tests/test_model.py`;
+  - `.claude/skills/scenario-format/SKILL.md`,
+    `.claude/skills/scenario-format/templates/fault.yaml`;
+  - `faults/capacity-undersized-server/`, `faults/cost-idle-server/`,
+    `faults/cost-oversized-server/`, `faults/cost-storage-over-allocated/`,
+    `faults/managed-pending-reboot/` (all new);
+  - `tools/tests/test_fake_aging_faults.py`.
 - Spec sections: [master spec](master-spec.md#105-the-five-new-faults)
   10.5, [10.3](master-spec.md#103-a-fault-planted-by-the-provider),
   [9.5](master-spec.md#95-how-evaluation-judges-capacity-and-cost-findings);
   item 9; capture W2
-  [§5](fogbank-interfaces.md#5-events-and-the-usage-file).
+  [§5](fogbank-interfaces.md#5-events-and-the-usage-file); capture W3
+  [§10](fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3).
 - Atoms: none.
 - Done when:
-  - each fault loads in `fixture-fogbank`;
+  - `gmctl check` hands a provider instance §10.2's figures, counts the
+    hours as §10.2 says, raises a capacity check's `CHECK_SINCE` to the
+    type's change, runs a check with `sealed_check.on` on the node its
+    parameter names, and refuses one whose node the game lacks (unit
+    tests, the files and the label faked);
+  - the loader refuses a `sealed_check.on` as it refuses a script's
+    `on` (unit tests);
+  - each fault loads in `fixture-fogbank`; the capacity fault in a copy
+    of it with a `scheduler` 0.4.0 server whose job outgrows `std.s`,
+    the fixture itself unchanged;
   - each check reads `present` planted and `fixed` after its
-    resolution, on a throwaway game;
+    resolution, on a throwaway game; `cost-oversized-server`'s reads
+    too soon after the downsize until a game hour at the new type has
+    closed;
   - the two report-only checks read `present` throughout.
 - Verification: chunk checks.
-- Split rule: 9a the capacity fault and the pending reboot; 9b the
-  three cost faults.
+- Split rule: split, as the brief passes five source files, each half
+  its own commit:
+  - 9a: W3 §10.1 to §10.3 and §10.6 (`checks.py`, `model.py`, their
+    tests, the `scenario-format` lines), with the three faults the WIP
+    `9bd1ef6b` built (`managed-pending-reboot`, `cost-idle-server`,
+    `cost-storage-over-allocated`), rechecked live on the new
+    `checks.py`;
+  - 9b: `capacity-undersized-server` and `cost-oversized-server` on it
+    (W3 §10.4, §10.5, §10.7), and their lines of
+    `test_fake_aging_faults.py`.
 
 ### Chunk 10 — The GM's skills and the game assistant
 
@@ -841,10 +913,12 @@ Docker: none
     naming the console and the master user; planting with `gmctl
     provider apply` and `params`, one setting a `params`, spec D712);
   - `game-master-evaluation` (the events file, `expected_types`,
-    `saving`, master spec 9.5);
+    `saving`, master spec 9.5; a provider check's too soon, capture W3
+    §10.4, §10.5);
   - `scenario-document`'s template (the Fogbank section);
   - `network-overview` (a server's kind and type in its sizing line);
-  - `gmctl.md`;
+  - `gmctl.md` (with the deployment's servers started at zero replicas
+    and their swap set to 0, master spec 6.9; spec D718);
   - the assistant's read verbs, in both dialects.
 - Files:
   - `.claude/skills/game-master-setup/SKILL.md`, `gmctl.md`;
@@ -857,6 +931,7 @@ Docker: none
   - `tools/tests/test_game_assistant.py`.
 - Spec sections:
   [master spec](master-spec.md#11-bricks-tools-and-skills-that-change) 11,
+  [6.9](master-spec.md#69-drift-restarts-fake-aging),
   [8.6](master-spec.md#86-the-game-assistant),
   [9.5](master-spec.md#95-how-evaluation-judges-capacity-and-cost-findings),
   [8.2](master-spec.md#82-pages);
@@ -875,7 +950,7 @@ Docker: none
 
 Status: planned
 Wave: 4
-Depends on: chunks 1, 3, 6, 7, 8, 9, 10 (capture W4)
+Depends on: chunks 1, 3, 6, 7, 8, 9, 10 (capture W4), 12
 Architecture capture: W4 (above).
 Docker: light (fit and render only; the deploy is G5's)
 
@@ -885,11 +960,17 @@ Docker: light (fit and render only; the deploy is G5's)
   - `git mv specs/versions/v1.1/skerrow-ferries-cloud scenarios/`;
   - the starter pack (`player/README.md`, `story.md`, `issues.md`,
     naming `settle-payments` as a job players may move);
-  - `nodes/` (the two databases' configuration; `booking-app`'s and
-    `settlement`'s scheduler files, the settlement script holding a
-    night's payments in memory: past 256 MiB on a busy night, well under
-    512 MiB);
+  - `nodes/` (the two databases' configuration, `bookings`' seed
+    `postgresql.conf` with the brick's logging block, `logging_collector
+    = on`, so 7.6 has files (spec D720); `booking-app`'s and
+    `settlement`'s scheduler files, `settle-payments` scheduled at 02:00
+    scenario time, the fault's `tail_covers` (spec D722), the settlement
+    script holding a night's payments in memory: past 256 MiB on a busy
+    night, well under 512 MiB, with no swap (spec D718); `booking-app`'s
+    jobs and the settlement's others within `std.s`);
   - the data files;
+  - `f1`'s parameters gain `runner: settlement` and `key`, the key of
+    `settle-payments` in its `jobs.yaml` (capture W3 §10.4);
   - its README generated by the `scenario-document` skill.
 
   It lists no domains, so it has no data register and no network
@@ -898,17 +979,146 @@ Docker: light (fit and render only; the deploy is G5's)
 - Files: `scenarios/skerrow-ferries-cloud/` (moved and completed);
   `specs/versions/v1.1/README.md` (the draft's row).
 - Spec sections:
-  [master spec](master-spec.md#12-the-example-scenario) 12; items 7, 10.
+  [master spec](master-spec.md#12-the-example-scenario) 12,
+  [6.3](master-spec.md#63-types), [7.6](master-spec.md#76-logs),
+  [10.5](master-spec.md#105-the-five-new-faults); items 7, 10.
 - Atoms: none.
 - Done when:
   - `test_repo_scenarios_load` passes with it;
   - `gmctl fit` and `render` succeed on armenelos's declaration;
   - the data files load into a throwaway `postgres` 0.6.0;
   - the settlement script is killed at 256 MiB and completes at 512 MiB
-    on the data, measured under the lock.
+    on the data, with no swap (`memory.swap.max` 0, as chunk 12 runs a
+    server), measured under the lock; `booking-app`'s jobs complete at
+    `std.s` the same way;
+  - `settle-payments` runs at 02:00 in the rendered schedule, and the
+    rendered `bookings` seed has `logging_collector = on`.
 - Verification: chunk checks; the deploy and the play are G5's.
 - Split rule: 11a the move, the data files and the node files; 11b
   the starter pack, the script's measurement and the README.
+
+### Chunk 12 — Servers with no swap
+
+Status: merged (w3, a4e8006)
+Record: 07a76ca, merged a4e8006. No spec deviation. Within D724's
+mechanism: `docker.dial` keeps dial-stdio's input open until the engine
+closes (a closed input gets 499), `Docker.run` gains `binary=`; a
+reboot's `update --force` keeps `SwapBytes` (seen live). Outside the
+Files line: the test doubles (`tools/tests/__init__.py`,
+`test_inject.py`, `test_aging.py`).
+Wave: 3 (inserted after chunk 9's merge, before the wave's gate; spec
+D718)
+Depends on: chunks 4, 5, 7, 9
+Architecture capture: none (master spec 6.3 and 6.9 fix the
+behaviour; [fogbank-interfaces.md](fogbank-interfaces.md#11-a-servers-swap)
+§11 fixes the mechanism and the engine floor, spec D724).
+Docker: light (one throwaway `v11test-` game, then
+`provider-faults-test.sh` again, about 25 minutes, under the lock)
+
+- Goal: a server's container has no swap, at deployment, after a
+  resize and its rollback, and after a game restart, so a process is
+  killed at its type's memory on any host (master spec 6.3; spec D718,
+  D724).
+  With it, two small notes of wave 3 (spec D719, D723).
+- Scope: in:
+  - `render.py`: every server (a node with `provider:`) at zero
+    replicas in the stack file, since `docker stack deploy` refuses
+    `memswap_limit`;
+  - `docker.set_service_swap` (interfaces §11.2): the service's spec
+    read and sent back with `SwapBytes` and its replicas set, through
+    the Engine API's unversioned path over `docker system dial-stdio`
+    via `Docker.run`, the answer parsed with `http.client` (chunked
+    included), the spec read back and a `GmError` naming the engine
+    when `SwapBytes` is not what was sent, because
+    `docker service update` drops `--memory-swap`;
+  - `provider.start_servers` (interfaces §11.2): `set_service_swap(…,
+    0, replicas)` for each server, `replicas` being what render would
+    otherwise have given it (0 for a held node, which keeps the swap
+    when it is scaled later); called by `deploy.py` and `restart.py`
+    right after their `stack_deploy` and before the health wait;
+  - the engine floor (interfaces §11.3), API 1.52 (Docker Engine
+    29.0): checked at the start of the deployment and of a game
+    restart, for a game with servers only, on the manager (client and
+    server) and on each server's host; below it, refused with §11.3's
+    message, before anything changes;
+  - `provider.update_args` unchanged: a CLI resize keeps the spec's
+    `SwapBytes`, and its rollback restores the previous spec, swap
+    included (interfaces §11.1);
+  - nodes that are not servers keep Docker's default;
+  - the hold (`deploy.py`'s `hold_actors`) on a `managed-db` node whose
+    survey needs `pg_cron`'s launches or archiving turned off refuses
+    with the fill's message (`fill.managed_settings_plan`'s), before
+    sending anything to it (spec D719);
+  - `capacity-undersized-server`'s `checks/fixed.sh` tests its runner
+    (`check-runs` present) before any verdict (spec D723);
+  - the capacity fault's `fault.yaml` precondition and `gm.md`
+    placement brought to no swap: the job sized above the planted
+    type's memory and under the smallest expected type's, once each,
+    not twice;
+  - the fixture `fogbank-export`'s job resized to fall between `std.s`
+    and `std.m` with no swap (its 640 MiB would now die at `std.m`),
+    and its comments and `provider-faults-test.sh`'s with it.
+
+  `fill.py` is unchanged (interfaces §11.4): it reads the container's
+  `HostConfig.MemorySwap`, which equals `Memory` when the service's
+  swap is 0, whichever call set it, and restores that.
+- Files:
+  - `tools/gm/docker.py` (`set_service_swap`, the floor's version
+    read), `tools/tests/test_docker.py` (new: the exchange over a
+    stubbed `Docker.run`, a chunked answer, an error answer, a
+    read-back without `SwapBytes`);
+  - `tools/gm/render.py`, `tools/tests/test_render.py`;
+  - `tools/gm/provider.py` (`start_servers`, the floor's check),
+    `tools/tests/test_provider.py`;
+  - `tools/gm/deploy.py` (the floor, the call, the hold's refusal),
+    `tools/tests/test_deploy.py`;
+  - `tools/gm/restart.py` (the floor, the call),
+    `tools/tests/test_restart.py`;
+  - `faults/capacity-undersized-server/checks/fixed.sh`, `fault.yaml`,
+    `gm.md`; `tools/tests/test_checks.py` or
+    `tools/tests/test_fake_aging_faults.py`, where the fault's tests
+    are;
+  - `tools/tests/fixtures/fogbank-export/`,
+    `tools/tests/provider-faults-test.sh`;
+    `tools/tests/provider-stack-test.sh`'s header comment (its failed
+    resize no longer counts Docker's default swap; the test itself is
+    not rerun).
+- Spec sections: [master spec](master-spec.md#63-types) 6.3,
+  [6.8](master-spec.md#68-what-a-resize-does),
+  [6.9](master-spec.md#69-drift-restarts-fake-aging),
+  [10.5](master-spec.md#105-the-five-new-faults); capture W3
+  [§10.4](fogbank-interfaces.md#104-the-capacity-check-capacity-undersized-server);
+  interfaces [§11](fogbank-interfaces.md#11-a-servers-swap).
+- Atoms: none.
+- Done when:
+  - on a throwaway game, every server's container reads
+    `memory.swap.max` 0, and its `HostConfig.MemorySwap` equals its
+    `Memory`, after the deployment, after a resize and after its
+    rollback, after a reboot, and after a game restart; its service
+    keeps the stack's namespace label; a node that is not a server
+    reads its memory, Docker's default;
+  - the floor refuses a game with servers when the manager's client or
+    server, or a server's host, answers an API version below 1.52, with
+    the host named, before anything is deployed or replaced, and a game
+    without servers is not checked (unit tests, the versions stubbed);
+  - `set_service_swap` raises a `GmError` naming the engine when the
+    read-back has no `SwapBytes` 0, and sends the update on the
+    unversioned path with the inspected `Version.Index` (unit tests);
+  - the health wait and the hold run as before on a game with servers;
+    a held server keeps swap 0 when it is scaled up;
+  - a game without servers renders and deploys exactly as before
+    (`test_render.py`, `test_deploy.py`);
+  - the hold on a `managed-db` node archiving or loading `pg_cron`
+    refuses with the node named and sends no SQL (unit test);
+  - `fixed.sh` with no `check-runs` on its node exits 2 at the planted
+    type (unit test);
+  - `provider-faults-test.sh` passes again: the fixture's job killed at
+    `std.s`, completed at `std.m`, both with no swap.
+- Verification: chunk checks.
+- Split rule: none expected (small changes in six source files, one
+  live test). If it grows, 12a the swap (docker, render, provider,
+  deploy, restart, the fixture, the live test), 12b the hold's refusal
+  and the capacity fault's files.
 
 ## Release gate
 

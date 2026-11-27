@@ -1006,9 +1006,33 @@ master spec 6.3 and 6.5):
   `scripts` or `parameter_changes`; `gmctl inject` runs nothing for it.
   Its parameters restate the planted values (`type`, `size`, `kind`,
   `setting` and `value`), which the loader checks against the node.
-  Its sealed check reads, as the GM, the service's spec and labels,
-  `provider-events.yaml` and `provider-usage.yaml`, and on a managed-db
-  `pg_settings` through the check helper.
+  Its sealed check never reads the provider's files: `gmctl check` reads
+  the server's `fogbank.type` label and the current
+  `provider-events.yaml` and `provider-usage.yaml` on the GM side and
+  hands the check their figures (capture W3 §10.2, spec D714):
+  `CHECK_SERVER_TYPE` (the label), `CHECK_SERVER_TYPE_SINCE` (the UTC
+  instant of the server's last type change, empty for none),
+  `CHECK_LADDER` (`<name>:<cpu>:<memory MiB>` per type, in ladder order),
+  `CHECK_EXPECTED_TYPES` (the answer key's `expected_types`, when it has
+  them), and over the counted hours (the server's closed hours at its
+  current type ending after that change) `CHECK_USE_HOURS`,
+  `CHECK_USE_CPU_PEAK`, `CHECK_USE_MEMORY_PEAK` (shares of the type,
+  empty with no hour), `CHECK_USE_OOM_KILLS` and `CHECK_USE_NEXT_SECONDS`
+  (seconds until the current hour's record lands). "T or larger" than E
+  is at least E's CPU and memory, "at most" X at most X's both. A check
+  judging runs has its `CHECK_SINCE` raised to the type's change. A
+  label `gmctl check` cannot read, or one its last event contradicts, is
+  the instance's error. On a managed-db the check reads `pg_settings`
+  through the check helper.
+- **A sealed check on another node** (`sealed_check: {"on": <parameter>}`,
+  the key quoted, as YAML reads a bare `on` as `true`; from v1.1,
+  capture W3 §10.6, spec D715): as a script item's `on`, a
+  required parameter of the fault whose value in the instance names a
+  node of the topology running a brick the fault's `applies_to` names;
+  `gmctl check` runs the check there, as `run_as`, and refuses a game
+  without that node before anything runs. A capacity check judging a
+  job's runs uses it to run on the scheduler that runs the job, its
+  `CHECK_SERVER_*` and `CHECK_USE_*` figures still the server's.
 - **A network-overview fault** (family `documentation`, from v0.6 master
   spec 6.3): its id `docs-overview-<what>`, a `seed-file` fault on the
   bastion alone (`applies_to` names `bastion` only) whose `seed_changes`

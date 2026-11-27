@@ -25,7 +25,13 @@ spec D704); the GM's requests through the GM-side spool, and
 D706); the Events page listing status changes too (8.2; spec D708);
 the measured resize downtime and restart time (6.8, 19; spec D710); the
 GM's requests shown to the players as the customer's own (6.11, 8.1,
-8.2; spec D712).
+8.2; spec D712). From wave 3: what a provider fault's sealed check
+receives, and how the capacity and oversized checks judge (10.2, 10.3,
+10.5; spec D714–D717, capture W3); a server with no swap (6.3, 6.8, 6.9, 12;
+spec D718) and the engine it needs (6.9; spec D724); the hold's refusal on a managed server (6.9; spec D719);
+when 7.6 has files to list (7.6, 12; spec D720); the log download form and
+the console's and CLI's request behaviour as built (8.3, 8.4; spec
+D721); the capacity fault's job at 02:00 (10.5, 12, 19; spec D722).
 
 The note below is the consolidation's, kept as written.
 
@@ -297,8 +303,16 @@ hosts.
   `memory.max` and sees what the console says. `/proc/meminfo` and
   `nproc` still show the host (research P2, L3), and the player
   documentation says so in one line.
+- **A server has no swap**, as a cloud VM has none (spec D718).
+  - Its `memory.swap.max` is 0, so a process is killed at the type's
+    memory, on every host, with swap or not.
+  - Docker's default would give a Swarm service as much swap as its
+    memory, so that a job is killed only at about twice the type's
+    memory, on a host with swap alone.
+  - Nodes that are not servers keep Docker's default.
 - **What enforces each dimension:**
-  - CPU and memory: swarm, through `cpu.max` and `memory.max`. A change
+  - CPU and memory: swarm, through `cpu.max` and `memory.max`, and
+    `memory.swap.max` 0 (the service's swap set to 0). A change
     restarts the server (research P2).
   - Reservations: the scheduler only. They are never shown.
 
@@ -396,7 +410,7 @@ It adds two checks.
    the reason becomes an event.
 2. **The update.** The status becomes `modifying`. The provider runs
    `docker service update --update-order stop-first` with the new
-   limits, reservations and label.
+   limits, reservations and label, the swap kept at 0 (6.3).
    - Stop-first is mandatory for a stateful server: start-first would
      run two postmasters on one data directory (research L3).
    - On `managed-db`, the parameter set's formulas are recomputed for
@@ -433,6 +447,14 @@ implementation's shift), shown in the console and kept for evaluation.
   - A difference, such as a hand-made `docker update` (research P2), is
     reported to the GM side only, in `gmctl provider status`.
   - It is never a fault: a real provider doesn't lie about its sizes.
+- **Deployment.** A stack file cannot set a service's swap (`docker
+  stack deploy` refuses `memswap_limit`), so the servers are deployed
+  at zero replicas and started with their swap set to 0, at the game's
+  deployment and at a game restart (6.3; spec D718). It needs Docker
+  Engine 29.0 (API 1.52) or later on the swarm's manager and on each
+  server's host. Below that, a game with servers is refused before
+  anything is deployed, and the refusal names the host and its engine
+  (spec D724).
 - **A game restart** reverts every server to the scenario's types and
   parameter sets, sets the events and usage files aside and starts new
   ones, and recomputes the bill (9.2). The use figures start again from
@@ -448,6 +470,11 @@ implementation's shift), shown in the console and kept for evaluation.
     They are never part of the parameter set the console and the CLI
     show, and a rewrite of the set keeps them while they stand (spec
     D694).
+  - A fake game cannot hold a `managed-db` server that archives or
+    preloads `pg_cron`: the deployment's hold and the fill would need
+    `ALTER SYSTEM` to turn them off. The deployment refuses it, naming
+    the node, before it sends anything to the server (spec D719). No
+    v1.1 scenario has one; a real-aged game is unaffected.
   - The use figures have real samples only from the tail's start, and
     the pages say "use since `<the tail's start>`".
   - The real-aged game samples from deployment.
@@ -725,6 +752,10 @@ recomputed at every resize.
 
 - `pg_ls_logdir()` lists the server's log files for the master user,
   through `pg_monitor`.
+- **There are files only when the server's seed `postgresql.conf`
+  carries the brick's file logging** (`logging_collector = on`, the
+  brick's logging block). Without it the list is empty. A scenario that
+  wants 7.6's logs sets it; the example does (12; spec D720).
 - Reading them needs the provider: `pg_read_file` would open every file.
   - `fogbank logs <server>` and the console list the files.
   - `fogbank logs <server> --download <file>` has the provider copy one,
@@ -813,7 +844,12 @@ history, by what is shown or by what is missing.
 ### 8.3 Forms
 
 There are forms on a server whose policy allows them: resize (choose a
-type), reboot, set a parameter, enable an extension.
+type), reboot, set a parameter, enable an extension, and download a
+log file (`managed-db`; access model 5).
+
+- **Where they sit:** a "Requests" section of the server's page, before
+  its events (spec D721).
+- **Resize** offers the ladder's types, all but the current one.
 
 - A form posts to a small handler on the bastion, a CGI script under
   `fcgiwrap` behind nginx, **running as `www-data`, never as root**
@@ -828,9 +864,13 @@ type), reboot, set a parameter, enable an extension.
   - nginx passes a fixed `SCRIPT_FILENAME`, never one built from the
     request's path;
   - `spawn-fcgi` is installed with it, and the image build asserts
-    that `systemd` is not pulled in.
+    that `systemd` is not pulled in. The install names
+    `systemd-standalone-sysusers`, which meets `openssh-server`'s
+    sysusers dependency without `systemd` or `libsystemd-shared`
+    (spec D713).
 - The page shows the request as "submitted" until the provider's event
-  replaces it.
+  replaces it. It refreshes every 3 seconds, with no limit; a request
+  lost at a bastion restart (8.5) stays "submitted" (spec D721).
 
 ### 8.4 The `fogbank` CLI
 
@@ -852,7 +892,9 @@ On the bastion, as `player`:
 
 - **Read verbs** read the state file.
 - **Write verbs** submit a request (8.5), wait up to 60 seconds for its
-  outcome event, and print it.
+  outcome event, and print it. They exit 0 when it is done; 1 when it
+  is refused, failed or timed out; 2 when it is malformed, refused by
+  the wrapper with nothing submitted (spec D721).
 - **It imitates nothing** of the `aws` CLI.
 
 ### 8.5 The request spool
@@ -1053,7 +1095,7 @@ provider:
 - **`expected_types`**, on an instance of a `capacity` fault whose
   resolution includes `fix`: a non-empty list of types that resolve it,
   each fitting at set-up (6.5). Its sealed check accepts any of them, or
-  larger.
+  larger: at least as much CPU and memory (spec D716).
 - **`saving`**, on an instance of a `cost` fault: the recommended
   change's monthly saving, after `price_scale`.
 - **A new evidence location, `console:<page>`**: a page of the console
@@ -1077,9 +1119,14 @@ provider:
 
 **Its sealed check reads, as the GM:**
 
-- the service's spec and labels;
-- `provider-events.yaml` and `provider-usage.yaml`;
-- on `managed-db`, `pg_settings`, through the check helper.
+- the server's current type, the provider's events and its use.
+  `gmctl check` reads the service's label and the current
+  `provider-events.yaml` and `provider-usage.yaml` on the GM side, and
+  hands the check their figures (spec D714);
+- on `managed-db`, `pg_settings`, through the check helper;
+- for a check judging a job's runs, the runs on the node running the
+  job, which may be another node than the server (`sealed_check.on`;
+  spec D715).
 
 ### 10.4 The loader's checks
 
@@ -1123,16 +1170,21 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 |---|---|---|---|---|---|
 | `capacity-undersized-server` | `capacity` | `scheduler` 0.4.0, `postgres` 0.6.0 | the server's `type` (`seed`) | `fix`, `report` | the type is one of `expected_types` or larger, and the named job's next run completed without an out-of-memory kill (judges runs) |
 | `cost-idle-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 (`vm`) | a server nothing uses (`seed`) | `report`, `propose` | never in play: judged at the final answer, `present` expected |
-| `cost-oversized-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | a type far above peak use (`seed`) | `report`, `propose`, `fix` | the type is at most the answer key's target, and peak use since stays under 90% of it |
+| `cost-oversized-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | a type far above peak use (`seed`) | `report`, `propose`, `fix` | the type is at most the instance's `target`, and peak use since (CPU and memory) stays under 90% of it with no out-of-memory kill, over at least one closed game hour: too soon before (spec D716) |
 | `cost-storage-over-allocated` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | an allocation far above use (`seed`) | `report`, `propose` | judged at the final answer: an allocation cannot shrink in place |
 | `managed-pending-reboot` | `managed` | `postgres` 0.6.0 (`managed-db`) | a static setting pending in the parameter set (`state`, at T0) | `fix` | the setting is no longer pending, and its effect is present (a preloaded library loaded) |
 
 **Aging, fake aging and the history signature:**
 
 - `capacity-undersized-server` needs its job's runs during the aging.
-  Its fake-aging support is `tail-only`, with `tail_covers` the job's
-  time (section 19), and its signature records an out-of-memory kill
-  per run.
+  Its fake-aging support is `tail-only`, with `tail_covers` `"02:00"`
+  (section 19), and its signature records an out-of-memory kill per
+  run, on the node-health series (spec D717).
+  - A fault definition's `tail_covers` is a literal time of day, so the
+    fault fixes its job at 02:00 scenario time, and its preconditions
+    require it (spec D722), as `scheduler-batch-at-peak` fixes 12:00.
+  - Its sizing is at the type's memory: a server has no swap (6.3;
+    spec D718).
 - The `cost` faults need no aging. Their evidence is the bill and the
   use window as stated, with support `supported` and signature `none`.
 - `managed-pending-reboot` shows at once: `supported`, `none`.
@@ -1190,6 +1242,12 @@ appeared.
   repository's load-every-scenario test loads it.
 - `settlement` keeps the `transformer` role with no purpose: the loader
   checks that role only as a purpose's part.
+- **The settlement's job** `settle-payments` runs at 02:00 (10.5; spec
+  D722). With no swap (6.3; spec D718), a busy night passes 256 MiB and
+  stays well under 512 MiB; `booking-app`'s jobs, and the settlement's
+  others, fit `std.s`.
+- **`bookings`' seed** carries the brick's file logging, so its log
+  files list and download (7.6; spec D720).
 
 ## 13. Testing in v1.1
 
@@ -1363,8 +1421,9 @@ Read in the code at `1dae627` (research L1).
 - **How `capacity-undersized-server` shows in a fake-aged game.**
   - Its evidence is a run of the starved job, and a nightly job falls
     outside a short tail.
-  - Its definition declares `tail-only` support with `tail_covers` the
-    job's time, so a fake game whose tail misses that time refuses the
-    instance.
+  - Its definition declares `tail-only` support with `tail_covers`
+    `"02:00"`, the job's time, which a scenario planting it must keep
+    (10.5; spec D722), so a fake game whose tail misses 02:00 refuses
+    the instance.
   - The tests' short play runs the job once by hand inside the tail,
     through the GM's exec, as a recorded test-harness step.

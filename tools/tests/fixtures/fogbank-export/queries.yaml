@@ -1,0 +1,9 @@
+# Query repository of the copy's export node (v1.1 chunk 9b; template:
+# .claude/skills/scenario-format/templates/queries.yaml): one script key.
+queries:
+  export.nightly:                    # a transformer script (scheduler 0.2.0)
+    script: scripts/export.py:run
+    options:
+      mib: 384                       # above std.s's 256 MiB, under std.m's and mem.s's
+                                     # 512 MiB, the program's own use included: a server
+                                     # has no swap (master spec 6.3; spec D718)

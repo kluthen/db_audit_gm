@@ -192,6 +192,9 @@ class TestDeploy(RenderedGame):
         self.assertEqual(cmd[cmd.index("--resolve-image") + 1], "never")
         self.assertEqual(cmd[-1], gid)
         self.assertTrue(cmd[cmd.index("-c") + 1].endswith("/local/laptop/stack.yml"))
+        # no server: as before, no swap set, no floor read (interfaces §11.3)
+        self.assertEqual(fake.called("system", "dial-stdio"), [])
+        self.assertEqual([c for c in fake.calls if "{{.Client.APIVersion}}" in " ".join(c)], [])
         # Configs and secrets exist before the stack refers to them.
         order = [tuple(c[:2]) for c in fake.calls]
         self.assertLess(max(i for i, c in enumerate(order) if c[1] == "create"),
@@ -1141,6 +1144,77 @@ class TestFogbankDeploy(FogbankCopyTest):
         self.assertIn(f"  provider: not started (unit dbagm-{self.gid}_provider.service)", lines)
         self.assertIn("    db (managed-db): mem.m, unknown", lines)
 
+    def test_each_server_is_started_with_swap_0_before_the_health_wait(self):
+        # master spec 6.3, 6.9; spec D718, D724: deployed at zero, then set through the
+        # Engine API (interfaces §11.2), the stack's namespace label kept
+        for name in ("db", "archive"):
+            service = f"{self.gid}_{name}"
+            self.assertEqual((self.fake.swap(service), self.fake.replicas(service)), (0, 1))
+            labels = self.fake.api_services[service]["Spec"]["Labels"]
+            self.assertEqual(labels["com.docker.stack.namespace"], self.gid)
+        self.assertNotIn(f"{self.gid}_bastion", self.fake.api_services)   # Docker's default
+        self.assertEqual(self.fake.called("service", "update"), [])
+        updates = [r for r in self.fake.api_requests if r[0] == "POST"]
+        self.assertEqual([path for _, path, _, _ in updates],
+                         [f"/services/id-{self.gid}_{name}/update" for name in ("db", "archive")])
+        calls = self.fake.calls
+        deployed = calls.index(self.fake.called("stack", "deploy")[0])
+        dials = [i for i, c in enumerate(calls) if c == ["system", "dial-stdio"]]
+        first_wait = next(i for i, c in enumerate(calls) if i > deployed and c[0] == "ps")
+        self.assertEqual(len(dials), 6)
+        self.assertTrue(all(deployed < i < first_wait for i in dials))
+
+
+class TestHoldOnAManagedServer(FogbankCopyTest):
+    """The hold refuses a managed-db server that archives or loads
+    pg_cron, with the fill's message, before any ALTER SYSTEM reaches it
+    (v1.1 master spec 6.9; spec D719)."""
+
+    def setUp(self):
+        super().setUp()
+        self.fit()
+        self.render()
+        self.sent = []
+
+    def hold(self, settings):
+        import json
+        from unittest import mock
+        survey = json.dumps({"auto": {}, "settings": settings, "roles": {}})
+
+        def exec_node(ldir, node, user, stdin=None, argv=None, **kwargs):
+            self.sent.append((node, user, stdin))
+            out = survey + "\n" if stdin == fill_survey() else "false\n"
+            return execnode.ExecResult(node, user, f"{node}.1.ctr", 0, out, "")
+        with mock.patch.object(deploy, "exec_node", exec_node):
+            return deploy.hold_actors(self.ldir, localimpl.load_game_scenario(
+                self.scenario, self.ldir), self.impl, FakeDocker())
+
+    def sql_to(self, node):
+        return [stdin for n, user, stdin in self.sent if n == node and user == "postgres"]
+
+    def test_pg_cron_loaded_is_refused_naming_the_node_and_no_sql_sent(self):
+        with self.assertRaisesRegex(GmError, r"node db: a managed-db server with pg_cron's job "
+                                             r"runs on: the fill cannot turn it off there"):
+            self.hold({"cron.launch_active_jobs": "on", "archive_mode": "off"})
+        self.assertEqual(self.sql_to("db"), [fill_survey()])       # the survey, a read
+        self.assertFalse(any("ALTER SYSTEM" in (s or "") for _, _, s in self.sent))
+
+    def test_archiving_is_refused_too(self):
+        with self.assertRaisesRegex(GmError, "node db: a managed-db server with archiving on"):
+            self.hold({"archive_mode": "on", "archive_command": "vault-put %p"})
+        self.assertFalse(any("ALTER SYSTEM" in (s or "") for _, _, s in self.sent))
+
+    def test_a_managed_server_with_neither_is_held_as_before(self):
+        items = self.hold({"archive_mode": "off"})
+        self.assertEqual(items, [])
+        self.assertEqual(self.sql_to("db"), [fill_survey()])
+        self.assertEqual(self.sql_to("archive"), [fill_survey()])
+
+
+def fill_survey():
+    from tools.gm import fill
+    return fill.survey_sql([])
+
 
 class TestFogbankDeployRefusals(FogbankCopyTest):
     """A game with Fogbank servers needs the user's systemd manager (v1.1
@@ -1159,6 +1233,23 @@ class TestFogbankDeployRefusals(FogbankCopyTest):
                           sleep=lambda s: None, systemd=fake_systemd(self.tmp, up=False))
         self.assertEqual(self.fake.called("stack", "deploy"), [])
         self.assertEqual(localimpl.read_state(self.ldir)["stage"], "rendered")
+
+    def test_refused_below_the_engine_floor_before_anything_changes(self):
+        # interfaces §11.3: API 1.52 (Docker Engine 29.0), the manager's client and server
+        for side in ("client", "server"):
+            fake = FakeDocker(versions={"client": ("29.10.0", "1.57"),
+                                        "server": ("29.10.0", "1.57"),
+                                        side: ("28.5.2", "1.51")})
+            systemd = fake_systemd(self.tmp)
+            with self.assertRaisesRegex(GmError, r"Docker Engine 28.5.2 \(API 1.51\) cannot run "
+                                                 r"a server without swap; a game with servers "
+                                                 r"needs Docker Engine 29.0 \(API 1.52\) or "
+                                                 r"later; nothing deployed$"):
+                deploy.deploy(self.scenario, "laptop", docker=fake, timeout=30,
+                              sleep=lambda s: None, systemd=systemd)
+            self.assertEqual([c for c in fake.calls if c[0] != "version"], [])
+            self.assertEqual(systemd.files(), set())
+            self.assertEqual(localimpl.read_state(self.ldir)["stage"], "rendered")
 
     def test_a_unit_that_cannot_be_enabled_fails_the_step_and_is_removed(self):
         systemd = fake_systemd(self.tmp)

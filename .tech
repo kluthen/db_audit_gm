@@ -242,6 +242,44 @@
 # deb13u2 (CVE-2026-96512 needs a NOTBEFORE or NOTAFTER sudoers rule; no
 # brick has one).
 #
+# v1.1 wave 3 (chunks 7, 8, 9, 12; G4's post-change check at the wave gate,
+# 2026-11-27, branch v1.1-w3 f119d29): bastion 0.9.0 rebuilt --pull
+# --no-cache at the gate (image 6c80e73da137, Debian 13.8) with chunk 8's
+# request path. dpkg-query read by the advisor in it and in wave 2's 0.9.0
+# (22fb123907d0) and diffed, 168 -> 171 packages: added sudo
+# 1.9.16p2-3+deb13u5, fcgiwrap 1.1.0-16, spawn-fcgi 1.6.6-1, libfcgi0t64
+# 2.4.5-0.1 and systemd-standalone-sysusers 257.13-1~deb13u1; removed systemd
+# and libsystemd-shared 257.13-1~deb13u1 (spec D713: the named
+# systemd-standalone-sysusers meets openssh-server's sysusers dependency;
+# libsystemd0 and libudev1 stay, as before); nothing else moved. OSV
+# Debian:13: sudo deb13u5 2 (CVE-2026-82474 and CVE-2005-1119, see the sudo
+# entry), fcgiwrap, spawn-fcgi and fcgi 0; the systemd source at 257.13-1~deb13u1
+# 6 (homed, oomd, journald and older), none in a component the image now
+# holds: systemd-standalone-sysusers is that source's one binary here, run
+# only by dpkg at build, so the image carries less of systemd than wave 2's.
+# NVD: sudo 1.9.16p2's three matches are Debian-fixed (accepted below, one of
+# them low), fastcgi:fcgi 2.4.5 and lighttpd:spawn-fcgi 1.6.6 0 (their
+# entries); fcgiwrap has no CPE. The path, read in the built files: nginx's
+# `location = /console/request` (GET and POST only, 4k bodies, a fixed
+# SCRIPT_FILENAME, no request header passed, HTTP_PROXY empty) to the unix
+# socket /run/fcgiwrap/fcgiwrap.sock, 0660 root:www-data in /run/fcgiwrap,
+# root:www-data 0750; spawn-fcgi (s6 service fcgiwrap) makes the socket as
+# root, then execs (-n, no fork) s6-setuidgid www-data, which execs fcgiwrap:
+# nothing of the path stays root but gm-fogbank-request, which sudo runs once
+# per request (Perl, env_reset, every argument checked before the spool;
+# the spool root 0700 under /run/spool, sudo's log in /run/gm, root 0700).
+# brick.yaml keeps SETUID, SETGID and AUDIT_WRITE, no no-new-privileges
+# (sudo is setuid root). Python under tools/gm (chunks 7, 9, 12): standard
+# library only, no new third-party import; chunk 12's one Engine API call
+# (docker.set_service_swap: http.client over `docker system dial-stdio`,
+# the GM's own Docker access, the service name from the GM's
+# implementation file) needs Docker Engine 29.0, API 1.52, for a game with
+# servers (spec D724; both hosts above it, see their entries). cve-watch
+# check on v1.1-w3 (2026-11-27, exit 1): 19 exposed at or above medium, 23
+# below, 124 accepted, the same as at wave 2's gate and chunk 8's check: wave
+# 3 introduced and fixed none that cve-watch can see. No other brick was
+# rebuilt; postgres 0.6.0 and the eight others are as wave 2 left them.
+#
 # Exposure class (owner ruling D648, applied from v1.1's dependency checks on
 # by D681; v1.2 master spec 10). Each [[platform]] carries `exposure`:
 # - "exposed": full treatment (to-do items, per-CVE triage and acceptance).
@@ -276,18 +314,19 @@
 # postgres-exporter's and in grafana's and prometheus'). postgres, pgbouncer
 # and scheduler have no lockfile or SBOM (Debian and PGDG packages only).
 schema = 1
-updated = 2026-11-26
+updated = 2026-11-27
 
 [stack]
 languages = ["Python 3.13", "POSIX shell", "Perl 5.40 (postgres brick: vault-post with core HTTP::Tiny, pgBadger, pgCluu; health-check brick: check_postgres, health-run; bastion brick: html-ids, and from 0.9.0 render-console, the fogbank CLI and pgBadger, on core JSON::PP)"]
 frameworks = ["FastAPI 0.162 (api brick)", "Uvicorn 0.54", "Pydantic 2.14", "psycopg 3.3 (api, pure Python over PGDG libpq 19)"]
 runtime = ["Docker Engine 29 (swarm mode)", "s6-overlay 3.2", "cron 3.0pl1 (Debian, postgres and health-check bricks)"]
-base_image = ["debian:13-slim (Debian 13.8 trixie in postgres 0.6.0 and bastion 0.9.0; 13.7 in the eight bricks not rebuilt since v0.7)"]
+base_image = ["debian:13-slim (Debian 13.8 trixie in postgres 0.6.0 and bastion 0.9.0, rebuilt --pull --no-cache 2026-11-27; 13.7 in the eight bricks not rebuilt since v0.7)"]
+web = ["nginx 1.26 (Debian, bastion web front and health-check status page)", "fcgiwrap 1.1 with libfcgi 2.4.5 and spawn-fcgi 1.6 (Debian; bastion 0.9.0, the Fogbank console's form handler as www-data)"]
+privilege = ["sudo 1.9.16p2 (Debian; the bricks' sudo wrappers, and from bastion 0.9.0 the Fogbank request wrapper alone)"]
 data = ["PostgreSQL 19 (PGDG, server, client and libpq in every brick using one; TLS on from postgres 0.5.0, now 0.6.0)", "pg_cron 1.6 (PGDG)", "pgaudit 19.0 (PGDG)", "PgBouncer 1.26 (PGDG)"]
 monitoring = ["Prometheus 3.16", "postgres_exporter 0.21", "Grafana 13.3 (bundled Prometheus data source 13.2)", "pgwatch 6.2 (pgwatch brick, Prometheus sink)", "check_postgres 2.26 (Debian, health-check brick)", "pgBadger 13.3 (PGDG, postgres and bastion bricks)", "pgCluu 5.0 (PGDG, postgres brick)"]
 bricks = ["postgres 0.6.0", "bastion 0.9.0", "prometheus 0.2.2", "postgres-exporter 0.2.1", "grafana 0.4.0", "scheduler 0.4.0", "pgbouncer 0.1.2", "api 0.1.1", "pgwatch 0.1.1", "health-check 0.1.1"]
 rendering = ["cmark-gfm 0.29 (Debian, bastion starter-pack page)"]
-web = ["nginx 1.26 (Debian, bastion web front and health-check status page)"]
 clients = ["curl 8.14 (Debian; the bastion players' HTTP client from bastion 0.5.0, now 0.9.0, and in seven other bricks)"]
 tools = ["jq 1.7 (Debian; bastion 0.9.0, grafana 0.4.0, postgres-exporter 0.2.1)", "tmux 3.5 (Debian; bastion 0.9.0)"]
 bastion_tools = ["psql 19 (PGDG)", "OpenSSH client 10.0", "curl 8.14", "jq 1.7", "tmux 3.5", "openssl 3.5", "less, nano, vim-tiny", "pgBadger 13.3 (from 0.9.0)", "the fogbank CLI (Perl, from 0.9.0)", "the web front: nginx 1.26 and cmark-gfm 0.29, and from 0.9.0 the Fogbank console's pages (render-console, Perl)"]
@@ -311,9 +350,9 @@ internal = ["bricks/api/requirements.txt", "bricks/postgres-exporter/sbom/"]  # 
 name = "Docker Engine (armenelos, swarm manager)"
 exposure = "exposed"
 host = true
-version = "29.9.3"
+version = "29.10.0"
 cpe = "cpe:2.3:a:docker:engine"
-source = "host: docker version on armenelos, 2026-11-16 (client and server 29.9.3, Go 1.26.10, containerd v2.4.2, runc 1.5.2; 29.9.1 on 2026-10-26). NVD (cve-watch latest --version 29.9.3): 0, 2026-11-16"
+source = "host: docker version on armenelos, 2026-11-27 (client and server 29.10.0, API 1.57, Go 1.27.4, containerd v2.4.2, runc 1.5.3; 29.9.3 on 2026-11-16, 29.9.1 on 2026-10-26). NVD (cve-watch latest --version 29.10.0): 0, 2026-11-27. From v1.1 (spec D724, interfaces 11.3) gmctl refuses a game with Fogbank servers on an engine below 29.0 (API 1.52, SwapBytes' first), and sets a server's swap by its one direct Engine API call over docker system dial-stdio, with the GM's own Docker access"
 
 [[platform]]
 name = "Docker Engine (VPS vps-5718ad52, swarm worker from v0.3 wave 3)"
@@ -321,7 +360,7 @@ exposure = "exposed"
 host = true
 version = "29.9.2"
 cpe = "cpe:2.3:a:docker:engine"
-source = "host: ssh vps docker version, 2026-10-26 (client and server 29.9.2, Go 1.26.10, containerd v2.4.2, runc 1.5.2); upgraded by the owner from 28.5.1 the same day"
+source = "host: ssh dbagm-vps docker version, 2026-11-27 (client and server 29.9.2, API 1.56, Go 1.26.10, containerd v2.4.2, runc 1.5.2; the same as on 2026-10-26, when the owner upgraded it from 28.5.1). NVD (cve-watch latest --version 29.9.2): 0, 2026-11-27. Above v1.1's engine floor for a game with servers (29.0, API 1.52; spec D724)"
 
 # --- the shared base of every brick -------------------------------------------
 
@@ -329,7 +368,7 @@ source = "host: ssh vps docker version, 2026-10-26 (client and server 29.9.2, Go
 name = "Debian (base image debian:13-slim)"
 exposure = "exposed"
 version = "13.8"
-source = "bricks/*/Dockerfile FROM debian:13-slim (floating tag). 13.8 (point release, 2026-11-23) in postgres 0.6.0, built --pull --no-cache 2026-11-24 (v1.1 wave 1, chunk 3; rebuilt the same way at wave 2's gate, 2026-11-26), and in bastion 0.9.0, built --pull 2026-11-26 (v1.1 wave 2, chunk 6; /etc/debian_version 13.8); the eight other bricks keep images built on 13.7 (2026-10-26 to 2026-11-20) until their next --pull rebuild. No cpe: debian:debian_linux matches distribution-wide CVEs, not this image's packages; the packages that matter are listed below"
+source = "bricks/*/Dockerfile FROM debian:13-slim (floating tag). 13.8 (point release, 2026-11-23) in postgres 0.6.0, built --pull --no-cache 2026-11-24 (v1.1 wave 1, chunk 3; rebuilt the same way at wave 2's gate, 2026-11-26), and in bastion 0.9.0, built --pull 2026-11-26 (v1.1 wave 2, chunk 6; /etc/debian_version 13.8) and rebuilt --pull --no-cache at wave 3's gate (6c80e73da137, 2026-11-27, 13.8); the eight other bricks keep images built on 13.7 (2026-10-26 to 2026-11-20) until their next --pull rebuild. No cpe: debian:debian_linux matches distribution-wide CVEs, not this image's packages; the packages that matter are listed below"
 
 [[platform]]
 name = "s6-overlay"
@@ -349,7 +388,7 @@ name = "sudo"
 exposure = "exposed"
 version = "1.9.16p2"
 cpe = "cpe:2.3:a:sudo_project:sudo"
-source = "Debian sudo 1.9.16p2-3+deb13u2 in the nine v0.6 images other than bastion (apt, unpinned; dpkg-query 2026-11-16, v0.6 gate G5). postgres 0.6.0 (b5766c78228b, v1.1 wave 2's gate, dpkg-query 2026-11-26): 1.9.16p2-3+deb13u5, which fixes CVE-2026-96512 (TZ shifts a NOTBEFORE/NOTAFTER sudoers rule's window; OSV Debian:13 deb13u2: 3, deb13u5: 2); the eight other images keep deb13u2, not reachable there: no sudoers rule in any brick uses NOTBEFORE or NOTAFTER (grep 2026-11-26). Open on deb13u5 with no trixie fix: CVE-2026-82474 (intercept mode in ptrace mode skips execveat; no brick sets intercept) and CVE-2005-1119. bastion 0.9.0 still has no sudo: chunk 8 (v1.1 wave 3, spec D684) adds it there, exposed with the bastion"
+source = "Debian sudo 1.9.16p2-3+deb13u2 in the nine v0.6 images other than bastion (apt, unpinned; dpkg-query 2026-11-16, v0.6 gate G5). postgres 0.6.0 (b5766c78228b, v1.1 wave 2's gate, dpkg-query 2026-11-26): 1.9.16p2-3+deb13u5, which fixes CVE-2026-96512 (TZ shifts a NOTBEFORE/NOTAFTER sudoers rule's window; OSV Debian:13 deb13u2: 3, deb13u5: 2); the eight other images keep deb13u2, not reachable there: no sudoers rule in any brick uses NOTBEFORE or NOTAFTER (grep 2026-11-26). Open on deb13u5 with no trixie fix: CVE-2026-82474 (intercept mode in ptrace mode skips execveat; no brick sets intercept) and CVE-2005-1119. bastion 0.9.0 (6c80e73da137, rebuilt --pull --no-cache at v1.1 wave 3's gate; dpkg-query 2026-11-27): 1.9.16p2-3+deb13u5, the build asserting SUDO_FLOOR=1.9.16p2-3+deb13u5 (dpkg --compare-versions, no exact pin) and visudo -c; exposed with the bastion (spec D684). Its rules, /etc/sudoers.d/gm-player (root:root 0440): two lines, player and www-data ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request, no other tag, no SETENV, sudoedit, CHROOT, CWD, NOTBEFORE, NOTAFTER or INTERCEPT; Defaults env_reset, secure_path, logfile=/run/gm/sudo.log, !syslog; the group sudo empty, player in neither sudo nor www-data (asserted at build). So CVE-2026-82474, -96512 and CVE-2005-1119 stay unreachable there too; when NVD analyses CVE-2026-82474 the sweep will raise it (high upstream): triage it not reachable"
 
 [[platform]]
 name = "OpenSSL"
@@ -394,6 +433,20 @@ exposure = "exposed"
 version = "1.26.3"
 cpe = "cpe:2.3:a:f5:nginx_open_source"
 source = "Debian nginx and nginx-common 1.26.3-3+deb13u11 (DSA-6642-1) in bastion 0.6.0 (now 0.7.0, the same, 2026-11-20) and health-check 0.1.1 since their --no-cache rebuilds of v0.6 wave 4's G9.2 (2026-11-19, dpkg-query read by the advisor 2026-11-20; apt, unpinned; deb13u10 before, from gate G9). health-check serves static files only on :8080 under /health/, reached only through the bastion's web_routes: GET and HEAD, autoindex and server_tokens off, no libnginx-mod-* package and no module loaded, no proxy, fastcgi, uwsgi, scgi, grpc, dav, charset, rewrite, mail or stream directive, no HTTP/2 or 3 (asserted by the Dockerfile on nginx -T), so NVD's module CVEs on 1.26.3 (proxy_v2, grpc, charset, rewrite) have no code path there. The Debian tracker lists only 2 unimportant trixie issues (CVE-2009-4487, CVE-2013-0337; 2026-11-04). G8, 2026-11-19: both images still at deb13u10 (wave 3's --no-cache build came at 12:21 UTC, before the DSA). DSA-6642-1 (2026-11-19 14:40 UTC) fixes 9 CVEs at 1.26.3-3+deb13u11, none reachable in either config: CVE-2026-113425 (mail proxy; mail is a dynamic module, no libnginx-mod-* installed), CVE-2026-118899 (listen ... ssl with TLSv1.3; no TLS listener), CVE-2026-120967 and CVE-2026-123640 (stream ssl_verify_client, ssl_preread; no stream), CVE-2026-121810 (HTTP/3), CVE-2026-123007 and CVE-2026-123633 (HTTP/2; neither config enables http2), CVE-2026-123634 (proxy to a variable server name plus an SSI or mirror subrequest; the bastion proxies its web_routes to set variables but has no ssi or mirror), CVE-2026-125283 (try_files with alias and a map variable built from regex captures; the bastion's only map is $http_upgrade -> $connection_upgrade, no capture, used in neither). NVD has not analysed them yet (cve-watch latest: none listed); OSV Debian:13 nginx deb13u10 lists them, deb13u11 leaves CVE-2026-120993 (stream ssl with proxy_protocol v2; no stream, no fix) and the two unimportant ones. The fix arrives with a --no-cache rebuild of health-check and bastion (bastion's also takes PGDG's libpq5 19.0, see the header). G9.2 (2026-11-20): both images run deb13u11, so the nine are fixed in them; OSV Debian:13 nginx 1.26.3-3+deb13u11 leaves CVE-2026-120993 (stream, none here, no fix) and the two unimportant ones. NVD has still not analysed the nine (cve-watch latest --version 1.26.3, 2026-11-20); once it does they match 1.26.3 here as backport false positives, settled by the Debian tracker. Watch: the Debian tracker's nginx. Release gate (2026-11-20, afternoon): NVD has now analysed DSA-6642-1's CVEs and newly matches older ones on 1.26.3, 14 at or above medium not covered below: eight of DSA-6642-1's nine (CVE-2026-113425, -118899, -121810, -123007, -123633, -123634, -123640, -125283; fix 1.30.7), CVE-2026-15176, -97205 and -97629 (2026-10-14; Debian fixed them at deb13u10) and CVE-2026-42533, -56434 and -60005 (2026-07-15; OSV Debian:13 does not list them on deb13u8 or later). OSV Debian:13 nginx 1.26.3-3+deb13u11: 3 (CVE-2009-4487, CVE-2013-0337, CVE-2026-120993): all 14 are backport false positives on these images, accepted below until 2027-05-01 (owner ruling at G11, 2026-11-20)"
+
+[[platform]]
+name = "libfcgi (FastCGI fcgi2; bastion form handler, under fcgiwrap)"
+exposure = "exposed"
+version = "2.4.5"
+cpe = "cpe:2.3:a:fastcgi:fcgi"
+source = "Debian libfcgi0t64 2.4.5-0.1 with fcgiwrap 1.1.0-16 in bastion 0.9.0 (6c80e73da137, v1.1 wave 3's gate, dpkg-query 2026-11-27; apt, unpinned; the build asserts LIBFCGI_FLOOR=2.4.5-0.1). fcgiwrap runs as www-data with no capability (s6 service fcgiwrap) and runs the console's form handler /usr/local/lib/gm/fogbank-form for nginx's location = /console/request, on the unix socket /run/fcgiwrap/fcgiwrap.sock (0660 root:www-data, never TCP): web-reachable through the open front, so exposed with the bastion. libfcgi parses the FastCGI stream nginx sends; 2.4.5 fixes CVE-2025-23016 (a heap overflow in the stream's name and value lengths, which NVD has not configured, hence the socket out of player's reach). fcgiwrap has no CPE on NVD (checked 2026-11-27; watch the Debian tracker). NVD (cve-watch latest --version 2.4.5): 0, 2026-11-27; OSV Debian:13 fcgi and fcgiwrap: 0"
+
+[[platform]]
+name = "spawn-fcgi (bastion, starts fcgiwrap)"
+exposure = "exposed"
+version = "1.6.6"
+cpe = "cpe:2.3:a:lighttpd:spawn-fcgi"
+source = "Debian spawn-fcgi 1.6.6-1 in bastion 0.9.0 (6c80e73da137, v1.1 wave 3's gate, dpkg-query 2026-11-27; apt, unpinned; asserted installed at build). Run by the s6 service fcgiwrap as root only to make the socket (spawn-fcgi -n -s /run/fcgiwrap/fcgiwrap.sock -M 0660 -G www-data), then it execs s6-setuidgid www-data /usr/sbin/fcgiwrap in its place: no network input. NVD: no advisory on lighttpd:spawn-fcgi, any version (2026-11-27); OSV Debian:13: 0"
 
 [[platform]]
 name = "pg_cron (PostgreSQL extension, postgres brick)"

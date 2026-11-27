@@ -2,6 +2,7 @@
 
 import contextlib
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -10,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -92,6 +94,60 @@ def image_id(image):
     return "sha256:" + hashlib.sha256(f"id:{image}".encode()).hexdigest()
 
 
+# --- The Engine API over `docker system dial-stdio` (interfaces §11.2) ----------
+
+API_VERSION = "1.57"            # the fakes' engines' API, above the floor (1.52)
+
+
+def read_api_request(stdin):
+    """The HTTP request docker.dial feeds `docker system dial-stdio`, read
+    from its input (a descriptor or a binary file): `(method, path, query,
+    body)`, the path unquoted, `body` the JSON sent (None when empty)."""
+    def read(n):
+        return os.read(stdin, n) if isinstance(stdin, int) else stdin.read(n)
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = read(65536)
+        if not chunk:
+            break
+        data += chunk
+    head, _, body = data.partition(b"\r\n\r\n")
+    lines = head.decode().split("\r\n")
+    method, target, _ = lines[0].split(" ", 2)
+    length = next((int(line.split(":", 1)[1]) for line in lines[1:]
+                   if line.lower().startswith("content-length:")), 0)
+    while len(body) < length:
+        chunk = read(length - len(body))
+        if not chunk:
+            break
+        body += chunk
+    path, _, query = target.partition("?")
+    return (method, urllib.parse.unquote(path), dict(urllib.parse.parse_qsl(query)),
+            json.loads(body) if body else None)
+
+
+def api_answer(status, content, chunked=True):
+    """An engine's HTTP/1.1 answer, `content` as its JSON body, chunked (as
+    the engine sends any body over 2 KiB) unless `chunked` is false."""
+    body = json.dumps(content).encode()
+    head = (f"HTTP/1.1 {status} {http.client.responses.get(status, 'Unknown')}\r\n"
+            f"Api-Version: {API_VERSION}\r\nContent-Type: application/json\r\n"
+            "Connection: close\r\n")
+    if not chunked:
+        return (head + f"Content-Length: {len(body)}\r\n\r\n").encode() + body
+    out = (head + "Transfer-Encoding: chunked\r\n\r\n").encode()
+    for i in range(0, len(body), 100):
+        piece = body[i:i + 100]
+        out += f"{len(piece):x}\r\n".encode() + piece + b"\r\n"
+    return out + b"0\r\n\r\n"
+
+
+def service_swap(service_object):
+    """A service's `SwapBytes` as the Engine API reads it, None when unset."""
+    return (((service_object.get("Spec") or {}).get("TaskTemplate") or {})
+            .get("Resources") or {}).get("SwapBytes")
+
+
 class FakeDocker:
     """Stands in for tools.gm.docker.Docker: records every call and keeps an
     in-memory engine (services, networks, volumes, configs, secrets, each
@@ -114,15 +170,29 @@ class FakeDocker:
     would make (no SSH agent); `ids` gives images other ids; `docker save`
     streams an image and `docker load` adds it. `networks` gives the engine's
     own networks, `{name: [subnet, ...]}`, unlabelled; `docker network
-    inspect` reports each network's subnets (a stack's overlay its `ipam`'s)."""
+    inspect` reports each network's subnets (a stack's overlay its `ipam`'s).
+
+    The Engine API (v1.1, interfaces §11.2): `docker system dial-stdio`
+    answers a service's read and update from `api_services`, each service
+    as the API reads it (`ID`, `Version.Index`, `Spec`), made from its
+    labels on its first read and dropped by `docker stack deploy` (whose
+    stack file has no swap); `api_requests` records `(method, path, query,
+    body)`; `keeps_swap=False` makes an update drop `SwapBytes`, as an
+    engine below the floor does. `versions` is what `docker version`
+    reports, `{"client": (version, API version), "server": (...)}`."""
 
     KINDS = ("service", "network", "volume", "config", "secret")
 
     def __init__(self, swarm=("active", True), images=True, health="healthy", fail=None,
                  endpoint=None, missing=(), reachable=True, name=None, nodes=None,
-                 unattended=True, ids=None, networks=None):
+                 unattended=True, ids=None, networks=None, versions=None, keeps_swap=True):
         from tools.gm.docker import Docker
         self._docker = Docker(endpoint)
+        self.versions = dict(versions or {"client": ("29.10.0", API_VERSION),
+                                          "server": ("29.9.1", API_VERSION)})
+        self.keeps_swap = keeps_swap
+        self.api_services = {}          # service -> the Engine API's service object
+        self.api_requests = []
         self.endpoint = endpoint
         self.name = name or FAKE_ENGINE_NAME
         self.nodes = (dict(nodes) if nodes is not None
@@ -227,11 +297,56 @@ class FakeDocker:
     def called(self, *prefix):
         return [c for c in self.calls if tuple(c[:len(prefix)]) == prefix]
 
+    def swap(self, service):
+        """The service's `SwapBytes` as the Engine API last set it."""
+        return service_swap(self.api_services.get(service) or {})
+
+    def replicas(self, service):
+        spec = (self.api_services.get(service) or {}).get("Spec") or {}
+        return ((spec.get("Mode") or {}).get("Replicated") or {}).get("Replicas")
+
+    def _api_service(self, ref):
+        for name, obj in self.api_services.items():
+            if ref in (name, obj["ID"]):
+                return obj
+        if ref not in self.objects["service"]:
+            return None
+        obj = {"ID": f"id-{ref}", "Version": {"Index": 10},
+               "Spec": {"Name": ref, "Labels": dict(self.objects["service"][ref]),
+                        "TaskTemplate": {"ContainerSpec": {"Image": "image"},
+                                         "Resources": {"Limits": {}}},
+                        "Mode": {"Replicated": {"Replicas": 0}}}}
+        self.api_services[ref] = obj
+        return obj
+
+    def _engine_api(self, stdin):
+        method, path, query, body = read_api_request(stdin)
+        self.api_requests.append((method, path, query, body))
+        parts = path.strip("/").split("/")
+        obj = self._api_service(parts[1]) if len(parts) > 1 and parts[0] == "services" else None
+        if obj is None:
+            return api_answer(404, {"message": f"service {parts[-1]} not found"})
+        if method == "GET" and len(parts) == 2:
+            return api_answer(200, obj)
+        if method == "POST" and parts[2:] == ["update"]:
+            if int(query.get("version", -1)) != obj["Version"]["Index"]:
+                return api_answer(500, {"message": "rpc error: code = Unknown desc = update "
+                                                   "out of sequence"})
+            spec = json.loads(json.dumps(body))
+            if not self.keeps_swap:
+                ((spec.get("TaskTemplate") or {}).get("Resources") or {}).pop("SwapBytes", None)
+            obj["Spec"] = spec
+            obj["Version"]["Index"] += 1
+            return api_answer(200, {"Warnings": None}, chunked=False)
+        return api_answer(404, {"message": f"page not found: {method} {path}"})
+
     def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None,
-            env=None, new_session=False):
+            env=None, new_session=False, binary=False):
         from tools.gm.docker import DockerError
         args = [str(a) for a in args]
         self.calls.append(args)
+        if args == ["system", "dial-stdio"] and self.reachable:
+            return subprocess.CompletedProcess(args, 0, self._engine_api(stdin), b"")
         if new_session and env is not None and "SSH_AUTH_SOCK" not in env \
                 and not self.unattended:
             stderr = f"{self.name}: Permission denied (publickey)."
@@ -287,7 +402,14 @@ class FakeDocker:
         if not self.reachable:
             return (1, UNREACHABLE)
         if cmd == "version":
-            return "29.9.1\n"
+            fmt = args[args.index("--format") + 1] if "--format" in args else ""
+            if "APIVersion" not in fmt:
+                return self.versions["server"][0] + "\n"
+            for side in ("Client", "Server"):
+                version, api = self.versions[side.lower()]
+                fmt = fmt.replace(f"{{{{.{side}.Version}}}}", version)
+                fmt = fmt.replace(f"{{{{.{side}.APIVersion}}}}", api)
+            return fmt + "\n"
         if cmd == "info" and "{{.Name}}" in args:
             return self.name + "\n"
         if args[:2] == ["node", "ls"]:
@@ -333,6 +455,7 @@ class FakeDocker:
             where = {}
             for svc, spec in stack["services"].items():
                 self.add("service", f"{gid}_{svc}", ns)
+                self.api_services.pop(f"{gid}_{svc}", None)     # the stack file has no swap
                 for constraint in ((spec.get("deploy") or {}).get("placement") or {}) \
                         .get("constraints") or []:
                     if constraint.startswith("node.hostname == "):
@@ -401,6 +524,8 @@ class FakeDocker:
                 if name not in self.objects[cmd]:
                     return (1, f"no such {cmd}: {name}")
                 del self.objects[cmd][name]
+                if cmd == "service":
+                    self.api_services.pop(name, None)
             return ""
         if cmd == "exec":
             if isinstance(input, str) and "json_agg(datname" in input:
