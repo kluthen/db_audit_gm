@@ -613,3 +613,40 @@ Take the next number from `doc-ids`; no ID is reused.
   already scraped wherever a Prometheus watches the server. Now in:
   [v1.1 master spec](versions/v1.1/master-spec.md#105-the-five-new-faults) 10.5;
   [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#10-a-provider-faults-sealed-check-capture-w3) 10.7.
+- **D718 (2026-11-27, spec-writer under the owner's delegation, wave 3's
+  notes, chunk 9's finding): a server has no swap.** Docker gives a Swarm
+  service as much swap as its memory, so a job died only near twice its
+  type's memory, on a host with swap alone: the figures stopped being the
+  cgroup's own, and a fault's fix depended on the host. Swap 0 on servers
+  only, set after a zero-replica deploy (a stack file can't), built by
+  inserted chunk 12. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#63-types)
+  6.3, 6.8, 6.9, 12; [build plan](versions/v1.1/build-plan.md) chunks 11, 12.
+- **D719 (2026-11-27, spec-writer under the owner's delegation, wave 3's
+  notes): a fake game refuses a `managed-db` server that archives or
+  preloads `pg_cron`,** at the deployment's hold, with the fill's
+  message, before any `ALTER SYSTEM` reaches it. No v1.1 scenario has
+  one; the hold has no other means there. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging)
+  6.9; [build plan](versions/v1.1/build-plan.md) chunk 12.
+- **D720 (2026-11-27, spec-writer under the owner's delegation, wave 3's
+  notes): 7.6 lists files only when the seed turns file logging on,** and
+  the example's `bookings` seed carries the brick's logging block
+  (`fixture-fogbank`'s has the collector off). Now in: [v1.1 master spec](versions/v1.1/master-spec.md#76-logs)
+  7.6, 12; [build plan](versions/v1.1/build-plan.md) chunk 11.
+- **D721 (2026-11-27, spec-writer under the owner's delegation, wave 3's
+  notes): chunk 8's console and CLI choices confirmed as built:** a
+  fifth form, download a log file (access model 5 already allows it);
+  the forms in a "Requests" section before the events; resize offering
+  the ladder but the current type; a 3 s refresh with no limit; exits
+  0/1/2. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#83-forms) 8.3, 8.4.
+- **D722 (2026-11-27, the driver's ruling at chunk 9's resume; form by
+  spec-writer): `capacity-undersized-server` fixes its job at 02:00,**
+  `tail_covers` being a literal `"HH:MM"` in a fault definition, as
+  `scheduler-batch-at-peak` fixes 12:00. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#105-the-five-new-faults)
+  10.5, 12, 19; [build plan](versions/v1.1/build-plan.md) chunk 11.
+- **D723 (2026-11-27, spec-writer under the owner's delegation, wave 3's
+  notes): the capacity fault's `runner` stays checked against
+  `applies_to` only (W3 §10.6 as written); its check tests the runner
+  first,** so a `postgres` runner fails the setup's early check, not the
+  evaluation after the players' fix. No new loader rule for one fault.
+  Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#104-the-capacity-check-capacity-undersized-server)
+  10.4; [build plan](versions/v1.1/build-plan.md) chunk 12.

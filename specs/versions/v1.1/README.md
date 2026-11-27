@@ -13,7 +13,9 @@ allowlist (D689, D690), `load-data` on a managed server (D691, D692),
 the shared reserve a known limit (D693), the fill on a managed server
 (D694); capture W2, the interfaces wave 2 builds to, recorded on
 2026-11-25 (D699–D702); capture W3, a provider fault's sealed check,
-recorded in wave 3 on 2026-11-27 (D714–D717); the build plan is at v9.
+recorded in wave 3 on 2026-11-27 (D714–D717); wave 3's notes, a server
+with no swap among them, chunk 12 inserted for it (D718–D723); the
+build plan is at v10.
 
 ## Goal
 
@@ -48,9 +50,9 @@ The research is on branch `research/fake-cloud`.
 |---|---|---|
 | [master-spec.md](master-spec.md) | The consolidated specification | approved (D678), amended in wave 1 |
 | [access-model.md](access-model.md) | Who may do what with Fogbank: a delta on the access model in force at v1.0's release | approved (D678), amended in wave 1 |
-| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v9 |
+| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v10 |
 | [wave-log.md](wave-log.md) | The build's execution record | the driver's |
-| [fogbank-interfaces.md](fogbank-interfaces.md) | Capture W2: the labels, `implementation.yaml`'s provider block, the state file, events, requests and `requests.py`, the action registry, the secret's condition, which chunks 4 to 8 build to; capture W3 (§10): what a provider fault's sealed check receives, which chunk 9 builds to | settled v4 (D699–D702, D704, D707, D712, D714–D717) |
+| [fogbank-interfaces.md](fogbank-interfaces.md) | Capture W2: the labels, `implementation.yaml`'s provider block, the state file, events, requests and `requests.py`, the action registry, the secret's condition, which chunks 4 to 8 build to; capture W3 (§10): what a provider fault's sealed check receives, which chunk 9 builds to | settled v5 (D699–D702, D704, D707, D712, D714–D717, D723) |
 | [fogbank-cloud.md](fogbank-cloud.md), [fogbank-managed-db.md](fogbank-managed-db.md), [fogbank-console.md](fogbank-console.md), [fogbank-formats.md](fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; the working record until v1.1 is archived |
 | [skerrow-ferries-cloud/](skerrow-ferries-cloud/scenario.yaml) | The example scenario's draft: `scenario.yaml`, the answer key, the brief, the GM's notes | a draft out of the loader's reach until build plan chunk 11 moves it to `scenarios/` |
 

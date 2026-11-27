@@ -1,6 +1,7 @@
 # v1.1 — Fogbank interfaces (captures W2 and W3)
 
-Status: v4 (2026-11-27), settled. v4: capture W3, what a provider
+Status: v5 (2026-11-27), settled. v5: wave 3's note on the capacity
+check's runner (§10.4, §10.6; spec D723). v4: capture W3, what a provider
 fault's sealed check receives (§10; spec D714–D717), recorded in wave 3
 when chunk 9 stopped on it. v3: the players' form of a GM request
 (§4.1, §4.2, §5.1, §7; spec D712). v2: wave 2's choices written in
@@ -858,6 +859,12 @@ file whose `type` is `CHECK_SERVER_TYPE`, whose `cpu_peak` and
     server, the scheduler whose job's queries it serves;
   - `job`: the job's name, as `check-runs` takes it;
   - `key`: the job's key, for the signature (§10.7).
+
+  The loader checks `runner` as §10.6 says, against `applies_to` only,
+  so a `postgres` node passes as runner. The check tests its runner
+  first, before any verdict: with no `check-runs` on the node it cannot
+  judge (exit 2), so the setup's early check fails on it before the
+  hand-over (spec D723).
 
   The `CHECK_SERVER_*` and `CHECK_USE_*` figures are the instance's node's,
   the server's, wherever the check runs.
