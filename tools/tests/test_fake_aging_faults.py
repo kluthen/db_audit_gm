@@ -231,8 +231,8 @@ CAPACITY_PARAMS = {"type": "std.s", "runner": "export", "job": "nightly-export",
 
 def fogbank_with_export(sdir, params=None):
     """A copy of fixture-fogbank at `sdir` with the scheduler 0.4.0 server
-    export (fixtures/fogbank-export: vm, std.s, its nightly job needing
-    about 640 MiB) and the `aging:` a scheduler node requires, f2 the
+    export (fixtures/fogbank-export: vm, std.s, no swap, its nightly job
+    needing about 384 MiB) and the `aging:` a scheduler node requires, f2 the
     capacity fault on it; the fixture itself unchanged."""
     shutil.copytree(FIXTURE_FOGBANK, sdir)
     shutil.copytree(EXPORT, sdir / "nodes" / "export",
@@ -262,6 +262,54 @@ PLANT = R - 4 * 3600
 STEP = 15.0
 NODE_HEALTH = {"job": "node-health", "instance": "export:9110", "node": "export"}
 RUNS = (VT0 + 1800, PLANT + 1200, PLANT + 7200)   # one before the planting, two after
+
+
+class CapacityCheckRunner(unittest.TestCase):
+    """The capacity check tests its runner first (capture W3 §10.4; spec
+    D723): with no check-runs on its node it cannot judge (exit 2), before
+    any verdict, so the setup's early check fails on a postgres runner."""
+
+    SCRIPT = REPO_ROOT / "faults" / CAPACITY / "checks" / "fixed.sh"
+    BUILT_IN = "CHECK_RUNS=/usr/local/lib/gm/check-runs\n"
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="capacity-check-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def check(self, check_runs, **env):
+        """fixed.sh with its check-runs at `check_runs` (the node's own path
+        replaced), at the planted type; (exit code, output)."""
+        import subprocess
+        from tools.gm import checks
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn(self.BUILT_IN, text)
+        script = self.tmp / "fixed.sh"
+        script.write_text(text.replace(self.BUILT_IN, f"CHECK_RUNS={check_runs}\n"),
+                          encoding="utf-8")
+        env = {"PATH": "/usr/bin:/bin", "FAULT_JOB": "nightly-export",
+               "CHECK_SERVER_TYPE": "std.s", "CHECK_LADDER": checks.ladder_value(),
+               "CHECK_EXPECTED_TYPES": "std.m mem.s", "CHECK_SINCE": "2026-11-27T02:00:00Z",
+               **env}
+        done = subprocess.run(["sh", str(script)], env=env, capture_output=True, text=True,
+                              timeout=30)
+        return done.returncode, done.stdout
+
+    def test_no_check_runs_cannot_judge_at_the_planted_type(self):
+        rc, out = self.check(self.tmp / "absent")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("the runner is not a scheduler node", out)
+
+    def test_no_check_runs_cannot_judge_a_report_instance_either(self):
+        rc, out = self.check(self.tmp / "absent", CHECK_EXPECTED_TYPES="")
+        self.assertEqual(rc, 2, out)
+
+    def test_with_check_runs_the_planted_type_reads_present(self):
+        stub = self.tmp / "check-runs"
+        stub.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        stub.chmod(0o755)
+        rc, out = self.check(stub)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("smaller than every expected type", out)
 
 
 class CapacityFault(unittest.TestCase):

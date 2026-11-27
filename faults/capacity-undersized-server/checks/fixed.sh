@@ -13,11 +13,14 @@
 # a run unfinished (the program killed mid-run on a scheduler server, the
 # job's backend on a postgres one), so a completed run is one without a
 # kill (W3 §10.4). Exit 3: no such run yet, remaining= to the job's next
-# run. Exit 2: it cannot judge.
+# run. Exit 2: it cannot judge, first of all on a runner with no check-runs
+# (not a scheduler node), so the setup's early check fails on it before the
+# hand-over (spec D723).
 set -u
 CHECK_RUNS=/usr/local/lib/gm/check-runs
 
 cannot() { echo "cannot judge: $*"; exit 2; }
+[ -x "$CHECK_RUNS" ] || cannot "no $CHECK_RUNS on this node: the runner is not a scheduler node"
 [ -n "${FAULT_JOB:-}" ] || cannot "FAULT_JOB must be set"
 for v in CHECK_SERVER_TYPE CHECK_LADDER; do
     eval "x=\${$v:-}"
@@ -52,7 +55,6 @@ if [ -z "$fits" ]; then
 fi
 
 [ -n "${CHECK_SINCE:-}" ] || cannot "CHECK_SINCE must be set (sealed_check.judges: runs)"
-[ -x "$CHECK_RUNS" ] || cannot "no $CHECK_RUNS on this node: the runner is not a scheduler node"
 since=$("$CHECK_RUNS" since "$CHECK_SINCE") || cannot "check-runs since failed"
 runs=$("$CHECK_RUNS" runs "$FAULT_JOB" "$since") || cannot "check-runs runs $FAULT_JOB failed"
 # a run counts when it started at or after the judged moment (a start "-":

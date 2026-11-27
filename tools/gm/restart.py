@@ -65,7 +65,10 @@ events file renamed aside (the new game's first event is `seq` 1, so the
 bill is recomputed), and every server rendered at the scenario's type
 and parameter set, the players' changes lost like the rest; the new
 game's unit is written and enabled as the setup step's last act and
-started once the game is `handed-over`.
+started once the game is `handed-over`. Each server, at zero replicas in
+the stack, is started with swap 0 right after the stack's deployment
+(`provider.start_servers`; spec D718, D724), and an engine below API 1.52
+refuses the restart before anything is done (interfaces §11.3).
 
 A failure from step 3 on tears down what the restart deployed, records
 `failed` (failure stage `handed-over`) and the restart's record `failed`
@@ -550,6 +553,9 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
         raise GmError(f"restart refused: the user's systemd manager does not answer, and game "
                       f"{old} has {what} to remove; nothing done")
     docker = docker or for_local_dir(ldir)
+    floor = provider.engine_floor_refusal(docker, impl)
+    if floor:
+        raise GmError(f"restart refused: {floor}; nothing done")
     lines = [deploy.ensure_swarm(docker)]
     lines += deploy.check_hosts(docker, impl)
     missing = deploy.missing_images(docker, impl)
@@ -604,6 +610,9 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
                 result.restored = restore_volumes(docker, new_impl, record)
                 result.held = hold_standbys(docker, scenario, new_impl, record)
             deploy.stack_deploy(docker, ldir / localimpl.STACK_FILE, new)
+            if servers:
+                held = localimpl.monitoring_held(new_impl, localimpl.read_restart_record(ldir))
+                provider.start_servers(docker, new_impl, held=render.held_nodes(new_impl, held))
             deploy.wait_healthy(docker, new_impl, timeout, sleep=sleep, clock=clock)
             if from_snapshot:
                 result.slots = recreate_slots(ldir, record, docker, out=out)

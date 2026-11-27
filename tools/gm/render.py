@@ -887,11 +887,20 @@ def set_subnet(overlay, subnet):
     overlay["ipam"] = {"config": [{"subnet": subnet}]}
 
 
+def held_nodes(impl, held):
+    """The nodes a stack holds at zero: with `held`, the monitoring's (a
+    fake game before its restart, W2 item 7)."""
+    return list(localimpl.monitoring_nodes(impl)) if held else []
+
+
 def build_stack(scenario, impl, held=False):
     """The stack file's content, as a dict (Compose file format 3.8);
     `held`: the monitoring's nodes at zero replicas (a fake game before its
-    restart, W2 item 7)."""
-    held_nodes = set(localimpl.monitoring_nodes(impl)) if held else set()
+    restart, W2 item 7). Every server is at zero too, whatever `held`: a
+    stack file cannot set its swap (`docker stack deploy` refuses
+    `memswap_limit`), and provider.start_servers starts it with swap 0
+    (v1.1 master spec 6.3, 6.9; spec D718)."""
+    zero = set(held_nodes(impl, held))
     gid = impl["game_id"]
     network = localimpl.network_name(scenario)
     params = localimpl.node_parameters(scenario)
@@ -932,7 +941,7 @@ def build_stack(scenario, impl, held=False):
         limits = inode["resources"]["limits"]
         reservations = inode["resources"]["reservations"]
         svc["deploy"] = {
-            "replicas": 0 if name in held_nodes else 1,
+            "replicas": 0 if name in zero or is_server(node) else 1,
             "placement": {"constraints": [localimpl.placement_constraint(inode["host"])]},
             "resources": {
                 "limits": {"cpus": _cpus(limits["cpu"]), "memory": str(limits["memory"])},

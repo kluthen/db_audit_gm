@@ -2099,6 +2099,15 @@ class TestRenderFogbank(FogbankCopyTest):
         self.assertEqual(resources, {"limits": {"cpus": "0.25", "memory": "256M"},
                                      "reservations": {"cpus": "0.125", "memory": "128M"}})
 
+    def test_every_server_at_zero_replicas_with_no_swap_key(self):
+        # a stack file cannot set the swap (stack deploy refuses memswap_limit): deploy
+        # starts each server with swap 0 (master spec 6.9; spec D718)
+        services = self.stack["services"]
+        for name in ("db", "archive"):
+            self.assertEqual(services[name]["deploy"]["replicas"], 0, name)
+            self.assertNotIn("memswap_limit", services[name])
+        self.assertEqual(services["bastion"]["deploy"]["replicas"], 1)
+
     def test_the_initial_state_is_mounted_on_the_bastion(self):
         name = f"{self.gid}_bastion_fogbank_state"
         mounts = {m["source"]: m for m in self.stack["services"]["bastion"]["configs"]}
@@ -2212,6 +2221,7 @@ class TestRenderWithoutServers(RenderedFixture):
     def test_no_label_no_provider_kind_no_state(self):
         for svc in self.stack["services"].values():
             self.assertNotIn("labels", svc["deploy"])
+            self.assertEqual(svc["deploy"]["replicas"], 1)
             self.assertNotIn("GM_PROVIDER_KIND", svc["environment"])
         self.assertNotIn("provider", self.impl)
         self.assertFalse((self.ldir / "fogbank-state.json").exists())

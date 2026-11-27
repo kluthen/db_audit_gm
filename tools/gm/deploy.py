@@ -67,6 +67,13 @@ unit, `dbagm-<game>_provider.service` (`provider.install_unit`), written
 and enabled as the setup step's last act, and started once the stage is
 `deployed`; refused, nothing deployed, while the user's systemd manager
 does not answer. A failed setup step removes the unit with the rest.
+Each server, at zero replicas in the stack, is started with swap 0 right
+after the stack's deployment, before the health wait
+(`provider.start_servers`; master spec 6.3, 6.9; spec D718, D724); a game
+with servers is refused first on an engine below API 1.52
+(`provider.engine_floor_refusal`, interfaces §11.3). The hold
+refuses a `managed-db` server that archives or loads `pg_cron`, with the
+fill's message, before any `ALTER SYSTEM` reaches it (spec D719).
 """
 
 import ipaddress
@@ -642,10 +649,13 @@ def hold_actors(ldir, scenario, impl, docker, timeout=None):
             st["hold"] = {"at": at, "items": list(items)}
         localimpl.update_state(ldir, change)
 
+    from . import managed
     for node in hold_nodes(scenario, impl):
         r = run(node, "postgres", "the settings' survey", fill.survey_sql([]),
                 fill.psql_argv("postgres", tuples=True))
         survey = json.loads(_stdout(r).strip().splitlines()[-1])
+        if managed.is_managed(scenario.node(node)):
+            fill.managed_settings_plan(node, survey)    # no ALTER SYSTEM there (spec D719)
         sql, server = hold_plan(node, survey)
         record(server)
         if sql:
@@ -761,6 +771,9 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
             raise GmError(f"game {gid} has Fogbank servers, and the user's systemd manager does "
                           "not answer: their provider's unit cannot be installed; nothing "
                           "deployed")
+    floor = provider.engine_floor_refusal(docker, impl)
+    if floor:
+        raise GmError(f"{floor}; nothing deployed")
 
     if init_swarm and docker.hosts:
         raise GmError("--init-swarm on a playground of several hosts: the swarm's membership is "
@@ -797,6 +810,8 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
         result.credentials = generate_credentials(ldir, impl, keygen)
         result.configs, result.secrets = create_objects(docker, scenario_dir, impl)
         stack_deploy(docker, stack_file, gid)
+        if servers:
+            provider.start_servers(docker, impl, held=result.monitoring_held)
         wait_healthy(docker, impl, timeout, sleep=sleep, clock=clock,
                      skip=result.monitoring_held)
         if fake:

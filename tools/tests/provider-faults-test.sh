@@ -6,8 +6,8 @@
 # (its game id v11test-provider-faults-<6>, its bastion's SSH on 22625,
 # never 2222; its web front on 8080, which the format requires), with the
 # scheduler 0.4.0 server export of tools/tests/fixtures/fogbank-export
-# (vm, std.s; its nightly job, at 02:00 scenario time, builds 640 MiB in
-# memory) and the `aging:` a scheduler node requires, which this game never
+# (vm, std.s, no swap; its nightly job, at 02:00 scenario time, builds
+# 384 MiB in memory) and the `aging:` a scheduler node requires, which this game never
 # runs (no start-load: the program stays idle and runs no job of its own):
 #   f2 capacity-undersized-server on export (runner export, expected types
 #      std.m and mem.s), f3 cost-oversized-server on db (mem.m, target
@@ -23,7 +23,8 @@
 #     at std.s, no `phase=end`, the server's oom_kill up, its container
 #     the same; f2 present; a GM-side resize of export to std.m; f2 too
 #     soon (no completed run since the type changed); the job by hand
-#     again, completed; f2 fixed;
+#     again, completed; f2 fixed; export's memory.swap.max 0 at both
+#     types (master spec 6.3; spec D718);
 #   - once the hour of db's resize has closed and its record is in the
 #     usage file: f3 fixed;
 # then teardown, which leaves nothing labelled. f1 and f4 stay the
@@ -267,7 +268,8 @@ before=$(oom_kills)
 container=$(export_container)
 limits=$(printf 'cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max\n' | on_node export root \
     | tr '\n' ' ')
-info "f2: the job by hand at std.s (export's memory.max, memory.swap.max: $limits; oom_kill $before)"
+same "export at std.s: memory.max 256 MiB, memory.swap.max 0" "268435456 0 " "$limits"
+info "f2: the job by hand at std.s (oom_kill $before)"
 run_by_hand >"$tmp/run1.out" 2>&1; rc=$?
 same "the run at std.s killed out of memory (exit 137)" 137 "$rc"
 [ "$rc" -eq 137 ] || sed 's/^/      /' "$tmp/run1.out"
@@ -286,6 +288,9 @@ until printf 'test -s /run/scheduler/loaded\n' | on_node export root 2>/dev/null
     i=$((i + 1)); [ "$i" -lt 60 ] || break; sleep 2
 done
 same "after the resize, before a run: f2 too soon" too-soon "$(verdict f2)"
+limits=$(printf 'cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory.swap.max\n' | on_node export root \
+    | tr '\n' ' ')
+same "export at std.m: memory.max 512 MiB, memory.swap.max 0" "536870912 0 " "$limits"
 info "f2: the job by hand at std.m"
 run_by_hand >"$tmp/run2.out" 2>&1; rc=$?
 same "the run at std.m completed (exit 0)" 0 "$rc"
