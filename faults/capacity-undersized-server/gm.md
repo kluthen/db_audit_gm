@@ -23,7 +23,10 @@ or larger (`fogbank resize`, the console, or a request through the GM).
 On `report-only`, the provider refuses the write: a report instance.
 
 **Sealed check** (capture W3 §10.4). It runs on the runner
-(`sealed_check.on: runner`), on the server's figures:
+(`sealed_check.on: runner`), on the server's figures. It tests its runner
+first: with no `check-runs` there (a `postgres` node named as runner) it
+cannot judge, so the setup's early check fails before the hand-over
+(spec D723). Then:
 - a report instance (no `expected_types`): *present* throughout, judged on
   the report;
 - the type smaller than every expected type (less CPU or less memory):
@@ -39,11 +42,11 @@ On `report-only`, the provider refuses the write: a report instance.
 - The job runs at 02:00 scenario time (`tail_covers`), once a day, and
   needs more memory than the planted type and less than the smallest
   expected type, page cache and the brick's own use included.
-- On a host with swap, Docker gives a server as much swap as its type's
-  memory (`memory.swap.max` = `memory.max`), so a run is killed only
-  above twice the type's memory: size the job above twice the planted
-  type's and under twice the smallest expected type's (a job of 640 MiB
-  is killed at `std.s`, completes at `std.m`).
+- A server has no swap (`memory.swap.max` 0, master spec 6.3), so a run
+  is killed at the type's memory on any host: size the job above the
+  planted type's memory and under the smallest expected type's, once
+  each (a job of 384 MiB is killed at `std.s`, 256 MiB, and completes at
+  `std.m`, 512 MiB).
 - Not with `cost-oversized-server` or `cost-idle-server` on the same server.
 - The runner's other jobs fit the planted type, or their kills blur the
   evidence.

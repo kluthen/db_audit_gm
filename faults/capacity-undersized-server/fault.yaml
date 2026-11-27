@@ -20,7 +20,7 @@ applies_to:
     - id: postgres
       versions: ["0.6.0"]
   preconditions:
-    - the job (FAULT_JOB, a jobs.yaml job of the runner) runs at 02:00 scenario time, once a day, and needs more memory than the planted type's at every run, less than the smallest expected type's (with page cache and the brick's own use; on a host with swap, twice each, as Docker gives a server as much swap as its memory)
+    - the job (FAULT_JOB, a jobs.yaml job of the runner) runs at 02:00 scenario time, once a day, and needs more memory than the planted type's at every run, less than the smallest expected type's (with page cache and the brick's own use; a server has no swap, so once each, on any host)
     - on a scheduler server the job is a script job of that server (runner is the server); on a postgres server, a job of a scheduler node whose query the server runs (runner is that scheduler)
     - the server scraped by the prometheus brick's node-health companion for the history signature in a fake game
 

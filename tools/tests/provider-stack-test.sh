@@ -20,8 +20,8 @@
 #     printed against the 120 s health timeout;
 #   - a resize that fails its healthcheck (mem.l -> std.m with wal_buffers
 #     1500MB, which PostgreSQL zeroes at its start: more than std.m's
-#     512 MiB plus as much swap again (Docker's default), within mem.l's
-#     2 GiB, so the new container is killed out of memory and never healthy
+#     512 MiB, with no swap (v1.1 master spec 6.3; spec D718, D724), within
+#     mem.l's 2 GiB, so the new container is killed out of memory and never healthy
 #     while the old type starts again): rolled back to mem.l after 120 s,
 #     "failed: rolled back";
 #   - the bastion's state file (/run/fogbank/state.json) written by the

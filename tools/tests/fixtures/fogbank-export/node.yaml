@@ -15,7 +15,7 @@ networks: [backend]
 write_policy: fixable
 provider:
   kind: vm
-  type: std.s                       # 0.25 CPU, 256 MiB: the job needs about 640 MiB
+  type: std.s                       # 0.25 CPU, 256 MiB, no swap: the job needs about 384 MiB
   storage:
     size: 10G
     class: standard

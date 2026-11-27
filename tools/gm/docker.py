@@ -24,13 +24,24 @@ environment has too), ensured from `playground.yaml` before the first
 call: created when missing, refused when one of that name names another
 endpoint. gmctl never runs `docker context use`, and contexts outlive a
 game. Today's one-host form keeps `-H <endpoint>`.
+
+v1.1 (interfaces §11, spec D724): a server's swap, Swarm's `SwapBytes`,
+is set by gmctl's one direct Engine API call, `set_service_swap`, since
+no CLI call sets it on an existing service. Its exchanges go over `docker
+system dial-stdio`, through `Docker.run` like every other call, on the
+unversioned path; `api_versions` reads what the engine floor (API 1.52)
+is checked against.
 """
 
 import contextlib
 import hashlib
+import http.client
+import io
 import json
 import os
 import subprocess
+import threading
+import urllib.parse
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -96,14 +107,14 @@ class Docker:
         return [self] + [self.hosts[name] for name in sorted(self.hosts)]
 
     def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None,
-            env=None, new_session=False):
+            env=None, new_session=False, binary=False):
         """Run `docker <args>`; returns a CompletedProcess (text mode when
-        `input` is a str or nothing is fed). `stdin` is a file object
-        streamed to the command; `capture=False` leaves stdout and stderr to
-        the caller's terminal; `env` replaces the environment;
-        `new_session` runs it with no controlling terminal. Raises
-        DockerError on a non-zero exit when `check`."""
-        binary = isinstance(input, (bytes, bytearray))
+        `input` is a str or nothing is fed, unless `binary`). `stdin` is a
+        file object or descriptor streamed to the command; `capture=False`
+        leaves stdout and stderr to the caller's terminal; `env` replaces the
+        environment; `new_session` runs it with no controlling terminal.
+        Raises DockerError on a non-zero exit when `check`."""
+        binary = binary or isinstance(input, (bytes, bytearray))
         kwargs = {"timeout": timeout, "env": env, "start_new_session": new_session}
         if input is not None:
             kwargs["input"] = input
@@ -302,6 +313,133 @@ def swarm_nodes(docker):
         nodes[parts[0]] = {"status": parts[1], "availability": parts[2],
                            "manager_status": parts[3]}
     return nodes
+
+
+# `docker version` aligns tabs into spaces: the fields are split on "|".
+VERSIONS_FORMAT = ("{{.Client.Version}}|{{.Client.APIVersion}}|"
+                   "{{.Server.Version}}|{{.Server.APIVersion}}")
+
+
+def api_versions(docker):
+    """`docker version`'s client and server, `{"client": (version, API
+    version), "server": (...)}`, as strings (interfaces §11.3)."""
+    lines = docker.lines(["version", "--format", VERSIONS_FORMAT])
+    parts = [part.strip() for part in
+             ((lines[0] if lines else "").split("|") + ["", "", "", ""])[:4]]
+    return {"client": (parts[0], parts[1]), "server": (parts[2], parts[3])}
+
+
+def api_version_tuple(text):
+    """"1.52" as (1, 52); () when it does not read as one."""
+    try:
+        return tuple(int(part) for part in str(text).strip().split("."))
+    except ValueError:
+        return ()
+
+
+# --- The Engine API (interfaces §11.2, spec D724) ---------------------------
+
+API_TIMEOUT = 60                # seconds for one exchange over dial-stdio
+
+
+class _Answer:
+    """The bytes dial-stdio printed, as the socket http.client reads from."""
+
+    def __init__(self, data):
+        self._data = data
+
+    def makefile(self, *args, **kwargs):
+        return io.BytesIO(self._data)
+
+
+DIAL = ["system", "dial-stdio"]
+
+
+def dial(docker, request, timeout=API_TIMEOUT):
+    """`docker system dial-stdio` fed the bytes `request`; its
+    CompletedProcess, bytes out. Its input stays open until the command
+    exits, the engine having closed the connection (`Connection: close`):
+    the engine cancels a request whose client's input ends before the
+    answer (499), so `request` is written into a pipe from a thread, and
+    the pipe closed once the command is done."""
+    read_end, write_end = os.pipe()
+
+    def feed():
+        view = memoryview(request)
+        try:
+            while view:
+                view = view[os.write(write_end, view):]
+        except BrokenPipeError:
+            return          # the command exited before reading it all: its answer says why
+
+    writer = threading.Thread(target=feed, daemon=True)
+    writer.start()
+    try:
+        return docker.run(DIAL, stdin=read_end, binary=True, check=False, timeout=timeout)
+    finally:
+        os.close(read_end)
+        writer.join()
+        os.close(write_end)
+
+
+def engine_api(docker, method, path, body=None, timeout=API_TIMEOUT):
+    """One HTTP/1.1 exchange with the engine `docker` targets, over `docker
+    system dial-stdio` (`dial`, `Connection: close`), on the unversioned
+    `path`; the answer's JSON body (None when empty). DockerError on a
+    non-2xx answer, carrying the daemon's message."""
+    data = b"" if body is None else json.dumps(body).encode()
+    head = (f"{method} {path} HTTP/1.1\r\nHost: docker\r\nConnection: close\r\n"
+            f"Content-Type: application/json\r\nContent-Length: {len(data)}\r\n\r\n")
+    proc = dial(docker, head.encode() + data, timeout=timeout)
+    answer = proc.stdout or b""
+    if not answer:
+        stderr = proc.stderr.decode(errors="replace") if isinstance(proc.stderr, bytes) \
+            else proc.stderr
+        raise DockerError(DIAL + [method, path], proc.returncode or 1, stderr or "no answer")
+    response = http.client.HTTPResponse(_Answer(answer), method=method)
+    try:
+        response.begin()
+        payload = response.read()
+    except (http.client.HTTPException, OSError) as exc:
+        raise GmError(f"the engine {docker.describe()}: {method} {path}: an answer that does "
+                      f"not read as HTTP ({exc!r})") from None
+    try:
+        content = json.loads(payload) if payload.strip() else None
+    except ValueError:
+        content = payload.decode(errors="replace")
+    if not 200 <= response.status < 300:
+        message = content.get("message") if isinstance(content, dict) else content
+        raise DockerError(["api", method, path], response.status,
+                          f"Error response from daemon ({response.status}): "
+                          f"{message or response.reason}")
+    return content
+
+
+def _service_swap(service_object):
+    spec = (service_object or {}).get("Spec") or {}
+    return ((spec.get("TaskTemplate") or {}).get("Resources") or {}).get("SwapBytes")
+
+
+def set_service_swap(docker, service, swap, replicas):
+    """The Swarm service `service`'s swap (`SwapBytes`, the swap alone) and
+    replicas set through the Engine API, its spec read and sent back with
+    nothing else changed, then read again (interfaces §11.2): GmError naming
+    the service and the engine when the engine did not keep `SwapBytes`. No
+    retry. `docker` is the manager's (a service is swarm-scoped)."""
+    path = f"/services/{urllib.parse.quote(service, safe='')}"
+    current = engine_api(docker, "GET", path)
+    spec = current["Spec"]
+    spec.setdefault("TaskTemplate", {}).setdefault("Resources", {})["SwapBytes"] = swap
+    spec.setdefault("Mode", {}).setdefault("Replicated", {})["Replicas"] = replicas
+    ident = urllib.parse.quote(current["ID"], safe="")
+    engine_api(docker, "POST", f"/services/{ident}/update?version={current['Version']['Index']}",
+               spec)
+    kept = _service_swap(engine_api(docker, "GET", path))
+    if kept != swap:
+        version = api_versions(docker)["server"]
+        raise GmError(f"service {service}: the engine {docker.describe()} (Docker Engine "
+                      f"{version[0]}, API {version[1]}) did not keep its swap at {swap} "
+                      f"(SwapBytes reads {'unset' if kept is None else kept})")
 
 
 @dataclass

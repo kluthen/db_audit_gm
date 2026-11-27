@@ -48,11 +48,12 @@ class ScriptedDocker(FakeDocker):
         # W2-g item 1): node -> [SLOTS_SQL row]; a node not here holds none.
         self.slots = {}
 
-    def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None):
+    def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None,
+            **kwargs):
         args = [str(a) for a in args]
         if args[:2] != ["exec", "-i"]:
             return super().run(args, input=input, stdin=stdin, capture=capture, check=check,
-                               timeout=timeout)
+                               timeout=timeout, **kwargs)
         self.calls.append(args)
         i, user, env = 2, None, {}
         while args[i].startswith("-"):

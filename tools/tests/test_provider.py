@@ -31,7 +31,7 @@ from tools.gm import aging, localimpl, provider, render, requests
 from tools.gm.docker import DockerError
 from tools.gm.execnode import ExecResult
 from tools.gm.model import GmError
-from tools.tests import run_gmctl
+from tools.tests import api_answer, read_api_request, run_gmctl
 from tools.tests.test_aging import FakeSystemd
 from tools.tests.test_render import (MANAGED_KEYS, SERVER_KEYS, STATE_KEYS, TYPE_KEYS,
                                      FogbankCopyTest)
@@ -80,8 +80,11 @@ def nano(cpu):
 
 class RecordedDocker:
     """The game's engine as the provider sees it. `services`: service ->
-    {labels, limits (nano CPUs, bytes), reservations, containers [{id,
-    health, limits}], history (the specs a rollback goes back to)}.
+    {labels, limits (nano CPUs, bytes), reservations, swap (`SwapBytes`,
+    set through the Engine API; None: Docker's default), replicas, index
+    (the spec's version), containers [{id, health, limits}], history (the
+    specs a rollback goes back to)}. A CLI `service update` keeps the swap,
+    as the CLI sends the spec back (interfaces §11.1).
     `next_health[service]`: the health of the next containers an update
     starts (a list, popped; "healthy" when empty); `fail_update`: the
     services whose `service update` fails; `samples[service]`: the cgroup
@@ -105,7 +108,7 @@ class RecordedDocker:
                 "node": name, "labels": labels, "limits": limits,
                 "reservations": (nano(res["reservations"]["cpu"]),
                                  _bytes(res["reservations"]["memory"])),
-                "containers": [], "history": []}
+                "swap": None, "replicas": 1, "index": 1, "containers": [], "history": []}
             self.start(node["service"], "healthy")
         stack = yaml.safe_load((Path(ldir) / localimpl.STACK_FILE).read_text())
         for name, node in impl["nodes"].items():
@@ -142,11 +145,36 @@ class RecordedDocker:
 
     def spec(self, service):
         svc = self.services[service]
-        return {"Name": service, "Labels": dict(svc["labels"]),
+        spec = {"Name": service, "Labels": dict(svc["labels"]),
                 "TaskTemplate": {"Resources": {
                     "Limits": {"NanoCPUs": svc["limits"][0], "MemoryBytes": svc["limits"][1]},
                     "Reservations": {"NanoCPUs": svc["reservations"][0],
-                                     "MemoryBytes": svc["reservations"][1]}}}}
+                                     "MemoryBytes": svc["reservations"][1]}}},
+                "Mode": {"Replicated": {"Replicas": svc["replicas"]}}}
+        if svc["swap"] is not None:
+            spec["TaskTemplate"]["Resources"]["SwapBytes"] = svc["swap"]
+        return spec
+
+    def _push(self, svc):
+        svc["history"].append((dict(svc["labels"]), svc["limits"], svc["reservations"],
+                               svc["swap"], svc["replicas"]))
+        svc["index"] += 1
+
+    def _engine_api(self, stdin):
+        method, path, query, body = read_api_request(stdin)
+        service = path.split("/")[2].removeprefix("id-")
+        svc = self.services[service]
+        if method == "GET":
+            return api_answer(200, {"ID": f"id-{service}", "Version": {"Index": svc["index"]},
+                                    "Spec": self.spec(service)})
+        assert (method, path.split("/")[3:], int(query["version"])) == \
+            ("POST", ["update"], svc["index"]), (method, path, query)
+        self._push(svc)
+        svc["swap"] = body["TaskTemplate"]["Resources"].get("SwapBytes")
+        svc["replicas"] = body["Mode"]["Replicated"]["Replicas"]
+        self.start(service, "healthy")
+        return api_answer(200, {"Warnings": None})
+
 
     def json(self, args):
         return json.loads(self.run(args).stdout or "null")
@@ -161,6 +189,8 @@ class RecordedDocker:
     def run(self, args, input=None, check=True, **kwargs):
         args = [str(a) for a in args]
         self.calls.append(args)
+        if args == ["system", "dial-stdio"]:
+            return self._done(args, self._engine_api(kwargs["stdin"]), err=b"")
         if args[:2] == ["service", "inspect"]:
             return self._done(args, json.dumps([{"Spec": self.spec(args[2])}]))
         if args[:2] == ["ps", "-q"]:
@@ -176,7 +206,7 @@ class RecordedDocker:
                 return self._done(args, rc=1, err="rpc error")
             svc = self.services[service]
             if "--force" not in args:
-                svc["history"].append((dict(svc["labels"]), svc["limits"], svc["reservations"]))
+                self._push(svc)
                 opt = {args[i]: args[i + 1] for i in range(len(args) - 1)
                        if args[i].startswith("--")}
                 svc["limits"] = (nano(opt["--limit-cpu"]), _bytes(opt["--limit-memory"]))
@@ -190,7 +220,8 @@ class RecordedDocker:
         if args[:2] == ["service", "rollback"]:
             service = args[-1]
             svc = self.services[service]
-            svc["labels"], svc["limits"], svc["reservations"] = svc["history"].pop()
+            (svc["labels"], svc["limits"], svc["reservations"], svc["swap"],
+             svc["replicas"]) = svc["history"].pop()
             self.start(service, "healthy")
             return self._done(args, service)
         if args[0] == "inspect" and args[2] == HEALTH_FORMAT:
@@ -477,6 +508,7 @@ class TestResize(ProviderTest):
         self.handed_over()
 
     def test_a_resize_updates_stop_first_with_the_new_resources_and_label(self):
+        provider.start_servers(self.docker, self.impl)          # as deployed: swap 0
         ident = self.drop("resize", {"server": "archive", "type": "std.m"})
         self.round()
         self.assertEqual(self.docker.updates(), [[
@@ -484,6 +516,8 @@ class TestResize(ProviderTest):
             "--rollback-order", "stop-first", "--limit-cpu", "0.5", "--limit-memory", "512M",
             "--reserve-cpu", "0.25", "--reserve-memory", "256M",
             "--label-add", "fogbank.type=std.m", self.service("archive")]])
+        # no swap flag: the CLI sends the spec back, swap kept (interfaces §11.1)
+        self.assertEqual(self.docker.services[self.service("archive")]["swap"], 0)
         event = self.outcome(ident)
         self.assertEqual((event["outcome"], event["message"], event["type"]),
                          ("done", "resized from std.s to std.m", "std.m"))
@@ -533,6 +567,7 @@ class TestResize(ProviderTest):
 
     def test_a_resize_not_healthy_in_time_is_rolled_back(self):
         service = self.service("archive")
+        provider.start_servers(self.docker, self.impl)          # as deployed: swap 0
         self.docker.next_health[service] = ["unhealthy"]
         began = self.clock.t
         ident = self.drop("resize", {"server": "archive", "type": "std.m"})
@@ -545,6 +580,7 @@ class TestResize(ProviderTest):
                          ("failed", "rolled back", "std.s"))
         self.assertEqual(self.statuses("archive"), ["modifying", "available"])
         self.assertEqual(self.docker.services[service]["labels"]["fogbank.type"], "std.s")
+        self.assertEqual(self.docker.services[service]["swap"], 0)    # the spec, swap included
         self.assertIn("rolling back", self.err.getvalue())
 
     def test_a_rollback_that_does_not_come_back_leaves_it_failed(self):
@@ -638,6 +674,89 @@ class TestReboot(ProviderTest):
                          ("failed", "not healthy 120 s after the reboot"))
         self.assertEqual(self.statuses("db"), ["rebooting", "failed"])
         self.assertEqual(self.docker.called("service", "rollback"), [])
+
+
+# --- No swap on a server (master spec 6.3, 6.9; spec D718, D724; interfaces §11) -----
+
+class TestStartServers(ProviderTest):
+
+    def test_each_server_is_started_with_swap_0_through_the_engine_api(self):
+        labels = {name: dict(self.docker.services[self.service(name)]["labels"])
+                  for name in ("db", "archive")}
+        self.assertEqual(provider.start_servers(self.docker, self.impl), ["db", "archive"])
+        self.assertEqual(self.docker.updates(), [])             # no CLI update
+        self.assertEqual(len(self.docker.called("system", "dial-stdio")), 6)  # GET, POST, GET
+        for name in ("db", "archive"):
+            svc = self.docker.services[self.service(name)]
+            self.assertEqual((svc["swap"], svc["replicas"]), (0, 1))
+            self.assertEqual(svc["labels"], labels[name])           # nothing else changed
+        self.assertIsNone(self.docker.services[self.service("bastion")]["swap"])
+
+    def test_a_held_server_stays_at_zero_with_its_swap_set(self):
+        provider.start_servers(self.docker, self.impl, held=["archive"])
+        svc = self.docker.services[self.service("archive")]
+        self.assertEqual((svc["swap"], svc["replicas"]), (0, 0))
+        self.assertEqual(self.docker.services[self.service("db")]["replicas"], 1)
+
+    def test_no_server_no_call(self):
+        self.assertEqual(provider.start_servers(self.docker, {"nodes": {}}), [])
+        self.assertEqual(self.docker.calls, [])
+
+
+class TestEngineFloor(unittest.TestCase):
+    """The engine floor, API 1.52 (interfaces §11.3), the versions stubbed."""
+
+    IMPL = {"provider": {"servers": {"db": {}, "archive": {}}},
+            "nodes": {"db": {"service": "g_db", "host": "h1"},
+                      "archive": {"service": "g_archive", "host": "h2"},
+                      "bastion": {"service": "g_bastion", "host": "h3"}}}
+
+    def cluster(self, manager=None, **hosts):
+        """h1 the manager, h2 and h3 behind it, each at `versions` or the fakes'
+        default (API 1.57)."""
+        from tools.tests import FakeDocker
+        return FakeDocker.cluster("h1", {h: {"versions": v} for h, v in
+                                         dict({"h2": None, "h3": None}, **hosts).items()},
+                                  versions=manager)
+
+    @staticmethod
+    def versions(client="1.57", server="1.57", engine="29.10.0"):
+        return {"client": ("29.10.0", client), "server": (engine, server)}
+
+    def test_at_or_above_the_floor_it_passes(self):
+        docker = self.cluster(self.versions("1.52", "1.52", "29.0.0"),
+                              h2=self.versions(server="1.52", engine="29.0.0"))
+        self.assertIsNone(provider.engine_floor_refusal(docker, self.IMPL))
+
+    def test_the_managers_client_below_is_refused(self):
+        docker = self.cluster(self.versions(client="1.51"))
+        why = provider.engine_floor_refusal(docker, self.IMPL)
+        self.assertEqual(why, "local engine (its docker client): Docker Engine 29.10.0 (API "
+                              "1.51) cannot run a server without swap; a game with servers "
+                              "needs Docker Engine 29.0 (API 1.52) or later")
+
+    def test_the_managers_server_below_is_refused(self):
+        why = provider.engine_floor_refusal(
+            self.cluster(self.versions(server="1.51", engine="28.5.2")), self.IMPL)
+        self.assertRegex(why, r"^local engine: Docker Engine 28.5.2 \(API 1.51\) cannot run")
+
+    def test_a_servers_host_below_is_refused_and_named(self):
+        docker = self.cluster(h2=self.versions(server="1.47", engine="28.5.2"))
+        docker.hosts["h2"].describe = lambda: "h2 (context dbagm-h2, ssh://h2)"
+        why = provider.engine_floor_refusal(docker, self.IMPL)
+        self.assertRegex(why, r"^h2 \(context dbagm-h2, ssh://h2\): Docker Engine 28.5.2 "
+                              r"\(API 1.47\) cannot run a server without swap")
+        self.assertEqual(why.count("cannot run"), 1)            # h1, h3 fine
+
+    def test_a_host_with_no_server_is_not_checked(self):
+        docker = self.cluster(h3=self.versions(server="1.40", engine="25.0.0"))
+        self.assertIsNone(provider.engine_floor_refusal(docker, self.IMPL))
+        self.assertEqual(docker.hosts["h3"].called("version"), [])
+
+    def test_a_game_without_servers_is_not_checked(self):
+        docker = self.cluster(self.versions("1.40", "1.40"))
+        self.assertIsNone(provider.engine_floor_refusal(docker, {"nodes": self.IMPL["nodes"]}))
+        self.assertEqual(docker.calls, [])
 
 
 # --- The spool's claim and the events (W2 §5, §6) -----------------------------------------

@@ -767,7 +767,8 @@ class AgingDocker(ScriptedDocker):
                        "ContainerStatus": {"ContainerID": f"{service}.c1"}},
             "_started": "2020-01-01T00:00:01.25Z", "_finished": "0001-01-01T00:00:00Z"}]
 
-    def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None):
+    def run(self, args, input=None, stdin=None, capture=True, check=True, timeout=None,
+            **kwargs):
         args = [str(a) for a in args]
         if args[:3] == ["service", "ps", "-q"]:
             self.calls.append(args)
@@ -792,7 +793,7 @@ class AgingDocker(ScriptedDocker):
                             args, 0, f"{t['_started']} {t['_finished']}\n", "")
             return subprocess.CompletedProcess(args, 1, "", "No such container")
         return super().run(args, input=input, stdin=stdin, capture=capture, check=check,
-                           timeout=timeout)
+                           timeout=timeout, **kwargs)
 
 
 class AgingGame(InjectedV03):

@@ -6,6 +6,7 @@ model 3, 5, 9; spec D163, D176, D182). Docker stubbed; the snapshot's
 in-node stream is a FakePipe."""
 
 import datetime
+import json
 import shutil
 import unittest
 from unittest import mock
@@ -867,7 +868,9 @@ class TestFogbankRestart(RestartMixin, FogbankCopyTest):
         super().setUp()
         self.fit()
         self.render()
-        self.fake = ScriptedDocker(reply=lambda run: (0, "done\n", ""))
+        roles = json.dumps(list(inject.MANAGED_ROLES))      # the managed server's roles (D692)
+        self.fake = ScriptedDocker(reply=lambda run: (
+            0, roles + "\n" if run["stdin"] == inject.roles_sql() else "done\n", ""))
         self.systemd = FakeSystemd(self.tmp)
         self.clock = [0.0]
         self.printed = []
@@ -905,6 +908,39 @@ class TestFogbankRestart(RestartMixin, FogbankCopyTest):
                          {"cpus": "0.25", "memory": "256M"})
         self.assertIn(f"provider unit dbagm-{new}_provider.service started, the old events "
                       f"kept as {kept[0]}", result.text())
+
+    def test_the_new_games_servers_are_started_with_swap_0_before_the_health_wait(self):
+        # master spec 6.9; spec D718, D724: a game restart deploys them at zero too, and
+        # sets their swap through the Engine API (interfaces §11.2)
+        self.fake.calls.clear()
+        self.fake.api_requests.clear()
+        new = self.restart().to_game
+        for name in ("db", "archive"):
+            service = f"{new}_{name}"
+            self.assertEqual((self.fake.swap(service), self.fake.replicas(service)), (0, 1))
+        self.assertNotIn(f"{new}_bastion", self.fake.api_services)
+        self.assertEqual([path for method, path, _, _ in self.fake.api_requests
+                          if method == "POST"],
+                         [f"/services/id-{new}_{name}/update" for name in ("db", "archive")])
+        calls = self.fake.calls
+        deployed = calls.index(self.fake.called("stack", "deploy")[0])
+        dials = [i for i, c in enumerate(calls) if c == ["system", "dial-stdio"]]
+        first_wait = next(i for i, c in enumerate(calls) if i > deployed and c[0] == "ps")
+        self.assertEqual(len(dials), 6)
+        self.assertTrue(all(deployed < i < first_wait for i in dials))
+
+    def test_refused_below_the_engine_floor_with_nothing_done(self):
+        # interfaces §11.3: checked at a game restart's start
+        self.fake.versions["server"] = ("28.5.2", "1.51")
+        self.fake.calls.clear()
+        with self.assertRaisesRegex(GmError, r"^restart refused: local engine: Docker Engine "
+                                             r"28.5.2 \(API 1.51\) cannot run a server without "
+                                             r"swap; .*\(API 1.52\) or later; nothing done$"):
+            self.restart()
+        self.assertEqual([c for c in self.fake.calls if c[0] != "version"], [])
+        self.assertEqual(localimpl.read_state(self.ldir)["game_id"], self.gid)
+        self.assertNotIn("restarts", localimpl.read_state(self.ldir))
+        self.assertEqual(self.systemd.files(), {f"dbagm-{self.gid}_provider.service"})
 
     def test_refused_while_the_manager_does_not_answer(self):
         self.systemd.up = False
