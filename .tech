@@ -299,7 +299,10 @@
 # - Flagged whatever the class: a vulnerability that reaches the host (a
 #   container escape; the kernel, Docker Engine, containerd, runc). `host =
 #   true` marks the entries that run on the host itself: both Docker Engine
-#   entries (armenelos and the VPS; containerd and runc ship with them) and
+#   entries (armenelos and the VPS), their containerd and runc (each its own
+#   entry per host since 2026-11-28, owner approval of the advisor's wave-3
+#   proposal: named only in the engine's notes, NVD never matched them; both
+#   ship in Docker's containerd.io package) and
 #   Python, whose entry includes the GM host's python3 running tools/gmctl
 #   (its brick half, scheduler and api, being internal changes nothing: the
 #   entry is exposed as a whole). cve-watch flags their findings "reaches
@@ -314,7 +317,7 @@
 # postgres-exporter's and in grafana's and prometheus'). postgres, pgbouncer
 # and scheduler have no lockfile or SBOM (Debian and PGDG packages only).
 schema = 1
-updated = 2026-11-27
+updated = 2026-11-28
 
 [stack]
 languages = ["Python 3.13", "POSIX shell", "Perl 5.40 (postgres brick: vault-post with core HTTP::Tiny, pgBadger, pgCluu; health-check brick: check_postgres, health-run; bastion brick: html-ids, and from 0.9.0 render-console, the fogbank CLI and pgBadger, on core JSON::PP)"]
@@ -361,6 +364,38 @@ host = true
 version = "29.9.2"
 cpe = "cpe:2.3:a:docker:engine"
 source = "host: ssh dbagm-vps docker version, 2026-11-27 (client and server 29.9.2, API 1.56, Go 1.26.10, containerd v2.4.2, runc 1.5.2; the same as on 2026-10-26, when the owner upgraded it from 28.5.1). NVD (cve-watch latest --version 29.9.2): 0, 2026-11-27. Above v1.1's engine floor for a game with servers (29.0, API 1.52; spec D724)"
+
+[[platform]]
+name = "containerd (armenelos)"
+exposure = "exposed"
+host = true
+version = "2.4.2"
+cpe = "cpe:2.3:a:linuxfoundation:containerd"
+source = "host: docker version and containerd --version on armenelos, 2026-11-28 (v2.4.2, commit b7a25261e029; Docker's package containerd.io 2.4.2-4~debian.13~trixie). NVD (cve-watch latest --version 2.4.2): 0; OSV Go/github.com/containerd/containerd/v2 2.4.2: 0; upstream GHSAs read 2026-11-28: the four of 2026-10-13 fixed in 2.4.2 or not affecting 2.4, none since. NVD's newest analysed containerd CVEs are of 2026-07: check github.com/containerd/containerd/security/advisories too"
+
+[[platform]]
+name = "runc (armenelos)"
+exposure = "exposed"
+host = true
+version = "1.5.3"
+cpe = "cpe:2.3:a:linuxfoundation:runc"
+source = "host: docker version and runc --version on armenelos, 2026-11-28 (1.5.3, commit v1.5.3-0-g46365c62, OCI spec 1.3.0; shipped in containerd.io 2.4.2-4). NVD (cve-watch latest --version 1.5.3): 0; OSV Go/github.com/opencontainers/runc 1.5.3: 0; upstream GHSAs read 2026-11-28: 1.5.3 fixes GHSA-g2c3-j8g3-7gpw (CVE-2026-119101), none open on it. NVD lags (its newest analysed runc CVE is of 2026-07): check github.com/opencontainers/runc/security/advisories too"
+
+[[platform]]
+name = "containerd (VPS vps-5718ad52)"
+exposure = "exposed"
+host = true
+version = "2.4.2"
+cpe = "cpe:2.3:a:linuxfoundation:containerd"
+source = "host: ssh dbagm-vps docker version and containerd --version, read-only, 2026-11-28 (v2.4.2, commit b7a25261e029; containerd.io 2.4.2-3~debian.13~trixie, apt candidate 2.4.2-4). NVD 0, OSV 0, upstream GHSAs as for armenelos. A remote host: re-read at the next dependency check that touches the VPS"
+
+[[platform]]
+name = "runc (VPS vps-5718ad52)"
+exposure = "exposed"
+host = true
+version = "1.5.2"
+cpe = "cpe:2.3:a:linuxfoundation:runc"
+source = "host: ssh dbagm-vps docker version and runc --version, read-only, 2026-11-28 (1.5.2, commit v1.5.2-0-g29dd3dc2; shipped in containerd.io 2.4.2-3, apt candidate 2.4.2-4 carries 1.5.3, as on armenelos). NVD (cve-watch latest --version 1.5.2): 0 and OSV Go: 0, but upstream GHSA-g2c3-j8g3-7gpw (CVE-2026-119101, high 7.9, published 2026-11-12, affected >= 1.5.0-rc.1, < 1.5.3) affects 1.5.2 and neither NVD nor OSV carries it yet, so cve-watch reports nothing: a crafted image's rootfs symlinks make `runc restore` (CRIU checkpoint/restore) bind-mount a host directory read-write. Not reachable on the VPS (read 2026-11-28): no criu binary, the daemon is not experimental (docker checkpoint needs it), nothing in tools/ or bricks/ checkpoints a container (game snapshot/restore is volume-level). Fix: containerd.io 2.4.2-4 (runc 1.5.3), the owner's upgrade to run on the VPS. A remote host: re-read at the next dependency check that touches the VPS"
 
 # --- the shared base of every brick -------------------------------------------
 
