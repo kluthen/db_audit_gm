@@ -985,3 +985,31 @@ halves and their tests in one context). Two usage-limit stops (chunk 9,
 the gate), both resumed by message. Waiting on the owner: the merge into
 `dev`; the flood cap and CSRF check (placement and wording); the nginx
 limit now or with them; containerd/runc entries.
+
+**Merged** into `dev` as `f917956` on the owner's word ("merge both and
+push"), 2026-11-28; worktree `v1.1-w3` and branches `v1.1-w3`,
+`v1.1-c7-managed-actions`, `v1.1-c8-request-path`,
+`v1.1-c9-five-faults`, `v1.1-c12-no-swap` removed.
+
+**The owner's rulings after the merge** (2026-11-28):
+- **containerd and runc** as their own `.tech` host entries: done
+  (security-advisor `160b323`). Found: the VPS's runc 1.5.2 has
+  CVE-2026-119101 (high 7.9, `runc restore` via CRIU; not reachable: no
+  `criu`, daemon not experimental, nothing checkpoints containers);
+  `containerd.io` 2.4.2-3 → 2.4.2-4 on the VPS carries runc 1.5.3: the
+  owner's call (restarts dockerd beside filetstudio.com). The kernel
+  as its own `.tech` entry: proposed, the owner's call.
+- **Push both**: `dev` to the public remote and `main` published from
+  `dev`, the owner accepting that the answers become public ("true game
+  will be spawned by the end users, these here are test subjects"). This
+  reverses the 2026-11-19 rule that `dev` stays off the public remote
+  (spec D575's last clause): for spec-writer to record.
+- **The request flood cap is optional, the GM's choice by the game's
+  security risk** (a VPS-hosted game, say): in wave 4. For spec-writer:
+  the cap (the wrapper's pending limit, the provider's per-server queue
+  limit), the nginx rate limit and the CSRF check, as a game option the
+  GM sets at setup; its placement in wave 4.
+
+**Where v1.1 stands**: waves 1, 2, 3 merged into `dev`; wave 4 (10, 11,
+plus the flood cap option) next, in a fresh session: read the model, the
+plan's header, gates, waves and deltas, and this entry.
