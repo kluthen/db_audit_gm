@@ -1,6 +1,6 @@
 # scenario.yaml — template for scenarios/<scenario-id>/scenario.yaml
 #
-# Version v0.6, expected to evolve as games are played.
+# Version v1.1, expected to evolve as games are played.
 # Shape: v0.1 master spec section 6, v0.2 master spec 6.3 (capture W1 of
 # specs/versions/v0.2/wave-log.md), v0.3 master spec 6.1 and 6.7, with
 # 7.1 for a scheduler's files (capture W1 of specs/versions/v0.3/wave-log.md,
@@ -11,7 +11,10 @@
 # 10 for third parties, 13.3 for the data register (capture W1 of
 # specs/versions/v0.5/wave-log.md, items 0, 2, 5, 6 and 7), and v0.6 master
 # spec 6.1, 6.6, 6.9 and 6.10, with 7.6 for the partners' status pages
-# (capture W1 of specs/versions/v0.6/wave-log.md, items 0, 4 and 5). This file and
+# (capture W1 of specs/versions/v0.6/wave-log.md, items 0, 4 and 5), and v1.1
+# master spec 6.5, 6.6 and 10.1 for Fogbank Cloud's servers (the scenario's
+# and a node's provider:; capture W1, chunk 1 of specs/versions/v1.1/build-plan.md).
+# This file and
 # gm/answer-key.yaml are AUTHORITATIVE;
 # README.md (the scenario document) is generated from them.
 # A scenario never bumps its version (D58, D75); git history is the record.
@@ -167,6 +170,17 @@ third_parties:                      # optional: a scenario with partners; one en
                                     # bastion replaces by the per-game value (http_<name>,
                                     # handed over, mounted on the bastion)
 
+# --- Fogbank Cloud (v1.1 master spec 10.1) --------------------------------
+provider:                           # optional: exactly when a node declares provider: (a server),
+                                    # refused otherwise (v1.1 master spec 6.6, 10.4)
+  account: <Skerrow Ferries Ltd>    # the customer's account name, as the console shows it
+  budget:
+    monthly: <850>                  # a positive number, in the story's currency
+    currency: <"€">                 # a short symbol or code
+  price_scale: <3>                  # optional: a positive number, default 1 (master spec 9.1)
+  period_start: <"2026-11-01">      # optional: the billing period's first day in game time,
+                                    # quoted YYYY-MM-DD
+
 # --- Topology ---------------------------------------------------------
 networks:                           # each renders as <game_id>_<name>; v0.2 scenarios declare
                                     # one network, and the scripts refuse a second (D85, D106)
@@ -231,8 +245,41 @@ nodes:                              # one entry per node (one service, one conta
                                     # {prometheus: "prometheus:9090"}, one route per web interface,
                                     # never named docs, reports or status, the web front's own
                                     # paths (v0.6 master spec 6.1, 6.10)
-    resources:                      # absolute: never recomputed per playground; includes what
-                                    # mounted companion material adds to the node
+    provider:                       # optional: a Fogbank server (v1.1 master spec 6.6, 10.1). Never
+                                    # on the bastion, a third party's node or a no-access node;
+                                    # a server has no resources: (both refused, naming the node):
+                                    # the loader derives them (master spec 6.5), limits the type's
+                                    # CPU and memory, reservations the limits times the
+                                    # reservation ratio (gmctl fit --reservation-ratio, default
+                                    # 0.5), reservations.disk the brick's footprint
+      kind: <vm>                    # vm | managed-db. vm: any customer node's brick but the
+                                    # bastion's. managed-db: a postgres node at 0.6.0 or later, of
+                                    # role database, never a standby, fixable or report-only, no
+                                    # crontab, no write_overrides (its seed files are kept and
+                                    # rendered read-only, master spec 7.2)
+      type: <mem.l>                 # <family>.<size>, a type of the ladder (master spec 6.3):
+                                    # std.s std.m std.l std.xl std.2xl mem.s mem.m mem.l mem.xl
+      storage:
+        size: <200G>                # a size: the allocation, billed, never enforced
+        class: standard             # the one class of v1.1
+      parameters:                   # optional: managed-db only (master spec 7.4)
+        set:                        # the initial parameter set: setting -> value or formula; may
+                                    # be {}. Each setting on the modifiable list; a formula uses
+                                    # {memory} (the type's memory in MB), {cpu}, numbers and
+                                    # + - * / only ("{memory}/4"); each value, computed for the
+                                    # type, within the node's knob envelope unless a fault
+                                    # instance plants it outside
+          <shared_buffers>: <"{memory}/4">
+        pending:                    # optional: static settings the provider applies after the
+                                    # first start, without rebooting (pending reboot from T0);
+                                    # static settings only
+          <shared_preload_libraries>: <"pg_stat_statements">
+      extensions: [<pg_stat_statements>]   # optional: managed-db only; from the allowlist
+                                    # pg_stat_statements, pg_cron, pgaudit, pg_buffercache,
+                                    # pgstattuple, pg_prewarm (master spec 7.5)
+    resources:                      # optional: required on every node but a server (provider:),
+                                    # refused on one. Absolute: never recomputed per playground;
+                                    # includes what mounted companion material adds to the node
       limits:
         cpu: <1>
         memory: <1G>

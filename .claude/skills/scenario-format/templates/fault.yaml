@@ -1,7 +1,7 @@
 # fault.yaml — template for faults/<fault-id>/fault.yaml
 #   (or scenarios/<scenario-id>/faults/<fault-id>/ for a scenario-only fault)
 #
-# Version v0.6, expected to evolve as games are played.
+# Version v1.1, expected to evolve as games are played.
 # Shape: v0.1 master spec sections 8 and 8.1, v0.2 master spec 6.4 and 6.5,
 # v0.3 master spec 6.3, 6.5 and 6.7, v0.4 master spec 6.3, 6.5 and 6.9;
 # keys of v0.2's capture W1 (specs/versions/v0.2/wave-log.md, item 8),
@@ -13,7 +13,10 @@
 # misbehaviour; capture W1 of specs/versions/v0.5/wave-log.md, items 1 and 2);
 # v0.6 master spec 6.3, 6.9, 6.10 and 9.5 (fake aging's support, the history
 # signature, a seed change's declared lines, the documentation family;
-# capture W1 of specs/versions/v0.6/wave-log.md, items 0, 4 and 5).
+# capture W1 of specs/versions/v0.6/wave-log.md, items 0, 4 and 5); v1.1
+# master spec 10.3 and 10.5 (a fault the provider plants, its stages; the
+# capacity, cost and managed families; capture W1, chunk 1 of
+# specs/versions/v1.1/build-plan.md).
 #
 # Markers:
 #   every key is REQUIRED unless marked otherwise;
@@ -42,7 +45,11 @@ family: <security>                  # security, performance, replication, backup
                                     # alone whose seed_changes name network-overview.md (the
                                     # handout), nothing else; the network-overview skill writes
                                     # the changed handout, the system is untouched, the answer
-                                    # key's overview_diff states the change (v0.6 master spec 6.3)
+                                    # key's overview_diff states the change (v0.6 master spec 6.3).
+                                    # From v1.1 (master spec 10.5) a Fogbank fault is capacity
+                                    # (its answer-key instance expecting fix names
+                                    # expected_types), cost (its instance states saving) or
+                                    # managed
 severity: <medium>                  # low | medium | high | critical
 
 # --- Where it applies -------------------------------------------------
@@ -160,8 +167,17 @@ injection:
                                     #   scenario's topology itself, its node not choosing the
                                     #   option the fault's option_absent names; no seed_changes,
                                     #   scripts or parameter_changes, stage seed; gmctl inject
-                                    #   and inject --at run nothing for it
-                                    #   (seed-file | state | parameter | topology).
+                                    #   and inject --at run nothing for it;
+                                    # provider (v1.1 master spec 10.3): planted at render by the
+                                    #   scenario's provider: fields on a server, as topology is
+                                    #   by the topology; the instance's parameters restate the
+                                    #   planted values and the loader checks they equal the
+                                    #   node's (type: provider.type, size: provider.storage.size,
+                                    #   kind: provider.kind; setting and value: an entry of
+                                    #   provider.parameters.pending at stage state, of .set at
+                                    #   stage seed); no seed_changes, scripts or
+                                    #   parameter_changes; gmctl inject runs nothing for it
+                                    #   (seed-file | state | parameter | topology | provider).
                                     # A purpose fault is planted the same ways (v0.4 master spec
                                     #   6.3): a seed-file change (a runner's queries.yaml,
                                     #   scripts/ or jobs.yaml; a database node's data file,
@@ -170,8 +186,10 @@ injection:
                                     #   party's behaviour, which the definition states and the
                                     #   scenario writes
   stage: <seed>                     # seed (present from first start: seed-file, parameter,
-                                    # topology)
+                                    # topology; provider: a type, an allocation)
                                     # | after-data-load (state faults, before hand-over)
+                                    # | state (provider only: a parameter set's pending
+                                    # settings, which the provider applies at T0)
   seed_changes:                     # optional: kinds seed-file and state; a state fault's are
                                     # in the scenario's copies from T0 as a seed-file fault's,
                                     # its scripts planting the rest later (v0.4 master spec 6.3,
@@ -288,12 +306,21 @@ sealed_check:
                                     # 12); absent: the check judges the live state, as in v0.3.
                                     # Never with behavioural; the answer key then gives the
                                     # instance's judges (the same) and threshold, and no window
+  "on": <runner>                    # optional: a required parameter whose value names the node the
+                                    # check runs on, as a script item's on (v1.1 capture W3
+                                    # §10.6, spec D715); absent: the instance's node. Quoted:
+                                    # YAML reads a bare on as true
   # Contract (master spec 8.1, v0.3 master spec 6.5, v0.4 master spec 6.5):
   # POSIX shell, fed on stdin to `sh -s` in the target container,
   # parameters as FAULT_<NAME> environment variables (a behavioural check
   # also gets CHECK_WINDOW_SECONDS and CHECK_THRESHOLD; a check with judges
   # gets CHECK_THRESHOLD and CHECK_SINCE, the judged moment as a UTC instant
-  # YYYY-MM-DDTHH:MM:SSZ).
+  # YYYY-MM-DDTHH:MM:SSZ). From v1.1 a provider fault's check (injection.kind
+  # provider) also gets its server's figures, read by gmctl check on the GM
+  # side (capture W3 §10.2): CHECK_SERVER_TYPE, CHECK_SERVER_TYPE_SINCE,
+  # CHECK_LADDER, CHECK_EXPECTED_TYPES (when the answer key has them),
+  # CHECK_USE_HOURS, CHECK_USE_CPU_PEAK, CHECK_USE_MEMORY_PEAK,
+  # CHECK_USE_OOM_KILLS and CHECK_USE_NEXT_SECONDS; never the files.
   # Exit 0: the fault is no longer present in the EFFECTIVE LIVE STATE;
   # exit 1: still present; exit 3: too soon to tell, the remaining window
   # on the first output line; any other code: error.

@@ -702,7 +702,7 @@ def start_load(scenario_dir, playground, docker=None, systemd=None, test_aging_m
     nothing is torn down and the stage stays `injected` (8.7)."""
     ldir, st = _game(scenario_dir, playground)
     gid, stage = st.get("game_id"), st.get("stage")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     if not has_scheduler_nodes(scenario.data):
         raise GmError(f"game {gid} has no scheduler node, so it has no aging and no load to "
                       "start (D157)")
@@ -890,7 +890,7 @@ def inject_at(scenario_dir, playground, at, instance, timeout=None, docker=None,
     if at != "now":
         when = parse_instant(at)
     _refuse_stage(ldir, st, instance, by_timer, current)
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     impl = localimpl.read_implementation(ldir)
     gid = impl["game_id"]
     inst, fault, entry = _instance(scenario, impl, instance)
@@ -1426,7 +1426,7 @@ def run_check(scenario_dir, playground, kind, docker=None, out=print, now=None,
     ldir, st = _game(scenario_dir, playground)
     by_timer = timer_run(st)
     gid, stage = st.get("game_id"), st.get("stage")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     aged = has_scheduler_nodes(scenario.data)
     if kind == EARLY_CHECK and not aged:
         raise GmError(f"game {gid} has no scheduler node, so it has no aging and no early "

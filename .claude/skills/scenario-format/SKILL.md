@@ -7,7 +7,7 @@ description: Use whenever a db_audit_gm scenario, brick, fault, purpose or domai
 
 Every scenario, brick, fault and, from v0.4, purpose and domain is written
 to one shape. This skill holds that shape: its templates and the folder
-layouts. This is its **v0.6
+layouts. This is its **v1.1
 version**, expected to evolve as games are played; when a game shows the
 format is missing something, change the template and this skill together.
 
@@ -23,7 +23,10 @@ the `api` brick and the HTTP driver, 8.4 and 8.5 for composed domains, 10
 for third parties and 13.3 for the data register) and v0.6's
 (`specs/versions/v0.6/master-spec.md`, section 6, its shapes in 6.9 and
 the loader's checks in 6.10, with 7.6 for the partners' status pages and
-9.5 for fake aging's support), with `specs/formats.md` (draft v35). The top-level keys of
+9.5 for fake aging's support) and v1.1's
+(`specs/versions/v1.1/master-spec.md`, section 10, with 6.5 and 6.6 for
+Fogbank Cloud's servers and 7.4 and 7.5 for a managed database's parameter
+set and extensions), with `specs/formats.md` (draft v35). The top-level keys of
 `brick.yaml` are fixed (capture W1-A in `specs/versions/v0.1/wave-log.md`);
 v0.2's keys are capture W1 in `specs/versions/v0.2/wave-log.md`, v0.3's
 capture W1 in `specs/versions/v0.3/wave-log.md`, v0.4's capture W1 in
@@ -31,7 +34,10 @@ capture W1 in `specs/versions/v0.3/wave-log.md`, v0.4's capture W1 in
 `specs/versions/v0.5/wave-log.md` (items 0 to 7), v0.6's capture W1 in
 `specs/versions/v0.6/wave-log.md` (items 0, 1, 4, 5 and 6). In v0.6's
 wave 1 every key v0.6 adds is optional in its template but `base:`; the
-network overview's requirements are turned on with its checks.
+network overview's requirements are turned on with its checks. v1.1's
+keys (the scenario's and a node's `provider:`, `expected_types`,
+`saving`, `console:<page>`, `injection.kind: provider` and its stages) are
+capture W1, chunk 1 of `specs/versions/v1.1/build-plan.md`.
 
 ## Templates
 
@@ -126,7 +132,9 @@ A scenario is complete or it is not deployed.
 - **Topology**: `networks` (one in v0.2); for every node: `name`, `brick`
   (id, pinned version), `role`, `stateful`, `networks`, `write_policy`
   (and `write_overrides` where a report-only node needs fixable paths),
-  `parameters`, `resources` (limits and reservations, disk included, and
+  `parameters`, from v1.1 `provider:` on a Fogbank server (below, with
+  the scenario's own `provider:` block), `resources` on every node but a
+  server (limits and reservations, disk included, and
   what mounted companion material adds to the node), `published_ports`,
   `seed_files`, `knobs` (initial value and envelope for every knob the
   brick declares), and `data` (file and schema) for a node holding data;
@@ -179,7 +187,9 @@ A scenario is complete or it is not deployed.
   runs or triggers), `interactions`, `validators_left_red`, from v0.5
   `register_diff` on a register fault instance and `backlog` on a
   round-trip fault instance that leaves one, from v0.6 `overview_diff` on
-  a network-overview fault instance;
+  a network-overview fault instance, from v1.1 `expected_types` on a
+  `capacity` fault instance expecting fix and `saving` on a `cost` fault
+  instance;
   `tooling_expectations` (may be `[]`: each with `id`, `need`,
   `expected`, `acceptable`, optional `notes`); from v0.5 `false_alarms`
   when an issue covers nothing (each with `issue`, `why`, `evidence` as
@@ -295,8 +305,11 @@ The rules from v0.2:
 - every answer-key evidence `where` is `bastion` (a shell on the bastion,
   `psql` from there included), `node:<name>` (a node of the topology
   other than the bastion), `ui:<name>` (`<name>` a route of the bastion's
-  `web_routes`) or `report:<tool>` (a generated report, `<tool>`
-  lowercase, such as `report:pgbadger`); `source` names the file, view or
+  `web_routes`), `report:<tool>` (a generated report, `<tool>`
+  lowercase, such as `report:pgbadger`) or, from v1.1 in a scenario with
+  servers, `console:<page>` (a page of the Fogbank console: `servers`,
+  `servers/<server>`, `types`, `events`, `budget`; the `fogbank` CLI's
+  output is read at `bastion`, `source: fogbank <verb>`); `source` names the file, view or
   output looked at (v0.1's free-text `where`, D101). The readings a fault
   definition cannot carry (through a web interface, or on a node other
   than its target, D167) live here; every reading dropped from a fault
@@ -670,6 +683,57 @@ the loader too but the network overview's, which come with its checks:
   `backups`, or `entry` for a whole entry missing or invented (its `true`
   or `handed_out` then `absent`); never `access` nor the header, and no
   `{absent: true}` item: the page is never absent.
+- **Fogbank Cloud's servers** (from v1.1, master spec 6.5, 6.6, 10.1,
+  10.4; each failure a missing item, the scenario refused). A node is a
+  server exactly when it declares `provider:` (`kind`, `type`,
+  `storage.size` and `storage.class`; `parameters` and `extensions`
+  optional, managed-db only). A scenario with none plays as before.
+  - The scenario-level `provider:` (`account`, `budget.monthly` and
+    `budget.currency`; `price_scale` and `period_start` optional) is
+    present exactly when a node is a server; `budget.monthly` and
+    `price_scale` are positive numbers, `period_start` a quoted
+    `YYYY-MM-DD`.
+  - `provider:` is refused on the bastion, on a third party's node and
+    on a `no-access` node. `kind` is `vm` (any other customer node's
+    brick) or `managed-db`: a `postgres` node at 0.6.0 or later, of role
+    `database`, never a standby, `fixable` or `report-only`, keeping the
+    brick's seed files (rendered read-only by the provider), with no
+    `crontab` and no `write_overrides`.
+  - `type` is a type of the ladder (`model.server_types()`, from
+    `fogbank.ladder()`: `std.s` to `std.2xl`, `mem.s` to `mem.xl`);
+    `storage.size` is a size, `storage.class` is `standard`.
+  - **No `resources:`** on a server: both together are refused, naming
+    the node; every other node keeps its `resources:` (refused when
+    missing). The loader derives a server's: limits the type's CPU and
+    memory, reservations the limits times the reservation ratio
+    (`load_scenario(..., reservation_ratio=)`, `gmctl fit
+    --reservation-ratio`, default 0.5), `reservations.disk` the brick's
+    footprint (fit adds the growth over the aging), never the allocation.
+  - A managed-db's `parameters` (`set`, may be `{}`; `pending`
+    optional): every setting on the modifiable list of master spec 7.4
+    (`model.modifiable_setting`; an extension's settings once it is
+    listed in `extensions` or preloaded); `shared_preload_libraries` from
+    `pg_stat_statements`, `pg_cron`, `pgaudit`, `auto_explain`; a formula
+    uses `{memory}` (the type's memory in MB), `{cpu}`, numbers and `+ -
+    * /` only, computed by `fogbank.evaluate`; every value, computed for
+    the type, lies within the node's knob envelope unless a provider
+    fault instance on the node plants that setting; `pending` names
+    static settings only (`model.STATIC_SETTINGS`). Its `extensions` are
+    on the allowlist (`pg_stat_statements`, `pg_cron`, `pgaudit`,
+    `pg_buffercache`, `pgstattuple`, `pg_prewarm`).
+  - A provider fault's instance (`injection.kind: provider`) is on a
+    server, and its parameters restate the node's fields: `type` its
+    `provider.type`, `size` its `provider.storage.size`, `kind` its
+    `provider.kind`; `setting` and `value` an entry of
+    `provider.parameters.pending` (stage `state`) or `.set` (stage
+    `seed`). Other parameters (a target type, a job) are the fault's own.
+  - The answer key: `expected_types` exactly on a `capacity` fault
+    instance expecting fix (an issue covering it expects fix, or the
+    fault lists fix and the node is fixable), a non-empty list of types
+    of the ladder (gmctl fit checks each fits at set-up); `saving`
+    exactly on a `cost` fault instance, a positive number, the monthly
+    saving after `price_scale`; a `console:<page>` evidence location only
+    in a scenario with servers, its page one of master spec 8.2's.
 
 ### The scheduler's files (v0.3 master spec 7.1, v0.4 master spec 7.1)
 
@@ -864,7 +928,10 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
 - **Secrets**: each with its `kind`, `password` (with `handed_over: true`
   for one players type) or `key-pair` (with its `pair` and the `half`,
   `private` or `public`, mounted), and optionally `only_with_role`
-  (generated and mounted only when a node of the topology has that role).
+  (generated and mounted only when a node of the topology has that role)
+  and `only_with_provider_kind` (`vm` or `managed-db`: generated, mounted
+  and handed over only when a node of the scenario is a Fogbank server
+  of that kind; with both keys, both must hold; v1.1 capture W2 §8).
   A name two bricks declare is one secret and both declare it alike
   (`kind`, `handed_over`, `pair`, `half`).
 - **Mounted companion material** (`companion.mounted`), for each item: its
@@ -919,7 +986,7 @@ when:
 Every key of [templates/fault.yaml](templates/fault.yaml), with
 `seed_changes` for a seed-file fault, `scripts` for a state fault and
 `parameter_changes` for a parameter fault (none of them for a topology
-fault), and an `acceptance` entry for
+or a provider fault), and an `acceptance` entry for
 each kind in `resolutions`; and the folder: `inject/` (when it has
 material), `checks/fixed.sh`, `checks/probe.md`, `gm.md`. Scripts follow
 the contracts in [templates/layouts.md](templates/layouts.md). In
@@ -929,7 +996,43 @@ master spec 6.3 and 6.5):
 - **Family** (`family`): free text. From v0.4 a purpose fault is
   `data-flow` (duplicates, dropped records) or `rules` (a wrong zone, a
   wrong segment), and a governance or credential fault is `security`,
-  its id `governance-<what>` or `security-<what>`.
+  its id `governance-<what>` or `security-<what>`. From v1.1 a Fogbank
+  fault is `capacity`, `cost` or `managed` (master spec 10.5).
+- **A fault the provider plants** (`injection.kind: provider`, from v1.1
+  master spec 10.3): planted at render by its server's `provider:`
+  fields, as a topology fault is by the topology; `stage: seed` for a
+  type or an allocation, `stage: state` for a parameter set's `pending`
+  settings, which the provider applies at T0; no `seed_changes`,
+  `scripts` or `parameter_changes`; `gmctl inject` runs nothing for it.
+  Its parameters restate the planted values (`type`, `size`, `kind`,
+  `setting` and `value`), which the loader checks against the node.
+  Its sealed check never reads the provider's files: `gmctl check` reads
+  the server's `fogbank.type` label and the current
+  `provider-events.yaml` and `provider-usage.yaml` on the GM side and
+  hands the check their figures (capture W3 §10.2, spec D714):
+  `CHECK_SERVER_TYPE` (the label), `CHECK_SERVER_TYPE_SINCE` (the UTC
+  instant of the server's last type change, empty for none),
+  `CHECK_LADDER` (`<name>:<cpu>:<memory MiB>` per type, in ladder order),
+  `CHECK_EXPECTED_TYPES` (the answer key's `expected_types`, when it has
+  them), and over the counted hours (the server's closed hours at its
+  current type ending after that change) `CHECK_USE_HOURS`,
+  `CHECK_USE_CPU_PEAK`, `CHECK_USE_MEMORY_PEAK` (shares of the type,
+  empty with no hour), `CHECK_USE_OOM_KILLS` and `CHECK_USE_NEXT_SECONDS`
+  (seconds until the current hour's record lands). "T or larger" than E
+  is at least E's CPU and memory, "at most" X at most X's both. A check
+  judging runs has its `CHECK_SINCE` raised to the type's change. A
+  label `gmctl check` cannot read, or one its last event contradicts, is
+  the instance's error. On a managed-db the check reads `pg_settings`
+  through the check helper.
+- **A sealed check on another node** (`sealed_check: {"on": <parameter>}`,
+  the key quoted, as YAML reads a bare `on` as `true`; from v1.1,
+  capture W3 §10.6, spec D715): as a script item's `on`, a
+  required parameter of the fault whose value in the instance names a
+  node of the topology running a brick the fault's `applies_to` names;
+  `gmctl check` runs the check there, as `run_as`, and refuses a game
+  without that node before anything runs. A capacity check judging a
+  job's runs uses it to run on the scheduler that runs the job, its
+  `CHECK_SERVER_*` and `CHECK_USE_*` figures still the server's.
 - **A network-overview fault** (family `documentation`, from v0.6 master
   spec 6.3): its id `docs-overview-<what>`, a `seed-file` fault on the
   bastion alone (`applies_to` names `bastion` only) whose `seed_changes`

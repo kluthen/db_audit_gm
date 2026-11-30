@@ -2,7 +2,8 @@
 
 What you may know about a PostgreSQL 19 database node in a db_audit_gm
 game. Version 0.2: server log in files, pgBadger, `pg_stat_statements`;
-0.5.0 adds pgCluu.
+0.5.0 adds pgCluu; 0.6.0 adds the servers Fogbank Cloud manages (see
+"Managed by Fogbank").
 
 ## Getting there
 
@@ -188,3 +189,48 @@ around these rules.
   audit lines (`AUDIT: SESSION,...`, pgaudit) into its log: both are
   settings you can read and change like any other.
 - Most of the system is read-only; `/tmp` is available.
+
+## Managed by Fogbank
+
+A database server Fogbank Cloud manages for the customer (a `managed-db`
+server in the Fogbank console) runs this same PostgreSQL 19, but the
+provider holds the machine. The rest of this page describes a node you
+reach over SSH; on a managed server, this section applies instead.
+
+- **Getting there**: no SSH, no account on the server, no `sudo`, no
+  `gm-*` command, no validator. From the bastion, `psql -h <server> -U
+  admin -d <database>`. `admin` is the master user; its password is
+  handed to you with the others.
+- **What `admin` may do**: it is not a superuser. Through its group role
+  `fogbank_admin` it may create roles and databases, read every setting
+  and the statistics, cancel and end other sessions (not a superuser's),
+  run `CHECKPOINT`, create a subscription (with a password in its
+  connection string), and `SET` the session settings plus these:
+  `log_min_duration_statement`, `log_statement`, `log_lock_waits`,
+  `log_temp_files`, `log_min_messages`, `deadlock_timeout`,
+  `track_io_timing`, `temp_file_limit`, `session_replication_role` (which
+  `replica` uses to switch off triggers and foreign keys) and
+  `lc_messages`. `ALTER ROLE ... SET` and `ALTER DATABASE ... SET` work
+  for the same settings. It owns the application databases, where it may
+  create the trusted extensions.
+- **What it may not do**: reach the server's operating system or files
+  (`COPY` to or from a program or a server file, `pg_read_file`,
+  `pg_ls_dir`, server-side `lo_import` and `lo_export`), become or create
+  a superuser, use C functions, untrusted extensions or event triggers,
+  read `pg_hba_file_rules`, or run `ALTER SYSTEM`, which the server
+  refuses to every role.
+- **Server-wide settings**: the server's parameter set, read and changed
+  in the Fogbank console or with the `fogbank` command on the bastion.
+  A setting that needs a restart waits, and the server shows **pending
+  reboot**, until you reboot it there. A value set per database or per
+  role (`ALTER DATABASE`, `ALTER ROLE`) overrides the parameter set
+  where it applies.
+- **Restart**: a reboot, in the console or with the `fogbank` command.
+- **Logs**: `select * from pg_ls_logdir();` lists the server's log files;
+  the console and `fogbank logs` list and download them to your home on
+  the bastion, where pgBadger runs.
+- **Extensions**: the trusted ones as a database's owner; the others
+  only through the provider's "enable extension", from its list.
+- **Jobs**: no cron daemon. `pg_cron`, where the provider offers it, once
+  enabled.
+- **`pg_hba.conf`** is the provider's.

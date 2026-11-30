@@ -45,16 +45,32 @@ the game's stage.
   `governance:` it is refused before anything runs. Every other check is
   sent as written.
 
+- v1.1, a provider fault's check (capture W3 §10, spec D714 to D716): for
+  an instance whose fault has `injection.kind: provider`, `check` reads on
+  the GM side the server's `fogbank.type` label and the current
+  `provider-events.yaml` and `provider-usage.yaml`, and hands the check
+  §10.2's figures (`CHECK_SERVER_TYPE`, `CHECK_SERVER_TYPE_SINCE`,
+  `CHECK_LADDER`, `CHECK_EXPECTED_TYPES`, `CHECK_USE_*`), never the
+  files' lines; a check judging runs has its `CHECK_SINCE` raised to the
+  type's change. A label that cannot be read, or that is not the type of
+  the server's last event carrying one, is the instance's error, nothing
+  run. A sealed check with `on: <parameter>` runs on the node that
+  parameter names (§10.6, spec D715); a game without it is refused.
+
 A refusal (no game, a stage that does not allow the run, a required
 parameter without a value) runs nothing; the command line exits 2 for it,
 the result being unknown.
 """
 
+import datetime
+import json
+import math
 import re
 import shlex
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from . import aging, governance, localimpl, model, state
+from . import aging, fogbank, governance, localimpl, model, provider, render, requests, state
 from .docker import for_local_dir
 from .execnode import exec_node
 from .inject import DEFAULT_RUN_AS, INJECT_STAGE, fault_env, fault_instances, node_of, \
@@ -130,7 +146,7 @@ def validate(scenario_dir, playground, docker=None):
     """`gmctl validate`; returns a ValidateResult (its `exit_code` is the
     command's). Raises GmError on a refusal (nothing run)."""
     ldir, impl = _deployed_game(scenario_dir, playground, state.DEPLOYED_STAGES, "validate")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     docker = docker or for_local_dir(ldir)
     result = ValidateResult(impl["game_id"])
     labels = {GREEN: "green", RED: "red"}
@@ -201,11 +217,15 @@ class CheckResult:
         return "\n".join(line.text() for line in self.lines)
 
 
+def answer_instance(scenario, iid):
+    """The answer key's entry for instance `iid` ({} when none)."""
+    entries = (scenario.answer_key or {}).get("instances") or []
+    return next((e for e in entries if isinstance(e, dict) and e.get("instance") == iid), {})
+
+
 def answer_entry(scenario, iid):
     """The answer key's `sealed_check` for instance `iid` ({} when none)."""
-    entries = (scenario.answer_key or {}).get("instances") or []
-    entry = next((e for e in entries if isinstance(e, dict) and e.get("instance") == iid), {})
-    return entry.get("sealed_check") or {}
+    return answer_instance(scenario, iid).get("sealed_check") or {}
 
 
 def judges_of(scenario, iid):
@@ -284,7 +304,7 @@ def check_plan(scenario, impl, instances=None, st=None, since=None):
     rules = None
     for inst, fault in pairs:
         sealed = fault.data.get("sealed_check") or {}
-        node = node_of(inst, impl)
+        node = check_node(inst, fault, impl, node_of(inst, impl))
         judges = judges_of(scenario, inst["id"])
         judged = judged_moment(st, inst["id"], judges, since) if judges else None
         env = check_env(scenario, fault, inst, judged)
@@ -304,6 +324,122 @@ def check_plan(scenario, impl, instances=None, st=None, since=None):
         plan.append((inst["id"], fault, node, sealed.get("run_as") or DEFAULT_RUN_AS, env,
                      text))
     return plan
+
+
+def check_node(inst, fault, impl, node):
+    """The node an instance's sealed check runs on: its own `node`, or the
+    one its `sealed_check.on` parameter names (capture W3 §10.6, spec D715),
+    refused unless the game has it."""
+    on = model.script_on(fault.data.get("sealed_check") or {})
+    if on is None:
+        return node
+    target = model.check_node(inst, fault)
+    if target not in impl["nodes"]:
+        raise GmError(f"fault instance {inst.get('id')} ({fault.id}): its sealed check runs on "
+                      f"parameter {on}'s node {target!r}, which is not a node of game "
+                      f"{impl['game_id']}")
+    return target
+
+
+# --- a provider fault's figures (capture W3 §10.1 to §10.3) -----------------------
+
+def _utc_iso(text):
+    """An event's or an hour's game time (ISO 8601 with its offset) as
+    `YYYY-MM-DDTHH:MM:SSZ`."""
+    return aging.iso(datetime.datetime.fromisoformat(str(text)))
+
+
+def _figure(value):
+    """A usage figure as the file writes it (JSON)."""
+    return json.dumps(value)
+
+
+def ladder_value():
+    """`CHECK_LADDER`: `<name>:<cpu>:<memory MiB>` per type, in ladder order."""
+    return " ".join(f"{t.name}:{t.cpu:g}:{t.memory_mib}" for t in fogbank.ladder().values())
+
+
+def counted_hours(usage, server, stype, since):
+    """§10.2's counted hours: the server's records whose type is `stype`,
+    with both peaks, ending after `since` (an aware datetime; every one
+    when None)."""
+    out = []
+    for record in usage:
+        if record.get(provider.SUBJECT) != server or record.get("type") != stype:
+            continue
+        if record.get("cpu_peak") is None or record.get("memory_peak") is None:
+            continue
+        try:
+            end = datetime.datetime.fromisoformat(str(record.get("hour"))) \
+                + datetime.timedelta(hours=1)
+        except ValueError:
+            continue
+        if since is None or end > since:
+            out.append(record)
+    return out
+
+
+def next_hour_seconds(impl, now):
+    """`CHECK_USE_NEXT_SECONDS`: real seconds to the current game hour's
+    end, plus a sample period (the provider writes a closed hour at its next
+    sample); at least 1."""
+    game = provider.game_now(impl, now)
+    end = provider.hour_of(game) + datetime.timedelta(hours=1)
+    return max(1, math.ceil((end - game).total_seconds()) + provider.SAMPLE_PERIOD)
+
+
+def provider_figures(scenario, impl, ldir, inst, docker, now):
+    """§10.2's variables for a provider fault instance, read on the GM side
+    from its node's label and the current events and usage files. GmError
+    (the instance's error, nothing run) when the label cannot be read or is
+    not the type of the server's last event carrying one."""
+    server = inst.get("node")
+    service = impl["nodes"][server]["service"]
+    status = "gmctl provider status shows the server's type and its last change"
+    try:
+        stype = provider.service_type(docker, service)
+    except GmError as exc:
+        raise GmError(f"the type label of server {server} cannot be read ({exc}); {status}") \
+            from None
+    if not stype:
+        raise GmError(f"the type label of server {server} cannot be read (service {service} "
+                      f"has no {render.TYPE_LABEL}); {status}")
+    changes = [e for e in requests.read_events(Path(ldir) / provider.EVENTS_FILE)
+               if e.get(provider.SUBJECT) == server and e.get("type")]
+    since = None
+    if changes:
+        last = changes[-1]
+        if last["type"] != stype:
+            raise GmError(f"server {server}'s label says {stype}, but its last change in "
+                          f"{provider.EVENTS_FILE} (seq {last.get('seq')}) says {last['type']}; "
+                          f"{status}")
+        since = datetime.datetime.fromisoformat(str(last["at"]))
+    hours = counted_hours(requests.read_events(Path(ldir) / provider.USAGE_FILE), server,
+                          stype, since)
+    env = {"CHECK_SERVER_TYPE": stype,
+           "CHECK_SERVER_TYPE_SINCE": aging.iso(since) if since is not None else "",
+           "CHECK_LADDER": ladder_value(),
+           "CHECK_USE_HOURS": str(len(hours)),
+           "CHECK_USE_CPU_PEAK": _figure(max(h["cpu_peak"] for h in hours)) if hours else "",
+           "CHECK_USE_MEMORY_PEAK": _figure(max(h["memory_peak"] for h in hours))
+           if hours else "",
+           "CHECK_USE_OOM_KILLS": str(sum(int(h.get("oom_kills") or 0) for h in hours)),
+           "CHECK_USE_NEXT_SECONDS": str(next_hour_seconds(impl, now))}
+    types = answer_instance(scenario, inst.get("id")).get("expected_types")
+    if isinstance(types, list) and types:
+        env["CHECK_EXPECTED_TYPES"] = " ".join(str(t) for t in types)
+    return env
+
+
+def provider_env(scenario, impl, ldir, inst, env, docker, now):
+    """The check's environment with §10.2's figures; a check judging runs
+    has its CHECK_SINCE raised to CHECK_SERVER_TYPE_SINCE when that is later
+    (§10.4: a run before the resize never counts)."""
+    figures = provider_figures(scenario, impl, ldir, inst, docker, now)
+    out = dict(env, **figures)
+    if out.get("CHECK_SINCE") and figures["CHECK_SERVER_TYPE_SINCE"]:
+        out["CHECK_SINCE"] = max(out["CHECK_SINCE"], figures["CHECK_SERVER_TYPE_SINCE"])
+    return out
 
 
 def read_check(iid, fault_id, returncode, lines, since=None):
@@ -344,11 +480,19 @@ def check(scenario_dir, playground, docker=None, instances=None, since=None, now
         if since > (now or aging.now_utc()):
             raise GmError(f"--since {aging.iso(since)} is in the future: give the time the "
                           "players' report dates their fix at")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     plan = check_plan(scenario, impl, instances, localimpl.read_state(ldir), since)
     docker = docker or for_local_dir(ldir)
     result = CheckResult(impl["game_id"])
+    insts = {inst["id"]: inst for inst, _ in fault_instances(scenario, impl)}
     for iid, fault, node, run_as, env, text in plan:
+        if model.is_provider_fault(fault.data):
+            try:
+                env = provider_env(scenario, impl, ldir, insts[iid], env, docker,
+                                   now or aging.now_utc())
+            except GmError as exc:
+                result.lines.append(CheckLine(iid, fault.id, "error", str(exc)))
+                continue
         try:
             run = exec_node(ldir, node, run_as, stdin=text, env=env, docker=docker)
         except GmError as exc:

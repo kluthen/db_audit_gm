@@ -1,0 +1,270 @@
+#!/usr/bin/perl
+# fogbank-form (DO NOT TAMPER): the console's form handler, a CGI script
+# under fcgiwrap behind the web front, running as www-data, never as root
+# (v1.1 master spec 8.3, 8.5; access model 7, 8; capture W2 §6.1; spec
+# D683). nginx passes every request of /console/request here, its
+# SCRIPT_FILENAME fixed.
+#   POST /console/request   a form: its `kind`, its `verb` and the verb's
+#                           arguments, urlencoded. A kind this handler does
+#                           not map to a wrapper is refused before any
+#                           wrapper runs; the syntax is checked; the request
+#                           is submitted through the kind's root wrapper by
+#                           `sudo -n`, as a list exec with no shell, only
+#                           the checked values passed. It never writes a
+#                           spool itself. 303 to the request's page; 400
+#                           with the reason when refused.
+#   GET /console/request?kind=<kind>&id=<id>
+#                           the request's page: "submitted" (refreshed every
+#                           few seconds) until the kind's state file holds
+#                           its outcome event, then `<outcome>: <message>`.
+# Kind-agnostic: a kind is one entry of %KINDS. v1.1 maps one, `fogbank`.
+use strict;
+use warnings;
+use utf8;
+use Encode ();
+use IPC::Open3 ();
+use JSON::PP ();
+use Symbol ();
+
+my $MAX_BODY = 4096;
+my $VALUE_MAX = 256;
+my $REFRESH = 3;              # seconds, while a request is only submitted
+my $PAGES = '/usr/local/lib/gm/pages.sh';
+my $SUDO = '/usr/bin/sudo';
+
+# A kind: its root wrapper, its state file, its verbs with their form
+# fields in the wrapper's order (a trailing `?` marks an optional one), and
+# where its pages are. Any kind not here is refused.
+my %KINDS = (
+    fogbank => {
+        wrapper => '/usr/local/sbin/gm-fogbank-request',
+        state   => '/run/fogbank/state.json',
+        verbs   => {
+            'resize'           => [qw(server type)],
+            'reboot'           => [qw(server)],
+            'set-param'        => [qw(server setting value)],
+            'enable-extension' => [qw(server extension database?)],
+            'download-log'     => [qw(server file)],
+        },
+        title   => 'Fogbank console',
+        nav     => [['/console/', 'Servers'], ['/console/types', 'Types and prices'],
+                    ['/console/events', 'Events'], ['/console/budget', 'Budget']],
+        subject => ['server', '/console/servers/'],
+    },
+);
+my $NAME = qr/\A[a-z0-9._-]{1,63}\z/;
+my $ID = qr/\A[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}\z/;
+
+my $CSS = <<'CSS';
+header.console nav { margin: 0.4rem 0 0; }
+header.console nav a { margin-right: 1rem; }
+p.outcome { font-size: 1.15rem; font-weight: 600; }
+CSS
+
+sub h {
+    my ($s) = @_;
+    $s = '' unless defined $s;
+    $s =~ s/&/&amp;/g;
+    $s =~ s/</&lt;/g;
+    $s =~ s/>/&gt;/g;
+    $s =~ s/"/&quot;/g;
+    return $s;
+}
+
+sub respond {
+    my ($status, $body, @headers) = @_;
+    binmode STDOUT, ':raw';
+    print "Status: $status\r\n";
+    print "$_\r\n" for @headers;
+    print "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\n"
+        . "X-Content-Type-Options: nosniff\r\n\r\n";
+    print Encode::encode('UTF-8', $body);
+    exit 0;
+}
+
+# page <kind entry or undef> <title> <body>: a whole page, in the bastion's
+# style (pages.sh), with the kind's header.
+sub page {
+    my ($k, $title, $body) = @_;
+    my $site = $k ? $k->{title} : 'Console';
+    my $text = '';
+    local %ENV = (PATH => '/usr/sbin:/usr/bin:/sbin:/bin', LANG => 'C.UTF-8');
+    if (open my $fh, '-|', 'sh', '-c', '. "$1" && page_open "$2" "" "$3"', 'sh', $PAGES,
+            h("$title \x{2014} $site"), $CSS) {
+        local $/;
+        $text = <$fh> // '';
+        close $fh;
+        $text = Encode::decode('UTF-8', $text);
+    }
+    $text = "<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>"
+        . h($title) . "</title></head>\n<body>\n<main>\n" if $text eq '';
+    my $nav = $k ? join("\n", map { sprintf '<a href="%s">%s</a>', $_->[0], h($_->[1]) } @{ $k->{nav} }) : '';
+    return $text . sprintf(qq{<header class="console">\n<h1>%s</h1>\n<nav class="console">\n%s\n</nav>\n</header>\n},
+                           h($site), $nav)
+        . $body . "</main>\n</body>\n</html>\n";
+}
+
+sub back_link {
+    my ($k, $subject) = @_;
+    return '' unless $k;
+    my ($field, $prefix) = @{ $k->{subject} };
+    return sprintf qq{<p><a href="%s%s">Back to %s</a></p>\n}, $prefix, $subject, h($subject)
+        if defined $subject && !ref $subject && $subject =~ $NAME;
+    return sprintf qq{<p><a href="%s">Back</a></p>\n}, $k->{nav}[0][0];
+}
+
+sub refuse {
+    my ($status, $k, $reason, $subject) = @_;
+    respond($status, page($k, 'Request not submitted', qq{<section id="request">\n<h2>Request not submitted</h2>\n}
+        . '<p class="outcome">' . h($reason) . "</p>\n" . back_link($k, $subject) . "</section>\n"));
+}
+
+# fields <urlencoded>: name => value, every value UTF-8 text; dies with the
+# reason on a repeated or unreadable field.
+sub fields {
+    my ($text) = @_;
+    my %f;
+    for my $pair (split /&/, $text // '', -1) {
+        next if $pair eq '';
+        my ($k, $v) = split /=/, $pair, 2;
+        $v //= '';
+        for ($k, $v) { tr/+/ /; s/%([0-9A-Fa-f]{2})/chr hex $1/ge }
+        my $name = eval { Encode::decode('UTF-8', $k, Encode::FB_CROAK) };
+        my $value = eval { Encode::decode('UTF-8', $v, Encode::FB_CROAK) };
+        die "a field is not UTF-8 text\n" unless defined $name && defined $value;
+        die 'field ' . ($name =~ $NAME ? $name : '?') . " given twice\n" if exists $f{$name};
+        $f{$name} = $value;
+    }
+    return \%f;
+}
+
+sub load_state {
+    my ($path) = @_;
+    open my $fh, '<:raw', $path or return;
+    my $text = do { local $/; <$fh> };
+    close $fh;
+    my $state = eval { JSON::PP->new->utf8->decode($text) };
+    return ref $state eq 'HASH' ? $state : undef;
+}
+
+# --- GET: a request's page ------------------------------------------------------
+sub show_request {
+    my $q = eval { fields($ENV{QUERY_STRING}) } or refuse('400 Bad Request', undef, 'not a request');
+    my $k = defined $q->{kind} ? $KINDS{ $q->{kind} } : undef;
+    refuse('404 Not Found', undef, 'no such kind of request') unless $k;
+    my $id = $q->{id} // '';
+    refuse('404 Not Found', $k, 'no such request') unless $id =~ $ID;
+    my $state = load_state($k->{state});
+    my @events = $state && ref $state->{events} eq 'ARRAY'
+        ? grep { ref $_ eq 'HASH' && ($_->{request} // '') eq $id } @{ $state->{events} } : ();
+    my ($outcome) = grep { ($_->{event} // '') eq 'outcome' } @events;
+    my ($field) = @{ $k->{subject} };
+    my $subject = @events ? $events[0]{$field} : undef;
+    my $body = qq{<section id="request">\n<h2>Request <code>} . h($id) . "</code></h2>\n";
+    if ($outcome) {
+        my $message = defined $outcome->{message} && !ref $outcome->{message} ? $outcome->{message} : '';
+        my $what = $outcome->{outcome} // 'outcome';
+        $body .= '<p class="outcome">' . h($message ne '' ? "$what: $message" : $what) . "</p>\n";
+        $body .= back_link($k, $subject) . "</section>\n";
+        respond('200 OK', page($k, "Request $id", $body));
+    }
+    $body .= qq{<p class="outcome">submitted</p>\n<p class="note">This page follows the request until its outcome.</p>\n};
+    $body .= back_link($k, $subject) . "</section>\n";
+    respond('200 OK', page($k, "Request $id", $body), "Refresh: $REFRESH");
+}
+
+# --- POST: a form ---------------------------------------------------------------
+sub submit {
+    my $type = $ENV{CONTENT_TYPE} // '';
+    refuse('415 Unsupported Media Type', undef, 'a form is application/x-www-form-urlencoded')
+        unless $type =~ m{\Aapplication/x-www-form-urlencoded\s*(?:;.*)?\z}i;
+    my $length = $ENV{CONTENT_LENGTH} // '';
+    refuse('400 Bad Request', undef, 'no form') unless $length =~ /\A[0-9]{1,5}\z/;
+    refuse('413 Payload Too Large', undef, "a form is at most $MAX_BODY bytes") if $length > $MAX_BODY;
+    binmode STDIN, ':raw';
+    my $raw = '';
+    while (length $raw < $length) {
+        my $n = read STDIN, $raw, $length - length $raw, length $raw;
+        last unless $n;
+    }
+    my $f = eval { fields($raw) };
+    refuse('400 Bad Request', undef, $@ =~ s/\s+\z//r) unless $f;
+
+    # The kind first: nothing runs for a kind not mapped here.
+    my $kind = delete $f->{kind};
+    refuse('400 Bad Request', undef, 'the form names no kind') unless defined $kind && $kind ne '';
+    my $k = $KINDS{$kind};
+    refuse('400 Bad Request', undef, ($kind =~ $NAME ? $kind : '?') . ' is not a kind of request here')
+        unless $k;
+    my ($sfield) = @{ $k->{subject} };
+    my $subject = $f->{$sfield};
+    my $verb = delete $f->{verb} // '';
+    my $spec = $k->{verbs}{$verb};
+    refuse('400 Bad Request', $k, ($verb =~ $NAME ? $verb : '?') . " is not a verb of $kind", $subject)
+        unless $spec;
+
+    my @args;
+    my %allowed;
+    for my $entry (@$spec) {
+        my ($name, $optional) = $entry =~ /\A([a-z]+)(\??)\z/;
+        $allowed{$name} = 1;
+        my $v = $f->{$name};
+        if (!defined $v || $v eq '') {
+            refuse('400 Bad Request', $k, "$verb needs its $name", $subject) unless $optional;
+            last;
+        }
+        if ($name eq 'value') {
+            refuse('400 Bad Request', $k, "value: 1 to $VALUE_MAX printable characters", $subject)
+                unless length $v <= $VALUE_MAX && $v =~ /\A(?:[^\p{C}\p{Z}]|\x{20})+\z/;
+        } else {
+            refuse('400 Bad Request', $k, "$name is not a name ([a-z0-9._-], 1 to 63 characters)", $subject)
+                unless $v =~ $NAME;
+        }
+        push @args, $v;
+    }
+    for my $name (sort keys %$f) {
+        refuse('400 Bad Request', $k, ($name =~ $NAME ? $name : '?') . " is not a field of $verb", $subject)
+            unless $allowed{$name};
+    }
+
+    # The kind's wrapper, through sudo: a list exec, no shell, a clean
+    # environment, only the checked values.
+    my ($rc, $out, $err) = run_wrapper($k->{wrapper}, $verb, @args);
+    my ($id) = $out =~ /\A([0-9]{8}T[0-9]{6}Z-[0-9a-f]{6})\n\z/;
+    if ($rc == 0 && defined $id) {
+        respond('303 See Other', page($k, 'Request submitted', qq{<p class="outcome">submitted</p>\n}),
+                "Location: /console/request?kind=$kind&id=$id");
+    }
+    my $reason = (split /\n/, $err)[0] // '';
+    refuse('400 Bad Request', $k, $reason, $subject) if $rc == 2 && $reason ne '';
+    print STDERR "fogbank-form: $verb: the wrapper exited $rc: $err\n";
+    refuse('500 Internal Server Error', $k, 'the request could not be submitted; try again',
+           $subject);
+}
+
+# run_wrapper <wrapper> <verb> <argument>...: (exit status, stdout, stderr)
+# of `sudo -n <wrapper> <verb> <argument>...`, a list exec with no shell,
+# in an environment holding PATH and LANG alone. Each is a line or two, so
+# reading stdout, then stderr, cannot block.
+sub run_wrapper {
+    my ($wrapper, @argv) = @_;
+    local %ENV = (PATH => '/usr/sbin:/usr/bin:/sbin:/bin', LANG => 'C.UTF-8');
+    my ($in, $outfh);
+    my $errfh = Symbol::gensym();
+    my $pid = eval {
+        IPC::Open3::open3($in, $outfh, $errfh, $SUDO, '-n', $wrapper,
+                          map { Encode::encode('UTF-8', $_) } @argv);
+    };
+    return (-1, '', "cannot run $SUDO: $@") unless $pid;
+    close $in;
+    binmode $_, ':raw' for $outfh, $errfh;
+    my ($out, $err) = do { local $/; (readline($outfh) // '', readline($errfh) // '') };
+    waitpid $pid, 0;
+    my $rc = $? & 127 ? -1 : $? >> 8;
+    return ($rc, $out, Encode::decode('UTF-8', $err));
+}
+
+my $method = $ENV{REQUEST_METHOD} // '';
+show_request() if $method eq 'GET' || $method eq 'HEAD';
+submit() if $method eq 'POST';
+refuse('405 Method Not Allowed', undef, 'only GET and POST');

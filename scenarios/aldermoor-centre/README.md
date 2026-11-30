@@ -84,11 +84,11 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.8.0 | bastion | yes | backend | report-only |
-| `records` | `postgres` 0.5.1 | database | yes | backend | fixable |
-| `standby` | `postgres` 0.5.1 | database | yes | backend | fixable |
-| `lab` | `postgres` 0.5.1 | database | yes | backend | fixable |
-| `machines` | `postgres` 0.5.1 | database | yes | backend | fixable |
+| `bastion` | `bastion` 0.9.0 | bastion | yes | backend | report-only |
+| `records` | `postgres` 0.6.0 | database | yes | backend | fixable |
+| `standby` | `postgres` 0.6.0 | database | yes | backend | fixable |
+| `lab` | `postgres` 0.6.0 | database | yes | backend | fixable |
+| `machines` | `postgres` 0.6.0 | database | yes | backend | fixable |
 | `pms` | `scheduler` 0.4.0 | producer | yes | backend | report-only |
 | `lis` | `scheduler` 0.4.0 | producer | yes | backend | report-only |
 | `ward` | `scheduler` 0.4.0 | producer | yes | backend | report-only |
@@ -108,11 +108,11 @@ The story as the players read it: `player/story.md`.
 | `health` | `health-check` 0.1.1 | monitoring | yes | backend | fixable |
 | `partners-api` | `api` 0.1.1 | api | yes | backend | no-access |
 | `partners-backend` | `scheduler` 0.4.0 | producer | yes | backend | no-access |
-| `partners-db` | `postgres` 0.5.1 | database | yes | backend | no-access |
+| `partners-db` | `postgres` 0.6.0 | database | yes | backend | no-access |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.8.0 (pinned).
+- **Brick**: `bastion`, version 0.9.0 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -145,7 +145,7 @@ No knobs.
 
 #### Node `records`
 
-- **Brick**: `postgres`, version 0.5.1 (pinned).
+- **Brick**: `postgres`, version 0.6.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The record's database server, the medical record, the agenda and the wards, the back office's registers and reports, the owners' portal.
@@ -216,7 +216,7 @@ The domains loaded here by `load-data`, after the data file: `vet-core`, `vet-ho
 
 #### Node `standby`
 
-- **Brick**: `postgres`, version 0.5.1 (pinned).
+- **Brick**: `postgres`, version 0.6.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The record's standby, a streaming replica of records where the back office's reports run their heavy reads.
@@ -249,7 +249,7 @@ Knobs (initial value as seeded; envelope as the validator enforces it):
 
 #### Node `lab`
 
-- **Brick**: `postgres`, version 0.5.1 (pinned).
+- **Brick**: `postgres`, version 0.6.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The laboratory's database server, its orders, samples and results, the practices' accounts and their billing.
@@ -290,7 +290,7 @@ Data: no data file; the domain loaded here by `load-data`: `vet-lab` into the da
 
 #### Node `machines`
 
-- **Brick**: `postgres`, version 0.5.1 (pinned).
+- **Brick**: `postgres`, version 0.6.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The machines' database server, the imaging worklist and reports, the monitors' readings and the biomedical events.
@@ -883,7 +883,7 @@ No knobs.
 
 #### Node `partners-db`
 
-- **Brick**: `postgres`, version 0.5.1 (pinned).
+- **Brick**: `postgres`, version 0.6.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

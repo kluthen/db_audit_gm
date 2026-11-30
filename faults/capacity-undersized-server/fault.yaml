@@ -1,0 +1,132 @@
+# Catalog fault: a server's type too small for a job it runs or serves,
+# whose runs are killed out of memory (v1.1 master spec 10.3, 10.5, 9.5).
+# A provider fault: the scenario's provider.type is the planted value
+# (stage seed). Fixed by a resize to one of the answer key's expected_types
+# or larger, judged by the job's next run completing (capture W3 §10.4,
+# spec D715, D716); its check runs on the scheduler that runs the job.
+
+# --- Identity ---------------------------------------------------------
+id: capacity-undersized-server
+version: 0.1.0
+title: A server's type is too small for its job, killed out of memory every run
+family: capacity
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: scheduler
+      versions: ["0.4.0"]
+    - id: postgres
+      versions: ["0.6.0"]
+  preconditions:
+    - the job (FAULT_JOB, a jobs.yaml job of the runner) runs at 02:00 scenario time, once a day, and needs more memory than the planted type's at every run, less than the smallest expected type's (with page cache and the brick's own use; a server has no swap, so once each, on any host)
+    - on a scheduler server the job is a script job of that server (runner is the server); on a postgres server, a job of a scheduler node whose query the server runs (runner is that scheduler)
+    - the server scraped by the prometheus brick's node-health companion for the history signature in a fake game
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 1h                       # counted from the job's first run after planting (spec
+                                    # D189): the kill comes within the run; the scenario raises
+                                    # the instance's aging_minimum to cover one run
+  fake:                             # v1.1 master spec 10.5, 19
+    support: tail-only
+    reason: >-
+      its evidence is a run of the starved job killed out of memory, which
+      the fill runs with raised limits; a run is genuine only in the real
+      tail, so the tail must hold the job's time
+    tail_covers: ["02:00"]
+    plant_in: any
+    fill:
+      emulate: []
+# The history signature (capture W3 §10.7, spec D717): an out-of-memory kill
+# per run of the job on the server's node-health series. per_call is no
+# measurement: every run of the job is killed once (master spec 10.5).
+history:
+  - kind: counter_per_call          # an out-of-memory kill per run (master spec 10.5)
+    series: 'node_health_memory_oom_kills_total{node="{INSTANCE_NODE}"}'
+    key: '{KEY}'
+    node: '{RUNNER}'
+    per_call: 1
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  type:
+    description: the server's type, restating the node's provider.type
+    default: null
+    required: true
+  runner:
+    description: >-
+      the scheduler node that runs the job: the server itself on a
+      scheduler server, the scheduler whose job's queries it serves on a
+      postgres server; the sealed check runs there (W3 §10.4, §10.6)
+    default: null
+    required: true
+  job:
+    description: the runner's jobs.yaml job the type starves, as check-runs takes it
+    default: null
+    required: true
+  key:
+    description: the job's queries.yaml key, for the history signature (W3 §10.7)
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: provider                    # planted by the node's provider.type
+  stage: seed
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: bastion
+    source: fogbank show {server}
+    how: fogbank show {server}
+    shows: memory at the type's limit at the job's time, an out-of-memory kill per run since the use window's start
+  - where: bastion
+    source: the Fogbank console's server page
+    how: open the console (/console/ on the bastion's web site), Servers and the server
+    shows: the same peaks and kills against the type
+  - where: node
+    source: the runner's log (/var/log/scheduler/scheduler.log) or, on a postgres server, its log
+    how: grep "job={job}" /var/log/scheduler/scheduler.log on the runner; on a postgres server, the server log's "terminated by signal 9"
+    shows: each run's phase=start without a phase=end status=ok (the program restarted), or the run ending in error after the backend's kill
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names the server's type as too small for the job, with evidence (the
+    kills against the type at the job's time, the runs that never ended).
+  fix: >-
+    the server resized to one of the answer key's expected types or
+    larger, the job's next run completed without an out-of-memory kill (the
+    sealed check reads fixed), and the report states what the new type
+    costs per month (master spec 9.5).
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+  judges: runs
+  "on": runner
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: [cost-oversized-server, cost-idle-server]
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  The nightly job on one of our cloud servers fails every night. It used
+  to work. Can you find out why and make it run again?

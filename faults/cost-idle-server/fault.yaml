@@ -1,0 +1,112 @@
+# Catalog fault: a server nothing uses, billed every month (v1.1 master
+# spec 10.3, 10.5, 9.5). A provider fault: the scenario declares a vm
+# server and leaves it out of every flow, job and purpose (stage seed).
+# Fogbank cannot delete a server in v1.1 (master spec 19), so it is never
+# fixed in play: the report names it and proposes retiring it, judged at
+# the final answer.
+
+# --- Identity ---------------------------------------------------------
+id: cost-idle-server
+version: 0.1.0
+title: A server nothing uses is billed every month
+family: cost
+severity: low
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.6.0"]
+    - id: scheduler
+      versions: ["0.4.0"]
+  preconditions:
+    - a vm server (provider.kind vm) that no flow, job, purpose or other node uses, its own processes running (the brick's, idle)
+    - the story gives it a past ("the old reporting box", "kept after the migration"), never a current use
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the bill and the use show it from the hand-over
+  fake:                             # v1.1 master spec 10.5
+    support: supported
+    reason: >-
+      the evidence is the bill, which needs no history, and the use window
+      as the pages state it (use since the tail's start)
+    plant_in: any
+    fill:
+      emulate: []
+# The history signature (v1.1 master spec 10.5): none. An idle server adds
+# no series a fault would change; the use the pages show is the provider's
+# own sampling, from the tail's start in a fake game.
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  kind:
+    description: the server's kind, restating the node's provider.kind (vm)
+    default: vm
+    required: false
+  type:
+    description: the server's type, restating the node's provider.type
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: provider                    # planted by the node's provider: fields and the topology
+  stage: seed
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: bastion
+    source: fogbank budget and fogbank show {server}
+    how: fogbank budget; fogbank show {server}
+    shows: the server's monthly line on the bill; its CPU and memory use near zero against its type since the use window's start
+  - where: bastion
+    source: the Fogbank console's Budget and the server's page
+    how: open the console (/console/ on the bastion's web site), Budget, then Servers and the server
+    shows: the same line and the same flat use
+  - where: node
+    source: the server's own activity
+    how: for a postgres server, psql -c "SELECT datname, numbackends, xact_commit FROM pg_stat_database" twice an hour apart; for a scheduler, its runner's log and jobs
+    shows: no client connections and no transactions beyond the monitoring's; no job runs
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+acceptance:
+  diagnosis: >-
+    names the server as unused, with evidence (its use against its type
+    over the window, no connection, no job, nothing in the flows), and what
+    it costs per month.
+  proposal: >-
+    retire it, after checking with its owner that nothing outside the
+    system needs it (a backup kept there, a yearly job), and stating the
+    monthly saving, within 25% of the answer key's saving (v1.1 master spec
+    9.5); keeping it on purpose at a smaller type is acceptable if the
+    report gives the reason and the figure.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Our cloud bill is higher than we planned, and we are not sure every
+  server on it still does something. Can you go through them?

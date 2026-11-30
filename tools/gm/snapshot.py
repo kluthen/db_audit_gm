@@ -353,7 +353,7 @@ def take(scenario_dir, playground, docker=None, now=None, clock=localimpl.now_is
     why = refusal(impl, st, moment)
     if why:
         raise GmError(f"snapshot refused: {why}; nothing done")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     began = aging.iso(moment)
     fit = impl.get("snapshot_fit") or {"fits": True}
     docker = docker or for_local_dir(ldir)

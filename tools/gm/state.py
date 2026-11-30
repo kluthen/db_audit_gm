@@ -18,6 +18,10 @@ ages, the earliest hand-over reached and a passed hand-over check run at
 or after it; in a game with no scheduler node, a passed hand-over check;
 in both, the hand-over snapshot taken or recorded as not fitting (chunk
 11a, `snapshot`; spec D172).
+
+v1.1 (master spec 6.11): a deployed game with Fogbank servers adds the
+provider's lines (`provider.status_lines`): its loop, each server's type
+and status, the bill.
 """
 
 import contextlib
@@ -166,6 +170,10 @@ def status_text(ldir, docker=None, now=None):
     lines += aging_mode_lines(ldir, impl, state)
     if impl.get("nodes"):
         lines += aging.status_aging(impl, state, moment)
+    if localimpl.effective_stage(state) in DEPLOYED_STAGES \
+            and state.get("stage") != localimpl.FAILED:
+        from . import provider
+        lines += provider.status_lines(ldir, impl, state, now=moment)
     return "\n".join(lines)
 
 

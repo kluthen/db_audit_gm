@@ -1,0 +1,641 @@
+#!/usr/bin/perl
+# render-console (DO NOT TAMPER): the Fogbank console's pages (v1.1 master
+# spec 8.1, 8.2 and 9.4; capture W2 §4 and §5,
+# specs/versions/v1.1/fogbank-interfaces.md), run as root by the s6 service
+# `console`. From the state file /run/fogbank/state.json, which holds
+# nothing the players may not see, it writes the static pages the web
+# front serves under /console/, in /run/web-front/www/console/:
+#   index.html          Servers, /console/
+#   servers/<name>.html a server, /console/servers/<name>
+#   types.html          Types and prices, /console/types
+#   events.html         Events, /console/events
+#   budget.html         Budget, /console/budget
+# each through a temporary file moved into place, root:www-data 0440; a
+# server's page no longer in the state is removed.
+#   render-console          renders once; exit 1 when it cannot
+#   render-console --loop   renders, then again at every change of the
+#                           state file (polled each second) and every 60 s
+#                           (the service's mode)
+# GM_FOGBANK_STATE, GM_CONSOLE_DIR and GM_PAGES_SH point elsewhere for a
+# test run off the bastion; the service sets none of them.
+use strict;
+use warnings;
+use utf8;
+use lib '/usr/local/lib/gm';
+use Fogbank qw(
+    state_path load_state valid_name type_of money signed_money share gtime gday gib
+    storage_used seconds memory_size event_detail events_newest
+);
+
+my $OUT = $ENV{GM_CONSOLE_DIR} || '/run/web-front/www/console';
+my $PAGES = $ENV{GM_PAGES_SH} || '/usr/local/lib/gm/pages.sh';
+my $WWW_GID = getgrnam('www-data');
+my $PERIOD = 60;
+
+# The console's own rules, after the bastion's stylesheet (pages.sh).
+my $CSS = <<'CSS';
+header.console nav { margin: 0.4rem 0 0; }
+header.console nav a { margin-right: 1rem; }
+header.console nav a[aria-current] { color: var(--fg); font-weight: 600; text-decoration: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.facts th { width: 12rem; }
+.bar { position: relative; height: 1rem; min-width: 12rem; background: var(--code); border-radius: 4px; }
+.bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 4px; }
+.bar span.forecast { background: transparent; border: 2px dashed var(--accent); }
+.bar i { position: absolute; top: -4px; bottom: -4px; border-left: 2px solid var(--fg); }
+.meter { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; align-items: center; max-width: 36rem; }
+td.chart { width: 60%; }
+table.sortable th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+table.sortable th[aria-sort=ascending] button::after { content: " \25B2"; }
+table.sortable th[aria-sort=descending] button::after { content: " \25BC"; }
+form.request { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.8rem 0; }
+form.request input, form.request select, form.request button { font: inherit; }
+CSS
+
+# The budget page's sorting, any column (master spec 9.4): no external
+# resource, the table as rendered without it.
+my $SORT_JS = <<'JS';
+<script>
+document.querySelectorAll('table.sortable').forEach(function (table) {
+  var heads = table.tHead.rows[0].cells;
+  Array.prototype.forEach.call(heads, function (th, col) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = th.textContent;
+    th.textContent = '';
+    th.appendChild(button);
+    button.addEventListener('click', function () {
+      var up = th.getAttribute('aria-sort') !== 'ascending';
+      Array.prototype.forEach.call(heads, function (h) { h.removeAttribute('aria-sort'); });
+      th.setAttribute('aria-sort', up ? 'ascending' : 'descending');
+      var body = table.tBodies[0];
+      var rows = Array.prototype.slice.call(body.rows);
+      function key(row) {
+        var v = row.cells[col].getAttribute('data-sort');
+        var n = parseFloat(v);
+        return v === '' ? null : (isNaN(n) ? v : n);
+      }
+      rows.sort(function (a, b) {
+        var x = key(a), y = key(b), r;
+        if (x === null || y === null) { r = (x === null) - (y === null); return r; }
+        r = (typeof x === 'number' && typeof y === 'number') ? x - y : String(x).localeCompare(String(y));
+        return up ? r : -r;
+      });
+      rows.forEach(function (row) { body.appendChild(row); });
+    });
+  });
+});
+</script>
+JS
+
+sub h {
+    my ($s) = @_;
+    $s = '' unless defined $s;
+    $s =~ s/&/&amp;/g;
+    $s =~ s/</&lt;/g;
+    $s =~ s/>/&gt;/g;
+    $s =~ s/"/&quot;/g;
+    return $s;
+}
+
+sub sortkey {    # a cell's data-sort: the raw value, '' when unknown
+    my ($v) = @_;
+    return '' unless defined $v && !ref $v;
+    return h($v);
+}
+
+sub pct_width {
+    my ($x, $max) = @_;
+    return 0 unless defined $x && !ref $x && $max && $max > 0;
+    my $w = 100 * $x / $max;
+    $w = 0 if $w < 0;
+    $w = 100 if $w > 100;
+    return sprintf '%.1f', $w;
+}
+
+# The head and foot of a page, from pages.sh (the bastion's style), once a
+# render: @@TITLE@@ stands for each page's title.
+sub frame {
+    open my $fh, '-|', 'sh', '-c', '. "$1" && page_open "$2" "" "$3" && printf "@@BODY@@\n" && page_close',
+        'sh', $PAGES, '@@TITLE@@', $CSS
+        or die "cannot run pages.sh: $!\n";
+    my $text = do { local $/; <$fh> };
+    close $fh or die "pages.sh failed\n";
+    utf8::decode($text);
+    my ($open, $close) = split /\@\@BODY\@\@\n/, $text, 2;
+    die "pages.sh gave no page\n" unless defined $close;
+    return ($open, $close);
+}
+
+sub put_page {
+    my ($rel, $html) = @_;
+    my $path = "$OUT/$rel";
+    my $tmp = "$path.tmp";
+    open my $fh, '>:encoding(UTF-8)', $tmp or die "cannot write $tmp: $!\n";
+    print {$fh} $html or die "cannot write $tmp: $!\n";
+    close $fh or die "cannot write $tmp: $!\n";
+    if ($> == 0) {
+        chown 0, $WWW_GID // 0, $tmp or die "cannot chown $tmp: $!\n";
+    }
+    chmod 0440, $tmp or die "cannot chmod $tmp: $!\n";
+    rename $tmp, $path or die "cannot move $tmp: $!\n";
+}
+
+sub make_dir {
+    my ($dir) = @_;
+    unless (-d $dir) { mkdir $dir or die "cannot create $dir: $!\n" }
+    if ($> == 0) { chown 0, $WWW_GID // 0, $dir or die "cannot chown $dir: $!\n" }
+    chmod 0750, $dir or die "cannot chmod $dir: $!\n";
+}
+
+# --- page parts ---------------------------------------------------------------
+my @NAV = (['index', '/console/', 'Servers'], ['types', '/console/types', 'Types and prices'],
+           ['events', '/console/events', 'Events'], ['budget', '/console/budget', 'Budget']);
+
+sub page {
+    my ($frame, $state, $current, $title, $body) = @_;
+    my ($open, $close) = @$frame;
+    my $nav = join "\n", map {
+        my ($id, $href, $label) = @$_;
+        sprintf '<a href="%s"%s>%s</a>', $href, ($id eq $current ? ' aria-current="page"' : ''), $label
+    } @NAV;
+    my $full = h("$title \x{2014} Fogbank console");
+    (my $head = $open) =~ s/\@\@TITLE\@\@/$full/;
+    my $account = defined $state->{account} ? h($state->{account}) : "\x{2014}";
+    return $head . <<HTML . $body . updated($state) . $close;
+<header class="console">
+<h1>Fogbank console</h1>
+<p>Account: <strong>$account</strong></p>
+<nav class="console">
+$nav
+</nav>
+</header>
+HTML
+}
+
+sub updated {
+    my ($state) = @_;
+    my $written = $state->{written_at} // '';
+    $written =~ s/\A(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d)Z\z/$1 $2 UTC/;
+    return sprintf qq{<p class="updated">Figures for %s, game time. Written %s.</p>\n},
+        h(gtime($state->{now})), h($written eq '' ? "\x{2014}" : $written);
+}
+
+sub type_words {
+    my ($state, $name) = @_;
+    my $t = type_of($state, $name);
+    my $code = '<code>' . h($name // "\x{2014}") . '</code>';
+    return $t && defined $t->{label} ? h($t->{label}) . " $code" : $code;
+}
+
+sub storage_words {
+    my ($s) = @_;
+    my $st = ref $s->{storage} eq 'HASH' ? $s->{storage} : {};
+    return h(join ' ', grep { defined && $_ ne '' } $st->{size}, $st->{class});
+}
+
+sub status_words {
+    my ($s) = @_;
+    my $text = h($s->{status} // "\x{2014}");
+    my $q = $s->{queued};
+    $text .= sprintf ', %d request%s queued', $q, $q == 1 ? '' : 's' if defined $q && !ref $q && $q > 0;
+    return $text;
+}
+
+sub server_link {
+    my ($name) = @_;
+    return h($name // "\x{2014}") unless valid_name($name);
+    return sprintf '<a href="/console/servers/%s">%s</a>', $name, $name;
+}
+
+sub events_table {
+    my ($state, $server) = @_;
+    my @events = events_newest($state, $server);
+    return "<p>No event yet.</p>\n" unless @events;
+    my $rows = '';
+    for my $e (@events) {
+        $rows .= sprintf "<tr><td>%s</td>%s<td>%s</td><td>%s</td><td>%s</td></tr>\n",
+            h(gtime($e->{at})),
+            (defined $server ? '' : '<td>' . (defined $e->{server} ? server_link($e->{server}) : "\x{2014}") . '</td>'),
+            h($e->{event} // ''), (defined $e->{request} ? '<code>' . h($e->{request}) . '</code>' : "\x{2014}"),
+            h(event_detail($e));
+    }
+    my $server_head = defined $server ? '' : '<th>Server</th>';
+    return <<HTML;
+<table>
+<thead><tr><th>At</th>${server_head}<th>Event</th><th>Request</th><th>What</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+}
+
+# --- the pages ----------------------------------------------------------------
+sub servers_page {
+    my ($state) = @_;
+    my $cur = $state->{currency};
+    my $rows = '';
+    for my $s (@{ $state->{servers} }) {
+        my $price = ref $s->{price} eq 'HASH' ? $s->{price}{total} : undef;
+        $rows .= sprintf "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td class=\"num\">%s</td></tr>\n",
+            server_link($s->{name}), h($s->{kind}), type_words($state, $s->{type}), h($s->{zone}),
+            storage_words($s), status_words($s), h(money($price, $cur));
+    }
+    my $note = $state->{accepting} ? '' : "<p class=\"note\">Requests open at the hand-over.</p>\n";
+    my $body = @{ $state->{servers} } ? <<HTML : "<p>No server.</p>\n";
+<table>
+<thead><tr><th>Name</th><th>Kind</th><th>Type</th><th>Zone</th><th>Storage</th><th>Status</th><th class="num">Monthly price</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+    return qq{<section id="servers">\n<h2>Servers</h2>\n$body$note</section>\n};
+}
+
+sub server_page {
+    my ($state, $s) = @_;
+    my $cur = $state->{currency};
+    my $price = ref $s->{price} eq 'HASH' ? $s->{price} : {};
+    my $out = sprintf <<'HTML',
+<section id="server">
+<h2>%s</h2>
+<table class="facts"><tbody>
+<tr><th>Kind</th><td>%s</td></tr>
+<tr><th>Type</th><td>%s</td></tr>
+<tr><th>Zone</th><td>%s</td></tr>
+<tr><th>Storage</th><td>%s</td></tr>
+<tr><th>Status</th><td>%s</td></tr>
+<tr><th>Monthly price</th><td>%s: compute %s, storage %s</td></tr>
+</tbody></table>
+</section>
+HTML
+        h($s->{name}), h($s->{kind}), type_words($state, $s->{type}), h($s->{zone}), storage_words($s),
+        status_words($s), h(money($price->{total}, $cur)), h(money($price->{compute}, $cur)),
+        h(money($price->{storage}, $cur));
+
+    # Use against the type (W2 §4.5).
+    my $use = ref $s->{use} eq 'HASH' ? $s->{use} : {};
+    my $sum = ref $use->{summary} eq 'HASH' ? $use->{summary} : {};
+    my @hours = grep { ref $_ eq 'HASH' } @{ ref $use->{hours} eq 'ARRAY' ? $use->{hours} : [] };
+    my $since = defined $state->{use_since}
+        ? 'Use since ' . h(gtime($state->{use_since})) . ', each figure a share of the type in force.'
+        : 'No use measured yet.';
+    $out .= sprintf <<'HTML',
+<section id="use">
+<h2>Use against the type</h2>
+<p>%s</p>
+<table class="facts"><tbody>
+<tr><th>CPU</th><td>average %s, peak %s</td></tr>
+<tr><th>Memory</th><td>average %s, peak %s</td></tr>
+<tr><th>Out-of-memory kills</th><td>%s</td></tr>
+<tr><th>Throttled time</th><td>%s</td></tr>
+<tr><th>Storage used</th><td>%s</td></tr>
+</tbody></table>
+HTML
+        $since, share($sum->{cpu_avg}), share($sum->{cpu_peak}), share($sum->{memory_avg}),
+        share($sum->{memory_peak}), h($sum->{oom_kills} // "\x{2014}"), seconds($sum->{throttled_seconds}),
+        h(storage_used($s));
+    if (@hours) {
+        my $rows = '';
+        for my $r (reverse @hours) {
+            $rows .= sprintf "<tr><td>%s</td><td><code>%s</code></td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td></tr>\n",
+                h(gtime($r->{hour})), h($r->{type}), h($r->{samples} // "\x{2014}"), share($r->{cpu_avg}),
+                share($r->{cpu_peak}), share($r->{memory_avg}), share($r->{memory_peak}),
+                h($r->{oom_kills} // "\x{2014}"), seconds($r->{throttled_seconds}), gib($r->{storage_used_gib});
+        }
+        $out .= <<HTML;
+<h3>By game hour</h3>
+<table>
+<thead><tr><th>Hour</th><th>Type</th><th class="num">Samples</th><th class="num">CPU average</th><th class="num">CPU peak</th><th class="num">Memory average</th><th class="num">Memory peak</th><th class="num">OOM kills</th><th class="num">Throttled</th><th class="num">Storage used</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+    }
+    $out .= "</section>\n";
+
+    # A managed server (W2 §4.6).
+    if (($s->{kind} // '') eq 'managed-db' && ref $s->{managed} eq 'HASH') {
+        my $m = $s->{managed};
+        my @params = grep { ref $_ eq 'HASH' } @{ ref $m->{parameters} eq 'ARRAY' ? $m->{parameters} : [] };
+        my $rows = join '', map {
+            sprintf "<tr><td><code>%s</code></td><td><code>%s</code></td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>\n",
+                h($_->{name}), h($_->{value}), h($_->{computed}), h($_->{context}), h($_->{state})
+        } @params;
+        my @pending = grep { defined && !ref } @{ ref $m->{pending_reboot} eq 'ARRAY' ? $m->{pending_reboot} : [] };
+        my $pending = @pending
+            ? 'Pending a reboot: ' . join(', ', map { '<code>' . h($_) . '</code>' } @pending) . '.'
+            : 'No setting pending a reboot.';
+        $out .= "<section id=\"parameters\">\n<h2>Parameter set</h2>\n";
+        $out .= @params ? <<HTML : "<p>No setting in the parameter set.</p>\n";
+<table>
+<thead><tr><th>Setting</th><th>Value</th><th>For this type</th><th>Context</th><th>State</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+        $out .= "<p>$pending</p>\n</section>\n";
+
+        my @ext = grep { ref $_ eq 'HASH' } @{ ref $m->{extensions} eq 'ARRAY' ? $m->{extensions} : [] };
+        $rows = join '', map {
+            sprintf "<tr><td><code>%s</code></td><td>%s</td></tr>\n", h($_->{name}),
+                defined $_->{database} ? '<code>' . h($_->{database}) . '</code>' : 'the default database'
+        } @ext;
+        $out .= "<section id=\"extensions\">\n<h2>Extensions</h2>\n";
+        $out .= @ext ? <<HTML : "<p>No extension enabled.</p>\n";
+<table>
+<thead><tr><th>Extension</th><th>Database</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+        $out .= "</section>\n";
+
+        my @logs = grep { ref $_ eq 'HASH' } @{ ref $m->{logs} eq 'ARRAY' ? $m->{logs} : [] };
+        $rows = join '', map {
+            sprintf "<tr><td><code>%s</code></td><td class=\"num\">%s</td><td>%s</td></tr>\n", h($_->{file}),
+                h(defined $_->{bytes} && !ref $_->{bytes} ? $_->{bytes} . ' bytes' : "\x{2014}"), h(gtime($_->{modified}))
+        } @logs;
+        $out .= "<section id=\"logs\">\n<h2>Log files</h2>\n";
+        $out .= @logs ? <<HTML : "<p>No log file listed yet.</p>\n";
+<table>
+<thead><tr><th>File</th><th class="num">Size</th><th>Modified</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+        $out .= "</section>\n";
+    }
+
+    $out .= request_forms($state, $s) if ($s->{write_policy} // '') eq 'fixable';
+    $out .= "<section id=\"events\">\n<h2>Events</h2>\n" . events_table($state, $s->{name}) . "</section>\n";
+    return $out;
+}
+
+# The forms of a `fixable` server (master spec 8.3; W2 §4.3): resize,
+# reboot and, on `managed-db`, set a parameter, enable an extension and
+# download a log file. Each posts its kind, its verb and its arguments to
+# the form handler, /console/request (fogbank-form, as www-data), which
+# submits it through the kind's wrapper; its page shows "submitted" until
+# the outcome event.
+sub request_forms {
+    my ($state, $s) = @_;
+    my $name = $s->{name};
+    return '' unless valid_name($name);
+    my $form = sub {
+        my ($verb, $fields, $button) = @_;
+        return qq{<form class="request" method="post" action="/console/request">\n}
+            . qq{<input type="hidden" name="kind" value="fogbank">\n}
+            . qq{<input type="hidden" name="verb" value="$verb">\n}
+            . qq{<input type="hidden" name="server" value="$name">\n}
+            . $fields . qq{<button type="submit">$button</button>\n</form>\n};
+    };
+    my $pattern = 'pattern="[a-z0-9._\-]{1,63}" maxlength="63" required';
+    my $out = qq{<section id="requests">\n<h2>Requests</h2>\n};
+    $out .= $state->{accepting}
+        ? "<p class=\"note\">Fogbank applies each request in turn; its outcome shows under Events.</p>\n"
+        : "<p class=\"note\">Requests open at the hand-over.</p>\n";
+    my @types = grep { ref $_ eq 'HASH' && valid_name($_->{name}) && $_->{name} ne ($s->{type} // '') }
+                @{ $state->{types} };
+    if (@types) {
+        my $options = join '', map {
+            sprintf qq{<option value="%s">%s</option>\n}, $_->{name},
+                h(defined $_->{label} ? "$_->{name}: $_->{label}" : $_->{name})
+        } @types;
+        $out .= $form->('resize', qq{<label>Resize to <select name="type" required>\n$options</select></label>\n},
+                        'Resize');
+    }
+    $out .= $form->('reboot', '', 'Reboot');
+    if (($s->{kind} // '') eq 'managed-db') {
+        $out .= $form->('set-param',
+            qq{<label>Setting <input name="setting" $pattern></label>\n}
+            . qq{<label>Value <input name="value" maxlength="256" required></label>\n}, 'Set and apply');
+        $out .= $form->('enable-extension',
+            qq{<label>Extension <input name="extension" $pattern></label>\n}
+            . qq{<label>Database <input name="database" pattern="[a-z0-9._\\-]{1,63}" maxlength="63" }
+            . qq{placeholder="the default database"></label>\n}, 'Enable');
+        my $m = ref $s->{managed} eq 'HASH' ? $s->{managed} : {};
+        my @logs = grep { ref $_ eq 'HASH' && valid_name($_->{file}) }
+                   @{ ref $m->{logs} eq 'ARRAY' ? $m->{logs} : [] };
+        if (@logs) {
+            my $options = join '', map { sprintf qq{<option value="%s">%s</option>\n}, $_->{file}, $_->{file} } @logs;
+            $out .= $form->('download-log',
+                qq{<label>Log file <select name="file" required>\n$options</select></label>\n}
+                . qq{<span class="note">into <code>~/fogbank-logs/$name/</code> on the bastion</span>\n},
+                'Download');
+        }
+    }
+    return $out . "</section>\n";
+}
+
+sub types_page {
+    my ($state) = @_;
+    my $cur = $state->{currency};
+    my $rows = '';
+    for my $t (grep { ref $_ eq 'HASH' } @{ $state->{types} }) {
+        my $monthly = ref $t->{monthly} eq 'HASH' ? $t->{monthly} : {};
+        $rows .= sprintf "<tr><td><code>%s</code></td><td>%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td></tr>\n",
+            h($t->{name}), h($t->{label}), h($t->{cpu} // "\x{2014}"), h(memory_size($t->{memory_mib})),
+            h(money($monthly->{vm}, $cur)), h(money($monthly->{'managed-db'}, $cur));
+    }
+    my $storage = '';
+    for my $c (grep { ref $_ eq 'HASH' } @{ $state->{storage} }) {
+        $storage .= sprintf "<tr><td>%s</td><td class=\"num\">%s</td></tr>\n", h($c->{class}),
+            h(money($c->{monthly_per_gib}, $cur));
+    }
+    return <<HTML;
+<section id="types">
+<h2>Types and prices</h2>
+<p>A month's price of the compute, at each type, for a <code>vm</code> server and a <code>managed-db</code> server.</p>
+<table>
+<thead><tr><th>Type</th><th>In words</th><th class="num">vCPU</th><th class="num">Memory</th><th class="num">Monthly, vm</th><th class="num">Monthly, managed-db</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+</section>
+<section id="storage">
+<h2>Storage</h2>
+<p>A month's price per GiB allocated.</p>
+<table>
+<thead><tr><th>Class</th><th class="num">Per GiB, monthly</th></tr></thead>
+<tbody>
+${storage}</tbody>
+</table>
+</section>
+HTML
+}
+
+sub events_page {
+    my ($state) = @_;
+    return "<section id=\"events\">\n<h2>Events</h2>\n<p>Every request and its outcome, and each server's change of status, in game time, newest first.</p>\n"
+        . events_table($state) . "</section>\n";
+}
+
+# Master spec 9.4: the figures side by side, with no advice.
+sub budget_page {
+    my ($state) = @_;
+    my $cur = $state->{currency};
+    my $bill = $state->{bill};
+    unless (ref $bill eq 'HASH') {
+        return "<section id=\"summary\">\n<h2>Budget</h2>\n<p>No bill yet: the period's figures start at the hand-over.</p>\n</section>\n";
+    }
+    my $budget = ref $bill->{budget} eq 'HASH' ? $bill->{budget}{monthly} : undef;
+    my $period = ref $bill->{period} eq 'HASH' ? $bill->{period} : {};
+    my ($spend, $forecast) = ($bill->{spend}, $bill->{forecast});
+    my $scale = 0;
+    for my $v ($budget, $spend, $forecast) { $scale = $v if defined $v && !ref $v && $v > $scale }
+    my $out = sprintf <<'HTML',
+<section id="summary">
+<h2>Budget</h2>
+<table class="facts"><tbody>
+<tr><th>Account</th><td>%s</td></tr>
+<tr><th>Period</th><td>%s to %s</td></tr>
+<tr><th>Monthly budget</th><td>%s</td></tr>
+<tr><th>Spend to date</th><td>%s</td></tr>
+<tr><th>Forecast</th><td>%s</td></tr>
+<tr><th>Status</th><td><strong>%s</strong></td></tr>
+</tbody></table>
+<div class="meter" role="img" aria-label="spend to date %s and forecast %s, against a monthly budget of %s">
+<span>Spend to date</span><div class="bar"><span style="width: %s%%"></span><i style="left: %s%%"></i></div>
+<span>Forecast</span><div class="bar"><span class="forecast" style="width: %s%%"></span><i style="left: %s%%"></i></div>
+</div>
+<p class="note">The line across both bars is the monthly budget.</p>
+</section>
+HTML
+        h($bill->{account} // $state->{account}), h(gtime($period->{start})), h(gtime($period->{end})),
+        h(money($budget, $cur)), h(money($spend, $cur)), h(money($forecast, $cur)), h($bill->{status} // "\x{2014}"),
+        h(money($spend, $cur)), h(money($forecast, $cur)), h(money($budget, $cur)),
+        pct_width($spend, $scale), pct_width($budget, $scale), pct_width($forecast, $scale), pct_width($budget, $scale);
+
+    # Spend by day, in game days.
+    my @days = grep { ref $_ eq 'HASH' } @{ ref $bill->{days} eq 'ARRAY' ? $bill->{days} : [] };
+    my $max = 0;
+    for my $d (@days) { $max = $d->{spend} if defined $d->{spend} && !ref $d->{spend} && $d->{spend} > $max }
+    my $rows = join '', map {
+        sprintf "<tr><td>%s</td><td class=\"chart\"><div class=\"bar\"><span style=\"width: %s%%\"></span></div></td><td class=\"num\">%s</td></tr>\n",
+            h(gday($_->{day})), pct_width($_->{spend}, $max), h(money($_->{spend}, $cur))
+    } @days;
+    $out .= "<section id=\"days\">\n<h2>Spend by day</h2>\n";
+    $out .= @days ? <<HTML : "<p>No day in the period yet.</p>\n";
+<table>
+<thead><tr><th>Day</th><th>Spend</th><th class="num">Amount</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+    $out .= "</section>\n";
+
+    # By server: the bill's row joined to the server's use (W2 §4.2).
+    my @bs = grep { ref $_ eq 'HASH' } @{ ref $bill->{servers} eq 'ARRAY' ? $bill->{servers} : [] };
+    $rows = '';
+    for my $b (@bs) {
+        my ($s) = grep { ($_->{name} // '') eq ($b->{name} // "\0") } @{ $state->{servers} };
+        my $sum = $s && ref $s->{use} eq 'HASH' && ref $s->{use}{summary} eq 'HASH' ? $s->{use}{summary} : {};
+        my $st = $s && ref $s->{storage} eq 'HASH' ? $s->{storage} : {};
+        $rows .= '<tr>'
+            . sprintf('<td data-sort="%s">%s</td>', sortkey($b->{name}), server_link($b->{name}))
+            . sprintf('<td data-sort="%s">%s</td>', sortkey($b->{kind}), h($b->{kind}))
+            . sprintf('<td data-sort="%s"><code>%s</code></td>', sortkey($b->{type}), h($b->{type}))
+            . sprintf('<td class="num" data-sort="%s">%s</td>', sortkey($b->{hours}), h($b->{hours} // "\x{2014}"))
+            . sprintf('<td class="num" data-sort="%s">%s</td>', sortkey($b->{spend}), h(money($b->{spend}, $cur)))
+            . sprintf('<td class="num" data-sort="%s">%s</td>', sortkey($b->{forecast}), h(money($b->{forecast}, $cur)))
+            . join('', map { sprintf '<td class="num" data-sort="%s">%s</td>', sortkey($sum->{$_}), share($sum->{$_}) }
+                   qw(cpu_avg cpu_peak memory_avg memory_peak))
+            . sprintf('<td class="num" data-sort="%s">%s</td>', sortkey($st->{used_gib}), h($s ? storage_used($s) : "\x{2014}"))
+            . "</tr>\n";
+    }
+    my $since = defined $state->{use_since} ? 'use since ' . h(gtime($state->{use_since})) : 'no use measured yet';
+    $out .= "<section id=\"by-server\">\n<h2>By server</h2>\n";
+    $out .= @bs ? <<HTML : "<p>No server.</p>\n";
+<p>CPU and memory as a share of the server's type, $since. Select a column's heading to sort by it.</p>
+<table class="sortable">
+<thead><tr><th>Server</th><th>Kind</th><th>Type</th><th class="num">Hours</th><th class="num">Spend to date</th><th class="num">Forecast</th><th class="num">CPU average</th><th class="num">CPU peak</th><th class="num">Memory average</th><th class="num">Memory peak</th><th class="num">Storage used</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+    $out .= "</section>\n";
+
+    # By dimension: compute and storage.
+    my $dims = ref $bill->{dimensions} eq 'HASH' ? $bill->{dimensions} : {};
+    $rows = '';
+    for my $d (qw(compute storage)) {
+        my $v = ref $dims->{$d} eq 'HASH' ? $dims->{$d} : {};
+        $rows .= sprintf "<tr><td>%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td></tr>\n",
+            ucfirst $d, h(money($v->{monthly}, $cur)), h(money($v->{spend}, $cur)), h(money($v->{forecast}, $cur));
+    }
+    $out .= <<HTML;
+<section id="by-dimension">
+<h2>By dimension</h2>
+<table>
+<thead><tr><th>Dimension</th><th class="num">Monthly</th><th class="num">Spend to date</th><th class="num">Forecast</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+</section>
+HTML
+
+    # Changes this period: each event that changed the bill.
+    my @changes = grep { ref $_ eq 'HASH' } @{ ref $bill->{changes} eq 'ARRAY' ? $bill->{changes} : [] };
+    $rows = join '', map {
+        sprintf "<tr><td>%s</td><td>%s</td><td><code>%s</code></td><td><code>%s</code></td><td class=\"num\">%s</td></tr>\n",
+            h(gtime($_->{at})), server_link($_->{server}), h($_->{from}), h($_->{to}),
+            h(signed_money($_->{effect}, $cur))
+    } reverse @changes;
+    $out .= "<section id=\"changes\">\n<h2>Changes this period</h2>\n";
+    $out .= @changes ? <<HTML : "<p>No change this period.</p>\n";
+<table>
+<thead><tr><th>At</th><th>Server</th><th>From</th><th>To</th><th class="num">Effect per month</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+    $out .= "</section>\n";
+    return $out . $SORT_JS;
+}
+
+# --- render -------------------------------------------------------------------
+sub render {
+    my $state = load_state();
+    my $frame = [frame()];
+    make_dir($OUT);
+    make_dir("$OUT/servers");
+    put_page('index.html', page($frame, $state, 'index', 'Servers', servers_page($state)));
+    my %keep;
+    for my $s (@{ $state->{servers} }) {
+        next unless ref $s eq 'HASH' && valid_name($s->{name});
+        $keep{"$s->{name}.html"} = 1;
+        put_page("servers/$s->{name}.html", page($frame, $state, '', $s->{name}, server_page($state, $s)));
+    }
+    opendir my $dh, "$OUT/servers" or die "cannot list $OUT/servers: $!\n";
+    for my $f (readdir $dh) {
+        next if $f eq '.' || $f eq '..' || $keep{$f};
+        unlink "$OUT/servers/$f" if $f =~ /\.html(?:\.tmp)?\z/;
+    }
+    closedir $dh;
+    put_page('types.html', page($frame, $state, 'types', 'Types and prices', types_page($state)));
+    put_page('events.html', page($frame, $state, 'events', 'Events', events_page($state)));
+    put_page('budget.html', page($frame, $state, 'budget', 'Budget', budget_page($state)));
+}
+
+sub signature {
+    my @st = stat state_path();
+    return @st ? join(':', @st[0, 1, 7, 9]) : '';
+}
+
+$| = 1;
+if (@ARGV && $ARGV[0] eq '--loop') {
+    while (1) {
+        my $seen = signature();
+        if ($seen ne '') {
+            eval { render(); 1 } or print "render-console: $@";
+        }
+        for (1 .. $PERIOD) {
+            sleep 1;
+            last if signature() ne $seen;
+        }
+    }
+}
+die "usage: render-console [--loop]\n" if @ARGV;
+eval { render(); 1 } or do { print STDERR "render-console: $@"; exit 1 };
+exit 0;

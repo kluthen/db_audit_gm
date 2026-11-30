@@ -7,10 +7,19 @@
 # and the monitoring web interfaces when the scenario routes any (v0.4
 # master spec 7.3, D224). Since 0.8.0 (the owner's ruling of 2026-11-23)
 # neither SSH nor the web front asks for a password; the home's Access
-# section lists the credentials the players' tools need.
+# section lists the credentials the players' tools need. 0.9.0 (v1.1
+# master spec 7.6, 8.1 to 8.4, 9.4; capture W2 §2, §4, §5, §8): the Fogbank
+# console (the s6 service `console`, render-console) and the `fogbank`
+# CLI's read verbs, both reading /run/fogbank/state.json, its player
+# documentation at /usr/local/share/gm/fogbank.md, and pgBadger; the
+# request path (master spec 8.3, 8.5; spec D683, D684, D713): the CLI's
+# write verbs and the console's forms, whose handler runs as www-data
+# under fcgiwrap (spawn-fcgi, the s6 service `fcgiwrap`), both submitting
+# through the root wrapper gm-fogbank-request by sudo, the only writer of
+# the spool /var/spool/fogbank (a link to /run/spool/fogbank).
 # Generic image: no scenario content. The starter pack and the secrets
 # arrive at run time at the fixed paths declared in brick.yaml.
-# Build:  docker build -t 127.0.0.1:5000/dbagm/bastion:0.8.0 bricks/bastion
+# Build:  docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -33,6 +42,11 @@ ARG S6_OVERLAY_VERSION=3.2.3.2
 # +b1, and DSA-6613-1's fix is in trixie-security
 # only, so naming it upgrades it; the build fails below this floor.
 ARG ZLIB_FLOOR=1:1.3.dfsg+really1.3.1-1+deb13u1
+# sudo (0.9.0, spec D684, gate G4): the build fails below this floor
+# (required); libfcgi0t64, fcgiwrap's library (recommended floor). No
+# exact pin (spec D713).
+ARG SUDO_FLOOR=1.9.16p2-3+deb13u5
+ARG LIBFCGI_FLOOR=2.4.5-0.1
 
 # s6-overlay v3, pinned, verified against the release's published SHA-256
 # (same version and checksums as the PostgreSQL brick).
@@ -54,6 +68,17 @@ ADD --checksum=sha256:e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8
 # v0.6 (master spec 7.7; gate G6, cleared 2026-11-17): jq, to read
 # Prometheus' API, and tmux, from Debian too, unpinned; jq also reads the
 # partners' status file (capture W2 item 1).
+# v1.1 (0.9.0; master spec 7.6, gate G4, spec D682): pgBadger from the
+# PGDG repository, as in the PostgreSQL brick, for the managed servers'
+# logs the players download; it brings Perl in full, whose core JSON::PP
+# render-console and the `fogbank` CLI read the state file with.
+# v1.1 (0.9.0; master spec 8.3, 8.5; gate G4, spec D683, D684, D713), from
+# Debian, floors asserted below: sudo, for the request wrapper alone
+# (/etc/sudoers.d/gm-player); fcgiwrap with spawn-fcgi, the console's form
+# handler, run by s6 and never by the package's init script or a systemd
+# unit; systemd-standalone-sysusers, named so that it meets
+# openssh-server's sysusers dependency and neither systemd nor
+# libsystemd-shared is installed (asserted below).
 RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
@@ -64,7 +89,8 @@ RUN set -eux; \
     apt-get install -y --no-install-recommends \
         "postgresql-client-${PG_MAJOR}" \
         openssh-server openssh-client openssl procps less nano vim-tiny nginx cmark-gfm curl \
-        jq tmux zlib1g; \
+        jq tmux zlib1g pgbadger \
+        fcgiwrap spawn-fcgi sudo systemd-standalone-sysusers; \
     tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz; \
     tar -C / -Jxpf /tmp/s6-overlay-x86_64.tar.xz; \
     rm -f /tmp/s6-overlay-noarch.tar.xz /tmp/s6-overlay-x86_64.tar.xz; \
@@ -83,11 +109,22 @@ RUN set -eux; \
     if dpkg-query -W -f '${Package} ${Status}\n' 'postgresql-1[0-8]*' 'postgresql-client-1[0-8]*' 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
     # zlib1g at or above DSA-6613-1's fix (D588)
     dpkg --compare-versions "$(dpkg-query -W -f '${Version}' zlib1g)" ge "${ZLIB_FLOOR}"; \
+    # sudo and libfcgi at or above their floors (G4, D713); spawn-fcgi
+    # installed; systemd and libsystemd-shared not (D713)
+    dpkg --compare-versions "$(dpkg-query -W -f '${Version}' sudo)" ge "${SUDO_FLOOR}"; \
+    dpkg --compare-versions "$(dpkg-query -W -f '${Version}' libfcgi0t64)" ge "${LIBFCGI_FLOOR}"; \
+    dpkg-query -W -f '${Status}\n' spawn-fcgi fcgiwrap systemd-standalone-sysusers | grep -vxq 'install ok installed' && exit 1; \
+    test -x /usr/bin/spawn-fcgi; \
+    test -x /usr/sbin/fcgiwrap; \
+    if dpkg-query -W -f '${Package} ${Status}\n' systemd libsystemd-shared 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+    test ! -e /usr/lib/systemd/systemd; \
     test -x /usr/sbin/nginx; \
     command -v cmark-gfm; \
     curl --version; \
     jq --version; \
     tmux -V; \
+    pgbadger --version; \
+    perl -MJSON::PP -e 1; \
     test -f /etc/nginx/mime.types; \
     printf '| a |\n|---|\n| 1 |\n' | cmark-gfm -e table | grep -q '<table>'; \
     printf '<b>x</b>\n' | cmark-gfm | grep -q 'raw HTML omitted'
@@ -104,7 +141,7 @@ RUN set -eux; \
     # fixed in-container paths for the starter pack, secrets, validator,
     # and the mount point of the `hostkeys` volume
     install -d -m 0755 /opt/gm /opt/gm/starter /opt/gm/secrets /opt/gm/validator \
-        /opt/gm/docs /opt/gm/docs/bricks; \
+        /opt/gm/docs /opt/gm/docs/bricks /opt/gm/fogbank /usr/local/share/gm; \
     install -d -m 0700 /var/lib/gm-sshd-keys; \
     # read-only root: temporary files live under /run (see gm-entrypoint)
     rm -rf /tmp /var/tmp; \
@@ -112,19 +149,61 @@ RUN set -eux; \
     ln -s /run/tmp /var/tmp
 
 COPY --from=rootfs-modes /rootfs/ /
+# The request spool, on the `run` volume (the root is read-only; W2 §6.2,
+# spec D702): gm-entrypoint makes /run/spool/fogbank's directories at each
+# start, in a game with Fogbank servers.
+RUN ln -s /run/spool/fogbank /var/spool/fogbank
 COPY validator/validate.sh /opt/gm/validator/validate.sh
+# /docs/fogbank's source (v1.1 master spec 11), rendered at start-up in a
+# game with Fogbank servers only.
+COPY docs/fogbank.md /usr/local/share/gm/fogbank.md
 
 # Protected files: root-owned, read-only for everyone else.
 RUN set -eux; \
     chown -R root:root /etc/s6-overlay /usr/local/sbin /usr/local/bin /opt/gm/validator \
         /etc/ssh/sshd_config /etc/ssh/ssh_config.d/gm-game.conf /etc/motd /etc/profile.d/gm-bastion.sh; \
     chown root:root /usr/local/lib/gm/healthcheck /usr/local/lib/gm/html-ids /usr/local/lib/gm/pages.sh \
-        /usr/local/lib/gm/render-status; \
+        /usr/local/lib/gm/render-status /usr/local/lib/gm/render-console /usr/local/lib/gm/Fogbank.pm \
+        /usr/local/share/gm/fogbank.md /usr/local/lib/gm/fogbank-form /etc/sudoers.d/gm-player; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/lib/gm/healthcheck /opt/gm/validator/validate.sh \
-        /usr/local/lib/gm/html-ids /usr/local/lib/gm/render-status \
+        /usr/local/lib/gm/html-ids /usr/local/lib/gm/render-status /usr/local/lib/gm/render-console \
+        /usr/local/bin/fogbank /usr/local/sbin/gm-fogbank-request /usr/local/lib/gm/fogbank-form \
         /etc/s6-overlay/s6-rc.d/sshd/run /etc/s6-overlay/s6-rc.d/web-front/run \
-        /etc/s6-overlay/s6-rc.d/status-pages/run; \
-    chmod 0644 /usr/local/lib/gm/pages.sh; \
+        /etc/s6-overlay/s6-rc.d/status-pages/run /etc/s6-overlay/s6-rc.d/console/run \
+        /etc/s6-overlay/s6-rc.d/fcgiwrap/run; \
+    # sudo's rules (spec D684; G4): root:root 0440, NOPASSWD lines for the
+    # wrapper alone, for player and www-data; checked by visudo; nobody in
+    # the group sudo, player in neither sudo nor www-data
+    chmod 0440 /etc/sudoers.d/gm-player; \
+    test "$(stat -c '%a %U:%G' /etc/sudoers.d/gm-player /etc/sudoers.d /usr/local/sbin/gm-fogbank-request /usr/local/sbin | tr '\n' ' ')" \
+        = "440 root:root 755 root:root 755 root:root 755 root:root "; \
+    visudo -c; \
+    visudo -cf /etc/sudoers.d/gm-player; \
+    test "$(grep -Ev '^(#|$|Defaults )' /etc/sudoers.d/gm-player)" = "$(printf '%s\n' \
+        'player ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request' \
+        'www-data ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request')"; \
+    test -z "$(getent group sudo | cut -d: -f4)"; \
+    if id -nG player | tr ' ' '\n' | grep -qx -e sudo -e www-data; then exit 1; fi; \
+    if id -nG www-data | tr ' ' '\n' | grep -qx sudo; then exit 1; fi; \
+    test "$(sudo -l -U player | sed -n '/may run the following/,$p' | grep -c gm-fogbank-request)" = 1; \
+    test "$(readlink /var/spool/fogbank)" = /run/spool/fogbank; \
+    # the wrapper and the form handler compile; the wrapper refuses a
+    # caller outside sudo, and a malformed request before any spool (there
+    # is none at build: a well-formed one fails, exit 1)
+    perl -c /usr/local/sbin/gm-fogbank-request; \
+    perl -c /usr/local/lib/gm/fogbank-form; \
+    rc=0; /usr/local/sbin/gm-fogbank-request reboot db 2>/dev/null || rc=$?; test "$rc" = 2; \
+    rc=0; err=$(SUDO_USER=player /usr/local/sbin/gm-fogbank-request params db 2>&1 >/dev/null) || rc=$?; \
+    test "$rc" = 2; test "$err" = 'params is not a verb of fogbank'; \
+    rc=0; SUDO_USER=www-data /usr/local/sbin/gm-fogbank-request resize Db std.m 2>/dev/null || rc=$?; test "$rc" = 2; \
+    rc=0; SUDO_USER=player /usr/local/sbin/gm-fogbank-request reboot db 2>/dev/null || rc=$?; test "$rc" = 1; \
+    chmod 0644 /usr/local/lib/gm/pages.sh /usr/local/lib/gm/Fogbank.pm /usr/local/share/gm/fogbank.md; \
+    # the console's renderer and the CLI compile, and the CLI runs as
+    # player (v1.1): no state file at build, so `servers` exits 1
+    perl -c /usr/local/lib/gm/render-console; \
+    perl -c /usr/local/bin/fogbank; \
+    su -s /bin/sh player -c 'fogbank --help' | grep -q '^usage: fogbank'; \
+    if su -s /bin/sh player -c 'fogbank servers' 2>/dev/null; then exit 1; fi; \
     printf '# A\n\n## B c\n\n## B c\n\n[p](partners.md#b-c)\n' | cmark-gfm -e table \
         | perl /usr/local/lib/gm/html-ids | grep -q '<h2 id="b-c-1">'; \
     chmod 0644 /etc/ssh/sshd_config /etc/ssh/ssh_config.d/gm-game.conf /etc/motd /etc/profile.d/gm-bastion.sh; \
@@ -140,6 +219,8 @@ EXPOSE 22 8080
 # gm-entrypoint prepares /run, the sshd host key, the player's home,
 # starter pack and ~/reports/, the web front's configuration and pages,
 # then execs s6-overlay's /init,
-# which supervises `sshd`, `web-front` and `status-pages` (the partners'
-# status pages, every minute, when the game has a status file).
+# which supervises `sshd`, `web-front`, `status-pages` (the partners'
+# status pages, every minute, when the game has a status file) and
+# `console` (the Fogbank console's pages, when the game has Fogbank
+# servers).
 ENTRYPOINT ["/usr/local/sbin/gm-entrypoint"]

@@ -1,6 +1,18 @@
 # brick.yaml: bastion node (master spec 7, 9.2 and 14).
 #
-# Version 0.8.0: 0.7.0 with the bastion's access opened (the owner's ruling
+# Version 0.9.0 (v1.1 chunk 6; master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
+# capture W2 §2, §4, §5 and §8 of specs/versions/v1.1/fogbank-interfaces.md):
+# 0.8.0 plus the Fogbank console's read side. In a game with Fogbank
+# servers render mounts the initial state at /opt/gm/fogbank/initial-state.json;
+# the entrypoint copies it to /run/fogbank/state.json, which the provider
+# then rewrites, the s6 service `console` renders it into /console/ (listed
+# under Sites) and the `fogbank` CLI's read verbs print it; /docs/fogbank
+# documents both. The secret fogbank_admin_password, declared as the
+# postgres brick (0.6.0) does, puts the master user `admin` on the home's
+# Access section and in ~/.pgpass, one line per managed-db server.
+# pgBadger, for the logs of managed servers. A game with neither the
+# initial state nor the secret gets 0.8.0's home and ~/.pgpass unchanged.
+# 0.8.0: 0.7.0 with the bastion's access opened (the owner's ruling
 # of 2026-11-23, after the junior week's first game): SSH as `player`
 # without a password (sshd's `none` method, an empty password), the web
 # front without a login, the secret player_password gone; the home's Access
@@ -40,13 +52,13 @@
 
 # --- Identity ---------------------------------------------------------
 id: bastion
-version: 0.8.0
+version: 0.9.0
 roles:
   - bastion
 technology:
   name: openssh
   version: "10.0"                   # Debian 13's OpenSSH; PostgreSQL 19 client tools alongside
-image: 127.0.0.1:5000/dbagm/bastion:0.8.0
+image: 127.0.0.1:5000/dbagm/bastion:0.9.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 
@@ -92,21 +104,36 @@ protected_files:
   - /etc/s6-overlay/user-bundles.d
   - /run/web-front                  # the web front's configuration and pages, rewritten at
                                     # each start
+  - /run/fogbank                    # the Fogbank state file, root 0444: the entrypoint's
+                                    # copy, then the provider's (v1.1, W2 §4.1)
+  - /opt/gm/fogbank                 # the initial state render mounts (W2 §2)
+  - /etc/sudoers.d/gm-player        # 0.9.0: sudo for the request wrapper alone (spec D684)
+  - /usr/local/sbin/gm-fogbank-request   # the `fogbank` kind's root wrapper, the spool's only
+                                    # writer (master spec 8.5)
+  - /usr/local/lib/gm/fogbank-form  # the console's form handler, as www-data (spec D683)
+  - /run/spool/fogbank              # the request spool, root 0700, made at each start
+                                    # (/var/spool/fogbank links to it; W2 §6.2)
 player_access:
   ssh_account: player               # no password (0.8.0): an empty one, sshd's `none` method
   group: player
-  sudo_wrappers: []                 # no sudo on the bastion (master spec 9.2)
-capabilities:                       # added back after cap_drop: ALL
+  sudo_wrappers:                    # 0.9.0 (v1.1 master spec 8.5; spec D684): sudo runs this
+                                    # alone, NOPASSWD, for player (the CLI's write verbs) and
+                                    # www-data (the form handler); player is in no sudo group
+    - /usr/local/sbin/gm-fogbank-request   # Fogbank's request wrapper: any arguments, which
+                                    # it checks itself (W2 §6.1)
+capabilities:                       # added back after cap_drop: ALL; no-new-privileges stays off:
+                                    # sudo is setuid root (0.9.0)
   - AUDIT_WRITE                     # sshd: the Linux audit record of a terminal (PTY) session;
-                                    # without it an interactive login is cut right after it opens
+                                    # without it an interactive login is cut right after it opens;
+                                    # sudo's audit record of each command (0.9.0)
   - CHOWN                           # entrypoint: ownership of the home, its files, /run
   - DAC_OVERRIDE                    # entrypoint: emptying /run, writing in the player's home
   - FOWNER                          # entrypoint: modes on files it does not own
   - KILL                            # s6: signals to the player's sessions at shutdown
   - NET_BIND_SERVICE                # sshd on port 22 (Docker sets ip_unprivileged_port_start=0,
                                     # other platforms may not)
-  - SETGID                          # sshd, s6-setuidgid
-  - SETUID                          # sshd, s6-setuidgid
+  - SETGID                          # sshd, s6-setuidgid, spawn-fcgi, sudo (setuid root, 0.9.0)
+  - SETUID                          # sshd, s6-setuidgid, spawn-fcgi, sudo (setuid root, 0.9.0)
   - SYS_CHROOT                      # sshd privilege separation
 
 # --- Runtime ----------------------------------------------------------
@@ -140,6 +167,15 @@ secrets:                            # and, derived by render (v0.5, W4 item 1), 
     kind: password                  # the home's Access section when Grafana is routed; no
     handed_over: true               # longer the front's (0.8.0); read at every start (D224)
     path: /opt/gm/secrets/tools_password
+    uid: 0
+    gid: 0
+    mode: "0400"
+  - name: fogbank_admin_password    # the managed-db servers' master user admin (v1.1 master
+    kind: password                  #   spec 7.2, spec D685): the postgres brick's secret, the
+    handed_over: true               #   same Swarm secret; on the home's Access and in ~/.pgpass,
+                                    #   one line per managed-db server of the initial state
+    only_with_provider_kind: managed-db   # only in a game with a managed-db server (W2 §8, D688)
+    path: /opt/gm/secrets/fogbank_admin_password
     uid: 0
     gid: 0
     mode: "0400"
@@ -181,7 +217,9 @@ processes:
                                     # v0.6's s6 service status-pages (the partners' status pages,
                                     # every minute) is not listed: down by design in a game without
                                     # the status file, it is no process node health watches or a
-                                    # snapshot stops
+                                    # snapshot stops; nor is 0.9.0's `console` (the Fogbank
+                                    # console's pages, every change and minute), down by design
+                                    # in a game without Fogbank servers
 snapshot:                           # per volume, the hand-over copy (v0.3 master spec 6.4,
                                     # 7.3 to 7.5); run, emptied at every start, is never copied
   home: copy

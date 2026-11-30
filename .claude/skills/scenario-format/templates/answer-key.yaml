@@ -1,6 +1,6 @@
 # answer-key.yaml — template for scenarios/<scenario-id>/gm/answer-key.yaml
 #
-# Version v0.6, expected to evolve as games are played.
+# Version v1.1, expected to evolve as games are played.
 # Shape: v0.1 master spec section 6.2 ("The answer key"), v0.2 master
 # spec 6.3 (capture W1 of specs/versions/v0.2/wave-log.md), v0.3 master
 # spec 6.2 and 11 (capture W1 of specs/versions/v0.3/wave-log.md, item 4:
@@ -10,7 +10,9 @@
 # and 6.8 (a register fault's diff, a cascade's backlog, a third party's
 # evidence, a report-only fault outside the players' layers; capture W1 of
 # specs/versions/v0.5/wave-log.md) and 17.2 (a false alarm; spec D459) and
-# v0.6 master spec 6.2 and 6.9 (a network-overview fault's diff). This file and
+# v0.6 master spec 6.2 and 6.9 (a network-overview fault's diff) and v1.1
+# master spec 10.2 (Fogbank's expected_types, saving and console:<page>;
+# capture W1, chunk 1 of specs/versions/v1.1/build-plan.md). This file and
 # scenario.yaml are AUTHORITATIVE. It lives under gm/, which is sealed:
 # never shipped to any node, never shown to the players before their
 # final answer.
@@ -36,7 +38,11 @@ instances:                          # exactly one entry per fault instance in sc
                                     # from there included) | node:<name> (a node other than the
                                     # bastion) | ui:<name> (a route of the bastion's web_routes)
                                     # | report:<tool> (a generated report; <tool> lowercase,
-                                    # e.g. report:pgbadger). A fault definition reads only at
+                                    # e.g. report:pgbadger) | console:<page> (v1.1, a scenario
+                                    # with servers: a page of the Fogbank console, servers,
+                                    # servers/<server>, types, events or budget; the fogbank
+                                    # CLI's output is read at bastion, source: fogbank <verb>).
+                                    # A fault definition reads only at
                                     # node, bastion or report:<tool> (v0.3 master spec 6.3): a
                                     # reading through a web interface, or on a node other than
                                     # the target, is the scenario's and lives here only (D167);
@@ -61,6 +67,14 @@ instances:                          # exactly one entry per fault instance in sc
       improvement: <what counts as better>
                                     # optional: when an issue covering it expects improve,
                                     # or the fault lists improve and the node is fixable
+    expected_types: [<std.m>, <mem.s>]   # optional: exactly on an instance of a capacity fault
+                                    # expecting fix (v1.1 master spec 10.2), and required there:
+                                    # a non-empty list of types of the ladder that resolve it,
+                                    # each fitting at set-up (gmctl fit); its sealed check accepts
+                                    # any of them, or larger
+    saving: <240>                   # optional: exactly on an instance of a cost fault (v1.1 master
+                                    # spec 10.2), and required there: the recommended change's
+                                    # monthly saving, a positive number, after price_scale
     sealed_check:                   # from v0.5 a check may read a third party's side as evidence
                                     # (callbacks sent against callbacks received, a vault's
                                     # manifests); it judges the customer's side only (v0.5 master

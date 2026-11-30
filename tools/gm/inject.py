@@ -386,6 +386,7 @@ class LoadResult:
     cleaned: list = field(default_factory=list)    # [(node, [(log file, lines removed)]
                                                    #   or None: no file log)]
     warnings: list = field(default_factory=list)   # [text]: a log left as it was
+    managed: list = field(default_factory=list)    # [(node, [database], [role])]: admin's
 
     def text(self):
         if self.already:
@@ -397,6 +398,9 @@ class LoadResult:
             out.append("  no node holds data")
         out += [f"  {node}/{db}: database created for the domains, CONNECT revoked from PUBLIC"
                 for node, db in self.created]
+        out += [f"  {node}: {MASTER_USER} owns {', '.join(dbs) or 'no database'}"
+                + (f"; granted {', '.join(roles)} with admin option" if roles else "")
+                for node, dbs, roles in self.managed]
         out += [f"  {node}/{db}: {what}" for _, node, db, what in self.domains]
         out += [f"  {node}/{PARTNERS_DB}: partner {prefix}'s state ({domain})"
                 for domain, prefix, node in self.partners]
@@ -799,6 +803,60 @@ def grant_sql():
             "            ORDER BY datname LOOP\n"
             f"    EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', db, '{CHECK_ROLE}');\n"
             "  END LOOP;\nEND\n$gm$;\n")
+
+
+# v1.1 (master spec 7.2; spec D691, D692): a managed-db server's master user.
+MASTER_USER = "admin"
+MANAGED_ROLES = (MASTER_USER, "fogbank_admin")
+
+
+def managed_plan(scenario, impl):
+    """[(node, [database])] of every managed-db server, `nodes` order: its
+    `data.databases`, which `admin` comes to own."""
+    plan = []
+    for node in scenario.nodes:
+        if not model.is_server(node) or node["provider"].get("kind") != model.MANAGED_DB:
+            continue
+        if node["name"] not in impl["nodes"]:
+            raise GmError(f"node {node['name']} is not a node of game {impl['game_id']}")
+        databases = [d["name"] for d in (node.get("data") or {}).get("databases") or []
+                     if isinstance(d, dict) and isinstance(d.get("name"), str)]
+        plan.append((node["name"], databases))
+    return plan
+
+
+def roles_sql():
+    """One line: the server's roles, a JSON list."""
+    return (UNSEEN_SQL + "SELECT COALESCE(pg_catalog.json_agg(rolname ORDER BY rolname), '[]') "
+            "FROM pg_catalog.pg_roles;\n")
+
+
+def master_user_sql(databases, roles):
+    """Each database `OWNER TO admin`, the objects inside keeping their
+    owners; each role granted to admin as PostgreSQL grants a role's
+    creator (spec D691)."""
+    sql = [f"ALTER DATABASE {quote_ident(db)} OWNER TO {MASTER_USER};" for db in databases]
+    sql += [f"GRANT {quote_ident(role)} TO {MASTER_USER} WITH ADMIN OPTION, INHERIT FALSE, "
+            "SET FALSE;" for role in roles]
+    return UNSEEN_SQL + "\n".join(sql) + "\n"
+
+
+def managed_roles(ldir, node, docker, timeout=None):
+    """The server's roles; GmError, naming the node, when admin or
+    fogbank_admin is missing (spec D692)."""
+    run = exec_node(ldir, node, DATA_USER, stdin=roles_sql(), timeout=timeout, docker=docker,
+                    argv=read_argv("postgres"))
+    if not run.ok:
+        raise GmError(f"reading the roles of managed-db server {node}: psql exit "
+                      f"{run.returncode}: {psql_error_line(run)}")
+    lines = output_lines_stdout(run)
+    roles = set(json.loads(lines[-1])) if lines else set()
+    missing = [r for r in MANAGED_ROLES if r not in roles]
+    if missing:
+        raise GmError(f"node {node} is a managed-db server without the role(s) "
+                      f"{', '.join(missing)}: its data directory was initialised outside the "
+                      "managed mode (they are made at initdb only; master spec 7.2, spec D692)")
+    return roles
 
 
 def data_plan(scenario, impl):
@@ -2020,6 +2078,7 @@ class LoadPlans:
     standbys: list = field(default_factory=list)   # standby_plan
     composed: ComposedPlan = field(default_factory=ComposedPlan)   # composed_plan
     clock: VirtualClock = None      # a fake game's (clock_plan)
+    managed: list = field(default_factory=list)    # managed_plan
 
 
 def load_data(scenario_dir, playground, timeout=None, docker=None, out=print,
@@ -2034,7 +2093,7 @@ def load_data(scenario_dir, playground, timeout=None, docker=None, out=print,
     if stage != DEPLOY_STAGE:
         raise GmError(f"game {st.get('game_id')} is at stage {stage}; load-data needs stage "
                       f"{DEPLOY_STAGE} (run gmctl deploy)")
-    scenario = model.load_scenario(scenario_dir, catalog_root)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir, catalog_root)
     impl = localimpl.read_implementation(ldir)
     steps = load_plans(scenario, impl, catalog_root)
     docker = docker or for_local_dir(ldir)
@@ -2057,7 +2116,8 @@ def load_plans(scenario, impl, catalog_root=model.REPO_ROOT, now=None):
                      survey_plan(scenario, impl), grant_plan(scenario, impl),
                      {**psql_variables(impl), EPOCH_VAR: epoch}, impl["game_id"],
                      game_secret_names(impl), standby_plan(scenario, impl),
-                     composed_plan(scenario, impl, catalog_root), clock)
+                     composed_plan(scenario, impl, catalog_root), clock,
+                     managed_plan(scenario, impl))
 
 
 def load_steps(ldir, plans, docker, result, timeout=None, out=print):
@@ -2071,9 +2131,14 @@ def load_steps(ldir, plans, docker, result, timeout=None, out=print):
     Also a restart's with no snapshot (chunk 11, spec D176). In a fake
     game (`plans.clock`) the data's steps, through the histories and the
     coherence check, run on the virtual T0's clock, the shim set before
-    and dropped after them (W2 item 9)."""
+    and dropped after them (W2 item 9). v1.1 (spec D691, D692): first,
+    every managed-db server's roles, admin and fogbank_admin required;
+    after a server's data file, its `data.databases` owned by admin and
+    every role the file created granted to admin."""
     argv = data_argv(plans.variables)
     clock = plans.clock
+    managed = dict(plans.managed)
+    roles_before = {node: managed_roles(ldir, node, docker, timeout) for node in managed}
     if clock:
         set_clock(ldir, clock, docker, timeout=timeout, out=out)
     for node, rel, path in plans.data:
@@ -2085,6 +2150,13 @@ def load_steps(ldir, plans, docker, result, timeout=None, out=print):
             raise GmError(f"data load of {node} ({rel}): psql exit {run.returncode}: "
                           f"{psql_error_line(run)}")
         result.loaded.append((node, rel))
+        if node in managed:
+            created = sorted(set(managed_roles(ldir, node, docker, timeout))
+                             - roles_before[node] - set(MANAGED_ROLES))
+            _exec_sql(ldir, node, master_user_sql(managed[node], created), PSQL_ARGV, docker,
+                      timeout, out, f"{node} {MASTER_USER}'s databases and roles",
+                      f"giving {MASTER_USER} the application databases of {node}")
+            result.managed.append((node, managed[node], created))
     composed_steps(ldir, plans, docker, result, timeout=timeout, out=out)
     if clock:
         drop_clock(ldir, clock, docker, timeout=timeout, out=out)
@@ -2253,7 +2325,7 @@ def inject(scenario_dir, playground, timeout=None, docker=None, out=print):
     if stage not in (DATA_STAGE, INJECT_STAGE):
         raise GmError(f"game {st.get('game_id')} is at stage {stage}; inject needs stage "
                       f"{DATA_STAGE} (run gmctl load-data), or {INJECT_STAGE} to replay")
-    scenario = model.load_scenario(scenario_dir)
+    scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     impl = localimpl.read_implementation(ldir)
     plan = inject_plan(scenario, impl)
     insts = {inst["id"]: inst for inst, _ in fault_instances(scenario, impl)}

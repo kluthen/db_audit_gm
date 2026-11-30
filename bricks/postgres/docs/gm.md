@@ -2,12 +2,13 @@
 
 GM documentation of the `postgres` brick (`brick.yaml`, master spec 9.1;
 required sections: spec D56). Never shipped to players. Brick version
-0.5.1, expected to evolve as games are played.
+0.6.0 (0.5.1 plus the managed mode, v1.1: see "Managed mode"), expected
+to evolve as games are played.
 
 ## Purpose
 
 A PostgreSQL 19 database server on Debian 13 (trixie), with an SSH server
-for the players, in the image `127.0.0.1:5000/dbagm/postgres:0.5.1`. It
+for the players, in the image `127.0.0.1:5000/dbagm/postgres:0.6.0`. It
 fills the role `database`: the node the players audit, holding the
 scenario's data and its planted faults. The GM picks it for every
 database node of a scenario; in v0.2 it is still the only database
@@ -56,7 +57,11 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image. The
   image must be on the engine that runs the game: deployment never pulls
   it (`gmctl deploy` deploys with `--resolve-image never`).
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres`.
+- **Build**: `docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres`
+  (`--pull`: the base image's security updates, v1.1 G4; the 0.6.0 build
+  of 2026-11-24 resolved Debian 13.8, `postgresql-19` `19.0-2.pgdg13+1`,
+  OpenSSL `3.5.9-1~deb13u1`, glibc `2.41-12+deb13u5`, the exact pins
+  unchanged).
 - **How many**: one per database node of the scenario. Each is its own
   container with its own volumes; the per-game secrets (`dba_password`,
   `monitoring_password`, `gm_check_password`, `pgbouncer_lookup_password`
@@ -103,6 +108,7 @@ load.
 | Secrets `tls_certificate` and `tls_key` (kind `certificate`, pair `tls`, halves `certificate` and `key`) | `/opt/gm/secrets/tls.crt`, root `0444`; `/opt/gm/secrets/tls.key`, uid `0`, gid `102`, `0440`; on every node | `gmctl deploy`: one self-signed pair per game, with the host's `openssl` (see "TLS") |
 | Secret `gm_check_password` (kind `password`, not handed over) | `/opt/gm/secrets/gm_check_password`, root `0400`: root only | `gmctl deploy`; declared by this brick only (see "The GM check role and the reserve") |
 | Secret `pgbouncer_lookup_password` (kind `password`, not handed over, `only_with_role: pooler`) | `/opt/gm/secrets/pgbouncer_lookup_password`, root `0400`: root only | `gmctl deploy`, only in a scenario with a `pooler` node: the same secret as the `pgbouncer` node's (see "The PgBouncer lookup role") |
+| Secret `fogbank_admin_password` (kind `password`, handed over, `only_with_provider_kind: managed-db`) | `/opt/gm/secrets/fogbank_admin_password`, root `0400`: root only; on every `postgres` node of the game, read only on a `managed-db` server | `gmctl deploy`, only in a game with a `managed-db` server: the master user `admin`'s password, handed over to the players (see "Managed mode") |
 | Secrets `role_<role>_password` (kind `password`, not declared in `brick.yaml`), one per role of the node's `crontab_roles` | `/opt/gm/secrets/role_<role>_password`, root `0400`; written into the crontab's password file at each start | `gmctl render`, from `crontab_roles` in `scenario.yaml`: the game's secret of that name, the one any scheduler node naming the role holds (spec D167) |
 | Data | streamed in once, after deployment | `gmctl load-data`, from `data/<node>.sql` |
 
@@ -928,6 +934,97 @@ files must contain" in one way: no players' access, no `dba` line.
   other role is rejected by the file (access model 13's known gap, now
   measured).
 
+### Managed mode
+
+From 0.6.0: a Fogbank Cloud `managed-db` server (v1.1 master spec 7.2 to
+7.7; capture W1 of `specs/versions/v1.1/wave-log.md`: the variable
+`GM_PROVIDER_KIND`, the include path `/etc/fogbank/params.conf`, the
+secret `fogbank_admin_password`, the roles' names). The node is the same
+image, started with `GM_PROVIDER_KIND=managed-db`; unset, empty or `vm`,
+it behaves as 0.5.1 did, and any other value fails the container. The
+real superuser `postgres` stays the provider's and the GM's, never the
+players'.
+
+- **Rendered**: `gmctl render` passes `GM_PROVIDER_KIND`, the server's
+  kind, on every Fogbank server and on no other node (v1.1 capture W2
+  §1), and mounts the brick's secrets as on any `postgres` node. The mode
+  requires `fogbank_admin_password` (kind `password`, `handed_over: true`,
+  `only_with_provider_kind: managed-db`, `0:0 0400`) and reads neither
+  `player_ssh_pubkey` nor `dba_password`, mounted or not. The secret
+  exists only in a game with a `managed-db` server (spec D688): there it
+  is generated, handed over and mounted on every `postgres` node, unread
+  on a `vm` server or a node outside the provider; in any other game it
+  is neither generated nor mounted.
+- **Accounts** (start-up step 1): no `player` account, group, membership
+  of `pgconf`, sudo rules or `~/.pgpass`, whatever the write policy, by
+  the same means as "`no-access`". `sshd` still runs (the health check
+  and `processes` unchanged) but admits no one.
+- **Roles, at initdb** (step 6), instead of `dba`: the group role
+  `fogbank_admin` (`NOLOGIN NOSUPERUSER CREATEROLE CREATEDB`, no
+  `REPLICATION`, no `BYPASSRLS`), granted with admin option `pg_monitor`,
+  `pg_signal_backend`, `pg_checkpoint`, `pg_maintain`,
+  `pg_read_all_settings`, `pg_read_all_stats`, `pg_stat_scan_tables`,
+  `pg_create_subscription` and `pg_use_reserved_connections`, and `SET`
+  on the allowlist (`log_min_duration_statement`, `log_statement`,
+  `log_lock_waits`, `log_temp_files`, `log_min_messages`,
+  `deadlock_timeout`, `track_io_timing`, `temp_file_limit`,
+  `session_replication_role`, `lc_messages`); the master user `admin`
+  (`LOGIN CREATEROLE CREATEDB`, not a superuser), its member, with the
+  secret's password. Nobody is granted `ALTER SYSTEM` on any parameter.
+  Like `dba`, `admin`'s password is set at initdb only: the players may
+  change it. `gm_check`, `pgbouncer_lookup` and `monitoring` are as on
+  any node. Choosing the mode for an existing `pgdata` creates nothing.
+- **The configuration** (step 4): `/etc/postgresql` `root:root 0755`, the
+  seeded `postgresql.conf` and `pg_hba.conf` `root:root 0644`, which
+  `postgres` reads and nobody but root writes; restored at every start,
+  and by `gm-reload-db` and `gm-restart-db`, which read the mode from
+  the root-only marker `/run/gm/managed-db`. When it seeds, the
+  entrypoint appends to `postgresql.conf` the provider's trailer,
+  `allow_alter_system = off` then `include_if_exists =
+  '/etc/fogbank/params.conf'`: the seed must carry neither. `pg_hba.conf`
+  is the seed's, with the game's own lines (master spec 7.7).
+- **The parameter set** (master spec 7.4): `/etc/fogbank` is an image link
+  to `/var/lib/gm-state/fogbank`, on the root-owned volume `gmstate`
+  (copied by the snapshot), out of `postgres`'s reach. The entrypoint
+  creates it `root:root 0755` and writes `params.conf` (`root:root 0644`)
+  holding `allow_alter_system = off` only, if absent. The provider (v1.1
+  chunk 7) rewrites it as root through exec, keeping that line, then
+  reloads (`gm-reload-db`) or reboots (`gm-restart-db`): a dynamic
+  setting applies on the reload, a static one stays `pending_restart`
+  until the restart (both measured by the stack test).
+- **`ALTER SYSTEM`** is refused to every role, `postgres` included:
+  "ALTER SYSTEM is not allowed in this environment".
+- **What the master user can and cannot do**: master spec 7.3's closed
+  list (the operating system, server files, superuser and the other
+  privileged attributes, `SET ROLE postgres`, C functions, untrusted
+  extensions, event triggers, a superuser's backend, `pg_hba_file_rules`,
+  `ALTER SYSTEM`) and its open list (settings, `ALTER ROLE`/`ALTER
+  DATABASE ... SET`, `session_replication_role = replica`, trusted
+  extensions for a database's owner, subscriptions with a password,
+  `CHECKPOINT`), each path checked by the stack test (see "Stack test").
+  A per-database or per-role value overrides the parameter set there.
+- **Logs** (master spec 7.6): `pg_ls_logdir()` lists them for `admin`
+  (`pg_monitor`); reading them goes through the provider.
+- **`pg_cron`** (master spec 7.5): the stack test measures whether `admin`
+  can schedule a job that runs as another role or in a database it
+  doesn't own, under `pg_cron`'s own grants and under a managed
+  service's (`EXECUTE` on `cron.schedule_in_database` and
+  `cron.alter_job`); its `MEASURE` lines record the result, which decides
+  the allowlist (chunk 7). Measured on the 0.6.0 build (2026-11-24, one
+  host): never as another role (`must be superuser to create a job for
+  another role`, `to alter username`; `cron.job` not writable), never in
+  a database it may not connect to, but **in a database it doesn't own
+  and may connect to**: `cron.schedule` runs its job in
+  `cron.database_name` (`postgres` there), and with a managed service's
+  grants `schedule_in_database` and `alter_job` name any database open
+  to `PUBLIC`. The job always runs as `admin`. As master spec 7.5 reads,
+  `pg_cron` is not allowlisted.
+- **The GM's side** is unchanged, through exec: `gm_check` and
+  `check-psql`, the validator, sealed checks, injection.
+- **The reserve is shared**: `pg_use_reserved_connections`, which
+  master spec 7.3 gives `fogbank_admin`, lets `admin` take the slots of
+  `reserved_connections` (2) that are `gm_check`'s on any other node.
+
 ## Connections
 
 The brick provides two interfaces and consumes none (`interfaces.consumes:
@@ -995,7 +1092,11 @@ daemon").
 - `player`: SSH by public key only (`AuthorizedKeysFile` points at the
   secret; no password, no PAM), member of `pgconf`. sshd sets
   `PGUSER=dba` and `PGDATABASE=postgres`. No TCP, agent or X11 forwarding.
-  None on a `no-access` node (see "`no-access`").
+  None on a `no-access` node (see "`no-access`") nor in the managed mode
+  (see "Managed mode").
+- `admin`: the managed mode's master user, not a superuser, member of
+  `fogbank_admin`, password from the secret `fogbank_admin_password`; in
+  that mode it replaces `dba`, which does not exist there.
 - `dba`: superuser role, password from the secret `dba_password` (the same
   Swarm secret as the bastion's). Superuser also means OS access as
   `postgres`; protected files are root-owned and read-only, so it cannot
@@ -1378,18 +1479,30 @@ Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59): a fault instance is accepted on a node when the fault's
 `applies_to` names the node's brick and version (`tools/gm/model.py`).
 This list is every catalog fault (`faults/`) whose `applies_to` names
-`postgres` `0.5.1`, and no other; all also name `0.5.0`. The v0.5 faults (master spec 17.2, the clinic's:
+`postgres` `0.6.0`, and no other. v1.1's five provider faults (master
+spec 10.5: `managed-pending-reboot`, `cost-idle-server`,
+`cost-oversized-server`, `cost-storage-over-allocated`,
+`capacity-undersized-server`) name `0.6.0` alone; all others also name
+`0.5.1` and `0.5.0` (0.6.0 changes nothing outside the managed mode). The v0.5 faults (master spec 17.2, the clinic's:
 `pg-archive-command-silent`, `governance-statement-log-personal`,
 `pg-standby-apply-delay`, `purpose-herd-use-dropped`,
 `security-policy-ownership-end-dropped`, `pg-monitoring-option-absent`) name
-`0.5.1` and `0.5.0` only; all others also name `0.4.0`. The v0.4 database-node faults
+`0.6.0`, `0.5.1` and `0.5.0` only; all others also name `0.4.0`. The v0.4 database-node faults
 (`security-crontab-superuser`, `purpose-day-boundary-wrong-zone`,
 `governance-personal-copied`, `purpose-etl-role-expired`,
-`purpose-heavy-job-on-database-node`) name `0.5.1`, `0.5.0` and `0.4.0` only; all others also name `0.3.0` and `0.2.0`, and all of those but
+`purpose-heavy-job-on-database-node`) name `0.6.0`, `0.5.1`, `0.5.0` and `0.4.0` only; all others also name `0.3.0` and `0.2.0`, and all of those but
 `pg-stat-statements-not-preloaded` also name `0.1.0` and `0.1.1`. A scenario's
 own `faults/` folder may define more for itself (the test fixture
 `tools/tests/fixtures/fixture-audit` defines two); those are the
-scenario's, not the brick's, and are not listed here.
+scenario's, not the brick's, and are not listed here. The provider
+faults are a server's (a node with `provider:`): the provider plants each
+from the node's `provider:` fields, nothing runs on the node at
+injection, and their sealed checks read `gmctl check`'s figures (capture
+W3 §10.2); each fault's `gm.md` says what a scenario using it must
+provide. The others are the faults of a node as before: on a node in the managed mode a file or
+sudo-wrapper fault has no meaning (a `pg_hba.conf` fault has no managed
+equivalent in v1.1, master spec 7.7); master spec 7.8 maps today's faults
+to a managed server.
 
 | Fault | Kind | What it needs from the brick |
 |---|---|---|
@@ -1411,6 +1524,11 @@ scenario's, not the brick's, and are not listed here.
 | `purpose-herd-use-dropped` | state, after the data load (its script on this node, spec D459) | the node holding `vet-antimicrobial-use`'s source and target (`clinic`, `office`): parameter `target_node` names it; the script `inject/20-planted-report.sh` rewrites the planted daily use and last year's report as the faulty feeder query (the instance's seed change, on the runner) would have written them, as `postgres` over the local socket, unseen; the fault's sealed check runs on the runner |
 | `security-policy-ownership-end-dropped` | state, after the data load | vet-portal composed in parameter `database` (`portal`): the policy `portal_animals_scope` on `portal_animals`, rewritten by `inject/10-drop-ownership-end.sh` as `postgres` over the local socket, unseen, its owner branch without `o.until_at IS NULL`; load-data's step (2c) `gm_check_read` on the portal's tables, which the sealed check finds first (spec D432); the check evaluates the live policies through `check-psql` as `gm_check` with `portal.owner_id` set to a former owner, `portal_keeper_granted` read through a session-local function (`gm_check` may not execute it) |
 | `pg-monitoring-option-absent` | topology (`option_absent: monitoring`, spec D459) | the option `monitoring` not chosen on the node while a monitoring node logs in as `monitoring` ("Option `monitoring`"): the cluster initialised without the role; nothing runs at injection; resolved by *report* or *propose* (spec D462), the GM creating the role as the initdb step does with the game's `monitoring_password`, which `postgres-exporter` declares; the sealed check reads `pg_roles` through `check-psql` |
+| `managed-pending-reboot` | provider (state: the node's `provider.parameters.pending`, applied at T0 with a reload) | a managed-db server (`provider.kind` `managed-db`) whose parameter set has a static setting pending (`shared_preload_libraries` in the usual case, the libraries the node's `provider.extensions` need); the master user `admin`, who reads `pg_settings` but cannot restart; fixed by a reboot through Fogbank |
+| `cost-idle-server` | provider (seed: the node's `provider:` fields and the topology) | a vm server no flow, job, purpose or other node uses, its brick running idle; report or propose only |
+| `cost-oversized-server` | provider (seed: the node's `provider.type`) | a server (vm or managed-db) two or more steps of the ladder above parameter `target`, its data and cache well under the target's memory; a resize through Fogbank for the fix |
+| `cost-storage-over-allocated` | provider (seed: the node's `provider.storage.size`) | a server (vm or managed-db) whose data, after the load and the aging, stays a tenth or less of the allocation; report or propose only |
+| `capacity-undersized-server` | provider (seed: the node's `provider.type`) | a server serving a job of a scheduler node (parameter `runner`, where the sealed check runs, `sealed_check.on`) whose queries need more memory than the planted type's; the server scraped by the prometheus brick's node-health companion for the history signature; a resize through Fogbank for the fix |
 
 Every state fault's scripts run as root and query as `postgres` over the
 local socket, so they need the GM's `local all postgres peer` line in
@@ -1606,8 +1724,25 @@ receipt failing honestly (the segment kept as `.ready`, `vault-post`'s
 reason in the server log, `pg_stat_archiver`'s failures), then shipped
 on the retry; `vault-post` with no vault (exit 1) and a bad usage (exit
 2); the base-backup job moved to the next minute, posted once, whole,
-its receipt in `cron/basebackup.log`), and removes everything it
-created, volumes included. No job is run by hand: each waits for its
+its receipt in `cron/basebackup.log`); v1.1 chunk 3's: `mdb`, a node in
+the managed mode (`GM_PROVIDER_KIND=managed-db`, written `fixable` and
+mounting the player's key and `dba_password`, which the mode ignores):
+no `player` account, sudo rules, `~/.pgpass` or SSH login, no `dba`,
+`fogbank_admin` and `admin` as master spec 7.3 builds them (attributes,
+the nine roles with admin option, `SET` on the ten parameters, no `ALTER
+SYSTEM` grant), the provider's files and the parameter set root-owned
+with the trailer, kept so by `gm-reload-db` and `gm-restart-db`, a
+parameter set written as the provider would applying a dynamic setting
+on reload and leaving a static one pending until the restart, every
+path of 7.3's closed list refused to `admin` and every path of its open
+list allowed (with two controls: a superuser-only setting off the
+allowlist, a subscription without a password), `ALTER SYSTEM` refused to
+`postgres`, `check-psql` working, the `pg_cron` measurement of 7.5, and
+`tools/gm/model.py`'s `STATIC_SETTINGS` against the server's
+`pg_settings` (postmaster context; the four preloadable libraries loaded)
+(both `MEASURE` lines, never a failure)), and removes everything it
+created, volumes included. `GMTEST_STACK=<name>` names its stack
+(`gmtest-pg` by default; the restore stack is `<name>r`). No job is run by hand: each waits for its
 schedule (the base backup's moved one included); time is placed, never
 waited for: a WAL segment is switched by the test. A run takes a few
 minutes, well under 30.

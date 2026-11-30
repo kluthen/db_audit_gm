@@ -1420,7 +1420,7 @@ def _run(scenario_dir, playground, check_seam, docker, now, sleep, clock):
             path = Path(ldir) / FILL_DIR / f"{sched}{METRICS_SUFFIX}"
             if path.is_file():
                 metrics[sched] = read_metrics(path.read_text().splitlines())
-        scenario = model.load_scenario(scenario_dir)
+        scenario = localimpl.load_game_scenario(scenario_dir, ldir)
         timeline = impl.get(localimpl.TIMELINE) or {}
         drivers = fill_drivers(scenario, impl, playground)
         figures["drivers"] = {"roles": sorted(drivers.roles), "databases": sorted(drivers.databases),

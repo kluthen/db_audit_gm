@@ -2,7 +2,8 @@
 #
 # Generic image: no scenario content. Seed files, the envelope file and the
 # secrets arrive at run time at the fixed paths declared in brick.yaml.
-# Build:  docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
+# Build:  docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
+#         (--pull: the base's security updates, v1.1 G4)
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -147,6 +148,11 @@ RUN set -eux; \
     install -d -o postgres -g pgconf -m 2775 /etc/postgresql; \
     # seed marker directory (volume `gmstate`), root-owned, out of pgconf's reach
     install -d -o root -g root -m 0755 /var/lib/gm-state; \
+    # the managed mode's parameter set, /etc/fogbank/params.conf (v1.1 master
+    # spec 7.4): the root filesystem is read-only, so /etc/fogbank links to a
+    # directory gm-entrypoint makes on the root-owned volume gmstate, in the
+    # managed mode only (dangling otherwise)
+    ln -s /var/lib/gm-state/fogbank /etc/fogbank; \
     # log directory (volume `pglog`): files readable by the players' group
     rm -rf /var/log/postgresql; \
     install -d -o postgres -g pgconf -m 2750 /var/log/postgresql; \

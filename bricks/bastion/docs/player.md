@@ -1,7 +1,7 @@
 # Bastion — player notes
 
 What you may know about the bastion of a db_audit_gm game. Version
-0.8, expected to evolve.
+0.9, expected to evolve.
 
 ## Getting in
 
@@ -30,7 +30,9 @@ with its value (the bastion, the databases' role `dba` and its password,
 the login of a web interface that has one, such as Grafana, and where
 the partners' credentials are). Then two lists:
 
-- **Sites**: the web interfaces of your game, when it has any (such as
+- **Sites**: the **Fogbank console**, when the company has servers at
+  Fogbank Cloud (see "Fogbank Cloud" below); the web interfaces of your
+  game, when it has any (such as
   Prometheus and Grafana, at `/<name>/`); **Reports**, your reports folder
   (see "Reports" below); and, when the company works with partners, one
   **status page** per partner.
@@ -83,6 +85,16 @@ site. Your own audit report stays yours: write it where you like
   the password the home's Access section shows. Do not change Grafana's
   users or the administrator's password (DO NOT TAMPER): the game
   master's own checks use them.
+- **Fogbank Cloud.** When the company runs servers at Fogbank Cloud, a
+  hosting provider, the home lists the **Fogbank console** under Sites,
+  at `http://<address>:<web port>/console/`, and **Fogbank Cloud** under
+  Tools, at `/docs/fogbank`: how to read the console and the `fogbank`
+  command on the bastion, which shows the same as text (`fogbank help`),
+  and how to ask Fogbank for a change (resize or reboot a server, set a
+  managed database's parameter, enable an extension, download a log
+  file), from the console's forms or with `fogbank`.
+  Its managed databases take the role `admin`, whose password the home's
+  Access section shows; `~/.pgpass` holds it for each of them.
 - "502 Bad Gateway" means the interface is not up (yet); try again in a
   minute, or tell the game master.
 - The connection is plain HTTP: nothing on it is encrypted. Use what it
@@ -111,7 +123,9 @@ site. Your own audit report stays yours: write it where you like
   `curl` (to call the partners' services, for instance), `jq` (to read
   JSON, such as Prometheus' API when your game has Prometheus:
   `curl -s 'http://<its node>:9090/prometheus/api/v1/query?query=up' | jq .`),
-  `tmux`, `nano`, `vi`, `less`.
+  `pgbadger` (a PostgreSQL log's report, to bring into `~/reports/`),
+  `tmux`, `nano`, `vi`, `less`; and, when the company has servers at
+  Fogbank Cloud, `fogbank`.
 
 ## Reaching the other nodes
 
@@ -119,7 +133,8 @@ site. Your own audit report stays yours: write it where you like
   `~/.ssh/id_ed25519`. Use the node names from `README.md`.
 - `psql -h <node>` connects you to a database as the role `dba`; the
   password is in `~/.pgpass`, which `psql` reads by itself (the home
-  page's Access section shows it too).
+  page's Access section shows it too). A Fogbank managed database takes
+  `psql -h <server> -U admin -d <database>` instead, and no `ssh`.
 
 Nodes are reached by their name. Their SSH host keys are not checked or
 remembered for these names, because a node's key changes when it is
@@ -183,7 +198,9 @@ ssh -M -S ~/.ssh/dbagm-<game>.sock -fN -p <port> player@<address>
 
 Do not change SSH, the validator, `~/.ssh/id_ed25519`, `~/.pgpass`, or the
 file `~/.gm-starter-copied`. Most of the bastion is read-only anyway.
-There is no `sudo` here, and `player` has no password to change.
+`player` has no password to change, and `sudo` runs one thing only: in a
+game where the company has servers at Fogbank Cloud, Fogbank's own
+request command, which `fogbank` and the console's forms use for you.
 
 ## Good to know
 

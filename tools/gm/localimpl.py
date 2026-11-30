@@ -55,7 +55,18 @@ Master spec 10.3; files, names and labels fixed by capture W2-A
                          each node sending or checking it; one a
                          `third_parties:` entry lists under `credentials:`
                          is handed over and mounted on the bastion too
-                         (spec D365, D433; W4 item 1).
+                         (spec D365, D433; W4 item 1). v1.1 (capture W2
+                         §8, spec D688): a secret with
+                         `only_with_provider_kind` only when a node is a
+                         server of that kind.
+
+v1.1 (master spec 6.5, 6.11; capture W2 §2, spec D699): in a scenario with
+servers, `fit` writes a top-level `provider:` into `implementation.yaml`
+(the reservation ratio, each server's kind, type and storage), and mounts
+the bastion's initial state, `local/<playground>/fogbank-state.json`, which
+`render` writes, as one more config of the bastion. Every command after
+`fit` that loads the scenario passes the recorded ratio to the loader
+(load_game_scenario).
 
 Every path an implementation records (`file:`) is relative to the scenario
 folder.
@@ -75,11 +86,12 @@ from pathlib import Path
 
 import yaml
 
-from .model import (CUSTOMER_TIMEZONE, POSTGRES_BRICK, POSTGRESQL_CONF, REPO_ROOT,
-                    RESERVED_DB_ROLES, SUBSTITUTION_RE, GmError, handed_over_credentials,
-                    has_scheduler_nodes,
-                    is_scheduler_node, is_seed_folder_entry, mounted_items, node_creates,
-                    parse_mode, parse_size, third_party_nodes)
+from . import model
+from .model import (CUSTOMER_TIMEZONE, DEFAULT_RESERVATION_RATIO, POSTGRES_BRICK,
+                    POSTGRESQL_CONF, REPO_ROOT, RESERVED_DB_ROLES, SUBSTITUTION_RE, GmError,
+                    handed_over_credentials, has_scheduler_nodes, is_scheduler_node,
+                    is_seed_folder_entry, is_server, mounted_items, node_creates, parse_mode,
+                    parse_size, third_party_nodes)
 
 PLATFORM = "swarm"
 STAGES = ("fitted", "rendered", "deployed", "data-loaded", "injected", "load-started",
@@ -212,6 +224,17 @@ HTTP_DRIVER = "http"                # a connection naming no role (W1 item 3)
 # into partners.md (spec D365, D433; W4 item 1).
 HTTP_SECRET_PREFIX = "http_"
 VAULT_CREDENTIAL = "vault_credential"
+
+# v1.1 Fogbank Cloud (master spec 6.5, 6.11; capture W2 §2, spec D699):
+# implementation.yaml's top-level `provider:`, in a scenario with servers
+# only, and the bastion's initial state, the state file of W2 §4 as render
+# knows it, mounted root-only read-only as one more config of the bastion.
+PROVIDER = "provider"
+RESERVATION_RATIO = "reservation_ratio"
+FOGBANK_STATE_KIND = "fogbank_state"
+FOGBANK_STATE_FILE = "fogbank-state.json"
+FOGBANK_STATE_PATH = "/opt/gm/fogbank/initial-state.json"
+FOGBANK_STATE_UID, FOGBANK_STATE_GID, FOGBANK_STATE_MODE = 0, 0, "0444"
 
 GAME_ID_MAX = 63                    # master spec 10.3
 SERVICE_NAME_MAX = 63               # Swarm service names
@@ -375,6 +398,24 @@ def read_implementation(ldir):
     if data is None:
         raise GmError(f"no local implementation in {ldir}: run gmctl fit first")
     return data
+
+
+def reservation_ratio(impl):
+    """The reservation ratio `fit` recorded (`provider.reservation_ratio`,
+    capture W2 §2); the default for a game with no server or none
+    recorded."""
+    provider = (impl or {}).get(PROVIDER) if isinstance(impl, dict) else None
+    ratio = provider.get(RESERVATION_RATIO) if isinstance(provider, dict) else None
+    return DEFAULT_RESERVATION_RATIO if ratio is None else ratio
+
+
+def load_game_scenario(scenario_dir, ldir, catalog_root=REPO_ROOT):
+    """The checked Scenario of the game in `ldir`, its servers' resources
+    derived at the ratio `fit` recorded (capture W2 §2: every command after
+    `fit` that loads the scenario passes it), the default when the game has
+    no implementation yet."""
+    impl = read_yaml(Path(ldir) / IMPLEMENTATION_FILE)
+    return model.load_scenario(scenario_dir, catalog_root, reservation_ratio(impl))
 
 
 def read_restart_record(ldir):
@@ -725,6 +766,8 @@ def _derived_lengths(scenario, catalog_root=REPO_ROOT):
     if bastion is not None:
         for bid, _ in documented_bricks(scenario):
             parts.append((f"_{bastion}_doc-{bid}", OBJECT_NAME_MAX))
+        if any(is_server(n) for n in scenario.nodes):
+            parts.append((f"_{bastion}_{FOGBANK_STATE_KIND}", OBJECT_NAME_MAX))
     return parts
 
 
@@ -985,10 +1028,19 @@ def unchosen_option_secrets(brick_data, node):
     return brought - kept
 
 
+def provider_kinds(scenario):
+    """The kinds of the scenario's servers (`provider.kind` of each node
+    declaring `provider:`)."""
+    return {(n.get(PROVIDER) or {}).get("kind") for n in scenario.nodes if is_server(n)}
+
+
 def node_secret_declarations(scenario, node):
     """The secrets a node mounts, as declarations: its brick's whose
     `only_with_role` condition holds (a node of the topology has that role;
-    v0.3 capture W1, item 3) and that no option the node leaves off brings
+    v0.3 capture W1, item 3) and whose `only_with_provider_kind` condition
+    holds (a node of the scenario is a server of that kind, decided
+    game-wide; v1.1 capture W2 §8, spec D688; with both keys, both), and
+    that no option the node leaves off brings
     alone (v0.5 W1 item 1), then one password `role_<role>_password`,
     root-only under /opt/gm/secrets/, per role a scheduler node's schedule
     or an `api` node's api.yaml names (v0.3 W1 item 7, spec D345) or a
@@ -999,10 +1051,13 @@ def node_secret_declarations(scenario, node):
     per credential per game, handed over when a `third_parties:` entry lists
     it (W4 item 1: 16 characters, `gmctl status` showing it handed over)."""
     roles = topology_roles(scenario)
+    kinds = provider_kinds(scenario)
     brick = scenario.bricks[node["name"]].data
     off = unchosen_option_secrets(brick, node)
     out = [sec for sec in brick.get("secrets") or []
            if (sec.get("only_with_role") is None or sec.get("only_with_role") in roles)
+           and (sec.get("only_with_provider_kind") is None
+                or sec.get("only_with_provider_kind") in kinds)
            and sec.get("name") not in off]
     names = [role_secret_name(role)
              for role in dict.fromkeys(connection_roles(scenario, node) + crontab_roles(node))]
@@ -1304,6 +1359,45 @@ def brick_doc_configs(scenario, game_id):
     return {bastion: configs}
 
 
+def provider_block(scenario, ratio=DEFAULT_RESERVATION_RATIO):
+    """implementation.yaml's `provider:` (capture W2 §2): the reservation
+    ratio and every server, in the scenario's order, with its kind, its
+    scenario type (what a game restart reverts to) and its storage; None in
+    a scenario with no server. Nothing else is copied there."""
+    servers = {}
+    for node in scenario.nodes:
+        if not is_server(node):
+            continue
+        provider = node.get(PROVIDER) or {}
+        storage = provider.get("storage") or {}
+        servers[node["name"]] = {
+            "kind": provider.get("kind"), "type": provider.get("type"),
+            "storage": {"size": str(storage.get("size")), "class": storage.get("class")}}
+    if not servers:
+        return None
+    return {RESERVATION_RATIO: ratio, "servers": servers}
+
+
+def fogbank_state_file(playground):
+    """The bastion's initial state, relative to the scenario folder
+    (written by render; capture W2 §2)."""
+    return f"local/{playground}/{FOGBANK_STATE_FILE}"
+
+
+def fogbank_state_configs(scenario, playground, game_id):
+    """`{bastion node: [config]}`: the bastion's initial state, one config
+    `<game_id>_<bastion>_fogbank_state` at /opt/gm/fogbank/initial-state.json,
+    root-owned, read-only (capture W2 §2, spec D699); `{}` in a scenario
+    with no server or no bastion."""
+    bastion = bastion_node(scenario)
+    if bastion is None or not any(is_server(n) for n in scenario.nodes):
+        return {}
+    return {bastion: [{"kind": FOGBANK_STATE_KIND, "name": f"{game_id}_{bastion}_fogbank_state",
+                       "file": fogbank_state_file(playground), "path": FOGBANK_STATE_PATH,
+                       "uid": FOGBANK_STATE_UID, "gid": FOGBANK_STATE_GID,
+                       "mode": FOGBANK_STATE_MODE}]}
+
+
 def mounted_configs(scenario, params, playground, game_id):
     """`{node: [config]}` for every node of the topology: the mounted items'
     files (one config each, shared by the receiving nodes, its `file` the
@@ -1352,16 +1446,21 @@ def node_config_text(scenario, impl, node_name, entry):
             f"volumes={' '.join(v['path'] for v in inode['volumes'])}\n")
 
 
-def build_implementation(scenario, playground, game_id, created_at, hosts, snapshot_fit=None):
+def build_implementation(scenario, playground, game_id, created_at, hosts, snapshot_fit=None,
+                         reservation_ratio=DEFAULT_RESERVATION_RATIO):
     """implementation.yaml's content (capture W2-A; v0.2: the network named
     after the scenario's, the secrets by kind, the mounted material and the
     parameter faults applied before it is derived; v0.3 W3 items 2 and 5:
     `hosts`, node name -> its host, and the snapshot's verdict; v0.5 W2
-    item 2: a node's network `aliases`, when it has any, node_aliases)."""
+    item 2: a node's network `aliases`, when it has any, node_aliases;
+    v1.1 capture W2 §2: in a scenario with servers, `provider:` with the
+    `reservation_ratio` the servers' resources were derived at, and the
+    bastion's initial state among its configs)."""
     gid = game_id
     local_rel = f"local/{playground}"
     mounted = mounted_configs(scenario, node_parameters(scenario), playground, gid)
     brick_docs = brick_doc_configs(scenario, gid)
+    fogbank_state = fogbank_state_configs(scenario, playground, gid)
     nodes = {}
     for node in scenario.nodes:
         name = node["name"]
@@ -1377,6 +1476,7 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
             })
         configs += mounted[name]
         configs += brick_docs.get(name, [])
+        configs += fogbank_state.get(name, [])
         node_secrets = []
         for sec in node_secret_declarations(scenario, node):
             sname = f"{gid}_{sec['name']}"
@@ -1411,6 +1511,9 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
         "secrets": implementation_secrets(scenario, playground, gid),
         "parameter_faults": parameter_faults(scenario),
     }
+    provider = provider_block(scenario, reservation_ratio)
+    if provider is not None:
+        impl[PROVIDER] = provider
     if snapshot_fit is not None:
         impl["snapshot_fit"] = dict(snapshot_fit)
     _check_names(impl)

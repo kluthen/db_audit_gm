@@ -74,16 +74,35 @@
 #     in the server log), then shipped on the retry; vault-post with no
 #     vault and with a bad usage; the nightly base backup moved to the next
 #     minute, posted once, whole.
+#   - v1.1 (chunk 3): mdb, a node in the managed mode (GM_PROVIDER_KIND=
+#     managed-db), written `fixable` and mounting the player's key and
+#     dba_password: no player account, sudo rules, ~/.pgpass or SSH login;
+#     no dba role; the roles fogbank_admin and admin as master spec 7.3
+#     builds them; the provider's configuration root-owned, its trailer
+#     (allow_alter_system = off, the include of /etc/fogbank/params.conf),
+#     kept root-owned by gm-reload-db and gm-restart-db; a parameter set
+#     written as the provider would, a dynamic setting applied on reload
+#     and a static one pending until a restart; every path of 7.3's closed
+#     list refused to admin and every path of its open list allowed;
+#     ALTER SYSTEM refused to postgres too; the GM's side through exec; and
+#     the pg_cron measurement of 7.5 (MEASURE lines, never a failure):
+#     whether admin can schedule a job that runs as another role or in a
+#     database it doesn't own, under pg_cron's own grants and under a
+#     managed service's (EXECUTE on schedule_in_database and alter_job).
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the image built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.5.1 bricks/postgres
+#   docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 # Usage: sh bricks/postgres/tests/run-stack-test.sh
+#   GMTEST_STACK=<name> names the stack, gmtest-pg by default (the restore
+#   stack is <name>r, the client container <name>-client).
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-STACK=gmtest-pg
-IMAGE=127.0.0.1:5000/dbagm/postgres:0.5.1
+STACK=${GMTEST_STACK:-gmtest-pg}
+GMTEST_STACK=$STACK                 # read by stack.test.yml's external names
+export GMTEST_STACK
+IMAGE=127.0.0.1:5000/dbagm/postgres:0.6.0
 SERVICE=${STACK}_db
 NET=${STACK}_net
 CLIENT=${STACK}-client
@@ -92,16 +111,18 @@ SERVICE2=${STACK}_db2               # the node with jobs (chunk 4)
 CONFIGS="seed_postgresql_conf seed_pg_hba_conf envelopes seed_postgresql_jobs_conf seed_pg_hba_jobs_conf seed_crontab seed_postgresql_v05_conf seed_pg_hba_v05_conf seed_pg_hba_partners_conf"
 CONFIGS="$CONFIGS seed_postgresql_standby_conf seed_crontab_v05 vault_standin"
 SECRETS="player_ssh_pubkey dba_password monitoring_password gm_check_password pgbouncer_lookup_password role_cron_app_password tls_certificate tls_key"
-SECRETS="$SECRETS replication_password http_vault_rec"
+SECRETS="$SECRETS replication_password http_vault_rec fogbank_admin_password"
 VOLUMES="pgdata pgconf home gmstate pglog run cronspool pgdata2 pgconf2 home2 gmstate2 pglog2 run2 cronspool2"
 VOLUMES="$VOLUMES pgdata3 pgconf3 home3 gmstate3 pglog3 run3 cronspool3 pgdata4 pgconf4 home4 gmstate4 pglog4 run4 cronspool4"
 VOLUMES="$VOLUMES pgdata5 pgconf5 home5 gmstate5 pglog5 run5 cronspool5"
+VOLUMES="$VOLUMES pgdata6 pgconf6 home6 gmstate6 pglog6 run6 cronspool6"
 REPO=$(cd "$HERE/../../.." && pwd)
 SERVICE3=${STACK}_rec               # the v0.5 primary: TLS, pgaudit, the option (chunk 3a)
 SERVICE4=${STACK}_pdb               # a no-access node (chunk 3a)
 SERVICE5=${STACK}_standby           # rec's standby (chunk 3b)
 VSERVICE=${STACK}_vault             # the vault's stand-in (chunk 3b)
-RSTACK=gmtest-pgr                 # the snapshot restored (chunk 4b)
+SERVICE6=${STACK}_mdb               # the managed mode (v1.1 chunk 3)
+RSTACK=${STACK}r                  # the snapshot restored (chunk 4b)
 RSERVICE=${RSTACK}_db
 SSH_OPTS="-i /root/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=10"
 
@@ -182,7 +203,7 @@ printf '%s' "$ROLE_PASSWORD" > "$tmp/role_cron_app_password"
 # item 6): every postgres node's name and localhost.
 (cd "$REPO" && python3 -c 'import sys; from pathlib import Path; from tools.gm import deploy
 deploy.openssl_certificate(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:])' \
-    "$tmp/tls.crt" "$tmp/tls.key" db db2 rec standby pdb localhost) || { echo "no TLS pair" >&2; exit 2; }
+    "$tmp/tls.crt" "$tmp/tls.key" db db2 rec standby pdb mdb localhost) || { echo "no TLS pair" >&2; exit 2; }
 # The standby's replication role and the vault's credential (chunk 3b): the
 # first in secrets/ as gmctl deploy writes it, read by inject's own SQL.
 mkdir -p "$tmp/secrets"
@@ -191,6 +212,10 @@ printf '%s' "$REPL_PASSWORD" > "$tmp/secrets/replication_password"
 VAULT_CREDENTIAL="V$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 printf '%s' "$VAULT_CREDENTIAL" > "$tmp/http_vault_rec"
 chmod 0644 "$tmp/tls.crt"
+# The managed mode's master user (v1.1 chunk 3), with the characters SQL
+# and a password file must escape.
+ADMIN_PASSWORD="A:$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')'q\\z"
+printf '%s' "$ADMIN_PASSWORD" > "$tmp/fogbank_admin_password"
 
 docker config create -l "$LABEL" "${STACK}_seed_postgresql_conf" "$HERE/fixtures/postgresql.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_seed_pg_hba_conf" "$HERE/fixtures/pg_hba.conf" >/dev/null
@@ -214,6 +239,7 @@ docker secret create -l "$LABEL" "${STACK}_monitoring_password" "$tmp/monitoring
 docker secret create -l "$LABEL" "${STACK}_gm_check_password" "$tmp/gm_check_password" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_pgbouncer_lookup_password" "$tmp/pgbouncer_lookup_password" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_role_cron_app_password" "$tmp/role_cron_app_password" >/dev/null
+docker secret create -l "$LABEL" "${STACK}_fogbank_admin_password" "$tmp/fogbank_admin_password" >/dev/null
 
 info "deploying stack $STACK"
 docker stack deploy --resolve-image never -c "$HERE/stack.test.yml" "$STACK" >/dev/null 2>&1
@@ -252,7 +278,7 @@ else
     docker service logs --tail 60 "$SERVICE2" 2>&1 || true
     exit 1
 fi
-for svc in "$SERVICE3" "$SERVICE4" "$SERVICE5"; do
+for svc in "$SERVICE3" "$SERVICE4" "$SERVICE5" "$SERVICE6"; do
     if c=$(wait_healthy "" "$svc"); then
         pass "v0.5: $svc deployed and healthy ($c)"
     else
@@ -265,6 +291,7 @@ done
 REC=$(db_container "$SERVICE3")
 PDB=$(db_container "$SERVICE4")
 SB=$(db_container "$SERVICE5")
+MDB=$(db_container "$SERVICE6")
 i=0
 while [ "$i" -lt 60 ] && [ -z "$(db_container "$VSERVICE")" ]; do sleep 2; i=$((i + 2)); done
 VAULT=$(db_container "$VSERVICE")
@@ -737,7 +764,7 @@ for v in pgdata pgconf home gmstate pglog cronspool; do
         --extract --file=- --numeric-owner --same-permissions --directory=/v < "$tmp/$v.tar" \
         || fail "extract $v into ${RSTACK}_$v"
 done
-DB2_REPLICAS=0 V05_REPLICAS=0 docker stack deploy --resolve-image never -c "$HERE/stack.test.yml" "$RSTACK" >/dev/null 2>&1
+DB2_REPLICAS=0 V05_REPLICAS=0 V11_REPLICAS=0 docker stack deploy --resolve-image never -c "$HERE/stack.test.yml" "$RSTACK" >/dev/null 2>&1
 if R=$(wait_healthy "" "$RSERVICE"); then
     pass "a fresh container on the restored volumes is healthy ($R)"
     rq() { docker exec -u postgres "$R" psql -XAtc "$1"; }
@@ -1117,6 +1144,320 @@ w=$(docker service logs "$SERVICE4" 2>&1 | grep -c 'write policy no-access: no p
 [ "$w" -ge 1 ] && pass "pdb's start-up log names its write policy" || fail "pdb's log line: $w"
 check "db (fixable) keeps its player account" docker exec "$C" getent passwd player
 
+# --- v1.1: the managed mode, mdb (chunk 3) ----------------------------------------------------
+# mdb is written `fixable` and mounts the player's key and dba_password, as
+# render mounts every postgres node's secrets today: the managed mode must
+# ignore all three (master spec 7.2).
+m_() { docker exec -i "$MDB" "$@"; }
+m_pg() { docker exec -i -u postgres "$MDB" psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
+# admin_sql <database> <sql>...: as the master user over the game network,
+# from the client, each statement its own -c in one session; output and
+# errors on stdout, psql's exit status.
+admin_sql() {
+    a_db=$1; shift
+    a_n=$#
+    for a_s in "$@"; do set -- "$@" -c "$a_s"; done
+    shift "$a_n"
+    docker exec -i -e PGPASSWORD="$ADMIN_PASSWORD" "$CLIENT" \
+        psql -h mdb -U admin -d "$a_db" -X -q -At -v ON_ERROR_STOP=1 "$@" 2>&1
+}
+# refused <label> <pattern> <database> <sql>...: passes when admin's last
+# statement fails with <pattern> in its message.
+refused() {
+    a_what=$1; a_pat=$2; shift 2
+    a_out=$(admin_sql "$@"); a_rc=$?
+    case $a_rc:$a_out in
+        0:*) fail "$a_what: allowed to admin (${a_out:-no output})" ;;
+        *"$a_pat"*) pass "$a_what: refused to admin ($(printf '%s\n' "$a_out" | grep -m 1 'ERROR' | sed 's/^.*ERROR: *//'))" ;;
+        *) fail "$a_what: refused for another reason: $a_out" ;;
+    esac
+}
+# allowed <label> <database> <sql>...: passes when every statement works.
+allowed() {
+    a_what=$1; shift
+    a_out=$(admin_sql "$@"); a_rc=$?
+    [ "$a_rc" = 0 ] && pass "$a_what: allowed to admin${a_out:+ ($(printf '%s' "$a_out" | tr '\n' ' '))}" \
+        || fail "$a_what: $a_out"
+}
+
+# Accounts, SSH, sudo: none for the players.
+check "mdb: no player account (getent passwd)" sh -c "! docker exec $MDB getent passwd player"
+w=$(m_ getent group pgconf 2>&1)
+case $w in pgconf:x:*:) pass "mdb: pgconf has no member ($w)" ;; *) fail "mdb's pgconf: $w" ;; esac
+check "mdb: no sudo rules for player (/etc/sudoers.d/gm-player absent)" sh -c "! docker exec $MDB test -e /etc/sudoers.d/gm-player"
+w=$(docker exec "$CLIENT" ssh $SSH_OPTS player@mdb true 2>&1); rc=$?
+[ "$rc" -ne 0 ] && pass "mdb: SSH as player refused with the player's key (exit $rc)" || fail "mdb: SSH as player worked"
+check "mdb: no ~/.pgpass written" sh -c "! docker exec $MDB test -e /home/player/.pgpass"
+w=$(docker service logs "$SERVICE6" 2>&1 | grep -c 'managed mode (managed-db): no player account')
+[ "$w" -ge 1 ] && pass "mdb's start-up log names the managed mode" || fail "mdb's log line: $w"
+check "mdb: the managed mode's marker for the wrappers (/run/gm/managed-db)" docker exec "$MDB" test -e /run/gm/managed-db
+check "db (not managed) has no such marker" sh -c "! docker exec $C test -e /run/gm/managed-db"
+
+# The roles (master spec 7.3).
+w=$(m_pg -d postgres -c "select count(*) from pg_roles where rolname = 'dba'" 2>&1)
+[ "$w" = 0 ] && pass "mdb: no dba role (its secret mounted, unread)" || fail "mdb: dba roles: $w"
+w=$(docker exec -e PGPASSWORD="$DBA_PASSWORD" "$CLIENT" psql -h mdb -U dba -d postgres -XAtc 'select 1' 2>&1)
+case $w in *"password authentication failed"*) pass "mdb: dba cannot log in" ;; *) fail "dba on mdb: $w" ;; esac
+w=$(m_pg -d postgres -c "select string_agg(rolname, ',' order by rolname) from pg_roles where rolsuper" 2>&1)
+[ "$w" = postgres ] && pass "mdb: postgres is the only superuser" || fail "mdb's superusers: $w"
+w=$(m_pg -d postgres -c "select string_agg(concat_ws(' ', rolname, rolsuper, rolcreaterole, rolcreatedb, rolcanlogin, rolreplication, rolbypassrls), '; ' order by rolname) from pg_roles where rolname in ('fogbank_admin', 'admin')" 2>&1)
+[ "$w" = "admin f t t t f f; fogbank_admin f t t f f f" ] \
+    && pass "mdb: admin LOGIN CREATEROLE CREATEDB, fogbank_admin NOLOGIN CREATEROLE CREATEDB, neither superuser, replication nor bypassrls" \
+    || fail "mdb's roles: $w"
+w=$(m_pg -d postgres -c "select pg_has_role('admin', 'fogbank_admin', 'MEMBER')" 2>&1)
+[ "$w" = t ] && pass "mdb: admin is a member of fogbank_admin" || fail "admin in fogbank_admin: $w"
+w=$(m_pg -d postgres -c "select string_agg(r.rolname, ',' order by r.rolname) from pg_auth_members m join pg_roles r on r.oid = m.roleid where m.member = 'fogbank_admin'::regrole and m.admin_option" 2>&1)
+[ "$w" = "pg_checkpoint,pg_create_subscription,pg_maintain,pg_monitor,pg_read_all_settings,pg_read_all_stats,pg_signal_backend,pg_stat_scan_tables,pg_use_reserved_connections" ] \
+    && pass "mdb: fogbank_admin holds the nine predefined roles with admin option" || fail "fogbank_admin's roles: $w"
+ALLOWLIST="'log_min_duration_statement','log_statement','log_lock_waits','log_temp_files','log_min_messages','deadlock_timeout','track_io_timing','temp_file_limit','session_replication_role','lc_messages'"
+w=$(m_pg -d postgres -c "select count(*) from unnest(array[$ALLOWLIST]) p where has_parameter_privilege('fogbank_admin', p, 'SET')" 2>&1)
+[ "$w" = 10 ] && pass "mdb: fogbank_admin may SET the ten parameters of the allowlist" || fail "SET on the allowlist: $w"
+# The superuser's own entry (the ACL's default, SET and ALTER SYSTEM) aside.
+w=$(m_pg -d postgres -c "select count(*) from pg_parameter_acl, aclexplode(paracl) a join pg_roles r on r.oid = a.grantee where a.privilege_type = 'ALTER SYSTEM' and not r.rolsuper" 2>&1)
+[ "$w" = 0 ] && pass "mdb: nobody is granted ALTER SYSTEM on any parameter" || fail "ALTER SYSTEM grants: $w"
+
+# The provider's configuration (master spec 7.2, 7.4, 7.7).
+w=$(m_ stat -c '%a %U:%G' /etc/postgresql /etc/postgresql/postgresql.conf /etc/postgresql/pg_hba.conf 2>&1 | tr '\n' ' ')
+[ "$w" = "755 root:root 644 root:root 644 root:root " ] \
+    && pass "mdb: /etc/postgresql and its files root-owned, read-only for postgres ($w)" || fail "mdb's configuration modes: $w"
+w=$(m_ sh -c "grep -v '^[[:space:]]*\(#.*\)\{0,1\}\$' /etc/postgresql/postgresql.conf | tail -n 2" 2>&1 | tr '\n' '|')
+[ "$w" = "allow_alter_system = off|include_if_exists = '/etc/fogbank/params.conf'|" ] \
+    && pass "mdb: postgresql.conf ends with allow_alter_system = off and the include of the parameter set" || fail "mdb's trailer: $w"
+w=$(m_ sh -c 'readlink /etc/fogbank; stat -c "%a %U:%G" /var/lib/gm-state/fogbank /etc/fogbank/params.conf; grep -c "^allow_alter_system = off$" /etc/fogbank/params.conf' 2>&1 | tr '\n' ' ')
+[ "$w" = "/var/lib/gm-state/fogbank 755 root:root 644 root:root 1 " ] \
+    && pass "mdb: /etc/fogbank/params.conf on gmstate, root-owned, setting allow_alter_system = off ($w)" || fail "mdb's parameter set: $w"
+check "mdb: postgres cannot write postgresql.conf" sh -c "! docker exec -u postgres $MDB sh -c 'echo x >> /etc/postgresql/postgresql.conf'"
+check "mdb: postgres cannot write the parameter set" sh -c "! docker exec -u postgres $MDB sh -c 'echo x >> /etc/fogbank/params.conf'"
+w=$(m_pg -d postgres -c "show allow_alter_system" 2>&1)
+[ "$w" = off ] && pass "mdb: allow_alter_system is off" || fail "allow_alter_system: $w"
+w=$(m_pg -d postgres -c "select count(*) from pg_file_settings where sourcefile = '/etc/fogbank/params.conf' and applied" 2>&1)
+[ "$w" -ge 1 ] 2>/dev/null && pass "mdb: the parameter set is read ($w setting(s) from /etc/fogbank/params.conf)" || fail "params.conf in pg_file_settings: $w"
+check "db (not managed) keeps its configuration postgres:pgconf 0664" sh -c "[ \"\$(docker exec $C stat -c '%a %U:%G' /etc/postgresql/postgresql.conf)\" = '664 postgres:pgconf' ]"
+
+# The GM's side is unchanged (exec): the check role through check-psql.
+w=$(m_ /usr/local/lib/gm/check-psql -d postgres -XAtc 'select current_user' 2>&1)
+[ "$w" = gm_check ] && pass "mdb: the GM's check role through check-psql" || fail "check-psql on mdb: $w"
+
+# What a load would do (a later chunk's): an application database the master
+# user owns, another role, and a database it may not even connect to.
+printf '%s\n' \
+    "create database appdb owner admin;" \
+    "create role app_other login password 'other';" \
+    "create database otherdb;" \
+    "revoke connect on database otherdb from public;" \
+    | m_pg -d postgres >/dev/null 2>"$tmp/mdb-setup.err" \
+    && pass "mdb: appdb owned by admin, the role app_other, otherdb closed to PUBLIC, created as postgres" \
+    || fail "mdb setup: $(cat "$tmp/mdb-setup.err")"
+w=$(admin_sql appdb "select current_user, session_user")
+[ "$w" = "admin|admin" ] && pass "mdb: admin logs in over the network with fogbank_admin_password" || fail "admin's login: $w"
+
+# 7.3's closed list, path by path.
+refused "closed: COPY ... TO PROGRAM" "permission denied to COPY to or from an external program" appdb \
+    "copy (select 1) to program 'id'"
+refused "closed: COPY ... FROM PROGRAM" "permission denied to COPY to or from an external program" appdb \
+    "create temp table ct (t text)" "copy ct from program 'id'"
+refused "closed: COPY to a server file" "permission denied to COPY to a file" appdb \
+    "copy (select 1) to '/tmp/v11-copy'"
+refused "closed: COPY from a server file" "permission denied to COPY from a file" appdb \
+    "create temp table ct (t text)" "copy ct from '/etc/hostname'"
+refused "closed: pg_read_file" "permission denied for function pg_read_file" appdb \
+    "select pg_read_file('/etc/hostname')"
+refused "closed: pg_ls_dir" "permission denied for function pg_ls_dir" appdb \
+    "select pg_ls_dir('.')"
+refused "closed: server-side lo_import" "permission denied for function lo_import" appdb \
+    "select lo_import('/etc/hostname')"
+refused "closed: server-side lo_export" "permission denied for function lo_export" appdb \
+    "select lo_export(lo_create(0), '/tmp/v11-lo')"
+for r in pg_execute_server_program pg_read_server_files pg_write_server_files; do
+    refused "closed: granting itself $r" "permission denied to grant role" appdb "grant $r to admin"
+done
+refused "closed: ALTER ROLE ... SUPERUSER" "permission denied to alter role" appdb "alter role admin superuser"
+for a in superuser replication bypassrls; do
+    refused "closed: creating a role with $a" "permission denied to create role" appdb "create role v11_$a $a"
+done
+refused "closed: SET ROLE postgres" "permission denied to set role" appdb "set role postgres"
+refused "closed: SET SESSION AUTHORIZATION postgres" "permission denied to set session authorization" appdb \
+    "set session authorization postgres"
+refused "closed: a C-language function" "permission denied for language c" appdb \
+    "create function v11_c() returns void as '\$libdir/pg_stat_statements', 'pg_stat_statements_reset' language c"
+refused "closed: an untrusted extension (file_fdw)" "permission denied to create extension" appdb \
+    "create extension file_fdw"
+refused "closed: an event trigger" "permission denied to create event trigger" appdb \
+    "create function v11_et() returns event_trigger language plpgsql as \$\$begin end\$\$" \
+    "create event trigger v11_et on ddl_command_start execute function v11_et()"
+docker exec -d -u postgres -e PGAPPNAME=v11-superuser "$MDB" psql -X -d postgres -c 'select pg_sleep(120)'
+k=0
+while [ "$k" -lt 20 ] && [ "$(m_pg -d postgres -c "select count(*) from pg_stat_activity where application_name = 'v11-superuser'")" != 1 ]; do
+    sleep 1; k=$((k + 1))
+done
+refused "closed: terminating a superuser's backend" "permission denied to terminate process" appdb \
+    "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'v11-superuser'"
+m_pg -d postgres -c "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'v11-superuser'" >/dev/null 2>&1
+refused "closed: reading pg_hba_file_rules" "permission denied for view pg_hba_file_rules" appdb \
+    "select count(*) from pg_hba_file_rules"
+w=$(admin_sql appdb "alter system set work_mem = '8MB'"); rc=$?
+case $rc:$w in
+    0:*) fail "closed: ALTER SYSTEM: allowed to admin" ;;
+    *"ALTER SYSTEM is not allowed in this environment"*|*"permission denied to set parameter"*)
+        pass "closed: ALTER SYSTEM: refused to admin ($(printf '%s\n' "$w" | grep -m 1 ERROR | sed 's/^.*ERROR: *//'))" ;;
+    *) fail "closed: ALTER SYSTEM refused for another reason: $w" ;;
+esac
+w=$(m_pg -d postgres -c "alter system set work_mem = '8MB'" 2>&1); rc=$?
+case $rc:$w in
+    0:*) fail "ALTER SYSTEM: allowed to postgres" ;;
+    *"ALTER SYSTEM is not allowed in this environment"*) pass "ALTER SYSTEM refused to postgres too (not allowed in this environment)" ;;
+    *) fail "ALTER SYSTEM as postgres: $w" ;;
+esac
+
+# 7.3's open list, path by path.
+allowed "open: SET a user-level setting" appdb "set work_mem = '32MB'" "show work_mem"
+allowed "open: SET each of the ten parameters of the allowlist" appdb \
+    "select count(*) from unnest(array[$ALLOWLIST]) p where set_config(p, current_setting(p), false) is not null"
+allowed "open: ALTER ROLE ... SET, a user-level setting" appdb \
+    "alter role admin in database appdb set work_mem = '16MB'" "alter role admin in database appdb reset work_mem"
+allowed "open: ALTER ROLE ... SET, the allowlist" appdb \
+    "alter role admin set log_statement = 'ddl'" "alter role admin reset log_statement"
+allowed "open: ALTER DATABASE ... SET, the allowlist" appdb \
+    "alter database appdb set log_min_duration_statement = 250"
+w=$(admin_sql appdb "show log_min_duration_statement")
+[ "$w" = 250ms ] && pass "open: the per-database value applies in a new session there, over the configuration's ($w)" \
+    || fail "per-database value: $w"
+admin_sql appdb "alter database appdb reset log_min_duration_statement" >/dev/null
+refused "control: a superuser-only setting off the allowlist" "permission denied to set parameter" appdb \
+    "set log_min_error_statement = panic"
+allowed "open: session_replication_role = replica switches off foreign keys" appdb \
+    "create table srr_p (id int primary key)" "create table srr_c (pid int references srr_p)" \
+    "set session_replication_role = replica" "insert into srr_c values (42)" "select count(*) from srr_c"
+allowed "open: a trusted extension (pgcrypto) for the database's owner" appdb \
+    "create extension pgcrypto" "select extname from pg_extension where extname = 'pgcrypto'"
+allowed "open: CREATE SUBSCRIPTION, with a password" appdb \
+    "create subscription v11_sub connection 'host=db dbname=postgres user=nobody password=x' publication p with (connect = false)" \
+    "alter subscription v11_sub set (slot_name = none)" "drop subscription v11_sub"
+refused "control: a subscription without a password" "password is required" appdb \
+    "create subscription v11_sub2 connection 'host=db dbname=postgres user=nobody' publication p with (connect = false)"
+allowed "open: CHECKPOINT" appdb "checkpoint"
+w=$(admin_sql appdb "select count(*) > 0 from pg_ls_logdir()")
+[ "$w" = t ] && pass "7.6: pg_ls_logdir() lists the server's log files for admin" || fail "pg_ls_logdir as admin: $w"
+
+# The parameter set, written as the provider would (chunk 7 applies it for
+# real): a dynamic setting applied on reload, a static one pending until a
+# restart; gm-reload-db and gm-restart-db keep the files root-owned. Every
+# library the modifiable list allows is preloaded, so that the comparison
+# below sees their settings.
+printf '%s\n' '# Fogbank Cloud: the parameter set (written by the stack test, as the provider would)' \
+    'allow_alter_system = off' "work_mem = '12MB'" \
+    "shared_preload_libraries = 'pg_stat_statements,pg_cron,pgaudit,auto_explain'" "cron.database_name = 'postgres'" \
+    | m_ sh -c 'cat > /etc/fogbank/params.conf'
+m_ /usr/local/sbin/gm-reload-db >/dev/null 2>&1
+w=$(m_pg -d postgres -c "show work_mem" 2>&1)
+[ "$w" = 12MB ] && pass "mdb: a dynamic setting of the parameter set applies on reload (work_mem $w)" || fail "work_mem after reload: $w"
+w=$(m_pg -d postgres -c "select pending_restart from pg_settings where name = 'shared_preload_libraries'" 2>&1)
+[ "$w" = t ] && pass "mdb: a static setting of the parameter set waits for a restart (pending_restart)" || fail "pending_restart: $w"
+w=$(m_ /usr/local/sbin/gm-restart-db 2>&1); rc=$?
+[ "$rc" = 0 ] && pass "mdb: gm-restart-db, through exec ($w)" || fail "gm-restart-db on mdb: $w"
+w=$(m_pg -d postgres -c "select current_setting('shared_preload_libraries') || ' ' || (select pending_restart from pg_settings where name = 'shared_preload_libraries')" 2>&1)
+[ "$w" = "pg_stat_statements,pg_cron,pgaudit,auto_explain false" ] && pass "mdb: after the restart, the four libraries preloaded, nothing pending ($w)" || fail "after the restart: $w"
+# tools/gm/model.py's STATIC_SETTINGS (v1.1 chunk 1's reading of the
+# modifiable list's postmaster-context settings) against this server's
+# pg_settings: recorded, never a failure (the list is chunk 1's).
+lists=$(cd "$REPO" && python3 -c 'from tools.gm import model as m
+print(",".join(m.STATIC_SETTINGS)); print(",".join(m.MODIFIABLE_SETTINGS))
+print(",".join(tuple(m.MODIFIABLE_PREFIXES) + tuple(m.EXTENSION_SETTINGS))); print(",".join(m.NEVER_MODIFIABLE))' 2>&1)
+if [ "$(printf '%s\n' "$lists" | wc -l)" = 4 ]; then
+    set -- "$(printf '%s\n' "$lists" | sed -n 1p)" "$(printf '%s\n' "$lists" | sed -n 2p)" \
+        "$(printf '%s\n' "$lists" | sed -n 3p)" "$(printf '%s\n' "$lists" | sed -n 4p)"
+    w=$(m_pg -d postgres -v st="$1" -v mods="$2" -v pre="$3" -v never="$4" <<'SQL' 2>&1
+with st as (select unnest(string_to_array(:'st', ',')) as name),
+modifiable as (
+    select s.name, s.context from pg_settings s
+     where (s.name = any (string_to_array(:'mods', ','))
+            or exists (select from unnest(string_to_array(:'pre', ',')) p where left(s.name, length(p)) = p))
+       and s.name <> all (string_to_array(:'never', ',')))
+select 'static but not postmaster: ' || coalesce((select string_agg(st.name || ' (' || coalesce(s.context, 'unknown') || ')', ', ' order by st.name)
+                                             from st left join pg_settings s using (name)
+                                            where s.context is distinct from 'postmaster'), 'none')
+union all
+select 'postmaster but not static: ' || coalesce((select string_agg(m.name, ', ' order by m.name) from modifiable m
+                                            where m.context = 'postmaster' and m.name not in (select name from st)), 'none')
+union all
+select 'modifiable settings seen: ' || (select count(*) from modifiable)::text;
+SQL
+)
+    set --
+    printf '%s\n' "$w" | sed 's/^/MEASURE  STATIC_SETTINGS /'
+    pass "tools/gm/model.py's STATIC_SETTINGS compared with mdb's pg_settings (MEASURE lines above)"
+else
+    fail "reading tools/gm/model.py's lists: $lists"
+fi
+w=$(m_ stat -c '%a %U:%G' /etc/postgresql/postgresql.conf /etc/postgresql/pg_hba.conf /etc/fogbank/params.conf 2>&1 | tr '\n' ' ')
+[ "$w" = "644 root:root 644 root:root 644 root:root " ] \
+    && pass "mdb: gm-reload-db and gm-restart-db keep the provider's files root-owned ($w)" || fail "mdb's modes after the wrappers: $w"
+
+# The pg_cron measurement (master spec 7.5): can the master user schedule a
+# job that runs as another role, or in a database it doesn't own? Recorded,
+# never a failure; chunk 7 takes the result. pg_cron's own install revokes
+# schedule_in_database and alter_job from PUBLIC; measured first with
+# pg_cron's grants (and USAGE on its schema), then with a managed service's
+# (EXECUTE on both to fogbank_admin).
+cron_as_role= cron_in_db=
+measure() {  # measure <case> <kind: role|db|-> <database> <sql>...
+    a_case=$1; a_kind=$2; shift 2
+    a_out=$(admin_sql "$@"); a_rc=$?
+    if [ "$a_rc" = 0 ]; then
+        a_res=allowed
+        case $a_kind in role) cron_as_role="$cron_as_role $a_case" ;; db) cron_in_db="$cron_in_db $a_case" ;; esac
+    else
+        a_res=refused
+    fi
+    printf 'MEASURE  pg_cron %s: %s (%s)\n' "$a_case" "$a_res" "$(printf '%s\n' "$a_out" | grep -m 1 . | sed 's/^.*ERROR: *//')"
+}
+printf '%s\n' "create extension pg_cron;" "grant usage on schema cron to fogbank_admin;" \
+    | m_pg -d postgres >/dev/null 2>"$tmp/cron.err" \
+    && pass "mdb: pg_cron created in cron.database_name (postgres), USAGE on its schema to fogbank_admin" \
+    || fail "pg_cron on mdb: $(cat "$tmp/cron.err")"
+info "pg_cron measurement, profile A: pg_cron's own grants"
+measure "A1 cron.schedule as itself, in cron.database_name (postgres, not its own)" db postgres \
+    "select cron.schedule('a1-self', '0 0 1 1 *', 'select 1')"
+measure "A2 cron.schedule_in_database, its own database appdb" - postgres \
+    "select cron.schedule_in_database('a2-own', '0 0 1 1 *', 'select 1', 'appdb')"
+measure "A3 cron.schedule_in_database as postgres" role postgres \
+    "select cron.schedule_in_database('a3-as-postgres', '0 0 1 1 *', 'select 1', 'appdb', 'postgres')"
+measure "A4 cron.schedule_in_database in postgres" db postgres \
+    "select cron.schedule_in_database('a4-in-postgres', '0 0 1 1 *', 'select 1', 'postgres')"
+measure "A5 cron.alter_job of its own job to run as postgres" role postgres \
+    "select cron.alter_job(job_id => (select jobid from cron.job where jobname = 'a1-self'), username => 'postgres')"
+measure "A6 UPDATE cron.job to run as postgres" role postgres \
+    "update cron.job set username = 'postgres' where jobname = 'a1-self'"
+measure "A7 INSERT INTO cron.job a job running as postgres" role postgres \
+    "insert into cron.job (schedule, command, nodename, nodeport, database, username) values ('0 0 1 1 *', 'select 1', 'localhost', 5432, 'appdb', 'postgres')"
+m_pg -d postgres -c "grant execute on function cron.schedule_in_database(text,text,text,text,text,boolean), cron.alter_job(bigint,text,text,text,text,boolean) to fogbank_admin" >/dev/null 2>&1 \
+    || fail "granting schedule_in_database and alter_job to fogbank_admin"
+info "pg_cron measurement, profile B: a managed service's grants (EXECUTE on schedule_in_database and alter_job)"
+w=$(admin_sql postgres "select cron.schedule_in_database('b1-own', '0 0 1 1 *', 'select 1', 'appdb')"); rc=$?
+[ "$rc" = 0 ] && pass "pg_cron baseline: admin schedules a job as itself in its own database appdb (job $w)" \
+    || fail "pg_cron baseline refused: $w"
+measure "B2 schedule_in_database as postgres" role postgres \
+    "select cron.schedule_in_database('b2-as-postgres', '0 0 1 1 *', 'select 1', 'appdb', 'postgres')"
+measure "B3 schedule_in_database as app_other (a role it is not a member of)" role postgres \
+    "select cron.schedule_in_database('b3-as-other', '0 0 1 1 *', 'select 1', 'appdb', 'app_other')"
+measure "B4 schedule_in_database in postgres (not its own, CONNECT through PUBLIC)" db postgres \
+    "select cron.schedule_in_database('b4-in-postgres', '0 0 1 1 *', 'select 1', 'postgres')"
+measure "B5 schedule_in_database in otherdb (not its own, no CONNECT)" db postgres \
+    "select cron.schedule_in_database('b5-in-otherdb', '0 0 1 1 *', 'select 1', 'otherdb')"
+measure "B6 alter_job of its own job to run as postgres" role postgres \
+    "select cron.alter_job(job_id => (select jobid from cron.job where jobname = 'b1-own'), username => 'postgres')"
+measure "B7 alter_job of its own job into postgres" db postgres \
+    "select cron.alter_job(job_id => (select jobid from cron.job where jobname = 'b1-own'), database => 'postgres')"
+measure "B8 alter_job of its own job into otherdb" db postgres \
+    "select cron.alter_job(job_id => (select jobid from cron.job where jobname = 'b1-own'), database => 'otherdb')"
+info "pg_cron's jobs, as postgres sees them: $(m_pg -d postgres -c "select string_agg(concat_ws(' ', jobname, database, username), '; ' order by jobid) from cron.job" 2>&1)"
+if [ -z "$cron_as_role$cron_in_db" ]; then
+    echo "MEASURE  pg_cron verdict: the master user can schedule no job as another role nor in a database it doesn't own: allowlisted (master spec 7.5)"
+else
+    echo "MEASURE  pg_cron verdict: the master user can schedule a job${cron_as_role:+ as another role (${cron_as_role# })}${cron_as_role:+${cron_in_db:+ and}}${cron_in_db:+ in a database it doesn't own (${cron_in_db# })}: not allowlisted as 7.5 reads (master spec 7.5)"
+fi
+pass "the pg_cron measurement is recorded (MEASURE lines above)"
+
 # --- v0.5: the standby, cloned as load-data does (chunk 3b) ------------------------------
 sb() { docker exec -i "$SB" "$@"; }
 sb_pg() { docker exec -i -u postgres "$SB" psql -X -q -At -v ON_ERROR_STOP=1 -d postgres "$@"; }
@@ -1363,6 +1704,7 @@ mnt=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/run"}}{{.Type}}
 [ "$mnt" = volume ] && pass "/run is a named volume (fallback a)" || fail "/run mount: $mnt"
 info "footprint at rest: db $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$C"); db2 (cron, pg_cron) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$J")"
 info "footprint at rest (v0.5): rec (TLS, pgaudit, the option) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$REC"); pdb (no-access) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$PDB"); standby $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$SB"); rec's pgdata $(rec du -sh /var/lib/postgresql/19/data | cut -f1) (pg_wal $(rec du -sh /var/lib/postgresql/19/data/pg_wal | cut -f1)), its log $(rec du -sh /var/log/postgresql | cut -f1); standby's pgdata $(sb du -sh /var/lib/postgresql/19/data | cut -f1)"
+info "footprint at rest (v1.1): mdb (the managed mode, pg_cron preloaded) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$MDB")"
 
 echo
 if [ "$failures" -eq 0 ]; then
