@@ -663,3 +663,54 @@ Take the next number from `doc-ids`; no ID is reused.
   flags. Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#11-a-servers-swap)
   §11; [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9;
   [build plan](versions/v1.1/build-plan.md) chunk 12.
+- **D740 (2026-12-02, the owner; O344): v1.5 is split in two:** v1.5,
+  pipelines around PostgreSQL (dbt, streaming, TimescaleDB); v1.6, other
+  engines (ClickHouse, MySQL), which share the non-PostgreSQL GM tooling.
+  The order inside v1.6 is O352. Closes O344. Now in:
+  [research/v1.5-engines/open-questions.md](research/v1.5-engines/open-questions.md)
+  (O344), [README](research/v1.5-engines/README.md).
+- **D741 (2026-12-02, the owner; O351): recommendations are a game
+  goal,** "do not migrate" included: a `propose` change's answer key
+  names the expected recommendation. Closes O351. Now in:
+  [research/v1.5-engines/mysql.md](research/v1.5-engines/mysql.md) 3.2, 8.
+- **D742 (2026-12-02, the owner; O350, against the recommendation):
+  migrations in both directions are game subjects, carried out,** MySQL
+  to PostgreSQL and PostgreSQL to MySQL; revises D654's "MySQL to
+  PostgreSQL only" (MariaDB stays out). Closes O350; the reverse tool is
+  O353. Now in: [research/v1.5-engines/mysql.md](research/v1.5-engines/mysql.md) 1, 3.2, 7.2.
+- **D743 (2026-12-02, the owner): coexistence is MySQL's default shape
+  in scenarios:** estates run both engines for diverse reasons (tools
+  shipping on MySQL, acquisitions), and players navigate either;
+  migration and recommendation missions sit on top. Now in:
+  [research/v1.5-engines/mysql.md](research/v1.5-engines/mysql.md) 1.1, 8.
+- **D744 (2026-12-02, the owner, "agreed for the other tools"; O337):
+  ClickHouse is the columnar engine,** one server on the game's base;
+  pg_duckdb a later `postgres` option, a DuckDB file only an artefact.
+  Closes O337. Now in: [research/v1.5-engines/columnar.md](research/v1.5-engines/columnar.md) 1, 2.
+- **D745 (2026-12-02, the owner; O338): Apache Kafka 4.4, one KRaft
+  node in combined mode, not Redpanda,** whose Community Edition went
+  proprietary in November 2026. Closes O338. Now in:
+  [research/v1.5-engines/streaming.md](research/v1.5-engines/streaming.md) 2.1.
+- **D746 (2026-12-02, the owner; O339): MySQL's engines are 9.7
+  `current` and 8.4 `supported`, no 8.0;** amends D654's first
+  engine, not its brick. Closes O339. Now in: [research/v1.5-engines/mysql.md](research/v1.5-engines/mysql.md) 2, 3.1.
+- **D747 (2026-12-02, the owner; O340): TimescaleDB's PostgreSQL 19
+  support is re-checked when its spec is written;** without it,
+  TimescaleDB runs on an 18 engine of the `postgres` brick (v1.2's
+  engines). Closes O340. Now in: [research/v1.5-engines/timescaledb.md](research/v1.5-engines/timescaledb.md) 2, 3.1.
+- **D748 (2026-12-02, the owner's rule, not a legal ruling; O341):
+  TimescaleDB's TSL build for local games;** before hosting a
+  TimescaleDB game for others, ask the owner, or use the Apache build
+  there with the reduced trap list. Closes O341. Now in:
+  [research/v1.5-engines/timescaledb.md](research/v1.5-engines/timescaledb.md) 2.
+- **D749 (2026-12-02, the owner; O343): dbt Core 1.x with
+  dbt-postgres** (1.12, then 1.13); dbt 2 cannot target PostgreSQL;
+  SQLMesh a later variant. Closes O343. Now in:
+  [research/v1.5-engines/transformations.md](research/v1.5-engines/transformations.md) 1.
+- **D750 (2026-12-02, the owner; O342, O345–O349): the technical
+  defaults as proposed:** no Fogbank managed MySQL in v1.6; a
+  `sql-exporter` brick for job metrics; roles `warehouse` (new),
+  `queue`, `transformer`; no ClickHouse replication at first; `kcat`,
+  Oracle's `mysql`, `clickhouse-client` or `curl`, no Kafka web UI;
+  Debezium Server before Connect. Closes them. Now in:
+  [research/v1.5-engines/open-questions.md](research/v1.5-engines/open-questions.md).

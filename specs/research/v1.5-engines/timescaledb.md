@@ -1,7 +1,12 @@
 # TimescaleDB: draft
 
-Status: research draft v1, 2026-12-02. Everything here is `(proposed)`.
-Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md) (O337–O351).
+Status: research draft v1, 2026-12-02, **v1.5** (D740). Everything here
+is `(proposed)` except what the owner settled on 2026-12-02: PostgreSQL
+19 support re-checked at the spec, else an 18 engine (D747); the TSL
+build for local games, the owner asked before hosting one for others,
+else the Apache build (D748, the owner's rule, not a legal ruling); the
+`sql-exporter` brick (D750).
+Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md).
 
 ## 1. What it is, for the game
 

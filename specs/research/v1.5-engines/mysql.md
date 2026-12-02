@@ -1,8 +1,12 @@
 # MySQL: draft
 
-Status: research draft v1, 2026-12-02. Everything here is `(proposed)`
-unless it cites a ruling. Sources: [log.md](log.md) L2 (upstream) and
-L1 (the game). Questions: [open-questions.md](open-questions.md) (O337–O351).
+Status: research draft v2, 2026-12-02 (v2: the owner's rulings D740 to
+D743: MySQL is v1.6's, coexistence its default shape, migrations in
+both directions, recommendations a game goal; then D746, engines 9.7
+and 8.4, no 8.0, and D750, no managed MySQL in v1.6). Everything here is
+`(proposed)` unless it cites a ruling. Sources: [log.md](log.md) L2
+(upstream) and L1 (the game). Questions:
+[open-questions.md](open-questions.md).
 
 ## 1. Starting point: what is already designed
 
@@ -15,17 +19,65 @@ builds on it, it does not redo it:
   game's `debian:13-slim` base, with its own validator, wrappers,
   snapshot method, exporter and faults (D654);
 - MySQL to PostgreSQL only; MariaDB and the reverse later, if ever
-  (D654);
+  (D654). **Revised by D742**: migrations in both directions are game
+  subjects, carried out, not only planned; MariaDB stays out;
 - a small legacy domain written for MySQL first (D655);
 - the scheduler's MySQL driver; the migration tool chosen after a
   throwaway prototype (pgloader, pg_chameleon, dump and CSV);
 - a MySQL-to-PostgreSQL trap catalogue (v1.2 trap-catalogues.md 4),
   which this version inherits as-is.
 
-What v1.2 left open, and v1.5 has to settle: which engine first now
-that the lines have moved (§2), the brick's audit surface on its own,
-apart from a migration (§4, §6), its monitoring (§5), and replication
-(§3.3).
+What v1.2 left open, and v1.6 has to settle (MySQL is v1.6's, D740):
+which engine first now that the lines have moved (§2), the brick's
+audit surface on its own, apart from a migration (§4, §6), its
+monitoring (§3.5), replication (§3.3), and the shape it takes in
+scenarios (§1.1).
+
+### 1.1 The framing: coexistence (D743)
+
+The owner, 2026-12-02: "Mostly: i expect simply plurality in
+environment (coexistence) for diverse reason( some tools uses mysql,
+other postgresql, etc). ability to navigate one or another is to be
+expected."
+
+So **the default shape of MySQL in a scenario is coexistence**: the
+customer's estate runs both engines, each for its own reason, and the
+players audit whichever they meet. Migration missions (both
+directions, D742) and recommendation missions (D741) come on top of
+that shape, not instead of it.
+
+**Why a customer has MySQL beside PostgreSQL**, the reasons a scenario
+states (all common in the field):
+
+- **A tool that ships on MySQL**: the application only supports MySQL
+  (or MySQL first), so the customer runs it there whatever their
+  standard is;
+- **an acquired business**, whose system came with the purchase;
+- **a team's or a vendor's habit**: the agency that built the website,
+  the contractor who installed the helpdesk;
+- **history**: the first system was LAMP, the newer ones PostgreSQL.
+
+**Which tools sit on MySQL in the game's domains** (proposed). The game
+does not ship the real applications (PHP stacks, heavy, their own
+CVEs): it writes small schemas and producer streams **in the style of**
+each tool, as D655 asks ("written for MySQL first"), and the scenario
+names the tool generically ("the storefront CMS", "the helpdesk").
+
+| Domain | Tool on MySQL (in the style of) | Why MySQL (the story) | What crosses to PostgreSQL |
+|---|---|---|---|
+| shop | the **storefront CMS** (WordPress/WooCommerce-like): products, pages, web customers, carts | the web agency built it; the CMS supports only MySQL/MariaDB | orders pushed to the shop's PostgreSQL database; stock pushed back (PG to MySQL) |
+| shop | the **web analytics** (Matomo-like): visits, campaigns | the tool runs on MySQL only | campaign figures into the reporting database; personal data in visit logs (a governance finding) |
+| shop, clinic | the **helpdesk** (osTicket- or GLPI-like): tickets, customers' messages | a contractor installed it | customer ids looked up in PostgreSQL; a copy of customers' contact data in MySQL |
+| clinic | the **staff time tracking** (Kimai-like), beside `vet-working-time` | the HR provider's tool | hours exported to the payroll purpose's PostgreSQL tables |
+| clinic | an **acquired practice's booking system** (the D655 legacy domain) | came with the purchase of a group of practices | bookings synchronised with `vet-scheduling` (both directions) |
+| ferries (v1.1 example) | the **ticketing back office** | the original LAMP system; the newer telemetry is on PostgreSQL | sales figures to the PostgreSQL reporting |
+
+**Navigating either**: a coexistence scenario expects the players to
+audit both engines with the same depth (§4 and §6 here, the PostgreSQL
+catalogue there), and the **flows between them**: who copies what,
+with which account, how often, and what the data register says about
+the copy. Cross-engine purposes run in the scheduler, which gains a
+MySQL driver (§3.2), in both directions.
 
 ## 2. Versions (checked 2026-12-02)
 
@@ -80,31 +132,37 @@ apart from a migration (§4, §6), its monitoring (§5), and replication
 
 ### 3.2 Domain, purposes, jobs
 
-- The legacy domain (D655), written for MySQL first: proposed, a small
-  **PHP-era booking or loyalty application** of the shop or the clinic
-  franchise (an acquired business, its own schema habits: `tinyint(1)`
-  flags, `ENUM`, `DATETIME` in local time, `utf8mb3` tables left from
-  an old install, `ON UPDATE CURRENT_TIMESTAMP`). Its producer streams
+- **The tools of §1.1**, each a small schema written for MySQL first
+  (D655), with MySQL's habits: `tinyint(1)` flags, `ENUM`, `DATETIME`
+  in local time, `utf8mb3` tables left from an old install,
+  `ON UPDATE CURRENT_TIMESTAMP`, case-insensitive collations. The
+  acquired practice's booking system is the D655 legacy domain; the
+  others are smaller (a handful of tables each). Their producer streams
   run through the scheduler's MySQL driver (PyMySQL or
   mysql-connector-python, proposed: PyMySQL, pure Python, no build).
-- **Purposes** that use it: a nightly copy into the PostgreSQL
-  reporting database (method `script`, the scheduler reading MySQL and
-  writing PG), which is also the most common real "MySQL beside PG"
-  shape; later, the CDC path of [streaming.md](streaming.md) (Debezium
-  reads MySQL binlogs too).
-- **v1.2's change missions** take MySQL to PostgreSQL (`kind:
-  mysql-to-pg`, a fourth `change` kind) once the migration-tool
-  prototype has chosen its tool.
+- **Purposes across the engines**, both directions: MySQL to
+  PostgreSQL (orders, hours, campaign figures into the reporting or
+  payroll database) and PostgreSQL to MySQL (stock and prices pushed
+  to the storefront, customer ids to the helpdesk); method `script`,
+  the scheduler holding a connection to each. Later, the CDC path of
+  [streaming.md](streaming.md) (Debezium reads MySQL binlogs too).
+- **Change missions in both directions** (D742; v1.2 7.1): `kind:
+  mysql-to-pg` and `kind: pg-to-mysql`, two new `change` kinds. The
+  migration-tool prototype (v1.2 14) now tests both directions; the
+  PostgreSQL-to-MySQL tool is O353.
+- **Recommendation missions** (D741): `propose` on a change, judged on
+  the report, the expected recommendation `go`, `no-go` or `either`
+  in the answer key.
 
 ### 3.3 Replication
 
 - **Async GTID replication, one source and one replica**: what small
   shops run, and the ground for the best faults (a stopped SQL thread,
   an errant GTID, `read_only` off on the replica, semi-sync fallen back
-  to async). Proposed in v1.5.
+  to async). Proposed in v1.6.
 - **Group Replication / InnoDB Cluster**: three members, MySQL Router,
   MySQL Shell. Too heavy for the footprint (three nodes plus a router).
-  Proposed: out of v1.5.
+  Proposed: out of v1.6.
 
 ### 3.4 What the players see from the bastion
 
@@ -162,18 +220,18 @@ configuration.
   one-engine only and the 8.4/9.7 pair cannot exist.
 - **v1.2 (for missions)**: the `change` resolution and the control
   panel (`repoint-apps`, `maintenance-on`, `deploy-release` for the
-  PostgreSQL release of the legacy application).
+  application's release on the target engine, in either direction).
 - **v1.1 (optional)**: a Fogbank managed MySQL (the `managed-db` kind's
   managed mode on the `mysql` brick: parameter group, master user, no
   SSH) is the natural second step; proposed for a later version, not
-  v1.5 (O342).
+  v1.6 (O342).
 - **The game's tools**: the hard-coded `postgres` brick id and the
   PostgreSQL-only parts of the GM side (`gm_check` role, sealed checks,
   `check-postgres`, fake aging, the data register and overview
   generators reading schemas through `psql`) need a MySQL path each.
-  This is the largest one-time cost of the whole v1.5 (v1.2
-  versions-draft §7), shared with nothing else in v1.5 except
-  ClickHouse (a second non-PostgreSQL brick; [columnar.md](columnar.md)).
+  This is the largest one-time cost of v1.6 (v1.2 versions-draft §7),
+  shared with ClickHouse alone (a second non-PostgreSQL brick;
+  [columnar.md](columnar.md)), which is why both are v1.6's (D740).
 
 ## 6. Trap catalogue
 
@@ -261,10 +319,27 @@ New rows, for the later version's catalogue:
 | **Explicit ids beside the identity** | a backfill inserting explicit ids while the application inserts through the sequence | duplicate keys after the backfill (Yelp's bug) | `setval` after the backfill; report |
 | **Strict mode was off** | `sql_mode = ''` on the source | zero dates, cut strings and `'abc'` stored as 0 surface as rejected rows | clean at the source or map, agreed; report what the data really held |
 
-The PostgreSQL-to-MySQL direction's traps (DDL not transactional,
-triggers without equivalent, arrays and `jsonb`, random UUID keys
-fragmenting InnoDB's clustered index) only matter if that direction
-enters the game (O350).
+### 7.2 PostgreSQL to MySQL: a trap catalogue (D742)
+
+The reverse direction is a game subject (D742). From the source's §3
+table and its seeds S5, S7, S8, S12; the rows marked *inferred* follow
+from the two engines' documentation, not from a reported case.
+
+| Trap | Planted as | Shows up after the move | Accepted resolution |
+|---|---|---|---|
+| **Triggers and functions without a twin** | business rules in PL/pgSQL triggers (a no-double-booking check, Yelp's case) | the rule silently gone; double bookings | port to MySQL triggers or to the application, agreed; report what was dropped |
+| **DDL is not transactional** | the migration script assumes a failed step rolls back | a half-applied schema after an error | idempotent steps, a checked order, a tested rollback; report |
+| **Arrays and `jsonb`** | array columns, a `jsonb` column with a GIN index | no array type; JSON indexed only through generated columns | a join table or JSON plus generated-column indexes; report the queries that change |
+| **`ON CONFLICT` and `RETURNING`** | the application's upserts on a named target, inserts reading back ids | `ON DUPLICATE KEY UPDATE` fires on any unique key; no `RETURNING` (MySQL 9.7: to verify) | the application team rewrites them; *report* |
+| **Case-insensitive collation on load** | `Bob@x` and `bob@x` both in a unique column (PostgreSQL's deterministic collation allowed it) | the load fails on the unique key, or a row is dropped | decide the canonical row with the customer, or a binary collation on that column; report |
+| **`timestamptz` against `DATETIME`** | times stored with zones | times shifted or zone lost (*inferred*) | `TIMESTAMP` (UTC, its 2038 limit) or `DATETIME` in UTC by convention; report |
+| **Random UUID keys** | `uuid` primary keys generated at random | InnoDB's clustered index fragments; inserts slow down as the table grows | `BINARY(16)` with time-ordered UUIDs, or an integer key; report |
+| **Sequences to `AUTO_INCREMENT`** | sequences shared by several tables, or set by hand | ids collide or restart (*inferred*) | `AUTO_INCREMENT` per table seeded above the maximum; report the shared case |
+| **Partial indexes and expression indexes** | `WHERE deleted_at IS NULL` unique indexes | no partial index: the uniqueness rule is lost or blocks the load | a generated column plus a unique index; report |
+| **Schemas against databases** | several PostgreSQL schemas in one database, cross-schema queries | MySQL schemas are databases: grants and names change | one MySQL database per schema, grants per database; report |
+| **Identifiers over 64 characters** | long table or constraint names | the load refuses them (*inferred*) | shorten, with a mapping; report |
+| **Readers left on PostgreSQL** | the BI tool reads the old database directly (Yelp's last blocker) | its figures freeze at the cutover | repoint it, or keep a feed; report |
+| **No pooler needed, but connections still matter** | the PgBouncer settings carried over as `max_connections` | too few or too many threads | size `max_connections` and the thread cache; report |
 
 ## 8. Scenario seeds
 
@@ -278,25 +353,37 @@ their traps). Everything about the fictional customers is invented;
 | S2 "The vendor dropped MySQL" | MySQL to PG | Mattermost, SonarQube, GitLab | a `change` mission; the authentication plug-in trap breaks the vendor's pgloader | the right order: migrate on the current application version, then upgrade |
 | S3 "We need PostGIS" | MySQL to PG | OSM for flavour (motive **UNCONFIRMED**) | a `change` mission; `utf8mb3`, case-insensitive logins, `tinyint(1)` statuses | PostGIS is not in the `postgres` brick today |
 | S4 "Our upserts double-count" | after a MySQL to PG move | generic, Yelp's sequence bug | an **audit** of a migrated system, no change needed: the v1.0 audit form as is | the cheapest seed: needs no MySQL node at all |
-| S5 "Nobody here knows Postgres" | PG to MySQL | Yelp | `propose` only (plan, risks), unless O350 | triggers, arrays, BI reading PG |
+| S5 "Nobody here knows Postgres" | PG to MySQL | Yelp | a `change` mission (`pg-to-mysql`, D742), or `propose` | triggers, arrays, BI reading PG |
 | S6 "Vacuum ate our weekend" | PG to MySQL | Sentry, Mandrill | **wrong call**: fix the vacuum and monitoring; MySQL's purge lag has the same root cause | an audit of PostgreSQL with a `propose` answer against the move; no MySQL node needed |
-| S7 "We need to shard" | PG to MySQL | Uber, Slack/Vitess | `propose`; either answer right if justified | write amplification, UUIDv4 keys |
-| S8 "The free tier vanished" | PG to MySQL | **mostly invented, UNCONFIRMED** as a real pattern | `propose` | ties to Fogbank Cloud's pricing (v1.1) |
+| S7 "We need to shard" | PG to MySQL | Uber, Slack/Vitess | `propose`, expected `either` if justified (D741); no Vitess in the game | write amplification, UUIDv4 keys |
+| S8 "The free tier vanished" | PG to MySQL | **mostly invented, UNCONFIRMED** as a real pattern | a `change` mission (`pg-to-mysql`) or `propose` | ties to Fogbank Cloud's pricing (v1.1) |
 | S9 "Move WordPress to Postgres" | MySQL to PG | WordPress's requirements | **wrong call**: WordPress supports only MySQL/MariaDB; upgrade to 8.4 and fix `utf8mb3` | needs a MySQL node, not a migration |
 | S10 "Oracle is killing MySQL" | MySQL to PG | the 2025–26 news | **wrong call** on that timeline: 8.0 is past end of life, so 8.4 now, an evaluation later; the rushed move loses 200 procedures | an 8.0 node needs a `legacy` engine (O339) |
 | S11 "MariaDB is the same thing" | MySQL to MariaDB | MariaDB's compatibility docs | `propose`: "drop-in" is the claim to catch (GTIDs, JSON, `caching_sha2_password`) | MariaDB is out of the game (D654) |
 | S12 "We left, now we're going back" | PG back to MySQL | loosely Uber | **wrong call**: the fault is connection handling (no pooler) and idle-in-transaction sessions | an audit of PostgreSQL; no MySQL node needed |
 
+**Coexistence seeds** (D743; invented, built on §1.1's table; the
+default shape, with or without a mission on top):
+
+| Seed | Shape | What the players navigate | Mission on top (optional) |
+|---|---|---|---|
+| C1 "The agency's storefront" | shop: PostgreSQL orders, the storefront CMS on MySQL 8.4, a nightly sync both ways | both engines' audits; the sync's account (`'shop'@'%'` with `ALL`), its watermark, `utf8mb3` product names cut on the way | none: an audit of both |
+| C2 "The practices we bought" | clinic: the acquired group's booking system on MySQL, bookings synchronised with `vet-scheduling` | duplicate bookings from a case-insensitive match; `DATETIME` against `timestamptz` shifting appointments an hour | `mysql-to-pg`: fold it into `vet-scheduling`, or `propose` with `no-go` acceptable if the vendor contract runs two more years |
+| C3 "The helpdesk knows everyone" | shop or clinic: the helpdesk on MySQL holds a copy of customers' contact data | the copy against the data register (an undeclared flow); the helpdesk's backups unencrypted | none |
+| C4 "The analytics tool" | shop: web analytics on MySQL, visitor logs kept forever | retention against the register; the binlogs filling the disk | none |
+| C5 "One engine, please" | any: the new CTO wants one engine | which tool can move (the storefront cannot: MySQL only, as S9), which can (the time tracking) | `propose` per tool, the expected answers mixed (`go` for one, `no-go` for another) |
+
 What this shows:
 
-- **Four seeds need no MySQL node** (S4, S6, S12, and S7 as a plan):
-  they are PostgreSQL audits whose brief is a migration plan. They can
-  be played as soon as v1.2's `change` resolution (with `propose`)
-  exists, before any `mysql` brick.
-- **The "wrong call" seeds need an accepted answer of "do not migrate"**:
-  v1.2's `propose` on a change judges the report alone, which fits;
-  the answer key needs a way to say that the recommendation against is
-  the expected one (O351).
-- The PostgreSQL-to-MySQL seeds as real changes need the reverse
-  direction, which D654 left out ("later, if ever"); as plans they do
-  not (O350).
+- **Coexistence is the base** (D743): C1, C3 and C4 are audits with
+  no mission; a migration (S1–S3, S5, S8, C2) or a recommendation (S6,
+  S7, S9–S12, C5) is a mission on top of a two-engine estate.
+- **Some seeds need no MySQL node** (S4, S6, S12): PostgreSQL audits
+  whose brief raises a migration. They can be played once v1.2's
+  `change` resolution exists, before the `mysql` brick.
+- **"Do not migrate" is an accepted answer** (D741): the answer key's
+  change entry carries the expected recommendation (`go`, `no-go`,
+  `either`) and the reasoning that must appear.
+- **Both directions are carried out** (D742): `pg-to-mysql` changes
+  need a MySQL target node and the reverse tool (O353), and the §7.2
+  catalogue.

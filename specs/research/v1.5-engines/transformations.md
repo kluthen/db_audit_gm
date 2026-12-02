@@ -1,7 +1,10 @@
 # Transformations: dbt and the like: draft
 
-Status: research draft v1, 2026-12-02. Everything here is `(proposed)`.
-Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md) (O337–O351).
+Status: research draft v1, 2026-12-02, **v1.5** (D740). Everything here
+is `(proposed)` except what the owner settled on 2026-12-02: dbt Core
+1.x with dbt-postgres (D749); the `transformer` role and the
+`sql-exporter` path for its run metrics (D750).
+Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md).
 
 ## 1. The choice (checked 2026-12-02)
 

@@ -1,7 +1,10 @@
 # Streaming: Kafka and CDC from PostgreSQL: draft
 
-Status: research draft v1, 2026-12-02. Everything here is `(proposed)`.
-Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md) (O337–O351).
+Status: research draft v1, 2026-12-02, **v1.5** (D740). Everything here
+is `(proposed)` except what the owner settled on 2026-12-02: Kafka 4.4
+in KRaft combined mode, not Redpanda (D745); Debezium Server before
+Connect, Kafka's role `queue`, `kcat` on the bastion, no web UI (D750).
+Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md).
 
 ## 1. Why this area suits a PostgreSQL DBA
 

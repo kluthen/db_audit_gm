@@ -1,7 +1,11 @@
 # Columnar databases: draft
 
 Status: research draft v1, 2026-12-02. Everything here is `(proposed)`.
-Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md) (O337–O351).
+**Placed in v1.6** with MySQL (D740); "v1.5" below, written before the
+split, reads v1.6. **Settled by the owner, 2026-12-02**: ClickHouse
+(D744), no replication at first, the `warehouse` role, the bastion's
+client (D750); the rest stays proposed.
+Sources: [log.md](log.md) L2. Questions: [open-questions.md](open-questions.md).
 
 ## 1. The survey (checked 2026-12-02)
 

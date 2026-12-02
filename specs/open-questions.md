@@ -487,51 +487,36 @@ here as closed entries, as v0.7 kept O299, until v1.2's archive.
   master spec's approval and v1.0's release. v1.0 is released, and v1.1
   builds first. The plan waits for the owner's word on timing.
 
-## v1.5: other databases and data-pipeline tools (research)
+## v1.5 and v1.6: other databases and data-pipeline tools (research)
 
 Raised 2026-12-02 by the research on branch `research/v1.5-engines`;
-each has its argument and a recommended answer, `(proposed)`, in
+each has its argument in
 [research/v1.5-engines/open-questions.md](research/v1.5-engines/open-questions.md).
+The owner answered the same day: O337–O351 are closed (D740–D750),
+listed here until the research is brought into `dev` and archived.
 
-- **O337** (before v1.5's spec) — Which columnar engine? Default
-  (proposed): ClickHouse, one server; pg_duckdb a later `postgres`
-  option.
-- **O338** (before v1.5's spec) — Kafka or Redpanda? Default
-  (proposed): Apache Kafka 4.4, KRaft, one combined node; Redpanda's
-  Community Edition went proprietary in November 2026.
-- **O339** (before MySQL's spec) — MySQL's engines, amending D654's
-  first engine? Default (proposed): 9.7 `current`, 8.4 `supported`,
-  no 8.0.
-- **O340** (before TimescaleDB's spec) — TimescaleDB 2.32 does not
-  support PostgreSQL 19. Default (proposed): recheck then; else an 18
-  engine of the `postgres` brick (v1.2's engines).
-- **O341** (before TimescaleDB's spec) — The TSL build in games hosted
-  for others. Default (proposed): TSL for local games; ask before
-  hosting, or the Apache build with fewer traps.
-- **O342** (later) — A Fogbank managed MySQL. Default (proposed): not in
-  v1.5.
-- **O343** (before v1.5's spec) — dbt Core or SQLMesh? Default
-  (proposed): dbt Core 1.12 with dbt-postgres.
-- **O344** (before v1.5's spec) — One v1.5 or split, and the order?
-  Default (proposed): v1.5 dbt, streaming, TimescaleDB; v1.6
-  ClickHouse, MySQL; a scenario takes one or two areas.
-- **O345** (at v1.5's spec) — How dbt's and TimescaleDB's job metrics
-  reach Prometheus. Default (proposed): a `sql-exporter` brick.
-- **O346** (at v1.5's spec) — Roles. Default (proposed): `warehouse`
-  new for ClickHouse; Kafka `queue`; dbt and Debezium `transformer`.
-- **O347** (later) — ClickHouse replication. Default (proposed): not in
-  the first cut.
-- **O348** (at v1.5's spec) — The bastion's clients. Default (proposed):
-  `kcat`, Oracle's `mysql`, `clickhouse-client` or `curl`; no
-  Kafka web UI.
-- **O349** (at v1.5's spec) — Debezium Server or Kafka Connect? Default
-  (proposed): Server first.
-- **O350** (before MySQL's spec) — The PostgreSQL-to-MySQL direction
-  (D654: later, if ever). Default (proposed): its scenario seeds as
-  plan-only `propose` missions.
-- **O351** (before MySQL's spec) — "Do not migrate" as the expected
-  answer. Default (proposed): a change entry's
-  `expected_recommendation: go | no-go | either`.
+- **O337** (**closed**, D744) — The columnar engine: ClickHouse.
+- **O338** (**closed**, D745) — Kafka 4.4, not Redpanda.
+- **O339** (**closed**, D746) — MySQL 9.7 `current`, 8.4 `supported`.
+- **O340** (**closed**, D747) — TimescaleDB on PostgreSQL 19: re-check,
+  else an 18 engine.
+- **O341** (**closed**, D748) — The TSL build for local games; ask
+  before hosting.
+- **O342** (**closed**, D750) — No Fogbank managed MySQL in v1.6.
+- **O343** (**closed**, D749) — dbt Core with dbt-postgres.
+- **O344** (**closed**, D740) — Split: v1.5 pipelines, v1.6 engines.
+- **O345**–**O349** (**closed**, D750) — The technical defaults, as
+  proposed.
+- **O350** (**closed**, D742) — Migrations in both directions, carried
+  out.
+- **O351** (**closed**, D741) — Recommendations are a game goal.
+- **O352** (before v1.6's spec; raised by D742, D743) — The order inside
+  v1.6. Default (proposed): MySQL first (coexistence, then
+  `mysql-to-pg`, then `pg-to-mysql`), ClickHouse second.
+- **O353** (before v1.6's spec; raised by D742) — The PostgreSQL-to-MySQL
+  tool. Default (proposed): the prototype tests both directions; a
+  scripted dump and load always, Debezium with its JDBC sink to MySQL
+  for low downtime.
 
 ## Roadmap: gaps and cross-version risks
 
