@@ -1047,3 +1047,27 @@ Docker none; 13b the bastion, Docker heavy; no new dependency, nginx's
   the draft `scenario.yaml` header's "chunk 12" (chunk 11 rewrites it).
 
 **Chunk 13 dispatched** (coding-leader, chunk mode; split 13a, 13b).
+
+**Chunk 13 merged** (`df7dd0c`; 13a `a168bc9`, 13b `188f28b`). Every
+Done when met:
+- unit: `fit` both ways, `on` refused without servers, nothing written;
+  `render`'s `GM_REQUEST_LIMITS=on` on the bastion alone; the provider's
+  busy refusal on the 4th waiting players' change, never `gm` nor
+  `download-log`, none when off; games without servers unchanged.
+  test_provider/fit/render/restart 370 OK; related suites 290 OK.
+- bastion stack test, 276 PASS: off, 17 pending written, a foreign
+  Origin posts, 25 POSTs no 429; on, 20 concurrent wrapper calls give
+  16 written and 4 exit 3, the CLI exits 2, the form 429; foreign/null
+  Origin and cross-/same-site Sec-Fetch-Site 403 before sudo; a burst of
+  25 POSTs, 19 nginx 429s; GETs never.
+- Outside the Files line: `tools/gm/restart.py`, so a restart keeps the
+  option (master spec 8.7). Within §13.2: three headers passed to
+  `/console/request` when on (`if_not_empty`); the 429 page outside the
+  console's `www/console/`; `GM_REQUEST_LIMITS=on` without a Fogbank
+  state stops the start (`fit` already refuses it).
+- Risk: the stack test's burst check is timing-based (30 s pause, ≥ 10
+  of 25 refused).
+- Figures: 1 agent, 79 tool calls, 7.8M tokens in / 45k out, max
+  context 212k, $3.45.
+
+**Chunk 10 dispatched** (coding-leader, chunk mode; split 10a, 10b).

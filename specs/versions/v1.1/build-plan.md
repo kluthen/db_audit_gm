@@ -106,7 +106,7 @@ released (G3).
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
 | 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
-| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | in progress (chunk 13) |
+| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | in progress (13 merged; chunk 10) |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
@@ -916,7 +916,7 @@ Docker: light
 
 ### Chunk 10 — The GM's skills and the game assistant
 
-Status: planned
+Status: in progress
 Wave: 4
 Depends on: chunks 1, 5, 8
 Architecture capture: W4, recorded
@@ -1164,7 +1164,14 @@ Docker: light (one throwaway `v11test-` game, then
 
 ### Chunk 13 — The request limits, a game option
 
-Status: in progress
+Status: merged (w4, df7dd0c)
+Record: 13a `a168bc9`, 13b `188f28b`, merge `df7dd0c`. Outside the
+Files line: `tools/gm/restart.py` (a restart keeps the option, master
+spec 8.7). Within §13.2: nginx passes `HTTP_HOST`, `HTTP_ORIGIN`,
+`HTTP_SEC_FETCH_SITE` to `/console/request` only when on; the 429 page
+at `/run/web-front/www/too-many-requests.html`, served internally at
+`/console/too-many-requests.html`; `GM_REQUEST_LIMITS=on` without a
+Fogbank state stops the start. Reported in wave 4's log.
 Wave: 4 (inserted, run first, before chunk 10; spec D728)
 Depends on: chunks 5, 6, 8 (merged)
 Architecture capture: none (master spec 8.7 fixes the behaviour,
