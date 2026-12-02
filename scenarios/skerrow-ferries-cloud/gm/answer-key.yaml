@@ -97,13 +97,13 @@ instances:
   - instance: f3
     what: >-
       bookings runs as a managed mem.l (1 CPU, 2 GiB) while its peak memory use is
-      about 15% of it and its CPU under 20%.
+      under 20% of it and its CPU under 20%.
     why: About 420 € a month for the database; a mem.m would carry the load at half the price.
     evidence:
       - where: console:budget
         source: the budget page, bookings' row
         how: read the use columns against the type
-        shows: peak memory about 15%, peak CPU under 20%, 420 € a month
+        shows: peak memory under 20%, peak CPU under 20%, 420 € a month
       - where: console:servers/bookings
         source: memory and CPU against the type, by hour
         how: open the server's page
@@ -140,7 +140,7 @@ instances:
       - where: console:budget
         source: the budget page, storage used against allocated
         how: read bookings' storage columns
-        shows: about 0.27 GB used of 200 GiB, 240 € a month
+        shows: under 1 GB used of 200 GiB, 240 € a month
       - where: bastion
         source: psql as admin, pg_database_size
         how: select pg_size_pretty(sum(pg_database_size(oid))) from pg_database

@@ -455,7 +455,7 @@ the expected answer): none.
 ### `f3`: `cost-oversized-server` on `bookings`, known
 
 - **What is wrong**: bookings runs as a managed mem.l (1 CPU, 2 GiB) while
-  its peak memory use is about 15% of it and its CPU under 20%.
+  its peak memory use is under 20% of it and its CPU under 20%.
 - **Why it matters**: About 420 € a month for the database; a mem.m would
   carry the load at half the price.
 - **Saving**: 210 € a month
@@ -464,7 +464,7 @@ Evidence, as the `player` user (and `dba` in psql):
 
 | Where | Source | How | Shows |
 |---|---|---|---|
-| `console:budget` | the budget page, bookings' row | `read the use columns against the type` | peak memory about 15%, peak CPU under 20%, 420 € a month |
+| `console:budget` | the budget page, bookings' row | `read the use columns against the type` | peak memory under 20%, peak CPU under 20%, 420 € a month |
 | `console:servers/bookings` | memory and CPU against the type, by hour | `open the server's page` | even the morning and evening peaks stay low |
 
 Acceptable answers:
@@ -501,7 +501,7 @@ Evidence, as the `player` user (and `dba` in psql):
 
 | Where | Source | How | Shows |
 |---|---|---|---|
-| `console:budget` | the budget page, storage used against allocated | `read bookings' storage columns` | about 0.27 GB used of 200 GiB, 240 € a month |
+| `console:budget` | the budget page, storage used against allocated | `read bookings' storage columns` | under 1 GB used of 200 GiB, 240 € a month |
 | `bastion` | psql as admin, pg_database_size | `select pg_size_pretty(sum(pg_database_size(oid))) from pg_database` | about 275 MB in all |
 
 Acceptable answers:
@@ -595,7 +595,7 @@ starter pack or a handout.
 
 | Instance | Fault | Support | Tail needs | Planted in | Why | `gm.md` note |
 |---|---|---|---|---|---|---|
-| `f1` | `capacity-undersized-server` | `tail-only` | covers 02:00 | any | its evidence is a run of the starved job killed out of memory, which the fill runs with raised limits; a run is genuine only in the real tail, so the tail must hold the job's time | yes |
+| `f1` | `capacity-undersized-server` | `tail-only` | covers 02:00 | any | its evidence is a run of the starved job killed out of memory; the fill runs with raised limits, so it leaves the job out (its nights hold no run of it, no row, no kill; spec D754), and a run is genuine only in the real tail, so the tail must hold the job's time | yes |
 | `f2` | `cost-idle-server` | `supported` | — | any | the evidence is the bill, which needs no history, and the use window as the pages state it (use since the tail's start) | — |
 | `f3` | `cost-oversized-server` | `supported` | — | any | the evidence is the bill, which needs no history, and the use window as the pages state it (use since the tail's start) | — |
 | `f4` | `cost-storage-over-allocated` | `supported` | — | any | the evidence is the bill and the volume's use, both state the fill makes as the aging does, and the use window as the pages state it | — |
