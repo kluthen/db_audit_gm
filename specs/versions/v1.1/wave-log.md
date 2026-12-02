@@ -1274,3 +1274,20 @@ did not hand over**; game torn down.
   investigated.
 - Sent to spec-writer: the storage reading's method, `f1` under a short
   harness tail, the fill's log leak, the expected readings.
+
+**Plan v14** (spec-writer `c8f9d6b`, spec D751–D755, O354), seven
+fixes before G5's third attempt (plan, "Before G5's third attempt: the
+gate's fixes"): D751 a server's storage use is the volume's bytes
+(`du -skx` in the container), never `df` (chunk 5's sampler, fix 1);
+D752 `render --test-hand-run <id>` keeps `f1` in a short harness tail
+(fix 2); D753 a fill refusal inside a script fails the fill, never a
+player-visible log line (v0.6 master spec 9.4 step 5 amended; fix 3,
+GM side; the brick side O354, after v1.1); `settle.py` lines 27 and
+73 with named parameters (fix 4); D754 the fill leaves a planted
+`capacity-undersized-server` job out, else its completed run at 768m
+erases `f1`'s missing nights (fix 5); D755 the answer key's `f3`/`f4`
+`shows` as bounds, under 20% and under 1 GB (fix 6); the WAL padding's
+figures checked against v0.6's (fix 7).
+- **The owner's answer on D754** (2026-12-02): the fill skips the job,
+  as ruled (the tell, no run on the fill's nights, accepted).
+- Gate fixes and G5's third attempt dispatched (coding-executor).
