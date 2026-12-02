@@ -25,7 +25,8 @@
 # 0.9.0 (v1.1 chunk 6): run-stack-test.sh later adds the Fogbank initial
 # state (config fogbank_state) and the master user's secret
 # (fogbank_admin_password) with docker service update, as a game with
-# Fogbank servers mounts them.
+# Fogbank servers mounts them, then turns the request limits on with
+# GM_REQUEST_LIMITS=on (v1.1 chunk 13), as render passes them.
 version: "3.8"
 
 services:

@@ -13,6 +13,14 @@
 #                           the checked values passed. It never writes a
 #                           spool itself. 303 to the request's page; 400
 #                           with the reason when refused.
+#                           With the game's request limits (master spec
+#                           8.7; interfaces §13.2: the file
+#                           /run/fogbank/request-limits holding `on`), first
+#                           of all a POST whose Sec-Fetch-Site is present and
+#                           not same-origin, or whose Origin is present and
+#                           names another host and port than its Host, gets
+#                           403, before any wrapper runs; and the wrapper's
+#                           exit 3 (too many requests waiting) gives 429.
 #   GET /console/request?kind=<kind>&id=<id>
 #                           the request's page: "submitted" (refreshed every
 #                           few seconds) until the kind's state file holds
@@ -29,6 +37,8 @@ use Symbol ();
 my $MAX_BODY = 4096;
 my $VALUE_MAX = 256;
 my $REFRESH = 3;              # seconds, while a request is only submitted
+my $LIMITS_FILE = '/run/fogbank/request-limits';
+my $FOREIGN = 'this form must be sent from the Fogbank console';
 my $PAGES = '/usr/local/lib/gm/pages.sh';
 my $SUDO = '/usr/bin/sudo';
 
@@ -173,8 +183,33 @@ sub show_request {
     respond('200 OK', page($k, "Request $id", $body), "Refresh: $REFRESH");
 }
 
+# limits_on: whether the game sets the request limits, read from the
+# entrypoint's root-owned file alone (fcgiwrap passes no environment).
+sub limits_on {
+    my @st = lstat $LIMITS_FILE;
+    return 0 unless @st && -f _ && $st[4] == 0;
+    open my $fh, '<', $LIMITS_FILE or return 0;
+    my $v = <$fh> // '';
+    close $fh;
+    return $v =~ /\Aon\n?\z/ ? 1 : 0;
+}
+
+# same_origin: false when the browser says the form came from elsewhere:
+# Sec-Fetch-Site present and not same-origin, or Origin present and its
+# authority not the request's Host, case-insensitively (`null` included).
+sub same_origin {
+    my $site = $ENV{HTTP_SEC_FETCH_SITE};
+    return 0 if defined $site && $site ne 'same-origin';
+    my $origin = $ENV{HTTP_ORIGIN};
+    return 1 unless defined $origin;
+    my ($authority) = $origin =~ m{\A[A-Za-z][A-Za-z0-9+.-]*://([^/?#]+)\z};
+    my $host = $ENV{HTTP_HOST} // '';
+    return defined $authority && $host ne '' && lc $authority eq lc $host ? 1 : 0;
+}
+
 # --- POST: a form ---------------------------------------------------------------
 sub submit {
+    refuse('403 Forbidden', $KINDS{fogbank}, $FOREIGN) if limits_on() && !same_origin();
     my $type = $ENV{CONTENT_TYPE} // '';
     refuse('415 Unsupported Media Type', undef, 'a form is application/x-www-form-urlencoded')
         unless $type =~ m{\Aapplication/x-www-form-urlencoded\s*(?:;.*)?\z}i;
@@ -237,6 +272,7 @@ sub submit {
     }
     my $reason = (split /\n/, $err)[0] // '';
     refuse('400 Bad Request', $k, $reason, $subject) if $rc == 2 && $reason ne '';
+    refuse('429 Too Many Requests', $k, $reason, $subject) if $rc == 3 && $reason ne '';
     print STDERR "fogbank-form: $verb: the wrapper exited $rc: $err\n";
     refuse('500 Internal Server Error', $k, 'the request could not be submitted; try again',
            $subject);
