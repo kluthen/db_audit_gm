@@ -335,7 +335,7 @@ Placement and the reservations it was sized with:
 
 | Instance | Fault | Node | Parameters | Visibility | Planted at | Aging minimum |
 |---|---|---|---|---|---|---|
-| `f1` | `capacity-undersized-server` 0.1.0 | `settlement` | type = std.s, runner = settlement, job = settle-payments, key = settlement.settle | known | `T0` | 5h |
+| `f1` | `capacity-undersized-server` 0.2.0 | `settlement` | type = std.s, runner = settlement, job = settle-payments, key = settlement.settle | known | `T0` | 5h |
 | `f2` | `cost-idle-server` 0.1.0 | `old-bookings` | type = std.l | known | `T0` | 0m (the definition's) |
 | `f3` | `cost-oversized-server` 0.1.0 | `bookings` | type = mem.l, target = mem.m | known | `T0` | 0m (the definition's) |
 | `f4` | `cost-storage-over-allocated` 0.1.0 | `bookings` | size = 200G | hidden | `T0` | 0m (the definition's) |

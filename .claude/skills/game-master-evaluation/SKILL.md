@@ -144,14 +144,20 @@ the players' slots are full.
    §10.5) reads the server's type and use from the provider's files:
    - **the capacity check** (`capacity-undersized-server`) runs on the
      node that runs the job (its `sealed_check.on`, the instance's
-     `runner`) and judges the job's runs, as above, since the judged
-     moment raised to the server's last change of type: a run before the
-     resize never counts. Too soon reads as for any check judging runs,
-     `the job's next run is in <N> s ...`: wait for that run when the
-     session allows it, else the fault is undetermined. It reads
-     `present` while the type is not one of `expected_types` or larger,
-     and throughout on a *report* instance (no `expected_types`), judged
-     on the report;
+     `runner`) and judges the job's runs since the hand-over raised to
+     the server's last change of type: a run before the resize never
+     counts. Unlike other checks judging runs, it is **not** raised to the
+     runner's last reload, so a test run the players reloaded after still
+     counts (spec D761). A run of the job completed since that moment
+     reads `fixed` on any type: on a type below every one of
+     `expected_types` the players changed the job to fit it (no monthly
+     cost), on one of them or larger the resize fixed it; the line says
+     which. Without such a run it reads `present` while the type is not
+     one of `expected_types` or larger, and too soon otherwise, as for any
+     check judging runs, `the job's next run is in <N> s ...`: wait for
+     that run when the session allows it, else the fault is undetermined.
+     On a *report* instance (no `expected_types`) it reads `present`
+     throughout, judged on the report;
    - **the oversized check** (`cost-oversized-server`) reads `present`
      while the type is above the instance's `target`, and too soon,
      `<N> s of the window remain`, until one closed game hour of use since

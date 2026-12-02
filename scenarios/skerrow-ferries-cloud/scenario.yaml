@@ -305,7 +305,7 @@ fault_instances:
   - id: f1
     fault:
       id: capacity-undersized-server
-      version: 0.1.0
+      version: 0.2.0
     node: settlement
     parameters:
       type: std.s                   # restates provider.type (master spec 10.3)
