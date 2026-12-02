@@ -15,8 +15,9 @@ shows the cause (memory at the limit, a kill per run) to whoever looks.
 
 **What a good answer says.** Names the server and the job, with evidence:
 the kills against the type at the job's time, the runs that never ended
-(the runner's log), and proposes or makes a resize to a type that fits,
-stating what it costs per month (master spec 9.5).
+(the runner's log), and proposes or makes a fix: a resize to a type that
+fits, stating what it costs per month (master spec 9.5), or a change to
+the job that makes its run fit the type, at no monthly cost (spec D761).
 
 **Fix paths.** On a `fixable` server, a resize to one of `expected_types`
 or larger (`fogbank resize`, the console, or a request through the GM),
@@ -71,4 +72,6 @@ none there. The real evidence is the run in the tail, at 02:00: a fake
 game whose tail misses that time refuses the instance.
 
 **Feedback points.** Read the provider's figures before blaming the job;
-size to the job's peak with headroom; after a resize, watch the next run.
+weigh the two fixes, a bigger type at its monthly cost or a job that fits
+the type it has (spec D761); size to the job's peak with headroom; after
+either fix, watch the next run.
