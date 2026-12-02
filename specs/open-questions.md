@@ -490,10 +490,10 @@ here as closed entries, as v0.7 kept O299, until v1.2's archive.
 ## v1.4: PL/pgSQL (research)
 
 - **O336** (before v1.4's drafting opens; raised by D734) — v1.4's
-  scope and shape: the research's questions PL-Q1 to PL-Q8 (the scope
-  cut, players writing code, untrusted languages in the brick, the
-  dependency on v1.2, the managed database's settings, among others),
-  each with a recommendation. Refs:
+  scope and shape: the research's questions still open, PL-Q4 to PL-Q9
+  (the players' tools, where the code lives, the dependency on v1.2,
+  the managed database's settings, monitoring, the opt-in's form), each
+  with a recommendation; PL-Q1 to PL-Q3 closed by D737–D739. Refs:
   [research/plpgsql/open-questions.md](research/plpgsql/open-questions.md).
 
 ## Roadmap: gaps and cross-version risks

@@ -1,8 +1,15 @@
 # PL/pgSQL: trap catalogue
 
-Status: draft v1, 2026-12-02, research for v1.4 (D734); format of the
+Status: draft v2, 2026-12-02, research for v1.4 (D734, D736–D739); format of the
 [v1.2 trap catalogues](../../versions/v1.2/trap-catalogues.md), with two
 columns added: **Aging** and **Source**.
+
+**The module's scope** (the owner, 2026-12-02): PL/pgSQL is an optional
+module (D736); trusted languages only (D737), so the untrusted-language
+trap is in section 9, later; the players may report, edit an existing
+routine or create a new one (D738), so every row's accepted resolution
+may be met by new code; **v1.4 tests the S rows only** (D739), the T
+and R rows stay catalogued, untested in v1.4.
 
 This is a catalogue: the GM picks a scenario's traps, and the owner does
 not. A row becomes a fault definition when a scenario first needs it
@@ -37,7 +44,7 @@ draft 6) is marked *SH*.
 | **Definer `EXECUTE` left to `PUBLIC`** | a sensitive definer function (a refund, an export, a password reset) created without `REVOKE ... FROM PUBLIC` | `proacl` null or `=X/`; the Grafana or monitoring role can call it | revoke from `PUBLIC`, grant to the one role; `ALTER DEFAULT PRIVILEGES` for the future | S | F-A5 (Supabase incidents: V-snippet, secondary) |
 | **Injection through dynamic SQL** | `EXECUTE '... WHERE name = ''' || p_name || ''''` in a definer function, beside the domain's correct `format(%I, %L)` code | `prosrc` with `EXECUTE` and `||`, no `USING` or `format`; a payload as a low-privilege role; syntax errors in the log with input fragments | parameters through `USING`, identifiers through `%I`; report | S | F-A3, U-1.9 |
 | **Definer functions owned by a superuser** | the definer functions owned by `postgres`, not a dedicated role | owner `rolsuper`; combined with any of the above, full superuser | a `NOLOGIN` owner with the least privileges | S | F-A4 (no incident found: UNCONFIRMED) |
-| **An untrusted-language gadget** *SH* | a plpython3u or plperlu function, definer, `EXECUTE` to `PUBLIC` (a file parser, a mail sender) | `lanpltrusted` false with functions in it; callable by an app role; it reads files or opens sockets | owner-only, `PUBLIC` revoked, or the language dropped if unused; report | S | F-A6, U-1.11 |
+
 | **A secret in a function body** | a dblink or foreign-server connection string with a password, an API key, in `prosrc` | `prosrc ~* 'password'`, readable by every role | a user mapping or a service file; rotate the credential; report | S | F-A8 (catalog readability: UNCONFIRMED, standard) |
 | **`LEAKPROOF` set as a "performance fix"** | a function in an RLS policy's query, marked `LEAKPROOF`, that raises errors carrying its argument | `proleakproof` outside `pg_catalog` (`\df+` shows it from 18); a restricted user sees hidden values in errors | `NOT LEAKPROOF`; fix the index problem another way | S | F-A7 |
 | **A definer RLS helper reachable by all** | the portal's keeper helper granted to `PUBLIC` and callable with any arguments | any role learns who granted access to which animal | revoke; the policy's role only | S | U-1.2, F-A5 |
@@ -89,7 +96,7 @@ draft 6) is marked *SH*.
 | **A blocking event trigger** *SH* | a `ddl_command_start` guard that errors, or a `login` trigger failing on a standby | all DDL refused; logins failing after authentication | `event_triggers = off`, then fixed or disabled | S | F-E5 |
 | **Partition maintenance that stopped** | the machinery's partition job unscheduled, or failing | inserts in the default partition, or "no partition found" | the job back; data moved out of the default | T | U-1.4, U-5 idea 8 |
 | **`pg_cron` failures nobody reads** | a `pg_cron` job failing nightly | `cron.job_run_details` only | the job fixed; the failures watched | T (pg_cron runs in the tail) | U-1.5, U-5 idea 8 |
-| **Oracle-heritage leftovers** | package schemas, `current_setting('pkg.var')`, dblink "autonomous" logging (one connection per call), orafce's `utl_file` writing to the server's disk | connection churn; files on the database server; a `search_path` led by `oracle` | per row (report, propose); the customer's to rewrite | S to T | U-1.10 (inference from sources) |
+| **Oracle-heritage leftovers**, trusted forms (D737) | package schemas, package variables as `current_setting('pkg.var')` set by one routine and read by another, `RAISE NOTICE` for `dbms_output` | a variable unset in a new session (`unrecognized configuration parameter`, or null with `missing_ok`); notices flooding the client | per row: report, or edit the routines to pass values as parameters | S | U-1.10 (inference from sources) |
 
 ## 6. Monitoring blind spots
 
@@ -183,7 +190,22 @@ spot "no function statistics"):
 - `sealed_check`: judges `runs`: the next run loads every row or fails
   loudly, and the missing rows are back.
 
+**In v1.4's tests** (D739): `pg-definer-path-unpinned` and
+`pg-etl-swallowed-exceptions` are S and tested. The two T sketches
+stay untested in v1.4, unless v1.2's run-now button brings their run
+into a short test (PL-Q6).
+
 None of these needs a new injection kind or resolution. What is new:
 a sealed check that calls a function as an application role, which the
 `gm_check` role and `check-psql` already allow (inferred from the
 existing checks; to confirm when the first one is written).
+
+## 9. Later (out of v1.4 by D737)
+
+Kept for a later version; not planted in v1.4.
+
+| Trap | Planted as | Shows up | Accepted resolution | Aging | Source |
+|---|---|---|---|---|---|
+| **An untrusted-language gadget** *SH* | a plpython3u or plperlu function, definer, `EXECUTE` to `PUBLIC` (a file parser, a mail sender) | `lanpltrusted` false with functions in it; callable by an app role; it reads files or opens sockets | owner-only, `PUBLIC` revoked, or the language dropped if unused; report | S | F-A6, U-1.11 |
+| **orafce's `utl_file`** | Oracle-heritage code writing CSV files to the database server's disk | files on the server; the disk filling | report; the customer's to rewrite | T | U-1.10 |
+| **dblink "autonomous" logging** | an Oracle-style autonomous log through a dblink self-connection per call | connection churn; a password in the connection string (with "A secret in a function body") | report; a log table written in the same transaction, or accepted as is | T | U-1.10 (Dalibo: "works but is costly") |

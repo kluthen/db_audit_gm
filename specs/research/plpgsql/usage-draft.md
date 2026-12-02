@@ -1,8 +1,9 @@
 # PL/pgSQL: how the customer uses server-side code
 
-Status: draft v1, 2026-12-02, research for v1.4 (D734). Everything here
-is `(proposed)` until the owner rules on
-[open-questions.md](open-questions.md) (PL-Q*). Sources: `usage §n` and
+Status: draft v2, 2026-12-02, research for v1.4 (D734). The owner's
+rulings D736 to D739 are stated as fact; the rest is `(proposed)` until
+the owner rules on [open-questions.md](open-questions.md) (PL-Q4 to
+PL-Q9). Sources: `usage §n` and
 `failures Xn` are sections of the two reports in [sources/](sources/);
 `L2`, `L3` are entries of [log.md](log.md).
 
@@ -13,11 +14,30 @@ Players meet it while auditing, read it, measure it, and sometimes write
 some to fix things. Its failure points become faults (the trap
 catalogue, [trap-catalogue.md](trap-catalogue.md)).
 
-"plsql" is read as PL/pgSQL first; plpython3u and plperl(u) where they
-share failure points (untrusted code, definer rights, per-row cost);
-Oracle-heritage code (ora2pg, orafce) as a usage pattern (D734). plv8
-and PL/Rust are left out: no PGDG package for PostgreSQL 19, and the
-providers are dropping them (usage §1.11, §3).
+**An optional module** (D736): present in a game at the GM's
+discretion, or because the initiator's brief asks for that tech. It is
+not every scenario's baseline; the code the domains carry today
+(section 2) stays in every game, as it is. A full scenario built around
+PL/pgSQL comes in a later version, not v1.4.
+
+**Trusted languages only, PL/pgSQL mostly** (D737, narrowing D734): SQL
+and PL/pgSQL. No plpython3u or plperl(u) in the brick; plv8 and PL/Rust
+were out anyway (no PGDG package for 19, usage §1.11, §3).
+Oracle-heritage code is kept in its trusted forms only: package schemas,
+package variables as `current_setting('pkg.var')`, `RAISE NOTICE` for
+`dbms_output`. orafce (its `utl_file` writes server files) and dblink
+"autonomous" logging go to a later version.
+
+**Tests short and to the point** (D739): v1.4 tests the short traps
+only (trap catalogue, aging class S).
+
+**How a scenario opts in** (proposed, PL-Q9): a `postgres` brick
+option, `options: [plpgsql]` on a node, the existing mechanism
+(`monitoring` is one; v0.5 master spec 6.8). It brings plpgsql_check
+(section 4) and the module's domain material (section 3); the module's
+faults name the option in their preconditions, so the loader refuses
+them on a node without it. The initiator asks for it in the brief
+(concept.md "Brief"); the GM may choose it unasked.
 
 ## 2. What the customer already has (L2)
 
@@ -39,7 +59,8 @@ for most traps (section 9).
 
 ## 3. Where more code would live (proposed)
 
-Extending the existing domains, through the domain procedure
+This code lands only with the module (section 1). Extending the
+existing domains, through the domain procedure
 ([v0.5 domain procedure](../../versions/v0.5/domain-procedure.md)), not
 a new domain (PL-Q5). Each line is a usage pattern the report found in
 production, placed where it fits the story.
@@ -55,8 +76,8 @@ production, placed where it fits the story.
 | report functions `RETURNS TABLE` / `SETOF` (§1.6) | reporting purposes; scheduling | the BI side, Grafana |
 | `SECURITY DEFINER` wrappers for monitoring or ops roles (§1.7) | any database with a `monitoring` or ops role | on demand |
 | event triggers: DDL audit, "no DROP in prod" guard, a login trigger (§1.8) | one database per scenario at most | on DDL / login |
-| Oracle heritage: package schemas (`billing_pkg.calc_invoice()`), package variables as `current_setting('pkg.var')`, `RAISE NOTICE` for `dbms_output`, dblink "autonomous" logging, orafce's `utl_file` (§1.10) | one domain whose story has an Oracle past (PL-Q5) | the domain's jobs |
-| plpython3u / plperlu: file parsing, HTTP calls, mail from a trigger (§1.11) | self-hosted nodes only (section 6): the lab's instrument files, the shop's mailing | per call, per trigger |
+| Oracle heritage, trusted forms only (D737): package schemas (`billing_pkg.calc_invoice()`), package variables as `current_setting('pkg.var')`, `RAISE NOTICE` for `dbms_output` (§1.10) | one domain whose story has an Oracle past (PL-Q5) | the domain's jobs |
+
 
 The scheduler's repository entries call functions as any SQL
 (`SELECT f()`, `CALL p()`), so producers and consumers reach the code
@@ -69,22 +90,17 @@ needs (failures C3); to verify before a scenario relies on it.
 Packages, all from PGDG `trixie-pgdg`, the brick's source (L3):
 
 - **`postgresql-19-plpgsql-check`** 2.11.1, the players' main tool
-  (lint, profiler, tracer; usage §2.4). Installed always, created by
-  the players (`CREATE EXTENSION`) or a seed. Needs a server package
-  newer than 19.0-1 (L3).
-- **`postgresql-plpython3-19`** and **`postgresql-plperl-19`**, for the
-  untrusted-language traps (PL-Q3). Installed always, created by a seed
-  only, as pgaudit is today. They pin the server's exact build (L3), so
-  they go in the same install line.
-- **`postgresql-19-orafce`**, only with the Oracle-heritage pattern
-  (PL-Q5); `dblink` is contrib, already there.
+  (lint, profiler, tracer; usage §2.4), on a node with the `plpgsql`
+  option (PL-Q4, PL-Q9), created by the players (`CREATE EXTENSION`) or
+  a seed. Needs a server package newer than 19.0-1 (L3).
+- **No untrusted language** (D737): neither `postgresql-plpython3-19`
+  nor `postgresql-plperl-19`. No orafce (later, D737).
 - Not proposed: plprofiler (last release 2024; plpgsql_check's profiler
   covers it), pldebugger, pllua, plr, plsh, plv8, PL/Rust.
 
 Each is a dependency change: the security-advisor's dependency check
 before and after, and `.tech` brought up to date (CLAUDE.md "Dependency
-security"). The footprint (libpython3.13 and perl's runtime) is
-measured at the build, not estimated here.
+security"). plpgsql_check's footprint is 800 kB installed (L3).
 
 Settings the seeds keep at upstream's defaults, because the defaults
 are the blind spots (failures F1–F3): `track_functions = none`,
@@ -113,14 +129,18 @@ Measuring it, all reachable as `dba` on a self-hosted node:
 | plpgsql_check | `CREATE EXTENSION plpgsql_check`; profiler needs the preload | static errors, injection-prone `EXECUTE`, hidden casts; per-statement profile | none built in; `plpgsql.extra_warnings` partly |
 | the server log | pgBadger, `less` | `CONTEXT: PL/pgSQL function f() line N` on errors | nested statements not logged (F4, unconfirmed) |
 
-Writing code: on a `fixable` node the players are superuser, so
-`CREATE OR REPLACE`, `ALTER FUNCTION ... SET`, `REVOKE EXECUTE`,
-`ALTER TABLE ... ENABLE TRIGGER` are open today. On `report-only` nodes
-they read only, as for every other fault. A fault's sealed check judges
-behaviour (the state, a run), never the code's text (PL-Q2).
+**The players' resolutions** (D738): reporting the fault, editing an
+existing function or procedure, or creating a new one. On a `fixable`
+node the players are superuser, so `CREATE [OR REPLACE]`, `ALTER
+FUNCTION ... SET`, `REVOKE EXECUTE`, `ALTER TABLE ... ENABLE TRIGGER`
+are open today; on `report-only` nodes they read and report only, as
+for every other fault. A fault's sealed check judges behaviour (the
+state, a run), never the code's text, so a new function that replaces
+a faulty one passes as an edited one does.
 
 ## 6. The managed database (Fogbank, v1.1)
 
+The module's trusted-only scope (D737) matches the managed server's.
 What the master user `admin` can do there already (L2): create PL/pgSQL
 and SQL functions, `SECURITY DEFINER` ones it owns, triggers; `SET
 session_replication_role`; read `pg_proc`; change `pg_stat_statements.*`
@@ -130,9 +150,9 @@ languages, event triggers, C functions. That matches the real providers
 
 Consequences, proposed (PL-Q7):
 
-- **Untrusted-language and event-trigger traps are self-hosted only**
-  (`applies_to` excludes `managed-db`); on a managed server, that is the
-  realistic story.
+- **Event-trigger traps are self-hosted only** (`applies_to` excludes
+  `managed-db`); on a managed server, that is the realistic story.
+  (Untrusted languages are out of the module, D737.)
 - **`track_functions` joins the provider's modifiable list.** Today it
   is on neither the list nor the `SET` allowlist, so a managed server's
   function statistics can't be turned on at all; a real parameter group
@@ -183,6 +203,8 @@ scenario's databases, or the series stay tail-only.
   (9.10), which a definer-audit player could notice.
 
 The catalogue marks each trap (trap-catalogue.md, column "Aging").
+**v1.4 tests the S traps only** (D739); T and R stay in the catalogue,
+untested in v1.4.
 
 ## 9. The game's agents
 
@@ -202,11 +224,11 @@ The catalogue marks each trap (trap-catalogue.md, column "Aging").
 - **v1.2's control panel** (a rerun or run-now button) lets a fix be
   judged in a short test: "run the nightly purge now" instead of
   waiting for 01:30. Without it, a `runs` sealed check waits for the
-  schedule (`tail_covers`). v1.2 builds before v1.4 (D673, D677), so
-  v1.4 may use it (PL-Q6).
+  schedule (`tail_covers`), which a short test (D739) can't. v1.2
+  builds before v1.4 (D673, D677), so v1.4 may use it (PL-Q6).
 - **v1.2's engines and change missions** bring the version traps:
   PostgreSQL 17's safe `search_path` during maintenance (failures A2),
   15's `public` schema rights kept by an upgrade (A1's game note),
   `plpython2u` gone (15), extensions updated (E3). These are rows of an
-  upgrade mission, not of v1.4's core (PL-Q1).
+  upgrade mission, not of v1.4's core (PL-Q6).
 - **v1.1's managed database**: section 6.
