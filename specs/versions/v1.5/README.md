@@ -15,8 +15,10 @@ new versions" (v1.5 and v1.6, split by D740).
   17: CDC as a `pulled` purpose with `capture` and `broker` parts and a
   `consume` method; the `dbt` job method and part; the TimescaleDB
   licence chosen by an option field on one image (or a separate
-  Apache-only image, if the owner prefers); the assistant's stance
-  unchanged for `kcat`; the three new wrappers;
+  Apache-only image, if the owner prefers); the three new wrappers;
+- settled by the owner the same day (spec D759): the assistant
+  executes no query or command on any engine or tool, `kcat` and dbt
+  included; it drafts them for the players (master spec 12);
 - **O352 and O353 are v1.6's** and stay open until v1.6's approval
   ([v1.6](../v1.6/README.md)). One touches v1.5: O353's proposed
   low-downtime PostgreSQL-to-MySQL method reuses v1.5's Kafka and adds

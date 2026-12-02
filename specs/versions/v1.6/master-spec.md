@@ -521,8 +521,8 @@ Both aging modes stay, as for PostgreSQL:
 - **The game assistant** coaches on MySQL and ClickHouse as "a DBA
   colleague who knows PostgreSQL best". **It keeps its stance**: it
   never connects to a database, so it writes `mysql` and
-  `clickhouse-client` commands and queries for the players to run (its
-  read list gains no `mysql -e`); it reads what they paste. It reads a
+  `clickhouse-client` commands and queries for the players to run,
+  never executing one; it reads what they paste. It reads a
   node's engine from the overview's System line. Both its definitions
   change together, in the same commit.
 
@@ -664,6 +664,9 @@ the bastion.
   one server, no replication at first, the `warehouse` role; Oracle's
   `mysql` client, `clickhouse-client` or `curl`; no managed MySQL in
   v1.6.
+- The game assistant executes no query and no command against any
+  engine, MySQL and ClickHouse included: it drafts them for the players
+  (section 14).
 
 **Proposed, settled by this document's approval** (the owner has not
 answered them):
@@ -682,11 +685,7 @@ such):
 - the engine family and the tools dispatching on it (section 5);
 - the cross-engine change checks' normalised row hash (section 9.1);
 - fake aging on the new engines limited to what the fill produces,
-  the rest documented (section 11);
-- the assistant's stance kept for MySQL and ClickHouse: it writes
-  queries, never runs them. The research had proposed `mysql -e` read
-  verbs for it; that would contradict the access model in force since
-  v0.7 ("never a database"), so it is not carried (section 14).
+  the rest documented (section 11).
 
 **Left to the build**, under the constraints stated: each brick's
 measured footprint; the snapshot method per engine; the MySQL-to-

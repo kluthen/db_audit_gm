@@ -175,9 +175,9 @@ MySQL driver (§3.2), in both directions.
   (v1.2 5.6).
 - The documentation site gains a MySQL page for the engines in play.
 - The game assistant: its coaching stance covers MySQL as "a DBA
-  colleague who knows PostgreSQL best"; its read-only command list
-  gains `mysql -e` read verbs (`SHOW`, `SELECT` from
-  `performance_schema`, `sys`).
+  colleague who knows PostgreSQL best". **Rejected** (D759): `mysql -e`
+  read verbs for it; it executes no query on any engine and drafts them
+  for the players.
 
 ### 3.5 Monitoring
 

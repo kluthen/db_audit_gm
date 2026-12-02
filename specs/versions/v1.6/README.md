@@ -26,13 +26,11 @@ decided):
 (master spec 20): the expected recommendation's shape and judging
 (D741 left it "proposed until the spec"); the engine family the tools
 dispatch on; the cross-engine change checks; fake aging's limits on the
-new engines; and **the assistant's stance kept** for MySQL and
-ClickHouse. On that last one the research draft (mysql.md 3.4) proposed
-`mysql -e` read verbs for the assistant, which would contradict the
-access model in force since v0.7 (the assistant never connects to a
-database); the spec keeps the standing rule. If the owner wants the
-assistant to read MySQL itself, that is a change to its stance for
-every engine, to rule on separately.
+new engines.
+
+**Settled by the owner the same day** (spec D759): the game assistant
+executes no query or command on any engine or tool, MySQL and
+ClickHouse included; it drafts them for the players (master spec 14).
 
 ## Goal
 

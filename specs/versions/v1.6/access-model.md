@@ -148,5 +148,4 @@ The earlier actors stand: `initiator`, `player`, `session-participant`,
 - The panel's `deploy-release` and `repoint-apps` reach another
   engine's release and node.
 - The assistant: no new right; its refusal extended to MySQL and
-  ClickHouse. The research had proposed `mysql -e` read verbs for it;
-  not carried (master spec 14).
+  ClickHouse, as the owner confirmed for every engine (spec D759).

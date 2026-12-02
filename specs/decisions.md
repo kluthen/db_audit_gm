@@ -714,3 +714,11 @@ Take the next number from `doc-ids`; no ID is reused.
   Oracle's `mysql`, `clickhouse-client` or `curl`, no Kafka web UI;
   Debezium Server before Connect. Closes them. Now in:
   [research/v1.5-engines/open-questions.md](research/v1.5-engines/open-questions.md).
+- **D759 (2026-12-02, the owner): the game assistant executes no query
+  or command against any engine or tool** (PostgreSQL, MySQL,
+  ClickHouse, Kafka's `kcat`, dbt): it drafts them for the players.
+  Confirms v0.7's access rule for every engine; the research's `mysql
+  -e` read verbs for it are rejected ("no, indeed the assistant isn't
+  allowed to execute any query"). Now in:
+  [v1.6 master spec](versions/v1.6/master-spec.md) 14,
+  [v1.5 master spec](versions/v1.5/master-spec.md) 12.

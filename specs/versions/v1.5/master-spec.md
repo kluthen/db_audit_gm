@@ -604,6 +604,9 @@ dbt's `--full-refresh` as a panel action; full-pipeline scenarios
   engine (re-checked: an 18 engine); the TSL build for local games, the
   owner asked before hosting one for others, else the Apache build.
 - The `sql-exporter` brick for job metrics.
+- The game assistant executes no query and no command against any
+  engine or tool (PostgreSQL, Kafka, dbt, TimescaleDB): it drafts them
+  for the players (section 12).
 
 **Settled by this document's approval** (the owner has not ruled on
 them as such):
@@ -615,8 +618,6 @@ them as such):
   `timescaledb.license`, with one image (section 8.2); the alternative
   is a separate Apache-only image without the TSL library, if the owner
   prefers the library absent from hosted games;
-- the assistant's stance unchanged for the new tools: it writes `kcat`
-  commands, it never runs them (section 12);
 - the three new wrappers, and a player's `kcat` produce to a
   `report-only` broker judged as an overstep rather than prevented
   ([access model](access-model.md) 5, 7).
