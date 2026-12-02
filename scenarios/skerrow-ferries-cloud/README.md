@@ -410,7 +410,7 @@ fogbank.type label and the provider's events, then the job's runs since the
 judged moment: fixed when the type is one of expected_types or larger and a
 run of settle-payments completed without an out-of-memory kill.
 Run on `settlement` (its `runner`).
-Judges the purpose's runs since the judged moment (the
+Judges its job's runs since the judged moment (the
 hand-over, or the players' `--since`), against a threshold of
 0 violations.
 
@@ -577,8 +577,9 @@ the expected answer): none.
   - `old-bookings`: `data/old-bookings.sql`
 - **GM side** (sealed, never shipped): `gm/answer-key.yaml`,
   `gm/notes.md`.
-- **Fake aging figures** (GM side, never mapped): none yet: a fake game
-  needs them, see "Fake aging".
+- **Fake aging figures** (GM side, never mapped): `nodes/bookings/wal-rate.yaml`,
+  `nodes/old-bookings/wal-rate.yaml`, `nodes/booking-app/service-times.yaml`,
+  `nodes/settlement/service-times.yaml`.
 
 ## Fake aging
 
@@ -605,11 +606,10 @@ starter pack or a handout.
 - **Setup time**, from the deploy to the restart, the wait for the anchor
   not counted: not measured: no short-game record,
   `tools/fake_aging/calibration/skerrow-ferries-cloud-short-game-*.txt`, yet.
-- **Measured figures**: `nodes/booking-app/service-times.yaml` missing:
-  `gmctl fill` refuses; `nodes/settlement/service-times.yaml` missing:
-  `gmctl fill` refuses; `nodes/bookings/wal-rate.yaml` missing: `gmctl
-  clean-restart` refuses; `nodes/old-bookings/wal-rate.yaml` missing:
-  `gmctl clean-restart` refuses.
+- **Measured figures**: `nodes/booking-app/service-times.yaml` present;
+  `nodes/settlement/service-times.yaml` present;
+  `nodes/bookings/wal-rate.yaml` present; `nodes/old-bookings/wal-rate.yaml`
+  present.
 
 ### Limits that touch its evidence
 
