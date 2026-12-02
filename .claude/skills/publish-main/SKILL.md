@@ -12,7 +12,8 @@ never reaches `main`: `game-mode/paths` lists it as dev-only.
 
 Sources: v0.7 master spec 8.2 (what `main` carries), 8.3 (this
 procedure) and spec D575 (one snapshot commit per publish, `main`'s
-history never rewritten, `dev` kept off the public remote); capture W1,
+history never rewritten), D726 (`dev` pushed to the public remote too,
+reversing D575's last clause); capture W1,
 items 2, 4 and 5, in `specs/versions/v0.7/wave-log.md`.
 
 ## When
@@ -69,7 +70,8 @@ wave, a chunk or a gate. If the owner has not named the commit, ask.
    `main` already carries that tree.
 
 4. **Never push.** Give the owner the printed push command. It runs only
-   on the owner's word, and `dev` is never pushed to the public remote.
+   on the owner's word. `dev` is pushed to the public remote too, also
+   only on the owner's word (D726).
 
 ## The checks
 

@@ -1028,3 +1028,20 @@ request flood cap option once spec-writer places it.
   reversing D575's last clause; the flood cap, the nginx rate limit and
   the CSRF check as an optional game option the GM sets at setup),
   their placement in wave 4, and capture W4.
+
+**Plan v12** (spec-writer `4747022`, spec D726–D729): D726 push both
+(reverses D575's last clause; v0.7 master spec §16 amended); D727 the
+request limits as one game option, `gmctl fit --request-limits on|off`,
+default `off` (master spec 8.7, interfaces §13, definition of done item
+13); D728 chunk 13 inserted, wave 4 runs 13 → 10 → 11 (13a GM side,
+Docker none; 13b the bastion, Docker heavy; no new dependency, nginx's
+`limit_req` built in); D729 capture W4 (interfaces §12). Lints clean.
+- Inserted chunk's documentalist peek: not applicable, no intent record.
+  No data register. No security-advisor preflight: no new dependency.
+- Driver: `publish-main`'s skill brought to D726 (its two "`dev` off
+  the public remote" lines).
+- For the owner: the option's default `off` (spec-writer's reading of
+  "optional, the GM's choice"); behind Swarm's ingress the nginx limit
+  is per game, not per player (recorded as accepted, defence in depth).
+- Left: master spec §16's "at most two chunk owners" predates D703;
+  the draft `scenario.yaml` header's "chunk 12" (chunk 11 rewrites it).
