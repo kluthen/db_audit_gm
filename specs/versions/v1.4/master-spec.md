@@ -1,0 +1,681 @@
+# db_audit_gm v1.4 — Master specification: the PL/pgSQL module
+
+Status: **consolidated on 2026-12-02, awaiting the owner's approval.**
+
+The owner asked for it on 2026-12-02 ("have the spec writer consolidate
+these new versions"), and the same day accepted every recommendation
+the research still held open ("i'll bow to your recomendations"). It is
+consolidated from the research record `specs/research/plpgsql/` and
+the owner's rulings of that day. Every point is stated as fact. Three
+points are the consolidation's own readings of those rulings, set out
+for review in context in section 18.
+
+Companions:
+
+- [trap-catalogue.md](trap-catalogue.md), the module's trap catalogue;
+- [access-model.md](access-model.md), a delta on the access model in
+  force at v1.1's release.
+
+## 1. Concept and objective
+
+The customer's systems use server-side code the way real shops do:
+triggers, functions behind an application's API, procedures run by
+nightly jobs, report functions, definer wrappers. Until now the game
+carried some of it in its domains, healthy and unremarked, and two
+faults changed it. v1.4 makes it a subject of the game:
+
+1. **Usage.** Players meet the customer's code while auditing, read it,
+   measure it, and fix it: by reporting a fault, editing an existing
+   function or procedure, or writing a new one.
+2. **Failure points.** The known ways server-side code goes wrong in
+   production (security, performance, transactions, correctness,
+   operations, monitoring blind spots) become a trap catalogue the GM
+   plants faults from.
+
+It is **an optional module**, not every game's baseline: a game has it
+when the GM chooses it, or when the initiator's brief asks for that
+technology to be present. It covers **trusted languages only**, SQL and
+PL/pgSQL, mostly PL/pgSQL. v1.4's own tests are **short and to the
+point**: they use the traps whose evidence is present at once. A full
+scenario built around server-side code comes in a later version.
+
+The objective is DBA work closer to production practice, where much of
+a database's behaviour, and many of its incidents, live in code the
+DBA did not write.
+
+## 2. Scope
+
+### In scope
+
+- The module and its opt-in, a `postgres` brick option `plpgsql`
+  (section 5).
+- The module's code in the existing domains and purposes, landing only
+  on a node with the option (section 6).
+- plpgsql_check in the `postgres` image (section 7).
+- What players read, measure and do, and their documentation
+  (section 8).
+- Fogbank's managed database: `track_functions` made modifiable,
+  plpgsql_check on the extension allowlist and the preloadable
+  libraries, an amendment to v1.1 (section 9).
+- An exporter query for function statistics and subtransaction waits,
+  and a Grafana panel (section 10).
+- The trap catalogue, two of its short traps written as fault
+  definitions and tested (section 11).
+- One short fixture scenario with the module, played through
+  (section 17).
+
+### Out of scope
+
+- **Untrusted languages**: plpython3u, plperl and plperlu are not
+  installed. The untrusted-language trap is catalogued for later.
+- **orafce and dblink**: Oracle-heritage code that writes server files
+  or opens "autonomous" connections. The heritage stays in its trusted
+  forms only (section 6.2).
+- **A full scenario** built around server-side code: a later version.
+- **Testing the tail and real-load traps** (aging classes T and R,
+  section 11.1): they stay in the catalogue, untested in v1.4.
+- **Version traps** (PostgreSQL 17's safe `search_path` during
+  maintenance, 15's `public` schema rights kept by an upgrade, an
+  extension updated with the engine): they belong to v1.2's upgrade
+  missions, as rows of an upgrade's trap catalogue, not to this module
+  (section 13).
+- **Event-trigger traps on a managed server**: event triggers need a
+  superuser, which a managed server's master user is not (section 9).
+- plprofiler, pldebugger and every other procedural language or
+  debugger (section 7.3).
+- pgwatch's function metric (section 10).
+
+## 3. Actors
+
+The actors of earlier versions stand, with their rights as the
+[access model](access-model.md) states. The module changes no actor's
+rights on a self-hosted node; it changes what Fogbank's provider
+accepts on a managed one.
+
+- **The players** read, measure, edit and create server-side code. On
+  a `fixable` node they are the superuser `dba`, as before, so every
+  such change is already open to them. On a `report-only` node they
+  read and report only, as for every other fault.
+- **The game assistant** reads the code as the players do and drafts
+  SQL and function code for them to run. It never runs a write.
+- **The GM agent** is unchanged: it plants through the seed and the
+  injection, judges through sealed checks, and takes no action during
+  play other than stopping the game.
+- **Fogbank's provider** accepts two more requests on a managed server
+  (section 9).
+
+## 4. Glossary (additions)
+
+| Term | Meaning |
+|---|---|
+| **Server-side code** | Functions, procedures and triggers stored in the database, in SQL or PL/pgSQL |
+| **The PL/pgSQL module** | The optional part of a game that brings more server-side code and the faults planted in it; on with the `plpgsql` option |
+| **`plpgsql` option** | The `postgres` brick option a node chooses to carry the module: `options: [plpgsql]` |
+| **Module material** | The server-side code a domain or purpose adds only on a node choosing the option |
+| **Aging class** | A trap's class by when its evidence exists: **S** (short: in the catalogs, or reproducible on demand), **T** (tail: statistics, the log or a job's runs, which start at the clean restart), **R** (real load: needs concurrent writers or hours of growth) |
+| **Collision fault** | A two-layer fault where the textbook fix for one trap breaks another part of the system; the sealed check judges both |
+
+## 5. The module and its opt-in
+
+### 5.1 An optional module
+
+- A game carries the module when its scenario chooses the `plpgsql`
+  option on at least one `postgres` node.
+- **Who chooses**: the initiator asks for it in the brief, by naming
+  the technology; the GM may choose it unasked, as with any other
+  design choice of a scenario.
+- **Without the option**, a game is exactly as before v1.4. The
+  server-side code the domains carry today (section 6.1) stays in every
+  game, as it is.
+
+### 5.2 The `plpgsql` option
+
+Declared in the `postgres` brick's `options:`, beside `monitoring`,
+under the options model in force since v0.5. A node chooses it with
+`options: [plpgsql]` (or with both options).
+
+It brings:
+
+- **the module material** of every domain and purpose loaded on that
+  node (section 6.2);
+- **the player documentation's module section** (section 8.4);
+- **the faults' precondition**: every fault of the module declares
+  `option_present: plpgsql`, the counterpart of the existing
+  `option_absent`, and `gmctl` refuses a fault instance whose node does
+  not choose the option.
+
+It brings **no software and no image change**: plpgsql_check is in
+every `postgres` image (section 7.1), inert until a `CREATE EXTENSION`,
+as pgaudit is installed in every image and turned on only by a seed.
+Options still change a node's setup at start, never its image.
+
+It creates **no role and no secret**. It does not create plpgsql_check
+in any database and does not preload it: the players create it, and a
+seed may preload it for its profiler when a scenario wants that.
+
+### 5.3 Trusted languages only
+
+- SQL and PL/pgSQL, with PL/pgSQL the main language of the module's
+  code.
+- No untrusted language is installed in the brick, so none can be
+  created, by a seed, a fault or a player.
+- PL/v8 and PL/Rust have no package for PostgreSQL 19 and were never
+  candidates.
+
+## 6. The customer's code
+
+### 6.1 What every game already carries
+
+Read in the code at the research's start. Every persistent routine pins
+its own `search_path`: **the healthy baseline is the safe form**, and a
+fault degrades it.
+
+| Where | What |
+|---|---|
+| `vet-portal` | the portal's API as `SECURITY DEFINER` functions in SQL and PL/pgSQL (login, session, activation, reset, consent), each `SET search_path = public, pg_temp`; definer helpers called from row-level security policies |
+| `vet-machinery` (biomed, vitals) | partition creation and drop in PL/pgSQL with `EXECUTE format('%I', '%L')`, two of them definer |
+| `vet-scheduling` | a set-returning `LANGUAGE sql STABLE` function for free slots; an `AFTER UPDATE ... FOR EACH ROW WHEN (...)` trigger in PL/pgSQL |
+| `shop-sales-reporting` (purpose) | `rpt.close_day()`, a set-based PL/pgSQL procedure with a pinned path and no `COMMIT`, run nightly by the purpose's runner |
+
+Two existing faults already change server-side code through a seed
+snippet: the close's procedure with its own time zone
+(`purpose-day-boundary-wrong-zone`), and a heavy rollup job on the
+database node (`purpose-heavy-job-on-database-node`). They are not part
+of the module and need no option.
+
+### 6.2 Where the module's code lives
+
+**In the existing domains and purposes**, never a new domain. Each
+domain or purpose that carries module material declares it in its
+`domain.yaml` or `purpose.yaml` with a new optional key:
+
+```yaml
+module_material:
+  plpgsql: data/plpgsql.sql      # run after the schema, the load and the derivation
+```
+
+- The file runs on a node only when that node chooses the option,
+  after the domain's or purpose's own schema, load and derivation, under
+  the same contract as its `load:` file.
+- It is **healthy code**, written as the customer's: it pins its path,
+  uses `format()` with `%I` and `%L` or `USING` for dynamic SQL, grants
+  `EXECUTE` to the one role that needs it. A fault degrades it.
+- The usage patterns it draws from, and their homes:
+
+| Pattern | Home | Runs how |
+|---|---|---|
+| `updated_at` and audit triggers, row and statement level | the shop's orders and customers; the clinic core's medical records | on every write by the producers |
+| counters or summary rows kept by triggers | the shop's stock, or the lab's daily counts | per insert |
+| `pg_notify` fan-out from a trigger | the lab's results, to the portal | per insert |
+| purge and archive procedures committing in batches | the portal's expired sessions and messages; the machinery's readings | nightly: a scheduler job, a crontab `psql -c 'CALL ...'`, or `pg_cron` |
+| ETL and upsert functions (`MERGE`, loops) | the purposes' targets (`rpt`, the head office's figures) | the purposes' runners |
+| report functions returning a table or a set | the reporting purposes; scheduling | the reporting side, Grafana |
+| `SECURITY DEFINER` wrappers for a monitoring or operations role | a database with a `monitoring` or operations role | on demand |
+| event triggers: DDL audit, a "no `DROP` in production" guard | one database per scenario at most, self-hosted only | on DDL |
+| Oracle heritage in trusted forms: package schemas (`billing_pkg.calc_invoice()`), package variables as `current_setting('pkg.var')`, `RAISE NOTICE` for `dbms_output` | one domain whose story has an Oracle past, as an optional story of its own | the domain's jobs |
+
+### 6.3 What v1.4 builds
+
+v1.4 writes the module material its fixture scenario and its two faults
+need (section 11.2), and enough around them that the code reads as a
+real shop's:
+
+- **the shop**: `updated_at` and audit triggers on its orders and
+  customers;
+- **the shop's sales reporting purpose**: an ETL function its runner
+  calls, loading the reporting target, the function the swallowed
+  exceptions fault degrades;
+- **a definer function** reached by an application role, the one the
+  unpinned path fault degrades (the portal's existing API serves, or a
+  definer wrapper in the module material: the build chooses, by the
+  fault's needs);
+- **a `SECURITY DEFINER` wrapper** for the `monitoring` role where a
+  node chooses both options.
+
+The rest of section 6.2's table is the catalogue of homes for later
+scenarios; each lands through the domain procedure when a scenario
+first needs it.
+
+### 6.4 Spoiler surfaces
+
+Function and trigger names, their comments and the code itself are
+spoiler surfaces, as seed files are today. The code reads like the
+customer's, never like a fault's description. A fault's degraded code
+reads like a plausible change by the customer's developers.
+
+## 7. The `postgres` brick
+
+### 7.1 plpgsql_check
+
+- **`postgresql-19-plpgsql-check` 2.11.1**, from PGDG's `trixie-pgdg`,
+  the brick's own source (verified in its package index on
+  2026-12-02), pinned as the brick pins `pg_cron` and pgaudit.
+- In every image; its 800 kB footprint does not justify an image
+  variant.
+- It needs a server package newer than 19.0-1, so it is installed in
+  the same `apt-get` as `postgresql-19`.
+- It is the players' main tool for the module: lint of every function,
+  injection-prone `EXECUTE`, hidden casts, dependencies on dropped
+  columns, and, with a preload, a per-statement profiler and tracer.
+- A dependency change: the security-advisor's check before the build
+  plan and after the change, and `.tech` brought up to date (section
+  14).
+
+### 7.2 Settings left at upstream's defaults
+
+The seeds keep these at their defaults, because the defaults are the
+blind spots players are expected to notice:
+
+- `track_functions = none`;
+- `pg_stat_statements.track = top`;
+- `auto_explain` not loaded;
+- `plpgsql.variable_conflict = error`;
+- `check_function_bodies = on`.
+
+A scenario changes one only as a fault or a deliberate story choice.
+
+### 7.3 Not shipped
+
+plprofiler (its last release was in 2024, and plpgsql_check's profiler
+covers it), pldebugger, pllua, plr, plsh, plv8, PL/Rust, orafce,
+plpython3u, plperl and plperlu.
+
+## 8. The players
+
+### 8.1 Reading the code
+
+- psql's `\df[+]`, `\sf`, `\dy`; `pg_get_functiondef(oid)`;
+- the catalogs: `pg_proc` (`prosecdef`, `proconfig`, `proacl`,
+  `provolatile`, `proleakproof`, `prosrc`), `pg_language`
+  (`lanpltrusted`), `pg_trigger` (`tgenabled`), `pg_event_trigger`,
+  `pg_db_role_setting`.
+
+`pg_proc.prosrc` is readable by every role, so a function's code is
+readable by the players and the assistant on any node they can connect
+to.
+
+### 8.2 Measuring it
+
+All reachable as `dba` on a self-hosted node:
+
+| Tool | How | What it shows | When off |
+|---|---|---|---|
+| `track_functions` | `SET` in a session, or `ALTER SYSTEM` and a reload | `pg_stat_user_functions`: calls, total and self time | an empty view; inlined SQL functions are never tracked |
+| `pg_stat_statements.track = all` | `ALTER SYSTEM` and a reload | nested statements (`toplevel = false`), PostgreSQL 19's generic and custom plan counts | only the top-level `SELECT f($1)` |
+| `auto_explain` with `log_nested_statements` | `LOAD 'auto_explain'` in a session, or preloaded | inner plans in the server log, read with pgBadger | one "Function Scan" plan per call |
+| plpgsql_check | `CREATE EXTENSION plpgsql_check`; the profiler needs the preload | static errors and warnings; a per-statement profile | nothing built in; `plpgsql.extra_warnings` covers part of it |
+| the server log | pgBadger, `less` | `CONTEXT: PL/pgSQL function f() line N` on errors | — |
+
+### 8.3 What players may do
+
+The accepted resolutions of a module fault are those of any fault, and
+for a fix, **any of**:
+
+- **report** the fault;
+- **edit** an existing function, procedure or trigger: `CREATE OR
+  REPLACE`, `ALTER FUNCTION ... SET`, `REVOKE EXECUTE`, `ALTER TABLE
+  ... ENABLE TRIGGER`;
+- **create** new code that replaces or wraps the faulty code.
+
+A sealed check judges **behaviour**, the state and the outcome of a
+run, **never the code's text**. A new function that replaces a faulty
+one passes as an edited one does, and a fix that is textually right but
+breaks the application fails.
+
+### 8.4 The player documentation
+
+The `postgres` brick's player documentation gains a section on
+server-side code, shown in a game whose node chooses the option. It
+names the tools of 8.1 and 8.2 generically: what each shows, how to
+turn it on, that plpgsql_check is installed and can be created. It
+holds no audit query that points at a particular fault.
+
+## 9. The managed database (Fogbank)
+
+**An amendment to v1.1's master spec, sections 7.4 (the parameter set)
+and 7.5 (extensions)**, made by v1.4. v1.1's documents are not changed
+on v1.1's branches: v1.4's build applies it to the provider, and v1.1's
+master spec gains a status note pointing here when v1.4 merges.
+
+- **`track_functions` joins the modifiable list**, with the values
+  `none`, `pl` and `all`. Today a managed server's function statistics
+  cannot be turned on at all: it is on neither the modifiable list nor
+  the master user's `SET` allowlist, and it stays off the latter, as it
+  is a superuser setting.
+- **plpgsql_check joins the extension allowlist**, through the action
+  "enable extension", **and the preloadable libraries** of
+  `shared_preload_libraries`, so its profiler can be preloaded by a
+  request and a reboot, as `auto_explain` can. Its settings
+  (`plpgsql_check.*`) join the modifiable list with it.
+- **Event-trigger traps are self-hosted only**: their faults'
+  `applies_to` leaves out `managed-db`.
+- The module's trusted-only scope matches the managed server's: the
+  master user may already create SQL and PL/pgSQL functions, definer
+  functions it owns, and triggers, and read `pg_proc`. The module adds
+  nothing else there.
+- A role default `session_replication_role = replica` is plantable on
+  a managed server as on a self-hosted one, as v1.1 left it open by
+  design.
+
+## 10. Monitoring
+
+Nothing in the game shows function statistics today: pgwatch runs its
+`basic` preset, which has no function metric, and the exporter has no
+such collector. v1.4 adds, in a game with the module:
+
+- **an exporter query**: `pg_stat_user_functions`' top functions by
+  self time, and the backends waiting on subtransaction events
+  (`SubtransSLRU`, `SubtransBuffer`) with `pg_stat_slru`'s
+  subtransaction rows;
+- **a Grafana panel** beside the statements' panel, drawing these
+  series.
+
+The seeds keep `track_functions` at its default, so **the function
+panel stays empty until the players turn function statistics on**: the
+blind spot is the trap, and the panel's emptiness is its evidence.
+
+pgwatch stays on its `basic` preset: its function metric needs a
+preset with initialisation SQL, which the brick avoids.
+
+**The exporter's reach.** The exporter has one data source, which names
+one database, and function statistics are per database. Its series
+cover the database its data source names. A scenario whose module code
+lives in another database points the exporter there, or accepts that
+the panel shows that database's functions only. How the query is
+carried is left to the build (section 18).
+
+**Fake aging.** Statistics are reset at the clean restart, so the
+function series start in the tail. A sealed check or a signature never
+relies on the function series' history in a fake-aged game.
+
+## 11. Faults and aging
+
+### 11.1 Aging classes
+
+Every row of the [trap catalogue](trap-catalogue.md) carries its class:
+
+- **S, short**: the evidence is in the catalogs (`pg_proc`,
+  `pg_trigger`, `pg_language`, grants) or in the state, made by the
+  seed or the injection and present after the fill; or the players can
+  reproduce it on demand. Fits a fake-aged game and a short test. Fake
+  aging `supported`.
+- **T, tail**: the evidence comes from statistics, nested statements,
+  the log or a job's runs, which start at the clean restart. Fake aging
+  `tail-only`, with a tail covering the run, or real aging.
+- **R, real load**: hot rows, deadlocks between triggers,
+  subtransaction contention need concurrent writers over time; the fill
+  emulates outcomes, not contention. `real-only` or a long tail; a
+  candidate for a long gating session, never a milestone's short test.
+
+**v1.4 tests the S traps only.** T and R traps stay in the catalogue
+and may be written and planted by the GM, untested by v1.4.
+
+### 11.2 From the catalogue to faults
+
+The catalogue is a menu: the GM picks a scenario's traps, and the owner
+does not. A row becomes a fault definition when a scenario first needs
+it. No module fault needs a new injection kind or resolution.
+
+**v1.4 writes two S faults**, the fixture's:
+
+- **`pg-definer-path-unpinned`** (security; a definer function with no
+  pinned `search_path`, with `PUBLIC` keeping `CREATE` on `public`):
+  - `applies_to`: `postgres` and `managed-db` (the master user owns
+    definer functions); `option_present: plpgsql`;
+  - injection: the function without its `SET` clause, and `CREATE` on
+    `public` granted back to `PUBLIC`; parameters: the function, the
+    database;
+  - aging: fake `supported`, no history;
+  - evidence: the `pg_proc` query; a name shadowed in `pg_temp` by a
+    low-privilege role;
+  - sealed check: the state (the path pinned with `pg_temp` last, or
+    every name qualified) **and** a run (the application still calls
+    the function successfully as its own role), so a fix that breaks
+    the function fails.
+- **`pg-etl-swallowed-exceptions`** (data integrity; an ETL function
+  with `WHEN OTHERS THEN NULL`, and a few bad rows in its source):
+  - `applies_to`: `postgres`; `option_present: plpgsql`; the purpose's
+    runner a parameter;
+  - injection: the handler in the function, and the bad source rows;
+  - aging: fake `supported` (the fill runs the ETL, and the missing
+    rows are state), no history;
+  - sealed check: judges a run: the next run loads every row or fails
+    loudly, and the missing rows are back. The run comes from the
+    control panel's `run-job` within the test (section 13).
+
+A sealed check that calls a function as an application role is new;
+the `gm_check` role and `check-psql` are expected to allow it, to be
+confirmed when the first is written.
+
+The catalogue sketches two T faults as well (a per-row audit trigger on
+a bulk-loaded table, and the purge's commit collision of 11.3). They
+are not written or tested in v1.4.
+
+### 11.3 Fixes that collide
+
+The two-layer faults of the catalogue's section 7. The first trap is
+planted where its textbook fix triggers the second; the sealed check
+judges both, secure and still working; the complaint names the first
+symptom only.
+
+- **Pinning the path disables `COMMIT`**: a procedure with a `SET`
+  clause, or a definer one, cannot run transaction control. A batching
+  purge with an unpinned path, fixed by adding `SET search_path`, fails
+  its next run with "invalid transaction termination". The accepted fix
+  qualifies the names in the body instead.
+- **Pinning the path disables inlining**: a `LANGUAGE sql` helper with
+  a `SET` clause is no longer inlined, and a report calling it per row
+  slows down after the security fix. The accepted fix qualifies the
+  names, or uses a `BEGIN ATOMIC` body.
+- **`SET plan_cache_mode` on a function**, the generic-plan fix, has
+  the same two side effects.
+
+A collision fault is the GM's to plant where the story needs it.
+
+### 11.4 Fake aging's cover of pinned paths
+
+The fill temporarily rewrites, then restores, the `proconfig` of
+routines that pin their `search_path`, so they read the virtual clock.
+
+- A trap that **adds** a pin is covered like any other routine.
+- A trap that **removes** a pin is not covered: the routine reads the
+  fill's session path and, through it, the virtual clock. The unpinned
+  path fault is therefore planted where the fill never runs its
+  function, or its definition documents the effect (section 18).
+- Either way the catalog row's new version is a documented limit of
+  fake aging, which a player auditing definer functions could notice.
+
+## 12. The game's agents
+
+- **The game assistant** reads the code as the players do and writes
+  SQL and function code for the players to run. It never runs a write;
+  asked to, it declines and tells the player to run it. A secret in a
+  function body is readable by it as by the players, which is that
+  trap's point. Its two definitions, Claude Code's and OpenCode's,
+  gain the module's reading tools in the same commit.
+- **The GM** is unchanged. It chooses the module when the brief asks
+  for it or when its design calls for it, picks the module's faults
+  like any other, and keeps the code's spoiler surfaces clean
+  (section 6.4).
+
+## 13. Dependencies on other versions
+
+- **v1.2's control panel**, built before v1.4: a fault whose sealed
+  check judges a run uses the panel's `run-job` action, "run the job
+  now", so a fix to a nightly job is judged within a short test rather
+  than at the job's schedule. `run-job` runs a scheduler job, so a
+  module job a short test must rerun is a scheduler job; one run by a
+  crontab or `pg_cron` waits for its schedule, and its fault is T.
+- **v1.2's engines** are not needed: the module targets PostgreSQL 19,
+  the current engine. Its version traps are rows of an upgrade
+  mission's catalogue, for v1.2's upgrade missions or a later version
+  of them; a catalogue row names the version its behaviour changed in.
+- **v1.1's managed database**: section 9 amends it.
+- **v1.3** (provider moves, not opened) is unrelated.
+
+v1.4 builds after v1.2.
+
+## 14. Security
+
+- **Dependency checks by the security-advisor**, before the build plan
+  and after the change: `postgresql-19-plpgsql-check` 2.11.1 in the
+  `postgres` image, and whatever the exporter's query carrier adds
+  (likely nothing). `.tech` brought up to date.
+- **No untrusted language** in the image, so no seed, fault or player
+  reaches the operating system through a procedural language.
+- **plpgsql_check is a superuser-created extension on a self-hosted
+  node** (the players are already superuser there) and an allowlisted
+  one on a managed server, created by the provider as for every
+  allowlisted extension.
+- **Secrets in function bodies** are a trap, planted as the customer's
+  own fake credentials, never a game secret.
+
+## 15. Skills and documents to update
+
+- `scenario-format`: the `plpgsql` option, `module_material:`,
+  `option_present`.
+- `game-master-setup`: choosing the module (the brief's request or the
+  GM's choice), the fixture's faults, the exporter's database.
+- `scenario-document`: the module listed with the node's options.
+- `network-overview`: unchanged (options are not on the overview).
+- `formats.md`, `bricks-and-faults.md` (the module's faults and their
+  families), `concept.md`'s glossary (section 4's terms).
+- The `postgres` brick's `brick.yaml`, `docs/gm.md` (an "option
+  plpgsql" section) and `docs/player.md` (section 8.4).
+- The `postgres-exporter` brick's documentation, and the Grafana
+  dashboard's.
+- The game assistant's two definitions (section 12).
+- v1.1's master spec: a status note pointing at section 9, at v1.4's
+  merge.
+
+## 16. Grounding: the existing system
+
+Read at the research's start (`dev` `6578d4b`).
+
+- **The `postgres` brick** installs PostgreSQL 19 from PGDG, pgBadger,
+  pgCluu, `pg_cron` and pgaudit (pinned, installed in every image,
+  turned on by a seed only). `auto_explain` ships with the server.
+  `pg_stat_statements` is created at initdb and preloaded by a seed.
+- **The players' role on a self-hosted node is `dba`, a superuser**:
+  creating and replacing functions, setting `track_functions`, loading
+  `auto_explain` and creating extensions are already open to them.
+- **Options** are declared by the brick and chosen per node; there is
+  one, `monitoring`. They change a node's setup at start, never its
+  image. Fault definitions already carry `option_absent`.
+- **Managed mode** (v1.1): the master user is not a superuser; its
+  `SET` allowlist has no `track_functions`; no untrusted languages, C
+  functions or event triggers; the modifiable list and the extension
+  allowlist as section 9 recalls.
+- **Monitoring**: pgwatch on `basic`; the exporter (0.21.1) has one
+  data source, no database auto-discovery, and no function statistics.
+- **Fake aging** keeps statistics off during the fill, resets them at
+  the clean restart, runs `pg_cron` and cron in the tail only, and
+  covers routines that pin their path.
+- **Faults**: 45 definitions; injection kinds `seed-file`, `state`,
+  `provider`, `parameter`, `topology`; sealed checks judging the state,
+  runs or triggers.
+- **At risk**:
+  - the `postgres` image and every stack test mounting it (one package
+    more);
+  - the domain and purpose loaders, which gain `module_material:`;
+  - Fogbank's provider vocabulary, which v1.1's tests cover;
+  - the fixture's ETL path, which the shop's sales reporting purpose
+    shares with its existing faults.
+
+## 17. Definition of done
+
+1. **The option**: `postgres` declares `plpgsql`; a node choosing it
+   deploys, its module material loaded; a node without it deploys as
+   before, with no module material; `gmctl` refuses a fault declaring
+   `option_present: plpgsql` on a node without the option.
+2. **The brick**: plpgsql_check 2.11.1 in the image; its tests pass;
+   `CREATE EXTENSION plpgsql_check` succeeds as `dba`, and
+   `plpgsql_check_function` reports on the module's functions; the
+   seeds' defaults of section 7.2 checked.
+3. **The module material** of section 6.3 loads, pins its paths, and
+   passes plpgsql_check with no error.
+4. **The two faults** of section 11.2: each planted test passes; each
+   sealed check fails on the planted state, passes on an edited fix and
+   on a created replacement, and fails on a fix that breaks the
+   application.
+5. **Fogbank**: a request setting `track_functions` is applied and
+   `pg_stat_user_functions` fills; a request enabling plpgsql_check is
+   applied, and its preload request waits for a reboot; the unpinned
+   path fault plants on a managed server.
+6. **Monitoring**: the exporter's query returns function and
+   subtransaction series with `track_functions` on, none with it off;
+   the Grafana panel shows them.
+7. **One short fixture scenario played through**, under thirty
+   minutes, on a minimal environment, fake-aged: the module on one
+   node, the two faults planted, the swallowed exceptions' fix judged
+   through the control panel's `run-job`. No real-aging run is a gate
+   item.
+8. **The game assistant**: its two definitions updated together; a
+   check shows it reads a function's code and drafts a fix, and
+   declines to run it.
+9. **Security**: section 14's checks done, `.tech` up to date.
+10. **The specs, skills and documents** of section 15 updated.
+
+## 18. Deferred, settled, and left to the build
+
+**Deferred**:
+
+- untrusted languages, orafce, dblink, and their traps;
+- a full scenario built around server-side code;
+- tests of the T and R traps, and the two T faults sketched in the
+  catalogue;
+- the version traps, to upgrade missions;
+- pgwatch's function metric.
+
+**Settled with the owner's acceptance of the research's
+recommendations (2026-12-02)**:
+
+- **The players' tools**: plpgsql_check 2.11.1, not preloaded; no
+  plprofiler or pldebugger. The alternative, the players on
+  `plpgsql.extra_warnings` and reading alone, was weaker and unlike a
+  DBA's kit.
+- **Where the code lives**: the existing domains and purposes, landing
+  only with the option. A new domain built around server-side code is
+  closer to the later full scenario than to this module.
+- **v1.2**: the control panel's run-now for short tests; the version
+  traps left to upgrade missions; v1.4 stands without v1.2's engines.
+- **Fogbank**: `track_functions` modifiable, plpgsql_check allowlisted
+  and preloadable, event triggers self-hosted only. Leaving managed
+  servers as they are would have left function statistics impossible
+  there, which no real provider does.
+- **Monitoring**: the exporter query and the Grafana panel, the seeds
+  keeping the defaults so the blind spot stays the trap.
+- **The opt-in**: a `postgres` brick option, per node as the code is,
+  rather than a scenario-level flag, one more format field.
+
+**For review in context** (the consolidation's readings of those
+rulings):
+
+1. **plpgsql_check in every image** (5.2, 7.1). The recommendation
+   gave it "with the option"; the options model keeps one image per
+   brick, options never changing it. The package is therefore in every
+   image, inert until created, as pgaudit is, and the option governs the
+   module material, the documentation and the faults. The alternative,
+   an image variant per option, is new machinery for 800 kB.
+2. **`module_material:` and `option_present`** (5.2, 6.2): the two
+   format additions the option needs, named here.
+3. **The exporter's reach** (10): its series cover one database, the
+   one its data source names.
+
+**Left to the build**:
+
+- **How the exporter's query is carried**: postgres_exporter 0.21.1's
+  custom-query file if that release still supports one, otherwise
+  another carrier; checked when the chunk starts, with the
+  security-advisor if it adds a dependency.
+- **The unpinned path fault and the fill** (11.4): planted where the
+  fill never runs its function, or the effect documented in the fault's
+  definition; the build chooses by where the function is called.
+- **Which definer function the unpinned path fault degrades** (6.3):
+  the portal's existing API or a wrapper in the module material.
+- **The scheduler and `CALL`**: whether the scheduler runs `CALL`
+  outside an explicit transaction, which a committing procedure needs,
+  was not checked; to check before a scenario relies on a scheduler job
+  calling one.
+- **A sealed check calling a function as an application role**
+  (11.2): confirmed when the first one is written.
