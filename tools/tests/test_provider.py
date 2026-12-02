@@ -15,6 +15,7 @@ import contextlib
 import datetime
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -978,7 +979,7 @@ class TestDrift(ProviderTest):
 
 
 SAMPLE = {"memory_current": 268435456, "memory_max": 1073741824, "oom_kill": 0,
-          "usage_usec": 0, "throttled_usec": 0, "df_used_kib": 1468006}
+          "usage_usec": 0, "throttled_usec": 0, "du_used_kib": 1468006}
 
 
 class TestSampling(ProviderTest):
@@ -987,7 +988,7 @@ class TestSampling(ProviderTest):
         super().setUp()
         self.docker.samples[self.service("db")] = dict(SAMPLE)
         self.docker.samples[self.service("archive")] = dict(SAMPLE, memory_current=26843545,
-                                                            df_used_kib=1153434)
+                                                            du_used_kib=1153434)
 
     def advance(self, seconds, **figures):
         self.clock.t += seconds
@@ -999,6 +1000,23 @@ class TestSampling(ProviderTest):
         # the sample's exec (chunk 7's hooks read db's status through psql first)
         call = [c for c in self.docker.calls if c[:2] == ["exec", "-i"] and "sh" in c][0]
         self.assertEqual(call[-4:], ["sh", "-s", "--", "/var/lib/postgresql/19/data"])
+
+    def test_storage_use_is_the_volumes_own_bytes_by_du(self):
+        # spec D751: `du -skx` on the mount path, never `df` (the host's filesystem)
+        line = [l for l in provider.SAMPLE_SCRIPT.splitlines() if '"$1"' in l]
+        self.assertEqual(len(line), 1)
+        self.assertIn('du -skx "$1"', line[0])
+        self.assertNotIn("df ", provider.SAMPLE_SCRIPT)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "base").mkdir()
+            (Path(tmp) / "base" / "1").write_bytes(os.urandom(3 * 1024 * 1024))
+            (Path(tmp) / "pg_wal").mkdir()
+            (Path(tmp) / "pg_wal" / "0001").write_bytes(os.urandom(1024 * 1024))
+            out = subprocess.run(["sh", "-s", "--", tmp], input=line[0], text=True,
+                                 capture_output=True, check=True).stdout
+        used = provider.parse_sample(out)["du_used_kib"]
+        self.assertGreaterEqual(used, 4096)            # data and WAL, everything under the mount
+        self.assertLess(used, 4096 + 64)
 
     def test_every_minute_into_the_game_hours_record(self):
         self.round()

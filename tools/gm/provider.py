@@ -490,13 +490,17 @@ def players_form(events):
 
 # --- Usage (master spec 6.10; W2 §4.5, §5.3) ---------------------------------------
 
+# Storage use is the volume's own bytes, `du` under its mount path in the
+# container; never `df`, which reads the host filesystem behind a local volume
+# (master spec 6.4; spec D751).
+
 SAMPLE_SCRIPT = """\
 cd /sys/fs/cgroup || exit 3
 printf 'memory_current %s\\n' "$(cat memory.current)"
 printf 'memory_max %s\\n' "$(cat memory.max)"
 while read -r k v; do case $k in oom_kill) echo "oom_kill $v";; esac; done < memory.events
 while read -r k v; do case $k in usage_usec|throttled_usec) echo "$k $v";; esac; done < cpu.stat
-if [ -n "$1" ]; then df -Pk "$1" | { read -r _; read -r _ _ used _; echo "df_used_kib $used"; }; fi
+if [ -n "$1" ]; then du -skx "$1" 2>/dev/null | { read -r used _; echo "du_used_kib $used"; }; fi
 """
 FIGURES = ("cpu_avg", "cpu_peak", "memory_avg", "memory_peak", "oom_kills", "throttled_seconds")
 
@@ -855,7 +859,7 @@ class Provider:
             oom = figures.get("oom_kill", 0)
             throttled = figures.get("throttled_usec", 0) / 1e6
         memory = figures["memory_current"] / t.memory if "memory_current" in figures else None
-        storage = round(figures["df_used_kib"] / 1024 ** 2, 2) if "df_used_kib" in figures \
+        storage = round(figures["du_used_kib"] / 1024 ** 2, 2) if "du_used_kib" in figures \
             else None
         self.samples[server] = (result.container, mono, figures)
         hour = hour_of(now)
