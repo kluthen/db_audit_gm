@@ -27,7 +27,7 @@ owner's batch.
   checks, the capacity and cost faults, the bricks that change.
 
 The worked example is the scenario
-[`skerrow-ferries-cloud`](skerrow-ferries-cloud/scenario.yaml).
+[`skerrow-ferries-cloud`](../../../scenarios/skerrow-ferries-cloud/scenario.yaml).
 
 **The research behind it** is on branch `research/fake-cloud`, under
 `specs/research/fake-cloud/`, and is cited, never copied:

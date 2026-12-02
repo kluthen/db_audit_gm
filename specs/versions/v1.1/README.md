@@ -57,7 +57,7 @@ The research is on branch `research/fake-cloud`.
 | [wave-log.md](wave-log.md) | The build's execution record | the driver's |
 | [fogbank-interfaces.md](fogbank-interfaces.md) | Capture W2: the labels, `implementation.yaml`'s provider block, the state file, events, requests and `requests.py`, the action registry, the secret's condition, which chunks 4 to 8 build to; capture W3 (§10): what a provider fault's sealed check receives, which chunk 9 builds to; §11, a server's swap; capture W4 (§12): the scenario document's Fogbank Cloud section, which chunks 10 and 11 build to; §13, the request limits' names, which chunk 13 builds | settled v7 (D699–D702, D704, D707, D712, D714–D717, D723, D724, D727, D729) |
 | [fogbank-cloud.md](fogbank-cloud.md), [fogbank-managed-db.md](fogbank-managed-db.md), [fogbank-console.md](fogbank-console.md), [fogbank-formats.md](fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; the working record until v1.1 is archived |
-| [skerrow-ferries-cloud/](skerrow-ferries-cloud/scenario.yaml) | The example scenario's draft: `scenario.yaml`, the answer key, the brief, the GM's notes | a draft out of the loader's reach until build plan chunk 11 moves it to `scenarios/` |
+| [skerrow-ferries-cloud/](../../../scenarios/skerrow-ferries-cloud/scenario.yaml) | The example scenario: `scenario.yaml`, the answer key, the brief, the GM's notes, its files and README | moved to `scenarios/` and completed by build plan chunk 11; loaded by `test_repo_scenarios_load` from then on |
 
 ## Open
 
