@@ -1045,3 +1045,5 @@ Docker none; 13b the bastion, Docker heavy; no new dependency, nginx's
   is per game, not per player (recorded as accepted, defence in depth).
 - Left: master spec §16's "at most two chunk owners" predates D703;
   the draft `scenario.yaml` header's "chunk 12" (chunk 11 rewrites it).
+
+**Chunk 13 dispatched** (coding-leader, chunk mode; split 13a, 13b).

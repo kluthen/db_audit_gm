@@ -106,7 +106,7 @@ released (G3).
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
 | 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
-| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | planned |
+| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | in progress (chunk 13) |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
@@ -1164,7 +1164,7 @@ Docker: light (one throwaway `v11test-` game, then
 
 ### Chunk 13 — The request limits, a game option
 
-Status: planned
+Status: in progress
 Wave: 4 (inserted, run first, before chunk 10; spec D728)
 Depends on: chunks 5, 6, 8 (merged)
 Architecture capture: none (master spec 8.7 fixes the behaviour,
