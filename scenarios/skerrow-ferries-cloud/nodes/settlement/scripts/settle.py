@@ -24,7 +24,7 @@ def settle(conns, options, log):
     zone = options.get("timezone") or "UTC"
 
     with db.cursor() as cur:
-        cur.execute("SELECT (now() AT TIME ZONE %s)::date - 1", (zone,))
+        cur.execute("SELECT (now() AT TIME ZONE %(zone)s)::date - 1", {"zone": zone})
         (night,) = cur.fetchone()
         start = datetime.datetime.combine(night, datetime.time())
         cur.execute("SELECT id, route_id FROM sailings")
@@ -70,11 +70,12 @@ def settle(conns, options, log):
     with db.cursor() as cur:
         for route, (count, amount, check) in sorted(routes.items()):
             cur.execute("INSERT INTO settlements (night, route_id, bookings, amount, status, settled_at)"
-                        " VALUES (%s, %s, %s, %s, %s, now())"
+                        " VALUES (%(night)s, %(route)s, %(bookings)s, %(amount)s, %(status)s, now())"
                         " ON CONFLICT (night, route_id) DO UPDATE"
                         "    SET bookings = excluded.bookings, amount = excluded.amount,"
                         "        status = excluded.status, settled_at = excluded.settled_at",
-                        (night, route, count, amount, "check" if check else "settled"))
+                        {"night": night, "route": route, "bookings": count, "amount": amount,
+                         "status": "check" if check else "settled"})
     db.commit()
     log(f"settled {night.isoformat()}: {sum(c for c, _, _ in routes.values())} payments"
         f" on {len(routes)} routes")
