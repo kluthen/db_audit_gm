@@ -1241,3 +1241,36 @@ GM, no hand-over.
 
 **Gate fix and G5 step A, second attempt** dispatched
 (coding-executor).
+
+**Gate fix `f107411`** (chunk 9's `f5` against v0.6's clean restart):
+`pg_stat_statements_reset()` inside its own block catching only
+`object_not_in_prerequisite_state`; checked both ways on a local
+PostgreSQL 18; a unit test and a check in `managed-stack-test.sh`
+(61 PASS); unit suite 1929 OK, 3 skipped.
+
+**G5 step A, second attempt** (2026-12-02 14:16–15:01 UTC, the harness
+route; lock held 44 min): clean restart passed with `f5`; **the GM
+did not hand over**; game torn down.
+- Harness: render `--test-tail-floor 25m --test-leave-out f1` (a
+  floor can't shorten a tail `tail_covers` sets: `f1` had to be left
+  out to stay short, against master spec 19's intent); deploy to fill
+  34 s; clean restart 21 s; `settle-payments` moved into the tail by
+  `gmctl exec` and put back byte for byte: killed (console "Out-of-memory
+  kills 1"). GM session `19a76f0c` (17 turns, $0.85): early check and
+  hand-over check pass, `f2`–`f5` present.
+- **Why the GM stopped**: `settlement`'s `scheduler.log`, which the
+  players' README points at, holds the fill's own error: `FillError: a
+  statement with positional parameters reads the database's clock: the
+  fill binds the virtual instant…`. Two defects: chunk 11's `settle.py`
+  (line 27, `now()` with a positional parameter) so the fill never
+  settled the virtual night; and v0.6's fill writing its own text into
+  a player-visible log.
+- **Readings** (CLI and console agree): `f3` peak 3.7% of `mem.l`
+  (cold cache after a 25-minute tail; expected about 15%); **`f4` 80.2
+  GiB of 200 GiB**: the host's `/var` filesystem, not the volume's
+  data: the provider's storage-use sampling reads the filesystem behind
+  a local volume. A defect, before G5 can count `f4`.
+- Also seen: the clean restart's WAL padding of 149.5 MB in 0.1 s, not
+  investigated.
+- Sent to spec-writer: the storage reading's method, `f1` under a short
+  harness tail, the fill's log leak, the expected readings.
