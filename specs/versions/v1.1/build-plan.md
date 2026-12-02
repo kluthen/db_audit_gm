@@ -1,6 +1,12 @@
 # v1.1 — Build plan
 
-Status: v11 (2026-11-27): chunk 12's stop (spec D724): a server's swap
+Status: v12 (2026-12-02): the owner's rulings after wave 3 (spec
+D726–D729): `dev` pushed too; the request limits, a game option set at
+`fit` (master spec 8.7), built by chunk 13, inserted into wave 4 and run
+first, its names in [fogbank-interfaces.md](fogbank-interfaces.md) §13;
+capture W4, the scenario document's Fogbank Cloud section, recorded
+(§12), chunks 10 and 11 brought to it, chunk 10 naming the option.
+v11 (2026-11-27): chunk 12's stop (spec D724): a server's swap
 set through the Engine API over `docker system dial-stdio`
 ([fogbank-interfaces.md](fogbank-interfaces.md) §11), with the engine
 floor checked before a game with servers deploys; chunk 12 gains
@@ -77,7 +83,10 @@ released (G3).
     applies;
   - chunk 6 moves every one on `bastion` 0.8.0 to 0.9.0.
 - **Pushes** run only on the owner's word, never from a chunk, a gate or
-  a skill.
+  a skill. Both `dev` and `main` are pushed to the public remote (spec
+  D726).
+- **Chunk 13 adds no dependency**: nginx's `limit_req` is built in, and
+  the wrapper's lock is Perl's core `flock`.
 
 ## Gates
 
@@ -97,7 +106,7 @@ released (G3).
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
 | 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
-| 4 | 10, 11 | wave 3. **Two chunks**: the example (11) needs every brick, fault and the request path merged; only the skills and the assistant (10), whose scenario-document template 11 uses, have the slack to join it. Its gate is the short play (G5) | planned |
+| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | planned |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
@@ -107,7 +116,9 @@ wave 1 ──> wave 2: 4 (fit, render) ──> 5 (provider)   [capture W2: label
 wave 2 ──> wave 3: 7 (managed actions, load-data's step, the fill on a managed server); 8 (request path; G4); 9 (five faults);
                    12 (servers with no swap, after 9)
                    run in the order 7, 8, 9, 12 (κ = 1)
-wave 3 ──> wave 4: 10 (skills, assistant) ──> 11 (the example)   [capture W4: the scenario document's Fogbank section]
+wave 3 ──> wave 4: 13 (the request limits; interfaces §13);
+                   10 (skills, assistant) ──> 11 (the example)   [capture W4: the scenario document's Fogbank section]
+                   run in the order 13, 10, 11 (κ = 1)
 wave 4 gate (G5) ──> release gate
 ```
 
@@ -124,7 +135,10 @@ wave 4 gate (G5) ──> release gate
     interface) that chunk 8 writes to and v1.2's panel will, and the
     brick secret's condition `only_with_provider_kind` that chunk 6's
     bastion declares.
-  - In wave 4, 10 → 11 is a chain of two, fixed by capture W4.
+  - In wave 4, 10 → 11 is a chain of two, fixed by capture W4
+    ([fogbank-interfaces.md](fogbank-interfaces.md) §12). 13 has no
+    edge in the wave: 10 names its flag from interfaces §13 (spec
+    D727), so it runs first only so that 10 documents a built flag.
 - **No shared source file** between chunks with no path between them:
   - in wave 1, 3 changes `bricks/postgres/` and the re-pins, while 1
     changes `tools/gm/model.py` and the skill's templates;
@@ -135,7 +149,11 @@ wave 4 gate (G5) ──> release gate
     `faults/`, `checks.py` and `model.py`'s sealed-check rules, after 7
     is merged (κ = 1); 12, inserted after 9 is merged, is `render.py`,
     `deploy.py`, `restart.py`, `provider.py`'s start of the servers,
-    `docker.py`'s swap call and the capacity fault's files.
+    `docker.py`'s swap call and the capacity fault's files;
+  - in wave 4, 13 is `tools/gm/` (`fit`, `localimpl`, `render`,
+    `provider`, the CLI's flag) and `bricks/bastion/`, 10 the skills
+    and the assistant's definitions, and 11 `scenarios/` and the v1.1
+    page's row.
 
 ## Workflow deltas
 
@@ -901,8 +919,9 @@ Docker: light
 Status: planned
 Wave: 4
 Depends on: chunks 1, 5, 8
-Architecture capture: W4: the scenario document's "Fogbank Cloud"
-section (servers, types, storage, budget, the bill at hand-over), which
+Architecture capture: W4, recorded
+([fogbank-interfaces.md](fogbank-interfaces.md#12-the-scenario-documents-fogbank-cloud-section-capture-w4)
+§12; spec D729): the scenario document's "Fogbank Cloud" section, which
 chunk 11 generates.
 Docker: none
 
@@ -911,14 +930,23 @@ Docker: none
 - Scope: in:
   - `game-master-setup` (the ratio, the provider's unit, the hand-over
     naming the console and the master user; planting with `gmctl
-    provider apply` and `params`, one setting a `params`, spec D712);
+    provider apply` and `params`, one setting a `params`, spec D712;
+    the request limits, `fit --request-limits on|off`, default `off`,
+    and when to turn them on: a bastion reachable beyond a trusted
+    network, a VPS-hosted game above all; master spec 8.7, interfaces
+    §13.1, spec D727);
   - `game-master-evaluation` (the events file, `expected_types`,
     `saving`, master spec 9.5; a provider check's too soon, capture W3
     §10.4, §10.5);
-  - `scenario-document`'s template (the Fogbank section);
+  - `scenario-document`'s template and skill, as capture W4 says: the
+    Fogbank Cloud section, a server's resources line, section 4's
+    servers, section 6's expected types, saving and `sealed_check.on`,
+    and the `python3` snippet that prices it (W4 §12.4);
   - `network-overview` (a server's kind and type in its sizing line);
   - `gmctl.md` (with the deployment's servers started at zero replicas
-    and their swap set to 0, master spec 6.9; spec D718);
+    and their swap set to 0, master spec 6.9; spec D718; `fit`'s
+    `--request-limits` and the provider block's `request_limits`,
+    interfaces §13.1);
   - the assistant's read verbs, in both dialects.
 - Files:
   - `.claude/skills/game-master-setup/SKILL.md`, `gmctl.md`;
@@ -934,13 +962,22 @@ Docker: none
   [6.9](master-spec.md#69-drift-restarts-fake-aging),
   [8.6](master-spec.md#86-the-game-assistant),
   [9.5](master-spec.md#95-how-evaluation-judges-capacity-and-cost-findings),
-  [8.2](master-spec.md#82-pages);
-  access model 5; item 8.
+  [8.2](master-spec.md#82-pages),
+  [8.7](master-spec.md#87-request-limits-a-game-option);
+  access model 5; item 8; capture W4
+  [§12](fogbank-interfaces.md#12-the-scenario-documents-fogbank-cloud-section-capture-w4);
+  interfaces [§13](fogbank-interfaces.md#13-the-request-limits-option).
 - Atoms: none.
 - Done when:
   - both assistant definitions load in their tools, allow the read
     verbs and deny the write verbs;
-  - the skills name every new step;
+  - the skills name every new step, the request limits' flag included;
+  - every line W4 adds to the template sits in a block a scenario
+    without `provider:` drops, so its document is unchanged (checked by
+    reading);
+  - W4's snippet, run on the example's draft, prints 1 014.00 € a
+    month, "over" by 164.00 €, 1 000.11 € for a 30-day period and
+    393.00 € after the expected changes;
   - `publish-main`'s spoiler check passes on the files it carries.
 - Verification: chunk checks (the agent-definition load check).
 - Split rule: 10a the GM's skills; 10b the assistant's two definitions
@@ -971,7 +1008,8 @@ Docker: light (fit and render only; the deploy is G5's)
   - the data files;
   - `f1`'s parameters gain `runner: settlement` and `key`, the key of
     `settle-payments` in its `jobs.yaml` (capture W3 §10.4);
-  - its README generated by the `scenario-document` skill.
+  - its README generated by the `scenario-document` skill, its Fogbank
+    Cloud section as capture W4 says.
 
   It lists no domains, so it has no data register and no network
   overview, as the format requires (master spec 12). Its `gm/notes.md`
@@ -981,10 +1019,14 @@ Docker: light (fit and render only; the deploy is G5's)
 - Spec sections:
   [master spec](master-spec.md#12-the-example-scenario) 12,
   [6.3](master-spec.md#63-types), [7.6](master-spec.md#76-logs),
-  [10.5](master-spec.md#105-the-five-new-faults); items 7, 10.
+  [10.5](master-spec.md#105-the-five-new-faults); items 7, 10; capture W4
+  [§12](fogbank-interfaces.md#12-the-scenario-documents-fogbank-cloud-section-capture-w4).
 - Atoms: none.
 - Done when:
   - `test_repo_scenarios_load` passes with it;
+  - its README's Fogbank Cloud section reads 1 014.00 € a month,
+    1 000.11 € for a 30-day period and 393.00 € after the expected
+    changes;
   - `gmctl fit` and `render` succeed on armenelos's declaration;
   - the data files load into a throwaway `postgres` 0.6.0;
   - the settlement script is killed at 256 MiB and completes at 512 MiB
@@ -1120,6 +1162,77 @@ Docker: light (one throwaway `v11test-` game, then
   deploy, restart, the fixture, the live test), 12b the hold's refusal
   and the capacity fault's files.
 
+### Chunk 13 — The request limits, a game option
+
+Status: planned
+Wave: 4 (inserted, run first, before chunk 10; spec D728)
+Depends on: chunks 5, 6, 8 (merged)
+Architecture capture: none (master spec 8.7 fixes the behaviour,
+[fogbank-interfaces.md](fogbank-interfaces.md#13-the-request-limits-option)
+§13 the names; spec D727).
+Docker: 13a none; 13b heavy (the bastion's image build and its stack
+test, under the lock)
+
+- Goal: the GM can turn on, at `fit`, the four request limits of master
+  spec 8.7 for a game at risk; with them off, a game plays exactly as
+  before.
+- Scope: in:
+  - `gmctl fit --request-limits on|off` (default `off`), its refusal on
+    a scenario without servers, and `request_limits` in the provider
+    block, a missing key read as `false` (§13.1);
+  - `render`'s `GM_REQUEST_LIMITS=on` on the bastion alone (§13.1);
+  - the provider's per-server limit in `route`: players' origins,
+    turn-taking verbs only, at 3 waiting, the outcome `refused` with
+    §13.1's text (§13.1);
+  - on the bastion (§13.2): the entrypoint's flag file and nginx's
+    `limit_req` on `POST` only, with the 429 page; the wrapper's pending
+    limit under `flock`, exit 3; the CLI's exit 2 on it; the form
+    handler's origin check (403) and its 429 on the wrapper's exit 3;
+  - `/docs/fogbank`'s one line that a busy console may ask to wait;
+    `docs/gm.md`'s option.
+
+  `bastion` stays 0.9.0, unreleased. Out: the GM's skills (chunk 10
+  names the flag).
+- Files:
+  - 13a: `tools/gm/__init__.py` (the flag), `tools/gm/fit.py`,
+    `tools/gm/localimpl.py` (the provider block, its reader),
+    `tools/gm/render.py`, `tools/gm/provider.py`;
+    `tools/tests/test_fit.py`, `tools/tests/test_render.py`,
+    `tools/tests/test_provider.py`;
+  - 13b: under `bricks/bastion/`: `rootfs/usr/local/sbin/gm-entrypoint`,
+    `rootfs/usr/local/sbin/gm-fogbank-request`,
+    `rootfs/usr/local/lib/gm/fogbank-form`,
+    `rootfs/usr/local/bin/fogbank`; `docs/fogbank.md`, `docs/gm.md`;
+    `tests/run-stack-test.sh`, `tests/stack.test.yml`.
+- Spec sections:
+  [master spec](master-spec.md#87-request-limits-a-game-option) 8.7,
+  [8.3](master-spec.md#83-forms), [8.4](master-spec.md#84-the-fogbank-cli),
+  [8.5](master-spec.md#85-the-request-spool),
+  [6.11](master-spec.md#611-how-the-gm-sets-it-up-and-runs-it); access
+  model 7; items 6, 11, 13; capture W2
+  [§6](fogbank-interfaces.md#6-requests-and-the-kinds-spools);
+  interfaces [§13](fogbank-interfaces.md#13-the-request-limits-option).
+- Atoms: none.
+- Done when:
+  - unit tests: `fit` records `request_limits` both ways and refuses
+    `on` without servers; `render` puts `GM_REQUEST_LIMITS=on` on the
+    bastion alone, and nothing when off; the provider refuses a fourth
+    waiting change from `cli` or `console` with the busy text, never a
+    `gm` request or a `download-log`, and refuses none when off;
+  - the bastion's stack test, off: 17 pending requests are written, a
+    form with a foreign `Origin` posts, and no `POST` gets 429;
+  - the stack test, on: the 17th pending request is refused with exit
+    3 and nothing written, the CLI exits 2 with the text, the form
+    answers 429 with it; a form with a foreign `Origin`, or a
+    `Sec-Fetch-Site: cross-site`, gets 403 before any wrapper runs; a
+    burst of `POST`s past 12 a minute plus 6 gets nginx's 429 page,
+    while the request's page (`GET`) does not;
+  - a game without servers renders and fits as before
+    (`test_render.py`, `test_fit.py`).
+- Verification: chunk checks.
+- Split rule: split, as the brief passes five source files, each half
+  its own commit: 13a the GM side (§13.1), 13b the bastion (§13.2).
+
 ## Release gate
 
 Against master spec
@@ -1127,7 +1240,7 @@ Against master spec
 [15](master-spec.md#15-the-release-gate), on `dev`, after wave 4's
 gate (G5), each test under 30 minutes, Docker under the lock:
 
-1. Items 1 to 11 on the merged code.
+1. Items 1 to 11 and 13 on the merged code.
 2. The full unit suite, the bricks' stack tests, the provider's stack
    test, and the regression smoke on `bookshop-new-server`.
 3. One short play of `skerrow-ferries-cloud` (fake-aged), its

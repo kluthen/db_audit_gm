@@ -32,6 +32,8 @@ spec D718) and the engine it needs (6.9; spec D724); the hold's refusal on a man
 when 7.6 has files to list (7.6, 12; spec D720); the log download form and
 the console's and CLI's request behaviour as built (8.3, 8.4; spec
 D721); the capacity fault's job at 02:00 (10.5, 12, 19; spec D722).
+After wave 3, on the owner's ruling: the request limits, a game option
+the GM sets at `fit` (6.11, 8.7, 11, 13, 14 item 13, 15; spec D727).
 
 The note below is the consolidation's, kept as written.
 
@@ -497,7 +499,8 @@ implementation's shift), shown in the console and kept for evaluation.
 ### 6.11 How the GM sets it up and runs it
 
 - **`gmctl fit`** derives the resources (6.5) and checks the expected
-  fixes.
+  fixes. Its `--request-limits on|off` (default `off`) sets the game's
+  request limits (8.7).
 - **`gmctl render`:**
   - labels each server's service;
   - renders a `managed-db` node in the `postgres` brick's managed mode
@@ -966,6 +969,61 @@ kind-agnostic, without building more than Fogbank's kind:
   when a player asks.
 - Both of its definitions change together.
 
+### 8.7 Request limits, a game option
+
+**The GM's choice, by the game's security risk** (spec D727). The
+players' requests are free by default. A game whose bastion is
+reachable beyond a trusted network, a VPS-hosted game reachable from
+the internet above all, turns the limits on, since each request makes
+work outside the bastion: the provider's queue, events, real resizes
+and reboots.
+
+- **Where it is set.** `gmctl fit --request-limits on|off`, default
+  `off`, recorded in `implementation.yaml`'s provider block and kept
+  for the game's life: a game restart keeps it; changing it is a new
+  `fit` and `render`. The scenario format gains no key: the choice
+  belongs to the game, not the scenario. A scenario without servers
+  refuses the flag `on`.
+- **What `on` turns on, together**, and none of it when `off`:
+  1. **The wrapper's pending limit.** `gm-fogbank-request` refuses a
+     new request when 16 of the players' requests are pending in the
+     spool (in `requests/` or `processing/`), counted under a lock with
+     the write, so concurrent calls cannot pass it. Nothing is written.
+  2. **The provider's per-server limit.** The provider refuses a
+     players' change (`resize`, `reboot`, `set-param`,
+     `enable-extension`) when 3 changes already wait in that server's
+     queue, the one in progress not counted. A log download never
+     queues and is never refused by it.
+  3. **The web front's rate limit**, as defence in depth: nginx's
+     `limit_req` on `POST /console/request` only, 12 a minute with a
+     burst of 6, answering 429. The request's page, a `GET` refreshed
+     every 3 seconds, is not limited.
+  4. **The form handler's origin check** (against cross-site request
+     forgery): a `POST` is refused when its `Sec-Fetch-Site` is present
+     and not `same-origin`, or its `Origin` is present and names
+     another host and port than the request's `Host`. A client sending
+     neither, `curl` on the bastion say, passes.
+- **The GM's requests** (origin `gm`) are never counted and never
+  refused by the limits.
+- **What the players see** when refused. Nothing changes and no request
+  is submitted, except under 2, where the refusal is the request's
+  event:
+
+| Limit | Console | CLI |
+|---|---|---|
+| 1 | the page "Request not submitted", status 429: "too many requests waiting (16); submit again once some are done" | the same text on stderr, exit 2 |
+| 2 | the request's page: "refused: busy: `<server>` has 3 changes waiting; submit again once one is done" | that outcome, exit 1 |
+| 3 | a static page in the console's style, status 429: "Too many requests: wait a minute, then submit again." | — (the CLI does not pass through the front) |
+| 4 | the page "Request not submitted", status 403: "this form must be sent from the Fogbank console" | — |
+
+- **The texts are the game's**, in the console's plain words, and
+  name no game, no GM and no option. The player documentation
+  (`/docs/fogbank`) says that a busy console may ask to wait, in one
+  line, whether the limits are on or not.
+- **The names** (the implementation's key, the bastion's variable and
+  file, the wrapper's exit) are [fogbank-interfaces.md](fogbank-interfaces.md)
+  §13's.
+
 ## 9. Pricing and the budget page
 
 ### 9.1 Prices
@@ -1194,10 +1252,10 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 | What | Change | Version |
 |---|---|---|
 | `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`, declared `only_with_provider_kind: managed-db`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
-| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; the master user's password on the home's Access section and in `~/.pgpass`, in a game with a `managed-db` server (7.2); `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
+| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; the master user's password on the home's Access section and in `~/.pgpass`, in a game with a `managed-db` server (7.2); `/docs/fogbank`, the player documentation of the console and the CLI; the request limits' bastion side, under the game's option (8.7: the wrapper's pending limit, nginx's rate limit, the form's origin check) | 0.9.0 |
 | `scheduler` | none | 0.4.0 |
-| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files, a secret's `only_with_provider_kind`, 7.2); `inject.py` (`load-data`'s step on a `managed-db` server, 7.2); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
-| Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget); `network-overview` (a server's kind and type in its sizing line) | — |
+| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5; `--request-limits`, 8.7); `render.py` (labels, managed mode, the bastion's initial state and price list; the request limits' variable on the bastion, 8.7); `provider.py`'s per-server limit (8.7); `localimpl.py` (the ratio, the provider's files, a secret's `only_with_provider_kind`, 7.2); `inject.py` (`load-data`'s step on a `managed-db` server, 7.2); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
+| Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the request limits and when to turn them on, 8.7, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget, the bill at the planted types and after the expected changes, the forecast at hand-over; [fogbank-interfaces.md](fogbank-interfaces.md) §12); `network-overview` (a server's kind and type in its sizing line) | — |
 | The game assistant, both dialects | 8.6 | — |
 
 **Dependencies.** Every image change goes through security-advisor's
@@ -1269,7 +1327,15 @@ appeared.
   ownership. The `vm` and plain modes run unchanged.
 - **`bastion` 0.9.0:** its stack test renders the console from a
   fixture state file, posts a form, and runs every CLI verb against a
-  fixture spool.
+  fixture spool. It runs the request limits both ways (8.7): with them
+  off, 17 pending requests are accepted, a cross-site form posts and no
+  429 comes; with them on, the 17th is refused, the nginx limit
+  answers 429 on `POST` and not on the request's page, and a cross-site
+  form is refused.
+- **The request limits' GM side:** unit tests of `fit`'s flag and its
+  record, `render`'s variable on the bastion only when on, and the
+  provider's busy refusal (players' origins only, never a log download
+  or a `gm` request, none when off).
 - **The loader:** every check of 10.4, both ways.
 - **The five faults:** each check, planted, reads `present`, and after
   its resolution reads `fixed`.
@@ -1305,13 +1371,16 @@ appeared.
 11. A scenario without `provider:` plays exactly as before: the
     regression smoke on `bookshop-new-server`.
 12. Release notes on v1.1's page.
+13. The request limits behave as 8.7 says, each of the four with the
+    game option on and none with it off, and the GM's requests are
+    never refused by them.
 
 ## 15. The release gate
 
 On `dev`, after the last wave's gate, each test under 30 minutes,
 Docker under the lock:
 
-- items 1 to 11 on the merged code;
+- items 1 to 11 and 13 on the merged code;
 - the full unit suite;
 - the bricks' stack tests;
 - the regression smoke;

@@ -663,3 +663,32 @@ Take the next number from `doc-ids`; no ID is reused.
   flags. Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#11-a-servers-swap)
   §11; [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9;
   [build plan](versions/v1.1/build-plan.md) chunk 12.
+- **D726 (2026-11-28, the owner; form by spec-writer): push both.**
+  `dev` is pushed to the public remote as well as `main` (published from
+  `dev` through `publish-main`), its answers public: "true game will be
+  spawned by the end users, these here are test subjects". Reverses
+  D575's last clause (`dev` off the public remote); pushes still run
+  only on the owner's word. Now in: [v0.7 master spec](versions/v0.7/master-spec.md#16-deferred-items-open-questions-and-points-left-to-the-build)
+  16.
+- **D727 (2026-11-28, the owner, "optional, the GM's choice by the
+  game's security risk"; form by spec-writer under the owner's
+  delegation): the request limits are one game option,** set at `fit`,
+  `off` by default: the wrapper's pending limit (16), the provider's
+  per-server limit (3), nginx's rate limit and the form's origin check,
+  as security-advisor proposed at wave 3's gate. A game choice, not a
+  scenario key: the risk is the host's, not the story's. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#87-request-limits-a-game-option)
+  8.7, 14 item 13; [access model](versions/v1.1/access-model.md#7-denial-behaviour)
+  7; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#13-the-request-limits-option) §13.
+- **D728 (2026-12-02, spec-writer under the owner's delegation): chunk
+  13 inserted into wave 4, first,** building D727 (13a the GM side, 13b
+  the bastion); wave 4 runs 13, 10, 11. 13 shares no file with 10 or 11
+  and depends on neither; 10 names the flag from interfaces §13, so no
+  chain of three forms. Now in: [build plan](versions/v1.1/build-plan.md#chunk-13--the-request-limits-a-game-option)
+  chunk 13, waves.
+- **D729 (2026-12-02, spec-writer under the owner's delegation): capture
+  W4, the scenario document's Fogbank Cloud section,** in section 3
+  after the nodes; the bill priced by `fogbank.py`, never by hand; after
+  the expected changes, a capacity instance priced at its first
+  expected type (the example's 393 €). Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#12-the-scenario-documents-fogbank-cloud-section-capture-w4)
+  §12; [build plan](versions/v1.1/build-plan.md) chunks 10, 11.

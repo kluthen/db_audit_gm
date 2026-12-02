@@ -908,6 +908,11 @@ runs after v0.7, with the assistant's stance items).
   remote (only game mode is pushed), a private remote optional for a
   backup. Rewriting `main`'s history was rejected: it needs a force-push
   that breaks every existing clone.
+  **Amended on 2026-11-28 (spec D726):** `dev` is pushed to the public
+  remote too, its answers public, since real games are spawned by end
+  users and these are test subjects. `main` still changes only through
+  `publish-main`, its history never rewritten, and every push still
+  waits for the owner's word.
 - **Left to the build**: the GM's split into named workflow skills
   (7.5); the empirical check's findings and their consequences (7.7);
   how OpenCode receives the game-mode text (7.7).
