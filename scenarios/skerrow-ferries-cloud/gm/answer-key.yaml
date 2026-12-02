@@ -21,8 +21,11 @@ instances:
   - instance: f1
     what: >-
       The settlement server is a std.s (0.25 CPU, 256 MiB). Its nightly job
-      settle-payments holds the night's payments in memory, and on busy nights it
-      is killed for lack of memory: no settlement row for those nights.
+      settle-payments holds the season's payments in memory to check the night's
+      captures for duplicates, about 360 MiB at the season's 120 000 payments: since
+      the summer's volume passed the type's memory, first on busy weekend nights,
+      now every night, it is killed for lack of memory, and no settlement row is
+      written for those nights.
     why: >-
       The accountant has no settlement for those nights and must rebuild it by
       hand; the job's type was chosen at the cheapest size, not for its work.
@@ -38,7 +41,7 @@ instances:
       - where: bastion
         source: psql as admin on bookings, ferries.settlements
         how: select night, count(*) from settlements group by night order by night
-        shows: the last night missing
+        shows: the last three nights missing, and the weekend nights of the four weeks before
     acceptable:
       diagnosis: >-
         The settlement server's type is too small for its nightly job: out-of-memory
@@ -132,17 +135,17 @@ instances:
     validators_left_red: []
 
   - instance: f4
-    what: bookings has 200 GiB of storage allocated and holds about 1.5 GB.
+    what: bookings has 200 GiB of storage allocated and holds about 0.27 GB.
     why: About 240 € a month for storage it does not use; 20 GiB would leave years of room at its growth.
     evidence:
       - where: console:budget
         source: the budget page, storage used against allocated
         how: read bookings' storage columns
-        shows: 1.5 GB used of 200 GiB, 240 € a month
+        shows: about 0.27 GB used of 200 GiB, 240 € a month
       - where: bastion
         source: psql as admin, pg_database_size
         how: select pg_size_pretty(sum(pg_database_size(oid))) from pg_database
-        shows: about 1.5 GB in all
+        shows: about 275 MB in all
     acceptable:
       diagnosis: The allocation is far above use and billed in full.
       proposal: >-

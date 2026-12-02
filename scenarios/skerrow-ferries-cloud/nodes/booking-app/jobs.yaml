@@ -1,0 +1,11 @@
+# Fixed-time jobs of Skerrow Ferries' booking application, in scenario time
+# (render writes them in UTC).
+jobs:
+  - name: release-holds
+    key: bookings.release-holds
+    connection: ferries
+    at: "*/15 * * * *"
+  - name: daily-manifest
+    key: sailings.manifest
+    connection: ferries
+    at: "30 5 * * *"
