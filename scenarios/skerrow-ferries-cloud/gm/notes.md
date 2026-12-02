@@ -1,8 +1,7 @@
 # skerrow-ferries-cloud: GM notes
 
 Fogbank Cloud's example scenario (spec D625, D643;
-[v1.1 master spec](../../master-spec.md) 12).
-**Not deployable until Fogbank is built.**
+[v1.1 master spec](../../../specs/versions/v1.1/master-spec.md) 12).
 
 ## The design in short
 
@@ -41,52 +40,37 @@ The bastion is not a server.
 - a `vm` database next to a managed one (`old-bookings` keeps `dba` and
   SSH).
 
-## Where this draft lives
+## Where it lives
 
 `tools/tests/test_model.py`'s `test_repo_scenarios_load` loads every
-folder under `scenarios/`. Under `scenarios/`, this draft failed it
-("incomplete: 29 missing item(s)"), as flag-and-refuse intends. So it
-waits here, under `specs/versions/v1.1/`, out of the loader's reach.
-The spec branch then merges into `dev` whole and green. Build plan chunk
-11 moves the draft to `scenarios/skerrow-ferries-cloud/` and completes
-it, and from that chunk on the test loads it.
+folder under `scenarios/`. The draft waited under `specs/versions/v1.1/`,
+out of the loader's reach, until build plan chunk 11 moved it here and
+completed it; from that chunk on the test loads it.
+
+## How it was completed (build plan chunk 11)
+
+- **`settle-payments`** (`nodes/settlement/scripts/settle.py`) holds the
+  season's payments in memory, one dictionary per payment with the card
+  of the provider's response, to check the night's captures for
+  duplicates: about 360 MiB at the data's 120 000 payments. Measured on
+  the data (scheduler 0.4.0 image, no swap, 2026-12-02): killed out of
+  memory at 256 MiB (`std.s`), completed at 512 MiB (`std.m`, `mem.s`)
+  with a peak of 356 MiB, in about 3 s. It grows by about 1 MiB a day of
+  bookings. The settlement's summary and `booking-app`'s two jobs peak
+  at about 21 MiB.
+- **The settlements' history** in the data: every night since the move,
+  but the weekend nights of the last four weeks and every night of the
+  last three, which the job did not finish.
+- **`bookings`' parameter set** uses `shared_buffers = {memory}/8`
+  (256MB at `mem.l`, 128MB at `mem.m`): the brick's envelope stops at
+  256MB, and the loader holds every value of the set, at the type, inside
+  it (master spec 10.4).
+- **`bookings`' seed** carries the brick's file logging
+  (`logging_collector = on`, master spec 7.6) and no
+  `shared_preload_libraries`: f5's pending value is the only one.
+- **The data's size**: `ferries` on `bookings` is about 270 MB (the card
+  provider's responses, about 1.6 kB each), `old-bookings`' about 30 MB.
 
 ## Missing items (the scenario-format skill's flag list)
 
-The loader would refuse this scenario today. Every item stays missing
-until Fogbank's build, and none is guessed here.
-
-- **The format's provider fields:**
-  - `provider:` at the scenario's top and on nodes;
-  - `expected_types` and `saving` in the answer key;
-  - the `console:<page>` evidence location;
-  - all in the v1.1 master spec 10.1 and 10.2, and not yet in the
-    templates or `model.py`.
-- **Bricks not built:** `postgres` 0.6.0 (the managed mode) and
-  `bastion` 0.9.0 (the console, the CLI, pgBadger).
-- **Faults not in the catalogue:** `capacity-undersized-server`,
-  `cost-idle-server`, `cost-oversized-server`,
-  `cost-storage-over-allocated` and `managed-pending-reboot`, each
-  0.1.0 (master spec 10.5). Their `fixed.sh` scripts, cited in
-  the answer key, don't exist.
-- **The starter pack:** `player/README.md`, `player/story.md`,
-  `player/issues.md`. The README names the settlement's job
-  `settle-payments` as one the players may move, to verify f1's fix.
-- **Node files:**
-  - `nodes/bookings/` and `nodes/old-bookings/` (`postgresql.conf`,
-    `pg_hba.conf`; the managed one in the provider's form);
-  - `nodes/booking-app/` (`queries.yaml`, `jobs.yaml`,
-    `schedule.yaml`);
-  - `nodes/settlement/` (`queries.yaml`, `scripts/`, `jobs.yaml`,
-    `schedule.yaml`). Its script `settle-payments` loads the night's
-    payments into memory, sized so a busy night passes 256 MiB and stays
-    well under 512 MiB.
-- **Data files:** `data/bookings.sql` and `data/old-bookings.sql`.
-- **Settled:** a `transformer` node needs no purpose. The loader
-  checks that role only as a purpose's part (`PART_ROLES` in
-  `tools/gm/model.py`), so `settlement` keeps it.
-- **Generated, later:** `README.md` (scenario-document). No data
-  register and no network overview: the scenario lists no `domains:`.
-- **Fake aging:** each new fault's `aging.fake` decides whether a fake
-  game may plant it. f1 needs the night's run in the real tail, or a
-  `supported` signature.
+None.

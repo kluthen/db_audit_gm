@@ -27,7 +27,7 @@ background: >-
   settlement for the night before, and query statistics, switched on in the
   console last month at the booking app vendor's request, never appeared. The
   bookings database is oversized for its use and its storage allocation is
-  ten times what it holds, while the settlement server is too small for its
+  far above what it holds, while the settlement server is too small for its
   nightly job. The data files create the roles skerrow (owner of the
   tables, no login), booking_app (the application's login), settlement
   (the nightly job's login) and accountant (read access to settlements); the
@@ -63,7 +63,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.9.0                # not built yet: the console, the fogbank CLI, pgBadger
+      version: 0.9.0                # the console, the fogbank CLI, pgBadger
                                     # (master spec 11)
     description: The integrator's jump host, where the staff open the Fogbank console.
     role: bastion
@@ -89,7 +89,7 @@ nodes:
   - name: bookings
     brick:
       id: postgres
-      version: 0.6.0                # not built yet: the managed mode (master spec 7.2)
+      version: 0.6.0                # the managed mode (master spec 7.2)
     description: The bookings database, Fogbank's managed PostgreSQL.
     role: database
     stateful: true
@@ -99,7 +99,7 @@ nodes:
       kind: managed-db
       type: mem.l                   # 1 CPU, 2 GiB; peak memory use about 15% of it (f3)
       storage:
-        size: 200G                  # holds about 0.2 GB (f4)
+        size: 200G                  # holds about 0.27 GB (f4)
         class: standard
       parameters:
         set:                        # each value, at the type, within the knob's envelope

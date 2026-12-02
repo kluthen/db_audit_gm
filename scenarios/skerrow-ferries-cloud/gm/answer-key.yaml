@@ -2,8 +2,7 @@
 # .claude/skills/scenario-format/templates/answer-key.yaml, with Fogbank Cloud's
 # fields (the v1.1 master spec 10.2: expected_types, saving, and the
 # evidence location console:budget and the like). Sealed: never shipped to any node, never shown
-# to the players before their final answer. NOT DEPLOYABLE YET: see scenario.yaml's
-# header and gm/notes.md, "Missing items".
+# to the players before their final answer.
 #
 # Prices below are after price_scale 3 (master spec 9.1), per month of 730 hours:
 #   bookings     managed mem.l 80 x 1.75 x 3 = 420, storage 200G x 0.40 x 3 = 240
