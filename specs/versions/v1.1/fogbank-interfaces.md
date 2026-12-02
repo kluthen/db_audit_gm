@@ -1,6 +1,8 @@
 # v1.1 — Fogbank interfaces (captures W2, W3 and W4)
 
-Status: v8 (2026-12-02), settled. v8: wave 4's notes on chunk 10's
+Status: v9 (2026-12-02), settled. v9: G5's third attempt, a new game's
+provider files set aside at `fit` (§5.2; spec D760) and the capacity
+check's moment and verdict (§10.4; spec D761). v8: wave 4's notes on chunk 10's
 template, a job's runs in section 6 and the template's lines as the
 snippet prints them (§12.3, §12.4; spec D733). v7: capture W4, the scenario
 document's Fogbank Cloud section (§12; spec D729), and the request
@@ -440,6 +442,11 @@ The other texts are the handlers' own.
   (§5.3) to `provider-usage-<the same stamp>.yaml`. The next event is
   `seq` 1, and the new game's hours start from its `use_since` (§4.2;
   spec D704).
+- **A new game** (spec D760): `fit`, when it gives the playground a new
+  game id over a previous game's local implementation, calls the same
+  `provider.rotate_events()` and removes `provider-status.json`, before
+  it writes the new implementation. Its provider's `recover_statuses()`
+  then reads only its own game's events.
 - **Who reads the current file:** the evaluation and the sealed checks
   (master spec 10.3).
 
@@ -879,18 +886,25 @@ file whose `type` is `CHECK_SERVER_TYPE`, whose `cpu_peak` and
 
   The `CHECK_SERVER_*` and `CHECK_USE_*` figures are the instance's node's,
   the server's, wherever the check runs.
-- **The judged moment:** `CHECK_SINCE`, as for any check judging runs
-  (the hand-over, before it the planting, raised by `--since`; the check
-  raises it to the runner's last reload), raised on the GM side to
+- **The judged moment:** `CHECK_SINCE` (the hand-over, before it the
+  planting, raised by `--since`), raised on the GM side to
   `CHECK_SERVER_TYPE_SINCE` when that is later. A run before the resize
-  never counts: 10.5 judges the job's next run.
-- **The verdict:**
+  never counts: 10.5 judges the job's next run. Unlike other checks
+  judging runs, this one is **not** raised to the runner's last reload
+  (spec D761): a completed run proves the job fits the type it ran on,
+  and the starter pack's "put it back and reload" after a test run
+  would otherwise push the moment past that run.
+- **The verdict** (spec D761):
   - without `CHECK_EXPECTED_TYPES` (a `report` instance): present
     throughout, judged on the report;
-  - `CHECK_SERVER_TYPE` not one of `CHECK_EXPECTED_TYPES` or larger:
-    present;
-  - a run of `job` completed since the judged moment (`check-runs
-    since`, then `check-runs runs <job> <since>`): fixed;
+  - a run of `job` completed since the judged moment (`check-runs runs
+    <job> <CHECK_SINCE>`): fixed, whatever the type. On the planted
+    type the job was changed to fit it (the run proves it: the
+    precondition kills every run of the unchanged job there); on one
+    of `CHECK_EXPECTED_TYPES` or larger, the resize fixed it. The line
+    says which;
+  - else `CHECK_SERVER_TYPE` not one of `CHECK_EXPECTED_TYPES` or
+    larger: present;
   - else too soon, with the time to the job's next run (`check-runs
     next <job>`), as every check judging runs.
 - **"Without an out-of-memory kill" is the run's completion.** A kill

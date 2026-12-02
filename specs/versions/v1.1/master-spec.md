@@ -44,7 +44,11 @@ second attempt: a server's storage use is its volume's own bytes (6.4,
 6.10; spec D751); `f1` kept in the tests' short play by a harness flag
 (19; spec D752); a fill's own refusal fails the fill, never a
 player-visible log line, amending v0.6 (6.9; spec D753); the capacity
-fault's job left out of the fill (6.9, 10.5; spec D754).
+fault's job left out of the fill (6.9, 10.5; spec D754). From G5's
+third attempt: a new game's files start empty, the previous game's set
+aside (6.9; spec D760); the capacity fault fixed by a change to the job
+as well as by a resize (10.5; spec D761); one chunk owner at a time, as
+built (16; spec D703).
 
 The note below is the consolidation's, kept as written.
 
@@ -479,6 +483,9 @@ implementation's shift), shown in the console and kept for evaluation.
   ones, and recomputes the bill (9.2). The use figures start again from
   the new game's first sample. The players' changes are lost, like
   their other changes.
+- **A new game** fitted on a playground whose previous game is over
+  sets that game's events and usage files aside in the same way, so its
+  provider, its console and its checks read only its own (spec D760).
 - **Fake aging.**
   - The bill needs no history (9.2).
   - On a `managed-db` server the fill cannot use `ALTER SYSTEM`
@@ -1258,7 +1265,7 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 
 | Fault | Family | Applies to | Planted as | Resolutions | Reads `fixed` when |
 |---|---|---|---|---|---|
-| `capacity-undersized-server` | `capacity` | `scheduler` 0.4.0, `postgres` 0.6.0 | the server's `type` (`seed`) | `fix`, `report` | the type is one of `expected_types` or larger, and the named job's next run completed without an out-of-memory kill (judges runs) |
+| `capacity-undersized-server` | `capacity` | `scheduler` 0.4.0, `postgres` 0.6.0 | the server's `type` (`seed`) | `fix`, `report` | a run of the named job completed without an out-of-memory kill since the hand-over and the type's last change, whether the type was resized to one of `expected_types` or larger or the job changed to fit the type (judges runs; spec D761) |
 | `cost-idle-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 (`vm`) | a server nothing uses (`seed`) | `report`, `propose` | never in play: judged at the final answer, `present` expected |
 | `cost-oversized-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | a type far above peak use (`seed`) | `report`, `propose`, `fix` | the type is at most the instance's `target`, and peak use since (CPU and memory) stays under 90% of it with no out-of-memory kill, over at least one closed game hour: too soon before (spec D716) |
 | `cost-storage-over-allocated` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | an allocation far above use (`seed`) | `report`, `propose` | judged at the final answer: an allocation cannot shrink in place |
@@ -1447,7 +1454,7 @@ Docker under the lock:
 
 - **When.** The build starts once v1.0 is released.
 - **Docker and concurrency.** Docker runs are serialised under the
-  project's lock, and at most two chunk owners are active at a time.
+  project's lock, and one chunk owner is active at a time (spec D703).
 - **No data preflight:** the repository keeps no data register.
 - **Dependency checks.** The bastion's new packages (`fcgiwrap` with
   `spawn-fcgi`, `sudo`, pgBadger) and the `postgres` rebuild go through

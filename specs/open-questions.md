@@ -487,6 +487,16 @@ written, until v1.1 is archived.
   (proposed): at `scheduler`'s next version the fill re-raises its own
   refusal, so the line is never written. Refs:
   [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
+- **O355** (after v1.1, raised 2026-12-02 from G5, D761) — The put-back
+  reload and checks judging runs. The starter packs say to move a job's
+  time, reload, see it run, then put it back and reload; v0.4's judged
+  moment (12.1) is raised to the runner's last reload, so that test run
+  never counts and a nightly job's fix reads too soon, undetermined at
+  the final answer (`tarnbeck-outdoor-shop`'s purpose faults; v1.1's
+  capacity check opts out, D761). Default (proposed): raise the moment
+  to the last reload that changed the job's query or script (the
+  `loaded` file's digests), not one that only moved its time. Refs:
+  [v0.4 master spec](versions/v0.4/master-spec.md) 12.1.
 
 
 ## v1.2: closed, kept until v1.2 is archived

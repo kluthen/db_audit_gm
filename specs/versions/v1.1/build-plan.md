@@ -1,6 +1,11 @@
 # v1.1 — Build plan
 
-Status: v14 (2026-12-02): G5's second attempt settled (spec
+Status: v15 (2026-12-02): G5's third attempt triaged (spec
+D760–D765): G5 cleared, no fourth attempt; five fixes before the merge,
+each with its files and check ("After G5: the gate's fixes"); fix 7's
+padding figures and `f3`'s bound settled; `py_compile` writes no
+`__pycache__/` in the tree (workflow deltas).
+v14 (2026-12-02): G5's second attempt settled (spec
 D751–D755): the gate's fixes before a third attempt, each with its
 files and check (measurements, "Before G5's third attempt"), and the
 `f3`/`f4` readings checked against bounds.
@@ -105,7 +110,7 @@ released (G3).
 | G2 | `v1.1-fogbank-spec` merged into `dev` (after `doc-ids compare dev v1.1-fogbank-spec`; the example's draft stays under `specs/`) | owner's word, driver | wave 1 | done (2026-11-24, `dev` `e009486`, spec D678) |
 | G3 | v1.0 released: its release gate passed, merged into `dev` | v1.0's wave driver, owner | wave 1 | done (2026-11-24, on the owner's word without a gate of its own, spec D674) |
 | G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates, under D648's exposure class (spec D681) | security-advisor, called by the driver | chunks 3, 6, 8 | preflight run 2026-11-24 ([wave log](wave-log.md)): chunk 3 clear; chunks 6 and 8 cleared by the decisions taken under the owner's delegation: pgBadger's Perl XS dependencies accepted until a Debian 13 fix or 2027-02-01 (spec D682; its `.tech` note is security-advisor's, at the wave gates: wave 1's for `postgres`, wave 2's for the bastion); `fcgiwrap` as `www-data` through the wrapper, with its conditions (spec D683), and `sudo` for the wrappers only (spec D684), both in chunk 8 |
-| G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10). Waits for the example's measured figures, the gate's first step (measurements; spec D732), and from its third attempt for the gate's fixes (spec D751–D755) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
+| G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10). Waits for the example's measured figures, the gate's first step (measurements; spec D732), and from its third attempt for the gate's fixes (spec D751–D755) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | done (2026-12-02, third attempt, spec D765); its fixes ("After G5") before the merge |
 | G6 | Fake aging on a `managed-db` server (spec O330): the deploy's hold and the fill set server settings with `ALTER SYSTEM`, which `allow_alter_system = off` refuses there, to `postgres` too; ruled, and placed in a chunk, before wave 3's preflight | spec-writer, under the owner's delegation (the driver may ask the owner) | wave 3 (the chunk it is placed in); G5 | done (2026-11-24, spec D694: the include's GM-marked lines, chunk 7) |
 
 ## Waves
@@ -115,7 +120,7 @@ released (G3).
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
 | 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
-| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | chunks merged (13, 10, 11); the gate (G5) next |
+| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | chunks merged (13, 10, 11); G5 cleared; the gate's fixes after G5 next, then the merge on the owner's word |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
@@ -192,7 +197,10 @@ wave 4 gate (G5) ──> release gate
   security-advisor updates.
 - **Chunk checks**, in addition to the model's:
   - Python: `python3 -m unittest discover -s tools/tests -t .`, and
-    `python3 -m py_compile` on Python outside the suites;
+    `python3 -m py_compile` on Python outside the suites, with
+    `PYTHONPYCACHEPREFIX` set to a scratch directory: a `__pycache__/`
+    left in a seed folder fails the scenario's load (a seed folder holds
+    files only);
   - shell: `sh -n` on every shell file touched, and `shellcheck` when
     installed;
   - YAML and JSON: every file touched parses;
@@ -216,7 +224,8 @@ wave 4 gate (G5) ──> release gate
     game;
   - at wave 4, first the example's measured figures (below; spec
     D732), then G5; before G5's third attempt, the gate's fixes
-    (below; spec D751–D755).
+    (below; spec D751–D755); after G5, its fixes (below; spec
+    D760–D764), then the full quality command once more.
 
 ## Measurements and hand checks
 
@@ -228,7 +237,8 @@ wave 4 gate (G5) ──> release gate
 | A resize's downtime as a client sees it (research P2's 4 s, for comparison) | wave 2's gate | done: 8.83 s, 8.99 s, 9.03 s (armenelos, 2026-11-26; `archive` `std.s` ⇄ `std.m` by `gmctl provider apply`, `pg_isready` every ~0.18 s from the bastion, every failed probe "no answer"); master spec 6.8 now says about 9 s (spec D710) |
 | The example's bill: 1 014 € a month at the planted types and 393 € a month after the expected changes; at hand-over, the spend to date and 9.3's forecast, 786.20 € and 1 000.11 € for a hand-over on 24 November at 14:00 (not the monthly 1 014 €; spec D687); to the cent (master spec 12, 14 item 7) | chunk 2's unit test; the live figures at G5, against 9.2 and 9.3 for that game's period and hand-over | both |
 | The example's measured figures: `nodes/booking-app/service-times.yaml`, `nodes/settlement/service-times.yaml`, `nodes/bookings/wal-rate.yaml`, `nodes/old-bookings/wal-rate.yaml` (master spec 12; spec D732) | wave 4's gate, its first step, before G5: the driver, or a chunk owner it briefs; Docker: heavy | the four files with their `source:`, the calibration records in `tools/fake_aging/calibration/`, the README regenerated, one commit on the wave branch; the run's timeline in the wave log |
-| The example's use and storage readings: `f3`'s peak memory under 20% of `mem.l` and `f4`'s storage under 1 GB used of 200 GiB (spec D755), as the console shows them on the live game | G5, at the hand-over | the figures read, in the wave log, each inside its bound; one outside goes back to spec-writer |
+| The example's use and storage readings: `f3`'s peak memory at most 25% of `mem.l` (spec D762) and `f4`'s storage under 1 GB used of 200 GiB (spec D755), as the console shows them on the live game | G5, at the hand-over | done (third attempt): `f3` 20.0%, `f4` 0.6 GiB |
+| The WAL padding at the clean restart: `padded_bytes` from 24 × `bytes_per_hour` to that plus two WAL segments (the two switches), `pg_wal_bytes` up to `max_wal_size` (recycled segments; spec D763) | G5 | done (third attempt): `bookings` +24 MB, `old-bookings` +25 MB; `pg_wal` 285 MB and 67 MB |
 | The example's short play | G5 | the transcript's summary and the GM agent's evaluation, in the wave log |
 
 **How the example's figures are measured** (spec D732). A short real
@@ -293,7 +303,9 @@ by hand.
 
 ### Before G5's third attempt: the gate's fixes
 
-From G5's second attempt (spec D751–D755). The gate's coding-executor
+Done: in before the third attempt (fixes 1–6; the wave log); fix 7's
+figures settled by spec D763. From G5's second attempt (spec
+D751–D755). The gate's coding-executor
 makes them on the wave branch, before the attempt; unit suite and
 `py_compile` after, the provider's stack test (`provider-stack-test.sh`)
 again for fix 1, under the lock.
@@ -346,23 +358,109 @@ again for fix 1, under the lock.
    `pg_database_size` evidence, about 275 MB, kept); the README
    regenerated by the `scenario-document` skill. Check:
    `test_repo_scenarios_load`; G5's readings inside the bounds.
-7. **The WAL padding's figures** (a check, no change). The third
-   attempt's clean-restart record for `bookings`: `padded_bytes` about
-   24 × `nodes/bookings/wal-rate.yaml`'s `bytes_per_hour`, and
-   `pg_wal_bytes` at 98 to 100% of it (v0.6 master spec 18). The time
-   has no bound: 0.1 s is under v0.6's 0.5 to 2.5 s, plausible for
-   150 MB written to the page cache. Either figure off goes back to
-   spec-writer.
+7. **The WAL padding's figures** (a check, no change): read at the
+   third attempt, settled by spec D763 (measurements).
 
 The third attempt's harness: `render --test-tail-floor 25m
 --test-hand-run f1` (no `--test-leave-out`), `settle-payments` run once
 by hand inside the tail as in the second attempt, a recorded step. G5
 then proves of `f1`: planted at `std.s` through deploy, fill and clean
 restart; the hand run killed, seen on the console (out-of-memory kill),
-in the CLI and in `settlement`'s log; the GM's evaluation counting it.
+in the CLI and in `settlement`'s log (a start with no end, then the
+scheduler's restart); the GM's evaluation counting it.
 It does not prove the 02:00 run firing on its own in a full tail; the
 tail's sizing is unit-tested (fix 2) and the scheduler's schedule is
 v0.6's.
+
+### After G5: the gate's fixes
+
+From G5's third attempt (spec D760–D765). G5 is cleared (spec D765):
+these fixes go in on the wave branch before the merge, made by the
+gate's coding-executor, and are checked by their unit tests, not by a
+fourth play. After them: the full unit suite, `py_compile` (under
+`PYTHONPYCACHEPREFIX`), `sh -n` on the shell files touched, and, under
+the lock, the provider's stack test (`provider-stack-test.sh`) and the
+provider faults' test (`provider-faults-test.sh`), whose verdicts stay
+as they are. Docker: light.
+
+1. **A new game's `fit` sets the previous game's provider files
+   aside** (spec D760; master spec 6.9; interfaces §5.2).
+   `tools/gm/fit.py`: when `fit` gives the playground a new game id
+   (`_game_to_keep` returned None) over a local implementation that
+   holds a previous game's state, it calls `provider.rotate_events(ldir)`
+   and removes `provider-status.json`, before writing the new
+   implementation; a refit of the same game changes nothing;
+   `tools/tests/test_fit.py`. Check: a unit test with a torn-down local
+   implementation holding `provider-events.yaml`, `provider-usage.yaml`
+   and `provider-status.json`: after `fit`, none of the three is there,
+   the two set aside under one stamp; a refit keeping the game id
+   leaves the files as they were.
+2. **The capacity fault is fixed by a change to the job as well as by a
+   resize** (spec D761; master spec 10.5; interfaces §10.4).
+   - `faults/capacity-undersized-server/checks/fixed.sh`: the judged
+     moment is `CHECK_SINCE` as given (no `check-runs since`, so not
+     raised to the runner's reload); the verdict order is a report
+     instance present; a completed run of `FAULT_JOB` since the moment
+     fixed, whatever the type, its line saying "the job changed to fit
+     `<type>`" on a type below every expected type and "resized to
+     `<type>`" otherwise; else a type below every expected type
+     present; else too soon, as now.
+   - `fault.yaml`: the header comment and `acceptance.fix` (a resize to
+     one of the expected types or larger, or a change to the job that
+     makes it fit the type; either way its next run completed without an
+     out-of-memory kill and the night's work done; the report states the
+     monthly cost of a resize, none for a change to the job); `version`
+     0.2.0, and `f1`'s `fault.version` in the example's `scenario.yaml`
+     and every test naming the fault's version with it.
+   - `gm.md`: "Fix paths" and "Sealed check" as above.
+   - `.claude/skills/game-master-evaluation/SKILL.md`: the capacity
+     check's bullet ("A provider fault's check") as above: not raised
+     to the reload, a completed run fixed on any type.
+   - Check: a unit test in `tools/tests/test_fake_aging_faults.py`
+     running a copy of `fixed.sh` whose `CHECK_RUNS` points at a stub
+     printing set runs. G5's own case reads fixed: `std.s`, expected
+     `std.m mem.s`, `CHECK_SINCE` 2026-12-02T17:00:47Z, a run
+     17:13:00 to 17:13:00, a reload at 17:13:11. Also: the same at
+     `std.m` fixed (resized); `std.s` with no completed run present;
+     `std.m` with none too soon (`remaining=`); no expected types
+     present.
+3. **The example's key follows what G5 read** (spec D761, D762).
+   `scenarios/skerrow-ferries-cloud/gm/answer-key.yaml`, `f1`:
+   - `acceptable.fix`: also `settle.py` changed so the run fits `std.s`
+     (the duplicate check in the database, say), its run completed and
+     the night settled (a `settlements` row); the report states the
+     change, at no monthly cost;
+   - `sealed_check.notes`: the new verdict (fix 2);
+   - the node evidence's `shows`: the run's `phase=start` at 02:00 with
+     no `phase=end`, then the scheduler's restart (`state
+     state=running`), no rows written;
+   - the `settlements` evidence's `how`: as `admin`, after granting
+     itself a role it administers that reads the table (`accountant`),
+     revoked after.
+
+   `f3`'s `what` and console `shows`: peak memory "at most 25%" of
+   `mem.l` (CPU "under 20%" kept). `scenario.yaml`: `bookings`' comment
+   "peak memory use about 15% of it (f3)" becomes "at most 25%". The README
+   regenerated by the `scenario-document` skill. Check:
+   `test_repo_scenarios_load`; `grep` finds no "under 20%" for memory
+   and no "signal 9" in the key or the README.
+4. **A finished change refreshes a managed server's parameter state in
+   the same round** (spec D764). `tools/gm/provider.py`: when a change
+   on a `managed-db` server ends (its status leaves `modifying` or
+   `rebooting`), the next round calls `refresh_managed()` and writes the
+   state, without waiting for the minute's sample and without taking a
+   sample; `tools/tests/test_provider.py`. Check: a unit test in which a
+   reboot of a managed server ends with its pending setting applied (the
+   `server_state` hook reporting none pending): the next round's state
+   file shows the setting applied and the server `available`, and no
+   usage row was added.
+5. **The GM quotes only figures read at the evaluation** (spec D764).
+   `.claude/skills/game-master-evaluation/SKILL.md`, "Evaluation": every
+   figure given to the players (a kill count, a peak, a total, a bill)
+   is read during the evaluation, from the console, the CLI or the
+   provider's files, never carried over from the hand-over check or the
+   play: the players' changes and test runs move them. Check: the line
+   is there; `game-mode/publish.py --check-only` reports no finding.
 
 ## Chunks
 
