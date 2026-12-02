@@ -1198,3 +1198,15 @@ full quality command. G5 after it. Docker: `ignition-lab-*` and
   the previous `bastion:0.9.0` image dangling, nothing pruned; nothing
   of ours left.
 - G5 (the short play) next.
+
+**The owner's answers** (2026-12-02): the request limits stay off by
+default (D727 as recorded); the nginx rate limit per game, not per
+player, accepted; G5's player seat taken by an agent.
+
+**G5** in three steps: (A) the GM agent (`tools/play gm --dev`,
+headless) sets the example up fake-aged on armenelos and hands it over,
+the console's `f3`/`f4` readings taken; (B) a player agent, given only
+the hand-over and the starter pack, plays as `player` through the
+console and the CLI and writes the report and final answer; (C) the GM
+takes the answer, evaluates, gives feedback, tears down. Step A
+dispatched (coding-executor).
