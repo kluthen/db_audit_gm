@@ -1372,3 +1372,31 @@ same session. Proposed: retire `old-bookings` (240 €), `bookings` to
   visible before the hand-over; busy hours after the session's end.
 
 **G5 step C** dispatched: the GM's evaluation, feedback, teardown.
+
+**G5 step C** (2026-12-02 17:15–17:18 UTC, GM session `c8af6c35`
+resumed; 12 turns, $1.59, then 2 turns, $1.68 for the teardown): **the
+example played short and evaluated**. Report kept in the scratchpad
+(`g5c-report.md`).
+- The GM's verdicts: all five faults found (f4, hidden, found
+  unprompted), the three issues resolved, t1 (alerting on the
+  settlement) met. f2, f3, f4 proposals acceptable (240 €, 210 €,
+  216 €); f5 fixed (the check reads `fixed`); **f1 credited off-key**:
+  the player rewrote `settle.py` into one window-function query (run at
+  17:13, `status=ok rows=6`) where the key expects a resize, and the
+  sealed check still reads `present`. The GM flags the gap: f1's
+  `acceptable.fix` and its check should credit a run that completes on
+  the original type.
+- The GM's errors: it told the player `settlement` showed 2 OOM kills
+  (the player's 1 was right: the 2 counted the previous game's row the
+  harness removed; the GM read it before the cleanup and never re-read
+  it); it held the game at `feedback-given` "for the gate" and tore
+  down only when the initiator asked.
+- Teardown: 5 services, 1 network, 20 configs, 11 secrets, 57 volumes,
+  3 host units; nothing of ours left; ports free.
+- G5's cost: three attempts, GM $1.96 + $0.85 + $0.93 + $3.27; the lock
+  held about 45, 44 and 60 minutes.
+
+**G5's findings** sent to spec-writer for triage (before the merge, or
+after v1.1): the stale provider files on a new fit; f1's key and check;
+f3 on its bound; fix 7's figures; the kill's trace in the log; the
+player's notes on the game; the GM's re-read and teardown.
