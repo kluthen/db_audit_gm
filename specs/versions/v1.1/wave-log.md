@@ -1210,3 +1210,34 @@ the hand-over and the starter pack, plays as `player` through the
 console and the CLI and writes the report and final answer; (C) the GM
 takes the answer, evaluates, gives feedback, tears down. Step A
 dispatched (coding-executor).
+
+**G5 step A, first attempt** (2026-12-02 12:44–14:01 UTC, GM session
+`f9e5bb07`, $1.96): **failed at `clean-restart`**, game torn down by the
+GM, no hand-over.
+- The GM's fit (4 CPU / 3G / 40G, the host shared), render (T0 11:00Z,
+  anchor 14:00Z, the selection f1–f5 and I1–I3, nothing refused),
+  deploy (9 s), load-data, inject, fill (8 s, 751 calls, 0 errors) all
+  passed; the bill at deploy 1 014 €/month, forecast 1 033.45 € for
+  this game's own period.
+- **Defect** (`tools/gm/cleanrestart.py`, `STATEMENTS_RESET_SQL`):
+  `pg_stat_statements_reset()` runs whenever the extension exists, but
+  `f5` plants the extension with `shared_preload_libraries` pending:
+  "pg_stat_statements must be loaded via shared_preload_libraries".
+  Every fake game of the example with `f5` fails there. Not caught by
+  any test: none ran a clean restart with `f5` planted. WAL padding had
+  worked on both databases.
+- **The tail**: `f1`'s `tail_covers: ["02:00"]` makes the GM's tail
+  13 h (hand-over 03:00 UTC next day), past the 30-minute test rule.
+  Master spec 19 already settles it: "the tests' short play runs the
+  job once by hand inside the tail, through the GM's exec, as a
+  recorded test-harness step". **Driver's ruling**: G5 runs that way
+  (render's harness flags `--test-tail-floor`/`--test-leave-out` as
+  the harness needs, the job run once by hand inside the tail as a
+  recorded step), the GM agent then picking the game up from its local
+  implementation for the hand-over and, at step C, the evaluation.
+- Lock: held around the whole GM session (the GM's commands don't
+  take it); a 13 h tail would hold it about 14 h, another reason for
+  the short route.
+
+**Gate fix and G5 step A, second attempt** dispatched
+(coding-executor).
