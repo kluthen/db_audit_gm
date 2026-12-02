@@ -120,7 +120,7 @@ released (G3).
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
 | 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
-| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | chunks merged (13, 10, 11); G5 cleared; the gate's fixes after G5 next, then the merge on the owner's word |
+| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | gated 2026-12-02 (G5 cleared); merge into `dev` on the owner's word |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)

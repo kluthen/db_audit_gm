@@ -1420,3 +1420,37 @@ reload" voids a test run (affects `tarnbeck-outdoor-shop` today).
 - For the owner at the report: D761 (a game-design widening) and D765.
 
 **Gate fixes after G5** dispatched (coding-executor).
+
+**Gate fixes after G5** (coding-executor): `060968f` fix 1 (chunk 4,
+D760) a new game's `fit` sets the old game's provider files aside;
+`0ae7ee5` fix 2 (chunk 9, D761) the capacity fault fixed by a change
+to the job as well as a resize, judged from `CHECK_SINCE` (fault
+0.2.0, pins moved; G5's own case reads fixed); `b80c940` fix 3 (chunk
+11, D761, D762) the example's key as G5 read it, README regenerated
+(figures unchanged); `f8bb19d` fix 4 (chunk 7, D764) a finished change
+refreshes a managed server's parameter state in the next round;
+`83b41ce` fix 5 (chunk 10, D764) the GM quotes only figures read at
+the evaluation; `4160afc` D761's wording in the fault's and the bricks'
+`gm.md` and `checks.py`'s docstring. Unit suite 1946 OK, 3 skipped;
+`provider-faults-test.sh` 28 PASS (1347 s, verdicts as before);
+`provider-stack-test.sh` 37 PASS (263 s); publish check no finding;
+`test_brick_docs`/`test_checks` 47 OK; nothing of ours left.
+- No wave sync (no intent record), no data sync, no dependency check
+  (no dependency changed in wave 4). `doc-ids compare dev v1.1-w4`: 0
+  collisions.
+
+**Wave 4 gated** (2026-12-02). Figures (`agent-stats wave 4`, 09:57 →
+19:07): 31 agents, 1 911 tool calls, 195.4M tokens in / 1.2M out, max
+context 256k (the driver), $95.67 at API prices; by role
+coding-executor $29.33, spec-writer $28.83, coding-leader $15.86,
+driver $10.29; by chunk 13 $3.45, 10 $5.88, 11 $8.29, outside chunks
+$78.05 (the gate and G5). The count includes about $10 of another
+session's v1.4/v1.5 research agents (web-researcher, two spec-writer
+briefs) and excludes the GM's headless sessions (about $7.20). No
+agent over 300k.
+
+**Wave 4 report** to the owner, 2026-12-02. Waiting on the owner: the
+merge into `dev`; confirming D761 (a rewrite of the job credited as
+`f1`'s fix) and D765 (G5 cleared without a fourth play). After the
+merge: the release gate (`v1.1-rg`), then `publish-main` on the
+owner's word.
