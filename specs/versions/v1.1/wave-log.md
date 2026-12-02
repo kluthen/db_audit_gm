@@ -1160,3 +1160,41 @@ against the knob envelope. Lints clean.
 level wave gate): D733's template fix, the measured figures (D732), the
 full quality command. G5 after it. Docker: `ignition-lab-*` and
 `ollama` running, not ours, left alone.
+
+**Wave 4 gate, part 1** (2026-12-02, armenelos, coding-executor):
+**passes after one fix**.
+- D733 `7c31250`: the template's "Judges" line by `applies_to.purposes`
+  (purpose's / its job's); the account, budget and forecast lines as
+  the snippet prints them, glosses in comments; `scenario-format`'s
+  "a purpose's runs" (and its templates' comments) adds a job's runs.
+- Fix `43759bd` (chunk 11): `publish.py --check-only` found
+  `scenarios/skerrow-ferries-cloud/gm/notes.md` linking a dev-only
+  `specs/` path; the citation kept as plain text.
+- D732 `b26f48a`, the example's measured figures: a real run of
+  1 233 s (10:39:40–11:00:13 UTC), game `skerrow-ferries-cloud-ct5ra5`
+  on playground `v11test-cal`, the copy's only change the manifest at
+  22:58; phase 1 15.6 min of load (22:40–22:55 company time, shape
+  0.2), phase 2 `settlement` at `std.m`, its two jobs moved in. Nothing
+  refused on the managed `bookings`.
+  - `booking-app`: `sailings.search` 0.0012/0.093, `bookings.create`
+    0.015/0 (its 2 s hold subtracted), `bookings.lookup` 0.0015/0.16,
+    `release-holds` 0.017/0, `sailings.manifest` 0.011/0;
+    `settlement`: `settle` 6.5/0, `summary` 0.014/0.
+  - WAL: `bookings` 2 177 484 B/h measured, × 0.479 ÷ 0.2 = 5 215 074;
+    `old-bookings` 1 962 257 B/h unscaled, **with no client at all**
+    (nearly `bookings`' loaded rate): for spec-writer to look at.
+  - Records `tools/fake_aging/calibration/skerrow-ferries-cloud-*`
+    (wal ×2, keys ×2, run-a); README regenerated: four files present,
+    figures unchanged (1 014.00 €, "over" by 164.00 €, 1 000.11 €,
+    393.00 €).
+- Full quality command, all pass: unit 1928 OK, 3 skipped, 439 s;
+  `sh -n` 368 files, `py_compile` 499: clean; `bastion` 0.9.0 build
+  22 s (sha256:f55e002c86b1, 190 MB), stack test 276 PASS in 247 s; GM
+  regression smoke on `bookshop-new-server` 19 PASS, the GM's "VERDICT:
+  PASS" in 38 s; provider stack test 37 PASS in 260 s, clean restart
+  12 s against 120 s; lints clean.
+- Notes: the calibration game's id isn't `v11test-*` (the scenario's
+  own id); the README's Saving lines still "240 €" (outside D733);
+  the previous `bastion:0.9.0` image dangling, nothing pruned; nothing
+  of ours left.
+- G5 (the short play) next.
