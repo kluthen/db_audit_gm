@@ -1,8 +1,11 @@
 # Research: v1.5 and v1.6, other databases and data-pipeline tools
 
 Status: research, 2026-12-02, on branch `research/v1.5-engines` (from
-`dev` `6578d4b`). Split drafts, **no master spec**: the owner has not
-asked to consolidate. Nothing is built. **The owner answered the same
+`dev` `6578d4b`). **Consolidated the same day** on the owner's word,
+on branch `v1.5-spec`, into [v1.5](../../versions/v1.5/README.md) and
+[v1.6](../../versions/v1.6/README.md), awaiting the owner's approval;
+where they differ, the versions win. These drafts stay as the working
+record. Nothing is built. **The owner answered the same
 day** (D740–D750): the version is split, every tool choice and
 technical default is accepted as recommended, coexistence is MySQL's
 default shape and migrations go both ways. O352 and O353 stay open.

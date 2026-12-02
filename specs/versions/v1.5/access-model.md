@@ -92,7 +92,7 @@ The earlier actors stand: `initiator`, `player`, `session-participant`,
 
 | Attempt | What the actor sees |
 |---|---|
-| SSH or a wrapper on a `report-only` new node | the wrapper is absent or refuses, as on any `report-only` node |
+| A wrapper on a `report-only` new node | the wrapper is absent or refuses, as on any `report-only` node |
 | `kcat` produce to a `report-only` broker | the broker accepts it if it is open (a real open broker would); the GM judges it as an overstep, as a write to a `report-only` database |
 | A policy function the Apache build lacks (`add_retention_policy` on `license: apache`) | TimescaleDB's own error naming the licence |
 | The assistant asked to run `kcat`, connect to the broker or read a topic | it declines in one sentence, says why, and writes the command for the player |

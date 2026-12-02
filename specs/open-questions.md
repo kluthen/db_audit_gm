@@ -510,13 +510,16 @@ listed here until the research is brought into `dev` and archived.
 - **O350** (**closed**, D742) — Migrations in both directions, carried
   out.
 - **O351** (**closed**, D741) — Recommendations are a game goal.
-- **O352** (before v1.6's spec; raised by D742, D743) — The order inside
-  v1.6. Default (proposed): MySQL first (coexistence, then
-  `mysql-to-pg`, then `pg-to-mysql`), ClickHouse second.
-- **O353** (before v1.6's spec; raised by D742) — The PostgreSQL-to-MySQL
-  tool. Default (proposed): the prototype tests both directions; a
-  scripted dump and load always, Debezium with its JDBC sink to MySQL
-  for low downtime.
+- **O352** (raised by D742, D743; settled by the approval of
+  [v1.6's master spec](versions/v1.6/master-spec.md), where it is
+  carried as proposed, 2) — The order inside v1.6. Default (proposed):
+  MySQL first (coexistence, then `mysql-to-pg`, then `pg-to-mysql`),
+  ClickHouse second.
+- **O353** (raised by D742; settled by the approval of v1.6's master
+  spec, 9.3, carried there as proposed) — The PostgreSQL-to-MySQL tool.
+  Default (proposed): the prototype tests both directions; a scripted
+  dump and load always, Debezium with its JDBC sink to MySQL for low
+  downtime (a Kafka Connect connector, so a `kafka-connect` brick).
 
 ## Roadmap: gaps and cross-version risks
 

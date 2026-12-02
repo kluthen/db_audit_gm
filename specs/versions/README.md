@@ -19,13 +19,16 @@ v0.1 is draft.
 | [v1.1](v1.1/README.md) | Fogbank Cloud, the fictional cloud provider: servers with types, a managed database, the console and its budget page, capacity and cost faults (D625, D643) | master spec, access model and build plan approved 2026-11-24 (D678); building, wave by wave, from `dev` |
 | [v1.2](v1.2/README.md) | Several versions of a tool (a brick's engines, PostgreSQL 13 first), the players' control panel (requests to the customer's teams, buttons the GM's choice), change missions (measured downtime; replication set-up, a major upgrade, a schema-to-schema migration) (D644–D673, D677) | [master spec](v1.2/master-spec.md) and [access model](v1.2/access-model.md) approved 2026-11-24 (D670), kept as approved (D677); builds after v1.1, its build plan not written (D673; [overlaps with v1.1](v1.2/README.md#v12-against-v11-overlaps-and-changes-proposed-to-v12)) |
 | v1.3 | Provider moves are to be discussed there (D677) | not opened |
+| [v1.5](v1.5/README.md) | Data pipelines around PostgreSQL: transformations (dbt Core), streaming (Kafka and Debezium CDC from PostgreSQL), TimescaleDB (D735, narrowed by D740; D745, D747–D750) | [master spec](v1.5/master-spec.md) and [access model](v1.5/access-model.md) consolidated 2026-12-02 on branch `v1.5-spec`, awaiting the owner's approval; [research](../research/v1.5-engines/README.md) |
+| [v1.6](v1.6/README.md) | Other engines beside PostgreSQL: MySQL in coexistence, with migrations both ways and recommendation missions (D741–D743, D746); ClickHouse (D744); split from v1.5 (D740) | [master spec](v1.6/master-spec.md) and [access model](v1.6/access-model.md) consolidated 2026-12-02 on branch `v1.5-spec`, awaiting the owner's approval; O352 and O353 proposed there |
 
 **Beyond v1.0**:
 
 - integrating other tools and databases, such as TimescaleDB, columnar
-  databases, MySQL and others (D47); MySQL 8.4 is designed in
-  [v1.2](v1.2/master-spec.md) 14 (D654), for later, version not set
-  (D672);
+  databases, MySQL and others (D47): TimescaleDB is
+  [v1.5](v1.5/README.md)'s, ClickHouse and MySQL (designed in
+  [v1.2](v1.2/master-spec.md) 14, D654, D672) [v1.6](v1.6/README.md)'s,
+  migrations in both directions (D742 revising D654's);
 - the GM playing the customer during the game, and the GM giving hints,
   node resets or extra time (D48).
 - the fictional cloud provider's later dimensions (burst, a storage
