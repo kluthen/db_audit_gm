@@ -41,7 +41,12 @@ virtual clock from the virtual T0 to the anchor:
      `by: fill` at the real instant with `virtual_at`, `planted_at` the
      virtual instant; then the cover's look again: a routine the planting
      replaced or added is covered), then `DONE` or `FAILED`;
-  5. the outputs: each node's log lines appended to its
+  5. the outputs, after the fill's own refusals are looked for: a run line
+     carrying `error=FillError` on any node (a statement a job's script
+     could not bind to the virtual instant) fails the fill, naming the node
+     and the job, before any log is appended (v1.1 master spec 6.9, spec
+     D753: never a line in a log players read); then each node's log lines
+     appended to its
      `/var/log/scheduler/scheduler.log`, its sequences' positions installed
      for the tail's program, its metrics record kept in
      `local/<playground>/fill/<node>.metrics.jsonl` (read by `gmctl
@@ -561,6 +566,25 @@ def plan_fill(scenario, impl, st, playground, record, poolers, now):
         visits=exporter_visits(scenario, playground, impl, pg_nodes))
 
 
+# A fill's own refusal inside a job's script (v1.1 master spec 6.9, spec
+# D753): the program logs it as the script's error, `error=FillError` on the
+# run's end line; gmctl fill fails on it rather than append it to a log
+# players read. The scheduler's side is O354's.
+FILL_REFUSAL = "error=FillError"
+
+
+def fill_refusals(log):
+    """[(virtual instant, job)]: each run line of a fill log carrying
+    FILL_REFUSAL."""
+    out = []
+    for line in (log or "").splitlines():
+        parts = line.split()
+        if len(parts) > 2 and parts[1] == "run" and FILL_REFUSAL in parts[2:]:
+            job = next((p[4:] for p in parts[2:] if p.startswith("job=")), "?")
+            out.append((parts[0], job))
+    return out
+
+
 def node_paths(plan, node):
     """Where the program reads and writes a node's files in the fill
     node's container: the fill node's own files in place, the others'
@@ -1053,10 +1077,20 @@ class FillRun:
         fill = self.plan.fill_node
         fdir = Path(self.ldir) / FILL_DIR
         fdir.mkdir(parents=True, exist_ok=True)
+        logs, refusals = {}, []
         for node in self.plan.nodes:
             paths = node_paths(self.plan, node)
-            log = _check(self.nodes.run(fill, "root", argv=("cat", paths["log"])),
-                         f"node {fill}: {node}'s fill log")
+            logs[node] = _check(self.nodes.run(fill, "root", argv=("cat", paths["log"])),
+                                f"node {fill}: {node}'s fill log")
+            refusals += [f"node {node}: job {job} at virtual {at}"
+                         for at, job in fill_refusals(_text(logs[node]))]
+        if refusals:
+            raise GmError(f"the fill's own refusal ({FILL_REFUSAL}) in a job's script, a "
+                          f"statement it could not bind to the virtual instant: "
+                          f"{'; '.join(refusals)}")
+        for node in self.plan.nodes:
+            paths = node_paths(self.plan, node)
+            log = logs[node]
             _check(self.nodes.run(node, "root", stdin=log.stdout,
                                   argv=("sh", "-c", f"cat >> {SCHEDLOG}")),
                    f"node {node}: appending to {SCHEDLOG}")
