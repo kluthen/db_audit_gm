@@ -178,13 +178,21 @@ SELECT json_build_object(
 
 
 SHARED_RESET_SQL = "SELECT pg_catalog.pg_stat_reset_shared(NULL) \\g /dev/null\n"
+# The extension created while its library is not loaded (a managed server's
+# shared_preload_libraries pending a reboot, fault managed-pending-reboot):
+# the reset refuses with object_not_in_prerequisite_state, and nothing has
+# been collected to reset, so it is skipped.
 STATEMENTS_RESET_SQL = """DO $gm_reset$
 DECLARE s name;
 BEGIN
   SELECT n.nspname INTO s FROM pg_catalog.pg_extension e
     JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_stat_statements';
   IF s IS NOT NULL THEN
-    EXECUTE pg_catalog.format('SELECT %I.pg_stat_statements_reset()', s);
+    BEGIN
+      EXECUTE pg_catalog.format('SELECT %I.pg_stat_statements_reset()', s);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+      NULL;
+    END;
   END IF;
 END $gm_reset$;
 """

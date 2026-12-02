@@ -228,6 +228,14 @@ same "initialize: the include holds f4's setting" yes \
     "$(include | grep -q "^shared_preload_libraries = 'pg_stat_statements'" && echo yes)"
 same "initialize: not yet applied" yes \
     "$(sql "SELECT pending_restart FROM pg_settings WHERE name = 'shared_preload_libraries'" | grep -q t && echo yes)"
+# clean-restart's statement reset with the library pending (managed-pending-reboot)
+same "pending: the extension created, its library not loaded" "1|false" \
+    "$(sql "SELECT count(*) || '|' || (current_setting('shared_preload_libraries') LIKE '%pg_stat_statements%') \
+FROM pg_extension WHERE extname = 'pg_stat_statements'")"
+reset_sql=$(cd "$REPO" && python3 -c 'from tools.gm import cleanrestart; print(cleanrestart.STATEMENTS_RESET_SQL)')
+same "pending: clean-restart's statement reset passes" ok \
+    "$(printf "psql -XAtq -v ON_ERROR_STOP=1 -d postgres <<'GM_RESET' && echo ok\n%s\nGM_RESET\n" "$reset_sql" \
+        | on_node db postgres)"
 same "reboot: done" "done: rebooted" "$(gm_request reboot '{"server": "db"}')"
 wait_status available
 same "reboot: db available" yes "$(db_status | grep -q 'available' && echo yes)"
