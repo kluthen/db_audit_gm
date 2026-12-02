@@ -1,7 +1,8 @@
 # PL/pgSQL: questions for the owner
 
-Status: research, 2026-12-02. Local IDs (PL-Q*), not register IDs; the
-register carries the open ones as one entry, O336. Each has a
+Status: research, closed 2026-12-02, every question answered. Local
+IDs (PL-Q*), not register IDs; the register carried the open ones as
+one entry, O336, now closed. Each has a
 recommendation; a ruling goes to the decisions log with a D number when
 it is given. Sections cited: U§ is [usage-draft.md](usage-draft.md), T§
 is [trap-catalogue.md](trap-catalogue.md).
@@ -19,16 +20,21 @@ include in a later version a full scenario that will use this."
 Recorded as D736 to D739; PL-Q1 to PL-Q3 closed, PL-Q5 narrowed, PL-Q9
 raised.
 
-## Open
+**PL-Q4 to PL-Q9 were accepted as recommended on 2026-12-02** (the
+owner: "i'll bow to your recomendations"), recorded as D753 to D758;
+O336 closed; consolidated into [v1.4](../../versions/v1.4/README.md)
+(D752). The section below keeps them as they were asked.
 
-- **PL-Q4 (U§4, U§5): the players' tools in the brick.**
+## Accepted as recommended, 2026-12-02 (D753–D758)
+
+- **PL-Q4 (U§4, U§5): the players' tools in the brick.** (D753)
   - Recommended: **plpgsql_check 2.11.1 with the `plpgsql` option**
     (PL-Q9), not preloaded (the players create it; its profiler needs
     a preload, a seed choice). No plprofiler (last release 2024), no
     pldebugger.
   - Alternative: no plpgsql_check, players on `plpgsql.extra_warnings`
     and reading; weaker and unlike a DBA's kit.
-- **PL-Q5 (U§3): where the module's code lives.** (The Oracle heritage
+- **PL-Q5 (U§3): where the module's code lives.** (D754) (The Oracle heritage
   is settled by D737: trusted forms only, orafce and dblink later.)
   - Recommended: **extend the existing domains** through the domain
     procedure (shop, the clinic's core, lab, machinery, portal,
@@ -36,7 +42,7 @@ raised.
     The trusted Oracle heritage as one domain's optional story.
   - Alternative: a new domain built around server-side code; that is
     closer to the later full scenario (D736) than to v1.4's module.
-- **PL-Q6 (U§10): the dependency on v1.2.**
+- **PL-Q6 (U§10): the dependency on v1.2.** (D755)
   - Recommended: v1.4 **uses v1.2's control panel** where it is built
     (a "run the job now" button, so a fix to a nightly job is judged
     within a short test, D739), and **leaves the version traps** (17's
@@ -44,14 +50,14 @@ raised.
     an upgrade, extension updates) **to upgrade missions** on v1.2's
     engines. v1.4 stands without the engines.
   - Alternative: wait for the engines and fold the version traps in.
-- **PL-Q7 (U§6): the managed database.**
+- **PL-Q7 (U§6): the managed database.** (D756)
   - Recommended: **add `track_functions` to the provider's modifiable
     list** (today a managed server's function statistics can't be
     turned on at all), and **plpgsql_check to the extension allowlist
     and the preloadable libraries**. Event-trigger traps stay
     self-hosted only. This amends v1.1's 7.4 and 7.5.
   - Alternative: leave managed as is, with the module self-hosted only.
-- **PL-Q8 (U§5, U§7): monitoring and player documentation.**
+- **PL-Q8 (U§5, U§7): monitoring and player documentation.** (D757)
   - Recommended: **an exporter query for function statistics and
     subtransaction waits, and a Grafana panel**, on a game with the
     module; the seeds keep `track_functions` and
@@ -62,7 +68,7 @@ raised.
   - Alternative: no monitoring change; the players work from `psql`
     only.
 - **PL-Q9 (U§1): how a scenario opts in to the module** (raised by
-  D736).
+  D736). (D758)
   - Recommended: **a `postgres` brick option, `options: [plpgsql]`**,
     the mechanism `monitoring` already uses. It brings plpgsql_check and
     the module's domain material; the module's faults name it in their

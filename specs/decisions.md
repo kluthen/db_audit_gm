@@ -47,8 +47,9 @@ with the next milestone, v1.0's, after the junior week. D625 to D643
 and D678, Fogbank Cloud: placed in v1.0, then made v1.1, its own
 version (D643), its rulings and its approval; D644 to D673 and D677,
 v1.2's rulings and approval; each kept live until its version's
-archive. D734 and D735, the roadmap's v1.4 and v1.5, and D736 to D739,
-the owner's first rulings on v1.4, live until v1.4 opens.
+archive. D734 and D735, the roadmap's v1.4 and v1.5; D736 to D739 and
+D752 to D758, v1.4's rulings and consolidation, kept live until v1.4's
+archive.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -695,3 +696,35 @@ Take the next number from `doc-ids`; no ID is reused.
   point"): v1.4's tests use the short traps only** (aging class S);
   tail and real-load traps stay in the catalogue, untested in v1.4
   (PL-Q1 closed). Now in: [research/plpgsql/trap-catalogue.md](research/plpgsql/trap-catalogue.md) intro, 8.
+- **D752 (2026-12-02, the owner, "have the spec writer consolidate these
+  new versions"): v1.4 is consolidated** into its master spec, access
+  model and trap catalogue, on branch `v1.4-spec`, awaiting approval;
+  the research record closes. Now in: [versions/v1.4/](versions/v1.4/README.md).
+- **D753 (2026-12-02, the owner, "i'll bow to your recomendations"):
+  the players' tool is plpgsql_check 2.11.1, not preloaded;** no
+  plprofiler or pldebugger (PL-Q4; O336). Read with the options model:
+  in every image, inert until created. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 5.2, 18.
+- **D754 (2026-12-02, the owner, as recommended): the module's code
+  lives in the existing domains and purposes,** landing only with the
+  option through `module_material:` (PL-Q5; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 6.2, 6.3.
+- **D755 (2026-12-02, the owner, as recommended): v1.4 uses v1.2's
+  control panel `run-job` for short tests, and leaves the version traps
+  to upgrade missions;** it needs no v1.2 engine (PL-Q6; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 13.
+- **D756 (2026-12-02, the owner, as recommended): Fogbank's managed
+  lists gain `track_functions` and plpgsql_check** (allowlist and
+  preload); event-trigger traps self-hosted only. An amendment of
+  [v1.1 master spec](versions/v1.1/master-spec.md) 7.4, 7.5 by v1.4,
+  not applied on v1.1's branches (PL-Q7; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 9.
+- **D757 (2026-12-02, the owner, as recommended): an exporter query for
+  function statistics and subtransaction waits, and a Grafana panel;**
+  the seeds keep the defaults, so the panel stays empty until players
+  turn statistics on (PL-Q8; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 10.
+- **D758 (2026-12-02, the owner, as recommended): the opt-in is a
+  `postgres` brick option, `options: [plpgsql]`;** the module's faults
+  declare `option_present: plpgsql` (PL-Q9; O336 closed with D753–D757).
+  Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 5.2.

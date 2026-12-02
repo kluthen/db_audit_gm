@@ -1,11 +1,13 @@
 # Research: server-side code, PL/pgSQL and its kin (D734, v1.4)
 
-Status: **research draft for v1.4**, 2026-12-02, on branch
-`research/plpgsql` (from `dev` `6578d4b`). Nothing is built into the
-game. **The owner ruled on 2026-12-02** (D736–D739): an optional
-module, trusted languages only, players report, edit or create code,
-tests short; a full scenario later. PL-Q1 to PL-Q3 are closed; PL-Q4
-to PL-Q9 are open (register O336).
+Status: **closed on 2026-12-02, consolidated into
+[v1.4](../../versions/v1.4/README.md)** (D752) on branch `v1.4-spec`;
+where this record and v1.4's documents differ, v1.4 wins. Researched on
+branch `research/plpgsql` (from `dev` `6578d4b`). **The owner ruled on
+2026-12-02** (D736–D739): an optional module, trusted languages only,
+players report, edit or create code, tests short; a full scenario
+later. PL-Q1 to PL-Q3 closed by those rulings; PL-Q4 to PL-Q9 accepted
+as recommended the same day (D753–D758, O336 closed).
 
 The owner's request (2026-12-02, D734): "add plsql capabilities (both in
 usage, and failure points)". The customer's systems use server-side code
@@ -22,7 +24,7 @@ First proposed for v1.3, placed in v1.4 since v1.3 holds provider moves
 |---|---|
 | [usage-draft.md](usage-draft.md) | How the customer uses server-side code: what the domains already carry, where more would live, the brick's packages, what players see and do from the bastion, the managed database's limits, monitoring, aging, the game's agents, the dependencies on v1.1 and v1.2 |
 | [trap-catalogue.md](trap-catalogue.md) | The traps in v1.2's catalogue format, grouped (security, performance, concurrency, correctness, operations, monitoring blind spots), each with its aging class and source; the "fixes collide" two-layer faults; what four representative rows need as fault definitions |
-| [open-questions.md](open-questions.md) | PL-Q4 to PL-Q9, open, each with a recommendation; PL-Q1 to PL-Q3, answered 2026-12-02 with the owner's words |
+| [open-questions.md](open-questions.md) | PL-Q1 to PL-Q9, all answered 2026-12-02: PL-Q1 to PL-Q3 with the owner's words, PL-Q4 to PL-Q9 accepted as recommended |
 | [log.md](log.md) | L1, the two research reports; L2, the game's code as it stands; L3, PGDG's packages for PostgreSQL 19 |
 | [sources/usage.md](sources/usage.md), [sources/failures.md](sources/failures.md) | The research reports, verbatim, checked 2026-12-02, sources beside each claim, marked [V], [V-snippet] or UNCONFIRMED |
 

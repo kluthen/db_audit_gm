@@ -487,14 +487,14 @@ here as closed entries, as v0.7 kept O299, until v1.2's archive.
   master spec's approval and v1.0's release. v1.0 is released, and v1.1
   builds first. The plan waits for the owner's word on timing.
 
-## v1.4: PL/pgSQL (research)
+## v1.4: PL/pgSQL (consolidated)
 
-- **O336** (before v1.4's drafting opens; raised by D734) — v1.4's
-  scope and shape: the research's questions still open, PL-Q4 to PL-Q9
-  (the players' tools, where the code lives, the dependency on v1.2,
-  the managed database's settings, monitoring, the opt-in's form), each
-  with a recommendation; PL-Q1 to PL-Q3 closed by D737–D739. Refs:
-  [research/plpgsql/open-questions.md](research/plpgsql/open-questions.md).
+- **O336** (closed by D753–D758; raised by D734) — v1.4's scope and
+  shape: PL-Q4 to PL-Q9 (the players' tools, where the code lives, the
+  dependency on v1.2, the managed database's settings, monitoring, the
+  opt-in's form), each accepted as recommended on 2026-12-02; PL-Q1 to
+  PL-Q3 closed by D737–D739. Kept here as a closed entry until v1.4's
+  archive. Refs: [versions/v1.4/](versions/v1.4/README.md).
 
 ## Roadmap: gaps and cross-version risks
 
