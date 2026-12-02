@@ -1351,3 +1351,24 @@ f1–f5 present; snapshot 378.71M; hand-over at 17:00:47.
   time, the hour's samples lost); played as is.
 
 **G5 step B** dispatched: a player agent, given only the hand-over.
+
+**G5 step B** (2026-12-02 17:05–17:15 UTC, player agent, about 35 tool
+calls): final answer in `~/report.md` on the bastion. Used the console
+(the bookings page, the budget page, the enable-extension form) and the
+CLI (`help`, `servers`, `budget`, `types`, `show`, `params`, `events`,
+`logs --download`, `reboot`). Changes: enable-extension in `ferries`
+(console, 17:06:55), reboot `bookings` (CLI, 17:07:23, about 15 s),
+`settle.py` rewritten to a window-function query (test run at 17:13
+ok, schedule put back), a `GRANT accountant TO admin` revoked in the
+same session. Proposed: retire `old-bookings` (240 €), `bookings` to
+`mem.m` (210 €), storage to 20 GiB (216 €): 1 014 → 348 €.
+- The player's notes on the game: a multipart POST to the console gets
+  415 (browsers send URL-encoded); `params` showed "pending" a minute
+  after a done reboot; `show` names "the default database" without
+  naming it; no storage-shrink or delete request; `/etc/scheduler/
+  scheduler.yaml` shows game paths (`/opt/gm/seed`, `gm-state`); the
+  missing nights hard to read as `admin`; "game hour" buckets confusing
+  over a 25-minute tail; the harness's 16:48–16:56 reloads and hand run
+  visible before the hand-over; busy hours after the session's end.
+
+**G5 step C** dispatched: the GM's evaluation, feedback, teardown.
