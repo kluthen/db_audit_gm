@@ -39,7 +39,12 @@ holding the season's payments, its data about 0.27 GB and `f4` with no
 `target` (12; spec D730); `bookings`' `shared_buffers` `{memory}/8`, the
 format's example brought inside the brick's envelope, and a resize's
 formulas not held to it (6.8, 10.1, 12, 19; spec D731); the example's
-measured figures, measured at wave 4's gate (12; spec D732).
+measured figures, measured at wave 4's gate (12; spec D732). From G5's
+second attempt: a server's storage use is its volume's own bytes (6.4,
+6.10; spec D751); `f1` kept in the tests' short play by a harness flag
+(19; spec D752); a fill's own refusal fails the fill, never a
+player-visible log line, amending v0.6 (6.9; spec D753); the capacity
+fault's job left out of the fill (6.9, 10.5; spec D754).
 
 The note below is the consolidation's, kept as written.
 
@@ -331,7 +336,10 @@ Each stateful server has one volume, with:
 - a **class**: v1.1 has one, `standard`, which sets no I/O limit.
 
 **The size is shown against use and billed, never enforced.** A server
-never runs out of its allocation, only of its host's disk. An allocation
+never runs out of its allocation, only of its host's disk. **Use** is
+the volume's own bytes, everything under its mount (data, WAL, logs),
+whatever host it is on; never the host filesystem the volume lives on
+(spec D751). An allocation
 far above use is a cost with nothing behind it on the host. Fogbank
 cannot shrink an allocation in place, as most clouds cannot.
 
@@ -486,6 +494,19 @@ implementation's shift), shown in the console and kept for evaluation.
     `ALTER SYSTEM` to turn them off. The deployment refuses it, naming
     the node, before it sends anything to the server (spec D719). No
     v1.1 scenario has one; a real-aged game is unaffected.
+  - A refusal of the fill's own inside a job's script (a statement it
+    cannot bind to the virtual instant) fails the fill: `gmctl fill`
+    reports `FAILED`, naming the node and the job, and the GM stops
+    before the clean restart, as on any failed fill. It is never
+    written as the script's error into a log players read. A script's
+    own failures (a database error, its exception) are logged as v0.6
+    has them. This amends [v0.6 master spec](../v0.6/master-spec.md)
+    9.4, step 5 (spec D753).
+  - A planted `capacity-undersized-server` instance's job is left out
+    of the fill: the fill runs with raised limits, so a run there would
+    complete and write the night the fault says is missing. The fill's
+    nights hold no run of it, no row and no out-of-memory kill; its
+    genuine runs are the tail's (10.5; spec D754).
   - The use figures have real samples only from the tail's start, and
     the pages say "use since `<the tail's start>`".
   - The real-aged game samples from deployment.
@@ -495,7 +516,8 @@ implementation's shift), shown in the console and kept for evaluation.
 - **What and when.** Every minute from deployment, per server: the
   cgroup's `memory.current`, `memory.max`, `memory.events`
   (`oom_kill`), `cpu.stat` (usage and throttled time), and the volume's
-  use (`df`).
+  use: `du -skx` on its mount path inside the container (6.4; spec
+  D751). A local Docker volume's `df` reads the host's filesystem.
 - **What is kept**, per server and game hour:
   - the average and peak CPU and memory, as a share of the type;
   - the out-of-memory kills;
@@ -1253,6 +1275,9 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
     require it (spec D722), as `scheduler-batch-at-peak` fixes 12:00.
   - Its sizing is at the type's memory: a server has no swap (6.3;
     spec D718).
+  - In a fake game the fill leaves its job out (6.9; spec D754), a
+    documented limit in the fault's `gm.md`: the fill's nights show no
+    run of the job.
 - The `cost` faults need no aging. Their evidence is the bill and the
   use window as stated, with support `supported` and signature `none`.
 - `managed-pending-reboot` shows at once: `supported`, `none`.
@@ -1505,8 +1530,9 @@ Read in the code at `1dae627` (research L1).
 - a forged use history for fake-aged games;
 - the managed variants of 7.8 beyond `managed-pending-reboot`.
 
-**Open questions:** one, carried past v1.1: O335, whether a managed
-server's knob envelope should follow its type (6.8; spec D731).
+**Open questions:** two, carried past v1.1: O335, whether a managed
+server's knob envelope should follow its type (6.8; spec D731); O354,
+the scheduler's side of a fill's own refusal (6.9; spec D753).
 
 **Left to the build:**
 
@@ -1525,4 +1551,8 @@ server's knob envelope should follow its type (6.8; spec D731).
     (10.5; spec D722), so a fake game whose tail misses 02:00 refuses
     the instance.
   - The tests' short play runs the job once by hand inside the tail,
-    through the GM's exec, as a recorded test-harness step.
+    through the GM's exec, as a recorded test-harness step. `render`'s
+    harness flag `--test-hand-run <id>[,<id>...]` keeps such an
+    instance selected, planted and checked while its `tail_covers` no
+    longer sizes the tail nor refuses it; the local implementation
+    records the override as `--test-leave-out`'s is (spec D752).

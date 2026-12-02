@@ -230,7 +230,7 @@ provider:
   | `memory_avg`, `memory_peak` | shares of `type`'s memory (`memory.current` / the type's) |
   | `oom_kills` | int: `memory.events`' `oom_kill` increase over the hour |
   | `throttled_seconds` | number: `cpu.stat`'s throttled time over the hour |
-  | `storage_used_gib` | number from `df`, the hour's last; or `null` |
+  | `storage_used_gib` | number from `du -skx` on the volume's mount path in the container (the volume's own bytes, never its host's filesystem; spec D751), the hour's last; or `null` |
 
 - **`summary`** covers the listed hours. The averages are weighted by
   `samples`, the peaks are the maximum, and the kills and throttled time

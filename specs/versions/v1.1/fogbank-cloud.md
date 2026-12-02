@@ -371,7 +371,8 @@ real one, with no forged history (research integration draft v2 §10).
   `memory.events` (`oom_kill`), `cpu.stat` (usage and throttling).
 - **What it keeps:** per server and game hour, the average and the peak
   of CPU and memory as a share of the type, the out-of-memory kills, the
-  throttled time, and storage used (`df` on the volume).
+  throttled time, and storage used (`du -skx` on the volume's mount
+  path; spec D751).
 - **Where:** in `provider-usage.yaml` and the state file.
 - **What reads it:** the console's server pages and the budget page's
   use columns.

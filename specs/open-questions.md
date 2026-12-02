@@ -480,6 +480,13 @@ written, until v1.1 is archived.
   its default footprint), as a cloud's parameter limits do. Alternative:
   hold a resize's formulas to the envelope and refuse past it. No v1.1
   scenario is affected. Refs: [v1.1 master spec](versions/v1.1/master-spec.md#68-what-a-resize-does) 6.8.
+- **O354** (after v1.1, raised 2026-12-02 from G5, D753) — The
+  scheduler's side of D753. Its `scripts.call` catches the fill's own
+  `FillError` as the script's failure and logs it; v1.1 fails the fill
+  GM-side from that log line, so the brick keeps 0.4.0. Default
+  (proposed): at `scheduler`'s next version the fill re-raises its own
+  refusal, so the line is never written. Refs:
+  [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
 
 
 ## v1.2: closed, kept until v1.2 is archived

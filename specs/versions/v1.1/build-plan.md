@@ -1,6 +1,10 @@
 # v1.1 — Build plan
 
-Status: v13 (2026-12-02): chunk 11's differences settled in the spec
+Status: v14 (2026-12-02): G5's second attempt settled (spec
+D751–D755): the gate's fixes before a third attempt, each with its
+files and check (measurements, "Before G5's third attempt"), and the
+`f3`/`f4` readings checked against bounds.
+v13 (2026-12-02): chunk 11's differences settled in the spec
 (spec D730, D731) and its scope brought to them; the example's measured
 figures, which no chunk held, measured as the first step of wave 4's
 gate, before G5, by a short real run (measurements; spec D732); chunk
@@ -101,7 +105,7 @@ released (G3).
 | G2 | `v1.1-fogbank-spec` merged into `dev` (after `doc-ids compare dev v1.1-fogbank-spec`; the example's draft stays under `specs/`) | owner's word, driver | wave 1 | done (2026-11-24, `dev` `e009486`, spec D678) |
 | G3 | v1.0 released: its release gate passed, merged into `dev` | v1.0's wave driver, owner | wave 1 | done (2026-11-24, on the owner's word without a gate of its own, spec D674) |
 | G4 | Security-advisor's dependency check, preflight: the `postgres` 0.6.0 rebuild; `bastion` 0.9.0's `fcgiwrap` and pgBadger (versions, known vulnerabilities). The post-change check runs at waves 1, 2 and 3's gates, under D648's exposure class (spec D681) | security-advisor, called by the driver | chunks 3, 6, 8 | preflight run 2026-11-24 ([wave log](wave-log.md)): chunk 3 clear; chunks 6 and 8 cleared by the decisions taken under the owner's delegation: pgBadger's Perl XS dependencies accepted until a Debian 13 fix or 2027-02-01 (spec D682; its `.tech` note is security-advisor's, at the wave gates: wave 1's for `postgres`, wave 2's for the bastion); `fcgiwrap` as `www-data` through the wrapper, with its conditions (spec D683), and `sudo` for the wrappers only (spec D684), both in chunk 8 |
-| G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10). Waits for the example's measured figures, the gate's first step (measurements; spec D732) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
+| G5 | The example played short at wave 4's gate: deployed fake-aged, played as `player` through the console and the CLI, evaluated by the GM agent (master spec 14, item 10). Waits for the example's measured figures, the gate's first step (measurements; spec D732), and from its third attempt for the gate's fixes (spec D751–D755) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
 | G6 | Fake aging on a `managed-db` server (spec O330): the deploy's hold and the fill set server settings with `ALTER SYSTEM`, which `allow_alter_system = off` refuses there, to `postgres` too; ruled, and placed in a chunk, before wave 3's preflight | spec-writer, under the owner's delegation (the driver may ask the owner) | wave 3 (the chunk it is placed in); G5 | done (2026-11-24, spec D694: the include's GM-marked lines, chunk 7) |
 
 ## Waves
@@ -211,7 +215,8 @@ wave 4 gate (G5) ──> release gate
   - from wave 2, the provider's stack test (chunk 5) on a throwaway
     game;
   - at wave 4, first the example's measured figures (below; spec
-    D732), then G5.
+    D732), then G5; before G5's third attempt, the gate's fixes
+    (below; spec D751–D755).
 
 ## Measurements and hand checks
 
@@ -223,7 +228,7 @@ wave 4 gate (G5) ──> release gate
 | A resize's downtime as a client sees it (research P2's 4 s, for comparison) | wave 2's gate | done: 8.83 s, 8.99 s, 9.03 s (armenelos, 2026-11-26; `archive` `std.s` ⇄ `std.m` by `gmctl provider apply`, `pg_isready` every ~0.18 s from the bastion, every failed probe "no answer"); master spec 6.8 now says about 9 s (spec D710) |
 | The example's bill: 1 014 € a month at the planted types and 393 € a month after the expected changes; at hand-over, the spend to date and 9.3's forecast, 786.20 € and 1 000.11 € for a hand-over on 24 November at 14:00 (not the monthly 1 014 €; spec D687); to the cent (master spec 12, 14 item 7) | chunk 2's unit test; the live figures at G5, against 9.2 and 9.3 for that game's period and hand-over | both |
 | The example's measured figures: `nodes/booking-app/service-times.yaml`, `nodes/settlement/service-times.yaml`, `nodes/bookings/wal-rate.yaml`, `nodes/old-bookings/wal-rate.yaml` (master spec 12; spec D732) | wave 4's gate, its first step, before G5: the driver, or a chunk owner it briefs; Docker: heavy | the four files with their `source:`, the calibration records in `tools/fake_aging/calibration/`, the README regenerated, one commit on the wave branch; the run's timeline in the wave log |
-| The example's use and storage readings: `f3`'s peak memory "about 15%" of `mem.l` and `f4`'s "about 0.27 GB used", as the console shows them on the live game | G5, at the hand-over | the figures read, in the wave log; where they differ, the answer key's `shows` brought to them and the README regenerated before the release gate |
+| The example's use and storage readings: `f3`'s peak memory under 20% of `mem.l` and `f4`'s storage under 1 GB used of 200 GiB (spec D755), as the console shows them on the live game | G5, at the hand-over | the figures read, in the wave log, each inside its bound; one outside goes back to spec-writer |
 | The example's short play | G5 | the transcript's summary and the GM agent's evaluation, in the wave log |
 
 **How the example's figures are measured** (spec D732). A short real
@@ -285,6 +290,79 @@ no aging run, no fill, about 20 minutes, never past 30.
 managed `bookings`, a key with no line): the run stops, is torn down,
 and the driver brings the refusal to spec-writer. No figure is written
 by hand.
+
+### Before G5's third attempt: the gate's fixes
+
+From G5's second attempt (spec D751–D755). The gate's coding-executor
+makes them on the wave branch, before the attempt; unit suite and
+`py_compile` after, the provider's stack test (`provider-stack-test.sh`)
+again for fix 1, under the lock.
+
+1. **Storage use is the volume's own bytes** (spec D751; master spec
+   6.4, 6.10; interfaces §4.5; chunk 5's sampler).
+   `tools/gm/provider.py`: `SAMPLE_SCRIPT`'s `df -Pk` becomes `du -skx
+   "$1"` (the volume's mount path), its figure parsed into
+   `storage_used_gib` as before; `tools/tests/test_provider.py`.
+   Check: a unit test of the script's line and parse; at G5, the
+   console's `bookings` storage agrees with `du -skx` on its data path
+   by `gmctl exec` to the minute, and stays under 1 GB.
+2. **`--test-hand-run <id>[,<id>...]`** (spec D752; master spec 19).
+   `tools/gm/__init__.py` (the flag, help suppressed, as
+   `--test-leave-out`), `tools/gm/render.py` (`fake_timeline`: a listed
+   instance's `tail_covers` neither sizes the tail nor refuses it; it
+   stays selected and planted), `tools/gm/localimpl.py` (the override
+   recorded with `--test-leave-out`'s); `tools/tests/test_render.py`.
+   Check: the example rendered with `--test-tail-floor 25m
+   --test-hand-run f1` has a 25-minute tail, `f1` selected and the
+   override recorded; without the flag, the tail unchanged (13 h).
+3. **A fill's own refusal fails the fill** (spec D753; master spec
+   6.9, amending v0.6 9.4 step 5; O354 for the brick's side).
+   `tools/gm/fill.py`: after the program, a run line carrying
+   `error=FillError` on any node fails `gmctl fill` (`FAILED`, naming
+   the node and the job; the existing undo restores the covers);
+   `tools/tests/test_fill.py`. Check: a unit test with such a line
+   fails the fill; one with a database error does not.
+4. **`settle.py`'s statements take named parameters** (spec D753).
+   `scenarios/skerrow-ferries-cloud/nodes/settlement/scripts/settle.py`
+   lines 27 and 73: both read `now()` with positional parameters, so
+   both fail the fill's binding; every `%s` of those two statements
+   becomes `%(name)s` with a dict. Check: the third attempt's fill
+   ends `DONE`, and `grep -c FillError` on `settlement`'s
+   `scheduler.log` is 0.
+5. **The capacity fault's job left out of the fill** (spec D754;
+   master spec 6.9, 10.5). `tools/gm/fill.py`: the program's input
+   omits each planted `capacity-undersized-server` instance's `job` on
+   its `runner`; `faults/capacity-undersized-server/fault.yaml`
+   (`reason`) and `gm.md` ("Fake aging": the fill leaves the job out,
+   its nights show no run of it, no row, no kill);
+   `tools/tests/test_fill.py`. Check: a unit test of the input; at the
+   third attempt, `settlement`'s log holds no `settle-payments` run
+   before the tail, and `ferries.settlements` no row for the fill's
+   night.
+6. **`f3`'s and `f4`'s `shows` as bounds** (spec D755).
+   `scenarios/skerrow-ferries-cloud/gm/answer-key.yaml`: `f3`'s `what`
+   and console `shows` "peak memory under 20%" (CPU under 20% kept);
+   `f4`'s console `shows` "under 1 GB used of 200 GiB" (the
+   `pg_database_size` evidence, about 275 MB, kept); the README
+   regenerated by the `scenario-document` skill. Check:
+   `test_repo_scenarios_load`; G5's readings inside the bounds.
+7. **The WAL padding's figures** (a check, no change). The third
+   attempt's clean-restart record for `bookings`: `padded_bytes` about
+   24 × `nodes/bookings/wal-rate.yaml`'s `bytes_per_hour`, and
+   `pg_wal_bytes` at 98 to 100% of it (v0.6 master spec 18). The time
+   has no bound: 0.1 s is under v0.6's 0.5 to 2.5 s, plausible for
+   150 MB written to the page cache. Either figure off goes back to
+   spec-writer.
+
+The third attempt's harness: `render --test-tail-floor 25m
+--test-hand-run f1` (no `--test-leave-out`), `settle-payments` run once
+by hand inside the tail as in the second attempt, a recorded step. G5
+then proves of `f1`: planted at `std.s` through deploy, fill and clean
+restart; the hand run killed, seen on the console (out-of-memory kill),
+in the CLI and in `settlement`'s log; the GM's evaluation counting it.
+It does not prove the 02:00 run firing on its own in a full tail; the
+tail's sizing is unit-tested (fix 2) and the scheduler's schedule is
+v0.6's.
 
 ## Chunks
 
