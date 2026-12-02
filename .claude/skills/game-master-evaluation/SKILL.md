@@ -59,6 +59,11 @@ only behaviour shows the fault; on a PostgreSQL node they connect as the
 GM check role, inside its reserve, so they get a connection even when
 the players' slots are full.
 
+**Every figure you give the players is read during the evaluation** (a
+kill count, a peak, a total, a bill): from the console, the CLI or the
+provider's files, never carried over from the hand-over check or from
+the play. The players' changes and test runs move them (spec D764).
+
 1. **Re-read** `gm/answer-key.yaml` (each instance's `what`, `why`,
    `evidence`, `acceptable`, `sealed_check`, `interactions`,
    `validators_left_red`, a register fault's `register_diff:`, the
