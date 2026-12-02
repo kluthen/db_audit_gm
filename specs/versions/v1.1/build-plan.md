@@ -106,7 +106,7 @@ released (G3).
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
 | 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
-| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | in progress (13, 10 merged; chunk 11) |
+| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | chunks merged (13, 10, 11); the gate (G5) next |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
@@ -991,7 +991,15 @@ Docker: none
 
 ### Chunk 11 — The example scenario, `skerrow-ferries-cloud`
 
-Status: in progress
+Status: merged (w4, 6d3bd2b)
+Record: 11a `da3e1a2`, 11b `a8772dc`, merge `6d3bd2b`. Differs from
+master spec 12: the settlement script holds the season's payments (to
+check a night's captures for duplicates), not a night's; `bookings`'
+`shared_buffers` `{memory}/8` (`{memory}/4` exceeds the brick's
+envelope at `mem.l`); `bookings` about 0.27 GB, not 1.5 GB; `f4`'s
+`target` dropped. Not made: the measured figures
+(`service-times.yaml`, `wal-rate.yaml`), which G5's fake deploy needs.
+Reported in wave 4's log, sent to spec-writer.
 Wave: 4
 Depends on: chunks 1, 3, 6, 7, 8, 9, 10 (capture W4), 12
 Architecture capture: W4 (above).
