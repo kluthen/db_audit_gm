@@ -1340,3 +1340,14 @@ f1–f5 present; snapshot 378.71M; hand-over at 17:00:47.
   `outages.incomplete` lists all five nodes (the GM judged it harmless).
 - For spec-writer after G5: fix 7, `f3`'s bound, the stale files, the
   kill's trace in the log.
+- Harness cleanup (17:04 UTC, backups in the scratchpad): the second
+  attempt's 4 usage rows and its event removed in place (the provider
+  only appends; the unit left running). As `player`: settlement "Out-of-
+  memory kills 1", no 80.2 GiB row, every server "No event yet".
+  **Finding**: this game's `f5` has no "pending reboot" event: at the
+  clean restart `recover_statuses` took the old game's event, so the
+  provider never wrote its own (the same stale-files defect). The
+  status itself still reads "pending reboot". Not restarted (a wrong
+  time, the hour's samples lost); played as is.
+
+**G5 step B** dispatched: a player agent, given only the hand-over.
