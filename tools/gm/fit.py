@@ -51,6 +51,12 @@ v1.1 master spec 8.7 (spec D727; interfaces §13.1): `--request-limits
 on|off` (default off) sets the game's request limits, written as
 `request_limits` into `provider:` in a scenario with servers, always; `on`
 in a scenario without servers is refused, nothing written.
+
+v1.1 master spec 6.9 (spec D760; interfaces §5.2): a fit that gives the
+playground a new game id over a previous game's local implementation sets
+that game's provider files aside before it writes the new implementation:
+its events and usage files renamed under one stamp, as a restart does, its
+`provider-status.json` removed. A refit keeping the game id leaves them.
 """
 
 import re
@@ -817,6 +823,17 @@ def _game_to_keep(ldir, scenario_id):
     return state.get("game_id")
 
 
+def set_aside_provider_files(ldir):
+    """A new game over a previous game's local implementation sets that
+    game's provider files aside, as a restart does (master spec 6.9; W2
+    §5.2; spec D760): its events and usage files renamed under one stamp
+    by `provider.rotate_events()`, its `provider-status.json` removed, so
+    the new game's provider, console and checks read only its own."""
+    from . import provider              # provider imports fit
+    provider.rotate_events(ldir)
+    (Path(ldir) / provider.STATUS_FILE).unlink(missing_ok=True)
+
+
 def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=None,
         catalog_root=REPO_ROOT, docker=None, hosts=None, mapping=None, overlay_range=None,
         reservation_ratio=None, request_limits=None):
@@ -887,6 +904,8 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     snapshot_fit = {"fits": report.snapshot_fits, "why": report.snapshot_why}
     impl = localimpl.build_implementation(scenario, playground, game_id, created, placement,
                                           snapshot_fit, ratio, limits)
+    if keep is None and state is not None:
+        set_aside_provider_files(ldir)
     localimpl.write_implementation(ldir, impl)
     if keep is not None and state is not None:
         localimpl.set_stage(ldir, "fitted", now)

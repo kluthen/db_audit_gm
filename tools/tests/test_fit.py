@@ -362,6 +362,41 @@ class TestFit(ScenarioCopyTest):
         self.assertEqual(st["stage"], "fitted")
         self.assertNotIn("teardown", st)        # the game went on: the record is cleared
 
+    PROVIDER_FILES = {"provider-events.yaml": '- {"seq": 1, "kind": "reboot"}\n',
+                      "provider-usage.yaml": '- {"server": "db", "hour": 1}\n',
+                      "provider-status.json": '{"at": "2026-12-02T17:00:00Z"}\n'}
+
+    def write_provider_files(self):
+        for name, text in self.PROVIDER_FILES.items():
+            (self.ldir() / name).write_text(text, encoding="utf-8")
+
+    def test_a_new_game_sets_the_previous_games_provider_files_aside(self):
+        # v1.1 master spec 6.9, interfaces §5.2, spec D760
+        first = fit.fit(self.scenario, "laptop", **SUFFICIENT).game_id
+        self.write_provider_files()
+        localimpl.set_stage(self.ldir(), localimpl.TORN_DOWN)
+        second = fit.fit(self.scenario, "laptop").game_id
+        self.assertNotEqual(first, second)
+        for name in self.PROVIDER_FILES:
+            self.assertFalse((self.ldir() / name).exists(), name)
+        events = list(self.ldir().glob("provider-events-*.yaml"))
+        usage = list(self.ldir().glob("provider-usage-*.yaml"))
+        self.assertEqual((len(events), len(usage)), (1, 1))
+        stamp = events[0].name[len("provider-events-"):-len(".yaml")]
+        self.assertRegex(stamp, r"^\d{8}T\d{6}Z$")
+        self.assertEqual(usage[0].name, f"provider-usage-{stamp}.yaml")
+        self.assertEqual(events[0].read_text(), self.PROVIDER_FILES["provider-events.yaml"])
+        self.assertEqual(usage[0].read_text(), self.PROVIDER_FILES["provider-usage.yaml"])
+
+    def test_a_refit_keeping_the_game_id_leaves_the_provider_files(self):
+        first = fit.fit(self.scenario, "laptop", **SUFFICIENT).game_id
+        self.write_provider_files()
+        self.assertEqual(fit.fit(self.scenario, "laptop").game_id, first)
+        for name, text in self.PROVIDER_FILES.items():
+            self.assertEqual((self.ldir() / name).read_text(), text, name)
+        self.assertEqual(sorted(p.name for p in self.ldir().glob("provider-*")),
+                         sorted(self.PROVIDER_FILES))
+
     def test_failed_capacity_marks_an_existing_game_failed(self):
         fit.fit(self.scenario, "laptop", **SUFFICIENT)
         result = fit.fit(self.scenario, "laptop", **INSUFFICIENT)
