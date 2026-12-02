@@ -368,7 +368,7 @@ Rules:
   the player took. A behavioural check (the fault's
   `sealed_check.behavioural`) also gets its instance's window and
   threshold as `CHECK_WINDOW_SECONDS` and `CHECK_THRESHOLD`. From v0.4 a
-  check judging a purpose's runs or triggers (the fault's
+  check judging a purpose's runs or triggers, or a job's runs (the fault's
   `sealed_check.judges`) gets its instance's threshold as
   `CHECK_THRESHOLD` and the judged moment as `CHECK_SINCE`, a UTC instant
   `YYYY-MM-DDTHH:MM:SSZ`; the exit codes are unchanged.

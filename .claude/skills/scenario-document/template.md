@@ -350,13 +350,16 @@ Data, restored from `<data.file>`:
      prices of tools/gm/fogbank.py. Every figure is the output of the
      skill's snippet ("The v1.1 items"), copied, never computed by hand.
      Nothing of a playground or a game: no zone, no ratio but fit's
-     default, no date. -->
+     default, no date. The lines read as the snippet prints them,
+     character for character (interfaces §12.4, spec D733): every amount,
+     the budget's included, with two decimals and the currency after it
+     (`850.00 €`), and no gloss in the text. -->
 ### Fogbank Cloud
 
-**Account**: <provider.account>; budget <provider.budget.monthly> <currency>
-a month; price scale <price_scale, or "1 (the default)" when absent>;
-billing period <"the calendar month holding the hand-over" | "a month from
-day <d> of the month, from <period_start>">.
+**Account**: <provider.account>; budget <provider.budget.monthly, two
+decimals, the currency after it> a month; price scale <price_scale, or "1
+(the default)" when absent>; billing period <"the calendar month holding
+the hand-over" | "a month from day <d> of the month, from <period_start>">.
 
 <!-- repeat: one row per node with provider:, in the order of nodes, then
      the bold total row. Type: `<type>` (<cpu> vCPU, <memory> MiB or GiB),
@@ -371,13 +374,17 @@ day <d> of the month, from <period_start>">.
 | `<name>` | <provider.kind> | `<provider.type>` (<cpu> vCPU, <memory>) | <size> <class> | <compute> | <storage> | <total> | <write_policy> | <`<id>` (`<fault.id>`), or —> |
 | **Monthly bill at the planted types** | | | | | | **<sum of Month>** | | |
 
+<!-- the verdict is the budget page's (master spec 9.4): "over" above the
+     budget, "at risk" within 10% under it, "on track" otherwise; every
+     amount with two decimals and the currency after it -->
 Budget: <the monthly bill> a month against <budget.monthly>: <"over" by
 <difference> | "at risk", <difference> under | "on track", <difference>
-under> (the budget page's verdict, master spec 9.4: "over" above the
-budget, "at risk" within 10% under it, "on track" otherwise).
+under>.
 
-Forecast at hand-over, no change before it (master spec 9.2, 9.3): hourly
-rate <the monthly bill / 730, to the cent>.
+<!-- the forecast at hand-over (master spec 9.2, 9.3; spec D687): the
+     hourly rate is the monthly bill / 730, to the cent -->
+Forecast at hand-over, no change before it: hourly rate <the hourly rate>
+(the monthly bill / 730).
 
 <!-- repeat: one item per period length, 28, 29, 30 and 31 days: the
      monthly bill × the period's hours / 730, to the cent, with its
@@ -756,8 +763,16 @@ Run on `<the instance's value of that parameter>` (its `<parameter>`).
 Behavioural: judged over a trailing window of <sealed_check.window>,
 against a threshold of <sealed_check.threshold>.
 <!-- end if -->
-<!-- if: sealed_check.judges is present -->
+<!-- if: sealed_check.judges is present and the fault is a purpose fault
+     (its fault.yaml has applies_to.purposes; interfaces §12.3, spec D733) -->
 Judges the purpose's <sealed_check.judges> since the judged moment (the
+hand-over, or the players' `--since`), against a threshold of
+<sealed_check.threshold> violations.
+<!-- end if -->
+<!-- if: sealed_check.judges is present and the fault is not a purpose
+     fault (no applies_to.purposes, as capacity-undersized-server, which
+     judges the runs of the job its instance names) -->
+Judges its job's <sealed_check.judges> since the judged moment (the
 hand-over, or the players' `--since`), against a threshold of
 <sealed_check.threshold> violations.
 <!-- end if -->

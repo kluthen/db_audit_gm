@@ -130,7 +130,8 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
    `provider:`: the ladder and prices of `tools/gm/fogbank.py`, through
    the snippet of "The v1.1 items (Fogbank Cloud)" below, a server's
    brick `footprint.reservations.disk`, and a fault definition's
-   `sealed_check.on`.
+   `sealed_check.on`; and in any scenario, for a check that judges runs
+   or triggers, whether its fault definition has `applies_to.purposes`.
 3. **Copy [template.md](template.md)** to `scenarios/<id>/README.md` and
    fill it top to bottom. Each section names the keys it comes from.
    Repeat a block once per entry where its comment says so, in the order
@@ -306,7 +307,10 @@ the v0.3 document, unchanged.
   see them here.
 - **A check judging runs or triggers**: under the sealed check, what it
   judges (`runs` or `triggers`) since the judged moment and its threshold,
-  as the answer key writes them.
+  as the answer key writes them: "Judges the purpose's ..." for a purpose
+  fault (its `fault.yaml` has `applies_to.purposes`), "Judges its job's
+  ..." for any other, as `capacity-undersized-server`, which judges the
+  runs of the job its instance names (v1.1 interfaces §12.3, spec D733).
 
 ## The v0.5 items
 
@@ -589,7 +593,8 @@ renumbered.
   matters** when the answer key has them; and after the sealed check's
   line, "Run on `<node>` (its `<parameter>`)." when the fault's
   definition names `sealed_check.on` (interfaces §10.6), read from its
-  `fault.yaml` as the fourth exception.
+  `fault.yaml` as the fourth exception; and its judges line names a
+  job's runs as its job's when the fault is no purpose fault (spec D733).
 
 **The figures are never computed by hand.** Run this from the
 repository's root, with the scenario folder as its argument, and copy its

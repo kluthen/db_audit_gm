@@ -1143,8 +1143,10 @@ master spec 6.3 and 6.5):
   `check-psql` with the other node's name.
 - **Checks judging runs or triggers** (`sealed_check.judges`, from
   v0.4): `runs` or `triggers` for a check judging a purpose's runs or its
-  triggers since the judged moment; absent, the check judges the live
-  state, as in v0.3. Never together with `behavioural: true`. The check
+  triggers since the judged moment, or, from v1.1, the runs of the job
+  its instance names when the fault is no purpose fault (as
+  `capacity-undersized-server`; spec D733); absent, the check judges the
+  live state, as in v0.3. Never together with `behavioural: true`. The check
   gets `CHECK_SINCE` (the judged moment, a UTC instant) and
   `CHECK_THRESHOLD`; each instance's answer-key entry then states the
   same `judges` and a `threshold`, and no `window`.

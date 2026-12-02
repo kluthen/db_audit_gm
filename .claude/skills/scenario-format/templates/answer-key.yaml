@@ -95,8 +95,9 @@ instances:                          # exactly one entry per fault instance in sc
                                     # with judges
       judges: <runs>                # optional: exactly when the fault's sealed_check.judges is
                                     # set, and equal to it (runs | triggers); the check judges a
-                                    # purpose's runs or triggers since the judged moment, which
-                                    # it gets as CHECK_SINCE (v0.4 master spec 6.2, 12)
+                                    # purpose's runs or triggers (or, v1.1, a job's runs) since
+                                    # the judged moment, which it gets as CHECK_SINCE (v0.4
+                                    # master spec 6.2, 12)
       threshold: <0>                # optional: required exactly with window (v0.3) or with judges
                                     # (v0.4). With window: a number, as written, the limit the
                                     # window is judged against (with a margin, v0.3 master spec
