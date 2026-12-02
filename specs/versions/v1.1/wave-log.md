@@ -1144,3 +1144,19 @@ Done when met:
   context 253k, $8.29.
 
 **Every chunk of wave 4 merged** (13, 10, 11).
+
+**Plan v13** (spec-writer `d03809d`, spec D730–D733, O335): D730 the
+example stands as built (master spec 12 brought to it: the season's
+payments, 0.27 GB, `f1`'s keys, `f4` without `target`); D731
+`shared_buffers` `{memory}/8` (10.1's example too; the bill unchanged;
+`f3`'s and `f4`'s live readings checked at G5, a new measurements row);
+D732 the example's measured figures, a short real run as the gate's
+first step ("How the example's figures are measured"); D733 the
+template's "Judges" line and budget wording (interfaces §12.3, §12.4),
+fixed at the gate. O335 after v1.1: a resize's formula is not checked
+against the knob envelope. Lints clean.
+
+**Wave 4 gate, part 1** dispatched (coding-executor, verification
+level wave gate): D733's template fix, the measured figures (D732), the
+full quality command. G5 after it. Docker: `ignition-lab-*` and
+`ollama` running, not ours, left alone.
