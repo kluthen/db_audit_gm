@@ -46,6 +46,11 @@ second check, the expected fixes: every type an answer key's
 `expected_types` names must fit on its server's host at set-up, beside the
 rest of the game (each type in turn, the other nodes as fitted); otherwise
 `fit` does not fit, naming the instance and the type.
+
+v1.1 master spec 8.7 (spec D727; interfaces §13.1): `--request-limits
+on|off` (default off) sets the game's request limits, written as
+`request_limits` into `provider:` in a scenario with servers, always; `on`
+in a scenario without servers is refused, nothing written.
 """
 
 import re
@@ -310,6 +315,22 @@ def parse_ratio(value):
     return int(ratio) if ratio == 1 else ratio
 
 
+REQUEST_LIMITS_VALUES = {"on": True, "off": False}
+NO_SERVERS_FOR_LIMITS = "--request-limits: this scenario has no Fogbank servers"
+
+
+def parse_request_limits(value):
+    """`--request-limits` (`on`, `off`, or a bool; None: off) as a bool
+    (master spec 8.7); GmError otherwise."""
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    if value not in REQUEST_LIMITS_VALUES:
+        raise GmError(f"--request-limits {value}: give on or off; nothing written")
+    return REQUEST_LIMITS_VALUES[value]
+
+
 def expected_fixes(scenario):
     """`[(instance id, node, type)]`: every type an answer key's
     `expected_types` names, with the node its instance is on, in the answer
@@ -383,6 +404,7 @@ class FitResult:
     report: CapacityReport
     game_id: str = None
     reservation_ratio: float = None     # in a scenario with servers (master spec 6.5)
+    request_limits: bool = None         # in a scenario with servers (master spec 8.7)
 
     def text(self):
         pg = self.playground
@@ -412,6 +434,9 @@ class FitResult:
         if self.reservation_ratio is not None:
             out.append(f"Servers: limits their types', reservations {self.reservation_ratio:g} "
                        "of them (--reservation-ratio)")
+        if self.request_limits is not None:
+            out.append(f"Request limits: {'on' if self.request_limits else 'off'} "
+                       "(--request-limits)")
         out.append(f"Capacity check (headroom {HEADROOM:.0%} of capacity, nothing recomputed):")
         out += [f"  {line}" for line in self.report.lines]
         if self.ok:
@@ -794,9 +819,10 @@ def _game_to_keep(ldir, scenario_id):
 
 def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=None,
         catalog_root=REPO_ROOT, docker=None, hosts=None, mapping=None, overlay_range=None,
-        reservation_ratio=None):
+        reservation_ratio=None, request_limits=None):
     """Load and check the scenario, its servers' resources derived at
-    `reservation_ratio` (`--reservation-ratio`, default 0.5), declare the
+    `reservation_ratio` (`--reservation-ratio`, default 0.5), the game's
+    `request_limits` (`--request-limits`, default off), declare the
     playground (`hosts`, `mapping` and `overlay_range`: the `--host`, `--map` and
     `--overlay-range` options), read the images from the
     manager's engine (`docker`, by default the declared manager's), place
@@ -812,7 +838,10 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     ldir = localimpl.local_dir(scenario_dir, playground)
     ratio = parse_ratio(DEFAULT_RESERVATION_RATIO if reservation_ratio is None
                         else reservation_ratio)
+    limits = parse_request_limits(request_limits)
     scenario = load_scenario(scenario_dir, catalog_root, ratio)
+    if limits and not any(is_server(n) for n in scenario.nodes):
+        raise GmError(f"{NO_SERVERS_FOR_LIMITS}; nothing written")
     unsupported = localimpl.check_supported(scenario)
     if unsupported:
         raise GmError("cannot fit this scenario: " + "; ".join(unsupported))
@@ -840,7 +869,8 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     servers = any(is_server(n) for n in scenario.nodes)
     result = FitResult(ok=report.ok, scenario_id=scenario.id, playground=declared,
                        local_dir=ldir, report=report,
-                       reservation_ratio=ratio if servers else None)
+                       reservation_ratio=ratio if servers else None,
+                       request_limits=limits if servers else None)
     state = localimpl.read_state(ldir)
     if not report.ok:
         if keep is not None and state and state.get("stage") != localimpl.FAILED:
@@ -856,7 +886,7 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
         created = previous.get("created_at") or now
     snapshot_fit = {"fits": report.snapshot_fits, "why": report.snapshot_why}
     impl = localimpl.build_implementation(scenario, playground, game_id, created, placement,
-                                          snapshot_fit, ratio)
+                                          snapshot_fit, ratio, limits)
     localimpl.write_implementation(ldir, impl)
     if keep is not None and state is not None:
         localimpl.set_stage(ldir, "fitted", now)

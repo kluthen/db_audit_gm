@@ -2178,7 +2178,7 @@ class TestRenderFogbank(FogbankCopyTest):
 
     def test_the_implementations_provider_block(self):
         self.assertEqual(self.impl["provider"], {
-            "reservation_ratio": 0.5,
+            "reservation_ratio": 0.5, "request_limits": False,
             "servers": {"db": {"kind": "managed-db", "type": "mem.m",
                                "storage": {"size": "20G", "class": "standard"}},
                         "archive": {"kind": "vm", "type": "std.s",
@@ -2198,6 +2198,28 @@ class TestRenderFogbank(FogbankCopyTest):
         resources = self.stack["services"]["db"]["deploy"]["resources"]
         self.assertEqual(resources["reservations"], {"cpus": "0.125", "memory": "256M"})
         self.assertEqual(self.impl["provider"]["reservation_ratio"], 0.25)
+
+    def test_no_request_limits_variable_when_off(self):
+        for svc in self.stack["services"].values():
+            self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
+
+    def test_the_request_limits_on_the_bastion_alone(self):
+        self.fit(request_limits="on")
+        self.render()
+        services = self.stack["services"]
+        self.assertEqual(services["bastion"]["environment"]["GM_REQUEST_LIMITS"], "on")
+        for name in ("db", "archive"):
+            self.assertNotIn("GM_REQUEST_LIMITS", services[name]["environment"])
+
+    def test_a_provider_block_without_the_key_renders_with_the_limits_off(self):
+        # a game fitted before the request limits (interfaces §13.1)
+        impl = localimpl.read_implementation(self.ldir)
+        del impl["provider"]["request_limits"]
+        localimpl.write_implementation(self.ldir, impl)
+        self.render()
+        self.assertNotIn("request_limits", self.impl["provider"])
+        for svc in self.stack["services"].values():
+            self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
 
 
 class TestInitialFogbankState(FogbankCopyTest):
@@ -2223,6 +2245,7 @@ class TestRenderWithoutServers(RenderedFixture):
             self.assertNotIn("labels", svc["deploy"])
             self.assertEqual(svc["deploy"]["replicas"], 1)
             self.assertNotIn("GM_PROVIDER_KIND", svc["environment"])
+            self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
         self.assertNotIn("provider", self.impl)
         self.assertFalse((self.ldir / "fogbank-state.json").exists())
         self.assertNotIn("fogbank_state", [c["kind"] for n in self.impl["nodes"].values()

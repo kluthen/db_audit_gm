@@ -99,6 +99,8 @@ its kind: a `managed-db` server is a `postgres` node in the brick's managed
 mode. In a scenario with servers, render writes the bastion's initial
 state, `local/<playground>/fogbank-state.json` (initial_fogbank_state: the
 state file's static keys, the price list among them), mounted as a config.
+When `fit` turned the game's request limits on (master spec 8.7,
+interfaces §13.1), the bastion alone gets `GM_REQUEST_LIMITS=on`.
 """
 
 import datetime
@@ -733,6 +735,7 @@ def service_environment(brick, node, nodes=None):
 # --- Fogbank Cloud's servers (v1.1 capture W2 §1, §4) ------------------------
 
 PROVIDER_KIND_VARIABLE = "GM_PROVIDER_KIND"
+REQUEST_LIMITS_VARIABLE = "GM_REQUEST_LIMITS"     # the bastion's, when on (interfaces §13.1)
 KIND_LABEL, TYPE_LABEL = "fogbank.kind", "fogbank.type"
 STATE_FORMAT = 1
 STATE_KIND = "fogbank"
@@ -902,6 +905,7 @@ def build_stack(scenario, impl, held=False):
     (v1.1 master spec 6.3, 6.9; spec D718)."""
     zero = set(held_nodes(impl, held))
     gid = impl["game_id"]
+    limited = localimpl.bastion_node(scenario) if localimpl.request_limits(impl) else None
     network = localimpl.network_name(scenario)
     params = localimpl.node_parameters(scenario)
     services, volumes, configs, secrets = {}, {}, {}, {}
@@ -928,6 +932,8 @@ def build_stack(scenario, impl, held=False):
             choices["provider_kind"] = labels[KIND_LABEL]
         svc["environment"] = service_environment(brick, choices,
                                                  {n["name"] for n in scenario.nodes})
+        if name == limited:
+            svc["environment"][REQUEST_LIMITS_VARIABLE] = "on"
         svc["healthcheck"] = _healthcheck(brick["healthcheck"])
         if inode["published_ports"]:
             svc["ports"] = [{"target": p["target"], "published": p["published"],
@@ -1064,8 +1070,10 @@ def _check_fit(scenario, impl, playground):
     if any([c for c in inode["configs"] if c.get("kind") == localimpl.BRICK_DOC_CONFIG]
            != docs.get(name, []) for name, inode in impl["nodes"].items()):
         raise GmError("the brick pages changed since gmctl fit: fit again")
-    if impl.get(localimpl.PROVIDER) != localimpl.provider_block(
-            scenario, localimpl.reservation_ratio(impl)):
+    recorded = impl.get(localimpl.PROVIDER)
+    if isinstance(recorded, dict):      # the request limits are the game's, not the scenario's
+        recorded = {k: v for k, v in recorded.items() if k != localimpl.REQUEST_LIMITS}
+    if recorded != localimpl.provider_block(scenario, localimpl.reservation_ratio(impl)):
         raise GmError("the scenario's servers (provider: kind, type or storage) changed since "
                       "gmctl fit: fit again")
     state = localimpl.fogbank_state_configs(scenario, playground, impl["game_id"])

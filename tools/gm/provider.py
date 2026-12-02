@@ -40,6 +40,10 @@ registry (§7).
   swap included, and its rollback restores the previous one.
   `engine_floor_refusal` refuses a game with servers on an engine below API
   1.52 (Docker Engine 29.0), the field's first.
+- **The request limits** (master spec 8.7, interfaces §13.1), when `fit`
+  turned them on: a players' change that takes a turn is refused, never
+  queued, while QUEUE_LIMIT changes already wait for its server (the one
+  in progress not counted). The GM's requests and a log download never are.
 - **The unit** is installed by `deploy`, removed by `teardown`, replaced by
   a game restart (a new game id, a new events file) and restarted by a
   fake game's `clean-restart`, whose tail is where the use figures start.
@@ -81,6 +85,7 @@ STOP_GRACE = 60                 # seconds the loop waits for a change in flight 
 EXEC_TIMEOUT = 60
 APPLY_WAIT = 600                # seconds `apply` and `params` wait for the outcome by default
 RUNNING_WITHIN = 60             # seconds since its last round within which a loop is running
+QUEUE_LIMIT = 3                 # changes waiting per server, with the request limits (8.7)
 
 AVAILABLE, MODIFYING, REBOOTING, PENDING_REBOOT, FAILED = (
     "available", "modifying", "rebooting", "pending reboot", "failed")
@@ -97,6 +102,7 @@ NOT_PERMITTED = "not permitted on this server"
 NOT_AVAILABLE = "not available"
 NO_CAPACITY = "insufficient capacity in zone {zone}"
 ROLLED_BACK = "rolled back"
+BUSY = "busy: {server} has {limit} changes waiting; submit again once one is done"
 
 # Patched by the tests: no real wait.
 _sleep = time.sleep
@@ -601,6 +607,7 @@ class Provider:
         self.spool = requests.Spool(KIND, self.ldir, self.bastion, self.now,
                                     runner or self._bastion_runner)
         self.st = localimpl.read_state(self.ldir) or {}
+        self.request_limits = localimpl.request_limits(self.impl)
         self.status = {name: AVAILABLE for name in self.servers}
         self.status_lock = threading.Lock()
         self.turns = set()          # the servers whose change is running
@@ -699,12 +706,18 @@ class Provider:
 
     def route(self, request):
         """A claimed request: refused at once when the checks refuse it,
-        queued behind its server's changes when it takes a turn, run now
-        otherwise."""
+        or, with the request limits, when it is a players' change and its
+        server already has QUEUE_LIMIT changes waiting; queued behind its
+        server's changes when it takes a turn, run now otherwise."""
         try:
             action, server = self.precheck(request)
         except requests.Refusal as exc:
             self.spool.finish(request, requests.refused(str(exc)))
+            return
+        if action.turn and self.request_limits and request.origin in PLAYER_ORIGINS \
+                and self.queued(server) >= QUEUE_LIMIT:
+            self.spool.finish(request, requests.refused(
+                BUSY.format(server=server, limit=QUEUE_LIMIT)))
             return
         if action.turn:
             self.queue(server).put(request)

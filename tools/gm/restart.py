@@ -195,13 +195,14 @@ def check_snapshot_hosts(impl, record):
 
 def new_implementation(scenario, playground, old, game_id, subnet):
     """`implementation.yaml` for the new game id: each node on its host,
-    `snapshot_fit`, the overlay's subnet and the servers' reservation ratio
-    (v1.1 capture W2 §2) kept; its timeline added by the restart's
-    render."""
+    `snapshot_fit`, the overlay's subnet, the servers' reservation ratio
+    (v1.1 capture W2 §2) and the game's request limits (master spec 8.7)
+    kept; its timeline added by the restart's render."""
     hosts = {name: node.get("host") for name, node in old["nodes"].items()}
     impl = localimpl.build_implementation(scenario, playground, game_id, localimpl.now_iso(),
                                           hosts, old.get("snapshot_fit"),
-                                          localimpl.reservation_ratio(old))
+                                          localimpl.reservation_ratio(old),
+                                          localimpl.request_limits(old))
     if subnet:
         impl[localimpl.OVERLAY] = {"subnet": subnet}
     if old.get(localimpl.TEST_OVERRIDE):

@@ -231,6 +231,9 @@ VAULT_CREDENTIAL = "vault_credential"
 # knows it, mounted root-only read-only as one more config of the bastion.
 PROVIDER = "provider"
 RESERVATION_RATIO = "reservation_ratio"
+# v1.1 master spec 8.7 (spec D727; interfaces §13.1): the game's request
+# limits, `gmctl fit --request-limits`, in the provider block.
+REQUEST_LIMITS = "request_limits"
 FOGBANK_STATE_KIND = "fogbank_state"
 FOGBANK_STATE_FILE = "fogbank-state.json"
 FOGBANK_STATE_PATH = "/opt/gm/fogbank/initial-state.json"
@@ -407,6 +410,14 @@ def reservation_ratio(impl):
     provider = (impl or {}).get(PROVIDER) if isinstance(impl, dict) else None
     ratio = provider.get(RESERVATION_RATIO) if isinstance(provider, dict) else None
     return DEFAULT_RESERVATION_RATIO if ratio is None else ratio
+
+
+def request_limits(impl):
+    """Whether `fit` turned the game's request limits on
+    (`provider.request_limits`, interfaces §13.1); a provider block
+    without the key (a game fitted before them) or no block reads False."""
+    provider = (impl or {}).get(PROVIDER) if isinstance(impl, dict) else None
+    return bool(provider.get(REQUEST_LIMITS)) if isinstance(provider, dict) else False
 
 
 def load_game_scenario(scenario_dir, ldir, catalog_root=REPO_ROOT):
@@ -1359,11 +1370,13 @@ def brick_doc_configs(scenario, game_id):
     return {bastion: configs}
 
 
-def provider_block(scenario, ratio=DEFAULT_RESERVATION_RATIO):
+def provider_block(scenario, ratio=DEFAULT_RESERVATION_RATIO, limits=None):
     """implementation.yaml's `provider:` (capture W2 §2): the reservation
-    ratio and every server, in the scenario's order, with its kind, its
-    scenario type (what a game restart reverts to) and its storage; None in
-    a scenario with no server. Nothing else is copied there."""
+    ratio, the request limits (`limits`, True or False; left out when
+    None: interfaces §13.1) and every server, in the scenario's order, with
+    its kind, its scenario type (what a game restart reverts to) and its
+    storage; None in a scenario with no server. Nothing else is copied
+    there."""
     servers = {}
     for node in scenario.nodes:
         if not is_server(node):
@@ -1375,7 +1388,11 @@ def provider_block(scenario, ratio=DEFAULT_RESERVATION_RATIO):
             "storage": {"size": str(storage.get("size")), "class": storage.get("class")}}
     if not servers:
         return None
-    return {RESERVATION_RATIO: ratio, "servers": servers}
+    block = {RESERVATION_RATIO: ratio}
+    if limits is not None:
+        block[REQUEST_LIMITS] = bool(limits)
+    block["servers"] = servers
+    return block
 
 
 def fogbank_state_file(playground):
@@ -1447,15 +1464,16 @@ def node_config_text(scenario, impl, node_name, entry):
 
 
 def build_implementation(scenario, playground, game_id, created_at, hosts, snapshot_fit=None,
-                         reservation_ratio=DEFAULT_RESERVATION_RATIO):
+                         reservation_ratio=DEFAULT_RESERVATION_RATIO, request_limits=False):
     """implementation.yaml's content (capture W2-A; v0.2: the network named
     after the scenario's, the secrets by kind, the mounted material and the
     parameter faults applied before it is derived; v0.3 W3 items 2 and 5:
     `hosts`, node name -> its host, and the snapshot's verdict; v0.5 W2
     item 2: a node's network `aliases`, when it has any, node_aliases;
     v1.1 capture W2 §2: in a scenario with servers, `provider:` with the
-    `reservation_ratio` the servers' resources were derived at, and the
-    bastion's initial state among its configs)."""
+    `reservation_ratio` the servers' resources were derived at, the
+    game's `request_limits` (master spec 8.7), and the bastion's initial
+    state among its configs)."""
     gid = game_id
     local_rel = f"local/{playground}"
     mounted = mounted_configs(scenario, node_parameters(scenario), playground, gid)
@@ -1511,7 +1529,7 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
         "secrets": implementation_secrets(scenario, playground, gid),
         "parameter_faults": parameter_faults(scenario),
     }
-    provider = provider_block(scenario, reservation_ratio)
+    provider = provider_block(scenario, reservation_ratio, bool(request_limits))
     if provider is not None:
         impl[PROVIDER] = provider
     if snapshot_fit is not None:
