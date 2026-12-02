@@ -487,6 +487,15 @@ here as closed entries, as v0.7 kept O299, until v1.2's archive.
   master spec's approval and v1.0's release. v1.0 is released, and v1.1
   builds first. The plan waits for the owner's word on timing.
 
+## v1.4: PL/pgSQL (research)
+
+- **O336** (before v1.4's drafting opens; raised by D734) — v1.4's
+  scope and shape: the research's questions PL-Q1 to PL-Q8 (the scope
+  cut, players writing code, untrusted languages in the brick, the
+  dependency on v1.2, the managed database's settings, among others),
+  each with a recommendation. Refs:
+  [research/plpgsql/open-questions.md](research/plpgsql/open-questions.md).
+
 ## Roadmap: gaps and cross-version risks
 
 Raised with the roadmap (D47); O121, raised by the owner's ruling on

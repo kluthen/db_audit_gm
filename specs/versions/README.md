@@ -1,7 +1,7 @@
 # Roadmap
 
 The versions from the first milestone to the first release and beyond, as
-set out by the owner (D47), with v0.6 added on 2026-10-21 (D71) and v0.7 on 2026-11-19 (D549). Each version has its own page; a version's
+set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), and v1.4 and v1.5 on 2026-12-02 (D734, D735). Each version has its own page; a version's
 master spec lands in its folder when it is consolidated, and its page
 says when the owner approves it. Everything after
 v0.1 is draft.
@@ -19,13 +19,13 @@ v0.1 is draft.
 | [v1.1](v1.1/README.md) | Fogbank Cloud, the fictional cloud provider: servers with types, a managed database, the console and its budget page, capacity and cost faults (D625, D643) | master spec, access model and build plan approved 2026-11-24 (D678); building, wave by wave, from `dev` |
 | [v1.2](v1.2/README.md) | Several versions of a tool (a brick's engines, PostgreSQL 13 first), the players' control panel (requests to the customer's teams, buttons the GM's choice), change missions (measured downtime; replication set-up, a major upgrade, a schema-to-schema migration) (D644–D673, D677) | [master spec](v1.2/master-spec.md) and [access model](v1.2/access-model.md) approved 2026-11-24 (D670), kept as approved (D677); builds after v1.1, its build plan not written (D673; [overlaps with v1.1](v1.2/README.md#v12-against-v11-overlaps-and-changes-proposed-to-v12)) |
 | v1.3 | Provider moves are to be discussed there (D677) | not opened |
+| v1.4 | PL/pgSQL: server-side code in the customer's systems, as usage (players meet it, read it, measure it, sometimes write some to fix things) and as failure points, planted as faults; PostgreSQL's other server-side languages where they share failure points (plpython3u, plperl); Oracle-heritage code (ora2pg, orafce) as a usage pattern (D734) | not opened; research draft on branch `research/plpgsql`, [research/plpgsql/](../research/plpgsql/README.md), its questions for the owner O336 |
+| v1.5 | Other databases and data-pipeline tools: MySQL (designed in [v1.2](v1.2/master-spec.md) 14, D654, D672), TimescaleDB and columnar databases (from D47's list), Kafka and the like, dbt and the like (D735) | not opened; research on branch `research/v1.5-engines` |
 
 **Beyond v1.0**:
 
-- integrating other tools and databases, such as TimescaleDB, columnar
-  databases, MySQL and others (D47); MySQL 8.4 is designed in
-  [v1.2](v1.2/master-spec.md) 14 (D654), for later, version not set
-  (D672);
+- integrating other tools and databases (D47), beyond those v1.5 takes
+  (D735);
 - the GM playing the customer during the game, and the GM giving hints,
   node resets or extra time (D48).
 - the fictional cloud provider's later dimensions (burst, a storage

@@ -47,7 +47,8 @@ with the next milestone, v1.0's, after the junior week. D625 to D643
 and D678, Fogbank Cloud: placed in v1.0, then made v1.1, its own
 version (D643), its rulings and its approval; D644 to D673 and D677,
 v1.2's rulings and approval; each kept live until its version's
-archive.
+archive. D734 and D735, the roadmap's v1.4 and v1.5, live until v1.4
+opens.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -663,3 +664,14 @@ Take the next number from `doc-ids`; no ID is reused.
   flags. Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#11-a-servers-swap)
   §11; [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9;
   [build plan](versions/v1.1/build-plan.md) chunk 12.
+- **D734 (2026-12-02, the owner, "add plsql capabilities (both in usage,
+  and failure points)", relayed by the top-level session): v1.4 is
+  PL/pgSQL,** read as PL/pgSQL plus the other server-side languages where
+  they share failure points (plpython3u, plperl), Oracle-heritage code
+  as a usage pattern. Proposed for v1.3, moved since v1.3 holds provider
+  moves (D677). Now in: [versions/README.md](versions/README.md) (roadmap); [research/plpgsql/](research/plpgsql/README.md) (O336).
+- **D735 (2026-12-02, the owner, relayed by the top-level session): v1.5
+  is other databases and data-pipeline tools:** MySQL (placing D672's
+  "version not set"), TimescaleDB and columnar databases (out of D47's
+  "beyond v1.0" list), Kafka and the like, dbt and the like. Research on
+  branch `research/v1.5-engines`. Now in: [versions/README.md](versions/README.md) (roadmap).
