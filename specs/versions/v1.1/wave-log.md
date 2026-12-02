@@ -1291,3 +1291,23 @@ figures checked against v0.6's (fix 7).
 - **The owner's answer on D754** (2026-12-02): the fill skips the job,
   as ruled (the tell, no run on the fill's nights, accepted).
 - Gate fixes and G5's third attempt dispatched (coding-executor).
+
+**Gate fixes 1–6** (coding-executor): `2fb5e00` D751 `du -skx` (live:
+`used_gib` 0.04 against `du` 40 204 KiB, where the old sampler read the
+host's 80 G); `150cf54` D752 `--test-hand-run` (25m tail with `f1`;
+13 h without); `b70514f` D753 a `FillError` run line fails the fill,
+nothing appended, everything restored; `bf70671` `settle.py` named
+parameters (runs through the scheduler's `virtualize`); `7a0feb9` D754
+the fill's runner reads a `jobs.yaml` without the capacity fault's
+job; `a3be686` D755 the bounds, README regenerated (figures
+unchanged). Unit suite 1938 OK, 3 skipped; provider stack test 37 PASS;
+publish check no finding; no brick changed (`scheduler` 0.4.0).
+- Driver accepts two checks added beyond the plan: a capacity instance
+  whose job is missing from its runner's seed `jobs.yaml` is refused
+  before the fill changes anything; `--test-hand-run` needs `--aging
+  fake`.
+- For spec-writer, later: `scenario.yaml`'s comment "about 15% (f3)";
+  `py_compile` on a seed script leaves a `__pycache__/` that makes the
+  scenario fail to load.
+
+**G5 step A, third attempt** dispatched (coding-executor).
