@@ -33,9 +33,10 @@ aging:
   fake:                             # v1.1 master spec 10.5, 19
     support: tail-only
     reason: >-
-      its evidence is a run of the starved job killed out of memory, which
-      the fill runs with raised limits; a run is genuine only in the real
-      tail, so the tail must hold the job's time
+      its evidence is a run of the starved job killed out of memory; the
+      fill runs with raised limits, so it leaves the job out (its nights
+      hold no run of it, no row, no kill; spec D754), and a run is genuine
+      only in the real tail, so the tail must hold the job's time
     tail_covers: ["02:00"]
     plant_in: any
     fill:

@@ -173,6 +173,8 @@ class FakeNodes:
             self.events.append(f"roles {node}")
         if argv and argv[0] == "tar":
             return ExecResult(node, user, "c", 0, b"TAR", b"")
+        if argv == ("cat", f"{fill.JOBS}/{fill.JOBS_FILE}"):
+            return ok((FIXTURE / "nodes" / node / fill.JOBS_FILE).read_text())
         if argv[:1] == ("cat",) and argv[1].endswith(".log"):
             return ok(self.fill_logs.get(argv[1].rsplit("/", 1)[1][:-4],
                                          "2026-11-16T22:00:00Z state state=stopping\n"))
@@ -546,6 +548,56 @@ class TestRun(FilledGame):
         self.assertTrue(result.ok, result.text())
         appended = self.nodes.ran(lambda r: r["argv"] == ("sh", "-c", f"cat >> {fill.SCHEDLOG}"))
         self.assertIn("sqlstate=53200", [r for r in appended if r["node"] == "consumer"][0]["stdin"])
+
+    def capacity_fault(self, runner="consumer", job="accounting-export"):
+        """fixture-fill with a planted capacity-undersized-server instance
+        f9 on `runner`'s `job` beside f8."""
+        real = fill.fault_instances
+
+        def instances(scenario, impl=None):
+            inst = {"id": "f9", "node": runner,
+                    "parameters": {"type": "std.s", "runner": runner, "job": job,
+                                   "key": "reports.export"}}
+            return real(scenario, impl) + [(inst, SimpleNamespace(id=fill.CAPACITY_UNDERSIZED,
+                                                                  data={}))]
+        history = model.instance_history
+        for patch in (mock.patch.object(fill, "fault_instances", instances),
+                      mock.patch.object(model, "instance_history", lambda sc, iid: (
+                          None if iid == "f9" else history(sc, iid)))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_a_capacity_faults_job_is_left_out_of_the_fill(self):
+        # v1.1 master spec 6.9, 10.5, spec D754: the fill's nights hold no run of it
+        self.capacity_fault()
+        self.assertEqual(self.plan().omitted, {"consumer": ["accounting-export"]})
+        result = self.fill()
+        self.assertTrue(result.ok, result.text())
+        jobs = f"{fill.WORK}/omitted/consumer/{fill.JOBS_FILE}"
+        self.assertEqual(self.nodes.config["nodes"]["consumer"]["jobs"], jobs)
+        self.assertEqual(self.nodes.config["nodes"]["producer"]["jobs"],
+                         f"{fill.JOBS}/{fill.JOBS_FILE}")
+        written = self.nodes.ran(lambda r: r["node"] == "producer" and r["argv"][:2] == (
+            "sh", "-c") and r["argv"][2].endswith(f"cat > {jobs}"))
+        self.assertEqual(len(written), 2)       # at the start, then again before the pause's GO
+        for w in written:
+            self.assertEqual([j["name"] for j in yaml.safe_load(w["stdin"])["jobs"]],
+                             ["nightly-rollup"])
+
+    def test_the_fill_node_runs_its_own_jobs_in_place_without_the_fault(self):
+        self.assertEqual(self.plan().omitted, {})
+        self.capacity_fault(runner="producer", job="close-day")
+        p = self.plan()
+        self.assertEqual(fill.program_input(p, {"producer": "", "consumer": ""}, None)
+                         ["nodes"]["producer"]["jobs"],
+                         f"{fill.WORK}/omitted/producer/{fill.JOBS_FILE}")
+
+    def test_a_capacity_faults_job_missing_from_its_runner_is_refused(self):
+        self.capacity_fault(job="settle-payments")
+        with self.assertRaisesRegex(GmError, "f9 .*no job 'settle-payments' in scheduler node "
+                                             "'consumer'"):
+            self.fill()
+        self.assertNotIn("fill", self.st() or {})
 
     def test_no_cron_daemon_no_item(self):
         self.nodes.cron_up = False

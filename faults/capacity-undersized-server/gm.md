@@ -51,12 +51,16 @@ cannot judge, so the setup's early check fails before the hand-over
 - The runner's other jobs fit the planted type, or their kills blur the
   evidence.
 
-**Fake aging.** `tail-only`: the fill runs the job with raised limits, so
-its runs complete there; the signature adds one out-of-memory kill per
-run of the job's key to the server's `node_health_memory_oom_kills_total`
-(W3 §10.7), which needs the server scraped by the node-health companion.
-The real evidence is the run in the tail, at 02:00: a fake game whose tail
-misses that time refuses the instance.
+**Fake aging.** `tail-only`. The fill runs with raised limits, so a run
+there would complete and write the night the fault says is missing: the
+fill leaves the job out on its runner (spec D754). Its nights show no run
+of the job, no row it would write and no out-of-memory kill: a documented
+limit, a tell a player may notice. The signature adds one out-of-memory
+kill per run of the job's key to the server's
+`node_health_memory_oom_kills_total` (W3 §10.7), which needs the server
+scraped by the node-health companion; with no run in the fill, it adds
+none there. The real evidence is the run in the tail, at 02:00: a fake
+game whose tail misses that time refuses the instance.
 
 **Feedback points.** Read the provider's figures before blaming the job;
 size to the job's peak with headroom; after a resize, watch the next run.
