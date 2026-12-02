@@ -1013,3 +1013,18 @@ push"), 2026-11-28; worktree `v1.1-w3` and branches `v1.1-w3`,
 **Where v1.1 stands**: waves 1, 2, 3 merged into `dev`; wave 4 (10, 11,
 plus the flood cap option) next, in a fresh session: read the model, the
 plan's header, gates, waves and deltas, and this entry.
+
+## Wave 4 (started 2026-12-02)
+
+Branch `v1.1-w4` cut from `dev` `6578d4b`, worktree
+`~/work/db_audit_gm-wt/v1.1-w4`. Chunks 10, 11 (κ = 1), plus the
+request flood cap option once spec-writer places it.
+- **No wave preflight**: the repository keeps no intent record (plan,
+  Read first). Capture W4 (the scenario document's "Fogbank Cloud"
+  section) is recorded by spec-writer in
+  [fogbank-interfaces.md](fogbank-interfaces.md), as W2 and W3 were,
+  before chunk 10 is briefed.
+- Sent to spec-writer: the owner's 2026-11-28 rulings (push both,
+  reversing D575's last clause; the flood cap, the nginx rate limit and
+  the CSRF check as an optional game option the GM sets at setup),
+  their placement in wave 4, and capture W4.
