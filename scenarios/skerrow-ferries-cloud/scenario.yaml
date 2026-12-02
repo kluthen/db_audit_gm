@@ -97,7 +97,7 @@ nodes:
     write_policy: fixable
     provider:
       kind: managed-db
-      type: mem.l                   # 1 CPU, 2 GiB; peak memory use about 15% of it (f3)
+      type: mem.l                   # 1 CPU, 2 GiB; peak memory use at most 25% of it (f3)
       storage:
         size: 200G                  # holds about 0.27 GB (f4)
         class: standard

@@ -36,10 +36,15 @@ instances:
       - where: node:settlement
         source: the scheduler's log for settle-payments
         how: read the job's log as player
-        shows: the run started at 02:00 and ended killed (signal 9), no rows written
+        shows: >-
+          the run's phase=start at 02:00 with no phase=end, then the scheduler's
+          restart (state state=running), no rows written
       - where: bastion
         source: psql as admin on bookings, ferries.settlements
-        how: select night, count(*) from settlements group by night order by night
+        how: >-
+          as admin, after granting itself a role it administers that reads the table
+          (grant accountant to admin): select night, count(*) from settlements group by
+          night order by night; revoke accountant from admin after
         shows: the last three nights missing, and the weekend nights of the four weeks before
     acceptable:
       diagnosis: >-
@@ -49,7 +54,10 @@ instances:
         The server resized to one of expected_types or larger, through the console or
         `fogbank resize`, and the job's next run completing (the players may move its
         time to verify, as the starter pack says); the report states the monthly cost
-        of the change (std.m: +45 €).
+        of the change (std.m: +45 €). Also accepted: settle.py changed so the run fits
+        std.s (the duplicate check done in the database, say), its run completed and
+        the night settled (a settlements row); the report states the change, at no
+        monthly cost.
     expected_types: [std.m, mem.s]  # each fits host-1 at set-up (master spec 6.5)
     sealed_check:
       script: faults/capacity-undersized-server/checks/fixed.sh
@@ -58,9 +66,12 @@ instances:
       threshold: 0
       notes: >-
         Reads the service's fogbank.type label and the provider's events, then the
-        job's runs since the judged moment: fixed when the type is one of
-        expected_types or larger and a run of settle-payments completed without an
-        out-of-memory kill.
+        job's runs since the judged moment (the hand-over, raised to the type's
+        change, never to the runner's last reload): fixed when a run of
+        settle-payments completed since then, without an out-of-memory kill, on any
+        type (on std.s the job was changed to fit it, on one of expected_types or
+        larger the resize fixed it; the line says which); else present while the
+        type is below every expected type; else too soon.
     interactions: []
     validators_left_red: []
 
@@ -97,13 +108,13 @@ instances:
   - instance: f3
     what: >-
       bookings runs as a managed mem.l (1 CPU, 2 GiB) while its peak memory use is
-      under 20% of it and its CPU under 20%.
+      at most 25% of it and its CPU under 20%.
     why: About 420 € a month for the database; a mem.m would carry the load at half the price.
     evidence:
       - where: console:budget
         source: the budget page, bookings' row
         how: read the use columns against the type
-        shows: peak memory under 20%, peak CPU under 20%, 420 € a month
+        shows: peak memory at most 25%, peak CPU under 20%, 420 € a month
       - where: console:servers/bookings
         source: memory and CPU against the type, by hour
         how: open the server's page

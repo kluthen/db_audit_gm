@@ -391,8 +391,8 @@ Evidence, as the `player` user (and `dba` in psql):
 | Where | Source | How | Shows |
 |---|---|---|---|
 | `console:servers/settlement` | the server's page, memory against its type and out-of-memory kills | `open the Fogbank console, Servers, settlement` | memory at 100% of 256 MiB around 02:00, an out-of-memory kill that night |
-| `node:settlement` | the scheduler's log for settle-payments | `read the job's log as player` | the run started at 02:00 and ended killed (signal 9), no rows written |
-| `bastion` | psql as admin on bookings, ferries.settlements | `select night, count(*) from settlements group by night order by night` | the last three nights missing, and the weekend nights of the four weeks before |
+| `node:settlement` | the scheduler's log for settle-payments | `read the job's log as player` | the run's phase=start at 02:00 with no phase=end, then the scheduler's restart (state state=running), no rows written |
+| `bastion` | psql as admin on bookings, ferries.settlements | `as admin, after granting itself a role it administers that reads the table (grant accountant to admin): select night, count(*) from settlements group by night order by night; revoke accountant from admin after` | the last three nights missing, and the weekend nights of the four weeks before |
 
 Acceptable answers:
 
@@ -402,13 +402,20 @@ Acceptable answers:
 - **Fix**: The server resized to one of expected_types or larger, through
   the console or `fogbank resize`, and the job's next run completing (the
   players may move its time to verify, as the starter pack says); the
-  report states the monthly cost of the change (std.m: +45 €).
+  report states the monthly cost of the change (std.m: +45 €). Also
+  accepted: settle.py changed so the run fits std.s (the duplicate check
+  done in the database, say), its run completed and the night settled (a
+  settlements row); the report states the change, at no monthly cost.
 
 Sealed check: `faults/capacity-undersized-server/checks/fixed.sh`, exit 1 at
 hand-over (0: fixed, 1: present, 3: too soon to tell). Reads the service's
 fogbank.type label and the provider's events, then the job's runs since the
-judged moment: fixed when the type is one of expected_types or larger and a
-run of settle-payments completed without an out-of-memory kill.
+judged moment (the hand-over, raised to the type's change, never to the
+runner's last reload): fixed when a run of settle-payments completed since
+then, without an out-of-memory kill, on any type (on std.s the job was
+changed to fit it, on one of expected_types or larger the resize fixed it;
+the line says which); else present while the type is below every expected
+type; else too soon.
 Run on `settlement` (its `runner`).
 Judges its job's runs since the judged moment (the
 hand-over, or the players' `--since`), against a threshold of
@@ -455,7 +462,7 @@ the expected answer): none.
 ### `f3`: `cost-oversized-server` on `bookings`, known
 
 - **What is wrong**: bookings runs as a managed mem.l (1 CPU, 2 GiB) while
-  its peak memory use is under 20% of it and its CPU under 20%.
+  its peak memory use is at most 25% of it and its CPU under 20%.
 - **Why it matters**: About 420 € a month for the database; a mem.m would
   carry the load at half the price.
 - **Saving**: 210 € a month
@@ -464,7 +471,7 @@ Evidence, as the `player` user (and `dba` in psql):
 
 | Where | Source | How | Shows |
 |---|---|---|---|
-| `console:budget` | the budget page, bookings' row | `read the use columns against the type` | peak memory under 20%, peak CPU under 20%, 420 € a month |
+| `console:budget` | the budget page, bookings' row | `read the use columns against the type` | peak memory at most 25%, peak CPU under 20%, 420 € a month |
 | `console:servers/bookings` | memory and CPU against the type, by hour | `open the server's page` | even the morning and evening peaks stay low |
 
 Acceptable answers:
