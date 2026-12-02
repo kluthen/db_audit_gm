@@ -1071,3 +1071,35 @@ Done when met:
   context 212k, $3.45.
 
 **Chunk 10 dispatched** (coding-leader, chunk mode; split 10a, 10b).
+
+**Chunk 10 merged** (`3942e7e`; 10a `212eb72`, 10b `4f89b52`). Every
+Done when met:
+- the assistant: `opencode debug agent game-assistant` shows the deny
+  rules (`fogbank resize|reboot|set-param|enable-extension`,
+  `logs --download`, `gm-fogbank-request`); a headless Claude Code run
+  from the clone runs `fogbank servers` and `logs`, and the permission
+  layer denies `resize`, `logs --download` and `set-param`;
+  `test_game_assistant.py` models both tools' matching over 8 read and
+  6 write forms. No live OpenCode session (its model API unreachable
+  from here).
+- the skills: setup's fit (`--request-limits`, when to turn it on,
+  the ratio), deploy (engine floor, zero replicas, swap 0, the provider
+  unit), planting by `provider apply`/`params`, the hand-over (console,
+  `/docs/fogbank`, `fogbank`, `admin`); `gmctl.md`'s rows and files;
+  evaluation (events, `expected_types`, `saving`, too-soon readings,
+  9.5); network-overview's sizing line.
+- the template: every W4 line inside a provider-only block (diff
+  removes no line; the old resources table wrapped in "no provider").
+- W4's snippet on the draft: 1 014.00 €, "over" by 164.00 €,
+  1 000.11 € for 30 days, 393.00 € after the changes.
+- `publish.py --check-only`: no finding on both commits. Unit: 73 OK.
+- Choices within the spec: the server's sizing line replaces the
+  reserved figures (kind, type, vCPU, memory, storage), since the
+  ratio is the playground's (a one-line change if spec-writer wants
+  them back); the assistant also denies `gm-fogbank-request` (defence
+  in depth).
+- For chunk 11: the example's `f1` still lacks `runner` (its scope).
+- Figures: 1 agent, 107 tool calls, 15.2M tokens in / 59k out, max
+  context 221k, $5.88.
+
+**Chunk 11 dispatched** (coding-leader, chunk mode; split 11a, 11b).

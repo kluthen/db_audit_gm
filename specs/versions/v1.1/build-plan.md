@@ -106,7 +106,7 @@ released (G3).
 | 1 | 1, 2, 3 | G1, G2, G3; G4 for chunk 3 | merged into `dev` 2026-11-24 (`a5ecacb`); its GM smoke carried to the first window with ports 2222/8080 free |
 | 2 | 4, 5, 6 | wave 1; G4 for chunk 6 | merged into `dev` 2026-11-26 (`834c2c4`) |
 | 3 | 7, 8, 9, 12 | wave 2; G4 for chunk 8; chunk 12 inserted after 9 (spec D718) | gated 2026-11-27; merge into `dev` on the owner's word |
-| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | in progress (13 merged; chunk 10) |
+| 4 | 13, 10, 11 | wave 3; chunk 13 inserted (spec D728). Its gate is the short play (G5) | in progress (13, 10 merged; chunk 11) |
 
 ```
 G1, G2, G3 ──> wave 1: 1 (format, loader); 2 (fogbank.py); 3 (postgres 0.6.0; G4)
@@ -916,7 +916,13 @@ Docker: light
 
 ### Chunk 10 — The GM's skills and the game assistant
 
-Status: in progress
+Status: merged (w4, 3942e7e)
+Record: 10a `212eb72`, 10b `4f89b52`, merge `3942e7e`. Choices within
+the spec: a server's network-overview sizing line names kind, type,
+vCPU, memory and storage in place of the reserved figures (the ratio is
+the playground's); the assistant also denies `gm-fogbank-request`.
+OpenCode's rules checked by `debug agent` and a matching model, not a
+live session. Reported in wave 4's log.
 Wave: 4
 Depends on: chunks 1, 5, 8
 Architecture capture: W4, recorded
@@ -985,7 +991,7 @@ Docker: none
 
 ### Chunk 11 — The example scenario, `skerrow-ferries-cloud`
 
-Status: planned
+Status: in progress
 Wave: 4
 Depends on: chunks 1, 3, 6, 7, 8, 9, 10 (capture W4), 12
 Architecture capture: W4 (above).
