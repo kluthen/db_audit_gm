@@ -788,6 +788,38 @@ class TestReboot(ProviderTest):
         self.assertEqual(self.statuses("db"), ["rebooting", "failed"])
         self.assertEqual(self.docker.called("service", "rollback"), [])
 
+    def test_a_finished_reboot_refreshes_the_parameter_state_in_the_next_round(self):
+        # spec D764: not at the next minute's sample, and no sample taken
+        for node in ("db", "archive"):
+            self.docker.samples[self.service(node)] = dict(SAMPLE)
+        setting = {"name": "shared_preload_libraries", "value": "pg_stat_statements"}
+        pending = {"parameters": [setting], "pending_reboot": ["shared_preload_libraries"],
+                   "extensions": [], "logs": []}
+        applied = dict(pending, pending_reboot=[])
+        reported = [pending]
+        hooks = types.SimpleNamespace(server_state=lambda ctx: dict(reported[0]),
+                                      initialize=lambda ctx: True)
+        with mock.patch.dict(sys.modules, {"tools.gm.test_hooks": hooks}), \
+                mock.patch.dict(provider.HOOKS, server_state="tools.gm.test_hooks:server_state",
+                                initialize="tools.gm.test_hooks:initialize"), \
+                mock.patch.dict(provider._RESOLVED, clear=True):
+            self.round()                    # the minute's sample: the setting pending
+            db = self.state()["servers"][0]
+            self.assertEqual((db["status"], db["managed"]), ("pending reboot", pending))
+            samples = self.p.hours["db"].record()["samples"]
+            ident = self.drop("reboot", {"server": "db"})
+            self.round()                    # the reboot runs to its end in this round
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+            reported[0] = applied           # the rebooted server: none pending
+            self.clock.t += 5               # the next round, well within the minute
+            self.real += datetime.timedelta(seconds=5)
+            self.round()
+        db = self.state()["servers"][0]
+        self.assertEqual((db["status"], db["managed"]), ("available", applied))
+        self.assertEqual(self.p.hours["db"].record()["samples"], samples)
+        self.assertFalse((self.ldir / provider.USAGE_FILE).exists())
+        self.assertEqual(self.statuses("db"), ["pending reboot", "rebooting", "available"])
+
 
 # --- No swap on a server (master spec 6.3, 6.9; spec D718, D724; interfaces §11) -----
 

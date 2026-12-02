@@ -23,7 +23,11 @@ registry (§7).
   samples each server's cgroup and volume every minute (`provider-usage.
   yaml`, the state's `use`), and writes the bastion's state file back
   after any event, after each sampling round and once the bastion's
-  container changed, at most once a round.
+  container changed, at most once a round. When a change on a `managed-db`
+  server ends (its status leaves `modifying` or `rebooting`), the next
+  round reads its parameter state (`refresh_managed`) and writes the state
+  file, without waiting for the minute's sample and taking none (spec
+  D764).
 - **Resize** (master spec 6.8): the type of the ladder, then the live fit
   on the server's host (its reservations plus 10% headroom within the
   host's declared capacity, each limit within it); then `modifying`, the
@@ -628,6 +632,7 @@ class Provider:
         self.use_since = self._recorded_use_since()
         self.initialized = set()
         self.managed = {}           # managed-db server -> the last server_state (W2 §4.6)
+        self.changes_ended = set()  # managed-db servers whose change ended since the last refresh
         self.bastion_container = None
         self.events_size = None
         self.state_due = True
@@ -658,9 +663,13 @@ class Provider:
             if server in self.turns and new not in IN_FLIGHT:
                 self.deferred[server] = (new, message)
                 return None
-            if self.status.get(server) == new:
+            old = self.status.get(server)
+            if old == new:
                 return None
             self.status[server] = new
+            if old in IN_FLIGHT and new not in IN_FLIGHT \
+                    and self.servers[server]["provider"]["kind"] == MANAGED_DB:
+                self.changes_ended.add(server)
         return self.spool.append_event({"event": "status", "request": None, "verb": None,
                                         "origin": None, SUBJECT: server, "status": new,
                                         "message": message})
@@ -1055,11 +1064,18 @@ class Provider:
             self.route(request)
         self.initialize_round()
         self.check_drift()
+        with self.status_lock:
+            ended, self.changes_ended = self.changes_ended, set()
         mono = _monotonic()
         if self.sampling_allowed() and (self.last_sample is None
                                         or mono - self.last_sample >= SAMPLE_PERIOD):
             self.last_sample = mono
             self.sample_round()
+            self.refresh_managed()
+            self.state_due = True
+        elif ended:
+            # a managed server's change ended (spec D764): its parameter state
+            # now, not at the next minute's sample, and no sample taken
             self.refresh_managed()
             self.state_due = True
         if self.bastion_changed():
