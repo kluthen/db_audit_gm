@@ -1,7 +1,6 @@
 # skerrow-ferries-cloud: GM notes
 
-Fogbank Cloud's example scenario (spec D625, D643;
-[v1.1 master spec](../../../specs/versions/v1.1/master-spec.md) 12).
+Fogbank Cloud's example scenario (spec D625, D643; v1.1 master spec 12).
 
 ## The design in short
 
