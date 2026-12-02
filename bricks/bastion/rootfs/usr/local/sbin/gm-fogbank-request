@@ -23,10 +23,15 @@
 # at each start in a game with Fogbank servers); its id is printed, exit
 # 0. A malformed request: the reason on stderr, exit 2, nothing written.
 # No spool, or a write that fails: the reason on stderr, exit 1.
+# With the game's request limits (master spec 8.7; interfaces §13.2: the
+# file /run/fogbank/request-limits holding `on`, written by the
+# entrypoint), the requests pending in requests/ and processing/ are
+# counted under an exclusive flock on requests/, held until the rename: at
+# 16 or more, the reason on stderr, exit 3, nothing written.
 use strict;
 use warnings;
 use Encode ();
-use Fcntl qw(O_WRONLY O_CREAT O_EXCL O_NOFOLLOW S_ISDIR);
+use Fcntl qw(O_RDONLY O_WRONLY O_CREAT O_EXCL O_NOFOLLOW O_DIRECTORY S_ISDIR LOCK_EX);
 use JSON::PP ();
 use POSIX ();
 
@@ -38,6 +43,9 @@ my $SPOOL = '/var/spool/fogbank';
 my $MAX_BYTES = 4096;
 my $VALUE_MAX = 256;
 my %ORIGIN = (player => 'cli', 'www-data' => 'console');
+my $LIMITS_FILE = '/run/fogbank/request-limits';
+my $PENDING_LIMIT = 16;
+my $REQUEST_FILE = qr/\A[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}\.json\z/;
 # The players' verbs, their arguments in order (W2 §6.1); the last of a
 # list after `|` is optional. `params` is the GM's alone, never here.
 my %VERBS = (
@@ -51,6 +59,27 @@ my @ORDER = ('resize', 'reboot', 'set-param', 'enable-extension', 'download-log'
 
 sub malformed { print STDERR "$_[0]\n"; exit 2 }
 sub broken { print STDERR "$_[0]\n"; exit 1 }
+sub over_limit { print STDERR "$_[0]\n"; exit 3 }
+
+# limits_on: whether the game sets the request limits, read from the
+# entrypoint's root-owned file alone, never the environment.
+sub limits_on {
+    my @st = lstat $LIMITS_FILE;
+    return 0 unless @st && -f _ && $st[4] == 0;
+    open my $fh, '<', $LIMITS_FILE or return 0;
+    my $v = <$fh> // '';
+    close $fh;
+    return $v =~ /\Aon\n?\z/ ? 1 : 0;
+}
+
+# pending <dir>: the request files (<id>.json) in <dir>.
+sub pending {
+    my ($d) = @_;
+    opendir my $dh, $d or broken("cannot read $d: $!");
+    my $n = grep { $_ =~ $REQUEST_FILE } readdir $dh;
+    closedir $dh;
+    return $n;
+}
 
 # shown <text>: an argument as an error message may quote it, its
 # characters outside printable ASCII as `?`, cut at 64.
@@ -129,6 +158,15 @@ my @st = lstat $dir;
 broken("no Fogbank request spool here ($dir)") unless @st;
 broken("$dir is not root's own directory, mode 0700")
     unless S_ISDIR($st[2]) && $st[4] == 0 && ($st[2] & 07777) == 0700;
+# The request limits: counted and written under one lock, so concurrent
+# calls cannot pass the limit; the lock goes with the handle at exit.
+my $lock;
+if (limits_on()) {
+    sysopen($lock, $dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW) or broken("cannot open $dir: $!");
+    flock($lock, LOCK_EX) or broken("cannot lock $dir: $!");
+    over_limit("too many requests waiting ($PENDING_LIMIT); submit again once some are done")
+        if pending($dir) + pending("$SPOOL/processing") >= $PENDING_LIMIT;
+}
 my $tmp = "$dir/.$id.tmp";
 sysopen(my $fh, $tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600)
     or broken("cannot write $tmp: $!");
@@ -139,5 +177,6 @@ unless ($ok && rename($tmp, "$dir/$id.json")) {
     unlink $tmp;
     broken("cannot write $dir/$id.json: $why");
 }
+close $lock if $lock;
 print "$id\n";
 exit 0;

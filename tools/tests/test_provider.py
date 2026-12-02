@@ -649,6 +649,118 @@ class TestResize(ProviderTest):
         self.assertEqual(self.p.queued("archive"), 0)
 
 
+class TestRequestLimits(ProviderTest):
+    """Master spec 8.7's per-server limit (interfaces §13.1)."""
+
+    BUSY = "busy: db has 3 changes waiting; submit again once one is done"
+
+    def setUp(self):
+        super().setUp()
+        self.handed_over()
+        self.gate, self.held = [], threading.Event()
+
+        def slow(ctx, request):
+            self.gate.append(request.id)
+            self.held.wait(5)
+            return requests.done("rebooted")
+        fast = lambda ctx, request: requests.done("downloaded")      # noqa: E731
+        patch = mock.patch.dict(provider._RESOLVED, {"tools.gm.provider:reboot": slow,
+                                                     "tools.gm.managed:download_log": fast})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(self.held.set)
+
+    def limits(self, on):
+        impl = localimpl.read_implementation(self.ldir)
+        impl["provider"]["request_limits"] = on
+        localimpl.write_implementation(self.ldir, impl)
+        self.p.stop()
+        self.p = self.new_provider()
+        self.p.st = localimpl.read_state(self.ldir)
+
+    def one_in_progress(self):
+        """A reboot of db running, held: it does not count as waiting."""
+        self.drop("reboot", {"server": "db"}, ident="20261124T150202Z-000000")
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        for _ in range(500):
+            if self.gate:
+                break
+            time.sleep(0.01)
+        self.assertEqual(self.gate, ["20261124T150202Z-000000"])
+        self.assertEqual(self.p.queued("db"), 0)
+
+    def flood(self):
+        """Five players' reboots of db, cli and console, then the GM's and
+        a log download; returns their ids, the round run, nothing let go."""
+        ids = [self.drop("reboot", {"server": "db"}, origin=("cli", "console")[k % 2],
+                         ident=f"20261124T150203Z-00000{k}") for k in range(1, 6)]
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        gm = self.p.spool.submit("reboot", {"server": "db"})
+        log = self.drop("download-log", {"server": "db", "file": "postgresql.log"},
+                        ident="20261124T150210Z-000009")
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        return ids, gm, log
+
+    def release(self):
+        self.held.set()
+        for q in list(self.p.queues.values()):
+            q.join()
+
+    def test_the_provider_reads_the_option(self):
+        self.assertFalse(self.p.request_limits)
+        self.limits(True)
+        self.assertTrue(self.p.request_limits)
+        impl = localimpl.read_implementation(self.ldir)
+        del impl["provider"]["request_limits"]          # a game fitted before chunk 13
+        localimpl.write_implementation(self.ldir, impl)
+        self.p.stop()
+        self.p = self.new_provider()
+        self.assertFalse(self.p.request_limits)
+
+    def test_on_a_fourth_waiting_players_change_is_refused_busy(self):
+        self.limits(True)
+        self.one_in_progress()
+        ids, gm, log = self.flood()
+        refused = [e for e in self.events() if e["event"] == "outcome"
+                   and e["outcome"] == "refused"]
+        self.assertEqual([(e["request"], e["origin"], e["message"]) for e in refused],
+                         [(ids[3], "cli", self.BUSY), (ids[4], "console", self.BUSY)])
+        # the refusal is the request's event: its request event comes first
+        self.assertEqual([e["event"] for e in self.events() if e["request"] == ids[3]],
+                         ["request", "outcome"])
+        self.assertEqual(self.p.queued("db"), 4)          # three players' and the GM's
+        self.assertEqual(self.outcome(log)["outcome"], "done")
+        self.release()
+        for ident in ids[:3] + [gm]:
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+        # once one is done, the players may submit again
+        again = self.drop("reboot", {"server": "db"}, ident="20261124T150300Z-00000a")
+        self.round()
+        self.assertEqual(self.outcome(again)["outcome"], "done")
+
+    def test_the_gms_requests_are_never_refused(self):
+        self.limits(True)
+        self.one_in_progress()
+        gms = [self.p.spool.submit("reboot", {"server": "db"}) for _ in range(5)]
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        self.assertEqual(self.p.queued("db"), 5)
+        self.release()
+        for ident in gms:
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+
+    def test_off_nothing_is_refused(self):
+        self.one_in_progress()
+        ids, gm, log = self.flood()
+        self.assertEqual(self.p.queued("db"), 6)
+        self.release()
+        for ident in ids + [gm, log]:
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+
+
 class TestReboot(ProviderTest):
 
     def setUp(self):
