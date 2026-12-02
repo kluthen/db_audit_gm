@@ -1311,3 +1311,32 @@ publish check no finding; no brick changed (`scheduler` 0.4.0).
   scenario fail to load.
 
 **G5 step A, third attempt** dispatched (coding-executor).
+
+**G5 step A, third attempt** (2026-12-02 16:01–17:02 UTC, lock about
+60 min): **handed over**. Game `skerrow-ferries-cloud-s8daat`, playground
+`armenelos`; render `--aging fake --test-tail-floor 25m --test-hand-run
+f1` (tail 25m, UTC−3), f1–f5 all planted at T0; deploy 11 s; fill ok in
+15 s (no `settle-payments` run, 0 errors); clean restart 22 s;
+`settle-payments` run by hand at 16:50 (killed: a start with no end
+line, the scheduler restarting 10 s later), `jobs.yaml` put back byte
+for byte. GM session `c8af6c35` (16 turns, $0.93): hand-over check pass,
+f1–f5 present; snapshot 378.71M; hand-over at 17:00:47.
+- D753/D754: `FillError` 0; no `settle-payments` run before the tail;
+  no `settlements` row for the fill's night.
+- Readings: `f4` 0.6 GiB of 200 GiB (`du -skx` 0.55 GiB, fix 1 holds);
+  **`f3` 20.0% of `mem.l`, on its bound "under 20%"**.
+- **Fix 7 off on both nodes**: `bookings` `padded_bytes` 149 533 336
+  against 24 × rate 125 161 776 (119.5%), `pg_wal_bytes` 190.7% of it;
+  `old-bookings` 153.1% and 93.1%. Likely `padded_bytes` read after the
+  checkpoint and two switches, `pg_wal_bytes` the segments kept (not
+  checked). Same figures in the second attempt.
+- **Defect**: a new fit in a playground keeps a torn-down game's
+  `provider-usage.yaml`/`provider-events.yaml` (`rotate_events` only on
+  a restart): the player saw the second attempt's 13:00 rows (80.2 GiB
+  storage, settlement's OOM kill) and its "pending reboot" event.
+  Removed from the live game as a recorded harness step before step B
+  (driver's call, so the play reads only this game).
+- Also: the kill leaves no line naming it in `settlement`'s log;
+  `outages.incomplete` lists all five nodes (the GM judged it harmless).
+- For spec-writer after G5: fix 7, `f3`'s bound, the stale files, the
+  kill's trace in the log.
