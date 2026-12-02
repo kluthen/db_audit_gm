@@ -469,6 +469,17 @@ written, until v1.1 is archived.
   narrowed to the tests. Refs:
   [master spec](versions/v1.1/master-spec.md#611-how-the-gm-sets-it-up-and-runs-it)
   6.11; [build plan](versions/v1.1/build-plan.md) chunks 8, 10.
+- **O335** (after v1.1, raised 2026-12-02 from chunk 11, D731) — A
+  managed server's knob envelope and its type. The envelope (the
+  brick's, sized for its default footprint: `shared_buffers` at most
+  256MB) bounds what a scenario plants and what a player sets, but a
+  resize writes a formula's value for the new type unchecked against it
+  (`{memory}/8` at `mem.xl` is 512MB), and a player cannot type that
+  value by hand. Default (proposed): on a `managed-db` server the
+  memory knobs' envelope scales with the type's memory (the brick's at
+  its default footprint), as a cloud's parameter limits do. Alternative:
+  hold a resize's formulas to the envelope and refuse past it. No v1.1
+  scenario is affected. Refs: [v1.1 master spec](versions/v1.1/master-spec.md#68-what-a-resize-does) 6.8.
 
 
 ## v1.2: closed, kept until v1.2 is archived

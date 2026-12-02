@@ -34,6 +34,12 @@ the console's and CLI's request behaviour as built (8.3, 8.4; spec
 D721); the capacity fault's job at 02:00 (10.5, 12, 19; spec D722).
 After wave 3, on the owner's ruling: the request limits, a game option
 the GM sets at `fit` (6.11, 8.7, 11, 13, 14 item 13, 15; spec D727).
+From wave 4's chunk 11: the example as built, its settlement script
+holding the season's payments, its data about 0.27 GB and `f4` with no
+`target` (12; spec D730); `bookings`' `shared_buffers` `{memory}/8`, the
+format's example brought inside the brick's envelope, and a resize's
+formulas not held to it (6.8, 10.1, 12, 19; spec D731); the example's
+measured figures, measured at wave 4's gate (12; spec D732).
 
 The note below is the consolidation's, kept as written.
 
@@ -214,9 +220,8 @@ The [access model](access-model.md) states who may do what.
   - `game-master-setup`, `game-master-evaluation`, `scenario-document`;
 - `.claude/agents/game-assistant.md` and
   `.opencode/agents/game-assistant.md`.
-- `scenarios/skerrow-ferries-cloud/`. Its draft waits in
-  `specs/versions/v1.1/skerrow-ferries-cloud/` until the build moves it
-  (section 12).
+- `scenarios/skerrow-ferries-cloud/`, moved there from its draft under
+  `specs/versions/v1.1/` and completed by the build (section 12).
 - `tools/tests/`: the new and changed suites.
 
 ## 6. The provider
@@ -416,7 +421,11 @@ It adds two checks.
    - Stop-first is mandatory for a stateful server: start-first would
      run two postmasters on one data directory (research L3).
    - On `managed-db`, the parameter set's formulas are recomputed for
-     the new type and written first (7.4).
+     the new type and written first (7.4). The recomputed value is held
+     to shared memory within half the new type's memory (step 6), not
+     to the brick's knob envelope, which bounds what a scenario plants
+     and a player sets: `{memory}/8` on `mem.xl` writes 512MB past a
+     256MB envelope (spec D731, O335).
 3. **The restart.** The container is replaced, and PostgreSQL restarts
    after a clean shutdown. The clients see about 9 seconds down (8.8 to
    9.0 s measured on the example's `archive`, `std.s` to `std.m` and
@@ -1141,7 +1150,8 @@ provider:
         class: standard            # the one class of v1.1
       parameters:                  # optional: managed-db only
         set:                       # the initial parameter set: setting -> value or formula
-          shared_buffers: "{memory}/4"
+          shared_buffers: "{memory}/8"   # 256MB at mem.l: computed at the type, inside the
+                                         # brick's envelope (10.4); {memory}/4 would be 512MB
         pending:                   # optional: static settings the provider applies after the
           shared_preload_libraries: "pg_stat_statements"   # first start, without rebooting
       extensions: [pg_stat_statements]   # optional: managed-db only, from the allowlist
@@ -1275,7 +1285,7 @@ appeared.
 
 | Server | Kind | Type | Storage | €/month | Plants |
 |---|---|---|---|---|---|
-| `bookings` | managed-db | `mem.l` | 200 GiB | 420 + 240 | oversized (target `mem.m`, saving 210); storage over-allocated (target 20 GiB, saving 216, hidden); `pg_stat_statements` pending reboot |
+| `bookings` | managed-db | `mem.l` | 200 GiB | 420 + 240 | oversized (target `mem.m`, saving 210); storage over-allocated (20 GiB proposed in the answer key, saving 216, hidden); `pg_stat_statements` pending reboot |
 | `old-bookings` | vm | `std.l` | 50 GiB | 180 + 60 | idle, a leftover from the migration (saving 240) |
 | `booking-app` | vm | `std.s` | 10 GiB | 45 + 12 | the load the use figures need |
 | `settlement` | vm | `std.s` | 10 GiB | 45 + 12 | undersized for its nightly job (expected `std.m` or `mem.s`) |
@@ -1292,20 +1302,38 @@ appeared.
   alerting on the settlement). Aging 16 h, hand-over 14:00.
 - **Generated files:** its scenario document only. It lists no domains,
   so it has no data register and no network overview.
-- **Where it lives until the build:** its draft (`scenario.yaml`, the
-  answer key, the brief and the GM's notes) waits under
-  `specs/versions/v1.1/skerrow-ferries-cloud/`, out of the loader's
-  reach. The build moves it to `scenarios/` once the format, the bricks
-  and the faults it pins exist, completes it, and from then on the
-  repository's load-every-scenario test loads it.
+- **Where it lives:** `scenarios/skerrow-ferries-cloud/`. Its draft
+  waited under `specs/versions/v1.1/`, out of the loader's reach, until
+  build plan chunk 11 moved and completed it; the repository's
+  load-every-scenario test loads it from then on.
 - `settlement` keeps the `transformer` role with no purpose: the loader
   checks that role only as a purpose's part.
 - **The settlement's job** `settle-payments` runs at 02:00 (10.5; spec
-  D722). With no swap (6.3; spec D718), a busy night passes 256 MiB and
-  stays well under 512 MiB; `booking-app`'s jobs, and the settlement's
-  others, fit `std.s`.
+  D722). It holds the season's payments in memory, to check the night's
+  captures for duplicates by the provider's reference and the card's
+  fingerprint, so it grows with the season: past 256 MiB first on
+  weekend nights, four weeks before the hand-over, and every night for
+  the last three. With no swap (6.3; spec
+  D718) it is killed at `std.s` and completes at `std.m` (peak 356 MiB
+  measured at 120 000 payments, spec D730). `booking-app`'s jobs, and
+  the settlement's others, fit `std.s`.
+- **`f1`** names the job's runner and key (`runner: settlement`, `key:
+  settlement.settle`; capture W3 §10.4, §10.7) and `aging_minimum: 5h`,
+  the first run at 02:00 plus an hour. **`f4`** has no `target`: the
+  fault's one parameter is the allocation; the 20 GiB is the answer
+  key's proposal.
+- **The data:** about 0.27 GB on `bookings` (120 000 bookings and their
+  payments, the card provider's responses most of it), about 30 MB on
+  `old-bookings`.
+- **`bookings`' parameter set** has `shared_buffers = {memory}/8`
+  (256MB at `mem.l`, 128MB at `mem.m`): the brick's envelope stops at
+  256MB (10.4; spec D731).
 - **`bookings`' seed** carries the brick's file logging, so its log
   files list and download (7.6; spec D720).
+- **Its measured figures** (`service-times.yaml` on `booking-app` and
+  `settlement`, `wal-rate.yaml` on `bookings` and `old-bookings`),
+  which `gmctl fill` and `clean-restart` need for a fake game, come from
+  a short real run at wave 4's gate, before its play (spec D732).
 
 ## 13. Testing in v1.1
 
@@ -1477,14 +1505,16 @@ Read in the code at `1dae627` (research L1).
 - a forged use history for fake-aged games;
 - the managed variants of 7.8 beyond `managed-pending-reboot`.
 
-**Open questions:** none.
+**Open questions:** one, carried past v1.1: O335, whether a managed
+server's knob envelope should follow its type (6.8; spec D731).
 
 **Left to the build:**
 
 - **The healthcheck timeout before a rollback**: 120 seconds, kept. A
-  clean restart on a database the example's size (`archive` at `mem.l`,
-  `shared_buffers` 1GB, 823 MB written) took 12 s to be available
-  (spec D710).
+  clean restart on a database larger than the example's (`archive` at
+  `mem.l`, `shared_buffers` 1GB, 823 MB written; the example's
+  `bookings` holds about 0.27 GB) took 12 s to be available (spec
+  D710).
 - **The state file's exact JSON shape**, fixed by the first wave that
   writes it, as an architecture capture.
 - **How `capacity-undersized-server` shows in a fake-aged game.**

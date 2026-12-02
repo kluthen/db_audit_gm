@@ -1,6 +1,8 @@
 # v1.1 — Fogbank interfaces (captures W2, W3 and W4)
 
-Status: v7 (2026-12-02), settled. v7: capture W4, the scenario
+Status: v8 (2026-12-02), settled. v8: wave 4's notes on chunk 10's
+template, a job's runs in section 6 and the template's lines as the
+snippet prints them (§12.3, §12.4; spec D733). v7: capture W4, the scenario
 document's Fogbank Cloud section (§12; spec D729), and the request
 limits option's names (§13; spec D727), recorded before wave 4's code.
 v6 (2026-11-27): a server's swap, how it is set and
@@ -1153,6 +1155,11 @@ what it says; this fixes where and how.
   when present. After the sealed check's line, `Run on `<node>` (its
   `<parameter>`).` when the fault's `sealed_check.on` names one
   (§10.6).
+- **Section 6's judges line** names what is judged: `Judges the
+  purpose's <judges>` for a purpose fault (its definition has
+  `applies_to.purposes`), `Judges its job's <judges>` for any other,
+  as `capacity-undersized-server`, which judges the runs of the job its
+  instance names and has no purpose (spec D733).
 
 ### 12.4 How the figures are computed
 
@@ -1162,6 +1169,12 @@ through `fogbank.price` and `fogbank.evaluate`; the generated document
 copies its output. Rounding is §3's. On the example it prints 1 014.00
 € a month, "over" by 164.00 €, 1 000.11 € for a 30-day period, and
 393.00 € after the expected changes (master spec 12).
+
+**The snippet's output is the wording.** The template's lines for
+§12.2 read as the snippet prints them, character for character: every
+amount, the budget's included, with two decimals and the currency
+after it (`850.00 €`), and no gloss in the text. The verdict's rule and
+the sections it cites sit in the template's comments (spec D733).
 
 ## 13. The request limits option
 
