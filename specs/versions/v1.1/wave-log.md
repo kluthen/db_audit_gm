@@ -1400,3 +1400,23 @@ example played short and evaluated**. Report kept in the scratchpad
 after v1.1): the stale provider files on a new fit; f1's key and check;
 f3 on its bound; fix 7's figures; the kill's trace in the log; the
 player's notes on the game; the GM's re-read and teardown.
+
+**Plan v15** (spec-writer `a23adeb`, spec D760–D765, O355, ISS-013):
+G5's findings triaged. **G5 cleared** by the third attempt, no fourth
+play (D765). Before the merge ("After G5: the gate's fixes"): fix 1 a
+new game's `fit` rotates the old game's provider files (D760); fixes
+2–3 `f1` credits a rewrite of the job as well as a resize, and the
+capacity check judges from `CHECK_SINCE`, not the last reload (D761;
+the fault 0.2.0); `f3`'s memory bound "at most 25%" (D762); `f1`'s
+key text (start, no end, the restart; `admin` reads `settlements` by
+granting itself `accountant`); fix 4 a managed server's parameter state
+refreshed in the round after a change ends (D764); fix 5 the evaluation
+re-reads every figure it quotes (D764). No change: fix 7's WAL figures
+fit the mechanism (D763); the GM's hold came from a brief naming the
+gate (gate briefs no longer name it); the player's other notes (D765).
+After v1.1: ISS-013 ("the default database" unnamed); O355, a check
+judging runs starts at the runner's last reload, so "put it back and
+reload" voids a test run (affects `tarnbeck-outdoor-shop` today).
+- For the owner at the report: D761 (a game-design widening) and D765.
+
+**Gate fixes after G5** dispatched (coding-executor).
