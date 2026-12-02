@@ -114,7 +114,11 @@ TIMELINE = "timeline"               # implementation.yaml's key render writes (v
 # `refused`, then the restart and the history import. `gmctl fill` reads it
 # (read_restart_record); render --aging fake writes it (chunk 9).
 RESTART_RECORD_FILE = "fake-aging.yaml"
-TEST_OVERRIDE = "test_harness_override"     # render's undocumented --test-leave-out (W4 item 8)
+# render's undocumented harness flags (W4 item 8): `leave_out`
+# (--test-leave-out), `tail_floor` (--test-tail-floor), `hand_run`
+# (--test-hand-run, spec D752: planted and checked, its job run by hand in
+# the tail), `set_at`.
+TEST_OVERRIDE = "test_harness_override"
 OVERLAY = "overlay"                 # implementation.yaml's key deploy writes on several hosts
                                     # ({subnet}, capture W3-a, item 4; D182)
 # The range a game on several hosts takes its overlay's /24 from (capture

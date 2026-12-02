@@ -79,7 +79,8 @@ def _cmd_render(args):
     from . import render
     print(render.render(args.scenario_dir, args.playground, handover=args.handover,
                         test_leave_out=args.test_leave_out, aging=args.aging,
-                        test_tail_floor=args.test_tail_floor).text())
+                        test_tail_floor=args.test_tail_floor,
+                        test_hand_run=args.test_hand_run).text())
     return 0
 
 
@@ -318,6 +319,7 @@ def build_parser():
                         "record, the monitoring at zero until gmctl clean-restart")
     p.add_argument("--test-leave-out", metavar="<id>[,<id>...]", help=argparse.SUPPRESS)
     p.add_argument("--test-tail-floor", metavar="<duration>", help=argparse.SUPPRESS)
+    p.add_argument("--test-hand-run", metavar="<id>[,<id>...]", help=argparse.SUPPRESS)
     p.set_defaults(func=_cmd_render)
 
     p = sub.add_parser("deploy", help="create the game's credentials, configs and secrets, "

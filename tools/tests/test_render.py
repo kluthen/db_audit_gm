@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from tools.gm import fit, localimpl, model, render
-from tools.tests import FIXTURES, SUFFICIENT, FakeDocker, ScenarioCopyTest, run_gmctl
+from tools.tests import FIXTURES, REPO_ROOT, SUFFICIENT, FakeDocker, ScenarioCopyTest, run_gmctl
 from tools.tests import test_model
 
 
@@ -2028,6 +2028,55 @@ class TestRenderFake(V03Rendered):
             self.render(handover_at(16), test_tail_floor="10m")
         with self.assertRaisesRegex(model.GmError, "at most 1h"):
             self.render(handover_at(16), aging="fake", test_tail_floor="2h")
+        with self.assertRaisesRegex(model.GmError, "--aging fake"):
+            self.render(handover_at(16), test_hand_run="f1")
+
+
+EXAMPLE_SCENARIO = REPO_ROOT / "scenarios" / "skerrow-ferries-cloud"
+
+
+class TestRenderHandRun(ScenarioCopyTest):
+    """`render --test-hand-run` on the example (spec D752): `f1`
+    (capacity-undersized-server, tail_covers "02:00") stays selected while
+    its 02:00 no longer sizes the tail."""
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "skerrow-ferries-cloud"
+        shutil.copytree(EXAMPLE_SCENARIO, self.scenario,
+                        ignore=shutil.ignore_patterns("local"))
+        fit.fit(self.scenario, "laptop", **SUFFICIENT)
+        self.ldir = self.scenario / "local" / "laptop"
+
+    def render(self, **kwargs):
+        self.result = render.render(self.scenario, "laptop", handover=handover_at(14),
+                                    aging="fake", **kwargs)
+        self.impl = localimpl.read_implementation(self.ldir)
+        return self.impl["timeline"]
+
+    def test_a_hand_run_instance_stays_selected_in_a_short_tail(self):
+        tl = self.render(test_tail_floor="25m", test_hand_run="f1")
+        self.assertEqual(tl["tail"], "25m")
+        self.assertEqual(tl["refused"], [])
+        self.assertIn("f1", tl["instances"])
+        self.assertNotIn("f1", localimpl.left_out(self.impl))
+        override = self.impl[localimpl.TEST_OVERRIDE]
+        self.assertEqual((override["hand_run"], override["tail_floor"]), (["f1"], "25m"))
+        self.assertNotIn("leave_out", override)
+        self.assertIn("f1 run by hand in the tail", self.result.text())
+
+    def test_without_the_flag_the_tail_covers_02_00(self):
+        tl = self.render()
+        self.assertEqual(tl["tail"], "13h")             # 02:00 to 14:00, from one floor before
+        self.assertIn("f1", tl["instances"])
+        self.assertNotIn(localimpl.TEST_OVERRIDE, self.impl)
+        tl = self.render(test_tail_floor="25m")         # the capped floor: 25m before 02:00
+        self.assertEqual(tl["tail"], "745m")
+        self.assertNotIn("hand_run", self.impl[localimpl.TEST_OVERRIDE])
+
+    def test_an_unknown_instance_is_refused(self):
+        with self.assertRaisesRegex(model.GmError, "--test-hand-run f9: not a fault instance"):
+            self.render(test_hand_run="f9")
 
 
 # --- v1.1 chunk 4: Fogbank Cloud's servers (master spec 6.5, 6.11, 7.2;
