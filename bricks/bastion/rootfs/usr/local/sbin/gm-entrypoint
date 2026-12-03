@@ -15,7 +15,16 @@
 #      root:www-data 0750; spec D683); with GM_REQUEST_LIMITS=on (the
 #      game's request limits, master spec 8.7; interfaces §13.2), writes
 #      /run/fogbank/request-limits, root 0444, holding `on`, which the
-#      wrapper and the form handler read;
+#      wrapper and the form handler read; v1.2 (0.10.0; master spec 6.6,
+#      capture W2 §8.4, §8.5 and §9; spec D769, D770), whenever the panel's
+#      initial state /opt/gm/panel/initial-state.json exists, copies it to
+#      /run/panel/state.json (root 0444) before s6 starts the panel's
+#      renderer, and, in a game with a panel (its `"panel": true`), makes
+#      the panel's spool (/var/spool/panel, a link to /run/spool/panel) and
+#      the form handler's socket directory; with GM_REQUEST_LIMITS=on,
+#      writes request-limits into /run/fogbank/ in a game with Fogbank
+#      servers and into /run/panel/ in a game with a panel, and stops the
+#      start in a game with neither;
 #   2. creates the sshd host key in the `hostkeys` volume, once;
 #   3. checks the secrets, and writes partners.md with the partners'
 #      credentials handed over in place of its {{credential:<name>}}
@@ -51,7 +60,9 @@
 #      7.2). Without either, every page is as in 0.8.0. With the request
 #      limits, nginx's limit_req on POST /console/request (12 a minute, a
 #      burst of 6), its 429 page, and the headers the form handler's origin
-#      check reads.
+#      check reads. v1.2 (0.10.0), in a game with a panel: the form
+#      handler at /panel/request too, with the request limits its own
+#      limit_req zone and 429 page.
 set -eu
 
 SECRETS_DIR=/opt/gm/secrets
@@ -79,6 +90,9 @@ FCGI_DIR=/run/fcgiwrap              # the form handler's unix socket (spec D683)
 FORM_HANDLER=/usr/local/lib/gm/fogbank-form   # the console's form handler, nginx's fixed
                                     # SCRIPT_FILENAME
 LIMITS_FILE=$FOGBANK_DIR/request-limits   # the game's request limits, when on (interfaces §13.2)
+PANEL_INITIAL=/opt/gm/panel/initial-state.json   # the panel's initial state, in a game with a
+                                    # panel or a scheduled handout (v1.2 capture W2 §12.1)
+PANEL_DIR=/run/panel                # the panel's state file's directory (W2 §9.1)
 
 . /usr/local/lib/gm/pages.sh
 log() { printf 'gm-entrypoint: %s\n' "$*" >&2; }
@@ -135,22 +149,59 @@ if [ -f "$FOGBANK_INITIAL" ]; then
         "$SPOOL_RUN/fogbank/processing"
     [ "$(readlink /var/spool/fogbank)" = "$SPOOL_RUN/fogbank" ] \
         || die "/var/spool/fogbank is not the image's link to $SPOOL_RUN/fogbank"
-    # The form handler's socket, made by spawn-fcgi (s6 service fcgiwrap),
-    # in a directory nginx (www-data) reaches and `player` does not.
+fi
+# The panel's state (v1.2, capture W2 §8.4 and §9.1): the initial state
+# copied whole, as root 0444, through a temporary file renamed into place,
+# whenever it exists; the panel's loop rewrites it. A game with a panel is
+# one whose initial state says `"panel": true`; `false` is a game with
+# scheduled handouts and no buttons: no spool, no form, no page.
+panel=
+if [ -f "$PANEL_INITIAL" ]; then
+    jq -e '.kind == "panel" and .format == 1 and (.panel | type == "boolean")
+           and (.buttons | type == "array") and (.handouts | type == "array")' \
+        "$PANEL_INITIAL" >/dev/null 2>&1 || die "$PANEL_INITIAL is not a panel state file"
+    install -d -o root -g root -m 0755 "$PANEL_DIR"
+    install -o root -g root -m 0444 "$PANEL_INITIAL" "$PANEL_DIR/.state.json.tmp"
+    mv -f "$PANEL_DIR/.state.json.tmp" "$PANEL_DIR/state.json"
+    log "panel state copied into $PANEL_DIR/state.json"
+    if jq -e '.panel == true' "$PANEL_INITIAL" >/dev/null 2>&1; then
+        panel=1
+        # The `panel` kind's spool (W2 §8.4): its only writer is the root
+        # wrapper gm-panel-press, its only claimer the panel's loop, through
+        # exec. A press left in it by a previous container is gone with /run.
+        install -d -o root -g root -m 0755 "$SPOOL_RUN"
+        install -d -o root -g root -m 0700 "$SPOOL_RUN/panel" "$SPOOL_RUN/panel/requests" \
+            "$SPOOL_RUN/panel/processing"
+        [ "$(readlink /var/spool/panel)" = "$SPOOL_RUN/panel" ] \
+            || die "/var/spool/panel is not the image's link to $SPOOL_RUN/panel"
+    fi
+fi
+# The form handler's socket, made by spawn-fcgi (s6 service fcgiwrap), in a
+# directory nginx (www-data) reaches and `player` does not: in a game with
+# Fogbank servers or a panel (spec D769).
+if [ -f "$FOGBANK_INITIAL" ] || [ -n "$panel" ]; then
     install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$FCGI_DIR"
 fi
-# The game's request limits (master spec 8.7; interfaces §13.2):
-# GM_REQUEST_LIMITS is `on` or absent. The wrapper and the form handler
-# read the file, never the environment, which sudo and fcgiwrap do not pass.
+# The game's request limits (master spec 8.7; interfaces §13.2; v1.2 W2
+# §8.5): GM_REQUEST_LIMITS is `on` or absent; each kind present gets its
+# own file, /run/<kind>/request-limits. The wrappers and the form handler
+# read the posted kind's file, never the environment, which sudo and
+# fcgiwrap do not pass.
+# put_limits <file>: `on`, root 0444, through a temporary file.
+put_limits() {
+    printf 'on\n' > "$1.tmp"
+    chown root:root "$1.tmp"
+    chmod 0444 "$1.tmp"
+    mv -f "$1.tmp" "$1"
+}
 request_limits=
 if [ -n "${GM_REQUEST_LIMITS+set}" ]; then
     [ "$GM_REQUEST_LIMITS" = on ] \
         || die "GM_REQUEST_LIMITS: '$GM_REQUEST_LIMITS' is not on (or absent)"
-    [ -f "$FOGBANK_INITIAL" ] || die "GM_REQUEST_LIMITS=on in a game without Fogbank servers"
-    printf 'on\n' > "$LIMITS_FILE.tmp"
-    chown root:root "$LIMITS_FILE.tmp"
-    chmod 0444 "$LIMITS_FILE.tmp"
-    mv -f "$LIMITS_FILE.tmp" "$LIMITS_FILE"
+    [ -f "$FOGBANK_INITIAL" ] || [ -n "$panel" ] \
+        || die "GM_REQUEST_LIMITS=on in a game without Fogbank servers and without a control panel"
+    [ ! -f "$FOGBANK_INITIAL" ] || put_limits "$LIMITS_FILE"
+    [ -z "$panel" ] || put_limits "$PANEL_DIR/request-limits"
     request_limits=on
     log "request limits on"
 fi
@@ -311,7 +362,7 @@ for token in ${GM_WEB_ROUTES:-}; do
         || die "GM_WEB_ROUTES: '$token' is not name=node:port (or name=host:port:console)"
     name=${token%%=*}
     target=${token#*=}
-    case $name in docs|reports|status|console) die "GM_WEB_ROUTES: /$name/ is the front's own (v0.6 master spec 7.1; v1.1 8.1)" ;; esac
+    case $name in docs|reports|status|console|panel) die "GM_WEB_ROUTES: /$name/ is the front's own (v0.6 master spec 7.1; v1.1 8.1; v1.2 6.6)" ;; esac
     console=
     case $target in *:console) console=1; target=${target%:console} ;; esac
     port=${target##*:}
@@ -372,6 +423,7 @@ done
 if [ -f "$FOGBANK_INITIAL" ]; then
     install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$WEB_DIR/www/routes/console" "$WEB_DIR/www/console"
 fi
+
 printf 'No web interface at this path; see /\n' | put_page "$WEB_DIR/www/not-found.txt"
 
 # The documentation site (v0.6 master spec 7.3; spec D221, D222): the
@@ -441,6 +493,7 @@ if [ -f "$FOGBANK_INITIAL" ]; then
     tool_links="$tool_links<li><a href=\"/docs/fogbank\">$(printf '%s' "$title" | html_escape)</a></li>
 "
 fi
+
 rm -f /run/gm/page.html /run/gm/status-map
 
 # Access (the owner's ruling of 2026-11-23): every credential the players'
@@ -502,6 +555,7 @@ if [ -f "$FOGBANK_DIR/state.json" ]; then
     site_links="<li><a href=\"/console/\">Fogbank console</a></li>
 "
 fi
+
 for name in $web_names; do
     site_links="$site_links<li><a href=\"/$name/\">$name</a></li>
 "
@@ -538,25 +592,60 @@ unset doc_links tool_links site_links status_links customer access_section
 # the s6 service `console` writes them; any other path under it 404. Only
 # in a game with Fogbank servers: otherwise the configuration is 0.8.0's.
 console_location=
+panel_location=
 limits_http=
-limits_location=
+fogbank_limits=
+panel_limits=
 if [ -n "$request_limits" ]; then
-    # The request limits (master spec 8.7; interfaces §13.2): POST
-    # /console/request limited per client address, 12 a minute with a
-    # burst of 6, answering 429 with a page in the console's style; an
-    # empty key is never limited, so the request's page (GET) is not. The
-    # form handler's origin check reads Host, Origin and Sec-Fetch-Site,
-    # each passed only when the request has it.
-    limits_http="
-    map \$request_method \$fogbank_request_limit { POST \$binary_remote_addr; default \"\"; }
-    limit_req_zone \$fogbank_request_limit zone=fogbank_request:1m rate=12r/m;"
-    limits_location="
-            limit_req zone=fogbank_request burst=6 nodelay;
+    # The request limits (master spec 8.7; interfaces §13.2; v1.2 W2 §8.5):
+    # POST /console/request and POST /panel/request limited per client
+    # address, each in a zone of its own, 12 a minute with a burst of 6,
+    # answering 429 with a page in the site's style; an empty key is never
+    # limited, so a request's page (GET) is not. The form handler's origin
+    # check reads Host, Origin and Sec-Fetch-Site, each passed only when the
+    # request has it.
+    limits_headers="
             limit_req_status 429;
-            error_page 429 /console/too-many-requests.html;
             fastcgi_param HTTP_HOST \$http_host if_not_empty;
             fastcgi_param HTTP_ORIGIN \$http_origin if_not_empty;
             fastcgi_param HTTP_SEC_FETCH_SITE \$http_sec_fetch_site if_not_empty;"
+    if [ -n "$panel" ]; then
+        limits_http="$limits_http
+    map \$request_method \$panel_request_limit { POST \$binary_remote_addr; default \"\"; }
+    limit_req_zone \$panel_request_limit zone=panel_request:1m rate=12r/m;"
+        panel_limits="
+            limit_req zone=panel_request burst=6 nodelay;
+            error_page 429 /panel/too-many-requests.html;$limits_headers"
+        {
+            page_open "Too many presses — Control panel" "" \
+                'header.console nav { margin: 0.4rem 0 0; }
+header.console nav a { margin-right: 1rem; }
+p.outcome { font-size: 1.15rem; font-weight: 600; }'
+            cat <<'PAGE'
+<header class="console">
+<h1>Control panel</h1>
+<nav class="console">
+<a href="/panel/">Control panel</a>
+<a href="/docs/panel">How the panel works</a>
+</nav>
+</header>
+<section id="request">
+<h2>Too many presses</h2>
+<p class="outcome">Too many presses: wait a minute, then press again.</p>
+<p><a href="/panel/">Back</a></p>
+</section>
+PAGE
+            page_close
+        } | put_page "$WEB_DIR/www/panel-too-many-requests.html"
+    fi
+fi
+if [ -n "$request_limits" ] && [ -f "$FOGBANK_INITIAL" ]; then
+    limits_http="$limits_http
+    map \$request_method \$fogbank_request_limit { POST \$binary_remote_addr; default \"\"; }
+    limit_req_zone \$fogbank_request_limit zone=fogbank_request:1m rate=12r/m;"
+    fogbank_limits="
+            limit_req zone=fogbank_request burst=6 nodelay;
+            error_page 429 /console/too-many-requests.html;$limits_headers"
     {
         page_open "Too many requests — Fogbank console" "" \
             'header.console nav { margin: 0.4rem 0 0; }
@@ -617,10 +706,10 @@ if [ -f "$FOGBANK_INITIAL" ]; then
             fastcgi_param SERVER_NAME \$server_name;
             fastcgi_param SERVER_PORT \$server_port;
             fastcgi_param REMOTE_ADDR \$remote_addr;
-            fastcgi_param HTTP_PROXY \"\";$limits_location
+            fastcgi_param HTTP_PROXY \"\";$fogbank_limits
         }"
 fi
-if [ -n "$request_limits" ]; then
+if [ -n "$request_limits" ] && [ -f "$FOGBANK_INITIAL" ]; then
     console_location="$console_location
         # The request limits' 429 page, written at start (interfaces §13.2).
         location = /console/too-many-requests.html {
@@ -630,6 +719,44 @@ if [ -n "$request_limits" ]; then
             default_type text/html;
             charset utf-8;
         }"
+fi
+if [ -n "$panel" ]; then
+    panel_location="
+        # The control panel's form (v1.2 master spec 6.6; W2 §8.4; spec
+        # D769): POST a press, GET its page, to the same handler and socket
+        # as the console's forms, SCRIPT_NAME naming the location, which
+        # takes the kind panel alone.
+        location = /panel/request {
+            limit_except GET POST { deny all; }
+            error_page 403 =404 /.gm-not-found;
+            client_max_body_size 4k;
+            fastcgi_pass unix:$FCGI_DIR/fcgiwrap.sock;
+            fastcgi_pass_request_headers off;
+            fastcgi_param SCRIPT_FILENAME $FORM_HANDLER;
+            fastcgi_param SCRIPT_NAME /panel/request;
+            fastcgi_param REQUEST_METHOD \$request_method;
+            fastcgi_param QUERY_STRING \$query_string;
+            fastcgi_param CONTENT_TYPE \$content_type;
+            fastcgi_param CONTENT_LENGTH \$content_length;
+            fastcgi_param REQUEST_URI \$request_uri;
+            fastcgi_param SERVER_PROTOCOL \$server_protocol;
+            fastcgi_param GATEWAY_INTERFACE CGI/1.1;
+            fastcgi_param SERVER_NAME \$server_name;
+            fastcgi_param SERVER_PORT \$server_port;
+            fastcgi_param REMOTE_ADDR \$remote_addr;
+            fastcgi_param HTTP_PROXY \"\";$panel_limits
+        }"
+    if [ -n "$request_limits" ]; then
+        panel_location="$panel_location
+        # The request limits' 429 page, written at start (W2 §8.5).
+        location = /panel/too-many-requests.html {
+            internal;
+            alias $WEB_DIR/www/panel-too-many-requests.html;
+            types { }
+            default_type text/html;
+            charset utf-8;
+        }"
+    fi
 fi
 cat > "$WEB_DIR/nginx.conf" <<EOF
 # nginx configuration of the db_audit_gm web front (DO NOT TAMPER).
@@ -681,7 +808,7 @@ http {
         location = /.gm-not-found {
             internal;
             alias $WEB_DIR/www/not-found.txt;
-        }$console_location
+        }$console_location$panel_location
         # The documentation site (master spec 7.3): /docs/<id> and
         # /docs/bricks/<brick-id>, rendered above.
         location /docs/ {
@@ -733,6 +860,7 @@ chmod 0444 "$WEB_DIR/nginx.conf"
     -p "$WEB_DIR/" -c "$WEB_DIR/nginx.conf" \
     || die "the web front's configuration does not load"
 log "web front on port $WEB_PORT, routes:${web_names:- none}"
-unset web_names web_locations console_location managed_servers limits_http limits_location
+unset web_names web_locations console_location panel_location managed_servers limits_http \
+    limits_headers fogbank_limits panel_limits
 
 exec /init "$@"

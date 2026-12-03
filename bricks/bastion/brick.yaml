@@ -1,6 +1,19 @@
 # brick.yaml: bastion node (master spec 7, 9.2 and 14).
 #
-# Version 0.9.0 (v1.1 chunk 6; master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
+# Version 0.10.0 (v1.2 chunk 6; master spec 6.6, 6.8; capture W2 §8.3 to
+# §9 and §12.3 of specs/versions/v1.2/panel-interfaces.md; spec D769, D770,
+# D789): 0.9.0 plus the control panel's side of the bastion. In a game with
+# a panel or a scheduled handout render mounts the panel's initial state at
+# /opt/gm/panel/initial-state.json; the entrypoint copies it to
+# /run/panel/state.json, which the panel's loop then rewrites. In a game
+# with a panel (its `"panel": true`): the root wrapper gm-panel-press, the
+# only writer of the spool /var/spool/panel; the `panel` CLI (state,
+# history, press); v1.1's request front made to serve both kinds (the form
+# handler at /panel/request as at /console/request, fcgiwrap with either
+# kind, one sudoers line per wrapper and caller, each kind's limits file in
+# its own /run/<kind>/). A game with neither initial state gets 0.9.0's
+# bastion; `panel` joins the routes the front keeps for itself.
+# 0.9.0 (v1.1 chunk 6; master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
 # capture W2 §2, §4, §5 and §8 of specs/versions/v1.1/fogbank-interfaces.md):
 # 0.8.0 plus the Fogbank console's read side. In a game with Fogbank
 # servers render mounts the initial state at /opt/gm/fogbank/initial-state.json;
@@ -52,13 +65,13 @@
 
 # --- Identity ---------------------------------------------------------
 id: bastion
-version: 0.9.0
+version: 0.10.0
 roles:
   - bastion
 technology:
   name: openssh
   version: "10.0"                   # Debian 13's OpenSSH; PostgreSQL 19 client tools alongside
-image: 127.0.0.1:5000/dbagm/bastion:0.9.0
+image: 127.0.0.1:5000/dbagm/bastion:0.10.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 
@@ -113,14 +126,24 @@ protected_files:
   - /usr/local/lib/gm/fogbank-form  # the console's form handler, as www-data (spec D683)
   - /run/spool/fogbank              # the request spool, root 0700, made at each start
                                     # (/var/spool/fogbank links to it; W2 §6.2)
+  - /run/panel                      # 0.10.0: the panel's state file, root 0444: the
+                                    # entrypoint's copy, then the loop's (v1.2 W2 §9.1)
+  - /opt/gm/panel                   # the panel's initial state render mounts (W2 §12.1)
+  - /usr/local/sbin/gm-panel-press  # the `panel` kind's root wrapper, the spool's only
+                                    # writer (W2 §8.3)
+  - /run/spool/panel                # the panel's spool, root 0700, made at each start in a
+                                    # game with a panel (/var/spool/panel links to it; W2 §8.4)
 player_access:
   ssh_account: player               # no password (0.8.0): an empty one, sshd's `none` method
   group: player
-  sudo_wrappers:                    # 0.9.0 (v1.1 master spec 8.5; spec D684): sudo runs this
-                                    # alone, NOPASSWD, for player (the CLI's write verbs) and
-                                    # www-data (the form handler); player is in no sudo group
+  sudo_wrappers:                    # 0.9.0 (v1.1 master spec 8.5; spec D684): sudo runs these
+                                    # alone, NOPASSWD, for player (the CLIs' write verbs) and
+                                    # www-data (the form handler); player is in no sudo group;
+                                    # one line per wrapper and caller (v1.2 spec D769)
     - /usr/local/sbin/gm-fogbank-request   # Fogbank's request wrapper: any arguments, which
                                     # it checks itself (W2 §6.1)
+    - /usr/local/sbin/gm-panel-press   # 0.10.0: the panel's wrapper, a button and its choice,
+                                    # which it checks itself (v1.2 W2 §8.3)
 capabilities:                       # added back after cap_drop: ALL; no-new-privileges stays off:
                                     # sudo is setuid root (0.9.0)
   - AUDIT_WRITE                     # sshd: the Linux audit record of a terminal (PTY) session;
@@ -203,6 +226,7 @@ seed:                               # the starter pack: copied once into /home/p
     partners.md: /home/player/partners.md
     data-register.md: /home/player/data-register.md
     network-overview.md: /home/player/network-overview.md
+
 protected_configs: []
 volumes:
   - name: home
