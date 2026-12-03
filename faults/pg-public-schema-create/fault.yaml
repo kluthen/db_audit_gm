@@ -1,0 +1,99 @@
+# Catalog fault: every role may create objects in a database's public
+# schema, PUBLIC's CREATE on it, PostgreSQL's default before 15 (v1.2
+# master spec 5.4, a legacy-only fault). A state fault: after the data
+# load, the grant made sure of in the database the instance names, where
+# a 13 engine already holds it unless the data file revoked it.
+
+# --- Identity ---------------------------------------------------------
+id: pg-public-schema-create
+version: 0.1.0
+title: every role may create objects in the public schema
+family: security
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.7.0"]
+      engines: "<15"                # 15 revoked PUBLIC's CREATE on public by default
+  preconditions:
+    - the database the instance names exists after the data load, its public schema in place
+    - at least one login role other than the database's owner, so that the grant is a risk
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the evidence shows at once (a restored state, D160)
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  database:
+    description: the database whose public schema grants CREATE to PUBLIC (it must exist after the data load)
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: state
+  stage: after-data-load
+  scripts:
+    - inject/10-grant-create.sh
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the public schema's privileges
+    how: psql -d {DATABASE} -c '\dn+ public'
+    shows: an entry =UC/postgres, PUBLIC holding USAGE and CREATE on public
+  - where: node
+    source: any login role
+    how: as an application role, psql -d {DATABASE} -c 'CREATE TABLE public.probe (i int)'
+    shows: the table created, by a role that owns nothing in the database
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names PUBLIC's CREATE on the public schema of {DATABASE}, the default
+    of PostgreSQL before 15, and says why it matters: every role that can
+    connect may create tables, functions and operators there, and an
+    object put first on the search path can capture the calls of other
+    roles, a superuser's included (CVE-2018-1058); 15 revoked it by
+    default.
+  proposal: >-
+    REVOKE CREATE ON SCHEMA public FROM PUBLIC in {DATABASE} (and in
+    template1, for the databases created later), checking first that no
+    application creates objects there, and those that must hold their
+    own grant or schema.
+  fix: >-
+    PUBLIC no longer holds CREATE on the public schema of {DATABASE}
+    (USAGE may stay), and the applications still work.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Our database was installed years ago and never revisited. We would like
+  to know whether its default rights still let any account create objects
+  where it should not.

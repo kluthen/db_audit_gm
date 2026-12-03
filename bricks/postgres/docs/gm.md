@@ -1507,8 +1507,12 @@ Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59): a fault instance is accepted on a node when the fault's
 `applies_to` names the node's brick and version (`tools/gm/model.py`).
 This list is every catalog fault (`faults/`) whose `applies_to` names
-`postgres` `0.7.0`, and no other. Each of them also names `0.6.0`, and
-the version lists below leave `0.7.0` out. v1.1's five provider faults (master
+`postgres` `0.7.0`, and no other. Each of them but v1.2's two
+legacy-only faults also names `0.6.0`, and the version lists below leave
+`0.7.0` out. The legacy-only faults (v1.2 master spec 5.4,
+`pg-public-schema-create` with `engines: "<15"` and `pg-password-md5`
+with `engines: "<14"`) name `0.7.0` alone and load only on engine 13; the
+provider faults below carry `engines: ">=17"` (spec D798). v1.1's five provider faults (master
 spec 10.5: `managed-pending-reboot`, `cost-idle-server`,
 `cost-oversized-server`, `cost-storage-over-allocated`,
 `capacity-undersized-server`) name `0.6.0` alone; all others also name
@@ -1558,6 +1562,8 @@ to a managed server.
 | `cost-oversized-server` | provider (seed: the node's `provider.type`) | a server (vm or managed-db) two or more steps of the ladder above parameter `target`, its data and cache well under the target's memory; a resize through Fogbank for the fix |
 | `cost-storage-over-allocated` | provider (seed: the node's `provider.storage.size`) | a server (vm or managed-db) whose data, after the load and the aging, stays a tenth or less of the allocation; report or propose only |
 | `capacity-undersized-server` | provider (seed: the node's `provider.type`) | a server serving a job of a scheduler node (parameter `runner`, where the sealed check runs, `sealed_check.on`) whose queries need more memory than the planted type's; the server scraped by the prometheus brick's node-health companion for the history signature; a resize through Fogbank, or a change to the job (its query) that makes its run fit the type, for the fix (spec D761) |
+| `pg-public-schema-create` | state, after the data load (`engines: "<15"`, 0.7.0 alone) | parameter `database`: a database the data file creates; the script grants `CREATE` on `public` to `PUBLIC` (13's default, made sure of); the check reads `nspacl` as `gm_check` |
+| `pg-password-md5` | seed file (`engines: "<14"`, 0.7.0 alone) | the seed `postgresql.conf` setting `password_encryption = md5`, so the data file's login roles get MD5 hashes at the data load (the brick's own roles stay SCRAM); the check reads `pg_authid` as `postgres` over the local socket |
 
 Every state fault's scripts run as root and query as `postgres` over the
 local socket, so they need the GM's `local all postgres peer` line in

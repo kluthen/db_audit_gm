@@ -7485,9 +7485,11 @@ class TestFaultEngines(unittest.TestCase):
                 held = {f["fault"]["id"] for f in sc.get("fault_instances") or []}
                 if overlays != "-":
                     tool, _, ids = overlays.partition(":")
+                    tool, _, base = tool.partition("@")
                     self.assertIn(tool, ("planted.py", "merge.py"))
                     for fid in ids.split(","):
-                        fragment = source / "planted" / fid / "scenario.yaml"
+                        fragment = ((REPO_ROOT / base) if base else (source / "planted")) \
+                            / fid / "scenario.yaml"
                         data = yaml.safe_load(fragment.read_text(encoding="utf-8")) or {}
                         held |= {f["fault"]["id"] for f in data.get("fault_instances") or []}
                 self.assertLessEqual(set(listed), held)
@@ -7522,3 +7524,43 @@ class TestShopEngineAware(unittest.TestCase):
         self.assertEqual(
             (REPO_ROOT / "scenarios/tarnbeck-outdoor-campaign/data/db.sql").read_text(encoding="utf-8"),
             (shop / "schema.sql").read_text(encoding="utf-8") + (shop / "load.sql").read_text(encoding="utf-8"))
+
+
+class TestLegacyFaults(RefusalAsserts, ScenarioCopyTest):
+    """The two legacy-only faults (chunk 8b; master spec 5.4), planted on a
+    copy of bookshop-new-server from tools/tests/legacy-faults/, as the
+    per-engine runner plants them: they load with db
+    pinned to 13 and are refused at 19."""
+
+    LEGACY = {"pg-public-schema-create": "<15", "pg-password-md5": "<14"}
+
+    def setUp(self):
+        super().setUp()
+        from tools.tests import planted
+        self.scenario = self.tmp / "bookshop-new-server"
+        shutil.copytree(REPO_ROOT / "scenarios/bookshop-new-server", self.scenario)
+        for fid in self.LEGACY:
+            planted.merge(self.scenario, REPO_ROOT / "tools/tests/legacy-faults" / fid)
+
+    def pin(self, engine):
+        self.edit_yaml("scenario.yaml",
+                       lambda d: self.node(d, "db")["brick"].update(engine=engine))
+
+    def test_ranges_and_pins(self):
+        for fid, span in self.LEGACY.items():
+            with self.subTest(fault=fid):
+                data = yaml.safe_load((REPO_ROOT / "faults" / fid / "fault.yaml").read_text())
+                self.assertEqual(data["applies_to"]["bricks"],
+                                 [{"id": "postgres", "versions": ["0.7.0"], "engines": span}])
+
+    def test_loads_on_13(self):
+        self.pin("13")
+        sc = self.load()
+        self.assertEqual(sc.bricks["db"].engine, "13")
+
+    def test_refused_on_19(self):
+        self.pin("19")
+        for fid, span in self.LEGACY.items():
+            self.assertRefused(f"outside fault {fid}'s engines ({span}")
+        self.edit_yaml("scenario.yaml", lambda d: self.node(d, "db")["brick"].pop("engine"))
+        self.assertRefused("outside fault pg-public-schema-create's engines")

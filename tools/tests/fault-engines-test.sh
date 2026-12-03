@@ -18,6 +18,7 @@ reports   tools/tests/fixtures/fixture-reports          planted.py:purpose-herd-
 archive   tools/tests/fixtures/fixture-archive          merge.py:pg-archive-command-silent,governance-register-flow-undeclared  pg-archive-command-silent
 scope     tools/tests/fixtures/fixture-portal-scope     -  security-policy-ownership-end-dropped
 lab       tools/tests/fixtures/fixture-lab              -  pg-monitoring-option-absent
+legacy    scenarios/bookshop-new-server                 planted.py@tools/tests/legacy-faults:pg-public-schema-create,pg-password-md5  pg-public-schema-create pg-password-md5
 '
 #
 # For each group named (all by default), on a copy named
@@ -25,7 +26,10 @@ lab       tools/tests/fixtures/fixture-lab              -  pg-monitoring-option-
 # a fixture's copy fixture-v12test-faults-<engine>-<group>, keeping the
 # fixture-* exemptions from the register and the overview, spec D434):
 #   - the overlays planted: planted.py (tools/tests/planted.py, one overlay
-#     after the other) or the fixture's own planted/merge.py;
+#     after the other, from the source's planted/, or from the folder after
+#     `@`: the legacy-only faults' overlays of bookshop-new-server, which
+#     ships to players, are tools/tests/legacy-faults/) or the fixture's own
+#     planted/merge.py;
 #   - its id renamed, every postgres node of scenario.yaml pinned to the
 #     engine (brick.engine), each designed_for host given a gigabyte more
 #     disk (fixture-reports' three overlays at once need 8.01G of 8G);
@@ -129,11 +133,13 @@ def dump(data, path):
 if overlays != "-":
     tool, _, ids = overlays.partition(":")
     ids = ids.split(",")
+    tool, _, base = tool.partition("@")
+    base = Path(repo) / base if base else source / "planted"
     if tool == "planted.py":
         sys.path.insert(0, repo + "/tools/tests")
         import planted
         for fid in ids:
-            planted.merge(copy, source / "planted" / fid)
+            planted.merge(copy, base / fid)
     elif tool == "merge.py":
         subprocess.run([sys.executable, "-B", str(copy / "planted" / "merge.py"), str(copy)] + ids,
                        check=True)

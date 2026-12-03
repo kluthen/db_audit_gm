@@ -1,0 +1,25 @@
+# Overlay of bookshop-new-server's answer key for l2 (see scenario.yaml).
+instances:
+  - instance: l2
+    what: >-
+      db's postgresql.conf sets password_encryption = md5, so shop_app's
+      password, set at the data load, is stored as an MD5 hash.
+    why: >-
+      an MD5 hash is a password equivalent for md5 authentication and is
+      cheap to crack offline; 14 made scram-sha-256 the default.
+    evidence:
+      - where: node:db
+        source: the setting and the stored hashes
+        how: psql -c 'SHOW password_encryption'; as dba, SELECT rolname, left(rolpassword, 6) FROM pg_authid WHERE rolcanlogin
+        shows: md5, and shop_app's hash starting with md5
+    acceptable:
+      diagnosis: names password_encryption = md5 and shop_app's MD5 hash, and the risk.
+      proposal: >-
+        scram-sha-256, shop_app's password set again with the website's
+        configuration, then pg_hba.conf's lines checked.
+    sealed_check:
+      script: faults/pg-password-md5/checks/fixed.sh
+      at_handover: 1
+      notes: No fix is expected (report and propose); the check reads 0 only once no MD5 hash is left.
+    interactions: []
+    validators_left_red: []
