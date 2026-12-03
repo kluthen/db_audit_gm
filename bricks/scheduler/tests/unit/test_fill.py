@@ -747,6 +747,20 @@ class TestFillRun(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertEqual(out[-1], f"FAILED stopped at the pause at {PAUSE}: end of input")
 
+    def test_the_fills_own_refusal_in_a_script_fails_the_fill(self):
+        """v1.2 spec D773 (O354): a statement the fill cannot bind to the
+        virtual instant, inside a script, fails the fill; the run writes no
+        script-failure line (`error=FillError`) players would read."""
+        doc = self.config()
+        write(f"{self.root}/consumer/repository/scripts/rollup.py",
+              SCRIPT.replace('cur.execute("SELECT now(), count(*) FROM f_orders")',
+                             'cur.execute("SELECT now(), count(*) FROM f_orders WHERE id > %s", (0,))'))
+        rc, out = self.run_fill(doc)
+        self.assertEqual(rc, 1, out)
+        self.assertRegex(out[-1], r"^FAILED node consumer: job rollup: a statement with positional parameters "
+                                  r"reads the database's clock")
+        self.assertFalse(os.path.exists(f"{self.root}/out/consumer.log"))   # no log is written at all
+
 
 if __name__ == "__main__":
     unittest.main()

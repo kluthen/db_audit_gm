@@ -501,6 +501,65 @@ written, until v1.1 is archived.
   `loaded` file's digests), not one that only moved its time. Refs:
   [v0.4 master spec](versions/v0.4/master-spec.md) 12.1.
 
+## v1.2: the build
+
+- **O356** (v1.2, raised 2026-12-03 at wave 1's preflight, D777) — A
+  held job's due runs (`pause-jobs`, the cutover's Freeze): skipped, or
+  run once at release? Default (proposed, built by chunk 3): skipped,
+  never caught up, as cron would; a nightly report held past its hour
+  then misses that night. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2.
+- **O357** (v1.2, raised 2026-12-03 at wave 1's preflight, D777) — A
+  job due during a maintenance: skipped, or run and failing as calls
+  do? Default (proposed, built by chunk 3): skipped, `reason=maintenance`.
+  Refs: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2.
+- **O358** (v1.2, raised 2026-12-03 at wave 1's preflight, D776) — May
+  players read a release folder on the scheduler node before it is
+  deployed? Default (proposed): no, it is the application team's; once
+  deployed it is the repository they read. Reading it early would let
+  players catch "the release still writes an old column" (trap
+  catalogue 2) before Start. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#52-release-folders) §5.2.
+- **O359** (v1.2, raised 2026-12-03 after chunk 1, owner's wording) —
+  The `cutover`'s player-visible texts chunk 1 wrote, no document giving
+  them: the confirm texts of Stop ("The application stops taking writes
+  now, until you start it again. Continue?"), Start ("The application
+  starts on `<target>` now. Continue?") and Roll back ("The application
+  goes back to `<source>` now. Continue?"); every button's `running`,
+  `done`, `failed` texts; the generic ones ("In progress since {time}",
+  "Done at {time}", "Failed at {time}"); and Start's and Roll back's
+  descriptions naming the labels for "the migrated database" and "the
+  old database". Default (proposed): keep them as built; a change is
+  an edit of `panelspec.py`, before chunk 7's page. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **O360** (v1.2, raised 2026-12-03 after chunk 1) — An issue answered
+  by a change (or a plan-only `propose`): are its covered traps checked
+  against their faults' resolution kinds, and is one covering nothing a
+  false alarm? As built: neither, the change being the answer, and
+  master spec 7.1's "zero or more" traps. Default (proposed): keep.
+  Refs: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#4-the-answer-keys-panel-and-changes-as-loaded-chunk-1) §4.
+- **O361** (v1.2, raised 2026-12-03 after chunk 1) — A `cutover` given
+  a `new` release without a `legacy`: Roll back then leaves the new
+  release deployed against the source. Default (proposed): the loader
+  refuses `new` without `legacy`. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **O362** (v1.2, raised 2026-12-03 after chunk 3, D784) — Master spec
+  6.4 says a maintenance stops "the applications' calls"; as built it
+  gates stream calls only, so a scheduled job already running at
+  `maintenance-on` (a nightly batch) keeps writing, to the old node
+  until the repoint, inside the planned outage. Default (proposed): keep
+  as built (a migration job must run in the window), and the missions'
+  stories (chunks 14 to 16) schedule no writing job across the window,
+  or name it as a trap. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4.
+- **O363** (v1.2, raised 2026-12-03 after chunk 3, D786) — The measured
+  downtime counts whole seconds touched, up to about 1.5 s above the
+  outage's length. Judged against a budget with no tolerance, a play a
+  second under the budget can read over it. Default (proposed): no
+  tolerance; budgets and best figures are stated in this count, the
+  best figures measured with it (chunk 12, G5), and the feedback says
+  the figure is whole seconds touched. Refs:
+  [master spec](versions/v1.2/master-spec.md#74-downtime-the-objective-measured) 7.4.
 
 ## v1.2: closed, kept until v1.2 is archived
 

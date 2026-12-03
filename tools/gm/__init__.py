@@ -28,6 +28,8 @@ Python 3, standard library plus PyYAML. Modules:
 - `teardown`   removing everything carrying the game's label.
 - `compose`    `compose`, merging the composed domains' producer fragments into the
                scenario folder, at design time (v0.5).
+- `catalogue`  `catalogue`, the engine catalogue `bricks/CATALOGUE.md`, generated
+               from the catalog's bricks and faults (v1.2).
 
 Every subcommand prints a readable result and exits non-zero on failure.
 """
@@ -62,6 +64,13 @@ def _cmd_compose(args):
     result = compose.compose(args.scenario_dir, check=args.check)
     print(result.text())
     return 1 if args.check and result.differing else 0
+
+
+def _cmd_catalogue(args):
+    from . import catalogue
+    result = catalogue.catalogue(check=args.check)
+    print(result.text())
+    return 1 if args.check and result.stale else 0
 
 
 def _cmd_fit(args):
@@ -278,6 +287,12 @@ def build_parser():
     p.add_argument("--check", action="store_true",
                    help="write nothing; exit 1 when a file compose writes would differ")
     p.set_defaults(func=_cmd_compose)
+
+    p = sub.add_parser("catalogue", help="write bricks/CATALOGUE.md, the engine catalogue "
+                                         "(v1.2 master spec 5.7), at design time")
+    p.add_argument("--check", action="store_true",
+                   help="write nothing; exit 1 when bricks/CATALOGUE.md is stale")
+    p.set_defaults(func=_cmd_catalogue)
 
     p = sub.add_parser("fit", help="check a scenario against a declared playground and "
                                    "write its local implementation")

@@ -5,6 +5,7 @@ import shutil
 import tempfile
 import types
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import yaml
@@ -40,8 +41,8 @@ class TestRepositoryYaml(unittest.TestCase):
                     list(yaml.safe_load_all(fh))
 
     def test_catalog_bricks_are_complete(self):
-        for brick_dir in sorted((REPO_ROOT / "bricks").iterdir()):
-            with self.subTest(brick=brick_dir.name):
+        for brick_dir in sorted(p for p in (REPO_ROOT / "bricks").iterdir() if p.is_dir()):
+            with self.subTest(brick=brick_dir.name):     # beside them, CATALOGUE.md (v1.2 5.7)
                 self.assertEqual(model.check_brick_dir(brick_dir), [])
 
     def test_catalog_faults_are_complete(self):
@@ -395,8 +396,8 @@ class TestLoadFixture(ScenarioCopyTest):
             "bastion": ("bastion", "0.9.0", "catalog"),
             "db": ("postgres", "0.6.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
-            "producer": ("scheduler", "0.4.0", "catalog"),
-            "consumer": ("scheduler", "0.4.0", "catalog"),
+            "producer": ("scheduler", "0.5.0", "catalog"),
+            "consumer": ("scheduler", "0.5.0", "catalog"),
             "prometheus": ("prometheus", "0.2.2", "catalog"),
             "exporter": ("postgres-exporter", "0.2.1", "catalog"),
             "grafana": ("grafana", "0.4.0", "catalog")})
@@ -3001,10 +3002,10 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.9.0"), "db": ("postgres", "0.6.0"),
-            "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.4.0"),
-            "consumer": ("scheduler", "0.4.0"), "reporting": ("postgres", "0.6.0"),
-            "bi": ("scheduler", "0.4.0"), "crm": ("scheduler", "0.4.0"),
-            "gateway": ("scheduler", "0.4.0"), "prometheus": ("prometheus", "0.2.2"),
+            "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.5.0"),
+            "consumer": ("scheduler", "0.5.0"), "reporting": ("postgres", "0.6.0"),
+            "bi": ("scheduler", "0.5.0"), "crm": ("scheduler", "0.5.0"),
+            "gateway": ("scheduler", "0.5.0"), "prometheus": ("prometheus", "0.2.2"),
             "exporter": ("postgres-exporter", "0.2.1"), "grafana": ("grafana", "0.4.0")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes
@@ -5782,7 +5783,9 @@ class TestV06Fixture(unittest.TestCase):
                          "a 4 {NONE} {{customer_timezone}}")
 
     def test_reserved_routes(self):
-        self.assertEqual(model.RESERVED_WEB_ROUTES, ("docs", "reports", "status"))
+        # v1.2 (master spec 9) adds console, the Fogbank console's, and panel
+        self.assertEqual(model.RESERVED_WEB_ROUTES,
+                         ("docs", "reports", "status", "console", "panel"))
 
 
 class TestAdmittedRefusals(V06CopyTest):
@@ -5894,7 +5897,15 @@ class TestReservedRoutes(V06CopyTest):
                     web_routes={route: "db:5432"}))
                 self.assertRefused(f"scenario.yaml: nodes[bastion].parameters.web_routes.{route}: "
                                    f"{route} is a reserved route name: /docs/, /reports/, "
-                                   "/status/ are the web front's own paths")
+                                   "/status/, /console/, /panel/ are the web front's own paths")
+
+    def test_console_and_panel_reserved(self):
+        # v1.2 (master spec 9): the Fogbank console's and the control panel's paths
+        for route in ("console", "panel"):
+            with self.subTest(route=route):
+                self.scenario_yaml(lambda d: self.node(d, "bastion")["parameters"].update(
+                    web_routes={route: "db:5432"}))
+                self.assertRefused(f"web_routes.{route}: {route} is a reserved route name")
 
 
 class TestDeclaredLinesRefusals(V06CopyTest):
@@ -6757,3 +6768,603 @@ class TestProviderTemplates(unittest.TestCase):
         for item in ("seed-file | state | parameter | topology | provider",
                      "state (provider only", "capacity", "cost"):
             self.assertIn(item, text)
+
+
+# --- v1.2: engines (chunk 1a; master spec 5.2 to 5.4, 9; capture W1 §1) -------
+
+FIXTURE_ENGINES = FIXTURES / "fixture-engines"
+
+
+class TestEngineHelpers(unittest.TestCase):
+
+    def test_engine_id_reads_numbers_as_strings(self):
+        self.assertEqual(model.engine_id(13), "13")
+        self.assertEqual(model.engine_id("13"), "13")
+        self.assertEqual(model.engine_id(9.6), "9.6")
+        for bad in (True, "pg13", "", None, "13.", [13]):
+            self.assertIsNone(model.engine_id(bad), bad)
+
+    def test_engines_compare_as_version_tuples(self):
+        self.assertLess(model.engine_key("9.6"), model.engine_key("13"))
+        self.assertTrue(model.engine_in_range("9.6", "<13"))
+
+    def test_ranges(self):
+        cases = [(">=15", "15", True), (">=15", "13", False), ("<15", "13", True),
+                 (">=13,<17", "16", True), (">=13,<17", "17", False), ("==13", "13", True),
+                 (">13", "13", False), ("<=13", "13", True), (["13", 14], "14", True),
+                 (["13"], "19", False), (None, "13", True)]
+        for spec, engine, expected in cases:
+            with self.subTest(spec=spec, engine=engine):
+                self.assertIs(model.engine_in_range(engine, spec), expected)
+
+    def test_malformed_ranges(self):
+        for spec in ("15", "=>15", ">=15;<17", 15, [], ["pg13"], {"min": 13}):
+            with self.subTest(spec=spec):
+                self.assertIsNotNone(model.engine_range_problem(spec))
+                self.assertFalse(model.engine_in_range("15", spec))
+        self.assertIsNone(model.engine_range_problem(" >= 13 , < 17 "))
+
+
+class TestEnginesFixture(unittest.TestCase):
+
+    def test_loads_with_its_13_pin(self):
+        sc = model.load_scenario(FIXTURE_ENGINES)
+        db = sc.bricks["db"]
+        self.assertEqual((db.engine, db.pair), ("13", None))
+        self.assertEqual(db.engine_entry["status"], "legacy")
+        self.assertEqual(model.brick_pin(db),
+                         {"id": "postgres", "version": "0.6.0", "engine": "13"})
+        self.assertEqual(sc.node("db")["brick"]["engine"], "13")     # data left as written
+        self.assertIn("/var/lib/postgresql/13/data", [v["path"] for v in db.data["volumes"]])
+        self.assertIsNone(sc.bricks["bastion"].engine_entry)
+        self.assertIsNone(sc.faults["f1"].engine)
+
+    def test_catalog_scenarios_record_the_default_engine(self):
+        sc = model.load_scenario(FIXTURE_SCENARIO)
+        self.assertEqual(sc.bricks["db"].engine, "19")
+        self.assertIsNone(sc.bricks["db"].engine_entry)            # no engines: yet
+        self.assertEqual(model.brick_pin(sc.bricks["db"]),
+                         {"id": "postgres", "version": "0.6.0", "engine": "19"})
+        self.assertIn("/var/lib/postgresql/19/data",
+                      [v["path"] for v in sc.bricks["db"].data["volumes"]])
+
+    def test_every_repo_scenario_and_fixture_has_its_default_engine(self):
+        dirs = [d for d in sorted((REPO_ROOT / "scenarios").iterdir()) if d.is_dir()]
+        for sdir in dirs + [FIXTURE_SCENARIO, FIXTURE_MOUNTED, FIXTURE_MONITORING]:
+            with self.subTest(scenario=sdir.name):
+                sc = model.load_scenario(sdir)
+                for name, brick in sc.bricks.items():
+                    self.assertEqual(brick.engine, model.default_engine(brick.data), name)
+                    self.assertIsNotNone(brick.engine, name)
+
+
+class EnginesCopyTest(RefusalAsserts, ScenarioCopyTest):
+    """Each test works on a fresh copy of fixture-engines: db pins engine 13
+    of the scenario's own postgres 0.6.0 (engines 19, 13, 11 retired); f1
+    is legacy-only (engines: "<15")."""
+
+    S = "scenario.yaml"
+    BRICK = "bricks/postgres/brick.yaml"
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-engines"
+        shutil.copytree(FIXTURE_ENGINES, self.scenario)
+
+    def pin(self, **change):
+        def edit(d):
+            ref = self.node(d, "db")["brick"]
+            for key, value in change.items():
+                if value is None:
+                    ref.pop(key, None)
+                else:
+                    ref[key] = value
+        self.edit_yaml(self.S, edit)
+
+    def engine_entry(self, engine, **change):
+        def edit(d):
+            entry = next(e for e in d["engines"] if e["engine"] == engine)
+            for key, value in change.items():
+                if value is None:
+                    entry.pop(key, None)
+                else:
+                    entry[key] = value
+        self.edit_yaml(self.BRICK, edit)
+
+    def brick_missing(self):
+        return model.check_brick_dir(self.scenario / "bricks" / "postgres")
+
+
+class TestEnginePinRefusals(EnginesCopyTest):
+
+    def test_engine_written_as_a_number(self):
+        self.pin(engine=13)
+        self.assertEqual(self.load().bricks["db"].engine, "13")
+
+    def test_range_refusal_on_the_default_engine(self):
+        self.pin(engine=None)                                # the default, 19
+        self.assertRefused("fault_instances[f1].node: db runs postgres 0.6.0 on engine 19, "
+                           "outside fault fixture-random-page-cost's engines (<15")
+
+    def test_range_refusal_on_a_pinned_engine(self):
+        self.pin(engine="19")
+        self.assertRefused("outside fault fixture-random-page-cost's engines")
+
+    def test_range_as_a_list(self):
+        self.edit_yaml("faults/fixture-random-page-cost/fault.yaml",
+                       lambda d: d["applies_to"]["bricks"][0].update(engines=["13", "14"]))
+        self.load()
+        self.pin(engine="19")
+        self.assertRefused("outside fault fixture-random-page-cost's engines")
+
+    def test_unknown_engine(self):
+        self.pin(engine="14")
+        self.assertRefused("nodes[db].brick.engine: 14 is not an engine of brick postgres "
+                           "0.6.0 (19, 13, 11)")
+
+    def test_not_an_engine_id(self):
+        self.pin(engine="pg13")
+        self.assertRefused("nodes[db].brick.engine: 'pg13' is not an engine id")
+
+    def test_retired_engine(self):
+        self.pin(engine="11")
+        self.assertRefused("nodes[db].brick.engine: 11 is retired")
+
+    def test_engine_on_a_brick_without_engines(self):
+        def edit(d):
+            self.node(d, "bastion")["brick"]["engine"] = "11"
+        self.edit_yaml(self.S, edit)
+        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.9.0 declares "
+                           "no engines: its one engine is 10.0")
+
+    def test_implicit_engine_pinned_explicitly(self):
+        def edit(d):
+            self.node(d, "bastion")["brick"]["engine"] = "10.0"
+        self.edit_yaml(self.S, edit)
+        self.assertEqual(self.load().bricks["bastion"].engine, "10.0")
+
+    def test_pair_pin(self):
+        self.pin(pair="19")
+        db = self.load().bricks["db"]
+        self.assertEqual((db.engine, db.pair), ("13", "19"))
+        self.assertEqual(model.brick_pin(db),
+                         {"id": "postgres", "version": "0.6.0", "engine": "13", "pair": "19"})
+
+    def test_pair_outside_pair_with(self):
+        self.pin(engine="19", pair="13", )                     # 19's pair_with is []
+        self.assertRefused("nodes[db].brick.pair: 13 is not in engine 19's pair_with (none)")
+
+    def test_pair_unknown_or_retired(self):
+        self.pin(pair="14")
+        self.assertRefused("nodes[db].brick.pair: 14 is not an engine of brick postgres")
+        self.pin(pair="11")
+        self.assertRefused("nodes[db].brick.pair: 11 is retired")
+
+    def test_pair_on_a_brick_without_engines(self):
+        def edit(d):
+            self.node(d, "bastion")["brick"]["pair"] = "19"
+        self.edit_yaml(self.S, edit)
+        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.9.0 declares no engines")
+
+
+class TestBrickEngineRefusals(EnginesCopyTest):
+
+    def test_fixture_brick_is_complete(self):
+        self.assertEqual(self.brick_missing(), [])
+
+    def assertBrickRefused(self, *fragments):
+        missing = "\n".join(self.brick_missing())
+        for fragment in fragments:
+            self.assertIn(fragment, missing)
+        self.assertRefused(*fragments)
+
+    def test_version_beside_engines(self):
+        self.edit_yaml(self.BRICK, lambda d: d["technology"].update(version="19"))
+        self.assertBrickRefused("technology.version: replaced by technology.default_engine")
+
+    def test_default_engine_missing(self):
+        self.edit_yaml(self.BRICK, lambda d: d["technology"].pop("default_engine"))
+        self.assertBrickRefused("technology.default_engine: missing (a brick with engines:)")
+
+    def test_default_engine_without_engines(self):
+        def edit(d):
+            d.pop("engines")
+            d["technology"]["version"] = "19"
+        self.edit_yaml(self.BRICK, edit)
+        self.pin(engine=None)
+        self.edit_yaml("faults/fixture-random-page-cost/fault.yaml",
+                       lambda d: d["applies_to"]["bricks"][0].pop("engines"))
+        self.assertBrickRefused("technology.default_engine: only with engines:")
+
+    def test_version_missing_without_engines(self):
+        def edit(d):
+            d.pop("engines")
+            d["technology"].pop("default_engine")
+        self.edit_yaml(self.BRICK, edit)
+        self.assertIn("bricks/postgres/brick.yaml: technology.version: missing (a brick without "
+                      "engines:)", "\n".join(self.brick_missing()))
+
+    def test_current_entry_count_and_default(self):
+        self.engine_entry("13", status="current", built=True)
+        self.assertBrickRefused("engines: 2 entries of status current")
+        self.engine_entry("13", status="legacy", built=False)
+        self.edit_yaml(self.BRICK, lambda d: d["technology"].update(default_engine="13"))
+        self.assertBrickRefused("technology.default_engine: 13, but the current engine is 19")
+
+    def test_current_is_built(self):
+        self.engine_entry("19", built=False)
+        self.assertBrickRefused("engines[19].built: the current engine is built")
+
+    def test_entry_fields(self):
+        self.engine_entry("13", status="old", minor="12.1", upstream_eol="soon",
+                          image_suffix="pg19", built="no", managed="yes",
+                          knobs={"password_encryption": "md5"}, settings_removed_after="x",
+                          pair_with=["13", "15"], build={"dockerfile": "Dockerfile.pg13"})
+        self.assertBrickRefused(
+            "engines[13].status: old is not one of current, supported, legacy, retired",
+            "engines[13].minor: '12.1' is not a quoted release of engine 13",
+            "engines[13].upstream_eol: 'soon' is not YYYY-MM-DD",
+            "engines[13].image_suffix: pg19 is another engine's",
+            "engines[13].built: not a boolean",
+            "engines[13].managed: not a boolean",
+            "engines[13].knobs: not a map of setting -> the fields that differ",
+            "engines[13].settings_removed_after: not a list of setting names",
+            "engines[13].pair_with: 13 is the engine itself",
+            "engines[13].pair_with: '15' is not an engine of the brick",
+            "bricks/postgres/Dockerfile.pg13: missing file (engines[13].build.dockerfile)")
+
+    def test_build_overlay_present(self):
+        (self.scenario / "bricks" / "postgres" / "Dockerfile.pg13").write_text("FROM scratch\n")
+        self.engine_entry("13", build={"dockerfile": "Dockerfile.pg13"})
+        self.assertEqual(self.brick_missing(), [])
+        self.engine_entry("13", build={"dockerfile": "../../scenario.yaml"})
+        self.assertBrickRefused("engines[13].build.dockerfile: '../../scenario.yaml' is not a "
+                                "path in the brick folder")
+
+    def test_required_entry_fields(self):
+        self.engine_entry("13", managed=None, image_suffix=None, source=None)
+        self.assertBrickRefused("engines[13].managed: missing", "engines[13].image_suffix: missing",
+                                "engines[13].source: missing")
+
+    def test_duplicate_engine_and_bad_id(self):
+        def edit(d):
+            d["engines"].append(dict(d["engines"][1], image_suffix="pg13b"))
+            d["engines"].append(dict(d["engines"][1], engine="pg12", image_suffix="pg12"))
+        self.edit_yaml(self.BRICK, edit)
+        self.assertBrickRefused("engines[13]: duplicate engine",
+                                "engines[4].engine: 'pg12' is not an engine id")
+
+    def test_source(self):
+        self.engine_entry("13", source={"kind": "apt", "packages": {
+            "pg_cron": "1", "ENGINE": "13", "PG_AUDIT_PACKAGE": 17}})
+        self.assertBrickRefused(
+            "engines[13].source.kind: apt is not one of pgdg, pgdg-archive",
+            "engines[13].source.packages.pg_cron: not a build argument's name",
+            "engines[13].source.packages.ENGINE: reserved for the build itself",
+            "engines[13].source.packages.PG_AUDIT_PACKAGE: 17 is not a quoted package version")
+
+    def test_brick_level_check_sees_the_token(self):
+        data = yaml.safe_load((self.scenario / self.BRICK).read_text())
+        self.assertIn("/var/lib/postgresql/{engine}/data", [v["path"] for v in data["volumes"]])
+
+
+class TestFaultAndDomainEngineRefusals(EnginesCopyTest):
+
+    def test_fault_range_syntax(self):
+        self.edit_yaml("faults/fixture-random-page-cost/fault.yaml",
+                       lambda d: d["applies_to"]["bricks"][0].update(engines="15"))
+        missing = model.check_fault_dir(self.scenario / "faults" / "fixture-random-page-cost")
+        self.assertIn("applies_to.bricks[postgres].engines: '15': '15' is not a comparison",
+                      "\n".join(missing))
+        self.assertRefused("applies_to.bricks[postgres].engines")
+
+    def test_script_node_engine_refusal_names_the_engine(self):
+        fault = model.Definition("fault", "x", "0.1.0", Path("."), {"applies_to": {"bricks": [
+            {"id": "postgres", "versions": ["0.6.0"], "engines": ">=15"}]}}, "catalog")
+        brick = model.Definition("brick", "postgres", "0.6.0", Path("."), {}, "catalog", "13")
+        self.assertEqual(model._applies_to_problem(fault, brick), "engine")
+        self.assertIn("on engine 13, outside fault x's engines (>=15",
+                      model._not_applying(fault, brick))
+        brick.engine = "15"
+        self.assertIsNone(model._applies_to_problem(fault, brick))
+        brick.version = "0.5.0"
+        self.assertEqual(model._applies_to_problem(fault, brick), "version")
+        self.assertIn("which fault x does not apply to", model._not_applying(fault, brick))
+
+    def test_domain_range_syntax(self):
+        root = self.tmp / "catalog"
+        shutil.copytree(REPO_ROOT / "domains" / "shop", root / "domains" / "shop")
+        path = root / "domains" / "shop" / "domain.yaml"
+        path.write_text(path.read_text() + 'engines: "~17"\n')
+        self.assertIn("domains/shop/domain.yaml: engines: '~17': '~17' is not a comparison",
+                      "\n".join(model.check_domain_dir(root / "domains" / "shop")))
+        path.write_text(path.read_text().replace('engines: "~17"', 'engines: ">=17"'))
+        self.assertEqual(model.check_domain_dir(root / "domains" / "shop"), [])
+
+    def test_domain_check_runs_with_the_loaded_bricks(self):
+        seen = []
+        real = model._check_domain_engines
+        with unittest.mock.patch.object(model, "_check_domain_engines",
+                                        lambda d, b, root, out: seen.append(b)
+                                        or real(d, b, root, out)):
+            self.load()
+        self.assertEqual(seen[0]["db"].engine, "13")
+
+    def test_domain_on_a_node_outside_its_range(self):
+        domain = {"engines": ">=17"}
+        sc = model.load_scenario(self.scenario)
+        out = []
+        with tempfile.TemporaryDirectory() as tmp:
+            ddir = Path(tmp) / "domains" / "shop"
+            ddir.mkdir(parents=True)
+            (ddir / "domain.yaml").write_text(yaml.safe_dump(domain))
+            data = {"domains": [{"id": "shop", "at": "db/shop"}]}
+            model._check_domain_engines(data, sc.bricks, tmp, out)
+            self.assertEqual(out, ["scenario.yaml: domains[shop].at: db/shop: db runs engine 13, "
+                                   "outside domain shop's engines (>=17; master spec 5.4)"])
+            out.clear()
+            model._check_domain_engines({"domains": [{"id": "shop", "at": {
+                "shop": "db/shop"}}]}, sc.bricks, tmp, out)
+            self.assertIn("domains[shop].at.shop: db/shop", out[0])
+            out.clear()
+            sc.bricks["db"].engine = "19"
+            model._check_domain_engines(data, sc.bricks, tmp, out)
+            self.assertEqual(out, [])
+            (ddir / "domain.yaml").write_text(yaml.safe_dump({"title": "no range"}))
+            sc.bricks["db"].engine = "13"
+            model._check_domain_engines(data, sc.bricks, tmp, out)
+            self.assertEqual(out, [])
+
+
+class TestManagedEngineRefusal(FogbankCopyTest):
+    """A managed-db server on an engine without `managed` (master spec 5.2):
+    fixture-fogbank's db is a managed-db server on postgres 0.6.0, here
+    fixture-engines' own brick, with engines:."""
+
+    def give_engines(self, managed):
+        shutil.copytree(FIXTURE_ENGINES / "bricks" / "postgres",
+                        self.scenario / "bricks" / "postgres")
+
+        def edit(d):
+            next(e for e in d["engines"] if e["engine"] == "19")["managed"] = managed
+        self.edit_yaml("bricks/postgres/brick.yaml", edit)
+
+    def test_managed_engine_accepted(self):
+        self.give_engines(True)
+        self.assertEqual(self.load().bricks["db"].engine_entry["managed"], True)
+
+    def test_engine_without_managed_refused(self):
+        self.give_engines(False)
+        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.6.0, "
+                           "which has no managed mode")
+
+    def test_brick_without_engines_keeps_v1_1(self):
+        self.load()
+
+
+# --- v1.2: changes, scheduled deliveries, mappings (chunk 1b; master spec 7.1,
+# 7.3, 7.5, 8.3, 9; capture W1 §4, §5) -------------------------------------------
+
+FIXTURE_CHANGE = FIXTURES / "fixture-change"
+FIXTURE_PANEL = FIXTURES / "fixture-panel"
+
+
+class TestChangeFixture(unittest.TestCase):
+
+    def test_loads_normalised(self):
+        sc = model.load_scenario(FIXTURE_CHANGE)
+        change, = sc.answer_key["changes"]
+        self.assertEqual(list(change), ["id", "issue", "kind", "from", "to", "methods_accepted",
+                                        "constraints", "end_state", "panel_path",
+                                        "deliverables", "acceptable"])
+        self.assertEqual((change["from"], change["to"]),
+                         ({"node": "db", "engine": "19"}, {"node": "db", "engine": "19"}))
+        self.assertEqual(change["constraints"], {
+            "window": {"start": "handover+10m", "end": "handover+50m"},
+            "downtime": {"budget": 300, "best": 30, "producers": ["producer"]},
+            "data_loss": "none", "keep": ["the weekly revenue report"]})
+        self.assertEqual(change["panel_path"], [])
+        self.assertEqual(sc.data["difficulty"]["score"], 6)
+
+    def test_scheduled_as_loaded(self):
+        sc = model.load_scenario(FIXTURE_CHANGE)
+        self.assertEqual(sc.scheduled, {"handouts": [{
+            "id": "mapping-v2", "at": 40, "file": "player/scheduled/mapping-v2.md",
+            "name": "mapping-v2.md",
+            "announce": "The analysts sent a revised mapping: ~/mapping-v2.md"}],
+            "releases": []})
+        self.assertEqual(sc.data["scheduled"]["handouts"][0]["at"], "handover+40m")
+        self.assertEqual(model.load_scenario(FIXTURE_SCENARIO).scheduled,
+                         {"handouts": [], "releases": []})
+
+    def test_change_is_a_resolution_kind_not_a_faults(self):
+        self.assertIn("change", model.RESOLUTION_KINDS)
+        self.assertNotIn("change", model.FAULT_RESOLUTION_KINDS)
+
+    def test_in_play_minutes(self):
+        self.assertEqual(model.in_play_minutes("handover+0m"), 0)
+        self.assertEqual(model.in_play_minutes("handover+90m"), 90)
+        for bad in ("handover-2h", "handover+1h", "+40m", 40, None):
+            self.assertIsNone(model.in_play_minutes(bad))
+
+
+class ChangeCopyTest(RefusalAsserts, ScenarioCopyTest):
+    """A fresh copy of fixture-change per test: I2 expects change, the
+    answer key's orders-new-schema names it, a scheduled handout."""
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-change"
+        shutil.copytree(FIXTURE_CHANGE, self.scenario)
+
+    def change(self, **values):
+        def edit(d):
+            entry = d["changes"][0]
+            for key, value in values.items():
+                if value is None:
+                    entry.pop(key, None)
+                else:
+                    entry[key] = value
+        self.edit_yaml("gm/answer-key.yaml", edit)
+
+    def issue(self, iid, **values):
+        def edit(d):
+            issue = next(i for i in d["issues"] if i["id"] == iid)
+            issue.update(values)
+        self.edit_yaml("scenario.yaml", edit)
+
+
+class TestChangeRefusals(ChangeCopyTest):
+
+    def test_issue_expecting_change_needs_a_change(self):
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.pop("changes"))
+        self.edit_yaml("scenario.yaml", lambda d: d["difficulty"].update(score=3))
+        self.assertRefused("issues[I2].expected_resolution: change, but no change entry")
+
+    def test_change_issue_covering_nothing_is_no_false_alarm(self):
+        sc = self.load()
+        self.assertEqual(next(i for i in sc.data["issues"] if i["id"] == "I2")["covers"], [])
+
+    def test_change_issue_covers_traps_of_any_kind(self):
+        self.issue("I2", covers=["f1"])        # f1 lists no change resolution: a trap
+        self.edit_yaml("scenario.yaml", lambda d: next(
+            f for f in d["fault_instances"] if f["id"] == "f1").update(visibility="known"))
+        self.load()
+
+    def test_change_names_an_issue_expecting_change_or_propose(self):
+        self.change(issue="I1")
+        self.assertRefused("changes[orders-new-schema].issue: issue I1 expects fix; a change's "
+                           "issue expects change, or propose")
+        self.change(issue="I9")
+        self.assertRefused("changes[orders-new-schema].issue: I9 is not an issue")
+
+    def test_plan_only_change(self):
+        self.issue("I2", expected_resolution="propose")
+        self.change(**{"from": None, "to": None, "end_state": [], "constraints": None})
+        self.assertRefused("changes[orders-new-schema].acceptable.proposal: missing (a plan-only")
+        self.change(acceptable={"diagnosis": "x", "proposal": "a staged plan"})
+        change, = self.load().answer_key["changes"]
+        self.assertEqual((change["from"], change["to"], change["end_state"]), (None, None, []))
+        self.assertEqual(change["constraints"], {"window": None, "downtime": None,
+                                                 "data_loss": "none", "keep": []})
+
+    def test_from_and_to_required_unless_plan_only(self):
+        self.change(**{"to": None, "end_state": []})
+        self.assertRefused("changes[orders-new-schema].to: missing (only a plan-only change",
+                           "changes[orders-new-schema].end_state: no change check")
+
+    def test_nodes_and_pinned_engines(self):
+        self.change(**{"from": {"node": "db", "engine": 13},
+                       "to": {"node": "nowhere", "engine": "19"}})
+        self.assertRefused("changes[orders-new-schema].from.engine: 13, but db is pinned to "
+                           "engine 19", "changes[orders-new-schema].to.node: nowhere is not a "
+                           "node")
+
+    def test_kind_methods_deliverables_keys(self):
+        self.change(kind="pg-minor-upgrade", methods_accepted=[], deliverables=["plan", "memo"],
+                    colour="red")
+        self.assertRefused("changes[orders-new-schema].kind: 'pg-minor-upgrade' is not one of",
+                           "changes[orders-new-schema].methods_accepted: not a non-empty list",
+                           "changes[orders-new-schema].deliverables: 'memo' is not one of",
+                           "changes[orders-new-schema].colour: not a key of a change")
+
+    def test_constraints(self):
+        self.change(constraints={
+            "window": {"start": "handover+50m", "end": "handover+10m"},
+            "downtime": {"budget": "five", "best": 30, "producers": ["db"]},
+            "data_loss": "some", "keep": "standby"})
+        self.assertRefused(
+            "constraints.window: ends at or before its start",
+            "constraints.downtime.budget: 'five' is not a number of seconds",
+            "constraints.downtime.producers: db is not a scheduler node",
+            "constraints.data_loss: 'some'; only none",
+            "constraints.keep: not a list")
+        self.change(constraints={"window": {"start": "14:00", "end": "handover+10m"}})
+        self.assertRefused("constraints.window.start: '14:00' is not handover+<N>m")
+
+    def test_checks_exist_under_gm(self):
+        self.change(end_state=[{"script": "checks/absent.sh", "at_handover": "one"},
+                               {"script": "checks/rows-match.sh", "at_handover": 1,
+                                "on": "ghost"}])
+        self.assertRefused("end_state[0].script: gm/checks/absent.sh: missing file",
+                           "end_state[0].at_handover: 'one' is not an exit code",
+                           "end_state[1].on: ghost is not a node")
+
+    def test_panel_path_names_declared_buttons(self):
+        self.change(panel_path=["cutover-stop"])
+        self.assertRefused("changes[orders-new-schema].panel_path: cutover-stop is not a button")
+
+    def test_duplicate_change(self):
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d["changes"].append(d["changes"][0]))
+        self.edit_yaml("scenario.yaml", lambda d: d["difficulty"].update(score=9))
+        self.assertRefused("changes[orders-new-schema]: duplicate change id")
+
+
+class TestChangeDifficulty(ChangeCopyTest):
+
+    def test_a_change_counts_three(self):
+        self.edit_yaml("scenario.yaml", lambda d: d["difficulty"].update(score=4))
+        self.assertRefused("difficulty.score: 4, but the scenario has 3 fault instance(s), "
+                           "each worth 1, and 1 change(s), each worth 3: 6")
+
+
+class TestMappingRefusals(ChangeCopyTest):
+
+    def test_schema_mapping_needs_v1(self):
+        shutil.rmtree(self.scenario / "mapping")
+        self.assertRefused("mapping/v1.yaml: missing file (change orders-new-schema is a "
+                           "schema-mapping mission")
+
+    def test_versions_without_a_gap_and_names(self):
+        (self.scenario / "mapping" / "v2.yaml").rename(self.scenario / "mapping" / "v3.yaml")
+        (self.scenario / "mapping" / "final.yaml").write_text("tables: {}\n")
+        self.assertRefused("mapping/v2.yaml: missing file (the mapping's versions are numbered",
+                           "mapping/final.yaml: not a mapping source's name")
+
+    def test_source_is_a_map(self):
+        (self.scenario / "mapping" / "v2.yaml").write_text("- a list\n")
+        self.assertRefused("mapping/v2.yaml: not a map")
+
+
+class TestScheduledRefusals(ChangeCopyTest):
+
+    def scheduled(self, change):
+        self.edit_yaml("scenario.yaml", lambda d: change(d["scheduled"]))
+
+    def test_handout(self):
+        def edit(s):
+            s["handouts"][0].update(at="handover+90m", file="gm/notes.md", name="README.md")
+            s["handouts"].append({"id": "mapping-v2", "at": "40m", "file": "player/absent.md",
+                                  "name": "a/b", "announce": ""})
+        self.scheduled(edit)
+        # items are labelled as the template schema labels them: by name first
+        self.assertRefused(
+            "scheduled.handouts[README.md].at: handover+90m is not within the session (60",
+            "scheduled.handouts[README.md].file: gm/notes.md is under gm/",
+            "scheduled.handouts[README.md].name: README.md is already delivered",
+            "scheduled.handouts[a/b]: duplicate scheduled id",
+            "scheduled.handouts[a/b].at: '40m' is not handover+<N>m",
+            "player/absent.md: missing file",
+            "scheduled.handouts[a/b].name: 'a/b' is not a file name",
+            "scheduled.handouts[a/b].announce: not a text")
+
+    def test_missing_handout_key(self):
+        self.scheduled(lambda s: s["handouts"][0].pop("announce"))
+        self.assertRefused("scenario.yaml: scheduled.handouts[mapping-v2.md].announce: missing")
+
+    def test_release_needs_its_folders(self):
+        self.scheduled(lambda s: s.update(releases=[
+            {"id": "orders-2-4", "at": "handover+30m", "apps": ["producer", "db"],
+             "release": "v2-4"}], colour=[]))
+        self.assertRefused("scheduled.releases[orders-2-4].release: releases/v2-4/producer/: "
+                           "missing folder",
+                           "scheduled.releases[orders-2-4].apps: db is not a scheduler node",
+                           "scheduled.colour: not one of handouts, releases")
+        folder = self.scenario / "releases" / "v2-4" / "producer"
+        folder.mkdir(parents=True)
+        (folder / "queries.yaml").write_text("queries: {}\n")
+        def fix(s):
+            s.pop("colour")
+            s["releases"][0]["apps"] = ["producer"]
+        self.scheduled(fix)
+        self.assertEqual(self.load().scheduled["releases"][0]["at"], 30)

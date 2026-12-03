@@ -38,7 +38,7 @@
 # (with PyYAML, as gmctl) on the host, and the images built:
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
 # deltas).
@@ -57,7 +57,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=housing-planted
 IMAGES="127.0.0.1:5000/dbagm/bastion:0.9.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.6.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.4.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.5.0"
 BOARD="SELECT * FROM housing_unit_board WHERE unit_id = \$1"
 SAMPLE=120           # seconds between two reads of the board's calls
 LABELS="com.docker.stack.namespace dbagm.game"

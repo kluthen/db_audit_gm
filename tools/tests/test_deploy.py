@@ -246,6 +246,15 @@ class TestDeploy(RenderedGame):
         self.assertFalse(fake.called("stack", "deploy"))
         self.assertEqual(localimpl.read_state(self.ldir)["stage"], "rendered")
 
+    def test_a_missing_image_names_its_build_command(self):
+        postgres = "127.0.0.1:5000/dbagm/postgres:0.6.0"
+        with self.assertRaises(GmError) as caught:
+            self.deploy(FakeDocker(missing=[postgres]))
+        self.assertEqual(str(caught.exception),
+                         f"image(s) not present on local engine: {postgres} (build it: docker "
+                         f"build -t {postgres} bricks/postgres). Build each there first; "
+                         "deployment never pulls")
+
     def test_needs_stage_rendered(self):
         self.deploy(FakeDocker())
         with self.assertRaisesRegex(GmError, "stage deployed"):

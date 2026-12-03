@@ -64,7 +64,7 @@ import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import localimpl
+from . import localimpl, model
 from .docker import (Docker, DockerError, EngineUnreachable, engine_name, inspect_image,
                      server_version, swarm_nodes)
 from .model import (DEFAULT_RESERVATION_RATIO, REPO_ROOT, GmError, format_size,
@@ -116,23 +116,39 @@ class ImageFootprint:
 
 
 def scenario_images(scenario):
-    """`(image, brick)` per distinct image of the scenario's nodes, in node order."""
+    """`(image, brick)` per distinct image of the scenario's nodes, in node
+    order: one per pin, keyed by model.image_key (capture W1 §2.1)."""
     out = {}
     for node in scenario.nodes:
         brick = scenario.bricks[node["name"]]
-        out.setdefault(str(brick.data["image"]), brick)
+        out.setdefault(model.image_key(brick), brick)
     return list(out.items())
 
 
-def build_command(docker, image, brick, catalog_root=REPO_ROOT):
-    """The command that builds `image` on the targeted engine, from the
-    catalog root (the brick's folder relative to it when inside it)."""
-    folder = Path(brick.dir).resolve()
+def _from_catalog(path, catalog_root):
+    path = Path(path).resolve()
     try:
-        folder = folder.relative_to(Path(catalog_root).resolve())
+        path = path.relative_to(Path(catalog_root).resolve())
     except ValueError:
         pass
-    return shlex.join(docker.command(["build", "-t", image, folder.as_posix()]))
+    return path.as_posix()
+
+
+def build_command(docker, image, brick, catalog_root=REPO_ROOT):
+    """The command that builds `image`, the pin of `brick` (the node's
+    Definition), on the targeted engine, from the catalog root (the
+    brick's folder relative to it when inside it): its tags, its engine's
+    Dockerfile overlay and build arguments (capture W1 §2.2). A brick
+    without engines: builds as before, `docker build -t <image> <folder>`."""
+    args = ["build"]
+    for tag in [image] + [t for t in model.image_tags(brick) if t != image]:
+        args += ["-t", tag]
+    dockerfile = model.image_dockerfile(brick)
+    if dockerfile is not None:
+        args += ["-f", _from_catalog(dockerfile, catalog_root)]
+    for name, value in model.image_build_args(brick):
+        args += ["--build-arg", f"{name}={value}"]
+    return shlex.join(docker.command(args + [_from_catalog(brick.dir, catalog_root)]))
 
 
 def image_footprint(scenario, docker, catalog_root=REPO_ROOT):
@@ -285,7 +301,7 @@ def placed_capacity_check(scenario, declared, placement, images, engine):
         name = host.get("name")
         nodes = [n for n in scenario.nodes
                  if len(hosts) == 1 or placement[n["name"]] == name]
-        wanted = {str(scenario.bricks[n["name"]].data["image"]) for n in nodes}
+        wanted = {model.image_key(scenario.bricks[n["name"]]) for n in nodes}
         held = count_images([im for im in images if im.name in wanted],
                             engine if len(hosts) == 1 else name)
         checks.append(HostCheck(host, [n["name"] for n in nodes],

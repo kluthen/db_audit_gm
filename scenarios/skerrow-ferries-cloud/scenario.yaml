@@ -223,7 +223,7 @@ nodes:
   - name: booking-app
     brick:
       id: scheduler
-      version: 0.4.0
+      version: 0.5.0
     description: The web booking application, the vendor's code on a Fogbank server.
     role: producer
     stateful: true
@@ -246,7 +246,7 @@ nodes:
   - name: settlement
     brick:
       id: scheduler
-      version: 0.4.0
+      version: 0.5.0
     description: The nightly settlement, matching the night's card payments to bookings for the accountant.
     role: transformer
     stateful: true

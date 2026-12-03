@@ -62,6 +62,11 @@ applies_to:
                                     # brick bump adds its version to every fault still applying.
                                     # A purpose fault lists the scheduler versions its runner
                                     # needs, its sealed check running there (v0.4 master spec 6.3)
+      engines: <">=15">             # optional: the engines it applies to on those versions (v1.2
+                                    #   master spec 5.4): a list (["13", "14"]) or comparisons
+                                    #   joined by commas (">=15", "<15", ">=13,<17"; >= > <= < ==);
+                                    #   absent: every engine. The loader refuses an instance on a
+                                    #   node whose engine is outside it
   purposes: [<shop-customer-mailing>]   # optional: a purpose fault; non-empty, purpose ids
                                     # (purposes/<id>/), the purposes it attaches to; a scenario
                                     # planting it maps each in its purposes:

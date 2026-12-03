@@ -391,7 +391,7 @@ class CapacityFault(unittest.TestCase):
         self.assertEqual(sc.faults["f2"].dir, REPO_ROOT / "faults" / CAPACITY)
         self.assertEqual(model.check_node(inst, sc.faults["f2"]), "export")
         node = next(n for n in sc.data["nodes"] if n["name"] == "export")
-        self.assertEqual((node["brick"]["id"], node["brick"]["version"]), ("scheduler", "0.4.0"))
+        self.assertEqual((node["brick"]["id"], node["brick"]["version"]), ("scheduler", "0.5.0"))
         self.assertEqual(node["provider"]["type"], "std.s")
         fixture = yaml.safe_load((FIXTURE_FOGBANK / "scenario.yaml").read_text())
         self.assertNotIn("export", [n["name"] for n in fixture["nodes"]])

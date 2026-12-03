@@ -59,16 +59,16 @@
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the image built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
 # On the build host, run it under the host lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/scheduler/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRICK=$(cd "$HERE/.." && pwd)
-STACK=gmtest-sched
-IMAGE=127.0.0.1:5000/dbagm/scheduler:0.4.0
-DB_IMAGE=dbagm-test/scheduler-unit:0.4.0
+STACK=${GM_TEST_PREFIX:-gmtest}-sched           # the build host may ask for another prefix
+IMAGE=127.0.0.1:5000/dbagm/scheduler:0.5.0
+DB_IMAGE=dbagm-test/scheduler-unit:0.5.0
 SERVICE=${STACK}_scheduler
 TR_SERVICE=${STACK}_transformer
 CL_SERVICE=${STACK}_caller
@@ -79,6 +79,7 @@ STUB=${STACK}-stub
 LABEL=dbagm.test=chunk3-scheduler
 CONFIGS="seed_schedule seed_queries seed_builder_report seed_jobs db_init tr_schedule tr_queries tr_script_rollup tr_jobs"
 CONFIGS="$CONFIGS cl_schedule cl_queries cl_builder_orders cl_script_relay cl_jobs"
+CONFIGS="$CONFIGS rel_r2_queries rel_r2_builder_report rel_r2_jobs rel_broken_queries"
 SECRETS="player_ssh_pubkey role_shop_app_password gm_check_password role_shop_etl_password role_bi_etl_password"
 SECRETS="$SECRETS http_interfaces_stub"
 VOLUMES="sch_repository sch_jobs sch_schedlog sch_schedstate sch_home sch_gmstate sch_run"
@@ -200,6 +201,11 @@ streams:
     arrivals: poisson
     shape: flat
     concurrency: 2
+  - key: ping
+    connection: app
+    rate: 600/min
+    arrivals: even
+    concurrency: 2
 shapes:
   flat:
     utc:
@@ -304,6 +310,20 @@ cfg cl_queries "$HERE/fixtures/caller-queries.yaml"
 cfg cl_builder_orders "$HERE/fixtures/builders/orders.py"
 cfg cl_script_relay "$HERE/fixtures/scripts/relay.py"
 cfg cl_jobs "$tmp/cl_jobs.yaml"
+# v1.2: two release folders on the scheduler node (panel-interfaces.md 5.2;
+# render's mount is chunk 5's, this test mounts its own): r2, the repository
+# plus a key and its job; broken, a repository without the streams' keys
+{ cat "$HERE/fixtures/queries.yaml"
+  printf '  release.marker:                    # v1.2: release r2 only\n    sql: SELECT 2\n'; } > "$tmp/rel_r2_queries.yaml"
+printf '%s\n' "# release r2's fixed-time operations" 'jobs:' \
+    '  - {name: nightly, key: reports.daily, connection: app, at: "0 4 * * *"}' \
+    '  - {name: close-day, key: reports.daily, connection: app, at: "0 3 * * *"}' \
+    '  - {name: marker, key: release.marker, connection: app, at: "0 5 * * *"}' > "$tmp/rel_r2_jobs.yaml"
+printf 'queries:\n  reports.daily:\n    sql: SELECT 1\n' > "$tmp/rel_broken_queries.yaml"
+cfg rel_r2_queries "$tmp/rel_r2_queries.yaml"
+cfg rel_r2_builder_report "$HERE/fixtures/builders/report.py"
+cfg rel_r2_jobs "$tmp/rel_r2_jobs.yaml"
+cfg rel_broken_queries "$tmp/rel_broken_queries.yaml"
 docker secret create -l "$LABEL" "${STACK}_http_interfaces_stub" "$tmp/http_interfaces_stub" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_player_ssh_pubkey" "$tmp/id.pub" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_role_shop_app_password" "$tmp/role_shop_app_password" >/dev/null
@@ -313,7 +333,9 @@ for r in shop_etl bi_etl; do
 done
 
 info "deploying stack $STACK (timeline change and job nightly at $(utc "$X"))"
-docker stack deploy --resolve-image never -c "$HERE/stack.test.yml" "$STACK" >/dev/null 2>&1
+# the stack file names its external configs and secrets for the default prefix
+sed "s/ name: gmtest-sched_/ name: ${STACK}_/" "$HERE/stack.test.yml" > "$tmp/stack.yml"
+docker stack deploy --resolve-image never -c "$tmp/stack.yml" "$STACK" >/dev/null 2>&1
 
 # From here on, every check records its own result; keep going on failure.
 set +e
@@ -581,7 +603,7 @@ for b in $B1 $B2; do
         fail "no summary for $mm"
     fi
     k=$(printf '%s\n' "$L" | grep " key minute=$mm key=orders.insert ")
-    printf '%s' "$k" | grep -q 'calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=-$' \
+    printf '%s' "$k" | grep -q 'calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0$' \
         && pass "the 2-per-hour stream has its key line at calls=0 in $mm" || fail "2/h key line in $mm: [$k]"
 done
 k=$(printf '%s\n' "$L" | grep " key minute=$(minute_of "$B1") key=orders.lookup ")
@@ -670,7 +692,7 @@ else
 fi
 m=$(gm stat -c '%a %U:%G' "$JOBS")
 [ "$m" = "664 scheduler:schedconf" ] && pass "the wrapper restored jobs.yaml's owner and mode ($o -> $m)" || fail "after reload: $m"
-check "log: reload status=ok" sh -c "docker exec $C cat $LOG | grep -q ' reload status=ok keys=4 jobs=2$'"
+check "log: reload status=ok" sh -c "docker exec $C cat $LOG | grep -q ' reload status=ok keys=5 jobs=2$'"
 out=$(pssh sudo -n gm-validate 2>&1); rc=$?
 [ "$rc" -eq 0 ] && pass "validator green after the reload" || fail "after reload: exit $rc: $out"
 wait_until $((J + 15))
@@ -704,6 +726,179 @@ out=$(pssh sudo -n gm-reload-scheduler 2>&1); rc=$?
 pssh "sed -i '\$d' $JOBS"
 pssh sudo -n gm-reload-scheduler >/dev/null 2>&1 && pass "fixed and reloaded" || fail "reload after the fix"
 
+# --- live operations (v1.2: gm-scheduler-control, panel-interfaces.md 6) -----------------
+CTL=/usr/local/sbin/gm-scheduler-control
+ctl() { docker exec -i "$C" "$CTL" "$@"; }
+tsec() { date +%s.%N; }
+m=$(gm stat -c '%a %U:%G' "$CTL")
+[ "$m" = "755 root:root" ] && pass "$CTL is root 0755" || fail "$CTL: $m"
+denied "player cannot run gm-scheduler-control" "$CTL status"
+denied "player cannot run it through sudo" "sudo -n $CTL status"
+out=$(docker exec -u scheduler "$C" "$CTL" status 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "the service account cannot either (exit 2: $out)" || fail "as scheduler: exit $rc: $out"
+LIVE_PID=$(prog_pid)
+LIVE_RUNS=$(log | grep -c ' state state=running ')
+out=$(ctl status 2>&1); rc=$?
+[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qx 'program running' && printf '%s\n' "$out" | grep -qx 'maintenance off' \
+    && pass "status: $(printf '%s' "$out" | tr '\n' '|')" || fail "status: exit $rc: $out"
+out=$(ctl restart 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "an unknown operation is a usage error (exit 2: $out)" || fail "unknown operation: exit $rc: $out"
+# run-job, with an option for this run only
+n0=$(dbsql "SELECT count(*) FROM reports")
+out=$(ctl run-job nightly days=3 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=run-job status=done job=nightly result=ok options="days=3"' ] \
+    && pass "run-job nightly days=3 waits for the run (exit 0: $out)" || fail "run-job: exit $rc: $out"
+L=$(log)
+printf '%s\n' "$L" | grep -q ' run job=nightly key=reports.daily phase=start trigger=request$' \
+    && printf '%s\n' "$L" | grep -q ' run job=nightly key=reports.daily phase=end status=ok rows=1 ms=[0-9.]* trigger=request$' \
+    && pass "the run on request: its run lines end trigger=request" || fail "run lines: $(printf '%s\n' "$L" | grep ' job=nightly' | tr '\n' '|')"
+[ "$(dbsql "SELECT count(*) FROM reports")" -eq $((n0 + 1)) ] && pass "its statement reached the database" || fail "reports after run-job"
+out=$(ctl run-job nosuchjob 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "run-job of an unknown job: exit 2 ($out)" || fail "unknown job: exit $rc: $out"
+out=$(ctl run-job nightly --on app=nowhere 2>&1); rc=$?
+[ "$rc" -eq 1 ] && pass "run-job --on app=nowhere: the run fails, exit 1 ($out)" || fail "--on nowhere: exit $rc: $out"
+# hold-jobs, release-jobs, the freeze
+out=$(ctl hold-jobs close-day 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=hold-jobs status=done jobs=close-day' ] && pass "hold-jobs close-day ($out)" \
+    || fail "hold-jobs: exit $rc: $out"
+out=$(ctl hold-jobs close-day 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=hold-jobs status=done jobs=close-day message=already' ] \
+    && pass "idempotent: a second hold-jobs exits 0 ($out)" || fail "second hold: exit $rc: $out"
+out=$(ctl release-jobs close-day 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "release-jobs close-day ($out)" || fail "release-jobs: exit $rc: $out"
+out=$(ctl freeze-releases 2>&1) && ctl status | grep -qx 'frozen yes' && out2=$(ctl unfreeze-releases 2>&1) \
+    && ctl status | grep -qx 'frozen no' && pass "freeze-releases, unfreeze-releases ($out; $out2)" || fail "freeze: $out $out2"
+# a pause shows as idle minutes, not errors
+out=$(ctl pause-streams 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "pause-streams, every stream ($out)" || fail "pause-streams: exit $rc: $out"
+P=$(( $(now) / 60 * 60 + 60 ))
+wait_until $((P + 60 + 12))
+mm=$(minute_of "$P")
+k=$(log | grep " key minute=$mm key=ping ")
+printf '%s' "$k" | grep -q ' calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0$' \
+    && pass "a paused minute is an idle minute: $k" || fail "paused minute $mm: [$k]"
+k=$(log | grep " key minute=$mm key=orders.lookup-v2 ")
+printf '%s' "$k" | grep -q ' calls=0 errors=0 ' && pass "every stream paused: $k" || fail "paused lookup: [$k]"
+out=$(ctl resume-streams ping orders.lookup orders.insert 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "resume-streams ($out)" || fail "resume-streams: exit $rc: $out"
+# the per-second count: two refuse maintenances of a known length, each inside one minute
+measure() {  # measure <seconds>: a refuse maintenance of that length from 2 s after the next minute
+    W=$(( $(now) / 60 * 60 + 60 ))
+    wait_until $((W + 2))
+    a=$(tsec); ctl maintenance-on refuse >/dev/null 2>&1; b=$(tsec)
+    sleep "$1"
+    c=$(tsec); ctl maintenance-off >/dev/null 2>&1; d=$(tsec)
+    SET=$(echo "$a $b $c $d" | awk '{ printf "%.1f", ($3 + $4) / 2 - ($1 + $2) / 2 }')
+    # the whole seconds the window touches, partial ones at both ends included:
+    # what error_seconds counts at 10 calls a second
+    TOUCH=$(echo "$a $b $c $d" | awk '{ s = ($1 + $2) / 2; e = ($3 + $4) / 2; print int(e) - int(s) + 1 }')
+    WMIN=$(minute_of "$W")
+}
+read_seconds() {  # read_seconds <minute>: error_seconds of key ping in it, once written
+    i=0
+    while [ "$i" -lt 90 ] && ! log | grep -q " key minute=$1 key=ping "; do sleep 1; i=$((i + 1)); done
+    log | grep " key minute=$1 key=ping " | sed -n 's/.* error_seconds=\([0-9]*\)$/\1/p'
+}
+for len in 10 50; do
+    measure "$len"
+    got=$(read_seconds "$WMIN")
+    d=$(echo "${got:-999} $TOUCH" | awk '{ d = $1 - $2; if (d < 0) d = -d; print (d <= 1) ? "ok" : "off" }')
+    info "MEASURE per-second count: maintenance refuse set ${SET}s (${TOUCH} whole seconds touched), read error_seconds=${got:-none} in $WMIN"
+    [ "$d" = ok ] && pass "the per-second count reads a ${len} s maintenance within a second (set ${SET}s over $TOUCH seconds, read $got)" \
+        || fail "the per-second count for ${len} s: set ${SET}s over $TOUCH seconds, read [${got:-none}]"
+done
+check "a refused call's error line" sh -c "docker exec $C cat $LOG | grep -q ' error key=ping sqlstate=- message=\"application in maintenance\"$'"
+check "maintenance-on and -off logged" sh -c "docker exec $C cat $LOG | grep -q ' control op=maintenance-on status=done mode=refuse$'"
+
+# maintenance-on hold: calls wait, then fail at the timeout; none lost at maintenance-off
+H=$(( $(now) / 60 * 60 + 60 ))
+wait_until $((H + 2))
+ctl maintenance-on hold timeout=8 >/dev/null 2>&1
+sleep 5
+ctl maintenance-off >/dev/null 2>&1
+sleep 2
+ctl maintenance-on hold timeout=3 >/dev/null 2>&1
+sleep 8
+ctl maintenance-off >/dev/null 2>&1
+HMIN=$(minute_of "$H")
+i=0
+while [ "$i" -lt 90 ] && ! log | grep -q " key minute=$HMIN key=ping "; do sleep 1; i=$((i + 1)); done
+k=$(log | grep " key minute=$HMIN key=ping ")
+held=$(log | grep -c ' error key=ping sqlstate=- message="application in maintenance (held 3s)"$')
+early=$(log | grep -c ' error key=ping sqlstate=- message="application in maintenance (held 8s)"$')
+p99=$(printf '%s' "$k" | sed -n 's/.* p99_ms=\([0-9]*\)\..*/\1/p')
+if [ "$early" -eq 0 ] && [ "$held" -ge 2 ] && [ "${p99:-0}" -ge 2500 ]; then
+    pass "MEASURE maintenance-on hold: calls waited (p99 ${p99} ms), none failed at timeout=8 when ended at 5 s, $held failed at timeout=3 ($k)"
+else
+    fail "MEASURE maintenance-on hold: held-8 errors $early, held-3 errors $held, p99 [$p99] ($k)"
+fi
+# none of it restarted the program; the live state survives a reload
+[ "$(prog_pid)" = "$LIVE_PID" ] && [ "$(log | grep -c ' state state=running ')" -eq "$LIVE_RUNS" ] \
+    && pass "no operation restarted the program (pid $LIVE_PID)" || fail "restarted: pid $(prog_pid), was $LIVE_PID"
+ctl hold-jobs close-day >/dev/null 2>&1
+pssh sudo -n gm-reload-scheduler >/dev/null 2>&1
+ctl status | grep -qx 'held-jobs close-day' && pass "a held job stays held across gm-reload-scheduler" || fail "held after reload"
+
+# deploy-release: a release folder put in place and reloaded, the previous files back on a refusal
+REL=/opt/gm/releases
+gm cat "$JOBS" > "$tmp/jobs.before"
+denied "player cannot read a release folder's files" cat "$REL/r2/queries.yaml"
+pssh "printf 'canary\n' > ~/canary && ln -s /home/player/canary $REPO/builders/planted.py" \
+    && pass "player plants a link in builders/" || fail "planting a link"
+sum0=$(gm sha256sum "$REPO/queries.yaml" "$JOBS")
+out=$(ctl deploy-release nosuch 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "deploy-release of a release the node has not: exit 2 ($out)" || fail "no release: exit $rc: $out"
+out=$(ctl deploy-release broken 2>&1); rc=$?
+[ "$rc" -eq 1 ] && [ "$(gm sha256sum "$REPO/queries.yaml" "$JOBS")" = "$sum0" ] \
+    && pass "a release the checks refuse: exit 1, the previous files back ($out)" || fail "broken release: exit $rc: $out"
+ctl freeze-releases >/dev/null 2>&1
+out=$(ctl deploy-release r2 --scheduled 2>&1); rc=$?
+[ "$rc" -eq 1 ] && [ "$(gm sha256sum "$REPO/queries.yaml" "$JOBS")" = "$sum0" ] \
+    && pass "a scheduled release while frozen: exit 1, nothing changed ($out)" || fail "frozen: exit $rc: $out"
+ctl unfreeze-releases >/dev/null 2>&1
+gen0=$(gm sed -n 's/^generation=//p' /run/scheduler/loaded)
+out=$(ctl deploy-release r2 --scheduled 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=deploy-release status=done release=r2 scheduled=yes' ] \
+    && pass "deploy-release r2 --scheduled ($out)" || fail "deploy r2: exit $rc: $out"
+gm cmp -s "$REL/r2/queries.yaml" "$REPO/queries.yaml" && gm cmp -s "$REL/r2/jobs.yaml" "$JOBS" \
+    && gm cmp -s "$REL/r2/builders/report.py" "$REPO/builders/report.py" \
+    && pass "the repository and jobs.yaml are the release's" || fail "files after the deploy"
+[ "$(gm ls -A "$REPO/builders")" = "report.py" ] && [ "$(pssh cat /home/player/canary)" = canary ] \
+    && pass "the planted link removed, never followed" || fail "builders/ after the deploy: $(gm ls -lA "$REPO/builders")"
+m=$(modes)
+want="2775 scheduler:schedconf 664 scheduler:schedconf 2775 scheduler:schedconf 664 scheduler:schedconf 2775 scheduler:schedconf 664 scheduler:schedconf "
+[ "$m" = "$want" ] && pass "the write policy's owners and modes restored ($m)" || fail "modes after the deploy: $m"
+[ "$(gm sed -n 's/^generation=//p' /run/scheduler/loaded)" -gt "$gen0" ] && gm grep -q '^job marker next=' /run/scheduler/loaded \
+    && pass "reloaded: the release's job is loaded" || fail "loaded after the deploy: $(gm cat /run/scheduler/loaded | tr '\n' '|')"
+ctl status | grep -qx 'release r2' && pass "status: release r2" || fail "status after the deploy"
+out=$(ctl run-job marker 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "the release's job runs on request ($out)" || fail "run-job marker: exit $rc: $out"
+out=$(ctl deploy-release r2 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=deploy-release status=done release=r2 message=already' ] \
+    && pass "idempotent: deploy-release r2 again ($out)" || fail "second deploy: exit $rc: $out"
+check "the refusal is logged" sh -c "docker exec $C cat $LOG | grep -q ' control op=deploy-release status=refused message=\"release broken: refused by the reload.s checks; the previous files are back\"$'"
+# back to the files the next steps edit (as gm-reload-scheduler restores and reloads them)
+gm sh -c "cat > $JOBS" < "$tmp/jobs.before"
+pssh sudo -n gm-reload-scheduler >/dev/null 2>&1 && pass "the previous jobs.yaml back, reloaded" || fail "jobs.yaml back"
+
+# repoint: new sessions go to the new node, port and database kept; then back
+out=$(ctl repoint app nowhere 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=repoint status=done connection=app node=nowhere' ] \
+    && pass "repoint app nowhere ($out)" || fail "repoint: exit $rc: $out"
+ctl status | grep -qx 'repointed app=nowhere' && pass "status: repointed app=nowhere" || fail "status after repoint"
+sleep 4
+e1=$(log | grep -c ' error key=ping sqlstate=08')
+out=$(ctl repoint app db 2>&1); rc=$?
+sleep 3
+e2=$(log | grep -c ' error key=ping sqlstate=08')
+sleep 4
+e3=$(log | grep -c ' error key=ping sqlstate=08')
+[ "$rc" -eq 0 ] && [ "$e1" -gt 0 ] && [ "$e2" -eq "$e3" ] && ctl status | grep -qx 'repointed -' \
+    && pass "the calls went to nowhere ($e1 connection errors), then back to db, none since ($out)" \
+    || fail "repoint back: exit $rc, errors $e1 $e2 $e3: $out"
+[ "$(prog_pid)" = "$LIVE_PID" ] && [ "$(log | grep -c ' state state=running ')" -eq "$LIVE_RUNS" ] \
+    && pass "neither a deploy nor a repoint restarted the program (pid $LIVE_PID)" || fail "restarted: pid $(prog_pid)"
+
 # --- report-only ------------------------------------------------------------------------
 info "redeploying the node report-only (GM_WRITE_POLICY=report-only)"
 docker service update --detach --env-add GM_WRITE_POLICY=report-only "$SERVICE" >/dev/null 2>&1
@@ -711,6 +906,9 @@ if C2=$(wait_healthy "$SERVICE" "$C"); then C=$C2; pass "report-only container h
 wait_status running 30 && check "the new container's program says it resumed" \
     sh -c "docker exec $C cat $LOG | tail -n 20 | grep -q ' state state=running t0=$T0$'" \
     && pass "a new container resumes running ($(status))" || fail "new container: [$(status)]"
+docker exec "$C" "$CTL" status | grep -qx 'held-jobs close-day' \
+    && pass "the live state survives a new container: close-day still held" || fail "live state after redeploy"
+docker exec "$C" "$CTL" release-jobs close-day >/dev/null 2>&1 && pass "released" || fail "release-jobs after redeploy"
 m=$(modes)
 want="2755 scheduler:schedconf 644 scheduler:schedconf 2755 scheduler:schedconf 644 scheduler:schedconf 2755 scheduler:schedconf 644 scheduler:schedconf "
 [ "$m" = "$want" ] && pass "report-only: owners and modes ($m)" || fail "report-only modes: $m"

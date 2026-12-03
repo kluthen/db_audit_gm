@@ -65,7 +65,7 @@ The story as the players read it: `player/story.md`.
 | `bastion` | `bastion` 0.9.0 | bastion | yes | backend | report-only |
 | `records` | `postgres` 0.6.0 | database | yes | backend | fixable |
 | `machines` | `postgres` 0.6.0 | database | yes | backend | fixable |
-| `interfaces` | `scheduler` 0.4.0 | transformer | yes | backend | no-access |
+| `interfaces` | `scheduler` 0.5.0 | transformer | yes | backend | no-access |
 | `partners-api` | `api` 0.1.1 | api | yes | backend | no-access |
 | `partners-db` | `postgres` 0.6.0 | database | yes | backend | no-access |
 
@@ -173,7 +173,7 @@ Data, restored from `data/machines.sql`:
 
 #### Node `interfaces`
 
-- **Brick**: `scheduler`, version 0.4.0 (pinned).
+- **Brick**: `scheduler`, version 0.5.0 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

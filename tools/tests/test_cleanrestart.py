@@ -200,6 +200,33 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestStopPostgres(unittest.TestCase):
+    """capture W1 §2.3: pg_ctl and the cluster from the node's pin and its
+    pgdata volume in implementation.yaml, never a literal major."""
+
+    def stop(self, brick, path):
+        run = game({})
+        run.impl["nodes"]["db"].update(brick=brick, volumes=[
+            {"name": "g1_db_pgdata", "path": path}, {"name": "g1_db_pglog", "path": "/x"}])
+        run.scenario.bricks = {"db": SimpleNamespace(data={"technology": {"version": "19"}})}
+        run.stop_postgres()
+        [(node, user, stdin, _)] = run.nodes.runs
+        return node, user, stdin
+
+    def test_a_13_node_stops_with_13s_pg_ctl_and_its_data(self):
+        node, user, stdin = self.stop({"id": "postgres", "version": "0.6.0", "engine": "13"},
+                                      "/var/lib/postgresql/13/data")
+        self.assertEqual((node, user), ("db", "root"))
+        self.assertIn("runuser -u postgres -- /usr/lib/postgresql/13/bin/pg_ctl stop -D "
+                      "/var/lib/postgresql/13/data -m fast -w -t 300\n", stdin)
+
+    def test_a_record_before_v1_2_reads_the_bricks_default_engine(self):
+        _, _, stdin = self.stop({"id": "postgres", "version": "0.6.0"},
+                                "/var/lib/postgresql/19/data")
+        self.assertIn("/usr/lib/postgresql/19/bin/pg_ctl stop -D /var/lib/postgresql/19/data",
+                      stdin)
+
+
 class TestProviderRestart(unittest.TestCase):
     """v1.1 (master spec 6.9, 6.11): once ok, a game with Fogbank servers
     has its provider's unit restarted; the restart stays ok when it cannot

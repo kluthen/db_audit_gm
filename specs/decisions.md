@@ -837,3 +837,96 @@ Take the next number from `doc-ids`; no ID is reused.
   re-raises the fill's own refusal (G6, chunk 3); D766–D772 kept, D770
   and D771 included.** All three as recommended. Resolves O354. Now in:
   [v1.2 build plan](versions/v1.2/build-plan.md#gates) G1, G6, chunk 3.
+- **D774 (2026-12-03, capture W1, chunk 1): the engine pin.** A node's
+  `Definition` carries `engine` (the default filled in) and `pair`;
+  `implementation.yaml` records `{id, version, engine}`, `pair` when
+  set; a brick without `engines:` has one implicit engine, its
+  `technology.version`, so wave 1 loads every scenario as before; ranges
+  are lists or comma-joined comparisons. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#1-the-engine-pin-chunk-1) §1.
+- **D775 (2026-12-03, capture W1, chunk 2): images and the major.** One
+  image key per pin, bare for the current engine; an engine's build
+  passes `ENGINE`, `ENGINE_SOURCE` and its `source.packages` as build
+  arguments; the image sets `PG_MAJOR`; the volume path takes an
+  `{engine}` token the loader resolves, so the data stays at
+  `/var/lib/postgresql/<major>/data` and a 19 node is unchanged. Generic
+  argument names keep the tools free of `postgres`'s. Rejected: one
+  volume at `/var/lib/postgresql` for every image, which would move a 19
+  node's data. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#2-images-and-the-major-chunk-2) §2.
+- **D776 (2026-12-03, capture W1, chunk 1): the panel, the answer key's
+  `panel:` and `changes:`, and scheduled deliveries as loaded,** through
+  `panelspec.expand` (every default filled in), with computed choices'
+  tokens and the `cutover` template's expansion; release folders per
+  node, mounted at `/opt/gm/releases/<release>/`. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#3-the-panel-as-loaded-chunk-1) §3–§5.
+- **D777 (2026-12-03, capture W1, chunk 3): the scheduler's control
+  commands,** `gm-scheduler-control <operation>`, root only through
+  exec, idempotent, exits 0 to 3, one `control` log line each, the live
+  state kept in the state directory, and `error_seconds` on the minute
+  lines. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#6-the-schedulers-control-commands-chunk-3) §6.
+- **D778 (2026-12-03, capture W1): in-play times are offsets from the
+  hand-over,** `handover+<N>m`, for scheduled handouts and releases and
+  a change's window, as v0.3's timeline writes `handover-<N>h`. A
+  clock time would depend on when each game is handed over. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#51-in-scenarioyaml-as-loaded) §5.1, §4.
+- **D779 (2026-12-03, chunk 1 as built): capture W1's loader interfaces
+  amended.** `choice_values(choice, today, scenario=None)`, the `jobs`
+  tokens needing the scenario (capture W2 says who passes it);
+  `Scenario.scheduled` and `model.scheduled_deliveries(data)`, the raw
+  data left as written; the answer key's `panel:` and `changes:`
+  normalised only when present. `formats.md` stays chunk 13's. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#31-where) §3.1, §4, §5.1;
+  [build plan](versions/v1.2/build-plan.md#chunk-5--the-panels-loop) chunks 5, 13.
+- **D780 (2026-12-03, the owner, during chunk 1): the format's details
+  the spec left open,** as chunk 1 checks them: an engine entry's
+  `minor`, `built`, `knobs`; handouts' files; `queries.yaml` in a
+  release folder; `gm/` paths, downtime in seconds, `data_loss: none`
+  by default, `mapping/v<n>.yaml` with no gap. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#11-a-bricks-engines-as-loaded) §1.1, §4, §5.1, §5.2.
+- **D781 (2026-12-03, chunk 1 as built): the `cutover` expansion's
+  conditions.** Roll back's actions follow Start's "when there is one"
+  and "when it is another node"; no held jobs, no `pause-jobs` or
+  `resume-jobs`; states no button names are removed, which is how a
+  blue/green declaration keeps Freeze and Close only (6.5). Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **D782 (2026-12-03, chunk 1 as built): the domain range check reads
+  `domains:` entries with `at:` only.** The one-domain form is a
+  design-time source the GM copies and adapts, on no node of its own
+  (formats.md, "Domain"); the GM's copy must suit the node's engine.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#12-the-node-pin-and-the-pair-pin) §1.2.
+- **D783 (2026-12-03, chunk 3 as built): capture W1's control channel
+  and `status`.** A Unix socket, `/run/scheduler/control.sock`
+  (`scheduler`, `0600`), its path derived from the status file's, so
+  `scheduler.yaml` is unchanged; the live state in
+  `/var/lib/scheduler/control.json`; `status` not logged, so chunk 5
+  polls it freely. Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#61-the-wrapper) §6.1–§6.4.
+- **D784 (2026-12-03, chunk 3 as built): runs on request and the
+  maintenance gate.** A hold or a maintenance stops no run on request,
+  so a migration job runs inside a maintenance window; the maintenance
+  gates stream calls only. A scheduled run already going at
+  `maintenance-on` writes on: O362, for the owner. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2, §6.4.
+- **D785 (2026-12-03, chunk 3 as built): `deploy-release` and
+  `repoint`.** The deploy writes through directory handles, removing a
+  planted symlink, keeps the previous files in memory only (a killed
+  wrapper can leave them half-replaced on disk), exits 2 on an unknown
+  release; `repoint` is saved and reapplied at start, ended by pointing
+  back, stated for SQL only. Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2.
+- **D786 (2026-12-03, chunk 3 as built): the per-second count is taken
+  as is.** `error_seconds` counts every second touched, up to about
+  1.5 s over (10.9 s read 12, 50.7 s read 52), and only seconds a call
+  ended in; chunk 11 reads it as is and states the rounding. Tolerance
+  at the budget: O363. Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4;
+  [build plan](versions/v1.2/build-plan.md#chunk-11--change-checks-and-the-downtime-measure) chunk 11, measurements.
+- **D787 (2026-12-03, chunk 3 as built): O354's re-raise built.**
+  `scripts.call(reraise=…)`, `fill.py` passing `FillError`; `gmctl
+  fill`'s v1.1 check for the old line stays, for `scheduler` 0.4.0. Now
+  in: [build plan](versions/v1.2/build-plan.md#chunk-3--scheduler-050-live-operations-the-per-second-count) chunk 3.
+- **D788 (2026-12-03, chunk 3 as built): the READMEs' re-pin by sed
+  stands until chunk 13.** No game deploys from `dev` meanwhile, but
+  the skill says regenerate, never edit, and nobody checked the sed's
+  text against a regeneration; chunk 13a regenerates every scenario and
+  fixture README through the updated `scenario-document`. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunk 13.

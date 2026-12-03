@@ -114,7 +114,7 @@ from pathlib import Path
 
 import yaml
 
-from . import fogbank, localimpl
+from . import fogbank, localimpl, model
 from .model import admitted_incidents
 from .model import (CUSTOMER_TIMEZONE, HANDOVER_MOMENT_RE, REAL_ONLY, REPO_ROOT,
                     STATIC_SETTINGS, WEEKDAYS, GmError, fault_fake_aging, has_scheduler_nodes,
@@ -1056,8 +1056,14 @@ def _check_fit(scenario, impl, playground):
     for node in scenario.nodes:
         brick = scenario.bricks[node["name"]]
         recorded = impl["nodes"][node["name"]]["brick"]
-        if recorded != {"id": brick.id, "version": brick.version}:
+        if isinstance(recorded, dict) and "engine" not in recorded:
+            # written before v1.2: the brick's default engine (capture W1 §1.3)
+            recorded = {**recorded, "engine": model.default_engine(brick.data)}
+        if recorded != model.brick_pin(brick):
             raise GmError(f"node {node['name']}'s brick changed since gmctl fit: fit again")
+        if impl["nodes"][node["name"]].get("image") != model.image_key(brick):
+            # the image per pin (capture W1 §2.1): the stack names the recorded one
+            raise GmError(f"node {node['name']}'s image changed since gmctl fit: fit again")
     unsupported = localimpl.check_supported(scenario)
     if unsupported:
         raise GmError("cannot render this scenario: " + "; ".join(unsupported))

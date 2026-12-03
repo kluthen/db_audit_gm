@@ -401,7 +401,7 @@ class TestNoLoadControl(unittest.TestCase):
         self.assertEqual(sorted(sub.choices), sorted([
             "fit", "render", "deploy", "load-data", "inject", "start-load", "validate", "check",
             "status", "exec", "logs", "teardown", "snapshot", "restart", "compose", "fill",
-            "clean-restart", "history", "provider"]))
+            "clean-restart", "history", "provider", "catalogue"]))
         for verb in sub.choices:
             for word in ("pause", "resume", "speed", "trigger", "stop-load", "faster"):
                 self.assertNotIn(word, verb)

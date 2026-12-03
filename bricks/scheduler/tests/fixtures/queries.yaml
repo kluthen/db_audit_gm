@@ -19,6 +19,8 @@ queries:
   orders.lookup-v2:                    # the key the timeline switches to
     sql: SELECT count(*) FROM orders WHERE amount > %(min)s
     params: {min: {int: [1, 100]}}
+  ping:                                # v1.2: the stream at 10 a second the per-second count is read from
+    sql: SELECT 1
   reports.daily:                       # a builder, run by the jobs
     builder: builders/report.py:build
     options: {days: 2}
