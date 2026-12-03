@@ -50,3 +50,13 @@ choices; issues answered by a change not checked per trap; the legacy
 `domain:` key not range-checked; `specs/formats.md` not updated. The
 cutover's player-visible confirm and ack texts were written by the
 chunk owner, so they need a spec look (no design set). Next: chunk 2.
+
+**Chunk 1's deviations recorded**: spec-writer, `2f69e7f7`, plan v3,
+capture W1 v2. D779 (loader interfaces as built; `formats.md` stays
+chunk 13's), D780 (format details), D781 (cutover expansion
+conditions), D782 (domain range only on `domains:` with `at:`). For
+the owner, none gated: O359 the cutover's player-visible confirm and
+ack texts (default keep), O360 change issues not checked for traps or
+false alarm (default keep), O361 `new` release without `legacy`
+(default: the loader refuses it, a small chunk 1 follow-up). Chunk 2
+in progress.
