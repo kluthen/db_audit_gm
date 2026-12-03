@@ -591,3 +591,62 @@ source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at 
   - then the wave gate.
   - v1.1's release gate hasn't landed on `dev` yet (`dev` is still
     7f42bd6c at 18:50).
+
+### Wave 2 gate (2026-12-03, armenelos, 18:51–19:43 CET)
+
+Run by a coding-executor on `v1.2-w2`. The load average was 17.8 at
+18:51, from other sessions' `node` processes, and dropped to 1.6–3.2
+from 18:54 to the end. The `ignition-lab` stack and `ollama` ran
+throughout and were left alone.
+
+| Item | Result | Time |
+|---|---|---|
+| Full unit suite | 2171 OK, 3 skipped | 546 s |
+| Scheduler unit tests | 136 OK | 241 s |
+| `sh -n` / `perl -c` / `py_compile` | 388 / 23 / 512 files, 0 failures (the bastion's Perl needs `-I …/usr/local/lib/gm` on the host) | 3 s |
+| postgres stack test, 19 | 398 PASS, 0 FAIL | 457 s |
+| postgres stack test, 13 | 327 PASS, 0 FAIL | 462 s |
+| bastion stack test | 345 PASS, 0 FAIL | 367 s |
+| `provider-stack-test.sh` | 37 PASS (clean restart 13 s) | 256 s |
+| `request-stack-test.sh` | 28 PASS | 292 s |
+| `panel-stack-test.sh` | 26/26; median press latency 4980 ms | 162 s |
+| GM smoke, `bookshop-new-server` | 19/19, "VERDICT: PASS" in 2 turns | 33 s, $0.08 |
+
+- **Builds:** cached builds confirm the tested images: pg19
+  `541cfdd4cafc`, pg13 `92098b2af9e6`, bastion `90bfcbaa7677`.
+- **Image measurement:**
+  - `0.7.0-pg19` is 266.3 MB and `0.7.0-pg13` is 435.0 MB, so 13 is
+    168.7 MB more (spec: about 180 MB).
+  - The images share 4 of their 9 layers: the base, the two
+    s6-overlay layers and `COPY rootfs`. The engine layers are 187 MB
+    on 19 and 355 MB on 13.
+  - **Finding:** four small layers after the engine (about 114 kB) are
+    rebuilt per engine, because each RUN declares `ARG ENGINE` and
+    holds the engine's path, motd and file times. Spec 5.5's "share
+    every layer but the engine's" holds in substance. For the owner:
+    accept it, or have the Dockerfile restructured (chunk 10 touches
+    it).
+- **Smoke:** the GM smoke's first attempt was refused Bash approval
+  in a headless session ($0.21). The rerun's shim passes
+  `--allowedTools` for the smoke script alone.
+- **Fixes on the wave branch:**
+  1. 8de53b8e: v1.1's provider, request and managed tests check for
+     `bastion:0.10.0` and `postgres:0.7.0`.
+  2. 5aedc04c: the other bricks' stack tests, `test_coherence.py`'s
+     `GM_TEST_PG_IMAGE` and three brick docs move to `postgres:0.7.0`.
+  3. 08f75b16: the "Supported faults" sections of the postgres and
+     bastion docs, with one new sentence on the 0.6.0 lists.
+  4. 0e225b90: plain version mentions in 37 fixture READMEs, the
+     fixtures' run scripts, the smoke scripts, `calibrate-f10` and the
+     dev README's brick list (the scheduler there moved to 0.5.0, left
+     over from wave 1).
+- **Left alone:**
+  - the remarks recording when something was added;
+  - fixture-engines' 0.6.0 and the tests that use 0.6.0 on purpose;
+  - `skerrow-ferries-cloud`'s comments and
+    `faults/managed-pending-reboot/checks/fixed.sh`'s message, which
+    are game content;
+  - the test-script headers still naming scheduler 0.4.0;
+  - the `DeprecationWarning` at `model.py:5602`.
+- **Next:** G3's post-change check and the `.tech` entry for 13,
+  dispatched to security-advisor.
