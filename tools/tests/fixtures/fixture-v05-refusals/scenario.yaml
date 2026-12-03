@@ -57,7 +57,7 @@ nodes:
 - name: db
   brick:
     id: postgres
-    version: 0.6.0
+    version: 0.7.0
   options:
   - monitoring
   role: database
@@ -126,7 +126,7 @@ nodes:
 - name: standby
   brick:
     id: postgres
-    version: 0.6.0
+    version: 0.7.0
   role: database
   stateful: true
   networks:
@@ -276,7 +276,7 @@ nodes:
 - name: partners-db
   brick:
     id: postgres
-    version: 0.6.0
+    version: 0.7.0
   role: database
   stateful: true
   networks:

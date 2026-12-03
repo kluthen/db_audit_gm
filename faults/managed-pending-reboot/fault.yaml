@@ -17,7 +17,7 @@ severity: medium
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.6.0"]
+      versions: ["0.6.0", "0.7.0"]
   preconditions:
     - a managed-db server (provider.kind managed-db, v1.1 master spec 7.2) whose provider.parameters.pending names the setting, a static one (model.STATIC_SETTINGS)
     - for shared_preload_libraries, the libraries named in the node's provider.extensions where they need an extension (pg_stat_statements), so the evidence shows the extension created and its view refusing

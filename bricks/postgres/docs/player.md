@@ -1,9 +1,17 @@
 # PostgreSQL node — player notes
 
-What you may know about a PostgreSQL 19 database node in a db_audit_gm
+What you may know about a PostgreSQL database node in a db_audit_gm
 game. Version 0.2: server log in files, pgBadger, `pg_stat_statements`;
 0.5.0 adds pgCluu; 0.6.0 adds the servers Fogbank Cloud manages (see
-"Managed by Fogbank").
+"Managed by Fogbank"); 0.7.0 nodes may run different PostgreSQL major
+versions.
+
+A node runs one PostgreSQL major version, the one its login message
+names (`/etc/motd`); `psql -c 'show server_version'` gives the exact
+release. The server's programs for that version (`pg_ctl`,
+`pg_controldata`, ...) are on your `PATH`. Where this page names a
+feature of a recent PostgreSQL, an older node may not have it: its own
+documentation is the reference.
 
 ## Getting there
 
@@ -58,7 +66,10 @@ only what is in it.
 
 ## pgCluu
 
-pgCluu is installed too: a collector you start for the window you choose,
+pgCluu collects from PostgreSQL 17 on: a node running an older version
+does not have it (no `pgcluu` command); use pgBadger there.
+
+Where it is installed, pgCluu is a collector you start for the window you choose,
 then a report built from what it collected. Run both yourself, as
 `player`, no `sudo` needed; keep everything in your home:
 
@@ -193,7 +204,7 @@ around these rules.
 ## Managed by Fogbank
 
 A database server Fogbank Cloud manages for the customer (a `managed-db`
-server in the Fogbank console) runs this same PostgreSQL 19, but the
+server in the Fogbank console) runs PostgreSQL 19, but the
 provider holds the machine. The rest of this page describes a node you
 reach over SSH; on a managed server, this section applies instead.
 

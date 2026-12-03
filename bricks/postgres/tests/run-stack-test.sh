@@ -89,11 +89,23 @@
 #     whether admin can schedule a job that runs as another role or in a
 #     database it doesn't own, under pg_cron's own grants and under a
 #     managed service's (EXECUTE on schedule_in_database and alter_job).
+#   - v1.2 (chunk 4): run on each built engine (GMTEST_ENGINE), the same
+#     checks on every engine, each written for the engine's own forms
+#     where they differ (docs/gm.md, "Engines"); no literal major in the
+#     scripts and the image's PG_MAJOR; on 13, the GM's reserve as the
+#     superuser slots check-psql connects into (as postgres, role
+#     gm_check), the read rights as grants, pgCluu absent, and no mdb
+#     (the managed mode is 19's).
 # Everything it creates is removed on exit, volumes included.
 #
-# Needs: a swarm manager (docker swarm init), the image built locally:
-#   docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
-# Usage: sh bricks/postgres/tests/run-stack-test.sh
+# Needs: a swarm manager (docker swarm init), the engine's image built
+# locally, with the command gmctl fit prints for its pin (fit.build_command):
+#   19: docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0 \
+#         -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 --build-arg ENGINE=19 \
+#         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
+#   13: the same with the 13 entry's arguments, tagged 0.7.0-pg13
+# Usage: [GMTEST_ENGINE=13] sh bricks/postgres/tests/run-stack-test.sh
+#   GMTEST_ENGINE=<major> the engine, the brick's default by default.
 #   GMTEST_STACK=<name> names the stack, gmtest-pg by default (the restore
 #   stack is <name>r, the client container <name>-client).
 set -eu
@@ -102,7 +114,38 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=${GMTEST_STACK:-gmtest-pg}
 GMTEST_STACK=$STACK                 # read by stack.test.yml's external names
 export GMTEST_STACK
-IMAGE=127.0.0.1:5000/dbagm/postgres:0.6.0
+REPO=$(cd "$HERE/../../.." && pwd)
+# The engine and its image (capture W1 §2.1), as the loader reads brick.yaml.
+eval "$(cd "$REPO" && python3 - "${GMTEST_ENGINE:-}" <<'PY'
+import shlex, sys
+import yaml
+from tools.gm import model
+folder = model.REPO_ROOT / "bricks" / "postgres"
+data = yaml.safe_load((folder / "brick.yaml").read_text())
+engine = model.engine_id(sys.argv[1]) if sys.argv[1] else model.default_engine(data)
+entry = model.brick_engines(data).get(engine)
+if entry is None:
+    sys.exit(f"GMTEST_ENGINE {sys.argv[1]}: not an engine of the postgres brick")
+brick = model.Definition("brick", data["id"], str(data["version"]), folder, data, "catalog",
+                         engine=engine)
+print(f"ENGINE={shlex.quote(engine)}")
+print(f"IMAGE={shlex.quote(model.image_key(brick))}")
+print(f"MANAGED={'yes' if entry.get('managed') is True else 'no'}")
+packages = (entry.get("source") or {}).get("packages") or {}
+for arg in ("PG_AUDIT_PACKAGE", "PG_CRON_PACKAGE", "PG_CLUU_PACKAGE"):
+    print(f"{arg}={shlex.quote(str(packages.get(arg, '')))}")
+knob = ((entry.get("knobs") or {}).get("password_encryption") or {}).get("default", "scram-sha-256")
+print(f"PW_DEFAULT={shlex.quote(str(knob))}")
+PY
+)" || { echo "cannot read the engine's image from brick.yaml" >&2; exit 2; }
+GMTEST_IMAGE=$IMAGE
+GMTEST_PG_MAJOR=$ENGINE
+V11_REPLICAS=${V11_REPLICAS:-1}
+[ "$MANAGED" = yes ] || V11_REPLICAS=0
+export GMTEST_IMAGE GMTEST_PG_MAJOR V11_REPLICAS
+PGDATA_PATH=/var/lib/postgresql/$ENGINE/data
+info() { printf '....  %s\n' "$*"; }
+info "engine $ENGINE, image $IMAGE${MANAGED:+, managed mode $MANAGED}"
 SERVICE=${STACK}_db
 NET=${STACK}_net
 CLIENT=${STACK}-client
@@ -116,7 +159,6 @@ VOLUMES="pgdata pgconf home gmstate pglog run cronspool pgdata2 pgconf2 home2 gm
 VOLUMES="$VOLUMES pgdata3 pgconf3 home3 gmstate3 pglog3 run3 cronspool3 pgdata4 pgconf4 home4 gmstate4 pglog4 run4 cronspool4"
 VOLUMES="$VOLUMES pgdata5 pgconf5 home5 gmstate5 pglog5 run5 cronspool5"
 VOLUMES="$VOLUMES pgdata6 pgconf6 home6 gmstate6 pglog6 run6 cronspool6"
-REPO=$(cd "$HERE/../../.." && pwd)
 SERVICE3=${STACK}_rec               # the v0.5 primary: TLS, pgaudit, the option (chunk 3a)
 SERVICE4=${STACK}_pdb               # a no-access node (chunk 3a)
 SERVICE5=${STACK}_standby           # rec's standby (chunk 3b)
@@ -217,18 +259,40 @@ chmod 0644 "$tmp/tls.crt"
 ADMIN_PASSWORD="A:$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')'q\\z"
 printf '%s' "$ADMIN_PASSWORD" > "$tmp/fogbank_admin_password"
 
-docker config create -l "$LABEL" "${STACK}_seed_postgresql_conf" "$HERE/fixtures/postgresql.conf" >/dev/null
+# The seeds as the engine reads them (v1.2 chunk 4): a fixture's setting the
+# engine lacks (19's log_autoanalyze_min_duration on 13) commented out;
+# where the engine's password_encryption defaults to md5 (13), SCRAM set, as
+# the fixtures' pg_hba.conf lines expect. Unchanged on 19.
+docker run --rm --user postgres --entrypoint "/usr/lib/postgresql/$ENGINE/bin/postgres" "$IMAGE" --describe-config \
+    | cut -f1 > "$tmp/settings" || { echo "cannot list the engine's settings" >&2; exit 2; }
+engine_seed() {  # engine_seed <fixture>: prints the path of the engine's copy
+    out="$tmp/seed-$(basename "$1")"
+    awk -v known="$tmp/settings" 'BEGIN { while ((getline s < known) > 0) k[tolower(s)] = 1 }
+        /^[a-zA-Z_]+[ \t]*=/ { n = $0; sub(/[ \t]*=.*/, "", n)
+            if (!(tolower(n) in k)) { print "# " $0 "   # not a setting of this engine (stack test)"; next } }
+        { print }' "$1" > "$out"
+    if [ "$PW_DEFAULT" != scram-sha-256 ]; then
+        printf '%s\n' "password_encryption = scram-sha-256   # stack test: the engine's default is $PW_DEFAULT" >> "$out"
+    fi
+    echo "$out"
+}
+for f in postgresql.conf postgresql-jobs.conf postgresql-v05.conf postgresql-standby.conf; do
+    engine_seed "$HERE/fixtures/$f" >/dev/null
+done
+w=$(grep -c "not a setting of this engine" "$tmp"/seed-postgresql*.conf | sed 's#.*/seed-##' | tr '\n' ' ')
+info "seeds for engine $ENGINE: settings commented out per file: $w"
+docker config create -l "$LABEL" "${STACK}_seed_postgresql_conf" "$tmp/seed-postgresql.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_seed_pg_hba_conf" "$HERE/fixtures/pg_hba.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_envelopes" "$HERE/fixtures/envelopes.conf" >/dev/null
-docker config create -l "$LABEL" "${STACK}_seed_postgresql_jobs_conf" "$HERE/fixtures/postgresql-jobs.conf" >/dev/null
+docker config create -l "$LABEL" "${STACK}_seed_postgresql_jobs_conf" "$tmp/seed-postgresql-jobs.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_seed_pg_hba_jobs_conf" "$HERE/fixtures/pg_hba-jobs.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_seed_crontab" "$HERE/fixtures/crontab" >/dev/null
-docker config create -l "$LABEL" "${STACK}_seed_postgresql_v05_conf" "$HERE/fixtures/postgresql-v05.conf" >/dev/null
+docker config create -l "$LABEL" "${STACK}_seed_postgresql_v05_conf" "$tmp/seed-postgresql-v05.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_seed_pg_hba_v05_conf" "$HERE/fixtures/pg_hba-v05.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_seed_pg_hba_partners_conf" "$HERE/fixtures/pg_hba-partners.conf" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_tls_certificate" "$tmp/tls.crt" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_tls_key" "$tmp/tls.key" >/dev/null
-docker config create -l "$LABEL" "${STACK}_seed_postgresql_standby_conf" "$HERE/fixtures/postgresql-standby.conf" >/dev/null
+docker config create -l "$LABEL" "${STACK}_seed_postgresql_standby_conf" "$tmp/seed-postgresql-standby.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_seed_crontab_v05" "$HERE/fixtures/crontab-v05" >/dev/null
 docker config create -l "$LABEL" "${STACK}_vault_standin" "$HERE/fixtures/vault-standin.pl" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_replication_password" "$tmp/secrets/replication_password" >/dev/null
@@ -278,7 +342,9 @@ else
     docker service logs --tail 60 "$SERVICE2" 2>&1 || true
     exit 1
 fi
-for svc in "$SERVICE3" "$SERVICE4" "$SERVICE5" "$SERVICE6"; do
+V11_SERVICES=$SERVICE6
+[ "$MANAGED" = yes ] || V11_SERVICES=
+for svc in "$SERVICE3" "$SERVICE4" "$SERVICE5" $V11_SERVICES; do
     if c=$(wait_healthy "" "$svc"); then
         pass "v0.5: $svc deployed and healthy ($c)"
     else
@@ -291,7 +357,8 @@ done
 REC=$(db_container "$SERVICE3")
 PDB=$(db_container "$SERVICE4")
 SB=$(db_container "$SERVICE5")
-MDB=$(db_container "$SERVICE6")
+MDB=
+[ "$MANAGED" = yes ] && MDB=$(db_container "$SERVICE6")
 i=0
 while [ "$i" -lt 60 ] && [ -z "$(db_container "$VSERVICE")" ]; do sleep 2; i=$((i + 2)); done
 VAULT=$(db_container "$VSERVICE")
@@ -323,7 +390,18 @@ gm_pg() { docker exec -i -u postgres "$C" "$@"; }
 
 # --- PostgreSQL served -------------------------------------------------------
 v=$(docker exec -e PGPASSWORD="$DBA_PASSWORD" "$CLIENT" psql -h db -U dba -d postgres -XAtc 'show server_version' 2>&1 || true)
-case $v in 19.*) pass "serves PostgreSQL over TCP as dba (server_version $v)" ;; *) fail "TCP psql as dba: $v" ;; esac
+case $v in "$ENGINE".*) pass "serves PostgreSQL $ENGINE over TCP as dba (server_version $v)" ;; *) fail "TCP psql as dba: $v" ;; esac
+w=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" | grep '^PG_MAJOR=')
+[ "$w" = "PG_MAJOR=$ENGINE" ] && pass "the image's environment names its engine ($w)" || fail "the image's PG_MAJOR: $w"
+w=$(gm cat /run/s6/container_environment/PG_MAJOR 2>&1)
+[ "$w" = "$ENGINE" ] && pass "s6-overlay keeps PG_MAJOR $w for the scripts after the entrypoint" || fail "s6's PG_MAJOR: $w"
+w=$(gm grep -lE '(/|-)1[0-9]([^0-9.]|$)|PostgreSQL 1[0-9]' /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-db \
+    /usr/local/sbin/gm-restart-db /usr/local/sbin/gm-snapshot-db /usr/local/sbin/gm-validate /usr/local/sbin/gm-crontab \
+    /usr/local/lib/gm/clone-standby /usr/local/lib/gm/check-psql /usr/local/lib/gm/healthcheck \
+    /etc/s6-overlay/s6-rc.d/postgres/run /etc/profile.d/gm-postgres.sh /opt/gm/validator/validate.sh 2>&1)
+[ -z "$w" ] && pass "no literal major in the brick's scripts" || fail "a literal major in: $w"
+w=$(pssh "sh -lc 'command -v pg_ctl'; grep -c 'PostgreSQL $ENGINE database node' /etc/motd" 2>&1 | tr '\n' ' ')
+[ "$w" = "/usr/lib/postgresql/$ENGINE/bin/pg_ctl 1 " ] && pass "player's PATH and motd name the engine ($w)" || fail "player's PATH and motd: $w"
 check "GM: postgres peer over the local socket" sh -c "[ \"\$(docker exec -u postgres $C psql -XAtc 'select current_user')\" = postgres ]"
 
 # --- SSH and sudo ------------------------------------------------------------
@@ -408,7 +486,12 @@ check "the report is HTML" gm grep -qi '<html' /home/player/pgbadger.html
 
 # --- v0.6: one pgCluu collection against PostgreSQL 19 (chunk 17a, G9.2) ---------
 # pgCluu 5.0's notes stop at 18: one short pgcluu_collectd pass as player,
-# then its report, with no error in either log.
+# then its report, with no error in either log. An engine without it (13:
+# it collects from 17 only, v1.2 master spec 5.5): absent.
+if [ -z "$PG_CLUU_PACKAGE" ]; then
+w=$(pssh 'command -v pgcluu pgcluu_collectd; dpkg-query -W -f "\${Status}" pgcluu 2>/dev/null; echo end' 2>&1)
+[ "$w" = end ] && pass "pgCluu absent on engine $ENGINE (no pgcluu, pgcluu_collectd or package)" || fail "pgCluu on engine $ENGINE: $w"
+else
 w=$(pssh 'rm -rf ~/pgcluu-st ~/pgcluu-rp; mkdir ~/pgcluu-st ~/pgcluu-rp
 pgcluu_collectd -h 127.0.0.1 -U dba -d postgres --disable-sar --disable-pidstat -i 2 -E 6 -f ~/pgcluu-st/collectd.pid ~/pgcluu-st > ~/pgcluu-st.log 2>&1; a=$?
 pgcluu --disable-sar -o ~/pgcluu-rp ~/pgcluu-st > ~/pgcluu-rp.log 2>&1; b=$?
@@ -417,6 +500,10 @@ echo "$a $b $e $(ls ~/pgcluu-st | grep -c "\.csv$") $(test -s ~/pgcluu-rp/index.
 case $w in "0 0 0 "[1-9]*" report") pass "pgcluu_collectd and pgcluu run against PostgreSQL 19 with no error (rc, rc, errors, csv files: $w)" ;;
     *) fail "pgCluu against 19: $w: $(pssh 'cat ~/pgcluu-st.log ~/pgcluu-rp.log' 2>&1 | head -c 2000)" ;; esac
 pssh 'rm -rf ~/pgcluu-st ~/pgcluu-rp ~/pgcluu-st.log ~/pgcluu-rp.log' >/dev/null 2>&1
+fi
+w=$(docker exec -u postgres "$C" psql -XAtc "select boot_val || ' ' || setting from pg_settings where name = 'password_encryption'" 2>&1)
+case $w in "$PW_DEFAULT "*) pass "the engine's password_encryption default is $PW_DEFAULT (boot value, setting: $w)" ;;
+    *) fail "password_encryption's default: $w (brick.yaml: $PW_DEFAULT)" ;; esac
 
 # --- v0.2: pg_stat_statements ----------------------------------------------------
 w=$(pssh "psql -XAtc 'show shared_preload_libraries'" 2>&1 || true)
@@ -441,11 +528,34 @@ check "player cannot read the monitoring_password secret file" sh -c "! docker e
 gm_psql() { docker exec -i "$C" /usr/local/lib/gm/check-psql "$@"; }
 pg_q() { docker exec -u postgres "$C" psql -XAtc "$1"; }
 app_psql() { docker exec -e PGPASSWORD="$APP_PASSWORD" "$CLIENT" psql -h db -U app -d postgres -XAtc "$1"; }
-w=$(pg_q "select setting || ' ' || source from pg_settings where name = 'reserved_connections'" 2>&1)
-[ "$w" = "2 command line" ] && pass "reserved_connections 2, set on the server's command line ($w)" \
-    || fail "reserved_connections: $w"
+# The GM's reserve by engine (v1.2 master spec 5.5; docs/gm.md, "Engines"):
+# from 16, reserved_connections 2 on the command line for gm_check's
+# pg_use_reserved_connections, five ordinary slots; below, the superuser
+# slots check-psql connects into as postgres (role gm_check), the players'
+# superuser_reserved_connections (the default 3: the seed sets none) never
+# below 2, seven ordinary slots.
+if [ "$ENGINE" -ge 16 ]; then
+    RESERVE_SETTING=reserved_connections
+    ORDINARY=5
+    GMC_EXPECT=pg_monitor,pg_read_all_data,pg_use_reserved_connections
+    GMC_ROLES="select string_agg(g.rolname, ',' order by g.rolname) from pg_auth_members m join pg_roles g on g.oid = m.roleid join pg_roles r on r.oid = m.member where r.rolname = 'gm_check' and m.inherit_option"
+    w=$(pg_q "select setting || ' ' || source from pg_settings where name = 'reserved_connections'" 2>&1)
+    [ "$w" = "2 command line" ] && pass "reserved_connections 2, set on the server's command line ($w)" \
+        || fail "reserved_connections: $w"
+else
+    RESERVE_SETTING=superuser_reserved_connections
+    ORDINARY=7
+    GMC_EXPECT=pg_monitor
+    [ "$ENGINE" -ge 14 ] && GMC_EXPECT=pg_monitor,pg_read_all_data
+    GMC_ROLES="select string_agg(g.rolname, ',' order by g.rolname) from pg_auth_members m join pg_roles g on g.oid = m.roleid join pg_roles r on r.oid = m.member where r.rolname = 'gm_check' and r.rolinherit"
+    w=$(pg_q "select setting || ' ' || source from pg_settings where name = 'superuser_reserved_connections'" 2>&1)
+    [ "$w" = "3 default" ] && pass "engine $ENGINE: superuser_reserved_connections 3, the default, above the GM's floor of 2 ($w)" \
+        || fail "superuser_reserved_connections: $w"
+    w=$(pg_q "select count(*) from pg_settings where name = 'reserved_connections'" 2>&1)
+    [ "$w" = 0 ] && pass "engine $ENGINE has no reserved_connections: the run script passes none" || fail "reserved_connections on $ENGINE: $w"
+fi
 w=$(pg_q "select current_setting('max_connections') || ' ' || current_setting('superuser_reserved_connections')" 2>&1)
-[ "$w" = "10 3" ] && pass "max_connections 10 (the envelope's minimum), superuser_reserved_connections 3: five ordinary slots" \
+[ "$w" = "10 3" ] && pass "max_connections 10 (the envelope's minimum), superuser_reserved_connections 3: $ORDINARY ordinary slots" \
     || fail "connection settings: $w"
 m=$(gm stat -c '%a %U:%G' /usr/local/lib/gm/check-psql /opt/gm/secrets/gm_check_password | tr '\n' ' ')
 [ "$m" = "700 root:root 400 root:root " ] && pass "check-psql and gm_check_password root only ($m)" \
@@ -456,10 +566,9 @@ check "postgres cannot run check-psql" sh -c "! docker exec -u postgres $C /usr/
 w=$(pg_q "select rolcanlogin || ' ' || rolsuper || ' ' || rolcreatedb || ' ' || rolcreaterole || ' ' || rolreplication || ' ' || rolbypassrls from pg_roles where rolname = 'gm_check'" 2>&1)
 [ "$w" = "true false false false false false" ] && pass "gm_check: LOGIN, not superuser, no CREATEDB, CREATEROLE, REPLICATION, BYPASSRLS" \
     || fail "gm_check attributes: $w"
-GMC_ROLES="select string_agg(g.rolname, ',' order by g.rolname) from pg_auth_members m join pg_roles g on g.oid = m.roleid join pg_roles r on r.oid = m.member where r.rolname = 'gm_check' and m.inherit_option"
 w=$(pg_q "$GMC_ROLES" 2>&1)
-[ "$w" = "pg_monitor,pg_read_all_data,pg_use_reserved_connections" ] && pass "gm_check inherits pg_monitor, pg_read_all_data, pg_use_reserved_connections" \
-    || fail "gm_check memberships: $w"
+[ "$w" = "$GMC_EXPECT" ] && pass "gm_check inherits $GMC_EXPECT" \
+    || fail "gm_check memberships: $w (expected $GMC_EXPECT)"
 w=$(gm_psql -d postgres -Atq -v ON_ERROR_STOP=1 <<'SQL' 2>&1
 select current_user || ' ' || has_table_privilege('pg_catalog.pg_hba_file_rules', 'select')
        || ' ' || has_function_privilege('pg_catalog.pg_hba_file_rules()', 'execute');
@@ -476,22 +585,41 @@ rc=$?
 w=$(gm sh -c 'ls /run/gm | grep -c "^check-psql" || true')
 [ "$w" = 0 ] && pass "check-psql leaves no password file in /run/gm" || fail "password files left: $w"
 
+# gm_check's read rights (pg_read_all_data from 14; below, check-psql's
+# grants): a table nobody granted it, in a database of its own.
+pssh "psql -Xq -v ON_ERROR_STOP=1 -c 'create database readtest' -d postgres && psql -Xq -v ON_ERROR_STOP=1 -d readtest -c 'create schema hidden; create table hidden.t (i int); insert into hidden.t values (7); create sequence hidden.s; revoke all on schema hidden from public'" >/dev/null 2>&1 \
+    || fail "dba creates readtest's hidden.t"
+w=$(gm_psql -d readtest -XAtc "select current_user || ' ' || (select i from hidden.t) || ' ' || (select last_value from hidden.s)" 2>&1)
+[ "$w" = "gm_check 7 1" ] && pass "gm_check reads a table and a sequence nobody granted it, in another database ($w)" \
+    || fail "gm_check's read rights: $w"
+w=$(docker exec -u postgres "$C" psql -d readtest -XAtc "select count(*) from pg_class c, aclexplode(c.relacl) a where c.relname in ('t', 's') and a.grantee = 'gm_check'::regrole and a.privilege_type = 'SELECT'" 2>&1)
+if [ "$ENGINE" -ge 14 ]; then
+    [ "$w" = 0 ] && pass "engine $ENGINE: through pg_read_all_data, no grant ($w)" || fail "grants to gm_check on $ENGINE: $w"
+else
+    [ "$w" = 2 ] && pass "engine $ENGINE: through check-psql's grants, SELECT on both ($w)" || fail "grants to gm_check on $ENGINE: $w"
+    n=$(gm sh -c 'grep -lE "GRANT (USAGE|SELECT).*gm_check" /var/log/postgresql/*.log | wc -l' 2>&1)
+    [ "$n" = 0 ] && pass "check-psql's grants leave no statement in the file log" || fail "grants in the log: $n file(s)"
+fi
+pssh "psql -Xq -d postgres -c 'drop database readtest'" >/dev/null 2>&1
+
 info "taking every ordinary slot with the role app"
 pssh "psql -Xqc \"create role app login password '$APP_PASSWORD'\"" >/dev/null 2>&1 || fail "create role app"
-docker exec -d -e PGPASSWORD="$APP_PASSWORD" "$CLIENT" sh -c \
-    'for i in 1 2 3 4 5; do psql -h db -U app -d postgres -Xqc "select pg_sleep(120)" >/dev/null 2>&1 & done; wait'
+docker exec -d -e PGPASSWORD="$APP_PASSWORD" -e N="$ORDINARY" "$CLIENT" sh -c \
+    'i=0; while [ "$i" -lt "$N" ]; do psql -h db -U app -d postgres -Xqc "select pg_sleep(120)" >/dev/null 2>&1 & i=$((i + 1)); done; wait'
 n=0; i=0
 while [ "$i" -lt 30 ]; do
     n=$(pg_q "select count(*) from pg_stat_activity where usename = 'app'" 2>/dev/null)
-    [ "$n" = 5 ] && break
+    [ "$n" = "$ORDINARY" ] && break
     sleep 1; i=$((i + 1))
 done
-[ "$n" = 5 ] && pass "five sessions of app hold the five ordinary slots" || fail "app sessions: $n"
+[ "$n" = "$ORDINARY" ] && pass "$ORDINARY sessions of app hold the $ORDINARY ordinary slots" || fail "app sessions: $n"
 w=$(app_psql 'select 1' 2>&1)
-case $w in
-    *'reserved for roles with privileges of the "pg_use_reserved_connections" role'*)
-        pass "a sixth app connection is refused: the rest is reserved" ;;
-    *) fail "sixth app connection: $w" ;;
+case $ENGINE:$w in
+    *:*'reserved for roles with privileges of the "pg_use_reserved_connections" role'*)
+        pass "one more app connection is refused: the rest is reserved" ;;
+    13:*'reserved for non-replication superuser connections'*)
+        pass "one more app connection is refused: the rest is the superusers', the GM's reserve" ;;
+    *) fail "one more app connection: $w" ;;
 esac
 w=$(gm_psql -d postgres -Atq -v ON_ERROR_STOP=1 <<'SQL' 2>&1
 select count(*) from pg_hba_file_rules
@@ -502,21 +630,27 @@ SQL
     || fail "gm_check with the slots taken: $w"
 docker exec -d "$C" /usr/local/lib/gm/check-psql -d postgres -Xqc 'select pg_sleep(60)'
 docker exec -d "$C" /usr/local/lib/gm/check-psql -d postgres -Xqc 'select pg_sleep(60)'
+# The GM's sessions: gm_check's from 16; below, postgres's with
+# application_name gm_check (check-psql's role=gm_check).
+GM_SESSIONS="usename = 'gm_check'"
+[ "$ENGINE" -ge 16 ] || GM_SESSIONS="usename = 'postgres' and application_name = 'gm_check'"
 n=0; i=0
 while [ "$i" -lt 20 ]; do
-    n=$(pg_q "select count(*) from pg_stat_activity where usename = 'gm_check'" 2>/dev/null)
+    n=$(pg_q "select count(*) from pg_stat_activity where $GM_SESSIONS" 2>/dev/null)
     [ "$n" = 2 ] && break
     sleep 1; i=$((i + 1))
 done
-[ "$n" = 2 ] && pass "two gm_check sessions at once in the reserve, the ordinary slots taken" || fail "gm_check sessions held: $n"
+[ "$n" = 2 ] && pass "two GM check sessions at once in the reserve, the ordinary slots taken" || fail "GM check sessions held: $n"
 w=$(gm_psql -d postgres -XAtc 'select 1' 2>&1)
-case $w in
+case $ENGINE:$w in
+    13:1) pass "a third GM check session fits: below 16 the reserve is the three superuser slots" ;;
+    13:*) fail "third GM check session: $w" ;;
     *'reserved for roles with the SUPERUSER attribute'*) pass "a third gm_check session is refused: the reserve is two" ;;
     *) fail "third gm_check session: $w" ;;
 esac
 w=$(pssh "psql -XAtc 'select current_user'" 2>&1 || true)
 [ "$w" = dba ] && pass "dba (superuser) still connects, in the superuser slots" || fail "dba with the reserve taken: $w"
-pg_q "select count(pg_terminate_backend(pid)) from pg_stat_activity where usename in ('app', 'gm_check')" >/dev/null 2>&1
+pg_q "select count(pg_terminate_backend(pid)) from pg_stat_activity where usename = 'app' or ($GM_SESSIONS)" >/dev/null 2>&1
 sleep 2
 w=$(gm sh -c 'ls /run/gm | grep -c "^check-psql" || true')
 [ "$w" = 0 ] && pass "check-psql removed its password files when its sessions were ended" || fail "password files left: $w"
@@ -546,7 +680,7 @@ w=$(mon_psql "$MON_PASSWORD" "select * from gm_pgbouncer.lookup('dba')" 2>&1)
 case $w in *"permission denied"*) pass "another role (monitoring) cannot call the lookup" ;; *) fail "monitoring calling lookup: $w" ;; esac
 denied "player cannot read the pgbouncer_lookup_password secret file" cat /opt/gm/secrets/pgbouncer_lookup_password
 # Read back after the restart path below: ALTER SYSTEM cannot lower the reserve.
-pssh "psql -Xqc 'alter system set reserved_connections = 0'" >/dev/null 2>&1 || fail "alter system reserved_connections"
+pssh "psql -Xqc 'alter system set $RESERVE_SETTING = 0'" >/dev/null 2>&1 || fail "alter system $RESERVE_SETTING"
 
 # --- reload path: out-of-envelope sighup knob ------------------------------------
 pssh "echo 'work_mem = 128MB   # stack test' >> /etc/postgresql/postgresql.conf" \
@@ -607,10 +741,10 @@ if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q '^RED max_connections: in eff
 else
     fail "in-effect check: exit $rc: $out"
 fi
-w=$(pg_q "select setting || ' ' || source from pg_settings where name = 'reserved_connections'" 2>&1)
-[ "$w" = "2 command line" ] && pass "after a restart, ALTER SYSTEM reserved_connections = 0 has not lowered the reserve ($w)" \
-    || fail "reserved_connections after ALTER SYSTEM and a restart: $w"
-pssh "psql -Xqc 'alter system reset reserved_connections'" >/dev/null 2>&1
+w=$(pg_q "select setting || ' ' || source from pg_settings where name = '$RESERVE_SETTING'" 2>&1)
+[ "$w" = "2 command line" ] && pass "after a restart, ALTER SYSTEM $RESERVE_SETTING = 0 has not lowered the reserve below 2 ($w)" \
+    || fail "$RESERVE_SETTING after ALTER SYSTEM and a restart: $w"
+pssh "psql -Xqc 'alter system reset $RESERVE_SETTING'" >/dev/null 2>&1
 
 # --- gm-restart-db refuses a configuration that does not load ---------------------
 pssh "echo 'shared_buffers = banana' >> /etc/postgresql/postgresql.conf"
@@ -620,13 +754,20 @@ if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'NOT restarted' && gm pg_isre
 else
     fail "broken config restart: exit $rc: $out"
 fi
-pssh "sed -i -e '/^shared_buffers = banana/d' -e 's/^max_connections = .*/max_connections = 5/' /etc/postgresql/postgresql.conf"
-out=$(pssh sudo -n gm-restart-db 2>&1); rc=$?
-if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'max_connections (5) must be more than superuser_reserved_connections (3) plus' \
-   && gm pg_isready -q -h /run/postgresql; then
-    pass "gm-restart-db refuses max_connections 5 (no room left beside the reserves), server left running"
+# No room left beside the reserves: 5 from 16 (3 + 2); below, 3 (the
+# superuser slots are the GM's reserve).
+if [ "$ENGINE" -ge 16 ]; then
+    small=5; refusal='max_connections (5) must be more than superuser_reserved_connections (3) plus'
 else
-    fail "max_connections 5 restart: exit $rc: $out"
+    small=3; refusal="max_connections (3) must be more than superuser_reserved_connections (3, the GM's reserve at least 2)"
+fi
+pssh "sed -i -e '/^shared_buffers = banana/d' -e 's/^max_connections = .*/max_connections = $small/' /etc/postgresql/postgresql.conf"
+out=$(pssh sudo -n gm-restart-db 2>&1); rc=$?
+if [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -qF "$refusal" \
+   && gm pg_isready -q -h /run/postgresql; then
+    pass "gm-restart-db refuses max_connections $small (no room left beside the reserves), server left running"
+else
+    fail "max_connections $small restart: exit $rc: $out"
 fi
 pssh "sed -i -e 's/^max_connections = .*/max_connections = 50/' /etc/postgresql/postgresql.conf"
 m=$(owner "$CONF")
@@ -658,8 +799,15 @@ pssh "psql -Xqc \"alter role gm_check nologin password 'x'; revoke pg_monitor fr
 w=$(gm_psql -d postgres -XAtc 'select 1' 2>&1)
 case $w in *'password authentication failed for user "gm_check"'*|*"not permitted to log in"*) w=locked-out ;; esac
 v=$(pg_q "$GMC_ROLES" 2>&1)
-[ "$w" = locked-out ] && [ "$v" = "pg_read_all_data,pg_use_reserved_connections" ] \
-    && pass "dba locked gm_check out (NOLOGIN, another password) and took pg_monitor away" || fail "dba's changes to gm_check: [$w] [$v]"
+if [ "$ENGINE" -ge 16 ]; then
+    [ "$w" = locked-out ] && [ "$v" = "pg_read_all_data,pg_use_reserved_connections" ] \
+        && pass "dba locked gm_check out (NOLOGIN, another password) and took pg_monitor away" || fail "dba's changes to gm_check: [$w] [$v]"
+else
+    # Below 16 the local checks log in as postgres (role gm_check): neither
+    # gm_check's LOGIN nor its password is needed by them.
+    [ "$w" = 1 ] && [ "$v" = "$(printf '%s' "$GMC_EXPECT" | sed 's/^pg_monitor,\{0,1\}//')" ] \
+        && pass "dba made gm_check NOLOGIN and took pg_monitor away; the local checks still run (role gm_check)" || fail "dba's changes to gm_check: [$w] [$v]"
+fi
 pssh "echo 'audit notes' > ~/report.md" && pass "player's home is writable (~/report.md)" || fail "home not writable"
 pssh "sed -i 's/^port = 5432$/port = 5432/' $CONF" || fail "sed -i before the new container"
 m=$(owner "$CONF")
@@ -691,7 +839,7 @@ check "the new container's start updated the GM's roles" sh -c "docker logs $C 2
 w=$(gm_psql -d postgres -XAtc 'select current_user' 2>&1)
 [ "$w" = gm_check ] && pass "gm_check logs in again in the new container (LOGIN and password restored)" || fail "gm_check after new container: $w"
 w=$(pg_q "$GMC_ROLES" 2>&1)
-[ "$w" = "pg_monitor,pg_read_all_data,pg_use_reserved_connections" ] && pass "gm_check's memberships restored in the new container" \
+[ "$w" = "$GMC_EXPECT" ] && pass "gm_check's memberships restored in the new container" \
     || fail "gm_check memberships after new container: $w"
 w=$(lookup_psql "$LOOKUP_PASSWORD" "select usename from gm_pgbouncer.lookup('dba')" 2>&1)
 [ "$w" = dba ] && pass "pgbouncer_lookup's password restored in the new container" || fail "lookup after new container: $w"
@@ -772,7 +920,7 @@ if R=$(wait_healthy "" "$RSERVICE"); then
     [ "$w" = 7 ] && pass "the restored cluster holds the data written before the snapshot" || fail "restored data: $w"
     w=$(rq "select count(*) from pg_replication_slots" 2>&1)
     [ "$w" = 0 ] && pass "the restored cluster has no replication slot" || fail "restored slots: $w"
-    check "the restored cluster finished its recovery (no backup_label left)" docker exec "$R" test ! -e /var/lib/postgresql/19/data/backup_label
+    check "the restored cluster finished its recovery (no backup_label left)" docker exec "$R" test ! -e $PGDATA_PATH/backup_label
     w=$(docker exec -i "$R" /usr/local/lib/gm/check-psql -d postgres -XAtc 'select current_user' 2>&1)
     [ "$w" = gm_check ] && pass "gm_check connects through check-psql in the restored cluster" || fail "gm_check restored: $w"
     w=$(docker exec "$R" grep -c '^work_mem = 8MB   # stack test edit' /etc/postgresql/postgresql.conf 2>&1)
@@ -972,7 +1120,7 @@ for node in db db2; do
     if [ "$node" = db ]; then n_c=$C; else n_c=$J; fi
     w=$(docker exec -u postgres "$n_c" psql -XAtc "select trim(pg_read_file('/proc/self/oom_score_adj'))" 2>&1)
     [ "$w" = 300 ] && pass "$node: a backend runs at oom_score_adj +300 (read from the backend itself)" || fail "$node: backend's oom_score_adj: $w"
-    ppid=$(docker exec "$n_c" head -n 1 /var/lib/postgresql/19/data/postmaster.pid 2>&1)
+    ppid=$(docker exec "$n_c" head -n 1 $PGDATA_PATH/postmaster.pid 2>&1)
     # /proc/<pid>/environ is its owner's: read as postgres (root has no CAP_SYS_PTRACE)
     w=$(docker exec -u postgres "$n_c" sh -c "tr '\\0' '\\n' < /proc/$ppid/environ | grep '^PG_OOM_ADJUST_' | sort | tr '\\n' ' '" 2>&1)
     [ "$w" = "PG_OOM_ADJUST_FILE=/proc/self/oom_score_adj PG_OOM_ADJUST_VALUE=300 " ] \
@@ -1032,8 +1180,8 @@ w=$(gm sh -c 'ls /run/gm | grep -c "^check-psql" || true')
 [ "$w" = 0 ] && pass "check-psql --node leaves no password file in /run/gm" || fail "password files left: $w"
 
 # --- v0.5: the image's G5 conditions (chunk 3a) -------------------------------------------
-w=$(gm sh -c 'dpkg-query -W -f "\${Version}" postgresql-19-pgaudit; echo " $(test -f /usr/lib/postgresql/19/lib/pgaudit.so && echo so)"' 2>&1)
-[ "$w" = "19.0-1.pgdg13+1 so" ] && pass "pgaudit pinned exactly, its library in place ($w)" || fail "pgaudit package: $w"
+w=$(gm sh -c "dpkg-query -W -f '\${Version}' postgresql-$ENGINE-pgaudit; echo \" \$(test -f /usr/lib/postgresql/$ENGINE/lib/pgaudit.so && echo so)\"" 2>&1)
+[ "$w" = "$PG_AUDIT_PACKAGE so" ] && pass "pgaudit pinned exactly, its library in place ($w)" || fail "pgaudit package: $w"
 w=$(gm sh -c 'dpkg --compare-versions "$(dpkg-query -W -f "\${Version}" libssl3t64)" ge 3.5.7-1~deb13u3 && dpkg-query -W -f "\${Version}" libssl3t64' 2>&1)
 [ -n "$w" ] && pass "libssl3t64 at or above the floor 3.5.7-1~deb13u3 ($w)" || fail "libssl3t64 floor"
 check "ssl-cert's snakeoil key and certificate deleted" gm sh -c 'test ! -e /etc/ssl/private/ssl-cert-snakeoil.key && test ! -e /etc/ssl/certs/ssl-cert-snakeoil.pem'
@@ -1144,6 +1292,11 @@ w=$(docker service logs "$SERVICE4" 2>&1 | grep -c 'write policy no-access: no p
 [ "$w" -ge 1 ] && pass "pdb's start-up log names its write policy" || fail "pdb's log line: $w"
 check "db (fixable) keeps its player account" docker exec "$C" getent passwd player
 
+if [ "$MANAGED" != yes ]; then
+    info "engine $ENGINE has no managed mode (brick.yaml): mdb not deployed, its checks not run"
+    check "the entrypoint refuses the managed mode on engine $ENGINE" sh -c \
+        "docker run --rm --read-only --tmpfs /run --network none -e GM_PROVIDER_KIND=managed-db $IMAGE 2>&1 | grep -q 'the managed mode needs major 17 or later; this image is $ENGINE'"
+else
 # --- v1.1: the managed mode, mdb (chunk 3) ----------------------------------------------------
 # mdb is written `fixable` and mounts the player's key and dba_password, as
 # render mounts every postgres node's secrets today: the managed mode must
@@ -1457,6 +1610,7 @@ else
     echo "MEASURE  pg_cron verdict: the master user can schedule a job${cron_as_role:+ as another role (${cron_as_role# })}${cron_as_role:+${cron_in_db:+ and}}${cron_in_db:+ in a database it doesn't own (${cron_in_db# })}: not allowlisted as 7.5 reads (master spec 7.5)"
 fi
 pass "the pg_cron measurement is recorded (MEASURE lines above)"
+fi
 
 # --- v0.5: the standby, cloned as load-data does (chunk 3b) ------------------------------
 sb() { docker exec -i "$SB" "$@"; }
@@ -1506,13 +1660,13 @@ w=$(docker exec -e PGPASSWORD="$DBA_PASSWORD" "$CLIENT" psql "host=standby user=
 [ "$w" = 2 ] && pass "standby answers a read-only query as dba over TLS, a row written after the clone included" || fail "read on the standby: $w"
 w=$(sb_pg -c 'insert into repl_probe values (3)' 2>&1)
 case $w in *"read-only transaction"*) pass "standby refuses a write (read-only)" ;; *) fail "write on the standby: $w" ;; esac
-w=$(sb grep -E '^primary_(conninfo|slot_name)' /var/lib/postgresql/19/data/postgresql.auto.conf 2>&1)
+w=$(sb grep -E '^primary_(conninfo|slot_name)' $PGDATA_PATH/postgresql.auto.conf 2>&1)
 case $w in
     *password=*) fail "primary_conninfo holds a password" ;;
     *"passfile=''/run/gm-replication/pgpass''"*"primary_slot_name = 'standby'"*) pass "primary_conninfo names the password file, no password; primary_slot_name standby" ;;
     *) fail "the standby's postgresql.auto.conf: $w" ;;
 esac
-w=$(sb sh -c 'test -e /var/lib/postgresql/19/data/standby.signal && echo yes' 2>&1)
+w=$(sb sh -c "test -e $PGDATA_PATH/standby.signal && echo yes" 2>&1)
 [ "$w" = yes ] && pass "standby.signal written by the clone" || fail "no standby.signal"
 w=$(sb_pg -c "select count(*) from pg_roles where rolname in ('dba', 'monitoring', 'gm_check', 'replicator')" 2>&1)
 [ "$w" = 4 ] && pass "standby holds the primary's roles (dba, monitoring, gm_check, replicator)" || fail "the standby's roles: $w"
@@ -1549,7 +1703,7 @@ done
 # As a restart from the hand-over snapshot finds it: the standby's restored
 # data directory holding its own settings, no slot of its name on its
 # primary. Each clone below runs with its postgres stopped and the slot gone.
-AUTO=/var/lib/postgresql/19/data/postgresql.auto.conf
+AUTO=$PGDATA_PATH/postgresql.auto.conf
 reclone() {  # reclone [--restore]: rc in $tmp/reclone.rc, output in $tmp/reclone.{out,err}
     docker exec "$SB" sh -c '/command/s6-svc -d /run/service/postgres && /command/s6-svwait -d -t 120000 /run/service/postgres' >/dev/null 2>&1
     k=0
@@ -1645,7 +1799,7 @@ while [ "$k" -lt 60 ]; do
 done
 w=$(archiver)
 case $w in "$SEG "*" $SEG2") pass "a refusal fails honestly: $SEG2 not archived, failed_count up ($w)" ;; *) fail "after a refusal: $w" ;; esac
-check "the refused segment is kept (archive_status/$SEG2.ready)" docker exec "$REC" test -e "/var/lib/postgresql/19/data/pg_wal/archive_status/$SEG2.ready"
+check "the refused segment is kept (archive_status/$SEG2.ready)" docker exec "$REC" test -e "$PGDATA_PATH/pg_wal/archive_status/$SEG2.ready"
 n=$(rec_log | grep -c "vault-post: wal $SEG2: the vault at vault:8080 refused it: 503")
 [ "$n" -ge 1 ] && pass "vault-post's reason in the server log ($n line(s): refused it: 503)" || fail "no refusal line in the log"
 vault sh -c 'echo short > /srv/vault/mode'
@@ -1703,8 +1857,8 @@ case $caps in "[ALL]"*) pass "cap_drop ALL" ;; *) fail "cap_drop: $caps" ;; esac
 mnt=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/run"}}{{.Type}}{{end}}{{end}}' "$C")
 [ "$mnt" = volume ] && pass "/run is a named volume (fallback a)" || fail "/run mount: $mnt"
 info "footprint at rest: db $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$C"); db2 (cron, pg_cron) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$J")"
-info "footprint at rest (v0.5): rec (TLS, pgaudit, the option) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$REC"); pdb (no-access) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$PDB"); standby $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$SB"); rec's pgdata $(rec du -sh /var/lib/postgresql/19/data | cut -f1) (pg_wal $(rec du -sh /var/lib/postgresql/19/data/pg_wal | cut -f1)), its log $(rec du -sh /var/log/postgresql | cut -f1); standby's pgdata $(sb du -sh /var/lib/postgresql/19/data | cut -f1)"
-info "footprint at rest (v1.1): mdb (the managed mode, pg_cron preloaded) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$MDB")"
+info "footprint at rest (v0.5): rec (TLS, pgaudit, the option) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$REC"); pdb (no-access) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$PDB"); standby $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$SB"); rec's pgdata $(rec du -sh $PGDATA_PATH | cut -f1) (pg_wal $(rec du -sh $PGDATA_PATH/pg_wal | cut -f1)), its log $(rec du -sh /var/log/postgresql | cut -f1); standby's pgdata $(sb du -sh $PGDATA_PATH | cut -f1)"
+[ -n "$MDB" ] && info "footprint at rest (v1.1): mdb (the managed mode, pg_cron preloaded) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$MDB")"
 
 echo
 if [ "$failures" -eq 0 ]; then
