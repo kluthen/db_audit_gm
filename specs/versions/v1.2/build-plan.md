@@ -134,7 +134,7 @@ included).
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2 (waived for the start, owner 2026-12-03) | merged (0ff8ed96) |
-| 2 | 4, 6, 7, 5 | wave 1; G3 for 4 | in progress |
+| 2 | 4, 6, 7, 5 | wave 1; G3 for 4 | chunks merged; gate next |
 | 3 | 8, 9, 10, 11, 12 | wave 2; G3 for 10 | planned |
 | 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | planned |
 
@@ -530,7 +530,12 @@ Docker: heavy
 
 ### Chunk 5 — The panel's loop
 
-Status: in progress
+Status: merged (w2, 7ddb5d38)
+Record: 34789da0 (5a, merge 6fcc42b0), 24ef7dae (5b, merge 7ddb5d38).
+Reported to the wave log and sent to spec-writer: the press log's key order
+follows `requests.py`; a stage change also writes the state file (a 5a bug
+fixed in 5b); 5b's reading of the retries of W2 §10.5; the loader refuses
+a panel without a bastion; the GM skills' docs updated.
 Wave: 2
 Depends on: wave 1 (chunks 1, 3); capture W2; chunks 6 and 7 (in-wave,
 spec D790)

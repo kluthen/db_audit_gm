@@ -539,3 +539,55 @@ source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at 
   - confirm `action_nodes` (§10.4);
   - the stack test and the latency measurement.
 - **Figures:** see 5b's entry (`agent-stats chunk 5` covers both).
+
+### Chunk 5b merged (7ddb5d38): every chunk of wave 2 is merged
+
+- **Commit:** 24ef7dae.
+- **Checks:**
+  - full unit suite: 2171 OK;
+  - `panel-stack-test.sh`: 26/26 on bastion 0.10.0, postgres 0.7.0 and
+    scheduler 0.5.0, in about 4 minutes;
+  - `test_panel.py`: 57 tests.
+- **Done when,** items 1–5 held:
+  - the actions run on the producer node;
+  - a duplicate press is refused;
+  - an early press is logged with its `valid_when`;
+  - the handout is delivered at hand-over + 1 min;
+  - the loader refuses both cases;
+  - `holds` shows on Freeze's row.
+- **Press latency** (ten form presses): median 4796 ms; two earlier
+  runs gave 3965 and 4124 ms. The loop's 5 s round sets most of it.
+- **Deviations:**
+  1. A 5a bug: a stage change alone didn't rewrite the state file, so
+     the panel stayed closed after the hand-over until an event came.
+     The fix writes on a stage change too, at most once a round, and
+     adds a trigger to W2 §9.1.
+  2. 5b's reading of the retries in W2 §10.5:
+     - a failed handout is retried each round, its failure logged
+       once;
+     - a `held` release is logged once per node and release;
+     - a failed status read or a refused deploy fails without a retry;
+     - a deploy refused because the node is frozen counts as `held`.
+  3. The loader refuses a panel without a bastion, which W2 implies.
+  4. Outside the Files list:
+     - `scenario-format` SKILL.md and its answer-key template
+       (`valid_when` forms, the `panel.md` mapping);
+     - `game-master-setup` SKILL.md (the request limits);
+     - `gmctl fit --request-limits`'s help.
+  5. The stack test adds the `shop_app`/`shop_reports` roles to its
+     throwaway copy of fixture-panel; the fixture is unchanged.
+- 5a's `action_nodes` is confirmed.
+- **Risks:**
+  - when `deploy-release` fails on some nodes and succeeds on others,
+    the rebuilt list counts it on no node, so `run-report`'s `on=`
+    could read the wrong jobs.yaml;
+  - games fitted before 5b are told by `render` to fit again.
+- **Figures** (chunk 5, both halves): 2 agents, 252 tool calls, 52.4M
+  tokens in / 188k out, max context 343k (**over 300k**, 5b's stack
+  test and latency runs), $16.81.
+- **Next:**
+  - spec-writer notes W2 §13.2's key order, §9.1's trigger, §10.5's
+    retries and the bastion refusal;
+  - then the wave gate.
+  - v1.1's release gate hasn't landed on `dev` yet (`dev` is still
+    7f42bd6c at 18:50).
