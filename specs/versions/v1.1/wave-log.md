@@ -1471,3 +1471,10 @@ one more short play of the example on the merged code (it gives the
 fixes after G5 a live play), the release notes (item 12), then
 spec-writer's milestone archive and `publish-main` on the owner's
 word. After v1.1: ISS-013, O335, O354, O355.
+
+**Release gate deferred** (owner, 2026-12-03): to this evening, so
+v1.2's preparation can start now (spec-writer, docs only, on its own
+branch). The gate's session holds the Docker lock and ports 2222/8080
+for about 3–4 hours; a v1.2 Docker step waits on the lock. Its fixes
+land on `v1.1-rg` and merge into `dev`; a v1.2 branch touching
+`provider.py`, `fill.py` or the example then merges `dev` back in.
