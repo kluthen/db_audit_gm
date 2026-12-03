@@ -6,7 +6,7 @@ loader's refusal of each panel check."""
 import datetime
 import shutil
 
-from tools.gm import model, panelspec
+from tools.gm import model, panelpage, panelspec
 from tools.tests import FIXTURES, ScenarioCopyTest
 from tools.tests.test_model import RefusalAsserts
 
@@ -143,6 +143,15 @@ class PanelCopyTest(RefusalAsserts, ScenarioCopyTest):
         super().setUp()
         self.scenario = self.tmp / "fixture-panel"
         shutil.copytree(FIXTURE_PANEL, self.scenario)
+
+    def edit_yaml(self, relpath, change):
+        """The edit, then the panel's page regenerated as the GM does (a
+        panel that does not expand keeps the old one)."""
+        super().edit_yaml(relpath, change)
+        try:
+            panelpage.generate(self.scenario)
+        except panelpage.PageError:
+            pass
 
     def panel(self, change):
         self.edit_yaml("scenario.yaml", lambda d: change(d["panel"]))

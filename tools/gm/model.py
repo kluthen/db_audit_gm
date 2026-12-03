@@ -1476,6 +1476,7 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
     _check_issues(data, nodes, bricks, faults, expectation_ids(answer_key), out,
                   false_alarm_ids(answer_key), change_issue_ids(answer_key))
     _check_v12(data, nodes, bricks, answer_key, sdir, out)
+    _check_panel_page(data, faults, sdir, out)
     _check_designed_for(data, nodes, out)
     _check_customer_timezone(nodes, scheduled, sdir, out)
     _check_retention(data, nodes, bricks, faults, scheduled, minimum, sdir, out)
@@ -9411,6 +9412,29 @@ def _check_v12(data, nodes, bricks, answer_key, sdir, out):
         answer_key["changes"] = _check_changes(answer_key["changes"], data, by_name, bricks,
                                                buttons, sdir, out)
     _check_mappings(answer_key, sdir, out)
+
+
+def _check_panel_page(data, faults, sdir, out):
+    """The panel's player side (master spec 6.8): every player field linted
+    against the game's spoiler words and every fault instance's fault id,
+    title and parameter values; the game's page, player/panel.md, refused
+    when stale. A panel that does not expand is _check_v12's to report."""
+    from . import panelpage, panelspec   # both read model; imported here, not at the top
+    problems = []
+    panel = panelspec.check(data, sdir, problems)
+    if problems:
+        return
+    if panel is not None:
+        instances = []
+        for inst in _list(_dict(data).get("fault_instances")):
+            if not isinstance(inst, dict):
+                continue
+            definition = faults.get(inst.get("id"))
+            fid = definition.id if definition else _dict(inst.get("fault")).get("id")
+            title = _dict(definition.data).get("title") if definition else None
+            instances.append((inst.get("id"), fid, title, inst.get("parameters")))
+        panelpage.lint(panel, instances, panelpage.spoiler_words(), out)
+    panelpage.check(panel, sdir, out)
 
 
 def _gm_file_problem(sdir, rel):
