@@ -1,10 +1,11 @@
 # sudo rules of the db_audit_gm bastion (bastion 0.9.0; v1.1 master spec
-# 8.5, access model 8; spec D684). DO NOT TAMPER. `player` (the `fogbank`
-# CLI's write verbs) and `www-data` (the console's form handler under
-# fcgiwrap) may run exactly one command as root, Fogbank's request
-# wrapper, with no password: with any arguments, which the wrapper checks
-# itself. Nothing else: no ALL, no shell, no other command, no tag but
-# NOPASSWD. `player`'s password is empty (0.8.0) and PAM's nullok would
+# 8.5, access model 8; spec D684; 0.10.0: v1.2 spec D769). DO NOT TAMPER.
+# `player` (the `fogbank` CLI's write verbs, the `panel` CLI's press) and
+# `www-data` (the form handler under fcgiwrap) may run exactly the request
+# wrappers as root, one line per wrapper and caller, with no password: with
+# any arguments, which each wrapper checks itself; each refuses in a game
+# without its kind. Nothing else: no ALL, no shell, no other command, no
+# tag but NOPASSWD. `player`'s password is empty (0.8.0) and PAM's nullok would
 # take it, so `player` is never in the group `sudo`, which has no member.
 # Root-owned, 0440, in the image.
 Defaults env_reset
@@ -16,3 +17,5 @@ Defaults !mail_badpass
 
 player ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request
 www-data ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request
+player ALL=(root) NOPASSWD: /usr/local/sbin/gm-panel-press
+www-data ALL=(root) NOPASSWD: /usr/local/sbin/gm-panel-press

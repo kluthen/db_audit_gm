@@ -2,7 +2,16 @@
 
 GM documentation of the `bastion` brick (`brick.yaml`, master spec 9.2
 and 14; required sections: spec D56). Never shipped to players. Brick
-version 0.9.0, expected to evolve as games are played: 0.8.0 plus the
+version 0.10.0, expected to evolve as games are played: 0.9.0 plus the
+control panel's side of the bastion (v1.2 master spec 6.6, 6.8; capture
+W2 §8.3 to §9 and §12.3 of `specs/versions/v1.2/panel-interfaces.md`;
+spec D769, D770, D789): the panel's page at `/panel/` (the s6 service
+`panel`), its `panel` CLI, its root wrapper `gm-panel-press` and spool,
+`/docs/panel` and `/docs/panel-game`, the scheduled handouts announced on
+the home, and v1.1's request front made to serve both kinds; see "The
+control panel" under "Web front". A game without the panel's initial
+state gets 0.9.0's bastion, the second sudoers line aside. 0.9.0 was
+0.8.0 plus the
 Fogbank console's read side (v1.1 master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
 capture W2 §2, §4, §5 and §8): the console at `/console/`, the `fogbank`
 CLI's read verbs, `/docs/fogbank`, the managed databases' master user on
@@ -20,7 +29,7 @@ need.
 
 An SSH bastion on Debian 13 (trixie): OpenSSH 10.0 with the PostgreSQL 19
 client tools alongside, in the image
-`127.0.0.1:5000/dbagm/bastion:0.9.0`. It fills the role `bastion`: the
+`127.0.0.1:5000/dbagm/bastion:0.10.0`. It fills the role `bastion`: the
 players' only way into the game. They log in as `player` with no
 password, find the starter pack in their home, and reach the in-game
 nodes from there by SSH and `psql`. Its **web front**, on a second port
@@ -85,7 +94,7 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image. The
   image must be on the engine that runs the game: deployment never pulls
   it (`gmctl deploy` deploys with `--resolve-image never`).
-- **Build**: `docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion`.
+- **Build**: `docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion`.
 - **How many**: one per scenario (master spec: the players reach the
   system through a single bastion).
 - **Next to which node**: on the manager. Its SSH port and the web
@@ -216,6 +225,12 @@ published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
 | Request spool | `/var/spool/fogbank`, a link in the image to `/run/spool/fogbank` | 0.9.0: `requests/` and `processing/`, root, `0700`, made at each start in a game with Fogbank servers (on the `run` volume: a request left unclaimed at a restart is lost, spec D702); files root `0600`, claimed by the provider through exec |
 | Form handler | `/usr/local/lib/gm/fogbank-form`; socket `/run/fcgiwrap/fcgiwrap.sock` | 0.9.0: root, `0755`, run as `www-data` by fcgiwrap; the socket `0660` `root:www-data` in `/run/fcgiwrap` (`root:www-data`, `0750`, made at each start in a game with Fogbank servers) |
 | `/docs/fogbank`'s source | `/usr/local/share/gm/fogbank.md` | 0.9.0: in the image, rendered at start-up in a game with Fogbank servers only |
+| Panel's initial state | `/opt/gm/panel/initial-state.json` | 0.10.0: config `<game_id>_<bastion>_panel_state`, root, `0444`, in a game with a `panel:` or a scheduled handout only (v1.2 W2 §12.1, written by `render`, chunk 5); `"panel": true` makes a game with a panel, `false` one with scheduled handouts alone |
+| Panel's state file | `/run/panel/state.json` | 0.10.0: root, `0444`, in `/run/panel/` (root, `0755`); the entrypoint's copy of the initial state at each start, then the panel's loop's (W2 §9.1). Holds nothing the players may not see |
+| Panel's page and the home | `/run/web-front/www/panel/index.html`; `/run/web-front/www/index.html` from `/run/gm/home.html` | 0.10.0: root:www-data `0440`, by the s6 service `panel` (root, `render-panel --loop`) at every change of the state file and every 60 s: `/panel/` in a game with a panel; the home rewritten from the entrypoint's copy, the handouts delivered announced in place of its marker |
+| Panel's shared code and CLI | `/usr/local/lib/gm/Panel.pm`, `/usr/local/lib/gm/render-panel`, `/usr/local/bin/panel` | 0.10.0: the state's reader and wording, the renderer, the CLI (`state`, `history`, `press`) |
+| Panel's wrapper and spool | `/usr/local/sbin/gm-panel-press`; `/var/spool/panel`, a link to `/run/spool/panel` | 0.10.0: the wrapper root `0755`, run through `sudo` by `player` (`cli`) and `www-data` (`console`); the spool's `requests/` and `processing/` root `0700`, made at each start in a game with a panel |
+| `/docs/panel`'s source; the game's page | `/usr/local/share/gm/panel.md`; seed file `panel.md` (`/home/player/panel.md`) | 0.10.0: the generic page in the image (`docs/panel.md`, control-panel-player.md Part 1); the game's page the scenario maps as `panel.md: player/panel.md` (W2 §12.3), at `/docs/panel-game`; both in a game with a panel only |
 | sshd host key | `/var/lib/gm-sshd-keys/ssh_host_ed25519_key` | volume `hostkeys`, root, `0700` dir |
 | Password file | `/etc/shadow` | a plain file of the image, root:shadow, `0640`; `player`'s password empty, every other account locked (see below) |
 | Runtime | `/run` | volume `run`, emptied at each start |
@@ -588,6 +603,47 @@ Master spec 7.6; access model 5 ("Bastion and web front"), 6 and 7.
   No spool (a game without Fogbank servers): exit 1. On a VPS-hosted game
   the open front makes the form an internet-reachable path to it: its
   checks are the boundary.
+- **The control panel** (0.10.0; v1.2 master spec 6.6, 6.8; access model
+  7; W2 §8.3 to §9, §12.3). A game with a panel is one whose initial state
+  `/opt/gm/panel/initial-state.json` says `"panel": true`; without it,
+  nothing of the panel shows: no Sites entry, `/panel/` and
+  `/panel/request` 404, `panel` prints "this game has no panel" (exit 1),
+  the wrapper refuses the same (exit 2). In a game with one:
+  - **The page** `/panel/`, written by the s6 service `panel` from the
+    state file: the state and since when, then one card per team (its
+    running action with its text, start time and a spinner; each button
+    with its label and description, greyed with "Not available: <reason>"
+    when the state says so, a confirmation opened once before the form
+    when it has one, a choice from its list), then the history, newest
+    first, then "As of <now>". It reloads every 15 s while an action
+    runs. Listed under Sites as "Control panel"; its nav links
+    `/docs/panel` and `/docs/panel-game`.
+  - **A press** goes from the page's form to `/panel/request` (the same
+    handler `fogbank-form` and socket as `/console/request`, its kind
+    `panel` alone: each location refuses another kind, 400), or from
+    `panel press <button> [<choice>]`, through `sudo -n
+    /usr/local/sbin/gm-panel-press`: the button one of the initial
+    state's, a choice given exactly when the button has one and one of
+    its values (the request carries `{<choice name>: <value>}`), the
+    origin from `SUDO_USER`; refusals exit 2 with W2 §9.3's texts, before
+    the spool. The page and the CLI then wait for the press's `history`
+    entry and show its text; the request's page keeps refreshing while
+    the entry is `running`.
+  - **The request limits** (`GM_REQUEST_LIMITS=on`, W2 §8.5): the
+    entrypoint writes `request-limits` into `/run/fogbank/` with Fogbank
+    servers and into `/run/panel/` with a panel, and stops the start with
+    neither; the wrapper's pending limit (16, "too many presses waiting
+    (16); press again once some are done", exit 3), nginx's zone
+    `panel_request` (12 a minute, burst 6, 429 to
+    `/panel/too-many-requests.html`), and the origin check ("this form
+    must be sent from the control panel", 403).
+  - **Documentation**: `/docs/panel` (the generic page) and, with the
+    seed file, `/docs/panel-game` (the game's page, generated by the
+    `control-panel` skill), both under Tools after the brick pages.
+  - **Scheduled handouts** (a state with a `handouts` entry, a panel or
+    not): the s6 service `panel` announces each on the home, newest
+    first, in a section "Announcements" at its top.
+  - `panel` is refused as a route name in `GM_WEB_ROUTES`.
 - **Style** (0.8.0): every page the front writes carries a small inline
   stylesheet (light and dark through `prefers-color-scheme`, a maximum
   width of 58rem, sections as cards, styled tables and code); no
@@ -1003,7 +1059,21 @@ its outcome once the state holds it, a refusal exit 1, `logs
 a form posting the same file (origin `console`, through sudo), its page
 "submitted" then the outcome, the forms' refusals (an unknown kind, a
 malformed field: no sudo run, nothing written; over 4 KiB, another
-method), and each server's forms on its page. Then removes
+method), and each server's forms on its page. 0.10.0: before any panel
+input, no `/run/panel`, `/panel/request` 404, `panel` and the wrapper
+saying the game has no panel, `sudo -n -l` listing both wrappers; then,
+Fogbank's initial state replaced by the panel's
+(`tests/fixtures/panel-state.json`), the state copied, the spool, `fcgiwrap`
+up for the panel alone, the wrapper's refusals before the spool, presses
+from the CLI and the form landing as files the claim's syntax takes
+(origin `cli` or `console`, a choice as an object), the CLI and the
+request's page following a history entry written by hand as the loop
+would, the form's refusals, `panel state` and `panel history`, the
+request limits off and on for the panel alone; the page from a loop's
+state written by hand (`tests/fixtures/panel-state-loop.json`: a greyed
+button and its reason, a running action, the history, a handout
+announced on the home), the Sites entry, `/docs/panel` and
+`/docs/panel-game`, and a `panel` route refused. Then removes
 `issues.md`: the container refused. The
 validator is green in every state that starts. It removes everything it created, volumes, configs and secrets
 included. Needs a swarm manager, the bastion and postgres images built,
