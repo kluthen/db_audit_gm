@@ -781,8 +781,10 @@ must provide, its timeline needs and aging minimum included.
     minute with no `summary` is an outage minute. `error_seconds` (v1.2,
     master spec 7.4): the seconds of the minute (0 to 60) in which at
     least one call ended in error, the summary's counting a second once
-    whatever the key; the fill's minute lines carry it too. A ten-second
-    cutover reads 10 across its minutes, a fifty-second one 50;
+    whatever the key; the fill's minute lines carry it too. Every second
+    touched counts whole, and only a second a call ended in, so a cutover
+    reads up to about 1.5 s over its set length across its minutes (spec
+    D786: 10.9 s read 12, 50.7 s read 52);
   - `run job=<name> key=<k> phase=start`, then `phase=end status=ok
     rows=N ms=x` or `status=error sqlstate=S ms=x` (`status=error
     error=<class> ms=x` for a script's exception without an SQLSTATE); a

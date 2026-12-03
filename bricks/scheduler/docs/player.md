@@ -138,8 +138,9 @@ One line per event, each beginning with its UTC time:
 - `summary minute=...` every minute while the application runs, then one
   `key` line per query key: calls, errors and latency percentiles
   (`p50_ms`, `p95_ms`, `p99_ms`) in that minute, and `error_seconds`, the
-  seconds of that minute in which at least one call failed (so a
-  ten-second outage reads 10 across its minutes);
+  seconds of that minute in which at least one call failed, each second
+  touched counted whole (so a ten-second outage reads 10, or a second or
+  two more, across its minutes);
 - `run job=... phase=start` and `phase=end` for each fixed-time run, with
   its rows or its error (`sqlstate=...` for a database error, `error=...`
   naming the kind of error a script raised otherwise), and
