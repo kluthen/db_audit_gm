@@ -1,0 +1,11 @@
+# Mapping source v2 of fixture-change (v1.2 master spec 8.3): v1 with the
+# total kept in cents.
+tables:
+  orders:
+    new_table: sales.orders
+    rows:
+      - {old_field: id, old_type: integer, new_field: order_id, new_type: bigint, notes: ""}
+      - {old_field: placed, old_type: text, new_field: placed_at, new_type: timestamptz,
+         notes: "dd/mm/yyyy hh:mi, customer time"}
+      - {old_field: total, old_type: numeric, new_field: total_cents, new_type: bigint,
+         notes: "times 100"}

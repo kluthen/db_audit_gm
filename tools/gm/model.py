@@ -34,7 +34,9 @@ NAME_RE = re.compile(r"^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$")   # Kubernetes-style 
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]*[A-Za-z0-9][^<>\n]*>")
 WRITE_POLICIES = ("fixable", "report-only", "no-access")
 ORIGINS = ("hand-written", "from-brief", "gm-designed")
-RESOLUTION_KINDS = ("report", "propose", "fix", "improve")
+RESOLUTION_KINDS = ("report", "propose", "fix", "improve", "change")   # v1.2: change (7.1)
+FAULT_RESOLUTION_KINDS = ("report", "propose", "fix", "improve")      # a fault's resolutions
+CHANGE_RESOLUTION = "change"
 MAX_SESSION_MINUTES = 240
 
 # Parameter shapes, mounted companion material, receiving declarations and
@@ -1101,9 +1103,9 @@ def check_fault_dir(fault_dir, label_base=None, catalog_root=None):
         if kind_name in kinds and not acceptance.get(key):
             out.append(f"{label}: acceptance.{key}: missing (resolutions lists {kind_name})")
     for i, res in enumerate(data.get("resolutions") or []):
-        if isinstance(res, dict) and res.get("kind") not in RESOLUTION_KINDS:
+        if isinstance(res, dict) and res.get("kind") not in FAULT_RESOLUTION_KINDS:
             out.append(f"{label}: resolutions[{i}].kind: {res.get('kind')} is not one of "
-                       f"{', '.join(RESOLUTION_KINDS)}")
+                       f"{', '.join(FAULT_RESOLUTION_KINDS)}")
     _check_fault_v03(data, label, out)
     _check_fault_v04(data, label, catalog_root, out)
     _check_fault_options(data, label, out)
@@ -1391,14 +1393,15 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
 
     scheduled = has_scheduler_nodes(data)
     minimum = _check_aging(data, nodes, out)
-    _check_difficulty(data, out)
     faults = _check_faults(data, nodes, bricks, sdir, catalog_root, out)
     _check_servers(data, nodes, bricks, faults, sdir, catalog_root, reservation_ratio, out)
     _check_provider_faults(data, nodes, faults, out)
     _check_planting(data, faults, scheduled, minimum, out)
     answer_key = _check_answer_key(data, nodes, bricks, faults, routes, sdir, out)
+    _check_difficulty(data, out, len(_list(_dict(answer_key).get("changes"))))
     _check_issues(data, nodes, bricks, faults, expectation_ids(answer_key), out,
-                  false_alarm_ids(answer_key))
+                  false_alarm_ids(answer_key), change_issue_ids(answer_key))
+    _check_v12(data, nodes, bricks, answer_key, sdir, out)
     _check_designed_for(data, nodes, out)
     _check_customer_timezone(nodes, scheduled, sdir, out)
     _check_retention(data, nodes, bricks, faults, scheduled, minimum, sdir, out)
@@ -1961,7 +1964,7 @@ def _check_receiver(node_name, target, mounting, item, out):
 # The web front's own paths, never a bastion's route (master spec 6.1, 6.10;
 # capture W1 item 4 of specs/versions/v0.6/wave-log.md): the refusal's names
 # and the front's paths, one list.
-RESERVED_WEB_ROUTES = ("docs", "reports", "status")
+RESERVED_WEB_ROUTES = ("docs", "reports", "status", "console", "panel")   # v1.2: console, panel
 
 
 def _check_web_routes(nodes, bricks, out, http=None):
@@ -2375,7 +2378,12 @@ def _check_parameter_fault(inst, fault, brick, by_name, p, out):
         out.append(f"{label}: {p}.parameters.node: {node} is not a node of the topology")
 
 
-def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=frozenset()):
+def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=frozenset(),
+                  change_issues=frozenset()):
+    """Issues against the fault instances. From v1.2 (master spec 7.1) an
+    issue may expect change; an issue an answer key's change names (a
+    change, or a plan-only propose) covers the traps it meets, zero or
+    more, which it does not resolve by their own kinds."""
     label = "scenario.yaml"
     by_name = {n.get("name"): n for n in nodes}
     instances = {i.get("id"): i for i in data.get("fault_instances") or []
@@ -2386,13 +2394,17 @@ def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=f
             continue
         p = f"issues[{issue.get('id')}]"
         expected = issue.get("expected_resolution")
+        change = issue.get("id") in change_issues
         if expected is not None and expected not in RESOLUTION_KINDS:
             out.append(f"{label}: {p}.expected_resolution: {expected} is not one of "
                        f"{', '.join(RESOLUTION_KINDS)}")
-        if issue.get("covers") == []:
+        if expected == CHANGE_RESOLUTION and not change:
+            out.append(f"{label}: {p}.expected_resolution: change, but no change entry of "
+                       "gm/answer-key.yaml's changes: names the issue (master spec 7.1)")
+        if issue.get("covers") == [] and not change:
             _check_false_alarm_issue(issue, p, false_alarms, out)
         covers = issue.get("covers") if isinstance(issue.get("covers"), list) else []
-        if covers and all(iid in expectations for iid in covers) \
+        if covers and all(iid in expectations for iid in covers) and not change \
                 and expected in RESOLUTION_KINDS and expected not in EXPECTATION_RESOLUTIONS:
             out.append(f"{label}: {p}.expected_resolution: {expected}, but the issue covers "
                        f"only tooling expectations ({' or '.join(EXPECTATION_RESOLUTIONS)})")
@@ -2406,7 +2418,7 @@ def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=f
                 continue
             fault = faults.get(iid)
             node = by_name.get(instances[iid].get("node")) or {}
-            if fault is None or expected not in RESOLUTION_KINDS:
+            if fault is None or expected not in FAULT_RESOLUTION_KINDS or change:
                 continue
             policies = [r.get("write_policies") or [] for r in fault.data.get("resolutions") or []
                         if isinstance(r, dict) and r.get("kind") == expected]
@@ -2695,22 +2707,28 @@ def _check_aging(data, nodes, out):
     return minimum
 
 
-def _check_difficulty(data, out):
+def _check_difficulty(data, out, changes=0):
     """`difficulty:` (master spec 6.1, 15.1): the score equals the number of
-    fault instances; the level, when given, is easy, normal or hard."""
+    fault instances, plus, from v1.2, three per change of the answer key
+    (v1.2 master spec 7.3); the level, when given, is easy, normal or hard."""
     label = "scenario.yaml"
     difficulty = data.get("difficulty")
     if not isinstance(difficulty, dict):
         return                           # reported against the template
     instances = data.get("fault_instances")
     count = len(instances) if isinstance(instances, list) else 0
+    total = count + CHANGE_DIFFICULTY * changes
     score = difficulty.get("score")
     if "score" in difficulty and score is not None:
         if not _is_int(score):
             out.append(f"{label}: difficulty.score: {score!r} is not an integer")
-        elif score != count:
+        elif score != total and not changes:
             out.append(f"{label}: difficulty.score: {score}, but the scenario has {count} fault "
                        "instance(s), each worth 1")
+        elif score != total:
+            out.append(f"{label}: difficulty.score: {score}, but the scenario has {count} fault "
+                       f"instance(s), each worth 1, and {changes} change(s), each worth "
+                       f"{CHANGE_DIFFICULTY}: {total} (v1.2 master spec 7.3)")
     if "level" in difficulty and difficulty["level"] not in DIFFICULTY_LEVELS:
         out.append(f"{label}: difficulty.level: {difficulty['level']} is not one of "
                    f"{', '.join(DIFFICULTY_LEVELS)}")
@@ -9241,3 +9259,427 @@ def _console_page_problem(page, nodes):
         return f"{name} is not a server of the scenario ({', '.join(map(str, servers))})"
     return (f"{page!r} is not a page of the console ({', '.join(CONSOLE_PAGES)} or "
             "servers/<server>; master spec 8.2)")
+
+
+# --- v1.2: the panel, changes, scheduled deliveries, mappings ---------------
+# (master spec 6.3, 6.5, 7.1, 7.3, 7.5, 8.3; capture W1 §3 to §5)
+
+CHANGE_DIFFICULTY = 3               # a change counts three, each trap one (master spec 7.3)
+CHANGE_KINDS = ("pg-major-upgrade", "schema-mapping", "replication-setup")
+CHANGE_DELIVERABLES = ("plan", "rollback", "execution-report", "open-questions")
+CHANGE_ENTRY_KEYS = ("id", "issue", "kind", "from", "to", "methods_accepted", "constraints",
+               "end_state", "panel_path", "deliverables", "acceptable")
+CONSTRAINT_KEYS = ("window", "downtime", "data_loss", "keep")
+DATA_LOSS = "none"
+ANSWER_PANEL_KEYS = ("valid_when", "expected", "judged")
+IN_PLAY_RE = re.compile(r"^handover\+([0-9]+)m$")     # spec D778
+SECONDS_RE = re.compile(r"^([0-9]+)([sm])$")
+HANDOUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+SCHEDULED_KINDS = ("handouts", "releases")
+MAPPING_DIR = "mapping"
+MAPPING_FILE_RE = re.compile(r"^v([1-9][0-9]*)\.yaml$")
+SCHEMA_MAPPING = "schema-mapping"
+
+
+def _list(value):
+    return value if isinstance(value, list) else []
+
+
+def change_issue_ids(answer_key):
+    """The issue ids an answer key's changes: entries name."""
+    return {c.get("issue") for c in _list(_dict(answer_key).get("changes"))
+            if isinstance(c, dict)}
+
+
+def in_play_minutes(value):
+    """Minutes after the hand-over of an in-play time, `handover+<N>m`
+    (spec D778), or None."""
+    m = IN_PLAY_RE.match(value) if isinstance(value, str) else None
+    return int(m.group(1)) if m else None
+
+
+def scheduled_deliveries(data):
+    """`scenario.yaml`'s `scheduled:` as loaded (capture W1 §5.1): both
+    lists present ([] when absent), each `at` an int, minutes after the
+    hand-over."""
+    scheduled = _dict(_dict(data).get("scheduled"))
+    result = {}
+    for kind in SCHEDULED_KINDS:
+        items = []
+        for item in _list(scheduled.get(kind)):
+            if isinstance(item, dict):
+                item = dict(item)
+                item["at"] = in_play_minutes(item.get("at"))
+                items.append(item)
+        result[kind] = items
+    return result
+
+
+Scenario.scheduled = property(lambda self: scheduled_deliveries(self.data),
+                              doc="scheduled: as loaded (capture W1 §5.1)")
+
+
+def _check_v12(data, nodes, bricks, answer_key, sdir, out):
+    """v1.2's scenario checks: the panel (through panelspec), the answer
+    key's panel: and changes:, normalised in place (capture W1 §4),
+    scheduled handouts and releases (§5), a schema mission's mappings
+    (master spec 8.3)."""
+    from . import panelspec              # panelspec reads model; imported here, not at the top
+    panel = panelspec.check(data, sdir, out)
+    buttons = panelspec.button_ids(panel)
+    by_name = {n.get("name"): n for n in nodes}
+    _check_scheduled(data, by_name, sdir, out)
+    if not isinstance(answer_key, dict):
+        return
+    if "panel" in answer_key:
+        answer_key["panel"] = _check_answer_panel(answer_key["panel"], panel, buttons, sdir, out)
+    if "changes" in answer_key:
+        answer_key["changes"] = _check_changes(answer_key["changes"], data, by_name, bricks,
+                                               buttons, sdir, out)
+    _check_mappings(answer_key, sdir, out)
+
+
+def _gm_file_problem(sdir, rel):
+    """Why `rel` is not a file under the scenario's gm/, or None."""
+    gm = Path(sdir) / "gm"
+    path = _inside(gm, rel) if isinstance(rel, str) else None
+    if path is None:
+        return f"{rel!r} is not a path under gm/"
+    if not path.is_file():
+        return f"gm/{rel}: missing file"
+    return None
+
+
+def _check_answer_panel(value, panel, buttons, sdir, out):
+    """The answer key's panel: (master spec 6.3, 7.1; capture W1 §4): keyed
+    by declared button ids; valid_when files under gm/. Returned
+    normalised."""
+    label = "gm/answer-key.yaml"
+    if not isinstance(value, dict):
+        out.append(f"{label}: panel: not a map of button id -> its GM side")
+        return value
+    if panel is None:
+        out.append(f"{label}: panel: but scenario.yaml declares no panel")
+    result = {}
+    for bid, entry in value.items():
+        p = f"{label}: panel.{bid}"
+        if panel is not None and bid not in buttons:
+            out.append(f"{p}: not a button of scenario.yaml's panel ({', '.join(buttons)})")
+        if not isinstance(entry, dict):
+            out.append(f"{p}: not a map of {', '.join(ANSWER_PANEL_KEYS)}")
+            continue
+        for key in entry:
+            if key not in ANSWER_PANEL_KEYS:
+                out.append(f"{p}.{key}: not one of {', '.join(ANSWER_PANEL_KEYS)}")
+        valid_when = entry.get("valid_when", [])
+        if not (isinstance(valid_when, list) and all(isinstance(v, str) for v in valid_when)):
+            out.append(f"{p}.valid_when: not a list of check paths under gm/")
+            valid_when = []
+        for rel in valid_when:
+            problem = _gm_file_problem(sdir, rel)
+            if problem:
+                out.append(f"{p}.valid_when: {problem}")
+        expected = entry.get("expected")
+        if expected is not None and not isinstance(expected, dict):
+            out.append(f"{p}.expected: not a map")
+        judged = entry.get("judged")
+        if judged is not None and not isinstance(judged, str):
+            out.append(f"{p}.judged: not a text")
+        result[bid] = {"valid_when": list(valid_when), "expected": expected, "judged": judged}
+    return result
+
+
+def _seconds(value):
+    """Seconds of a downtime figure: an int, or `<n>s` / `<n>m`; None."""
+    if _is_int(value) and value >= 0:
+        return value
+    m = SECONDS_RE.match(value) if isinstance(value, str) else None
+    return int(m.group(1)) * (60 if m.group(2) == "m" else 1) if m else None
+
+
+def _check_endpoint(value, which, by_name, bricks, p, out):
+    """A change's from or to: {node, engine}, the node existing and the
+    engine one it is pinned to (its engine, or its pair)."""
+    if not (isinstance(value, dict) and set(value) == {"node", "engine"}):
+        out.append(f"{p}.{which}: not {{node, engine}}")
+        return None
+    node, engine = value["node"], engine_id(value["engine"])
+    if node not in by_name:
+        out.append(f"{p}.{which}.node: {node} is not a node")
+    if engine is None:
+        out.append(f"{p}.{which}.engine: {value['engine']!r} is not an engine id (\"13\")")
+    brick = bricks.get(node)
+    if brick is not None and engine is not None and engine not in (brick.engine, brick.pair):
+        pinned = brick.engine + (f" (pair {brick.pair})" if brick.pair else "")
+        out.append(f"{p}.{which}.engine: {engine}, but {node} is pinned to engine {pinned}")
+    return {"node": node, "engine": engine}
+
+
+def _check_constraints(value, by_name, p, out):
+    result = {"window": None, "downtime": None, "data_loss": DATA_LOSS, "keep": []}
+    if value is None:
+        return result
+    if not isinstance(value, dict):
+        out.append(f"{p}.constraints: not a map of {', '.join(CONSTRAINT_KEYS)}")
+        return result
+    for key in value:
+        if key not in CONSTRAINT_KEYS:
+            out.append(f"{p}.constraints.{key}: not one of {', '.join(CONSTRAINT_KEYS)}")
+    window = value.get("window")
+    if window is not None:
+        if not (isinstance(window, dict) and set(window) == {"start", "end"}):
+            out.append(f"{p}.constraints.window: not {{start, end}}")
+        else:
+            start, end = in_play_minutes(window["start"]), in_play_minutes(window["end"])
+            for key, minutes in (("start", start), ("end", end)):
+                if minutes is None:
+                    out.append(f"{p}.constraints.window.{key}: {window[key]!r} is not "
+                               "handover+<N>m (spec D778)")
+            if start is not None and end is not None and end <= start:
+                out.append(f"{p}.constraints.window: ends at or before its start")
+            result["window"] = {"start": window["start"], "end": window["end"]}
+    downtime = value.get("downtime")
+    if downtime is not None:
+        if not (isinstance(downtime, dict) and set(downtime) == {"budget", "best", "producers"}):
+            out.append(f"{p}.constraints.downtime: not {{budget, best, producers}}")
+        else:
+            figures = {}
+            for key in ("budget", "best"):
+                figures[key] = _seconds(downtime[key])
+                if figures[key] is None:
+                    out.append(f"{p}.constraints.downtime.{key}: {downtime[key]!r} is not a "
+                               "number of seconds (or <n>s, <n>m)")
+            producers = downtime["producers"]
+            if not (isinstance(producers, list) and producers):
+                out.append(f"{p}.constraints.downtime.producers: not a non-empty list of "
+                           "scheduler nodes")
+                producers = []
+            for node in producers:
+                if not is_scheduler_node(by_name.get(node)):
+                    out.append(f"{p}.constraints.downtime.producers: {node} is not a scheduler "
+                               "node (the downtime is read in the producers' logs)")
+            result["downtime"] = {**figures, "producers": list(producers)}
+    if "data_loss" in value and value["data_loss"] != DATA_LOSS:
+        out.append(f"{p}.constraints.data_loss: {value['data_loss']!r}; only {DATA_LOSS}")
+    keep = value.get("keep", [])
+    if not (isinstance(keep, list) and all(isinstance(k, str) for k in keep)):
+        out.append(f"{p}.constraints.keep: not a list of what must still work")
+        keep = []
+    result["keep"] = list(keep)
+    return result
+
+
+def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
+    """The answer key's changes: (master spec 7.1; capture W1 §4): each
+    names an issue expecting change, or propose for a plan-only change;
+    existing nodes at their pinned engines; existing checks; declared
+    buttons. Returned normalised."""
+    label = "gm/answer-key.yaml"
+    if not isinstance(value, list):
+        out.append(f"{label}: changes: not a list of change entries")
+        return value
+    issues = {i.get("id"): i for i in _list(data.get("issues")) if isinstance(i, dict)}
+    ids, result = [], []
+    for i, change in enumerate(value):
+        p = f"{label}: changes[{_item_label(change, i)}]"
+        if not isinstance(change, dict):
+            out.append(f"{p}: not a mapping")
+            continue
+        for key in change:
+            if key not in CHANGE_ENTRY_KEYS:
+                out.append(f"{p}.{key}: not a key of a change ({', '.join(CHANGE_ENTRY_KEYS)})")
+        cid = change.get("id")
+        if not (isinstance(cid, str) and NAME_RE.match(cid)):
+            out.append(f"{p}.id: {cid!r} is not lowercase letters, digits and hyphens")
+        elif cid in ids:
+            out.append(f"{p}: duplicate change id")
+        ids.append(cid)
+        issue = change.get("issue")
+        expected = _dict(issues.get(issue)).get("expected_resolution")
+        plan_only = expected == "propose"
+        if issue not in issues:
+            out.append(f"{p}.issue: {issue} is not an issue of scenario.yaml")
+        elif expected not in (CHANGE_RESOLUTION, "propose"):
+            out.append(f"{p}.issue: issue {issue} expects {expected}; a change's issue expects "
+                       "change, or propose for a plan-only change (master spec 7.1)")
+        kind = change.get("kind")
+        if kind not in CHANGE_KINDS:
+            out.append(f"{p}.kind: {kind!r} is not one of {', '.join(CHANGE_KINDS)}")
+        ends = {}
+        for which in ("from", "to"):
+            if change.get(which) is None:
+                if not plan_only:
+                    out.append(f"{p}.{which}: missing (only a plan-only change, its issue "
+                               "expecting propose, has none)")
+                ends[which] = None
+            else:
+                ends[which] = _check_endpoint(change[which], which, by_name, bricks, p, out)
+        methods = change.get("methods_accepted")
+        if not (isinstance(methods, list) and methods
+                and all(isinstance(m, str) and m.strip() for m in methods)):
+            out.append(f"{p}.methods_accepted: not a non-empty list of methods")
+            methods = []
+        constraints = _check_constraints(change.get("constraints"), by_name, p, out)
+        end_state = change.get("end_state", [])
+        if not isinstance(end_state, list):
+            out.append(f"{p}.end_state: not a list of change checks")
+            end_state = []
+        if not end_state and not plan_only:
+            out.append(f"{p}.end_state: no change check (only a plan-only change has none)")
+        for j, check in enumerate(end_state):
+            cp = f"{p}.end_state[{j}]"
+            if not isinstance(check, dict):
+                out.append(f"{cp}: not a check entry ({{script, at_handover}})")
+                continue
+            problem = _gm_file_problem(sdir, check.get("script"))
+            if problem:
+                out.append(f"{cp}.script: {problem}")
+            if not _is_int(check.get("at_handover")):
+                out.append(f"{cp}.at_handover: {check.get('at_handover')!r} is not an exit code")
+            if "on" in check and check["on"] not in by_name:
+                out.append(f"{cp}.on: {check['on']} is not a node")
+        panel_path = change.get("panel_path", [])
+        if not isinstance(panel_path, list):
+            out.append(f"{p}.panel_path: not a list of button ids")
+            panel_path = []
+        for bid in panel_path:
+            if bid not in buttons:
+                out.append(f"{p}.panel_path: {bid} is not a button of scenario.yaml's panel")
+        deliverables = change.get("deliverables")
+        if not (isinstance(deliverables, list) and deliverables):
+            out.append(f"{p}.deliverables: not a non-empty list "
+                       f"({', '.join(CHANGE_DELIVERABLES)})")
+            deliverables = []
+        for item in deliverables:
+            if item not in CHANGE_DELIVERABLES:
+                out.append(f"{p}.deliverables: {item!r} is not one of "
+                           f"{', '.join(CHANGE_DELIVERABLES)}")
+        acceptable = change.get("acceptable")
+        if not (isinstance(acceptable, dict) and acceptable):
+            out.append(f"{p}.acceptable: not a map, as an instance's acceptable")
+        elif plan_only and not acceptable.get("proposal"):
+            out.append(f"{p}.acceptable.proposal: missing (a plan-only change, its issue "
+                       "expecting propose)")
+        result.append({
+            "id": cid, "issue": issue, "kind": kind, "from": ends["from"], "to": ends["to"],
+            "methods_accepted": list(methods), "constraints": constraints,
+            "end_state": list(end_state), "panel_path": list(panel_path),
+            "deliverables": list(deliverables), "acceptable": acceptable})
+    return result
+
+
+def _check_scheduled(data, by_name, sdir, out):
+    """`scheduled:` (master spec 7.5; capture W1 §5): handouts delivered on
+    the bastion and releases applied to scheduler nodes, each at an in-play
+    time within the session; a handout's file in the scenario folder,
+    outside gm/; a release's folder for each node it is applied to."""
+    from . import panelspec
+    label = "scenario.yaml"
+    if "scheduled" not in data:
+        return
+    scheduled = data["scheduled"]
+    if not isinstance(scheduled, dict):
+        out.append(f"{label}: scheduled: not a map of {', '.join(SCHEDULED_KINDS)}")
+        return
+    for key in scheduled:
+        if key not in SCHEDULED_KINDS:
+            out.append(f"{label}: scheduled.{key}: not one of {', '.join(SCHEDULED_KINDS)}")
+    session = data.get("session_length_minutes")
+    ids = []
+    bastion = next((n for n in by_name.values() if _dict(n.get("brick")).get("id") == "bastion"),
+                   {})
+    seeded = set(_dict(bastion.get("seed_files")))
+    names = []
+    for kind in SCHEDULED_KINDS:
+        items = scheduled.get(kind, [])
+        if not isinstance(items, list):
+            out.append(f"{label}: scheduled.{kind}: not a list")
+            continue
+        for i, item in enumerate(items):
+            p = f"{label}: scheduled.{kind}[{_item_label(item, i)}]"
+            if not isinstance(item, dict):
+                out.append(f"{p}: not a mapping")
+                continue
+            sid = item.get("id")
+            if not (isinstance(sid, str) and NAME_RE.match(sid)):
+                out.append(f"{p}.id: {sid!r} is not lowercase letters, digits and hyphens")
+            elif sid in ids:
+                out.append(f"{p}: duplicate scheduled id")
+            ids.append(sid)
+            minutes = in_play_minutes(item.get("at"))
+            if minutes is None:
+                out.append(f"{p}.at: {item.get('at')!r} is not handover+<N>m (spec D778)")
+            elif _is_int(session) and minutes >= session:
+                out.append(f"{p}.at: {item['at']} is not within the session "
+                           f"({session} minutes)")
+            if kind == "handouts":
+                _check_handout(item, p, sdir, seeded, names, out)
+            else:
+                _check_release(item, p, by_name, sdir, panelspec, out)
+
+
+def _check_handout(item, p, sdir, seeded, names, out):
+    rel = item.get("file")                   # a missing key: the template schema's to report
+    if "file" in item:
+        path = _inside(sdir, rel)
+        if path is None or not path.is_file():
+            out.append(f"{rel}: missing file ({p.partition(': ')[2]}.file)")
+        elif path.is_relative_to((Path(sdir) / "gm").resolve()):
+            out.append(f"{p}.file: {rel} is under gm/, which is sealed")
+    name = item.get("name")
+    if "name" in item:
+        if not (isinstance(name, str) and HANDOUT_NAME_RE.match(name)):
+            out.append(f"{p}.name: {name!r} is not a file name (~player/<name>)")
+        elif name in names or name in seeded:
+            out.append(f"{p}.name: {name} is already delivered to ~player")
+        names.append(name)
+    if "announce" in item and not (isinstance(item["announce"], str) and item["announce"].strip()):
+        out.append(f"{p}.announce: not a text")
+
+
+def _check_release(item, p, by_name, sdir, panelspec, out):
+    apps = item.get("apps")                  # a missing key: the template schema's to report
+    if "apps" in item and not (isinstance(apps, list) and apps):
+        out.append(f"{p}.apps: not a non-empty list of scheduler nodes")
+        apps = []
+    release = item.get("release")
+    if "release" in item and not (isinstance(release, str)
+                                  and panelspec.RELEASE_RE.match(release)):
+        out.append(f"{p}.release: {release!r} is not a release name (releases/<release>/)")
+        release = None
+    ctx = panelspec._Context({"nodes": list(by_name.values())}, sdir)
+    for node in _list(apps):
+        if not is_scheduler_node(by_name.get(node)):
+            out.append(f"{p}.apps: {node} is not a scheduler node")
+        elif release is not None:
+            problem = ctx.release_problem(release, node)
+            if problem:
+                out.append(f"{p}.release: {problem}")
+
+
+def _check_mappings(answer_key, sdir, out):
+    """A schema mission's mapping sources (master spec 8.3): mapping/v<n>.yaml,
+    numbered from v1 without a gap, each a YAML map; a schema-mapping
+    change needs mapping/v1.yaml. Their handouts' digest is chunk 12's."""
+    folder = Path(sdir) / MAPPING_DIR
+    versions = []
+    if folder.is_dir():
+        for path in sorted(folder.glob("*.yaml")):
+            m = MAPPING_FILE_RE.match(path.name)
+            rel = f"{MAPPING_DIR}/{path.name}"
+            if m is None:
+                out.append(f"{rel}: not a mapping source's name (mapping/v<n>.yaml, n from 1)")
+                continue
+            versions.append(int(m.group(1)))
+            content = _load_yaml(path, rel, out)
+            if content is not None and not isinstance(content, dict):
+                out.append(f"{rel}: not a map (per legacy table, its new table and rows)")
+        for n in range(1, max(versions, default=0) + 1):
+            if n not in versions:
+                out.append(f"{MAPPING_DIR}/v{n}.yaml: missing file (the mapping's versions are "
+                           "numbered from v1 without a gap)")
+    for change in _list(answer_key.get("changes")):
+        if isinstance(change, dict) and change.get("kind") == SCHEMA_MAPPING \
+                and 1 not in versions:
+            out.append(f"{MAPPING_DIR}/v1.yaml: missing file (change {change.get('id')} is a "
+                       "schema-mapping mission, master spec 8.3)")

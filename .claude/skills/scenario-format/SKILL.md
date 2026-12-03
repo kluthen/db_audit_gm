@@ -224,8 +224,9 @@ loader too:
   `{{customer_timezone}}`, and its fault definitions' aging minima are not
   counted (D160); its times stay UTC, as in v0.2.
 - **Difficulty**: `score` equals the number of fault instances (each
-  fault is worth 1; tooling expectations do not count); `level`, when
-  given, is `easy`, `normal` or `hard`.
+  fault is worth 1; tooling expectations do not count), plus three per
+  entry of the answer key's `changes:` (from v1.2, master spec 7.3);
+  `level`, when given, is `easy`, `normal` or `hard`.
 - **Planting moment** (`plant_at`): `T0` (the default: right after the
   data load, before the workload starts) or `handover-<N>h`, N a whole number
   of hours, at least 1, so never at or after hand-over. A moment other
@@ -314,6 +315,11 @@ The rules from v0.2:
   check, and is judged at the final answer;
 - an issue's `expected_resolution` is one the covered faults list, under a
   write policy the target node has (for *fix*, the per-file policy above);
+  from v1.2 an issue may expect `change` (master spec 7.1): an entry of
+  the answer key's `changes:` names it, and the fault instances it
+  covers, zero or more, are the traps the change meets, whatever
+  resolutions they list; a plan-only change names an issue expecting
+  `propose`. Neither is a false alarm when it covers nothing;
 - `gm/answer-key.yaml` has exactly one entry per fault instance;
 - every answer-key evidence `where` is `bastion` (a shell on the bastion,
   `psql` from there included), `node:<name>` (a node of the topology
@@ -662,8 +668,8 @@ the loader too but the network overview's, which come with its checks:
   incident shows; a fault on a partner without `admitted:` is one the
   partner does not admit. The UTC instants are render's.
 - **Reserved routes**: a bastion's `web_routes` never names a route
-  `docs`, `reports` or `status`, the web front's own paths
-  (`model.RESERVED_WEB_ROUTES`).
+  `docs`, `reports`, `status`, `console` or `panel` (the last two from
+  v1.2), the web front's own paths (`model.RESERVED_WEB_ROUTES`).
 - **A seed-file fault's declared lines** (`seed_changes[].lines`, spec
   D510, D521): for each fault instance whose definition's `seed_changes`
   item carries `lines:`, each line, its `{NAME}` placeholders replaced
@@ -747,6 +753,61 @@ the loader too but the network overview's, which come with its checks:
     exactly on a `cost` fault instance, a positive number, the monthly
     saving after `price_scale`; a `console:<page>` evidence location only
     in a scenario with servers, its page one of master spec 8.2's.
+- **The control panel** (v1.2, optional; master spec 6.3 to 6.5, 6.9;
+  capture W1 §3): `scenario.yaml`'s top-level `panel:` holds the
+  customer's `teams` (id -> in-world name), optionally `states`
+  (`initial` and the display `names`), templates under `use:` and the
+  scenario's own `buttons:`; `tools/gm/panelspec.py` expands it, and is
+  the only code reading it. The loader checks that:
+  - every button's `team` is declared; ids are unique, a template's
+    named `<template>-<button>` (`cutover-stop`);
+  - every field is one of 6.3's (`label`, `description`, at most one
+    `choice` (`name`, `label`, `values` a list or a computed token,
+    `last-<n>-months`, `-weeks`, `-years` with n from 1 to 24, `jobs`,
+    `jobs:<node>`), `valid_in`, `moves_to`, `repeatable`, `confirm`,
+    `actions`, `delay` (`<n>s` or `<n>m`), `ack` (`running`, `done`,
+    `failed`; `{time}` and `{<choice>}` the only placeholders));
+  - every action is in the catalogue (6.4) and its arguments name
+    existing scheduler nodes, `<node>/<job>`s of their `jobs.yaml` and
+    release folders (`releases/<release>/<node>/`, each holding a
+    `queries.yaml`); `{<choice>}` names the button's choice;
+  - every state is declared, and reached from `initial` through the
+    buttons' `valid_in` and `moves_to`; `initial` is set when there are
+    states;
+  - `cutover` (6.5): `team`, `apps` (scheduler nodes), `source` and
+    `target` (`{node, label}`, the same node for an in-place upgrade),
+    optional `maintenance` (`refuse`, `hold`), `releases` (`legacy`,
+    `new`), `held_jobs`, `override` (per button, a field replaced whole
+    or `{drop: true}`; the template's states no remaining button names
+    go with it). Its descriptions are the player text of
+    `control-panel-player.md` Part 2.
+  The answer key's `panel:` is keyed by declared buttons only, each with
+  optional `valid_when` (check files under `gm/`), `expected` (a map)
+  and `judged`. The players' page and its spoiler lint are the
+  `control-panel` skill's (6.8).
+- **Changes** (v1.2, optional; master spec 7.1, 7.3; capture W1 §4): each
+  entry of the answer key's `changes:` has a unique `id`, the `issue` it
+  answers (expecting `change`, or `propose` for a plan-only change),
+  `kind` (`pg-major-upgrade`, `schema-mapping`, `replication-setup`),
+  `from` and `to` (`{node, engine}`, the node's pinned engine or its
+  pair; absent only on a plan-only change), non-empty
+  `methods_accepted`, optional `constraints` (`window` in
+  `handover+<N>m`, `downtime` with `budget`, `best` in seconds (or
+  `<n>s`, `<n>m`) and its scheduler `producers`, `data_loss: none`,
+  `keep`), `end_state` (sealed check entries, each `script` a file under
+  `gm/`; empty only on a plan-only change), optional `panel_path`
+  (declared buttons), `deliverables` (a non-empty subset of `plan`,
+  `rollback`, `execution-report`, `open-questions`) and `acceptable` (as
+  an instance's; `proposal` on a plan-only change). A `schema-mapping`
+  change needs `mapping/v1.yaml`; the mapping sources are
+  `mapping/v<n>.yaml`, numbered from 1 without a gap, each a map, from
+  which the players' Markdown handouts are rendered (master spec 8.3).
+- **Scheduled deliveries** (v1.2, optional; master spec 7.5; capture W1
+  §5): `scheduled:` holds `handouts` (`id`, `at`, `file` in the scenario
+  folder outside `gm/`, `name` delivered as `~player/<name>` and no
+  other delivery's, `announce`) and `releases` (`id`, `at`, `apps`
+  scheduler nodes, `release` with a folder per app); ids unique, `at`
+  written `handover+<N>m` (spec D778) and within the session.
 
 ### The scheduler's files (v0.3 master spec 7.1, v0.4 master spec 7.1)
 

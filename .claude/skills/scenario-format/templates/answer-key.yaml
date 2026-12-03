@@ -185,3 +185,45 @@ false_alarms:                       # optional: a scenario with an issue coverin
         how: <command run as player>
         shows: <what in the output shows there is no fault>
     acceptable: <what counts, e.g. the players report no fault behind it, citing the turnaround>
+
+panel:                              # optional: exactly with scenario.yaml's panel:, the buttons' GM
+                                    # side (v1.2 master spec 6.3, 7.1; capture W1 §4), keyed by a
+                                    # declared button id (a template's: cutover-stop); a button
+                                    # without an entry has no GM side
+  <cutover-stop>:
+    valid_when: [<checks/subscription-caught-up.sh>]   # optional: checks under gm/ recorded at
+                                    # each press, never shown; may be []
+    expected: {}                    # optional: what a good use looks like, a free map the GM
+                                    # reads ({press: after-fix, choice: {month: "2026-03"}})
+    judged: <how a press is judged> # optional
+
+changes:                            # optional: a change mission (v1.2 master spec 7.1, 7.3;
+                                    # capture W1 §4): one entry per change; each counts three in
+                                    # the difficulty score
+  - id: <move-records>              # lowercase letters, digits and hyphens, unique
+    issue: <I1>                     # an issue of scenario.yaml expecting change, or propose for a
+                                    # plan-only change ("tell us how"), judged on the report alone
+    kind: <pg-major-upgrade>        # pg-major-upgrade | schema-mapping | replication-setup; a
+                                    # schema-mapping mission keeps mapping/v1.yaml (and v2...)
+    from: {node: <records>, engine: <"13">}    # optional: absent only on a plan-only change; a
+                                    # node and the engine it is pinned to (its engine or pair)
+    to: {node: <records-new>, engine: <"19">}  # optional: as from
+    methods_accepted: [<pg-upgrade-link>, <logical-replication>]   # non-empty; any meeting the
+                                    # constraints is accepted
+    constraints:                    # optional: absent, no window, no downtime budget
+      window: {start: <handover+30m>, end: <handover+150m>}   # optional: in-play times
+      downtime: {budget: <5m>, best: <20s>, producers: [<shop-orders>]}   # optional: seconds
+                                    # (300, or 5m, 20s); producers the scheduler nodes measured
+      data_loss: none               # optional: none, the only value
+      keep: [<the standby streams>] # optional: what must still work after; may be []
+    end_state:                      # the change checks, sealed check entries as an instance's,
+                                    # each script a file under gm/; may be [] on a plan-only change
+      - script: <checks/target-engine.sh>
+        at_handover: <1>            # the exit code at the hand-over (1: not done)
+    panel_path: [<cutover-freeze>, <cutover-stop>]   # optional: the expected presses, declared
+                                    # buttons
+    deliverables: [<plan>, <rollback>, <execution-report>, <open-questions>]   # a non-empty
+                                    # subset of these four
+    acceptable:                     # as an instance's acceptable
+      diagnosis: <what a correct change shows>
+      proposal: <what an acceptable plan says>   # optional: a plan-only change, required there
