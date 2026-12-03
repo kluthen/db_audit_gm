@@ -461,7 +461,7 @@ Docker: heavy
 
 ### Chunk 4 — `postgres` 0.7.0: engines and PostgreSQL 13
 
-Status: planned
+Status: in progress
 Wave: 2
 Depends on: wave 1; G3
 Architecture capture: none (W1 fixed the major's variable, the build
