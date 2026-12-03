@@ -530,7 +530,7 @@ Docker: heavy
 
 ### Chunk 5 — The panel's loop
 
-Status: planned
+Status: in progress
 Wave: 2
 Depends on: wave 1 (chunks 1, 3); capture W2; chunks 6 and 7 (in-wave,
 spec D790)

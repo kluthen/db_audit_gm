@@ -496,3 +496,16 @@ source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at 
   common value ("shop") refuses ordinary wording.
 - **Figures:** 1 agent, 66 tool calls, 7.6M tokens in / 60k out, max
   context 165k, $3.42.
+
+### Chunk 7's gaps settled (spec-writer, 40170ab7, plan v6)
+
+- **D794:** Freeze's "(holds: …)" note stays. The expanded panel gets
+  `holds` on every button, and the cutover's Freeze button carries its
+  `held_jobs`. The generator prints the field and the lint checks it.
+  This is built in chunk 5 (`panelspec.py` and `panelpage.py`, with a
+  new Done-when line).
+- **O365, for the owner:** where the spoiler-word list lives on
+  `main`. Recommended: move it to `tools/gm/spoiler-words`, which
+  `panelpage.py` and `publish.py` would both read; the list is GM
+  vocabulary. The alternative is the build as it is. New gate G7 holds
+  the move, as a line in chunk 13a; chunk 5 isn't affected.
