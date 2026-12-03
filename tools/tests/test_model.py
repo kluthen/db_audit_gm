@@ -41,8 +41,8 @@ class TestRepositoryYaml(unittest.TestCase):
                     list(yaml.safe_load_all(fh))
 
     def test_catalog_bricks_are_complete(self):
-        for brick_dir in sorted((REPO_ROOT / "bricks").iterdir()):
-            with self.subTest(brick=brick_dir.name):
+        for brick_dir in sorted(p for p in (REPO_ROOT / "bricks").iterdir() if p.is_dir()):
+            with self.subTest(brick=brick_dir.name):     # beside them, CATALOGUE.md (v1.2 5.7)
                 self.assertEqual(model.check_brick_dir(brick_dir), [])
 
     def test_catalog_faults_are_complete(self):

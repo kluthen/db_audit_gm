@@ -63,7 +63,7 @@ POLL = 2
 
 POSTGRES_BRICK = "postgres"
 PGBOUNCER_BRICK = "pgbouncer"
-PG_DATA_VOLUME, PG_DATA_PATH = "pgdata", "/var/lib/postgresql/19/data"
+PG_DATA_VOLUME = localimpl.PG_DATA_VOLUME
 PG_LOG_VOLUME = "pglog"
 POOLER_LOG_VOLUME = "pgblog"
 HELPER_MOUNT = "/gm-clean"
@@ -204,14 +204,20 @@ find {HELPER_MOUNT} -path {HELPER_MOUNT}/pg_wal -prune -o -type f ! -name 'postm
 PG_LOGS_SCRIPT = f"""set -eu
 find {HELPER_MOUNT} -mindepth 1 -type f -print -delete | wc -l
 """
-# PostgreSQL stopped cleanly (fast: the shutdown checkpoint) before the
-# services are scaled to zero, never left to Swarm's ten-second SIGKILL (a
-# crash recovery at the start would write the files again); `-O`: s6 does
-# not start it again in this container.
-PG_STOP_SCRIPT = f"""set -eu
+
+
+def pg_stop_script(pg_bin, pg_data):
+    """PostgreSQL stopped cleanly (fast: the shutdown checkpoint) before the
+    services are scaled to zero, never left to Swarm's ten-second SIGKILL
+    (a crash recovery at the start would write the files again); `-O`: s6
+    does not start it again in this container. `pg_bin`, `pg_data`: the
+    node's, from its pin (localimpl.pg_paths, capture W1 §2.3)."""
+    return f"""set -eu
 /command/s6-svc -O /run/service/postgres
-runuser -u postgres -- /usr/lib/postgresql/19/bin/pg_ctl stop -D {PG_DATA_PATH} -m fast -w -t 300
+runuser -u postgres -- {pg_bin}/pg_ctl stop -D {pg_data} -m fast -w -t 300
 """
+
+
 POOLER_LOGS_SCRIPT = f"""set -eu
 n=0
 for f in $(find {HELPER_MOUNT} -mindepth 1 -type f); do : > "$f"; n=$((n+1)); done
@@ -400,7 +406,8 @@ class CleanRestart:
 
     def stop_postgres(self):
         for node in self.primaries():
-            r = self.nodes.run(node, "root", stdin=PG_STOP_SCRIPT, timeout=330)
+            script = pg_stop_script(*localimpl.pg_paths(self.impl, node, self.scenario))
+            r = self.nodes.run(node, "root", stdin=script, timeout=330)
             if not r.ok:
                 raise GmError(f"node {node}: stopping PostgreSQL: {_why(r)}")
 

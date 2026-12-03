@@ -744,6 +744,43 @@ def seed_configs(scenario, node, playground, game_id):
     return configs
 
 
+# --- A node's engine and its PostgreSQL paths (capture W1 §2.3) ------------
+
+PG_DATA_VOLUME = "pgdata"           # a PostgreSQL node's data volume (the postgres brick's)
+
+
+def node_engine(impl, node, scenario=None):
+    """The engine `implementation.yaml` records in `node`'s pin; a record
+    written before v1.2 has none, and reads as the brick's default engine
+    (capture W1 §1.3), which needs the scenario."""
+    pin = impl["nodes"][node].get("brick")
+    engine = pin.get("engine") if isinstance(pin, dict) else None
+    if engine is None and scenario is not None:
+        engine = model.default_engine(scenario.bricks[node].data)
+    if engine is None:
+        raise GmError(f"node {node}: implementation.yaml records no engine in its brick pin "
+                      "(written before v1.2): give the scenario to read its default")
+    return str(engine)
+
+
+def node_volume_path(impl, node, volume):
+    """Where `node`'s volume `volume` is mounted, as `implementation.yaml`
+    records it (the loader resolved its {engine} token)."""
+    name = f"{impl['game_id']}_{node}_{volume}"
+    for entry in impl["nodes"][node].get("volumes") or []:
+        if entry.get("name") == name:
+            return entry["path"]
+    raise GmError(f"node {node} has no volume {volume} in implementation.yaml")
+
+
+def pg_paths(impl, node, scenario=None):
+    """`(bin, data)` of a PostgreSQL node: its engine's binaries, the major
+    read from the pin, never the image, and its data volume's path
+    (capture W1 §2.3)."""
+    return (f"/usr/lib/postgresql/{node_engine(impl, node, scenario)}/bin",
+            node_volume_path(impl, node, PG_DATA_VOLUME))
+
+
 # --- Names -----------------------------------------------------------------
 
 def labels(game_id):
@@ -1506,7 +1543,7 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
                                  "gid": sec["gid"], "mode": sec["mode"]})
         nodes[name] = {
             "brick": model.brick_pin(brick),
-            "image": b["image"],
+            "image": model.image_key(brick),
             "host": hosts[name],
             "resources": copy.deepcopy(node["resources"]),
             "published_ports": [{"target": p["port"], "published": p["default"],

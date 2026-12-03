@@ -191,6 +191,79 @@ class TestImageFootprint(unittest.TestCase):
                          [a, "sha256:" + hashlib.sha256(f"{a} {b}".encode()).hexdigest()])
 
 
+class TestEngineImages(unittest.TestCase):
+    """One image per pin (v1.2 master spec 5.3; capture W1 §2.1, §2.2):
+    its key, its tags and its build command; fixture-engines' db pins 13
+    of its own postgres brick (0.6.0 with engines 19, 13, 11)."""
+
+    REPO = "127.0.0.1:5000/dbagm/postgres"
+
+    def setUp(self):
+        from tools.tests import FIXTURES, FIXTURE_SCENARIO
+        self.engines = model.load_scenario(FIXTURES / "fixture-engines")
+        self.audit = model.load_scenario(FIXTURE_SCENARIO)
+        self.folder = "tools/tests/fixtures/fixture-engines/bricks/postgres"   # from the catalog root
+
+    def pin(self, engine, pair=None):
+        import dataclasses
+        return dataclasses.replace(self.engines.bricks["db"], engine=engine, pair=pair)
+
+    def command(self, brick, image=None):
+        return fit.build_command(FakeDocker(), image or model.image_key(brick), brick)
+
+    def test_a_brick_without_engines_builds_as_before(self):
+        db = self.audit.bricks["db"]
+        self.assertEqual(model.image_key(db), POSTGRES)
+        self.assertEqual(model.image_build_args(db), [])
+        self.assertEqual(self.command(db), f"docker build -t {POSTGRES} bricks/postgres")
+        self.assertEqual(fit.scenario_images(self.audit),
+                         [(BASTION, self.audit.bricks["bastion"]), (POSTGRES, db)])
+
+    def test_a_13_pin_asks_for_its_suffixed_image_and_its_arguments(self):
+        db = self.engines.bricks["db"]
+        self.assertEqual(db.engine, "13")
+        self.assertEqual(model.image_key(db), f"{self.REPO}:0.6.0-pg13")
+        self.assertIn((f"{self.REPO}:0.6.0-pg13", db), fit.scenario_images(self.engines))
+        self.assertEqual(self.command(db),
+                         f"docker build -t {self.REPO}:0.6.0-pg13 --build-arg ENGINE=13 "
+                         "--build-arg ENGINE_SOURCE=pgdg-archive "
+                         f"--build-arg PG_CRON_PACKAGE=1.6.4-1.pgdg13+1 {self.folder}")
+
+    def test_the_current_engine_keeps_the_bare_tag_and_carries_its_suffixed_one(self):
+        db = self.pin("19")
+        self.assertEqual(model.image_key(db), POSTGRES)
+        self.assertEqual(self.command(db),
+                         f"docker build -t {POSTGRES} -t {self.REPO}:0.6.0-pg19 "
+                         f"--build-arg ENGINE=19 --build-arg ENGINE_SOURCE=pgdg {self.folder}")
+
+    def test_a_pair_adds_its_second_engine(self):
+        self.assertEqual(model.image_key(self.pin("13", pair="19")),
+                         f"{self.REPO}:0.6.0-pg13-19")
+
+    def test_an_engine_overlay_is_the_build_file(self):
+        db = self.pin("13")
+        db.data = {**db.data, "engines": [dict(e, build={"dockerfile": "Dockerfile.13"})
+                                          if e["engine"] == "13" else e
+                                          for e in db.data["engines"]]}
+        self.assertIn(f"-t {self.REPO}:0.6.0-pg13 -f {self.folder}/Dockerfile.13 "
+                      "--build-arg ENGINE=13", self.command(db))
+
+    def test_the_image_tag_is_checked_against_the_version(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+        tmp = Path(tempfile.mkdtemp(prefix="gmtest-image-tag."))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(model.REPO_ROOT / "bricks" / "pgbouncer", tmp / "bricks" / "pgbouncer")
+        path = tmp / "bricks" / "pgbouncer" / "brick.yaml"
+        self.assertEqual(model.check_brick_dir(path.parent, label_base=tmp), [])
+        path.write_text(path.read_text().replace("dbagm/pgbouncer:0.1.2",
+                                                 "dbagm/pgbouncer:0.1.1"))
+        self.assertEqual(model.check_brick_dir(path.parent, label_base=tmp),
+                         ["bricks/pgbouncer/brick.yaml: image: 127.0.0.1:5000/dbagm/pgbouncer:"
+                          "0.1.1's tag is not the brick's version 0.1.2 (capture W1 §2.1)"])
+
+
 class TestFit(ScenarioCopyTest):
 
     def ldir(self, name="laptop"):

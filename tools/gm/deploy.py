@@ -246,6 +246,15 @@ def missing_images(docker, impl):
     return missing
 
 
+def build_lines(docker, scenario, missing):
+    """`<image> (build it: <command>)` per missing image: the command of
+    the pin the image is the key of (fit.build_command, capture W1 §2.2)."""
+    from .fit import scenario_images, build_command
+    bricks = dict(scenario_images(scenario))
+    return [f"{image} (build it: {build_command(docker, image, bricks[image])})"
+            if image in bricks else image for image in missing]
+
+
 # --- The overlay's subnet on several hosts (capture W3-a, D182) -----------
 
 def spans_hosts(impl):
@@ -655,7 +664,8 @@ def hold_actors(ldir, scenario, impl, docker, timeout=None):
                 fill.psql_argv("postgres", tuples=True))
         survey = json.loads(_stdout(r).strip().splitlines()[-1])
         if managed.is_managed(scenario.node(node)):
-            fill.managed_settings_plan(node, survey)    # no ALTER SYSTEM there (spec D719)
+            # no ALTER SYSTEM there (spec D719)
+            fill.managed_settings_plan(node, survey, localimpl.pg_paths(impl, node, scenario))
         sql, server = hold_plan(node, survey)
         record(server)
         if sql:
@@ -782,9 +792,9 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
     hosts = check_hosts(docker, impl)
     missing = missing_images(docker, impl)
     if missing:
-        raise GmError(f"image(s) not present on {docker.describe()}: {', '.join(missing)}. "
-                      "Build each brick there first (docker build -t <image> bricks/<id>); "
-                      "deployment never pulls")
+        lines = build_lines(docker, localimpl.load_game_scenario(scenario_dir, ldir), missing)
+        raise GmError(f"image(s) not present on {docker.describe()}: {'; '.join(lines)}. "
+                      "Build each there first; deployment never pulls")
     subnet_line = overlay_subnet(docker, ldir, impl, overlay_range)
     if subnet_line:
         hosts.append(subnet_line)

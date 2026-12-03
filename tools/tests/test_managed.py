@@ -25,6 +25,7 @@ from tools.tests import FIXTURES
 FIXTURE = FIXTURES / "fixture-fogbank"
 UTC = datetime.timezone.utc
 GAME = "fixture-fogbank-0a1b2c"
+PATHS = ("/usr/lib/postgresql/19/bin", "/var/lib/postgresql/19/data")
 SEED = {"shared_buffers": "256MB", "work_mem": "4MB", "max_connections": "100",
         "shared_preload_libraries": "", "wal_buffers": "-1"}
 _MIB = 1024 ** 2
@@ -491,7 +492,7 @@ class TestGmLines(unittest.TestCase):
     def run_script(self, script):
         import subprocess
         script = script.replace(managed.PARAMS_DIR, self.dir).replace(
-            f"runuser -u postgres -- {managed.PG_BIN}/pg_ctl reload -s -D {managed.PG_DATA}", ":")
+            managed.reload_line(PATHS), ":\n")
         subprocess.run(["sh", "-c", script], check=True)
         with open(self.path) as handle:
             return handle.read()
@@ -499,17 +500,34 @@ class TestGmLines(unittest.TestCase):
     def test_written_last_then_removed_the_set_untouched(self):
         with open(self.path) as handle:
             before = handle.read()
-        text = self.run_script(managed.gm_lines_script({"autovacuum_naptime": "1s"}))
+        text = self.run_script(managed.gm_lines_script({"autovacuum_naptime": "1s"}, PATHS))
         self.assertEqual(text, before + "autovacuum_naptime = '1s'  # gm: fill\n")
-        text = self.run_script(managed.gm_lines_script({"autovacuum_naptime": "2s"}))
+        text = self.run_script(managed.gm_lines_script({"autovacuum_naptime": "2s"}, PATHS))
         self.assertEqual(text, before + "autovacuum_naptime = '2s'  # gm: fill\n")
         inc = managed.parse_include(text)
         self.assertEqual(inc.value("autovacuum_naptime"), "30s")   # the set's, never the GM's
         self.assertEqual(inc.gm, [["autovacuum_naptime", "2s", "fill"]])
-        self.assertEqual(self.run_script(managed.gm_lines_removal_script(["autovacuum_naptime"])),
+        self.assertEqual(self.run_script(managed.gm_lines_removal_script(["autovacuum_naptime"], PATHS)),
                          before)
-        self.assertEqual(self.run_script(managed.gm_lines_removal_script(["autovacuum_naptime"])),
+        self.assertEqual(self.run_script(managed.gm_lines_removal_script(["autovacuum_naptime"], PATHS)),
                          before)                              # nothing to remove: unchanged
+
+    def test_the_reload_names_the_engine_and_data_of_the_pin(self):
+        # capture W1 §2.3: the major from implementation.yaml's pin, never the image
+        impl = {"game_id": "g1", "nodes": {"db": {
+            "brick": {"id": "postgres", "version": "0.6.0", "engine": "13"},
+            "volumes": [{"name": "g1_db_pgdata", "path": "/var/lib/postgresql/13/data"}]}}}
+        calls = []
+
+        def run(node, user, stdin, argv=None, **kw):
+            calls.append(argv)
+            return ExecResult(node, user, "c", 0, "", "")
+        ctx = types.SimpleNamespace(impl=impl, scenario=None, server="db", exec=run)
+        managed.Server(ctx).write("x")
+        self.assertIn("runuser -u postgres -- /usr/lib/postgresql/13/bin/pg_ctl reload -s -D "
+                      "/var/lib/postgresql/13/data\n", calls[0][-1])
+        self.assertIn("/usr/lib/postgresql/13/bin/pg_ctl reload -s -D /var/lib/postgresql/13/data",
+                      managed.gm_lines_script({"work_mem": "8MB"}, localimpl.pg_paths(impl, "db")))
 
     def test_is_managed(self):
         self.assertTrue(managed.is_managed(db_node()))

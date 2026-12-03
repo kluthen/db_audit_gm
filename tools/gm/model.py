@@ -651,6 +651,77 @@ def engine_in_range(engine, spec):
     return True
 
 
+# --- Images (v1.2 master spec 5.3; capture W1 §2.1, §2.2) -------------------
+
+def image_repository(image):
+    """An image reference up to its tag's `:` (the registry's port kept)."""
+    head, _, last = str(image).rpartition("/")
+    return f"{head}/{last.split(':', 1)[0]}" if head else last.split(":", 1)[0]
+
+
+def image_tag(image):
+    """An image reference's tag, or None when it has none."""
+    last = str(image).rpartition("/")[2]
+    return last.split(":", 1)[1] if ":" in last else None
+
+
+def _image_suffix(definition):
+    suffix = _dict(definition.engine_entry).get("image_suffix")
+    if not isinstance(suffix, str) or not suffix:
+        raise GmError(f"brick {definition.id} {definition.version}: engine {definition.engine} "
+                      "has no image_suffix: no image tag for it")
+    return suffix
+
+
+def _current_pin(definition):
+    """Whether the pin is a brick without engines: or its current engine
+    alone: its image keeps brick.yaml's `image`."""
+    return not has_engines(definition.data) or (
+        definition.pair is None and definition.engine == default_engine(definition.data))
+
+
+def image_key(definition):
+    """The one image of a node's pin (capture W1 §2.1): a brick without
+    engines:, and the current engine, keep brick.yaml's `image`; another
+    engine is `<repository>:<version>-<image_suffix>`; a pair adds
+    `-<pair>`."""
+    image = str(definition.data["image"])
+    if _current_pin(definition):
+        return image
+    key = f"{image_repository(image)}:{definition.version}-{_image_suffix(definition)}"
+    return key if definition.pair is None else f"{key}-{definition.pair}"
+
+
+def image_tags(definition):
+    """Every tag the pin's build gives its image: the key, and the current
+    engine's suffixed tag beside its bare one (capture W1 §2.2)."""
+    key = image_key(definition)
+    if not has_engines(definition.data) or not _current_pin(definition):
+        return [key]
+    return [key, f"{image_repository(key)}:{definition.version}-{_image_suffix(definition)}"]
+
+
+def image_build_args(definition):
+    """`[(name, value)]`, the pin's build arguments (capture W1 §2.2):
+    ENGINE, ENGINE_SOURCE, then the entry's source.packages in key order;
+    none for a brick without engines:, which builds as before. A pair's own
+    arguments are capture W3's (chunk 10)."""
+    entry = definition.engine_entry
+    if entry is None:
+        return []
+    source = _dict(entry.get("source"))
+    packages = _dict(source.get("packages"))
+    return ([("ENGINE", definition.engine), ("ENGINE_SOURCE", str(source.get("kind")))]
+            + [(name, str(packages[name])) for name in sorted(packages)])
+
+
+def image_dockerfile(definition):
+    """The engine's build overlay (`build.dockerfile`, a path in the brick
+    folder), or None: the brick's own Dockerfile."""
+    dockerfile = _dict(_dict(definition.engine_entry).get("build")).get("dockerfile")
+    return Path(definition.dir) / dockerfile if isinstance(dockerfile, str) else None
+
+
 @dataclass
 class Scenario:
     dir: Path
@@ -777,6 +848,9 @@ def check_brick_dir(brick_dir, label_base=None):
     first = image.split("/", 1)[0]
     if "/" not in image or not ("." in first or ":" in first or first == "localhost"):
         out.append(f"{label}: image: {image} is not registry-qualified")
+    elif image_tag(image) != str(data.get("version")):
+        out.append(f"{label}: image: {image}'s tag is not the brick's version "
+                   f"{data.get('version')} (capture W1 §2.1)")
     _check_modes(data.get("secrets"), label, "secrets", out)
     _check_modes(data.get("protected_configs"), label, "protected_configs", out)
     if not isinstance(data.get("stateful"), bool):
@@ -1597,7 +1671,7 @@ def _check_engine_pin(ref, brick, p, out):
             if isinstance(_dict(brick.engine_entry).get("pair_with"), list) else []
         if pid is None:
             out.append(f"{label}: {p}.brick.pair: {ref['pair']!r} is not an engine id (a dotted "
-                       "number, \"19\")")
+                       "number, \"13\")")
         elif not engines:
             out.append(f"{label}: {p}.brick.pair: {shown} declares no engines: no pair image")
         elif pid not in engines:
@@ -1641,7 +1715,7 @@ def _check_brick_engines(data, brick_dir, base, label, out):
         out.append(f"{label}: technology.default_engine: missing (a brick with engines:)")
     elif default is None:
         out.append(f"{label}: technology.default_engine: {technology['default_engine']!r} is not "
-                   "an engine id (a dotted number, \"19\")")
+                   "an engine id (a dotted number, \"13\")")
     entries = data["engines"]
     seen, suffixes, current = [], set(), []
     engines = brick_engines(data)
