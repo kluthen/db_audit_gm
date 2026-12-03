@@ -871,3 +871,28 @@ Take the next number from `doc-ids`; no ID is reused.
   a change's window, as v0.3's timeline writes `handover-<N>h`. A
   clock time would depend on when each game is handed over. Now in:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#51-in-scenarioyaml-as-loaded) §5.1, §4.
+- **D779 (2026-12-03, chunk 1 as built): capture W1's loader interfaces
+  amended.** `choice_values(choice, today, scenario=None)`, the `jobs`
+  tokens needing the scenario (capture W2 says who passes it);
+  `Scenario.scheduled` and `model.scheduled_deliveries(data)`, the raw
+  data left as written; the answer key's `panel:` and `changes:`
+  normalised only when present. `formats.md` stays chunk 13's. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#31-where) §3.1, §4, §5.1;
+  [build plan](versions/v1.2/build-plan.md#chunk-5--the-panels-loop) chunks 5, 13.
+- **D780 (2026-12-03, the owner, during chunk 1): the format's details
+  the spec left open,** as chunk 1 checks them: an engine entry's
+  `minor`, `built`, `knobs`; handouts' files; `queries.yaml` in a
+  release folder; `gm/` paths, downtime in seconds, `data_loss: none`
+  by default, `mapping/v<n>.yaml` with no gap. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#11-a-bricks-engines-as-loaded) §1.1, §4, §5.1, §5.2.
+- **D781 (2026-12-03, chunk 1 as built): the `cutover` expansion's
+  conditions.** Roll back's actions follow Start's "when there is one"
+  and "when it is another node"; no held jobs, no `pause-jobs` or
+  `resume-jobs`; states no button names are removed, which is how a
+  blue/green declaration keeps Freeze and Close only (6.5). Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **D782 (2026-12-03, chunk 1 as built): the domain range check reads
+  `domains:` entries with `at:` only.** The one-domain form is a
+  design-time source the GM copies and adapts, on no node of its own
+  (formats.md, "Domain"); the GM's copy must suit the node's engine.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#12-the-node-pin-and-the-pair-pin) §1.2.

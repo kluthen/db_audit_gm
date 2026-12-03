@@ -520,6 +520,29 @@ written, until v1.1 is archived.
   players catch "the release still writes an old column" (trap
   catalogue 2) before Start. Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#52-release-folders) §5.2.
+- **O359** (v1.2, raised 2026-12-03 after chunk 1, owner's wording) —
+  The `cutover`'s player-visible texts chunk 1 wrote, no document giving
+  them: the confirm texts of Stop ("The application stops taking writes
+  now, until you start it again. Continue?"), Start ("The application
+  starts on `<target>` now. Continue?") and Roll back ("The application
+  goes back to `<source>` now. Continue?"); every button's `running`,
+  `done`, `failed` texts; the generic ones ("In progress since {time}",
+  "Done at {time}", "Failed at {time}"); and Start's and Roll back's
+  descriptions naming the labels for "the migrated database" and "the
+  old database". Default (proposed): keep them as built; a change is
+  an edit of `panelspec.py`, before chunk 7's page. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **O360** (v1.2, raised 2026-12-03 after chunk 1) — An issue answered
+  by a change (or a plan-only `propose`): are its covered traps checked
+  against their faults' resolution kinds, and is one covering nothing a
+  false alarm? As built: neither, the change being the answer, and
+  master spec 7.1's "zero or more" traps. Default (proposed): keep.
+  Refs: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#4-the-answer-keys-panel-and-changes-as-loaded-chunk-1) §4.
+- **O361** (v1.2, raised 2026-12-03 after chunk 1) — A `cutover` given
+  a `new` release without a `legacy`: Roll back then leaves the new
+  release deployed against the source. Default (proposed): the loader
+  refuses `new` without `legacy`. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
 
 ## v1.2: closed, kept until v1.2 is archived
 

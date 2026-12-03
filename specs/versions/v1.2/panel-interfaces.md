@@ -1,8 +1,9 @@
 # v1.2 — Interfaces (capture W1)
 
-Status: v1 (2026-12-03), settled: capture W1 of the
-[build plan](build-plan.md), recorded at wave 1's preflight, before
-any code (spec D774–D778). Chunks 1, 2 and 3 build to it; chunks 4, 5,
+Status: v2 (2026-12-03): chunk 1's points settled in the code recorded
+(spec D779–D782; O359–O361 open). v1 (2026-12-03), settled: capture W1
+of the [build plan](build-plan.md), recorded at wave 1's preflight,
+before any code (spec D774–D778). Chunks 1, 2 and 3 build to it; chunks 4, 5,
 6, 7, 8, 10 and 11 read it in later waves. Captures W2 to W4 are added
 here when their waves start.
 
@@ -43,6 +44,11 @@ program, `gm-reload-scheduler`, `docs/gm.md`'s log format).
   A `packages` key is a build argument's name (`[A-Z][A-Z0-9_]*`, never
   `ENGINE` or `ENGINE_SOURCE`, §2.2). `build`, when present, is
   `{dockerfile: <path relative to the brick folder>}`.
+- **An entry's other fields as checked** (spec D780): `minor` is a
+  quoted release of its engine, `"<engine>.<n>"` (`"13.23"`); the
+  `current` entry has `built: true`; `built` and `managed` are booleans;
+  `knobs` is a map of setting to the fields that differ from the
+  brick's knob (`{password_encryption: {default: md5}}`).
 - **A brick without `engines:`** keeps `technology.version` and has
   one implicit engine: its id is `str(technology.version)`, its status
   `current`, built, with no suffix, no build arguments and no ranges.
@@ -86,7 +92,10 @@ when set. `scenario.data`'s node mappings are left as written.
 commas, all of which must hold: `">=15"`, `"<15"`, `">=13,<17"`; the
 operators `>=`, `>`, `<=`, `<`, `==`. Absent: every engine.
 `model.engine_in_range(engine, spec)` is the one test, used by
-`_applies_to_brick`, the domain check and the catalogue.
+`_applies_to_brick`, the domain check and the catalogue. The domain
+check reads the `domains:` entries with `at:`, the domains loaded on a
+node; the one-domain form `domain: <id>`, a design-time source the GM
+copies, is not range-checked (spec D782).
 
 ### 1.3 The local implementation's record
 
@@ -168,9 +177,11 @@ the panel through it; chunk 5's loop, chunk 6's initial state (through
 
 - `panelspec.expand(scenario) -> dict | None`: the expanded panel
   below, `None` for a scenario without `panel:`;
-- `panelspec.choice_values(choice, today) -> list[str]`: a choice's
-  values, a computed one resolved against `today`, the customer's date
-  (a `datetime.date`). Who passes which date is capture W2's.
+- `panelspec.choice_values(choice, today, scenario=None) -> list[str]`:
+  a choice's values, a computed one resolved against `today`, the
+  customer's date (a `datetime.date`); the `jobs` and `jobs:<node>`
+  tokens (§3.4) also need `scenario`, the loaded `Scenario` (spec
+  D779). Who passes which date, and the scenario, is capture W2's.
 
 ### 3.2 The expanded panel
 
@@ -251,9 +262,39 @@ node". Roll back's `repeatable` follows
 [control-panel-player.md](control-panel-player.md)'s "after a new
 Stop"; Stop being once, it is reachable once.
 
+**The expansion's conditions** (spec D781):
+
+- Start and Roll back each drop their `deploy-release` when no release
+  of theirs is given (`new` for Start, `legacy` for Roll back), and
+  their `repoint-apps` when `source` and `target` are the same node
+  ([control-panel-author.md](control-panel-author.md) 3: without
+  releases, "Start and Roll back only repoint"); an in-place cutover
+  without releases only lifts the maintenance. A `new` given without a
+  `legacy` is O361 (open).
+- Freeze's `pause-jobs` and Close's `resume-jobs` are left out when
+  `held_jobs` is empty or absent.
+- A state no remaining button names (in `valid_in` or `moves_to`) is
+  removed, `not-started` kept. A blue/green declaration drops Stop,
+  Start and Roll back and overrides Close to `valid_in: [frozen]`;
+  `stopped` and `running-on-target` then go.
+- `releases` values are a release name or its folder,
+  `releases/<name>/`.
+
+**The player-visible texts** (O359, open): the button descriptions are
+[control-panel-player.md](control-panel-player.md) Part 2's, with
+`<target label>` and `<source label>` in Start's and Roll back's for
+"the migrated database" and "the old database". The confirm texts of
+Stop, Start and Roll back, every cutover `ack` text and the generic
+`ack` (`In progress since {time}`, `Done at {time}`, `Failed at
+{time}`) were written by chunk 1 (`panelspec.CUTOVER_BUTTONS`,
+`GENERIC_ACK`); no document gave them. Start's `done`, `Running on
+<target label> since {time}`, is master spec 6.5's example.
+
 ## 4. The answer key's `panel:` and `changes:` as loaded (chunk 1)
 
-`Scenario.answer_key` keeps both as written, normalised:
+`Scenario.answer_key` keeps both as written, normalised, each only when
+present: a key without `panel:` or `changes:` has no such key once
+loaded (spec D779). Normalised:
 
 ```python
 "panel": {"<button id>": {"valid_when": ["checks/feeder-fixed.sh", ...],  # paths under gm/, [] when absent
@@ -282,6 +323,20 @@ existing checks; that `panel` and `panel_path` name declared buttons;
 and that every `valid_when` file exists under `gm/`. Running a
 `valid_when` check (on which node, as whom) is capture W2's.
 
+As written (spec D780):
+
+- `end_state[].script` and `valid_when` are paths under `gm/`.
+- `downtime.budget` and `best` are seconds, written as an int or as
+  `<n>s` or `<n>m`.
+- `data_loss` defaults to `none`, its only value.
+- A `schema-mapping` change needs `mapping/v1.yaml`. Mapping sources are
+  `mapping/v<n>.yaml`, numbered from 1 with no gap.
+
+An issue a change names (`change`, or a plan-only `propose`) covers
+zero or more traps. As built, its covered instances are not checked
+against their faults' resolution kinds, and an issue covering nothing
+is not a false alarm (O360, open).
+
 ## 5. Scheduled handouts and releases (chunks 1, 3, 5)
 
 ### 5.1 In `scenario.yaml`, as loaded
@@ -301,18 +356,24 @@ scheduled:
       release: v2-4                     # a release folder, §5.2
 ```
 
-`model` returns `scheduled` with both lists present (`[]` when absent)
-and `at` as an int, minutes after the hand-over. In-play times are
-written `handover+<N>m`, as v0.3's timeline writes `handover-<N>h`
-(spec D778).
+`Scenario.scheduled` (and `model.scheduled_deliveries(data)` on the raw
+data) returns `scheduled` with both lists present (`[]` when absent)
+and `at` as an int, minutes after the hand-over;
+`scenario.data["scheduled"]` stays as written (spec D779). In-play
+times are written `handover+<N>m`, as v0.3's timeline writes
+`handover-<N>h` (spec D778).
+
+A handout's `file` is in the scenario folder and not under `gm/`; its
+`name` is unique among the scheduled handouts and is not a bastion
+seed file's name; `at` falls inside the session (spec D780).
 
 ### 5.2 Release folders
 
 - **In the scenario**: `releases/<release>/<node>/`, one folder per
   scheduler node the release covers, each a full repository
-  (`queries.yaml`, `builders/` and `scripts/` optional) and optionally
-  a `jobs.yaml`. A release named in a panel action or a scheduled
-  release must have a folder for each node it is applied to.
+  (`queries.yaml` required, `builders/` and `scripts/` optional) and
+  optionally a `jobs.yaml`. A release named in a panel action or a
+  scheduled release must have a folder for each node it is applied to.
 - **On the node**: `render` mounts each release's folder for that node
   read-only at `/opt/gm/releases/<release>/`, root-owned, unreadable by
   `player` (O358). The mount is chunk 5's; chunk 3's stack test mounts

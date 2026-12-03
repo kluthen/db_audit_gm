@@ -1,6 +1,8 @@
 # v1.2 — Build plan
 
-Status: v2 (2026-12-03): wave 1's preflight, capture W1 recorded in
+Status: v3 (2026-12-03): chunk 1's deviations recorded (spec
+D779–D782; O359–O361 open), chunk 5's W2 line and chunk 13's
+`formats.md` brought to them. v2 (2026-12-03): wave 1's preflight, capture W1 recorded in
 [panel-interfaces.md](panel-interfaces.md) (spec D774–D778), chunk 2's
 files and chunks 4 and 5's scopes brought to it. v1 (2026-12-03): the
 first version, **approved** by the owner on 2026-12-03 as written (spec
@@ -501,7 +503,9 @@ file, verb `press`, origins), the state file's JSON shape, the press
 log's events and their keys, the initial state `render` mounts on the
 bastion, the request-limits file per kind; which connections
 `repoint-apps` moves and which one `run-report`'s `on=` names; where
-and as whom a `valid_when` check runs; recorded in
+and as whom a `valid_when` check runs; who passes
+`panelspec.choice_values` its date and the loaded scenario (capture W1
+§3.1, spec D779); recorded in
 [panel-interfaces.md](panel-interfaces.md).
 Docker: heavy
 
@@ -823,8 +827,9 @@ Docker: none
     `scenario-document` (its two sections), `network-overview` (the
     System line from the engine), `game-master-evaluation` (change
     checks, downtime, the press log), `game-master-feedback`;
-    `gm-stance.md` (6.10's wording), `formats.md`, `concept.md`'s
-    glossary, `bricks-and-faults.md`'s Versions family;
+    `gm-stance.md` (6.10's wording), `formats.md` (every v1.2 key,
+    left as v1.1's by chunk 1: capture W1 §1, §3 to §5, spec D779),
+    `concept.md`'s glossary, `bricks-and-faults.md`'s Versions family;
   - 13b: the assistant's two definitions and
     `.claude/game-assistant.settings.json` (`panel press` and
     `gm-panel-press` denied, `panel state` and `history` allowed), in
