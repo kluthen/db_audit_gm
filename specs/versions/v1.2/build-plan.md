@@ -115,7 +115,7 @@ included).
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 1, 2, 3 | G1, G2 | planned |
+| 1 | 1, 2, 3 | G1, G2 (waived for the start, owner 2026-12-03) | in progress |
 | 2 | 4, 5, 6, 7 | wave 1; G3 for 4 | planned |
 | 3 | 8, 9, 10, 11, 12 | wave 2; G3 for 10 | planned |
 | 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | planned |
@@ -250,7 +250,12 @@ wave 4 gate (G5) ──> release gate
 
 ### Chunk 1 — The format and the loader
 
-Status: planned
+Status: merged (w1, e2feb2ef)
+Record: 1a `6132ea81`, 1b `af5d420b`, merge `e2feb2ef`. Code settled
+format details the spec leaves open (`choice_values` takes the
+scenario for `jobs` tokens; `Scenario.scheduled` as a property; the
+cutover's confirm and ack texts written by the chunk owner; the legacy
+`domain:` key not range-checked); routed to spec-writer, wave log.
 Wave: 1
 Depends on: G1, G2
 Architecture capture: W1: the engine pin (`{id, version, engine}`, the

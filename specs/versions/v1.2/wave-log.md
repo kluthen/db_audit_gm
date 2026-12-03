@@ -34,3 +34,19 @@ defaults. Spec-writer's readings of 5.2, 5.5 and Roll back's
 `repeatable` go to the owner with the wave's report.
 
 **Chunk 1** dispatched (split 1a/1b, Docker none).
+
+**Chunk 1 merged** `e2feb2ef` (1a `6132ea81`, 1b `af5d420b`): the
+full discover passed, 2055 tests OK, 3 skipped; no conflict. Figures:
+1 agent, 159 tool calls, 31.3M tokens in / 153k out, max context 335k
+(over 300k: one owner ran both halves past the 100-call rotation
+bound without stopping at the 1a commit), $10.84. Deviations routed to
+spec-writer: `choice_values(choice, today, scenario)` (capture W2 to
+say who passes the scenario); `Scenario.scheduled` is a property, and
+`scenario.data` is left unrewritten; answer-key `panel:`/`changes:`
+are normalised only when present; the format details the owner settled
+(knobs map, `minor`, release folders' `queries.yaml`, downtime units,
+`data_loss: none`, mapping numbering); the cutover expansion's
+choices; issues answered by a change not checked per trap; the legacy
+`domain:` key not range-checked; `specs/formats.md` not updated. The
+cutover's player-visible confirm and ack texts were written by the
+chunk owner, so they need a spec look (no design set). Next: chunk 2.
