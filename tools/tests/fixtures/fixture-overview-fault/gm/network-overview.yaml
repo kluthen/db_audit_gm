@@ -3,7 +3,7 @@
 # no third party; aldermoor-centre's header; generated_from this fixture's
 # inputs. The handout is the clinic's with n5 applied.
 generated_from:
-  scenario.yaml: sha256:edacd9125be0084095a1c65af00710a85f494a829c515f2a181bf46ada92035a
+  scenario.yaml: sha256:cf109b45f8eb17112b36f3e4bbfda9a95d3f2b1bc9de0d455529e3ade03dc8fa
   gm/answer-key.yaml: sha256:0c2ec33381c980780d551cb858e6dab8117a11d9b2addf1a7a738f29175825dd
   player/story.md: sha256:e77f69040f97e3c2baeb11c5f4fcb006e49c3df65d1dc0d6858da8f192fefa77
 header:

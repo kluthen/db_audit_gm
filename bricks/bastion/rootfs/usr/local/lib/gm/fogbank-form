@@ -1,31 +1,39 @@
 #!/usr/bin/perl
-# fogbank-form (DO NOT TAMPER): the console's form handler, a CGI script
-# under fcgiwrap behind the web front, running as www-data, never as root
-# (v1.1 master spec 8.3, 8.5; access model 7, 8; capture W2 §6.1; spec
-# D683). nginx passes every request of /console/request here, its
-# SCRIPT_FILENAME fixed.
-#   POST /console/request   a form: its `kind`, its `verb` and the verb's
-#                           arguments, urlencoded. A kind this handler does
-#                           not map to a wrapper is refused before any
-#                           wrapper runs; the syntax is checked; the request
-#                           is submitted through the kind's root wrapper by
-#                           `sudo -n`, as a list exec with no shell, only
-#                           the checked values passed. It never writes a
-#                           spool itself. 303 to the request's page; 400
-#                           with the reason when refused.
-#                           With the game's request limits (master spec
-#                           8.7; interfaces §13.2: the file
-#                           /run/fogbank/request-limits holding `on`), first
-#                           of all a POST whose Sec-Fetch-Site is present and
-#                           not same-origin, or whose Origin is present and
-#                           names another host and port than its Host, gets
-#                           403, before any wrapper runs; and the wrapper's
-#                           exit 3 (too many requests waiting) gives 429.
-#   GET /console/request?kind=<kind>&id=<id>
+# fogbank-form (DO NOT TAMPER): the request front's form handler, a CGI
+# script under fcgiwrap behind the web front, running as www-data, never as
+# root (v1.1 master spec 8.3, 8.5; access model 7, 8; capture W2 §6.1; spec
+# D683; v1.2 spec D769, capture W2 §8.4: its path and name kept, it serves
+# every kind). nginx passes every request of /console/request (the Fogbank
+# console's) and /panel/request (the control panel's) here, its
+# SCRIPT_FILENAME fixed and SCRIPT_NAME the location; each location takes
+# its own kind alone (%LOCATIONS), any other is refused.
+#   POST <location>         a form: its `kind`, its `verb` and the verb's
+#                           arguments, urlencoded. A kind other than the
+#                           location's is refused before any wrapper runs;
+#                           the syntax is checked; the request is submitted
+#                           through the kind's root wrapper by `sudo -n`, as
+#                           a list exec with no shell, only the checked
+#                           values passed. It never writes a spool itself.
+#                           303 to the request's page; 400 with the reason
+#                           when refused.
+#                           With the game's request limits (v1.1 master spec
+#                           8.7; interfaces §13.2; v1.2 W2 §8.5: the file
+#                           /run/<kind>/request-limits of the location's
+#                           kind holding `on`), first of all a POST whose
+#                           Sec-Fetch-Site is present and not same-origin,
+#                           or whose Origin is present and names another
+#                           host and port than its Host, gets 403, before
+#                           any wrapper runs; and the wrapper's exit 3 (too
+#                           many requests waiting) gives 429.
+#   GET <location>?kind=<kind>&id=<id>
 #                           the request's page: "submitted" (refreshed every
-#                           few seconds) until the kind's state file holds
-#                           its outcome event, then `<outcome>: <message>`.
-# Kind-agnostic: a kind is one entry of %KINDS. v1.1 maps one, `fogbank`.
+#                           few seconds) until the kind's state file answers
+#                           it: for `fogbank` its outcome event, shown
+#                           `<outcome>: <message>`; for `panel` its
+#                           `history` entry (W2 §9.2), its text shown, and
+#                           refreshed while its status is `running`.
+# Kind-agnostic: a kind is one entry of %KINDS: `fogbank` (v1.1) and
+# `panel` (v1.2).
 use strict;
 use warnings;
 use utf8;
@@ -37,14 +45,17 @@ use Symbol ();
 my $MAX_BODY = 4096;
 my $VALUE_MAX = 256;
 my $REFRESH = 3;              # seconds, while a request is only submitted
-my $LIMITS_FILE = '/run/fogbank/request-limits';
-my $FOREIGN = 'this form must be sent from the Fogbank console';
 my $PAGES = '/usr/local/lib/gm/pages.sh';
 my $SUDO = '/usr/bin/sudo';
 
 # A kind: its root wrapper, its state file, its verbs with their form
-# fields in the wrapper's order (a trailing `?` marks an optional one), and
-# where its pages are. Any kind not here is refused.
+# fields in the wrapper's order (a trailing `?` marks an optional one),
+# whether the wrapper takes the verb first (`gm-fogbank-request <verb>
+# <argument>...`) or the arguments alone (`gm-panel-press <button>
+# [<choice>]`, its one verb implied), the
+# fields that are values (1 to 256 printable characters) rather than names,
+# how its state answers a request (`answer`), its request limits' file and
+# origin text, and where its pages are. Any kind not here is refused.
 my %KINDS = (
     fogbank => {
         wrapper => '/usr/local/sbin/gm-fogbank-request',
@@ -56,12 +67,34 @@ my %KINDS = (
             'enable-extension' => [qw(server extension database?)],
             'download-log'     => [qw(server file)],
         },
+        with_verb => 1,
+        values  => {value => 1},
+        answer  => \&fogbank_answer,
+        limits  => '/run/fogbank/request-limits',
+        foreign => 'this form must be sent from the Fogbank console',
         title   => 'Fogbank console',
         nav     => [['/console/', 'Servers'], ['/console/types', 'Types and prices'],
                     ['/console/events', 'Events'], ['/console/budget', 'Budget']],
         subject => ['server', '/console/servers/'],
     },
+    panel => {
+        wrapper => '/usr/local/sbin/gm-panel-press',
+        state   => '/run/panel/state.json',
+        verbs   => {'press' => [qw(button choice?)]},
+        with_verb => 0,
+        values  => {choice => 1},
+        answer  => \&panel_answer,
+        limits  => '/run/panel/request-limits',
+        foreign => 'this form must be sent from the control panel',
+        title   => 'Control panel',
+        nav     => [['/panel/', 'Control panel'], ['/docs/panel', 'How the panel works']],
+        subject => ['button', '/panel/#button-'],
+    },
 );
+# Each location of the front takes its own kind alone (W2 §8.4).
+my %LOCATIONS = ('/console/request' => 'fogbank', '/panel/request' => 'panel');
+my $LOCATION = $ENV{SCRIPT_NAME} // '';
+my $HERE = $KINDS{ $LOCATIONS{$LOCATION} // '' };
 my $NAME = qr/\A[a-z0-9._-]{1,63}\z/;
 my $ID = qr/\A[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}\z/;
 
@@ -96,6 +129,7 @@ sub respond {
 # style (pages.sh), with the kind's header.
 sub page {
     my ($k, $title, $body) = @_;
+    $k //= $HERE;
     my $site = $k ? $k->{title} : 'Console';
     my $text = '';
     local %ENV = (PATH => '/usr/sbin:/usr/bin:/sbin:/bin', LANG => 'C.UTF-8');
@@ -158,37 +192,60 @@ sub load_state {
 }
 
 # --- GET: a request's page ------------------------------------------------------
+# fogbank_answer <state> <id>: (text, subject, final) of the request's
+# outcome event (v1.1 W2 §6.1); no text while it has none.
+sub fogbank_answer {
+    my ($state, $id) = @_;
+    my @events = ref $state->{events} eq 'ARRAY'
+        ? grep { ref $_ eq 'HASH' && ($_->{request} // '') eq $id } @{ $state->{events} } : ();
+    my $subject = @events ? $events[0]{server} : undef;
+    my ($outcome) = grep { ($_->{event} // '') eq 'outcome' } @events;
+    return (undef, $subject, 0) unless $outcome;
+    my $message = defined $outcome->{message} && !ref $outcome->{message} ? $outcome->{message} : '';
+    my $what = $outcome->{outcome} // 'outcome';
+    return ($message ne '' ? "$what: $message" : $what, $subject, 1);
+}
+
+# panel_answer <state> <id>: (text, button, final) of the press's history
+# entry (v1.2 W2 §9.2), final once its status is no longer `running`; no
+# text while it has none.
+sub panel_answer {
+    my ($state, $id) = @_;
+    my ($entry) = ref $state->{history} eq 'ARRAY'
+        ? grep { ref $_ eq 'HASH' && ($_->{request} // '') eq $id } @{ $state->{history} } : ();
+    return (undef, undef, 0) unless $entry;
+    my $text = defined $entry->{text} && !ref $entry->{text} ? $entry->{text} : ($entry->{status} // '');
+    return ($text, $entry->{button}, ($entry->{status} // '') ne 'running');
+}
+
 sub show_request {
     my $q = eval { fields($ENV{QUERY_STRING}) } or refuse('400 Bad Request', undef, 'not a request');
     my $k = defined $q->{kind} ? $KINDS{ $q->{kind} } : undef;
-    refuse('404 Not Found', undef, 'no such kind of request') unless $k;
+    refuse('404 Not Found', undef, 'no such kind of request') unless $k && $HERE && $k == $HERE;
     my $id = $q->{id} // '';
     refuse('404 Not Found', $k, 'no such request') unless $id =~ $ID;
     my $state = load_state($k->{state});
-    my @events = $state && ref $state->{events} eq 'ARRAY'
-        ? grep { ref $_ eq 'HASH' && ($_->{request} // '') eq $id } @{ $state->{events} } : ();
-    my ($outcome) = grep { ($_->{event} // '') eq 'outcome' } @events;
-    my ($field) = @{ $k->{subject} };
-    my $subject = @events ? $events[0]{$field} : undef;
+    my ($text, $subject, $final) = $state ? $k->{answer}->($state, $id) : ();
     my $body = qq{<section id="request">\n<h2>Request <code>} . h($id) . "</code></h2>\n";
-    if ($outcome) {
-        my $message = defined $outcome->{message} && !ref $outcome->{message} ? $outcome->{message} : '';
-        my $what = $outcome->{outcome} // 'outcome';
-        $body .= '<p class="outcome">' . h($message ne '' ? "$what: $message" : $what) . "</p>\n";
+    if (defined $text) {
+        $body .= '<p class="outcome">' . h($text) . "</p>\n";
         $body .= back_link($k, $subject) . "</section>\n";
-        respond('200 OK', page($k, "Request $id", $body));
+        respond('200 OK', page($k, "Request $id", $body), $final ? () : "Refresh: $REFRESH");
     }
     $body .= qq{<p class="outcome">submitted</p>\n<p class="note">This page follows the request until its outcome.</p>\n};
     $body .= back_link($k, $subject) . "</section>\n";
     respond('200 OK', page($k, "Request $id", $body), "Refresh: $REFRESH");
 }
 
-# limits_on: whether the game sets the request limits, read from the
-# entrypoint's root-owned file alone (fcgiwrap passes no environment).
+# limits_on <kind entry>: whether the game sets the request limits for the
+# kind, read from the entrypoint's root-owned file alone (fcgiwrap passes no
+# environment).
 sub limits_on {
-    my @st = lstat $LIMITS_FILE;
+    my ($k) = @_;
+    return 0 unless $k;
+    my @st = lstat $k->{limits};
     return 0 unless @st && -f _ && $st[4] == 0;
-    open my $fh, '<', $LIMITS_FILE or return 0;
+    open my $fh, '<', $k->{limits} or return 0;
     my $v = <$fh> // '';
     close $fh;
     return $v =~ /\Aon\n?\z/ ? 1 : 0;
@@ -209,7 +266,7 @@ sub same_origin {
 
 # --- POST: a form ---------------------------------------------------------------
 sub submit {
-    refuse('403 Forbidden', $KINDS{fogbank}, $FOREIGN) if limits_on() && !same_origin();
+    refuse('403 Forbidden', $HERE, $HERE->{foreign}) if limits_on($HERE) && !same_origin();
     my $type = $ENV{CONTENT_TYPE} // '';
     refuse('415 Unsupported Media Type', undef, 'a form is application/x-www-form-urlencoded')
         unless $type =~ m{\Aapplication/x-www-form-urlencoded\s*(?:;.*)?\z}i;
@@ -225,12 +282,12 @@ sub submit {
     my $f = eval { fields($raw) };
     refuse('400 Bad Request', undef, $@ =~ s/\s+\z//r) unless $f;
 
-    # The kind first: nothing runs for a kind not mapped here.
+    # The kind first: nothing runs for a kind not this location's.
     my $kind = delete $f->{kind};
     refuse('400 Bad Request', undef, 'the form names no kind') unless defined $kind && $kind ne '';
     my $k = $KINDS{$kind};
     refuse('400 Bad Request', undef, ($kind =~ $NAME ? $kind : '?') . ' is not a kind of request here')
-        unless $k;
+        unless $k && $HERE && $k == $HERE;
     my ($sfield) = @{ $k->{subject} };
     my $subject = $f->{$sfield};
     my $verb = delete $f->{verb} // '';
@@ -248,8 +305,8 @@ sub submit {
             refuse('400 Bad Request', $k, "$verb needs its $name", $subject) unless $optional;
             last;
         }
-        if ($name eq 'value') {
-            refuse('400 Bad Request', $k, "value: 1 to $VALUE_MAX printable characters", $subject)
+        if ($k->{values}{$name}) {
+            refuse('400 Bad Request', $k, "$name: 1 to $VALUE_MAX printable characters", $subject)
                 unless length $v <= $VALUE_MAX && $v =~ /\A(?:[^\p{C}\p{Z}]|\x{20})+\z/;
         } else {
             refuse('400 Bad Request', $k, "$name is not a name ([a-z0-9._-], 1 to 63 characters)", $subject)
@@ -264,16 +321,16 @@ sub submit {
 
     # The kind's wrapper, through sudo: a list exec, no shell, a clean
     # environment, only the checked values.
-    my ($rc, $out, $err) = run_wrapper($k->{wrapper}, $verb, @args);
+    my ($rc, $out, $err) = run_wrapper($k->{wrapper}, ($k->{with_verb} ? $verb : ()), @args);
     my ($id) = $out =~ /\A([0-9]{8}T[0-9]{6}Z-[0-9a-f]{6})\n\z/;
     if ($rc == 0 && defined $id) {
         respond('303 See Other', page($k, 'Request submitted', qq{<p class="outcome">submitted</p>\n}),
-                "Location: /console/request?kind=$kind&id=$id");
+                "Location: $LOCATION?kind=$kind&id=$id");
     }
     my $reason = (split /\n/, $err)[0] // '';
     refuse('400 Bad Request', $k, $reason, $subject) if $rc == 2 && $reason ne '';
     refuse('429 Too Many Requests', $k, $reason, $subject) if $rc == 3 && $reason ne '';
-    print STDERR "fogbank-form: $verb: the wrapper exited $rc: $err\n";
+    print STDERR "fogbank-form: $kind $verb: the wrapper exited $rc: $err\n";
     refuse('500 Internal Server Error', $k, 'the request could not be submitted; try again',
            $subject);
 }

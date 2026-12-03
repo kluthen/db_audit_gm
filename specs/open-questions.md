@@ -560,6 +560,25 @@ written, until v1.1 is archived.
   best figures measured with it (chunk 12, G5), and the feedback says
   the figure is whole seconds touched. Refs:
   [master spec](versions/v1.2/master-spec.md#74-downtime-the-objective-measured) 7.4.
+- **O364** (v1.2, raised 2026-12-03 at wave 2's preflight, capture W2)
+  — A scheduled release falling due while its app is frozen: master
+  spec 7.5 says a freeze "holds" it, not whether it lands at the
+  unfreeze or never. Default (proposed, built by chunk 5): held, then
+  deployed at the first round after the unfreeze, as a real team
+  reschedules a release; a mission that closes its change may then
+  meet the release. Alternative: skipped for good, as a held job's runs
+  are (O356). Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#105-scheduled-handouts-and-releases) §10.5.
+- **O365** (v1.2, raised 2026-12-03 after chunk 7) — The panel page's
+  lint reads `game-mode/spoiler-words`, which is dev-only, so in a
+  game clone, where GMs build scenarios, only its fault-instance half
+  runs (as built by chunk 7; it stands until ruled). Default
+  (proposed): the list moves to `tools/gm/spoiler-words`, on `main`,
+  read by both the lint and `publish.py`; it reveals nothing `main`
+  does not already carry, the GM's agent and skills naming every word.
+  Alternative: accept the fault-instance half on `main`. Owner's call
+  (what `main` carries); built by chunk 13a if moved (G7). Refs:
+  [master spec](versions/v1.2/master-spec.md#68-the-players-documentation) 6.8.
 
 ## v1.2: closed, kept until v1.2 is archived
 

@@ -266,3 +266,489 @@ chunk branches, are removed.
   - the READMEs, regenerated in chunk 13a (D788);
   - `publish.py`'s spoiler check doesn't read `bricks/CATALOGUE.md`
     (acceptable while `faults/` ships the same names).
+
+## Wave 2 (started 2026-12-03)
+
+- Chunks 4, 5, 6 and 7, run in that order (κ = 1). `v1.2-w2` is cut
+  from `dev` 7f42bd6c, in worktree
+  `/home/bastien/work/db_audit_gm-wt/v1.2-w2`.
+- v1.1's release gate hasn't run yet (it is due this evening). If its
+  fixes land on `dev`, `dev` is merged into `v1.2-w2` before wave 2's
+  gate.
+- Dispatched in parallel:
+  - security-advisor: G3's preflight, covering the 13 engine
+    (PGDG, LLVM) and the pair image. Chunk 4 waits for it.
+  - spec-writer: capture W2 in `panel-interfaces.md` and the
+    preflight read of chunks 4–7, one verdict per chunk, with plan
+    corrections applied on `v1.2-w2`.
+
+### G3 preflight (2026-12-03): cleared, go with conditions
+
+security-advisor's verdict is CLEAR. Every PostgreSQL 13 finding falls
+in the internal class (D648): the 13 node publishes no port, it is never
+`managed`, and players already hold its superuser.
+
+- **Pins:**
+  - `postgresql-13` and `postgresql-client-13`: `13.23-2.pgdg13+2`,
+    from PGDG trixie-pgdg main (`minor: "13.23"`, the last 13.x).
+    `pgdg-archive` serves the same build.
+  - `libpq5` stays at PGDG main's 19.x and must not be pinned to 13.
+    The build keeps asserting `libpq5 19.*`.
+  - `libllvm19` (`1:19.1.7-3+b1`) is a hard dependency of the 13
+    package, because JIT is built in. It stays unpinned, and its
+    version is recorded at the gate.
+  - If 13 keeps the extensions: `postgresql-13-cron`
+    `1.6.8-1.pgdg13+3` and `postgresql-13-pgaudit` `1.5.3-2.pgdg13+1`.
+  - pgCluu stays out.
+- **Conditions:**
+  1. The pins above, with `libpq5` at 19.\*.
+  2. 13 stays non-managed, and no web route reaches it.
+  3. The post-change check reads `dpkg-query` in the built 13 image at
+     wave 2's gate, and in the pair image at wave 3's gate.
+- **For the pair image (chunk 10):**
+  - keep `--no-install-recommends`, so `postgresql-19-jit` stays out;
+  - `pg_upgrade` and its dump are 19's;
+  - both majors' extension builds must be present for
+    `pg_upgrade --check`;
+  - the Dockerfile's guard (no `postgresql-1[0-8]`) becomes
+    engine-aware in chunk 4 and still forbids any other major.
+- **Findings:**
+  - NVD: 8 CVEs on 13.23 from 2026-05 (6473/6475/6477/6637 at 8.8,
+    6479 at 7.5, 6478, 6472, 6474). None has a fix on 13.
+  - About 90 later postgresql.org advisories very likely reach 13 too.
+  - LLVM 19: 3 open, none of them applicable.
+  - All are internal.
+- **Owner, optional, not blocking:** confirm that D648 covers a
+  deliberately EOL engine. The reason would read "throwaway game
+  content on unpublished overlay nodes, players are its superuser",
+  with a review when 13 leaves `engines:` or on 2027-06-01. Nothing has
+  been written or accepted.
+- **Draft `.tech` entry**, to apply at wave 2's gate (`cve-watch lint`
+  passed on a scratch copy):
+
+```toml
+[[platform]]
+name = "PostgreSQL 13 (legacy engine: postgres 0.7.0's 13 image and the 13+19 pair image)"
+exposure = "internal"
+version = "13.23"
+cpe = "cpe:2.3:a:postgresql:postgresql"
+source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at wave 2's gate). PGDG postgresql-13 and postgresql-client-13 13.23-2.pgdg13+2 (apt.postgresql.org trixie-pgdg main, also in apt-archive trixie-pgdg-archive; 13.23 of 2025-11-13 is 13's last release, end of support; -2 is packaging only: test dependencies, the nollvm build profile, the lib packages moved to component 13). libpq5 stays PGDG main's 19.x (postgresql-client-13 Depends libpq5 >= 13.23): never component 13's libpq5 13.23, which lacks 2026's libpq fixes (CVE-2026-6477, CVE-2025-12818's follow-ups). JIT is built into postgresql-13 (llvmjit.so, jit on by default in 13) and hard-Depends Debian libllvm19 1:19.1.7-3+b1 (trixie main, with libz3-4 4.13.3-1, libedit2, libffi8): OSV Debian:13 llvm-toolchain-19: 3 open, no fix, the tracker marks CVE-2026-13573/-13574 unimportant (crafted IR or bitcode crashing LLVM's CLI tools; PostgreSQL's JIT builds IR from its own expression trees, never from user bitcode) and CVE-2024-7883 is Arm CMSE only. EOL: no fixes after 13.23; NVD (cve-watch latest --version 13.23, 2026-12-03) matches 8, all of 2026-05-14 (CVE-2026-6472, -6473, -6474, -6475, -6477, -6478, -6479, -6637), and postgresql.org's later batches (2026-08, 2026-11-12) list only 15 to 18 although most core-server and contrib issues there very likely reach 13 too (master spec 10). Internal under D648 (game content: the postgres node publishes no port, no web route reaches it, 13 is never `managed`, its players are the superuser dba, so an authenticated-user code-execution CVE grants nothing a superuser lacks); a CVE reaching the host is flagged whatever the class (the brick runs cap_drop ALL plus nine capabilities, not privileged, no host path). The bastion keeps psql and libpq 19. Moves to exposed, and EOL then needs an owner decision, if 13 ever becomes managed or a web route reaches a 13 node. Watch: postgresql.org/support/security (for 14-18 issues likely to reach 13) and PGDG's trixie suite (13 leaving main for the archive only)"
+
+```
+
+### Wave preflight (2026-12-03): spec-writer, d72d640a, plan v5
+
+- **Capture W2** is written into `panel-interfaces.md` §8–§13: the kind
+  and a press, the state file, the loop, `valid_when`, what `render`
+  writes, and the press log. The lints are clean.
+- **Rulings:**
+  - D789: the kind, the press request, the state file and the front.
+    The request limits move to `implementation.yaml`'s top-level
+    `request_limits`.
+  - D790: the order is now **4, 6, 7, 5**, with the edges 6 → 5 and
+    7 → 5.
+  - D791: `valid_when` runs as root on a named node.
+  - D792: `repoint-apps` and `run-report`'s `on=`.
+  - D793: a press's course.
+- **Verdicts:**
+  - chunk 4: go with plan corrections. The pin counts are now 12
+    scenarios and 62 fixtures, and `validate.sh` is added.
+  - chunk 6: go with plan corrections; it is tested against a state
+    file written by hand.
+  - chunk 7: go.
+  - chunk 5: go with plan corrections. It depends on 6 and 7, and more
+    files are named.
+- **For the owner, defaults in force:**
+  - O364: a scheduled release that falls due while its app is frozen
+    is held and deployed after the unfreeze.
+  - The refusal texts (W2 §9.3) are the build's own, like O359.
+  - A failed non-repeatable press stays used.
+- G3's status is set in the gates table. Wave 2 is in progress.
+  Chunk 4 is next.
+
+### Chunk 4 merged (52747a60)
+
+- **Commits:** 90bc2407 (4a) and 741735d6 (4b).
+- **Stack tests,** under the lock:
+  - 19: 398 PASS, 0 FAIL, 8m31s;
+  - 13: 327 PASS, 0 FAIL, 8m09s;
+  - each covers the GM's reserve: on 19 through `reserved_connections`
+    2; on 13 through `superuser_reserved_connections`, 3 by default
+    with a floor of 2.
+- **Unit suite:** 2073 OK, 3 skipped. Every scenario and fixture loads at
+  0.7.0. The grep for a literal major in the scripts finds none.
+- **Image measurement (2026-12-03):**
+  - `postgres:0.7.0-pg19`: 266.3 MB, the same as 0.6.0;
+  - `0.7.0-pg13`: 434.9 MB, about 169 MB more, mostly libllvm19
+    (the spec estimated about 180 MB).
+  - Packages as G3 pinned them: `libpq5` 19.0-2.pgdg13+1, libllvm19
+    1:19.1.7-3+b1, no pgcluu.
+  - The shared-layer check wasn't reported; it is left to the gate.
+- **Fixes found while testing:**
+  - 13's programs warn when they can't enter the current directory,
+    which spoiled gm-restart-db's `postgres -C` read. The `gm-*`
+    wrappers and `clone-standby` now `cd /` first.
+  - In the stack test, the settings filter now ignores case.
+- **Deviations:**
+  - the 4a/4b split is by file, not by hunk; accepted, not rebuilt;
+  - 61 fixture pins, because fixture-engines keeps its own 0.6.0 copy;
+  - `partners/shared/nodes.yaml` was re-pinned;
+  - the fixture-local faults also got 0.7.0 in `applies_to`;
+  - the digests were regenerated.
+- **For the wave gate:**
+  - G3's post-change check and `.tech`;
+  - the other bricks' stack tests and `test_coherence.py`'s
+    `GM_TEST_PG_IMAGE` still use `postgres:0.6.0`; the gate decides
+    whether they move;
+  - the 13/19 shared-layer figure.
+- **Risks noted** (all 13-only): `check-psql --node` logs in as
+  gm_check over the network with no reserve; the GM's sessions show as
+  `postgres` with application_name gm_check; gm_check's grants are
+  visible in `\dp`.
+- **Figures:** 1 agent, 209 tool calls, 43.8M tokens in / 167k out,
+  max context 365k (**over 300k**: two 8-minute stack tests per engine,
+  run several times), $16.51.
+
+### Chunk 6 merged (a47d0a7a)
+
+- **Commits:** fff7135f (6a) and fe43f53a (6b).
+- **Checks:**
+  - the bastion stack test: 345 PASS, 0 FAIL;
+  - `request-stack-test.sh`, unchanged: 28 PASS, 0 FAIL;
+  - unit suite: 2073 OK.
+- **Re-pins:** 41 pins moved to bastion 0.10.0, and the two bastion
+  faults' `applies_to`. The digests were regenerated.
+- **Done when,** each item held:
+  - presses from the CLI and the form land in the spool, and about
+    nine malformed presses are refused before it;
+  - a greyed button, a running action and the history show from a
+    state written by hand;
+  - with the limits on, 20 concurrent presses give 16 written and 4
+    refused, and the form answers 429;
+  - a game without a panel shows nothing of it.
+- **Choices the capture left open** (none contradicts W2):
+  - the form passes the verb only to wrappers that take one;
+  - a posted kind that isn't the location's is refused with v1.1's
+    text;
+  - the request page keeps refreshing while its entry is `running`;
+  - the home's announcements: the `panel` service rewrites the home
+    from the entrypoint's copy at `/run/gm/home.html`;
+  - `/docs/panel-game` is listed under Tools;
+  - `/panel/` reloads every 15 s while an action runs;
+  - `docs/panel.md` is control-panel-player.md's Part 1, verbatim.
+- **For chunk 5** (pass it in its brief):
+  - the entrypoint refuses an initial state without `kind: panel`,
+    `format: 1`, a boolean `panel` and the `buttons`/`handouts`
+    arrays;
+  - `render` mounts it at `/opt/gm/panel/initial-state.json`;
+  - the loader's refusal of a panel without the
+    `panel.md: player/panel.md` seed mapping, and fixture-panel's
+    mapping;
+  - the top-level `request_limits`, GM side.
+- **For the wave gate:**
+  - `request-stack-test.sh` (and maybe `provider-stack-test.sh`)
+    checks for `bastion:0.9.0` and `postgres:0.6.0` images;
+  - the bastion stack test uses `postgres:0.6.0`;
+  - the fixture READMEs, `run-short-test.sh` and
+    `run-planted-test.sh`, and the generated scenario READMEs still
+    name bastion 0.9.0 and postgres 0.6.0. The scenario READMEs are
+    regenerated in 13a (D788); the rest is for the gate.
+- **Risks:**
+  - a game with scheduled handouts and no panel isn't covered by the
+    stack test;
+  - the 15 s reload during a running action can reset a choice being
+    made;
+  - if the `panel` service fails, the home shows no announcements.
+- **Figures:** 1 agent, 142 tool calls, 35.0M tokens in / 146k out,
+  max context 367k (**over 300k**, mostly stack-test cycles even with
+  the output going to a file), $13.34.
+
+### Chunk 7 merged (5ac6552e)
+
+- **Commit:** 791b8822.
+- **Checks:** unit suite 2102 OK. `fixture-panel`'s page is generated
+  and equals a fresh generation.
+- **Done when,** each item held:
+  - the page has Part 3's shape;
+  - a fault id, title or parameter value, or a spoiler word, in a
+    player field refuses the scenario;
+  - a stale page refuses it (the digests of the expanded panel and the
+    template);
+  - with `gm/` deleted, the page is byte-identical.
+- Computed choices are described on the page, not listed, so it needs
+  no date (D789 doesn't apply).
+- **Outside the Files list:**
+  - `.claude/game-assistant.settings.json` turns `control-panel` off,
+    with its test; `publish.py`'s skills check requires it;
+  - `test_panelspec.py` regenerates the page after each edit.
+- **Sent to spec-writer:**
+  1. `game-mode/spoiler-words` is dev-only, so on `main` the lint checks
+     fault instances only.
+  2. Part 3's "(holds: the nightly report)" note on Freeze is left out:
+     the held jobs live only inside Freeze's actions, which the
+     generator may not read.
+- **For chunk 13:** OpenCode's `game-master.md` allow-list has to add
+  `control-panel`, plus the GM definitions' helper lists and Setup
+  step 2.
+- **For chunk 5:** the `panel.md: player/panel.md` mapping and the
+  refusal of a panel without its page.
+- **Risk:** parameter values are matched literally, so a short or
+  common value ("shop") refuses ordinary wording.
+- **Figures:** 1 agent, 66 tool calls, 7.6M tokens in / 60k out, max
+  context 165k, $3.42.
+
+### Chunk 7's gaps settled (spec-writer, 40170ab7, plan v6)
+
+- **D794:** Freeze's "(holds: …)" note stays. The expanded panel gets
+  `holds` on every button, and the cutover's Freeze button carries its
+  `held_jobs`. The generator prints the field and the lint checks it.
+  This is built in chunk 5 (`panelspec.py` and `panelpage.py`, with a
+  new Done-when line).
+- **O365, for the owner:** where the spoiler-word list lives on
+  `main`. Recommended: move it to `tools/gm/spoiler-words`, which
+  `panelpage.py` and `publish.py` would both read; the list is GM
+  vocabulary. The alternative is the build as it is. New gate G7 holds
+  the move, as a line in chunk 13a; chunk 5 isn't affected.
+
+### Chunk 5a merged (6fcc42b0)
+
+- **Commit:** 34789da0.
+- **Built:** `tools/gm/panel.py` (the kind, the loop, the press rules,
+  the state, the log through `requests.py`, recovery), the unit's
+  lifecycle in deploy, restart, clean restart, teardown and `fit`'s
+  set-aside, and `gmctl panel run|status|stop`.
+- **Tests:** 35 in `test_panel.py`. The full suite ran with 2 failures,
+  both fixed; the affected modules pass again, but the full suite
+  wasn't rerun, so 5b runs it.
+- **Done when:**
+  - items 1 and 4 hold;
+  - items 2, 3 and 5 (`holds`) are left to 5b.
+- **Deviation, no behaviour change:** the press log's events put their
+  keys in `requests.py`'s order (head, subject, `status`/`message`,
+  then the kind's keys), not in W2 §13.2's example order. The names
+  match. For spec-writer to note in §13.2 with the wave's other spec
+  touches; `requests.py` stays unchanged.
+- **For 5b:**
+  - `Panel(dispatch=...)` for the actions;
+  - `Panel.valid_when`;
+  - the hook `Panel.deliver_scheduled()`;
+  - `render`'s `panel_state_configs`, the release mounts and
+    `request_limits`;
+  - `panelspec` (connections, `holds`), `model.py`'s `valid_when`,
+    the seed refusal and the mapping;
+  - confirm `action_nodes` (§10.4);
+  - the stack test and the latency measurement.
+- **Figures:** see 5b's entry (`agent-stats chunk 5` covers both).
+
+### Chunk 5b merged (7ddb5d38): every chunk of wave 2 is merged
+
+- **Commit:** 24ef7dae.
+- **Checks:**
+  - full unit suite: 2171 OK;
+  - `panel-stack-test.sh`: 26/26 on bastion 0.10.0, postgres 0.7.0 and
+    scheduler 0.5.0, in about 4 minutes;
+  - `test_panel.py`: 57 tests.
+- **Done when,** items 1–5 held:
+  - the actions run on the producer node;
+  - a duplicate press is refused;
+  - an early press is logged with its `valid_when`;
+  - the handout is delivered at hand-over + 1 min;
+  - the loader refuses both cases;
+  - `holds` shows on Freeze's row.
+- **Press latency** (ten form presses): median 4796 ms; two earlier
+  runs gave 3965 and 4124 ms. The loop's 5 s round sets most of it.
+- **Deviations:**
+  1. A 5a bug: a stage change alone didn't rewrite the state file, so
+     the panel stayed closed after the hand-over until an event came.
+     The fix writes on a stage change too, at most once a round, and
+     adds a trigger to W2 §9.1.
+  2. 5b's reading of the retries in W2 §10.5:
+     - a failed handout is retried each round, its failure logged
+       once;
+     - a `held` release is logged once per node and release;
+     - a failed status read or a refused deploy fails without a retry;
+     - a deploy refused because the node is frozen counts as `held`.
+  3. The loader refuses a panel without a bastion, which W2 implies.
+  4. Outside the Files list:
+     - `scenario-format` SKILL.md and its answer-key template
+       (`valid_when` forms, the `panel.md` mapping);
+     - `game-master-setup` SKILL.md (the request limits);
+     - `gmctl fit --request-limits`'s help.
+  5. The stack test adds the `shop_app`/`shop_reports` roles to its
+     throwaway copy of fixture-panel; the fixture is unchanged.
+- 5a's `action_nodes` is confirmed.
+- **Risks:**
+  - when `deploy-release` fails on some nodes and succeeds on others,
+    the rebuilt list counts it on no node, so `run-report`'s `on=`
+    could read the wrong jobs.yaml;
+  - games fitted before 5b are told by `render` to fit again.
+- **Figures** (chunk 5, both halves): 2 agents, 252 tool calls, 52.4M
+  tokens in / 188k out, max context 343k (**over 300k**, 5b's stack
+  test and latency runs), $16.81.
+- **Next:**
+  - spec-writer notes W2 §13.2's key order, §9.1's trigger, §10.5's
+    retries and the bastion refusal;
+  - then the wave gate.
+  - v1.1's release gate hasn't landed on `dev` yet (`dev` is still
+    7f42bd6c at 18:50).
+
+### Wave 2 gate (2026-12-03, armenelos, 18:51–19:43 CET)
+
+Run by a coding-executor on `v1.2-w2`. The load average was 17.8 at
+18:51, from other sessions' `node` processes, and dropped to 1.6–3.2
+from 18:54 to the end. The `ignition-lab` stack and `ollama` ran
+throughout and were left alone.
+
+| Item | Result | Time |
+|---|---|---|
+| Full unit suite | 2171 OK, 3 skipped | 546 s |
+| Scheduler unit tests | 136 OK | 241 s |
+| `sh -n` / `perl -c` / `py_compile` | 388 / 23 / 512 files, 0 failures (the bastion's Perl needs `-I …/usr/local/lib/gm` on the host) | 3 s |
+| postgres stack test, 19 | 398 PASS, 0 FAIL | 457 s |
+| postgres stack test, 13 | 327 PASS, 0 FAIL | 462 s |
+| bastion stack test | 345 PASS, 0 FAIL | 367 s |
+| `provider-stack-test.sh` | 37 PASS (clean restart 13 s) | 256 s |
+| `request-stack-test.sh` | 28 PASS | 292 s |
+| `panel-stack-test.sh` | 26/26; median press latency 4980 ms | 162 s |
+| GM smoke, `bookshop-new-server` | 19/19, "VERDICT: PASS" in 2 turns | 33 s, $0.08 |
+
+- **Builds:** cached builds confirm the tested images: pg19
+  `541cfdd4cafc`, pg13 `92098b2af9e6`, bastion `90bfcbaa7677`.
+- **Image measurement:**
+  - `0.7.0-pg19` is 266.3 MB and `0.7.0-pg13` is 435.0 MB, so 13 is
+    168.7 MB more (spec: about 180 MB).
+  - The images share 4 of their 9 layers: the base, the two
+    s6-overlay layers and `COPY rootfs`. The engine layers are 187 MB
+    on 19 and 355 MB on 13.
+  - **Finding:** four small layers after the engine (about 114 kB) are
+    rebuilt per engine, because each RUN declares `ARG ENGINE` and
+    holds the engine's path, motd and file times. Spec 5.5's "share
+    every layer but the engine's" holds in substance. For the owner:
+    accept it, or have the Dockerfile restructured (chunk 10 touches
+    it).
+- **Smoke:** the GM smoke's first attempt was refused Bash approval
+  in a headless session ($0.21). The rerun's shim passes
+  `--allowedTools` for the smoke script alone.
+- **Fixes on the wave branch:**
+  1. 8de53b8e: v1.1's provider, request and managed tests check for
+     `bastion:0.10.0` and `postgres:0.7.0`.
+  2. 5aedc04c: the other bricks' stack tests, `test_coherence.py`'s
+     `GM_TEST_PG_IMAGE` and three brick docs move to `postgres:0.7.0`.
+  3. 08f75b16: the "Supported faults" sections of the postgres and
+     bastion docs, with one new sentence on the 0.6.0 lists.
+  4. 0e225b90: plain version mentions in 37 fixture READMEs, the
+     fixtures' run scripts, the smoke scripts, `calibrate-f10` and the
+     dev README's brick list (the scheduler there moved to 0.5.0, left
+     over from wave 1).
+- **Left alone:**
+  - the remarks recording when something was added;
+  - fixture-engines' 0.6.0 and the tests that use 0.6.0 on purpose;
+  - `skerrow-ferries-cloud`'s comments and
+    `faults/managed-pending-reboot/checks/fixed.sh`'s message, which
+    are game content;
+  - the test-script headers still naming scheduler 0.4.0;
+  - the `DeprecationWarning` at `model.py:5602`.
+- **Next:** G3's post-change check and the `.tech` entry for 13,
+  dispatched to security-advisor.
+
+### G3 post-change check (security-advisor, 6110da7c): CLEAR
+
+- **The 13 image meets every preflight condition:**
+  - 13.23-2.pgdg13+2;
+  - `libpq5` 19.0-2.pgdg13+1;
+  - libllvm19 1:19.1.7-3+b1;
+  - the cron and pgaudit pins;
+  - no pgcluu and no other major.
+- The 19 image is identical to 0.6.0's packages, and bastion 0.10.0 to
+  0.9.0's.
+- **Findings:**
+  - the 8 internal CVEs on 13.23 are unchanged, and 19.0 has none;
+  - no exposed finding was introduced or fixed (22 exposed, the same
+    as the morning's sweep).
+- **`.tech`:**
+  - a new PostgreSQL 13.23 entry (internal, D648);
+  - `[stack]`, the header and the 19 entry updated;
+  - `cve-watch lint` clean.
+- G4's 13 entry is done. The pair image is read at wave 3's gate.
+- **Still the owner's, optional:** confirm that D648 covers a
+  deliberately EOL engine. Nothing has been accepted.
+- **Before the merge:** `doc-ids compare dev v1.2-w2` found 0
+  collisions. `dev` is still 7f42bd6c: v1.1's release gate hasn't
+  landed.
+
+### Report to the owner (2026-12-03 ~19:50)
+
+Wave 2 is gated:
+- chunks 4, 6, 7 and 5 are merged, none moved;
+- the gate passed with four version fixes;
+- G3's post-change check is CLEAR.
+
+The cost is below.
+
+**Owner, to decide:**
+- the merge into `dev` (and a push);
+- the layer finding;
+- O365;
+- the EOL confirmation;
+- O356–O364 and the Roll back retry; defaults in force.
+
+### Wave 2 figures
+
+### v1.2 wave 2
+
+- Time: 2026-12-03 13:48 → 2026-12-03 19:47 (5h58)
+- Agents: 12 · tool calls: 1,006 · model turns: 1,002
+- Tokens in: 177.7M (fresh 2k, cache write 3.3M, cache read 174.4M) · out: 811k
+- Max context: 367k (coding-leader: v1.2 chunk 6: bastion 0.10.0)
+- Cost: $68.25 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: 2ffbe275, 50aff1f6
+
+### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 5 | 669 | 138.8M | 561k | $50.08 | 73% | 367k |
+| spec-writer | 3 | 114 | 14.8M | 112k | $6.96 | 10% | 253k |
+| driver (top level) | 1 | 47 | 8.7M | 55k | $4.77 | 7% | 206k |
+| coding-executor | 1 | 101 | 10.4M | 41k | $3.63 | 5% | 152k |
+| security-advisor | 2 | 75 | 4.9M | 42k | $2.81 | 4% | 107k |
+
+### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 1 | 209 | 43.8M | 167k | $16.51 | 24% | 365k |
+| 5a | 1 | 77 | 12.4M | 76k | $5.02 | 7% | 231k |
+| 5b | 1 | 175 | 40.0M | 112k | $11.80 | 17% | 343k |
+| 6 | 1 | 142 | 35.0M | 146k | $13.34 | 20% | 367k |
+| 7 | 1 | 66 | 7.6M | 60k | $3.42 | 5% | 165k |
+| outside chunks |  |  |  |  | $18.17 | 27% |  |
+
+### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 9 | 1% |  | 10k |
+| doc-get | 11 | 1% |  | 20k |
+| plan | 48 | 5% | 12 | 106k |
+| spec | 62 | 6% | 7 | 265k |
+| other docs | 136 | 14% | 30 | 320k |
+| source | 310 | 31% | 71 | 817k |
+| git | 53 | 5% |  | 71k |
+| shell other | 345 | 34% | 43 | 694k |
+| skills | 2 | 0% |  | 66 |
+| other files | 17 | 2% | 5 | 205k |
+| other tools | 13 | 1% |  | 14k |
+
+### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.2 chunk 6: bastion 0.10.0 | 142 | 367k | $13.34 |
+| ! coding-leader | v1.2 chunk 4: postgres 0.7.0 | 209 | 365k | $16.51 |
+| ! coding-leader | v1.2 chunk 5b: panel actions | 175 | 343k | $11.80 |
+| spec-writer | Capture W2 for v1.2 wave 2 | 80 | 253k | $5.67 |
+| coding-leader | v1.2 chunk 5a: panel loop | 77 | 231k | $5.02 |
+(! = over 300k tokens of context)
+
+Contexts over 300k: chunk 4 (365k), chunk 6 (367k) and 5b (343k). In
+each, the brick's stack tests ran several times, 4 to 8 minutes a run,
+even with their output sent to a file. Splitting 5 into two owners kept
+5a at 231k.

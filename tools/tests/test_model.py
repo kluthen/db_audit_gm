@@ -161,8 +161,8 @@ class TestRefusals(RefusalAsserts, ScenarioCopyTest):
 
     def test_pinned_version_mismatch(self):
         self.edit_yaml("scenario.yaml",
-                       lambda d: self.node(d, "db")["brick"].update(version="0.7.0"))
-        self.assertRefused("nodes[db].brick", "0.7.0", "0.6.0")
+                       lambda d: self.node(d, "db")["brick"].update(version="0.8.0"))
+        self.assertRefused("nodes[db].brick", "0.8.0", "0.7.0")
 
     def test_unknown_brick(self):
         self.edit_yaml("scenario.yaml",
@@ -326,8 +326,8 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-monitoring")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.9.0", "catalog"),
-            "db": ("postgres", "0.6.0", "catalog"),
+            "bastion": ("bastion", "0.10.0", "catalog"),
+            "db": ("postgres", "0.7.0", "catalog"),
             "prometheus": ("prometheus", "0.2.2", "catalog"),
             "exporter": ("postgres-exporter", "0.2.1", "catalog"),
             "grafana": ("grafana", "0.4.0", "catalog")})
@@ -393,8 +393,8 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-load")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.9.0", "catalog"),
-            "db": ("postgres", "0.6.0", "catalog"),
+            "bastion": ("bastion", "0.10.0", "catalog"),
+            "db": ("postgres", "0.7.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
             "producer": ("scheduler", "0.5.0", "catalog"),
             "consumer": ("scheduler", "0.5.0", "catalog"),
@@ -3001,9 +3001,9 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.9.0"), "db": ("postgres", "0.6.0"),
+            "bastion": ("bastion", "0.10.0"), "db": ("postgres", "0.7.0"),
             "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.5.0"),
-            "consumer": ("scheduler", "0.5.0"), "reporting": ("postgres", "0.6.0"),
+            "consumer": ("scheduler", "0.5.0"), "reporting": ("postgres", "0.7.0"),
             "bi": ("scheduler", "0.5.0"), "crm": ("scheduler", "0.5.0"),
             "gateway": ("scheduler", "0.5.0"), "prometheus": ("prometheus", "0.2.2"),
             "exporter": ("postgres-exporter", "0.2.1"), "grafana": ("grafana", "0.4.0")})
@@ -3185,8 +3185,8 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         shutil.copytree(src, self.scenario / "faults" / fid)
         def edit(d):
             d["id"] = fid
-            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.6.0"]},
-                                          {"id": "bastion", "versions": ["0.9.0"]}]
+            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.7.0"]},
+                                          {"id": "bastion", "versions": ["0.10.0"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
                                                "change": "random_page_cost = 4.0"}]
@@ -3268,7 +3268,7 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: monitoring listed more than once",
                            f"{self.S}: nodes[db].options: pgcluu is not an option of brick "
-                           "postgres 0.6.0 (it declares monitoring")
+                           "postgres 0.7.0 (it declares monitoring")
 
     def test_no_access_only_on_a_brick_declaring_it(self):
         self.on_node("exporter", lambda n: n.update(write_policy="no-access"))
@@ -3290,7 +3290,7 @@ class TestOptionRefusals(V05CopyTest):
     def test_fault_naming_an_option_the_brick_lacks(self):
         self.local_fault("fx-other", lambda d: d.update(requires_option="pgcluu"))
         self.instance("f9", "fx-other", "db")
-        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.6.0 "
+        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.7.0 "
                            "of node db does not declare")
 
     def test_fault_definition_never_both(self):
@@ -4861,7 +4861,7 @@ class TestRegisterRefusals(RegisterCopyTest):
         def fault(d):
             d["id"] = "fixture-register-change"
             d["family"] = "security"
-            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.9.0"]}]
+            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.10.0"]}]
             d["injection"]["seed_changes"] = [{"file": "data-register.md",
                                                "change": "the handout as the skill wrote it"}]
         self.edit_yaml("faults/fixture-register-change/fault.yaml", fault)
@@ -6282,7 +6282,7 @@ class FogbankCopyTest(RefusalAsserts, ScenarioCopyTest):
     """Each test works on a fresh copy of fixture-fogbank: a bastion, db (a
     managed-db server, mem.m, shared_buffers {memory}/4 in its parameter set,
     pg_stat_statements enabled) and archive (a vm server, std.s), both on the
-    scenario's own postgres 0.6.0; f1 a seed-file fault on archive."""
+    scenario's own postgres 0.7.0; f1 a seed-file fault on archive."""
 
     S = "scenario.yaml"
 
@@ -6318,7 +6318,7 @@ class TestFogbankFixture(unittest.TestCase):
         sc = model.load_scenario(FIXTURE_FOGBANK)
         self.assertEqual(sc.id, "fixture-fogbank")
         self.assertEqual(sc.bricks["db"].source, "catalog")
-        self.assertEqual(sc.bricks["db"].version, "0.6.0")
+        self.assertEqual(sc.bricks["db"].version, "0.7.0")
         self.assertEqual([n["name"] for n in sc.nodes if model.is_server(n)], ["db", "archive"])
         self.assertEqual({n["name"]: n["provider"]["kind"] for n in sc.nodes
                           if model.is_server(n)}, {"db": "managed-db", "archive": "vm"})
@@ -6379,15 +6379,15 @@ class TestServerRefusals(FogbankCopyTest):
         self.assertRefused("nodes[archive].provider.kind: bare-metal is not vm or managed-db")
 
     def test_managed_db_needs_postgres_0_6_0(self):
-        # A scenario-local postgres at 0.5.9: the catalog's 0.6.0, its version
+        # A scenario-local postgres at 0.5.9: the catalog's 0.7.0, its version
         # lowered (the fixture itself uses the catalog's brick).
         local = self.scenario / "bricks" / "postgres"
         shutil.copytree(REPO_ROOT / "bricks" / "postgres", local,
                         ignore=shutil.ignore_patterns("tests", "rootfs"))
         path = local / "brick.yaml"
         text = path.read_text()
-        self.assertIn("\nversion: 0.6.0\n", text)
-        path.write_text(text.replace("\nversion: 0.6.0\n", "\nversion: 0.5.9\n"))
+        self.assertIn("\nversion: 0.7.0\n", text)
+        path.write_text(text.replace("\nversion: 0.7.0\n", "\nversion: 0.5.9\n"))
         def pin(d):
             for name in ("db", "archive"):
                 self.node(d, name)["brick"]["version"] = "0.5.9"
@@ -6822,9 +6822,9 @@ class TestEnginesFixture(unittest.TestCase):
     def test_catalog_scenarios_record_the_default_engine(self):
         sc = model.load_scenario(FIXTURE_SCENARIO)
         self.assertEqual(sc.bricks["db"].engine, "19")
-        self.assertIsNone(sc.bricks["db"].engine_entry)            # no engines: yet
+        self.assertEqual(sc.bricks["db"].engine_entry["status"], "current")   # engines: from 0.7.0
         self.assertEqual(model.brick_pin(sc.bricks["db"]),
-                         {"id": "postgres", "version": "0.6.0", "engine": "19"})
+                         {"id": "postgres", "version": "0.7.0", "engine": "19"})
         self.assertIn("/var/lib/postgresql/19/data",
                       [v["path"] for v in sc.bricks["db"].data["volumes"]])
 
@@ -6914,7 +6914,7 @@ class TestEnginePinRefusals(EnginesCopyTest):
         def edit(d):
             self.node(d, "bastion")["brick"]["engine"] = "11"
         self.edit_yaml(self.S, edit)
-        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.9.0 declares "
+        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.10.0 declares "
                            "no engines: its one engine is 10.0")
 
     def test_implicit_engine_pinned_explicitly(self):
@@ -6944,7 +6944,7 @@ class TestEnginePinRefusals(EnginesCopyTest):
         def edit(d):
             self.node(d, "bastion")["brick"]["pair"] = "19"
         self.edit_yaml(self.S, edit)
-        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.9.0 declares no engines")
+        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.10.0 declares no engines")
 
 
 class TestBrickEngineRefusals(EnginesCopyTest):
@@ -7118,14 +7118,16 @@ class TestFaultAndDomainEngineRefusals(EnginesCopyTest):
 
 class TestManagedEngineRefusal(FogbankCopyTest):
     """A managed-db server on an engine without `managed` (master spec 5.2):
-    fixture-fogbank's db is a managed-db server on postgres 0.6.0, here
-    fixture-engines' own brick, with engines:."""
+    fixture-fogbank's db is a managed-db server on postgres 0.7.0, here
+    fixture-engines' own brick (0.6.0) given the scenario's pinned version."""
 
     def give_engines(self, managed):
         shutil.copytree(FIXTURE_ENGINES / "bricks" / "postgres",
                         self.scenario / "bricks" / "postgres")
 
         def edit(d):
+            d["version"] = "0.7.0"
+            d["image"] = "127.0.0.1:5000/dbagm/postgres:0.7.0"
             next(e for e in d["engines"] if e["engine"] == "19")["managed"] = managed
         self.edit_yaml("bricks/postgres/brick.yaml", edit)
 
@@ -7135,7 +7137,7 @@ class TestManagedEngineRefusal(FogbankCopyTest):
 
     def test_engine_without_managed_refused(self):
         self.give_engines(False)
-        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.6.0, "
+        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.7.0, "
                            "which has no managed mode")
 
     def test_brick_without_engines_keeps_v1_1(self):
@@ -7368,3 +7370,63 @@ class TestScheduledRefusals(ChangeCopyTest):
             s["releases"][0]["apps"] = ["producer"]
         self.scheduled(fix)
         self.assertEqual(self.load().scheduled["releases"][0]["at"], 30)
+
+
+# --- v1.2: the panel's player side (chunk 7; master spec 6.8) ----------------------
+
+class TestPanelPlayerSide(RefusalAsserts, ScenarioCopyTest):
+    """The loader's lint of the panel's player fields and its staleness
+    check of player/panel.md, on a fresh copy of fixture-panel."""
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-panel"
+        shutil.copytree(FIXTURE_PANEL, self.scenario)
+
+    def button(self, bid, **change):
+        def edit(d):
+            next(b for b in d["panel"]["buttons"] if b["id"] == bid).update(change)
+        self.edit_yaml("scenario.yaml", edit)
+        from tools.gm import panelpage
+        panelpage.generate(self.scenario)
+
+    def test_loads(self):
+        self.load()
+
+    def test_a_field_naming_a_fault_instance_refuses(self):
+        self.button("run-job", description="Rebuilds the index on customer_id now.")
+        missing = self.assertRefused(
+            "scenario.yaml: panel.buttons[run-job].description: names fault instance f2's "
+            "parameter value 'customer_id': a player field gives nothing away")
+        self.assertEqual(len(missing), 1)
+        self.button("run-job", description="Runs the fixture-job-timezone check.")
+        self.assertRefused("names fault instance f3's fault id 'fixture-job-timezone'")
+        self.button("run-job", description="Runs it.",
+                    ack={"done": "Random_page_cost left at the spinning-disk default on SSD "
+                                 "storage, at {time}"})
+        self.assertRefused("panel.buttons[run-job].ack.done: names fault instance f1's title")
+
+    def test_a_spoiler_word_refuses(self):
+        self.button("run-report", confirm="This runs the planted report. Continue?")
+        self.assertRefused("scenario.yaml: panel.buttons[run-report].confirm: names the "
+                           "spoiler word 'planted'")
+
+    def test_a_stale_page_refuses(self):
+        def edit(d):
+            d["panel"]["teams"]["ops"] = "Operations"
+        self.edit_yaml("scenario.yaml", edit)
+        missing = self.assertRefused("player/panel.md: generated_from: scenario.yaml panel: "
+                                     "(expanded) changed since the page was generated (its "
+                                     "digest differs): stale page: regenerate with the "
+                                     "control-panel skill")
+        self.assertEqual(len(missing), 1)
+
+    def test_a_page_without_a_panel_refuses(self):
+        self.edit_yaml("scenario.yaml", lambda d: d.pop("panel"))
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.pop("panel"))
+        self.assertRefused("player/panel.md: the scenario declares no panel: remove the page")
+        (self.scenario / "player" / "panel.md").unlink()
+        self.assertRefused("player/panel.md: missing file (nodes[bastion].seed_files.panel.md)")
+        self.edit_yaml("scenario.yaml", lambda d: self.node(d, "bastion")["seed_files"].pop(
+            "panel.md"))
+        self.load()

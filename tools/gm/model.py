@@ -1476,6 +1476,7 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
     _check_issues(data, nodes, bricks, faults, expectation_ids(answer_key), out,
                   false_alarm_ids(answer_key), change_issue_ids(answer_key))
     _check_v12(data, nodes, bricks, answer_key, sdir, out)
+    _check_panel_page(data, faults, sdir, out)
     _check_designed_for(data, nodes, out)
     _check_customer_timezone(nodes, scheduled, sdir, out)
     _check_retention(data, nodes, bricks, faults, scheduled, minimum, sdir, out)
@@ -9403,14 +9404,60 @@ def _check_v12(data, nodes, bricks, answer_key, sdir, out):
     buttons = panelspec.button_ids(panel)
     by_name = {n.get("name"): n for n in nodes}
     _check_scheduled(data, by_name, sdir, out)
+    _check_panel_seed(data, panel, by_name, out)
     if not isinstance(answer_key, dict):
         return
-    if "panel" in answer_key:
-        answer_key["panel"] = _check_answer_panel(answer_key["panel"], panel, buttons, sdir, out)
     if "changes" in answer_key:
         answer_key["changes"] = _check_changes(answer_key["changes"], data, by_name, bricks,
                                                buttons, sdir, out)
+    if "panel" in answer_key:
+        answer_key["panel"] = _check_answer_panel(answer_key["panel"], panel, buttons, sdir, out,
+                                                  _list(answer_key.get("changes")), by_name)
     _check_mappings(answer_key, sdir, out)
+
+
+PANEL_SEED = "panel.md"
+PANEL_SEED_FILE = "player/panel.md"
+
+
+def _check_panel_seed(data, panel, by_name, out):
+    """A scenario with a panel maps the game's page on its bastion,
+    `panel.md: player/panel.md` (capture W2 §12.3)."""
+    if panel is None:
+        return
+    bastions = [n for n in by_name.values() if isinstance(n, dict) and n.get("role") == "bastion"]
+    if not bastions:
+        out.append("scenario.yaml: panel: no bastion node (the panel's page, spool and state "
+                   "file are on it)")
+        return
+    for node in bastions:
+        if _dict(node.get("seed_files")).get(PANEL_SEED) != PANEL_SEED_FILE:
+            out.append(f"scenario.yaml: nodes[{node.get('name')}].seed_files.{PANEL_SEED}: a "
+                       f"scenario with a panel maps {PANEL_SEED}: {PANEL_SEED_FILE}, the "
+                       "game's page (capture W2 §12.3)")
+
+
+def _check_panel_page(data, faults, sdir, out):
+    """The panel's player side (master spec 6.8): every player field linted
+    against the game's spoiler words and every fault instance's fault id,
+    title and parameter values; the game's page, player/panel.md, refused
+    when stale. A panel that does not expand is _check_v12's to report."""
+    from . import panelpage, panelspec   # both read model; imported here, not at the top
+    problems = []
+    panel = panelspec.check(data, sdir, problems)
+    if problems:
+        return
+    if panel is not None:
+        instances = []
+        for inst in _list(_dict(data).get("fault_instances")):
+            if not isinstance(inst, dict):
+                continue
+            definition = faults.get(inst.get("id"))
+            fid = definition.id if definition else _dict(inst.get("fault")).get("id")
+            title = _dict(definition.data).get("title") if definition else None
+            instances.append((inst.get("id"), fid, title, inst.get("parameters")))
+        panelpage.lint(panel, instances, panelpage.spoiler_words(), out)
+    panelpage.check(panel, sdir, out)
 
 
 def _gm_file_problem(sdir, rel):
@@ -9424,10 +9471,24 @@ def _gm_file_problem(sdir, rel):
     return None
 
 
-def _check_answer_panel(value, panel, buttons, sdir, out):
+def _valid_when_node(bid, changes, by_name):
+    """The node a bare `valid_when` path runs on (capture W2 §11): the
+    `to.node` of the change whose panel_path holds the button, else the
+    scenario's only postgres node; None for neither."""
+    for change in changes:
+        if isinstance(change, dict) and bid in _list(change.get("panel_path")) \
+                and isinstance(change.get("to"), dict) and change["to"].get("node") in by_name:
+            return change["to"]["node"]
+    postgres = [name for name, n in by_name.items() if node_brick_id(n) == POSTGRES_BRICK]
+    return postgres[0] if len(postgres) == 1 else None
+
+
+def _check_answer_panel(value, panel, buttons, sdir, out, changes=(), by_name=None):
     """The answer key's panel: (master spec 6.3, 7.1; capture W1 §4): keyed
-    by declared button ids; valid_when files under gm/. Returned
+    by declared button ids; each valid_when a path under gm/ or `{script,
+    on}`, loaded as `{script, on}` (capture W2 §11; spec D791). Returned
     normalised."""
+    by_name = by_name or {}
     label = "gm/answer-key.yaml"
     if not isinstance(value, dict):
         out.append(f"{label}: panel: not a map of button id -> its GM side")
@@ -9445,21 +9506,42 @@ def _check_answer_panel(value, panel, buttons, sdir, out):
         for key in entry:
             if key not in ANSWER_PANEL_KEYS:
                 out.append(f"{p}.{key}: not one of {', '.join(ANSWER_PANEL_KEYS)}")
-        valid_when = entry.get("valid_when", [])
-        if not (isinstance(valid_when, list) and all(isinstance(v, str) for v in valid_when)):
-            out.append(f"{p}.valid_when: not a list of check paths under gm/")
-            valid_when = []
-        for rel in valid_when:
-            problem = _gm_file_problem(sdir, rel)
+        written = entry.get("valid_when", [])
+        if not isinstance(written, list):
+            out.append(f"{p}.valid_when: not a list of checks (a path under gm/, or "
+                       "{script, on})")
+            written = []
+        valid_when = []
+        for item in written:
+            if isinstance(item, str):
+                script, on = item, None
+            elif isinstance(item, dict) and set(item) == {"script", "on"} \
+                    and isinstance(item["script"], str) and isinstance(item["on"], str):
+                script, on = item["script"], item["on"]
+            else:
+                out.append(f"{p}.valid_when: {item!r} is neither a path under gm/ nor "
+                           "{script: <path under gm/>, on: <node>}")
+                continue
+            problem = _gm_file_problem(sdir, script)
             if problem:
                 out.append(f"{p}.valid_when: {problem}")
+            if on is None:
+                on = _valid_when_node(bid, changes, by_name)
+                if on is None:
+                    out.append(f"{p}.valid_when: {script}: no node to run it on (no change's "
+                               "panel_path holds the button, and the scenario has not exactly "
+                               f"one postgres node): write {{script: {script}, on: <node>}}")
+                    continue
+            elif on not in by_name:
+                out.append(f"{p}.valid_when: {script}: on {on} is not a node")
+            valid_when.append({"script": script, "on": on})
         expected = entry.get("expected")
         if expected is not None and not isinstance(expected, dict):
             out.append(f"{p}.expected: not a map")
         judged = entry.get("judged")
         if judged is not None and not isinstance(judged, str):
             out.append(f"{p}.judged: not a text")
-        result[bid] = {"valid_when": list(valid_when), "expected": expected, "judged": judged}
+        result[bid] = {"valid_when": valid_when, "expected": expected, "judged": judged}
     return result
 
 

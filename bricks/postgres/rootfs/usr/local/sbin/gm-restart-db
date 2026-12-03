@@ -9,13 +9,23 @@
 # server down. The restart goes through s6 (fast shutdown, then start);
 # the container keeps running.
 set -u
+# From /, which every user can enter: PostgreSQL's programs before 14 warn on
+# stderr when they cannot enter the caller's directory (a player's home).
+cd /
 PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
-PGBIN=/usr/lib/postgresql/19/bin
-PGDATA=/var/lib/postgresql/19/data
+# The engine's major (v1.2 capture W1 §2.3): the image's PG_MAJOR, as
+# s6-overlay keeps the container's environment, never the caller's.
+PG_MAJOR=$(cat /run/s6/container_environment/PG_MAJOR 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) echo "gm-restart-db: the container's environment names no engine (PG_MAJOR)" >&2; exit 1 ;;
+esac
+PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
+PGDATA=/var/lib/postgresql/$PG_MAJOR/data
 SERVICE=/run/service/postgres
 WAIT=60
-RESERVED=2    # reserved_connections, as in s6-rc.d/postgres/run
+RESERVED=2    # the GM's reserve, as in s6-rc.d/postgres/run: reserved_connections
+              # from 16; below, the floor of superuser_reserved_connections
 
 if [ "$#" -ne 0 ]; then
     echo "usage: sudo gm-restart-db (no arguments)" >&2
@@ -25,11 +35,18 @@ fi
 as_postgres() { runuser -u postgres -- env HOME=/var/lib/postgresql "$@"; }
 # setting <name>: the value the live files give it, with the run script's
 # command line (s6-rc.d/postgres/run).
+if [ "$PG_MAJOR" -ge 16 ]; then
+    reserve_option="-c reserved_connections=$RESERVED"
+    hba_file_name=file_name
+else
+    reserve_option=
+    hba_file_name="current_setting('hba_file')"   # pg_hba_file_rules has file_name from 16
+fi
 setting() {
     as_postgres "$PGBIN/postgres" -D "$PGDATA" \
         -c config_file=/etc/postgresql/postgresql.conf \
         -c hba_file=/etc/postgresql/pg_hba.conf \
-        -c reserved_connections=$RESERVED -C "$1" 2>&1
+        $reserve_option -C "$1" 2>&1
 }
 # restore_seeded <owner> <group> <mode> <file>...: the files' owner and
 # mode (postgres pgconf 0664 on a node as before, the database node being
@@ -75,14 +92,19 @@ maxc=$(setting max_connections) && sup=$(setting superuser_reserved_connections)
 case $maxc$sup in
     *[!0-9]*|'') ;;     # not read: the start itself reports it
     *)
-        if [ "$maxc" -le $((sup + RESERVED)) ]; then
+        if [ -n "$reserve_option" ] && [ "$maxc" -le $((sup + RESERVED)) ]; then
             echo "gm-restart-db: max_connections ($maxc) must be more than superuser_reserved_connections ($sup) plus the GM's reserved_connections ($RESERVED); PostgreSQL was NOT restarted."
+            exit 1
+        fi
+        [ "$sup" -ge "$RESERVED" ] || sup=$RESERVED    # the run script's floor
+        if [ -z "$reserve_option" ] && [ "$maxc" -le "$sup" ]; then
+            echo "gm-restart-db: max_connections ($maxc) must be more than superuser_reserved_connections ($sup, the GM's reserve at least $RESERVED); PostgreSQL was NOT restarted."
             exit 1
         fi ;;
 esac
 # 2. pg_hba.conf parses (checked through the running server, if any).
 if hba=$(as_postgres psql -X -w -q -A -t -h /run/postgresql -p 5432 -d postgres -c \
-        "SELECT file_name || ':' || line_number || ': ' || error FROM pg_hba_file_rules WHERE error IS NOT NULL" 2>/dev/null) \
+        "SELECT $hba_file_name || ':' || line_number || ': ' || error FROM pg_hba_file_rules WHERE error IS NOT NULL" 2>/dev/null) \
    && [ -n "$hba" ]; then
     echo "gm-restart-db: pg_hba.conf has errors; PostgreSQL was NOT restarted:"
     printf '%s\n' "$hba" | sed 's/^/  /'

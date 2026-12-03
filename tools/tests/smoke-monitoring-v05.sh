@@ -25,7 +25,7 @@
 #   -> teardown, nothing labelled with the game id left.
 #
 # Needs: a swarm manager on the local engine, curl and python3 (PyYAML) on
-# the host, the images built (bastion, postgres 0.6.0, prometheus 0.2.2,
+# the host, the images built (bastion, postgres 0.7.0, prometheus 0.2.2,
 # grafana 0.4.0, pgwatch 0.1.1, health-check 0.1.1). Host ports 2222 and
 # 8080 free (the bastion's).
 # Usage: sh tools/tests/smoke-monitoring-v05.sh        (from anywhere)
@@ -36,7 +36,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke-monitoring-v05
 NODES="bastion records prometheus pgwatch grafana health"
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.6.0 127.0.0.1:5000/dbagm/bastion:0.9.0
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.7.0 127.0.0.1:5000/dbagm/bastion:0.10.0
 127.0.0.1:5000/dbagm/prometheus:0.2.2 127.0.0.1:5000/dbagm/grafana:0.4.0
 127.0.0.1:5000/dbagm/pgwatch:0.1.1 127.0.0.1:5000/dbagm/health-check:0.1.1"
 LABELS="com.docker.stack.namespace dbagm.game"

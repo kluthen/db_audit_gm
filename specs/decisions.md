@@ -930,3 +930,42 @@ Take the next number from `doc-ids`; no ID is reused.
   text against a regeneration; chunk 13a regenerates every scenario and
   fixture README through the updated `scenario-document`. Now in:
   [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunk 13.
+- **D789 (2026-12-03, wave 2 preflight, capture W2): the panel kind,
+  its request, state file and front.** A choice travels as an object
+  argument `{<choice name>: <value>}` (the library's value check), so
+  `requests.py` stays unchanged; the state file carries a `history`
+  the front and CLI wait on; the form handler keeps its path; the
+  request limits move to a top-level `request_limits`; the choice date
+  is the planned hand-over's, fixed for the game. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#8-the-panel-kind-and-a-press-chunks-5-6) §8, §9, §12.1.
+- **D790 (2026-12-03, wave 2 preflight): wave 2 runs 4, 6, 7, 5, with
+  the edges 6 → 5 and 7 → 5.** Chunk 5's stack test presses through
+  `bastion` 0.10.0's wrapper (6 tests on a hand-written state), and 5
+  amends `model.py`'s `valid_when` (W2 §11) after 7's checks there:
+  two chains of two, W2 fixing 6 → 5. Now in:
+  [build plan](versions/v1.2/build-plan.md#waves) waves, chunks 5 to 7.
+- **D791 (2026-12-03, capture W2): `valid_when` runs as root on a
+  named node**, as a sealed check, before the actions, 20 s each,
+  recorded never blocking; `{script, on}` or a bare path defaulting to
+  the change's `to.node`, else the only `postgres` node, else refused.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#11-valid_when-checks-spec-d791) §11, §4;
+  [control-panel-author.md](versions/v1.2/control-panel-author.md#11-example-the-cutover-template-and-a-report-run) 1.1.
+- **D792 (2026-12-03, capture W2): `repoint-apps` moves an app's
+  database connections**, those on the host its first stream (else
+  job) uses, as seeded; `run-report`'s `on=` points the job's
+  `connection:` or a script's `source`. The loader refuses an app with
+  none and a cutover whose apps are not on its source. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#104-the-actions-on-the-nodes) §10.4.
+- **D793 (2026-12-03, capture W2): a press's course.** Presses only at
+  stage `handed-over`; `delay` after the last action; a failed action
+  ends the press; a non-repeatable button is used by its accepted
+  press; outage marks on the `done` events; a `complete` event added;
+  deliveries count from the first hand-over. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#103-a-presss-course) §10.3–§10.6, §13.1.
+- **D794 (2026-12-03, after chunk 7): Freeze's held jobs are a
+  player field.** The expansion gives every button `holds` (default
+  `[]`; the `cutover` Freeze button: its `held_jobs`, as written), the
+  page prints it after the label, the lint checks it: the generator
+  still reads the expanded panel alone. Built by chunk 5. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#32-the-expanded-panel) §3.2;
+  [control-panel-player.md](versions/v1.2/control-panel-player.md#part-3--example-of-a-generated-game-page) Part 3.

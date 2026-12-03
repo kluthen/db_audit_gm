@@ -1,6 +1,16 @@
 # v1.2 — Build plan
 
-Status: v4 (2026-12-03): chunk 3's readings recorded (spec D783–D788;
+Status: v6 (2026-12-03): chunk 7's two points (spec D794, O365 open):
+chunk 5 builds Freeze's `holds` and prints it on the page; chunk 13a
+moves the spoiler words to `main` if O365 is so ruled (G7).
+v5 (2026-12-03): wave 2's preflight, capture W2 recorded in
+[panel-interfaces.md](panel-interfaces.md) §8 to §13 (spec D789–D793;
+O364 open): wave 2 runs 4, 6, 7, 5 with the edges 6 → 5 and 7 → 5
+(spec D790); chunk 4's pin counts and validator, chunk 5's files
+(`localimpl.py`, `model.py`'s `valid_when` and the page's seed,
+`panelspec.py`) and chunk 6's (the s6 bundle, the state written by
+hand in its test) brought to it.
+v4 (2026-12-03): chunk 3's readings recorded (spec D783–D788;
 O362, O363 open): chunk 11 states the per-second count's rounding,
 chunk 13a regenerates the READMEs chunk 3 re-pinned by sed, the
 per-second measurement reads against the seconds touched. v3
@@ -44,7 +54,7 @@ once v1.1 is released (G2).
     before the hand-over; the panel's unit does the same (spec D771).
   - The request limits are written under `implementation.yaml`'s
     `provider:` and refused without servers; chunk 5 extends them to the
-    panel (spec D770).
+    panel (spec D770), moving them to a top-level key (capture W2 §8.5).
   - The loader's `RESERVED_WEB_ROUTES` lacks `console` (only the
     bastion's entrypoint refuses it); chunk 1 adds `console` and
     `panel`.
@@ -75,9 +85,10 @@ once v1.1 is released (G2).
 - **Brick bumps re-pin everything** (the format's "Versions and pins"):
   - chunk 3: every scenario and fixture on `scheduler` 0.4.0 to 0.5.0,
     and 0.5.0 into the `applies_to` of each fault that still applies;
-  - chunk 4a: the 13 scenario pins and 59 fixture pins on `postgres`
-    0.6.0 to 0.7.0 (`fixture-v04-refusals`' two 0.4.0 pins stay), and
-    0.7.0 into the 23 faults' `applies_to`;
+  - chunk 4a: the 12 scenario pins and 62 fixture pins on `postgres`
+    0.6.0 to 0.7.0 (counted at wave 2's preflight;
+    `fixture-v04-refusals`' two 0.4.0 pins stay), and 0.7.0 into the 23
+    faults' `applies_to`;
   - chunk 6a: every one on `bastion` 0.9.0 to 0.10.0.
   - A brick changed again later in v1.2 (postgres by chunk 10) keeps
     its version, unreleased.
@@ -94,10 +105,11 @@ once v1.1 is released (G2).
 |---|---|---|---|---|
 | G1 | This plan approved, with the owner's answers to its questions (below, "For the owner"); D766–D772 confirmed or revisited | owner | every chunk | done (2026-12-03, spec D773) |
 | G2 | v1.1 released: its release gate passed and its fixes merged into `dev`; then `v1.2-plan` merged into `dev` after `doc-ids compare dev v1.2-plan` | v1.1's wave driver, owner | wave 1 | open |
-| G3 | Security-advisor's dependency check, preflight: `postgres` 0.7.0's 13 engine (PGDG 13.23 or the archive's exact minor, its LLVM dependency), the pair image; `scheduler` 0.5.0 and `bastion` 0.10.0 if their chunk adds a package. The post-change check at waves 2 and 3's gates, under D648's exposure class | security-advisor, called by the driver | chunks 4, 10 (3, 6 only if they add a package) | open |
-| G4 | `.tech`'s exposure class (D648), with one entry per built engine | security-advisor | the release gate | the class done by v1.1 (spec D681); the 13 entry at wave 2's gate |
+| G3 | Security-advisor's dependency check, preflight: `postgres` 0.7.0's 13 engine (PGDG 13.23 or the archive's exact minor, its LLVM dependency), the pair image; `scheduler` 0.5.0 and `bastion` 0.10.0 if their chunk adds a package. The post-change check at waves 2 and 3's gates, under D648's exposure class | security-advisor, called by the driver | chunks 4, 10 (3, 6 only if they add a package) | preflight done (2026-12-03): go with conditions, the pins and conditions in the wave log (wave 2, "G3 preflight"); post-change at wave 2's gate done (2026-12-03, `.tech` 6110da7c, CLEAR); the pair at wave 3's gate open |
+| G4 | `.tech`'s exposure class (D648), with one entry per built engine | security-advisor | the release gate | the class done by v1.1 (spec D681); the 13 entry done at wave 2's gate (2026-12-03, 6110da7c) |
 | G5 | The three fixture missions played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run: deployed, played as `player` through the panel, the CLI and the databases, evaluated by the GM agent (master spec 15, item 8) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
 | G6 | O354: whether `scheduler` 0.5.0 makes the fill re-raise its own refusal (v1.1's D753, scheduler side) | owner | chunk 3's scope | done (2026-12-03, spec D773): yes, in chunk 3 |
+| G7 | O365: whether the spoiler words move to `main` (`tools/gm/spoiler-words`) | owner | chunk 13a's spoiler-words line | open |
 
 ### For the owner (G1)
 
@@ -122,7 +134,7 @@ included).
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2 (waived for the start, owner 2026-12-03) | merged (0ff8ed96) |
-| 2 | 4, 5, 6, 7 | wave 1; G3 for 4 | planned |
+| 2 | 4, 6, 7, 5 | wave 1; G3 for 4 | gated (2026-12-03); merge on the owner's word |
 | 3 | 8, 9, 10, 11, 12 | wave 2; G3 for 10 | planned |
 | 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | planned |
 
@@ -132,7 +144,7 @@ G1, G2 ──> wave 1: 1 (format, loader) ──> 2 (engines in the tools, catal
                    run in the order 1, 2, 3 (κ = 1)
 wave 1 ──> wave 2: 4 (postgres 0.7.0: engines, 13; G3); 5 (the panel's loop); 6 (bastion 0.10.0); 7 (control-panel skill)
                    [capture W2: the panel's state file, events, kind and request front]
-                   run in the order 4, 5, 6, 7
+                   run in the order 4, 6, 7, 5 (6 ──> 5, 7 ──> 5)
 wave 2 ──> wave 3: 8 (faults and domains per engine); 9 (fake aging on 13); 10 (the pair image; G3);
                    11 (change checks, downtime); 12 (the mapping, the reference migration)
                    [capture W3: the reference's expected figures; the pair pin's environment]
@@ -151,9 +163,12 @@ wave 4 gate (G5) ──> release gate
     `<version>-<suffix>` (bare for the current engine). 3 has no edge
     in the wave; W1 also fixes its control commands, which chunk 5
     calls.
-  - In wave 2, no edge: 5 and 6 meet at capture W2 (the state file's
-    shape, the press log's events, the kind's spool and wrapper, the
-    front's location), 7 reads chunk 1's `panel:`.
+  - In wave 2, 6 → 5 and 7 → 5 are chains of two (spec D790): capture
+    W2 fixes where 6 and 5 meet (the kind's spool and wrapper, the
+    state file's shape, the front), and 5's stack test presses through
+    6's bastion; 5 amends `model.py`'s `valid_when` (W2 §11) after 7's
+    staleness check and lint there. 4 has no edge in the wave; 7 reads
+    chunk 1's `panel:`.
   - In wave 3, no edge: 11's schema check reads the expected figures
     12 writes, in the form capture W3 fixes.
   - In wave 4, 13 → 14, 13 → 15 and 13 → 16 are chains of two, fixed
@@ -165,10 +180,11 @@ wave 4 gate (G5) ──> release gate
     `model.py`'s `image_key` and tag check and `localimpl.py`'s
     `image`; 3 `bricks/scheduler/` and the pins;
   - wave 2: 4 `bricks/postgres/`, the pins and `faults/*/fault.yaml`'s
-    `applies_to`; 5 `panel.py`, `deploy.py`, `restart.py`,
-    `cleanrestart.py`, `teardown.py`, `fit.py`, `render.py`; 6
-    `bricks/bastion/`; 7 the skill, `panelpage.py`, `model.py`'s
-    staleness and lint;
+    `applies_to`; 6 `bricks/bastion/`; 7 the skill, `panelpage.py`,
+    `model.py`'s staleness and lint; 5, after 6 and 7, `panel.py`,
+    `panelspec.py`, `localimpl.py`, `model.py`'s `valid_when`,
+    `deploy.py`, `restart.py`, `cleanrestart.py`, `teardown.py`,
+    `fit.py`, `render.py`;
   - wave 3: 8 `faults/`, `domains/`, the per-engine fault test; 9
     `fill.py`, `history.py`, `tools/fake_aging/`; 10
     `bricks/postgres/` (the pair); 11 `changes.py`, `downtime.py`,
@@ -449,7 +465,12 @@ Docker: heavy
 
 ### Chunk 4 — `postgres` 0.7.0: engines and PostgreSQL 13
 
-Status: planned
+Status: merged (w2, 52747a60)
+Record: 90bc2407 (4a), 741735d6 (4b), merge 52747a60. Differs from the
+plan, as reported to the wave log: 4a and 4b are split by file, not by
+hunk (only the final tree tested); 61 fixture pins, not 62
+(fixture-engines keeps its local 0.6.0 copy); `partners/shared/nodes.yaml`
+re-pinned too; the managed refusal reads "needs major 17 or later".
 Wave: 2
 Depends on: wave 1; G3
 Architecture capture: none (W1 fixed the major's variable, the build
@@ -483,6 +504,9 @@ Docker: heavy
   - `rootfs/etc/s6-overlay/s6-rc.d/postgres/run`,
     `rootfs/etc/profile.d/gm-postgres.sh`, `rootfs/etc/motd`;
   - `docs/player.md`, `docs/gm.md`;
+  - `validator/validate.sh`, when one of its reads differs on 13 (the
+    preflight found none: `pg_file_settings`, `pg_settings` and
+    `pg_size_bytes` are in 13);
   - `tests/run-stack-test.sh`, `tests/stack.test.yml`,
     `tests/fixtures/crontab-v05`;
   - `scenarios/*/scenario.yaml`, `tools/tests/fixtures/*/scenario.yaml`
@@ -506,18 +530,22 @@ Docker: heavy
 
 ### Chunk 5 — The panel's loop
 
-Status: planned
+Status: merged (w2, 7ddb5d38)
+Record: 34789da0 (5a, merge 6fcc42b0), 24ef7dae (5b, merge 7ddb5d38).
+Reported to the wave log and sent to spec-writer: the press log's key order
+follows `requests.py`; a stage change also writes the state file (a 5a bug
+fixed in 5b); 5b's reading of the retries of W2 §10.5; the loader refuses
+a panel without a bastion; the GM skills' docs updated.
 Wave: 2
-Depends on: wave 1 (chunks 1, 3); capture W2
-Architecture capture: W2: the `panel` kind (spool, state path, events
-file, verb `press`, origins), the state file's JSON shape, the press
-log's events and their keys, the initial state `render` mounts on the
-bastion, the request-limits file per kind; which connections
-`repoint-apps` moves and which one `run-report`'s `on=` names; where
-and as whom a `valid_when` check runs; who passes
-`panelspec.choice_values` its date and the loaded scenario (capture W1
-§3.1, spec D779); recorded in
-[panel-interfaces.md](panel-interfaces.md).
+Depends on: wave 1 (chunks 1, 3); capture W2; chunks 6 and 7 (in-wave,
+spec D790)
+Architecture capture: W2, recorded at the wave's preflight in
+[panel-interfaces.md](panel-interfaces.md) §8 to §13 (spec
+D789–D793): the `panel` kind (§8.1, §8.2), the state file (§9), the
+loop, its unit and a press's course (§10), the actions' connections
+(§10.4), the scheduled deliveries (§10.5), `valid_when` (§11), what
+`render` writes and the customer's date (§12), the press log (§13);
+the request limits' key (§8.5).
 Docker: heavy
 
 - Goal: in a game with a panel or anything scheduled, a per-game loop
@@ -539,10 +567,24 @@ Docker: heavy
   - scheduled handouts written to the bastion and announced in the
     state, scheduled releases applied unless frozen (spec D771);
   - `render`'s initial panel state on the bastion, and the release
-    folders mounted on the scheduler nodes (capture W1 §5.2); `fit`'s
-    request limits accepted with a panel (spec D770);
+    folders mounted on the scheduler nodes (capture W1 §5.2), as
+    configs from `localimpl.py` (W2 §12); `fit`'s request limits
+    accepted with a panel, under a top-level key (spec D770, W2 §8.5);
+  - `valid_when` as written and run (W2 §11): the loader's amended form
+    in `model.py`, after chunk 7's changes there;
+  - the actions' connections and their loader checks in `panelspec.py`
+    (W2 §10.4);
+  - the loader's refusal of a panel whose bastion does not map
+    `panel.md`, and `fixture-panel`'s mapping (W2 §12.3);
   - `gmctl panel status` and `stop`, the GM's view (no press);
-  - a stack test on a throwaway game with a scheduler node.
+  - Freeze's held jobs as a player field (spec D794, W1 §3.2): the
+    expansion's `holds` on every button, `[]` by default, the
+    `cutover` Freeze button's set to its `held_jobs`; `panelpage.py` prints
+    "(holds: a, b)" after a button's label when not empty and yields
+    it in `player_fields`, so the lint checks it; never in the state
+    file;
+  - a stack test on a throwaway game with a scheduler node, on chunk
+    6's `bastion` 0.10.0.
 
   Out: the bastion's side (chunk 6); the page's generator (chunk 7);
   the evaluation's use of the log (chunks 11, 13).
@@ -550,6 +592,11 @@ Docker: heavy
   - `tools/gm/panel.py` (new), `tools/gm/__init__.py`;
   - `tools/gm/deploy.py`, `restart.py`, `cleanrestart.py`,
     `teardown.py`, `fit.py`, `render.py`;
+  - `tools/gm/localimpl.py` (the configs, `request_limits`),
+    `panelspec.py` (`app_database`, the checks, `holds`), `model.py`
+    (`valid_when`, the page's seed), `panelpage.py` (`holds`);
+  - `tools/tests/fixtures/fixture-panel/scenario.yaml` (the seed
+    mapping);
   - `tools/tests/test_panel.py` (new), the existing tests of the files
     changed;
   - `tools/tests/panel-stack-test.sh` (new).
@@ -564,23 +611,36 @@ Docker: heavy
   - unit tests cover each press rule, each action's dispatch and log
     events, the state file never holding `valid_when`, `expected`,
     actions or arguments, and recovery after a stop;
-  - the stack test presses through the spool on a running game: an
-    action runs on a scheduler node, a duplicate is refused, an early
-    press is logged with its `valid_when`, a handout is delivered at its
-    time;
-  - a game without a panel or a schedule installs no unit.
+  - the stack test presses through `gm-panel-press` and the spool on a
+    running game: an action runs on a scheduler node, a duplicate is
+    refused, an early press is logged with its `valid_when`, a handout
+    is delivered at its time;
+  - a bare `valid_when` path with no node to default to refuses the
+    scenario, as does a `repoint-apps` app with no database connection;
+  - a game without a panel or a schedule installs no unit;
+  - a cutover with held jobs generates Freeze's row as in
+    control-panel-player.md Part 3, a spoiler word in a held job
+    refuses the scenario, and a page generated before is stale.
 - Verification: chunk checks; the panel's stack test; the press
   latency measurement.
 - Split rule: 5a the kind, the loop, the unit's lifecycle, the press
-  rules, the state and the log; 5b the actions, the scheduled
-  deliveries, `render` and `fit`.
+  rules, the state and the log; 5b the actions and their connections,
+  `valid_when`, the scheduled deliveries, `render`, `localimpl` and
+  `fit`.
 
 ### Chunk 6 — `bastion` 0.10.0: the panel's page, wrapper and CLI
 
-Status: planned
+Status: merged (w2, a47d0a7a)
+Record: fff7135f (6a), fe43f53a (6b), merge a47d0a7a. Built to W2 §8.3–§9,
+§12.3; the details the capture leaves open (the verb passed only to
+wrappers taking one, the home's announcements rewritten by the `panel`
+service from `/run/gm/home.html`, `/panel/` reloading every 15 s while an
+action runs) are in the wave log.
 Wave: 2
 Depends on: wave 1 (chunk 1); capture W2; G3 if it adds a package
-Architecture capture: W2 (chunk 5's).
+Architecture capture: W2, §8.3 to §9 and §12.3 of
+[panel-interfaces.md](panel-interfaces.md) (chunk 5, after this chunk,
+builds the loop to the same capture).
 Docker: heavy
 
 - Goal: players press from the page or the CLI through
@@ -603,7 +663,12 @@ Docker: heavy
     `/docs/panel` (the generic page, from
     [control-panel-player.md](control-panel-player.md) Part 1) and
     `/docs/panel-game` (the game's `player/panel.md`); scheduled
-    handouts announced on the home; `panel` refused at the entrypoint.
+    handouts announced on the home; `panel` refused at the entrypoint;
+    the optional seed file `panel.md` (W2 §12.3).
+
+  The loop is chunk 5's, after this one: the stack test writes
+  `/run/panel/state.json` as the loop would (W2 §9) and reads the
+  presses in the spool.
 
   Out: the loop (chunk 5); the game's page's generation (chunk 7).
 - Files:
@@ -613,7 +678,8 @@ Docker: heavy
     `rootfs/etc/sudoers.d/gm-player`;
   - `rootfs/usr/local/lib/gm/fogbank-form`, `render-panel` (new),
     `Panel.pm` (new), `pages.sh`;
-  - `rootfs/etc/s6-overlay/s6-rc.d/fcgiwrap/`, `s6-rc.d/panel/` (new);
+  - `rootfs/etc/s6-overlay/s6-rc.d/fcgiwrap/`, `s6-rc.d/panel/` (new),
+    `user-bundles.d/user/contents.d/panel` (new);
   - `rootfs/usr/local/bin/panel` (new);
   - `tests/run-stack-test.sh`, `tests/stack.test.yml`;
   - `scenarios/*/scenario.yaml`, `tools/tests/fixtures/*/scenario.yaml`
@@ -624,8 +690,9 @@ Docker: heavy
 - Atoms: none.
 - Done when:
   - the stack test presses from the form and the CLI, sees a malformed
-    press refused before the spool, a greyed button, a running action
-    and the history, with the limits on and off;
+    press refused before the spool, and, from a state written by hand,
+    a greyed button, a running action and the history, with the limits
+    on and off;
   - v1.1's console, form and CLI pass their tests unchanged
     (`request-stack-test.sh`);
   - a game without a panel shows nothing of it.
@@ -635,10 +702,17 @@ Docker: heavy
 
 ### Chunk 7 — The `control-panel` skill: the game's page
 
-Status: planned
+Status: merged (w2, 5ac6552e)
+Record: 791b8822, merge 5ac6552e. Reported to the wave log, sent to
+spec-writer: the spoiler-word half of the lint is skipped where
+`game-mode/spoiler-words` is absent (on `main`); Freeze's "(holds: …)" note
+left out (the generator reads no actions). Also touched
+`.claude/game-assistant.settings.json` (`control-panel` off) and
+`test_panelspec.py`.
 Wave: 2
 Depends on: wave 1 (chunk 1)
-Architecture capture: none (chunk 1's W1 fixes the expanded `panel:`).
+Architecture capture: none (chunk 1's W1 fixes the expanded `panel:`;
+W2 §12.3 the page's seed file, which chunk 5 maps after this chunk).
 Docker: none
 
 - Goal: the GM generates `player/panel.md` from the scenario's
@@ -846,6 +920,10 @@ Docker: none
     `gm-stance.md` (6.10's wording), `formats.md` (every v1.2 key,
     left as v1.1's by chunk 1: capture W1 §1, §3 to §5, spec D779),
     `concept.md`'s glossary, `bricks-and-faults.md`'s Versions family;
+    if O365 is ruled so (G7), the spoiler words moved to
+    `tools/gm/spoiler-words` (out of `game-mode/`), read there by
+    `panelpage.py`'s lint and `game-mode/publish.py`, with
+    `game-mode/paths`' comment and the dev `CLAUDE.md` brought to it;
     every scenario's and fixture's README regenerated through the
     updated `scenario-document`, replacing chunk 3's re-pin by sed
     (spec D788);
@@ -855,7 +933,10 @@ Docker: none
     one commit.
 - Files: `.claude/skills/{scenario-format,game-master-setup,scenario-document,network-overview,game-master-evaluation,game-master-feedback}/`;
   `specs/gm-stance.md`, `specs/formats.md`, `specs/concept.md`,
-  `specs/bricks-and-faults.md`; `scenarios/*/README.md`,
+  `specs/bricks-and-faults.md`; if G7 so rules, `game-mode/spoiler-words`
+  → `tools/gm/spoiler-words`, `tools/gm/panelpage.py`,
+  `game-mode/publish.py`, `game-mode/paths`, `CLAUDE.md` and their
+  tests; `scenarios/*/README.md`,
   `tools/tests/fixtures/*/README.md`; `.claude/agents/game-assistant.md`,
   `.opencode/agents/game-assistant.md`,
   `.claude/game-assistant.settings.json`;

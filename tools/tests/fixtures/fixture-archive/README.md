@@ -59,15 +59,15 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.9.0 | bastion | yes | backend | report-only |
-| `records` | `postgres` 0.6.0 | database | yes | backend | fixable |
+| `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
+| `records` | `postgres` 0.7.0 | database | yes | backend | fixable |
 | `partners-api` | `api` 0.1.1 | api | yes | backend | no-access |
 | `partners-backend` | `scheduler` 0.5.0 | producer | yes | backend | no-access |
-| `partners-db` | `postgres` 0.6.0 | database | yes | backend | no-access |
+| `partners-db` | `postgres` 0.7.0 | database | yes | backend | no-access |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.9.0 (pinned).
+- **Brick**: `bastion`, version 0.10.0 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -92,7 +92,7 @@ No knobs.
 
 #### Node `records`
 
-- **Brick**: `postgres`, version 0.6.0 (pinned).
+- **Brick**: `postgres`, version 0.7.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -177,7 +177,7 @@ No knobs.
 
 #### Node `partners-db`
 
-- **Brick**: `postgres`, version 0.6.0 (pinned).
+- **Brick**: `postgres`, version 0.7.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

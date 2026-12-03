@@ -7,7 +7,8 @@
     "scenario-format": "off",
     "scenario-document": "off",
     "data-register": "off",
-    "network-overview": "off"
+    "network-overview": "off",
+    "control-panel": "off"
   },
   "autoMemoryEnabled": false,
   "permissions": {

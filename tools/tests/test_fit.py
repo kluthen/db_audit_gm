@@ -34,8 +34,15 @@ class TestGameId(unittest.TestCase):
         self.assertRegex(gid, r"^ab-[a-z0-9]{6}$")
 
 
-POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.6.0"
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.9.0"
+POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.7.0"
+# the catalog's postgres pin on its current engine (0.7.0, v1.2 chunk 4): its build's tags,
+# arguments and folder (capture W1 §2.2)
+POSTGRES_BUILD = (f"-t {POSTGRES} -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 "
+                  "--build-arg ENGINE=19 --build-arg ENGINE_SOURCE=pgdg "
+                  "--build-arg PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 "
+                  "--build-arg PG_CLUU_PACKAGE=5.0-1.pgdg13+1 "
+                  "--build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 bricks/postgres")
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.10.0"
 M = 1024 ** 2
 # the fixture's two images on the default fake engine: the shared base once
 FIXTURE_IMAGES = BASE_LAYER[1] + 2 * OWN_LAYER_SIZE         # 278M
@@ -161,8 +168,8 @@ class TestImageFootprint(unittest.TestCase):
         with self.assertRaises(model.GmError) as caught:
             fit.image_footprint(self.sc, FakeDocker(missing=[POSTGRES]))
         self.assertEqual(str(caught.exception),
-                         f"image(s) not on local engine: {POSTGRES} (build it: docker build -t "
-                         f"{POSTGRES} bricks/postgres); then gmctl fit again; nothing written")
+                         f"image(s) not on local engine: {POSTGRES} (build it: docker build "
+                         f"{POSTGRES_BUILD}); then gmctl fit again; nothing written")
 
     def test_missing_images_on_an_endpoint_name_the_endpoint(self):
         with self.assertRaises(model.GmError) as caught:
@@ -171,7 +178,7 @@ class TestImageFootprint(unittest.TestCase):
                          "image(s) not on ssh://gm@host: "
                          f"{BASTION} (build it: docker -H ssh://gm@host build -t {BASTION} "
                          f"bricks/bastion); {POSTGRES} (build it: docker -H ssh://gm@host build "
-                         f"-t {POSTGRES} bricks/postgres); then gmctl fit again; nothing written")
+                         f"{POSTGRES_BUILD}); then gmctl fit again; nothing written")
 
     def test_an_unreachable_engine_is_reported(self):
         engine = FakeDocker(reachable=False)
@@ -212,12 +219,18 @@ class TestEngineImages(unittest.TestCase):
         return fit.build_command(FakeDocker(), image or model.image_key(brick), brick)
 
     def test_a_brick_without_engines_builds_as_before(self):
-        db = self.audit.bricks["db"]
-        self.assertEqual(model.image_key(db), POSTGRES)
-        self.assertEqual(model.image_build_args(db), [])
-        self.assertEqual(self.command(db), f"docker build -t {POSTGRES} bricks/postgres")
+        bastion = self.audit.bricks["bastion"]
+        self.assertEqual(model.image_key(bastion), BASTION)
+        self.assertEqual(model.image_build_args(bastion), [])
+        self.assertEqual(self.command(bastion), f"docker build -t {BASTION} bricks/bastion")
         self.assertEqual(fit.scenario_images(self.audit),
-                         [(BASTION, self.audit.bricks["bastion"]), (POSTGRES, db)])
+                         [(BASTION, bastion), (POSTGRES, self.audit.bricks["db"])])
+
+    def test_the_catalog_postgres_builds_its_default_engine(self):
+        db = self.audit.bricks["db"]
+        self.assertEqual(db.engine, "19")
+        self.assertEqual(model.image_key(db), POSTGRES)
+        self.assertEqual(self.command(db), f"docker build {POSTGRES_BUILD}")
 
     def test_a_13_pin_asks_for_its_suffixed_image_and_its_arguments(self):
         db = self.engines.bricks["db"]
@@ -231,9 +244,9 @@ class TestEngineImages(unittest.TestCase):
 
     def test_the_current_engine_keeps_the_bare_tag_and_carries_its_suffixed_one(self):
         db = self.pin("19")
-        self.assertEqual(model.image_key(db), POSTGRES)
+        self.assertEqual(model.image_key(db), f"{self.REPO}:0.6.0")
         self.assertEqual(self.command(db),
-                         f"docker build -t {POSTGRES} -t {self.REPO}:0.6.0-pg19 "
+                         f"docker build -t {self.REPO}:0.6.0 -t {self.REPO}:0.6.0-pg19 "
                          f"--build-arg ENGINE=19 --build-arg ENGINE_SOURCE=pgdg {self.folder}")
 
     def test_a_pair_adds_its_second_engine(self):
@@ -283,8 +296,8 @@ class TestFit(ScenarioCopyTest):
         self.assertEqual(impl["stack"], gid)
         self.assertEqual(impl["network"], gid + "_backend")   # the scenario's network
         db = impl["nodes"]["db"]
-        self.assertEqual(db["brick"], {"id": "postgres", "version": "0.6.0", "engine": "19"})
-        self.assertEqual(db["image"], "127.0.0.1:5000/dbagm/postgres:0.6.0")
+        self.assertEqual(db["brick"], {"id": "postgres", "version": "0.7.0", "engine": "19"})
+        self.assertEqual(db["image"], "127.0.0.1:5000/dbagm/postgres:0.7.0")
         self.assertEqual(db["resources"]["limits"], {"cpu": 1, "memory": "1G"})
         self.assertEqual(db["service"], gid + "_db")
         self.assertEqual(db["published_ports"], [])
@@ -916,7 +929,7 @@ class TestGmctlFit(ScenarioCopyTest):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertEqual(r.stderr.strip(),
                          f"gmctl fit: image(s) not on local engine: {POSTGRES} (build it: docker "
-                         f"build -t {POSTGRES} bricks/postgres); then gmctl fit again; nothing "
+                         f"build {POSTGRES_BUILD}); then gmctl fit again; nothing "
                          "written")
         self.assertFalse((self.scenario / "local").exists())
 
@@ -986,10 +999,10 @@ class TestFitFogbank(FogbankCopyTest):
                          {"limits": {"cpu": 0.5, "memory": "1024M"},
                           "reservations": {"cpu": 0.25, "memory": "512M", "disk": "2.25G"}})
         self.assertEqual(impl["nodes"]["archive"]["resources"]["reservations"]["cpu"], 0.125)
-        self.assertEqual(list(impl["provider"]), ["reservation_ratio", "request_limits",
-                                                  "servers"])
+        # the request limits are a top-level key (capture W2 §8.5)
+        self.assertEqual(list(impl["provider"]), ["reservation_ratio", "servers"])
         self.assertEqual(impl["provider"]["reservation_ratio"], 0.5)
-        self.assertIs(impl["provider"]["request_limits"], False)
+        self.assertIs(impl["request_limits"], False)
         self.assertIn("Request limits: off (--request-limits)", result.text())
         self.assertEqual(list(impl["provider"]["servers"]), ["db", "archive"])
         self.assertIn("Servers: limits their types', reservations 0.5 of them", result.text())
@@ -1084,17 +1097,21 @@ class TestFitFogbank(FogbankCopyTest):
     def test_the_request_limits_both_ways(self):
         result = self.fit(request_limits="on")
         self.assertTrue(result.ok, result.text())
-        self.assertIs(self.impl()["provider"]["request_limits"], True)
+        self.assertIs(self.impl()["request_limits"], True)
         self.assertIn("Request limits: on (--request-limits)", result.text())
         self.assertTrue(localimpl.request_limits(self.impl()))
         self.fit(request_limits="off")
-        self.assertIs(self.impl()["provider"]["request_limits"], False)
+        self.assertIs(self.impl()["request_limits"], False)
         self.fit(request_limits="on")
         self.fit()                          # a new fit without the flag: off
-        self.assertIs(self.impl()["provider"]["request_limits"], False)
+        self.assertIs(self.impl()["request_limits"], False)
 
     def test_a_provider_block_without_the_key_reads_off(self):
         self.assertFalse(localimpl.request_limits({"provider": {"reservation_ratio": 0.5}}))
+        # a game fitted by v1.1: the provider block's; the top-level key wins
+        self.assertTrue(localimpl.request_limits({"provider": {"request_limits": True}}))
+        self.assertFalse(localimpl.request_limits({"request_limits": False,
+                                                   "provider": {"request_limits": True}}))
         self.assertFalse(localimpl.request_limits({}))
         self.assertFalse(localimpl.request_limits(None))
 
@@ -1104,7 +1121,7 @@ class TestFitFogbank(FogbankCopyTest):
         old = self.impl()
         scenario = localimpl.load_game_scenario(self.scenario, self.ldir)
         new = restart.new_implementation(scenario, "laptop", old, "fixture-fogbank-zzzzzz", None)
-        self.assertIs(new["provider"]["request_limits"], True)
+        self.assertIs(new["request_limits"], True)
 
     def test_a_bad_request_limits_value_is_refused_writing_nothing(self):
         with self.assertRaisesRegex(model.GmError, "--request-limits yes: give on or off"):
@@ -1116,7 +1133,7 @@ class TestFitFogbank(FogbankCopyTest):
                       "4G", "--disk", "20G", "--request-limits", "on")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("Request limits: on", r.stdout)
-        self.assertIs(self.impl()["provider"]["request_limits"], True)
+        self.assertIs(self.impl()["request_limits"], True)
         r = run_gmctl("fit", self.scenario, "--playground", "laptop", "--request-limits", "maybe")
         self.assertEqual(r.returncode, 2)
 
@@ -1137,10 +1154,12 @@ class TestFitWithoutServers(ScenarioCopyTest):
         fit.fit(self.scenario, "laptop", request_limits="off", **SUFFICIENT)
         impl = localimpl.read_implementation(self.scenario / "local" / "laptop")
         self.assertNotIn("provider", impl)
+        self.assertNotIn("request_limits", impl)
 
     def test_the_request_limits_on_are_refused_writing_nothing(self):
         with self.assertRaisesRegex(model.GmError, "^--request-limits: this scenario has no "
-                                                   "Fogbank servers; nothing written$"):
+                                                   "Fogbank servers and no control panel; "
+                                                   "nothing written$"):
             fit.fit(self.scenario, "laptop", request_limits="on", **SUFFICIENT)
         self.assertFalse((self.scenario / "local").exists())
         r = run_gmctl("fit", self.scenario, "--playground", "laptop", "--cpu", "2", "--memory",

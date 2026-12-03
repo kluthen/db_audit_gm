@@ -2226,8 +2226,9 @@ class TestRenderFogbank(FogbankCopyTest):
         self.assertEqual(state["storage"], [{"class": "standard", "monthly_per_gib": 0.4}])
 
     def test_the_implementations_provider_block(self):
+        self.assertIs(self.impl["request_limits"], False)      # top-level (capture W2 §8.5)
         self.assertEqual(self.impl["provider"], {
-            "reservation_ratio": 0.5, "request_limits": False,
+            "reservation_ratio": 0.5,
             "servers": {"db": {"kind": "managed-db", "type": "mem.m",
                                "storage": {"size": "20G", "class": "standard"}},
                         "archive": {"kind": "vm", "type": "std.s",
@@ -2252,6 +2253,16 @@ class TestRenderFogbank(FogbankCopyTest):
         for svc in self.stack["services"].values():
             self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
 
+    def test_a_v1_1_provider_block_with_the_limits_renders_them(self):
+        # a game fitted by v1.1: the key in the provider block (interfaces §13.1)
+        impl = localimpl.read_implementation(self.ldir)
+        del impl["request_limits"]
+        impl["provider"]["request_limits"] = True
+        localimpl.write_implementation(self.ldir, impl)
+        self.render()
+        self.assertEqual(self.stack["services"]["bastion"]["environment"]["GM_REQUEST_LIMITS"],
+                         "on")
+
     def test_the_request_limits_on_the_bastion_alone(self):
         self.fit(request_limits="on")
         self.render()
@@ -2263,10 +2274,10 @@ class TestRenderFogbank(FogbankCopyTest):
     def test_a_provider_block_without_the_key_renders_with_the_limits_off(self):
         # a game fitted before the request limits (interfaces §13.1)
         impl = localimpl.read_implementation(self.ldir)
-        del impl["provider"]["request_limits"]
+        del impl["request_limits"]
         localimpl.write_implementation(self.ldir, impl)
         self.render()
-        self.assertNotIn("request_limits", self.impl["provider"])
+        self.assertNotIn("request_limits", self.impl)
         for svc in self.stack["services"].values():
             self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
 

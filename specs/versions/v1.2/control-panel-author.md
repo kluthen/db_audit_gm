@@ -4,7 +4,9 @@ Status: companion of the [master spec](master-spec.md) (section 6),
 consolidated 2026-11-24, approved by the owner with it the same day.
 Amended the same day (spec D679): the press log in the form of v1.1's
 event file; and on 2026-12-03 against v1.1 as built (spec D767, D768):
-the log as `requests.py` writes it, the state file's path. This is
+the log as `requests.py` writes it, the state file's path; and the same
+day against capture W2 (spec D791, D793): a `valid_when` check's node,
+the log's exact events. This is
 the GM side, never shipped to the players. The `scenario-format` and
 `control-panel` skills draw on it.
 
@@ -60,12 +62,12 @@ panel:
 # gm/answer-key.yaml
 panel:
   run-monthly-report:
-    valid_when: [checks/feeder-fixed.sh]
+    valid_when: [{script: checks/feeder-fixed.sh, on: records}]
     expected: {press: after-fix, choice: {month: "2026-03"}}
     judged: >-
       a rerun for March after the feeder's fix shows the corrected
       census; a rerun before the fix reproduces the error
-  cutover-stop:
+  cutover-stop:                 # in move-records' panel_path: runs on its to.node
     valid_when: [checks/subscription-caught-up.sh]
   cutover-start:
     valid_when: [checks/rows-match.sh, checks/sequences-ahead.sh]
@@ -74,6 +76,16 @@ changes:
     # ...
     panel_path: [cutover-freeze, cutover-stop, cutover-start, cutover-close]
 ```
+
+**Where a `valid_when` check runs**: as root on a node, as a sealed
+check does, reaching a database through `check-psql`. Write `{script,
+on}` to name the node; a bare path runs on the `to.node` of the change
+whose `panel_path` holds the button, else on the scenario's only
+`postgres` node, and is refused otherwise. It runs at the press, before
+the actions, each check given 20 s; its exit and first line are
+recorded, never shown, never blocking
+([panel-interfaces.md](panel-interfaces.md#11-valid_when-checks-spec-d791)
+§11).
 
 ### 1.2 The fields
 
@@ -177,21 +189,19 @@ customer's zone). The events, as master spec 6.7 lists them:
   `press`, `args` `button` and `choice`), then accepted (`done`, the
   `running` text) or refused (`refused`, the reason);
 - `press`: `button`, `team`, `from`, `choice`, and `valid_when` as
-  `{check, exit, reason}` per check;
-- `action`: `button`, `action`, `status` (`started`, `done` or
-  `failed`), and `outage` (`start` or `end`) where marked;
-- `state`: `state`.
+  `{check, on, exit, reason}` per check;
+- `action`: `button`, `action`, `nodes`, `status` (`started`, `done`
+  or `failed`), and `outage` (`start` or `end`) on the `done` event of
+  `maintenance-on` and `maintenance-off`;
+- `state`: `from`, `state`;
+- `complete`: `status` (`done` or `failed`) and the ack's text, last;
+- `handout` and `release`: the scheduled deliveries.
 
-```yaml
-- {"seq": 14, "at": "2026-12-02T14:02:03+00:00", "event": "request", "request": "20261202T140201Z-0c41aa", "verb": "press", "origin": "console", "button": "cutover-stop", "args": {"button": "cutover-stop", "choice": ""}, "message": ""}
-- {"seq": 15, "at": "2026-12-02T14:02:03+00:00", "event": "outcome", "request": "20261202T140201Z-0c41aa", "verb": "press", "origin": "console", "button": "cutover-stop", "outcome": "done", "message": "Stopping the application"}
-- {"seq": 16, "at": "2026-12-02T14:02:03+00:00", "event": "press", "button": "cutover-stop", "team": "app", "from": "frozen", "choice": null, "valid_when": [{"check": "subscription-caught-up", "exit": 0, "reason": "lag 0 bytes"}]}
-- {"seq": 17, "at": "2026-12-02T14:02:03+00:00", "event": "action", "button": "cutover-stop", "action": "maintenance-on", "status": "started", "outage": "start"}
-- {"seq": 18, "at": "2026-12-02T14:03:03+00:00", "event": "state", "state": "stopped"}
-- {"seq": 31, "at": "2026-12-02T15:10:50+00:00", "event": "outcome", "request": "20261202T151049Z-7be210", "verb": "press", "origin": "cli", "button": "cutover-close", "outcome": "refused", "message": "not available: not valid in stopped"}
-```
+A press's events all carry its `request` id and `button`; a delivery's
+`request` is `null`.
 
-The example is illustrative; the exact keys are capture W2's.
+An example, with its exact keys, is
+[panel-interfaces.md](panel-interfaces.md#132-example) §13.2.
 
 - **The downtime**: the planned outage runs between the `outage` marks.
   The measured outage comes from the producers' logs (master spec 7.4).

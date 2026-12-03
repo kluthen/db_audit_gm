@@ -46,9 +46,22 @@
 # The marker /run/gm/managed-db tells gm-reload-db and gm-restart-db.
 set -eu
 
-PG_MAJOR=19
+# The engine's major: the image's PG_MAJOR (v1.2 capture W1 §2.3); the
+# scripts after this one read s6-overlay's copy of the same environment.
+PG_MAJOR=${PG_MAJOR:-}
+case $PG_MAJOR in
+    ''|*[!0-9]*) printf 'gm-entrypoint: fatal: PG_MAJOR %s is not an engine major\n' "$PG_MAJOR" >&2; exit 1 ;;
+esac
+[ -x "/usr/lib/postgresql/$PG_MAJOR/bin/postgres" ] \
+    || { printf 'gm-entrypoint: fatal: PG_MAJOR %s: no such engine in the image\n' "$PG_MAJOR" >&2; exit 1; }
 PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
 PGDATA=/var/lib/postgresql/$PG_MAJOR/data
+# What the engine has (v1.2 master spec 5.5; docs/gm.md, "Engines"): the
+# GM's reserve, reserved_connections and pg_use_reserved_connections, and
+# GRANT ... WITH INHERIT from 16; pg_read_all_data from 14; the managed
+# mode's pg_maintain from 17. Below them, the fallbacks: the reserve is the
+# superuser slots check-psql connects into, the read rights grants
+# check-psql gives (check-psql, docs/gm.md).
 CONF_DIR=/etc/postgresql
 LOG_DIR=/var/log/postgresql
 STATE_DIR=/var/lib/gm-state
@@ -151,6 +164,11 @@ case ${GM_PROVIDER_KIND:-} in
     ''|vm) managed= ;;
     *) die "GM_PROVIDER_KIND ${GM_PROVIDER_KIND} is not managed-db or vm" ;;
 esac
+# The managed mode is an engine's (brick.yaml `managed`, refused by the
+# loader on 13): it needs 15's GRANT SET ON PARAMETER, 16's CREATEROLE
+# limits and 17's pg_maintain.
+[ -z "$managed" ] || [ "$PG_MAJOR" -ge 17 ] \
+    || die "GM_PROVIDER_KIND managed-db: the managed mode needs major 17 or later; this image is $PG_MAJOR"
 # No player: a `no-access` node, or the managed mode.
 no_player=
 { [ "$WRITE_POLICY" = no-access ] || [ -n "$managed" ]; } && no_player=yes
@@ -439,6 +457,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
         printf "CREATE EXTENSION pg_stat_statements;\n"
     } | runuser -u postgres -- "$PGBIN/postgres" --single -D "$PGDATA" \
             -c shared_preload_libraries= -c log_statement=none -c log_min_error_statement=panic \
+            -c password_encryption=scram-sha-256 \
             postgres >/dev/null
     # The live configuration is in /etc/postgresql; remove initdb's copies
     # so there is only one place to look.
@@ -454,7 +473,9 @@ fi
 # /dev/null), so a player's broken postgresql.conf does not stop it; the
 # libraries a player's ALTER SYSTEM may name are not loaded. Statement
 # text is never logged (the passwords).
-#   gm_check: the GM check role (v0.3 master spec 7.3; docs/gm.md).
+#   gm_check: the GM check role (v0.3 master spec 7.3; docs/gm.md); below
+#     16 neither pg_use_reserved_connections nor WITH INHERIT, below 14 no
+#     pg_read_all_data (their fallbacks: check-psql).
 #   pgbouncer_lookup: PgBouncer's auth_user; gm_pgbouncer.lookup($1) is
 #     its auth_query, returning login roles' passwords, superusers too.
 # A standby (its data directory cloned from its primary, standby.signal
@@ -463,12 +484,19 @@ fi
 if [ -e "$PGDATA/standby.signal" ]; then
     log "standby of ${STANDBY_OF:-its primary} (standby.signal): the GM's roles come from the primary"
 elif [ -n "$gm_check_password" ] || [ -n "$lookup_password" ]; then
+    if [ "$PG_MAJOR" -ge 16 ]; then
+        gm_check_grant="GRANT pg_use_reserved_connections, pg_monitor, pg_read_all_data TO gm_check WITH INHERIT TRUE;"
+    elif [ "$PG_MAJOR" -ge 14 ]; then
+        gm_check_grant="GRANT pg_monitor, pg_read_all_data TO gm_check;"
+    else
+        gm_check_grant="GRANT pg_monitor TO gm_check;"
+    fi
     roles_sql=$(
         if [ -n "$gm_check_password" ]; then
             printf '%s\n' \
                 "DO \$\$BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'gm_check') THEN CREATE ROLE gm_check; END IF; END\$\$;" \
                 "ALTER ROLE gm_check LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT CONNECTION LIMIT -1 VALID UNTIL 'infinity' PASSWORD '$(sql_quote "$gm_check_password")';" \
-                "GRANT pg_use_reserved_connections, pg_monitor, pg_read_all_data TO gm_check WITH INHERIT TRUE;" \
+                "$gm_check_grant" \
                 "GRANT SELECT ON pg_catalog.pg_hba_file_rules TO gm_check;" \
                 "GRANT EXECUTE ON FUNCTION pg_catalog.pg_hba_file_rules() TO gm_check;"
         fi
@@ -490,6 +518,7 @@ elif [ -n "$gm_check_password" ] || [ -n "$lookup_password" ]; then
             -D "$PGDATA" -c config_file=/dev/null -c hba_file=/dev/null \
             -c shared_preload_libraries= -c session_preload_libraries= -c local_preload_libraries= \
             -c log_min_error_statement=panic -c log_min_messages=warning \
+            -c password_encryption=scram-sha-256 \
             postgres 2>&1 >/dev/null) \
        && ! printf '%s\n' "$roles_out" | grep -Eq '(ERROR|FATAL|PANIC): '; then
         log "GM roles up to date:${gm_check_password:+ gm_check}${lookup_password:+ pgbouncer_lookup}"
@@ -500,7 +529,7 @@ elif [ -n "$gm_check_password" ] || [ -n "$lookup_password" ]; then
         [ -n "$fresh_cluster" ] && die "could not create the GM's roles"
         log "warning: could not update the GM's roles; they stay as they were"
     fi
-    unset roles_sql roles_out
+    unset roles_sql roles_out gm_check_grant
 fi
 
 # --- 8. player's home ---------------------------------------------------

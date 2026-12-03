@@ -4,7 +4,7 @@
 # documentation family's first fault, docs-overview-backup-claimed, planted.
 # On one host, a few minutes: the bastion alone.
 #
-# On a copy of tools/tests/fixtures/fixture-overview-fault (bastion 0.9.0;
+# On a copy of tools/tests/fixtures/fixture-overview-fault (bastion 0.10.0;
 # its network overview the clinic's, n5 applied: machines' Backups claim the
 # WAL archived to Cold Storage):
 #   fit (the laptop playground, 2 CPU / 4G / 8G) -> render -> deploy ->
@@ -21,7 +21,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the image built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
 # Run it under the host lock (build plan, workflow deltas).
 # Usage: sh tools/tests/fixtures/fixture-overview-fault/run-short-test.sh   (from anywhere)
 set -eu
@@ -31,7 +31,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 cd "$REPO"                          # the helpers below import tools.gm
 GMCTL="python3 $REPO/tools/gmctl"
 PG=overview-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.9.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 started=$(date +%s)

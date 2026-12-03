@@ -74,6 +74,14 @@ with servers is refused first on an engine below API 1.52
 (`provider.engine_floor_refusal`, interfaces §11.3). The hold
 refuses a `managed-db` server that archives or loads `pg_cron`, with the
 fill's message, before any `ALTER SYSTEM` reaches it (spec D719).
+
+v1.2 (master spec 6.6; capture W2 §10.1; spec D771): a game with a
+control panel, a scheduled handout or a scheduled release
+(`panel.needs_loop`) gets its panel's unit, `dbagm-<game>_panel.service`
+(`panel.install_unit`), as the provider's: written and enabled as the
+setup step's last act, started once the stage is `deployed`, refused
+while the manager does not answer, removed by a failed setup step. A game
+with none installs no unit.
 """
 
 import ipaddress
@@ -700,6 +708,7 @@ class DeployResult:
     monitoring_held: list = field(default_factory=list)   # a fake game's, at zero
     hold: list = None                               # a fake game's hold items
     provider_unit: str = None                       # a game with Fogbank servers (v1.1)
+    panel_unit: str = None                          # a game with a panel or a schedule (v1.2)
 
     def text(self):
         if self.host_lines:
@@ -737,6 +746,8 @@ class DeployResult:
         if self.provider_unit:
             out.append(f"  Fogbank provider: unit {self.provider_unit} started (gmctl provider "
                        "status)")
+        if self.panel_unit:
+            out.append(f"  control panel: unit {self.panel_unit} started (gmctl panel status)")
         out.append("Stage deployed.")
         return "\n".join(out)
 
@@ -758,7 +769,7 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
     `overlay_range`: `--overlay-range`, this run's range in place of the
     playground's (W3-b, item 2). `systemd`: the user's manager, for a game
     with Fogbank servers (v1.1)."""
-    from . import aging, provider
+    from . import aging, panel, provider
     ldir = localimpl.local_dir(scenario_dir, playground)
     if overlay_range is not None:
         localimpl.parse_overlay_range(overlay_range)
@@ -781,6 +792,13 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
             raise GmError(f"game {gid} has Fogbank servers, and the user's systemd manager does "
                           "not answer: their provider's unit cannot be installed; nothing "
                           "deployed")
+    loop = panel.scenario_needs_loop(scenario_dir)
+    if loop:
+        systemd = systemd or aging.Systemd()
+        if not systemd.reachable():
+            raise GmError(f"game {gid} has a control panel or scheduled deliveries, and the "
+                          "user's systemd manager does not answer: its panel's unit cannot be "
+                          "installed; nothing deployed")
     floor = provider.engine_floor_refusal(docker, impl)
     if floor:
         raise GmError(f"{floor}; nothing deployed")
@@ -809,6 +827,8 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
     def undo():
         if servers:
             provider.remove_unit(systemd, gid)
+        if loop:
+            panel.remove_unit(systemd, gid)
         return teardown.remove_game_objects(docker, gid, sleep=sleep, clock=clock).text()
     fake = localimpl.is_fake(impl)
     if localimpl.monitoring_held(impl, localimpl.read_restart_record(ldir)):
@@ -830,9 +850,14 @@ def deploy(scenario_dir, playground, init_swarm=False, timeout=HEALTH_TIMEOUT, d
         if servers:
             result.provider_unit = provider.install_unit(systemd, gid, scenario_dir, playground,
                                                          start=False)
+        if loop:
+            result.panel_unit = panel.install_unit(systemd, gid, scenario_dir, playground,
+                                                   start=False)
     localimpl.set_stage(ldir, DEPLOY_STAGE)
     if servers:
         provider.start_unit(systemd, gid)
+    if loop:
+        panel.start_unit(systemd, gid)
     result.services = [node["service"] for name, node in impl["nodes"].items()
                        if name not in result.monitoring_held]
     result.ports = [(name, port, node.get("host")) for name, node in impl["nodes"].items()

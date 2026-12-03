@@ -192,7 +192,9 @@ panel:                              # optional: exactly with scenario.yaml's pan
                                     # without an entry has no GM side
   <cutover-stop>:
     valid_when: [<checks/subscription-caught-up.sh>]   # optional: checks under gm/ recorded at
-                                    # each press, never shown; may be []
+                                    # each press, never shown; may be []; each a path (run on the
+                                    # change's to.node, else the only postgres node) or
+                                    # {script: <checks/x.sh>, on: <node>}
     expected: {}                    # optional: what a good use looks like, a free map the GM
                                     # reads ({press: after-fix, choice: {month: "2026-03"}})
     judged: <how a press is judged> # optional

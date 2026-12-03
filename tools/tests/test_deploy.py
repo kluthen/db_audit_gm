@@ -241,19 +241,23 @@ class TestDeploy(RenderedGame):
 
     def test_missing_image_is_refused(self):
         fake = FakeDocker(images=False)
-        with self.assertRaisesRegex(GmError, "127.0.0.1:5000/dbagm/postgres:0.6.0"):
+        with self.assertRaisesRegex(GmError, "127.0.0.1:5000/dbagm/postgres:0.7.0"):
             self.deploy(fake)
         self.assertFalse(fake.called("stack", "deploy"))
         self.assertEqual(localimpl.read_state(self.ldir)["stage"], "rendered")
 
     def test_a_missing_image_names_its_build_command(self):
-        postgres = "127.0.0.1:5000/dbagm/postgres:0.6.0"
+        postgres = "127.0.0.1:5000/dbagm/postgres:0.7.0"
         with self.assertRaises(GmError) as caught:
             self.deploy(FakeDocker(missing=[postgres]))
         self.assertEqual(str(caught.exception),
                          f"image(s) not present on local engine: {postgres} (build it: docker "
-                         f"build -t {postgres} bricks/postgres). Build each there first; "
-                         "deployment never pulls")
+                         f"build -t {postgres} -t {postgres}-pg19 --build-arg ENGINE=19 "
+                         "--build-arg ENGINE_SOURCE=pgdg "
+                         "--build-arg PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 "
+                         "--build-arg PG_CLUU_PACKAGE=5.0-1.pgdg13+1 "
+                         "--build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 bricks/postgres). "
+                         "Build each there first; deployment never pulls")
 
     def test_needs_stage_rendered(self):
         self.deploy(FakeDocker())
@@ -560,8 +564,8 @@ if __name__ == "__main__":
 
 # --- Several hosts (v0.3 capture W3, items 3 and 6; D173, D181) -------------
 
-POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.6.0"
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.9.0"
+POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.7.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.10.0"
 
 
 class TestHostDockers(TwoHostScenario):

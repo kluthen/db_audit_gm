@@ -782,9 +782,16 @@ the loader too but the network overview's, which come with its checks:
     go with it). Its descriptions are the player text of
     `control-panel-player.md` Part 2.
   The answer key's `panel:` is keyed by declared buttons only, each with
-  optional `valid_when` (check files under `gm/`), `expected` (a map)
-  and `judged`. The players' page and its spoiler lint are the
-  `control-panel` skill's (6.8).
+  optional `valid_when`, `expected` (a map) and `judged`. A `valid_when`
+  check is a path under `gm/`, or `{script: <path under gm/>, on:
+  <node>}`; a bare path runs on the `to.node` of the change whose
+  `panel_path` holds the button, else on the scenario's only `postgres`
+  node, and is refused with neither (capture W2 §11). The check runs as
+  root on its node before the actions, 20 s, recorded, never blocking.
+  A scenario with a panel maps its page, `panel.md: player/panel.md`, in
+  the bastion's `seed_files`; the loader refuses it otherwise. The
+  players' page and its spoiler lint are the `control-panel` skill's
+  (6.8).
 - **Changes** (v1.2, optional; master spec 7.1, 7.3; capture W1 §4): each
   entry of the answer key's `changes:` has a unique `id`, the `issue` it
   answers (expecting `change`, or `propose` for a plan-only change),

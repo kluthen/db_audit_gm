@@ -60,13 +60,13 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.9.0 | bastion | yes | backend | report-only |
-| `lab` | `postgres` 0.6.0 | database | yes | backend | fixable |
+| `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
+| `lab` | `postgres` 0.7.0 | database | yes | backend | fixable |
 | `exporter` | `postgres-exporter` 0.2.1 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.9.0 (pinned).
+- **Brick**: `bastion`, version 0.10.0 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -93,7 +93,7 @@ No knobs.
 
 #### Node `lab`
 
-- **Brick**: `postgres`, version 0.6.0 (pinned).
+- **Brick**: `postgres`, version 0.7.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.

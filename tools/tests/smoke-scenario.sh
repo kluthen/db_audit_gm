@@ -60,8 +60,8 @@
 # (systemctl --user) for a scenario with scheduler nodes, and the
 # scenario's bricks' images built locally (fit refuses a missing one and
 # names its build command):
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.7.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
 #   docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.0 bricks/grafana

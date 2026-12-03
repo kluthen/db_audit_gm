@@ -12,6 +12,11 @@ panel's loop, `render`'s initial state and the page generator read only
 - `choice_values(choice, today, scenario=None) -> list[str]`: a choice's
   values, a computed one resolved against `today` (capture W1 §3.4); the
   `jobs` tokens read the scenario's scheduler nodes, so they need it.
+- `app_database(scenario, node) -> (host, [connection names])`: an
+  application's database host and the connections `repoint-apps` moves
+  (capture W2 §10.4; spec D792).
+- `scheduler_job(scenario, node, job, jobs_text=None) -> dict | None`: a
+  job of a scheduler node's `jobs.yaml`, as seeded or as a release's.
 """
 
 import datetime
@@ -64,6 +69,8 @@ RELEASE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 PERIOD_TOKEN_RE = re.compile(r"^last-([0-9]+)-(months|weeks|years)$")
 JOBS_TOKEN = "jobs"
 MAX_PERIODS = 24
+SQL_DRIVER = "sql/postgresql"
+SCRIPT_SOURCE = "source"             # a script job's connection `on=` points (W2 §10.4)
 RELEASES_DIR = "releases"
 RELEASE_REPOSITORY = "queries.yaml"   # a release folder holds a full repository (capture W1 §5.2)
 LABEL = "scenario.yaml"
@@ -81,6 +88,7 @@ CUTOVER_STATES = {"not-started": "Not started", "frozen": "Frozen",
                   "running-on-target": "Running on <target label>",
                   "closed": "Closed"}
 CUTOVER_INITIAL = "not-started"
+CUTOVER_HOLDER = "freeze"            # the button whose `holds` are held_jobs (spec D794)
 CUTOVER_BUTTONS = (
     {"button": "freeze", "label": "Freeze changes",
      "description": "The team stops releasing, stops changing its schemas, and holds the "
@@ -157,15 +165,41 @@ class _Context:
         self.names = [n.get("name") for n in self.nodes]
         self.schedulers = [n.get("name") for n in self.nodes if model.is_scheduler_node(n)]
 
-    def jobs(self, node):
-        """A scheduler node's job names, in jobs.yaml's order."""
+    def _seed(self, node, fname):
         by_name = {n.get("name"): n for n in self.nodes}
         if node not in self.schedulers or self.sdir is None:
-            return []
-        content = model._seed_yaml(by_name[node], self.sdir, "jobs.yaml")
-        jobs = model._dict(content).get("jobs")
-        return [j.get("name") for j in jobs if isinstance(j, dict)
+            return {}
+        return model._dict(model._seed_yaml(by_name[node], self.sdir, fname))
+
+    def job_entries(self, node):
+        """A scheduler node's jobs as seeded, in jobs.yaml's order."""
+        jobs = self._seed(node, "jobs.yaml").get("jobs")
+        return [j for j in jobs if isinstance(j, dict)
                 and isinstance(j.get("name"), str)] if isinstance(jobs, list) else []
+
+    def jobs(self, node):
+        """A scheduler node's job names, in jobs.yaml's order."""
+        return [j["name"] for j in self.job_entries(node)]
+
+    def app_database(self, node):
+        """(database host, [connection names]) of a scheduler node as seeded
+        (W2 §10.4): the host is the target host of the first SQL connection
+        a stream names, else the first a job names; the connections, every
+        SQL connection on that host. (None, []) when it has none."""
+        schedule = self._seed(node, "schedule.yaml")
+        conns = model._dict(schedule.get("connections"))
+        sql = {name: _target_host(c.get("target")) for name, c in conns.items()
+               if isinstance(c, dict) and c.get("driver") == SQL_DRIVER
+               and _target_host(c.get("target"))}
+        named = [s.get("connection") for s in model._list(schedule.get("streams"))
+                 if isinstance(s, dict)]
+        for job in self.job_entries(node):
+            named += job_connections(job)
+        host = next((sql[name] for name in named if isinstance(name, str) and name in sql),
+                    None)
+        if host is None:
+            return None, []
+        return host, [name for name, h in sql.items() if h == host]
 
     def release_problem(self, release, node):
         """Why `releases/<release>/<node>/` is not a release folder, or None."""
@@ -180,6 +214,21 @@ class _Context:
         return None
 
 
+def _target_host(target):
+    """A connection's target host, `<host>:<port>/<database>`'s host."""
+    if not isinstance(target, str):
+        return None
+    return target.partition("/")[0].partition(":")[0] or None
+
+
+def job_connections(job):
+    """The connections a job names: its `connection:`, or a script job's
+    `connections:` values, in order."""
+    if "connections" in job:
+        return [c for c in model._dict(job.get("connections")).values() if isinstance(c, str)]
+    return [job["connection"]] if isinstance(job.get("connection"), str) else []
+
+
 # --- Public interface ----------------------------------------------------------
 
 def expand(scenario):
@@ -192,6 +241,27 @@ def check(data, sdir, out):
     """The loader's checks of `panel:` (master spec 6.3, 6.5): every missing
     item appended to `out`; the expanded panel, or None when absent."""
     return _expand(data, sdir, out)
+
+
+def app_database(scenario, node):
+    """(database host, [connection names]) of the scheduler node `node`, as
+    seeded (capture W2 §10.4; spec D792): what `repoint-apps` moves on it;
+    (None, []) when it has no database connection."""
+    return _Context(scenario.data, scenario.dir).app_database(node)
+
+
+def scheduler_job(scenario, node, job, jobs_text=None):
+    """The job `job` of scheduler node `node`: from `jobs_text` (a release's
+    jobs.yaml) when given, else as seeded; None when absent."""
+    if jobs_text is not None:
+        try:
+            jobs = model._dict(model.yaml.safe_load(jobs_text)).get("jobs")
+        except model.yaml.YAMLError:
+            jobs = None
+        entries = [j for j in jobs if isinstance(j, dict)] if isinstance(jobs, list) else []
+    else:
+        entries = _Context(scenario.data, scenario.dir).job_entries(node)
+    return next((j for j in entries if j.get("name") == job), None)
 
 
 def button_ids(panel):
@@ -428,6 +498,7 @@ def _button(raw, bid, template, tokens, p, out):
     button["delay"] = _delay(raw.get("delay", 0), p, out)
     button["ack"] = _ack(raw.get("ack"), tokens, p, out)
     button["template"] = template
+    button["holds"] = []
     return button
 
 
@@ -606,8 +677,21 @@ def _cutover(use, ctx, p, out):
                                f"({', '.join(k for k in BUTTON_KEYS if k != 'id')}, or drop)")
                 else:
                     raw[key] = value
-        buttons.append(_button(raw, f"cutover-{name}", "cutover", tokens,
-                               bp if override else f"{p}.{name}", out))
+        button = _button(raw, f"cutover-{name}", "cutover", tokens,
+                         bp if override else f"{p}.{name}", out)
+        if name == CUTOVER_HOLDER:
+            button["holds"] = [str(j) for j in held]       # a player field (spec D794)
+        buttons.append(button)
+    for app in apps:
+        if source is None or app not in ctx.schedulers:
+            continue
+        host, _ = ctx.app_database(app)
+        if host is None and not holds["moves"]:
+            out.append(f"{LABEL}: {p}.apps: {app} has no database connection (no "
+                       f"{SQL_DRIVER} connection its streams or jobs name)")
+        elif host is not None and host != source["node"]:
+            out.append(f"{LABEL}: {p}.apps: {app}'s database host is {host}, not the source "
+                       f"{source['node']} (spec D792)")
     target_label = (target or {}).get("label") or "<target label>"
     used = {CUTOVER_INITIAL} | {b["moves_to"] for b in buttons} | {
         s for b in buttons if isinstance(b["valid_in"], list) for s in b["valid_in"]}
@@ -708,6 +792,7 @@ def _check_action(action, choice, ctx, p, out):
                 out.append(f"{where}: period=<p> missing")
             if "on" in options:
                 _check_nodes([options["on"]], choice, ctx, where, out, scheduler=False)
+                _check_report_on(args[:1], choice, ctx, where, out)
         return
     if kind == "producer":
         if not args or len(args) > 2:
@@ -734,6 +819,11 @@ def _check_action(action, choice, ctx, p, out):
     _check_nodes(args, choice, ctx, where, out)
     if kind == "repoint":
         _check_nodes([last], choice, ctx, where, out, scheduler=False)
+        for app in args:
+            for node in _variants(app, choice):
+                if node in ctx.schedulers and ctx.app_database(node)[0] is None:
+                    out.append(f"{where}: {node} has no database connection (no {SQL_DRIVER} "
+                               "connection its streams or jobs name; spec D792)")
     if kind == "release":
         for release in _variants(last, choice):
             if not RELEASE_RE.match(release):
@@ -753,6 +843,19 @@ def _check_nodes(words, choice, ctx, where, out, scheduler=True):
                 out.append(f"{where}: {node} is not a node")
             elif scheduler and node not in ctx.schedulers:
                 out.append(f"{where}: {node} is not a scheduler node")
+
+
+def _check_report_on(words, choice, ctx, where, out):
+    """`on=` points a job's `connection:`, or a script job's `source`
+    (W2 §10.4): refused on a script job without one."""
+    for word in words:
+        for item in _variants(word, choice):
+            node, _, job = item.partition("/")
+            entry = next((j for j in ctx.job_entries(node) if j["name"] == job), None)
+            if entry is not None and "connections" in entry \
+                    and SCRIPT_SOURCE not in model._dict(entry.get("connections")):
+                out.append(f"{where}: on=: {item} is a script job without a {SCRIPT_SOURCE} "
+                           "connection to point")
 
 
 def _check_jobs(words, choice, ctx, where, out):
