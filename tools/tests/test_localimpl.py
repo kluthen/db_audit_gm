@@ -23,7 +23,7 @@ class TestEnginePinRecord(unittest.TestCase):
     def test_default_engine_recorded(self):
         impl = implementation(model.load_scenario(FIXTURE_SCENARIO))
         self.assertEqual(impl["nodes"]["db"]["brick"],
-                         {"id": "postgres", "version": "0.6.0", "engine": "19"})
+                         {"id": "postgres", "version": "0.7.0", "engine": "19"})
         # a brick without engines: records its implicit engine, str(technology.version)
         self.assertEqual(impl["nodes"]["bastion"]["brick"]["engine"], "10.0")
 
