@@ -7370,3 +7370,60 @@ class TestScheduledRefusals(ChangeCopyTest):
             s["releases"][0]["apps"] = ["producer"]
         self.scheduled(fix)
         self.assertEqual(self.load().scheduled["releases"][0]["at"], 30)
+
+
+# --- v1.2: the panel's player side (chunk 7; master spec 6.8) ----------------------
+
+class TestPanelPlayerSide(RefusalAsserts, ScenarioCopyTest):
+    """The loader's lint of the panel's player fields and its staleness
+    check of player/panel.md, on a fresh copy of fixture-panel."""
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-panel"
+        shutil.copytree(FIXTURE_PANEL, self.scenario)
+
+    def button(self, bid, **change):
+        def edit(d):
+            next(b for b in d["panel"]["buttons"] if b["id"] == bid).update(change)
+        self.edit_yaml("scenario.yaml", edit)
+        from tools.gm import panelpage
+        panelpage.generate(self.scenario)
+
+    def test_loads(self):
+        self.load()
+
+    def test_a_field_naming_a_fault_instance_refuses(self):
+        self.button("run-job", description="Rebuilds the index on customer_id now.")
+        missing = self.assertRefused(
+            "scenario.yaml: panel.buttons[run-job].description: names fault instance f2's "
+            "parameter value 'customer_id': a player field gives nothing away")
+        self.assertEqual(len(missing), 1)
+        self.button("run-job", description="Runs the fixture-job-timezone check.")
+        self.assertRefused("names fault instance f3's fault id 'fixture-job-timezone'")
+        self.button("run-job", description="Runs it.",
+                    ack={"done": "Random_page_cost left at the spinning-disk default on SSD "
+                                 "storage, at {time}"})
+        self.assertRefused("panel.buttons[run-job].ack.done: names fault instance f1's title")
+
+    def test_a_spoiler_word_refuses(self):
+        self.button("run-report", confirm="This runs the planted report. Continue?")
+        self.assertRefused("scenario.yaml: panel.buttons[run-report].confirm: names the "
+                           "spoiler word 'planted'")
+
+    def test_a_stale_page_refuses(self):
+        def edit(d):
+            d["panel"]["teams"]["ops"] = "Operations"
+        self.edit_yaml("scenario.yaml", edit)
+        missing = self.assertRefused("player/panel.md: generated_from: scenario.yaml panel: "
+                                     "(expanded) changed since the page was generated (its "
+                                     "digest differs): stale page: regenerate with the "
+                                     "control-panel skill")
+        self.assertEqual(len(missing), 1)
+
+    def test_a_page_without_a_panel_refuses(self):
+        self.edit_yaml("scenario.yaml", lambda d: d.pop("panel"))
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.pop("panel"))
+        self.assertRefused("player/panel.md: the scenario declares no panel: remove the page")
+        (self.scenario / "player" / "panel.md").unlink()
+        self.load()
