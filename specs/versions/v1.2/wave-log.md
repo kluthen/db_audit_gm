@@ -462,3 +462,37 @@ source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at 
 - **Figures:** 1 agent, 142 tool calls, 35.0M tokens in / 146k out,
   max context 367k (**over 300k**, mostly stack-test cycles even with
   the output going to a file), $13.34.
+
+### Chunk 7 merged (5ac6552e)
+
+- **Commit:** 791b8822.
+- **Checks:** unit suite 2102 OK. `fixture-panel`'s page is generated
+  and equals a fresh generation.
+- **Done when,** each item held:
+  - the page has Part 3's shape;
+  - a fault id, title or parameter value, or a spoiler word, in a
+    player field refuses the scenario;
+  - a stale page refuses it (the digests of the expanded panel and the
+    template);
+  - with `gm/` deleted, the page is byte-identical.
+- Computed choices are described on the page, not listed, so it needs
+  no date (D789 doesn't apply).
+- **Outside the Files list:**
+  - `.claude/game-assistant.settings.json` turns `control-panel` off,
+    with its test; `publish.py`'s skills check requires it;
+  - `test_panelspec.py` regenerates the page after each edit.
+- **Sent to spec-writer:**
+  1. `game-mode/spoiler-words` is dev-only, so on `main` the lint checks
+     fault instances only.
+  2. Part 3's "(holds: the nightly report)" note on Freeze is left out:
+     the held jobs live only inside Freeze's actions, which the
+     generator may not read.
+- **For chunk 13:** OpenCode's `game-master.md` allow-list has to add
+  `control-panel`, plus the GM definitions' helper lists and Setup
+  step 2.
+- **For chunk 5:** the `panel.md: player/panel.md` mapping and the
+  refusal of a panel without its page.
+- **Risk:** parameter values are matched literally, so a short or
+  common value ("shop") refuses ordinary wording.
+- **Figures:** 1 agent, 66 tool calls, 7.6M tokens in / 60k out, max
+  context 165k, $3.42.

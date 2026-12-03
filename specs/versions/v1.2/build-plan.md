@@ -684,7 +684,13 @@ Docker: heavy
 
 ### Chunk 7 — The `control-panel` skill: the game's page
 
-Status: in progress
+Status: merged (w2, 5ac6552e)
+Record: 791b8822, merge 5ac6552e. Reported to the wave log, sent to
+spec-writer: the spoiler-word half of the lint is skipped where
+`game-mode/spoiler-words` is absent (on `main`); Freeze's "(holds: …)" note
+left out (the generator reads no actions). Also touched
+`.claude/game-assistant.settings.json` (`control-panel` off) and
+`test_panelspec.py`.
 Wave: 2
 Depends on: wave 1 (chunk 1)
 Architecture capture: none (chunk 1's W1 fixes the expanded `panel:`;
