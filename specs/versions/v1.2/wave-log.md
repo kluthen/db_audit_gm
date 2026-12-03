@@ -281,3 +281,57 @@ chunk branches, are removed.
   - spec-writer: capture W2 in `panel-interfaces.md` and the
     preflight read of chunks 4–7, one verdict per chunk, with plan
     corrections applied on `v1.2-w2`.
+
+### G3 preflight (2026-12-03): cleared, go with conditions
+
+security-advisor's verdict is CLEAR. Every PostgreSQL 13 finding falls
+in the internal class (D648): the 13 node publishes no port, it is never
+`managed`, and players already hold its superuser.
+
+- **Pins:**
+  - `postgresql-13` and `postgresql-client-13`: `13.23-2.pgdg13+2`,
+    from PGDG trixie-pgdg main (`minor: "13.23"`, the last 13.x).
+    `pgdg-archive` serves the same build.
+  - `libpq5` stays at PGDG main's 19.x and must not be pinned to 13.
+    The build keeps asserting `libpq5 19.*`.
+  - `libllvm19` (`1:19.1.7-3+b1`) is a hard dependency of the 13
+    package, because JIT is built in. It stays unpinned, and its
+    version is recorded at the gate.
+  - If 13 keeps the extensions: `postgresql-13-cron`
+    `1.6.8-1.pgdg13+3` and `postgresql-13-pgaudit` `1.5.3-2.pgdg13+1`.
+  - pgCluu stays out.
+- **Conditions:**
+  1. The pins above, with `libpq5` at 19.\*.
+  2. 13 stays non-managed, and no web route reaches it.
+  3. The post-change check reads `dpkg-query` in the built 13 image at
+     wave 2's gate, and in the pair image at wave 3's gate.
+- **For the pair image (chunk 10):**
+  - keep `--no-install-recommends`, so `postgresql-19-jit` stays out;
+  - `pg_upgrade` and its dump are 19's;
+  - both majors' extension builds must be present for
+    `pg_upgrade --check`;
+  - the Dockerfile's guard (no `postgresql-1[0-8]`) becomes
+    engine-aware in chunk 4 and still forbids any other major.
+- **Findings:**
+  - NVD: 8 CVEs on 13.23 from 2026-05 (6473/6475/6477/6637 at 8.8,
+    6479 at 7.5, 6478, 6472, 6474). None has a fix on 13.
+  - About 90 later postgresql.org advisories very likely reach 13 too.
+  - LLVM 19: 3 open, none of them applicable.
+  - All are internal.
+- **Owner, optional, not blocking:** confirm that D648 covers a
+  deliberately EOL engine. The reason would read "throwaway game
+  content on unpublished overlay nodes, players are its superuser",
+  with a review when 13 leaves `engines:` or on 2027-06-01. Nothing has
+  been written or accepted.
+- **Draft `.tech` entry**, to apply at wave 2's gate (`cve-watch lint`
+  passed on a scratch copy):
+
+```toml
+[[platform]]
+name = "PostgreSQL 13 (legacy engine: postgres 0.7.0's 13 image and the 13+19 pair image)"
+exposure = "internal"
+version = "13.23"
+cpe = "cpe:2.3:a:postgresql:postgresql"
+source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at wave 2's gate). PGDG postgresql-13 and postgresql-client-13 13.23-2.pgdg13+2 (apt.postgresql.org trixie-pgdg main, also in apt-archive trixie-pgdg-archive; 13.23 of 2025-11-13 is 13's last release, end of support; -2 is packaging only: test dependencies, the nollvm build profile, the lib packages moved to component 13). libpq5 stays PGDG main's 19.x (postgresql-client-13 Depends libpq5 >= 13.23): never component 13's libpq5 13.23, which lacks 2026's libpq fixes (CVE-2026-6477, CVE-2025-12818's follow-ups). JIT is built into postgresql-13 (llvmjit.so, jit on by default in 13) and hard-Depends Debian libllvm19 1:19.1.7-3+b1 (trixie main, with libz3-4 4.13.3-1, libedit2, libffi8): OSV Debian:13 llvm-toolchain-19: 3 open, no fix, the tracker marks CVE-2026-13573/-13574 unimportant (crafted IR or bitcode crashing LLVM's CLI tools; PostgreSQL's JIT builds IR from its own expression trees, never from user bitcode) and CVE-2024-7883 is Arm CMSE only. EOL: no fixes after 13.23; NVD (cve-watch latest --version 13.23, 2026-12-03) matches 8, all of 2026-05-14 (CVE-2026-6472, -6473, -6474, -6475, -6477, -6478, -6479, -6637), and postgresql.org's later batches (2026-08, 2026-11-12) list only 15 to 18 although most core-server and contrib issues there very likely reach 13 too (master spec 10). Internal under D648 (game content: the postgres node publishes no port, no web route reaches it, 13 is never `managed`, its players are the superuser dba, so an authenticated-user code-execution CVE grants nothing a superuser lacks); a CVE reaching the host is flagged whatever the class (the brick runs cap_drop ALL plus nine capabilities, not privileged, no host path). The bastion keeps psql and libpq 19. Moves to exposed, and EOL then needs an owner decision, if 13 ever becomes managed or a web route reaches a 13 node. Watch: postgresql.org/support/security (for 14-18 issues likely to reach 13) and PGDG's trixie suite (13 leaving main for the archive only)"
+
+```
