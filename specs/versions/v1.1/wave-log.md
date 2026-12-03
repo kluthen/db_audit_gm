@@ -1457,3 +1457,17 @@ owner's word.
 
 **The owner's answers** (2026-12-03): merge and push `dev`; D761 kept;
 D765, G5 cleared without a fourth play.
+
+**Merged** into `dev` as `d1a4e55` on the owner's word ("merge and push
+dev"), 2026-12-03, and `dev` pushed to the public remote (D726);
+worktree `v1.1-w4` and branches `v1.1-w4`, `v1.1-c13-request-limits`,
+`v1.1-c10-skills-assistant`, `v1.1-c11-example` removed.
+
+**Where v1.1 stands**: waves 1–4 merged into `dev`; G5 cleared. Next,
+the release gate (plan, "Release gate"; master spec 15) on branch
+`v1.1-rg`, in a fresh session: read the model, the plan's header,
+gates, waves, deltas and "Release gate", and this entry. Open for it:
+one more short play of the example on the merged code (it gives the
+fixes after G5 a live play), the release notes (item 12), then
+spec-writer's milestone archive and `publish-main` on the owner's
+word. After v1.1: ISS-013, O335, O354, O355.
