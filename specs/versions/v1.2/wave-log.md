@@ -509,3 +509,33 @@ source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at 
   `panelpage.py` and `publish.py` would both read; the list is GM
   vocabulary. The alternative is the build as it is. New gate G7 holds
   the move, as a line in chunk 13a; chunk 5 isn't affected.
+
+### Chunk 5a merged (6fcc42b0)
+
+- **Commit:** 34789da0.
+- **Built:** `tools/gm/panel.py` (the kind, the loop, the press rules,
+  the state, the log through `requests.py`, recovery), the unit's
+  lifecycle in deploy, restart, clean restart, teardown and `fit`'s
+  set-aside, and `gmctl panel run|status|stop`.
+- **Tests:** 35 in `test_panel.py`. The full suite ran with 2 failures,
+  both fixed; the affected modules pass again, but the full suite
+  wasn't rerun, so 5b runs it.
+- **Done when:**
+  - items 1 and 4 hold;
+  - items 2, 3 and 5 (`holds`) are left to 5b.
+- **Deviation, no behaviour change:** the press log's events put their
+  keys in `requests.py`'s order (head, subject, `status`/`message`,
+  then the kind's keys), not in W2 §13.2's example order. The names
+  match. For spec-writer to note in §13.2 with the wave's other spec
+  touches; `requests.py` stays unchanged.
+- **For 5b:**
+  - `Panel(dispatch=...)` for the actions;
+  - `Panel.valid_when`;
+  - the hook `Panel.deliver_scheduled()`;
+  - `render`'s `panel_state_configs`, the release mounts and
+    `request_limits`;
+  - `panelspec` (connections, `holds`), `model.py`'s `valid_when`,
+    the seed refusal and the mapping;
+  - confirm `action_nodes` (§10.4);
+  - the stack test and the latency measurement.
+- **Figures:** see 5b's entry (`agent-stats chunk 5` covers both).
