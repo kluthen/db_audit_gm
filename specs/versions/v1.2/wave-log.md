@@ -365,3 +365,46 @@ source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at 
   - A failed non-repeatable press stays used.
 - G3's status is set in the gates table. Wave 2 is in progress.
   Chunk 4 is next.
+
+### Chunk 4 merged (52747a60)
+
+- **Commits:** 90bc2407 (4a) and 741735d6 (4b).
+- **Stack tests,** under the lock:
+  - 19: 398 PASS, 0 FAIL, 8m31s;
+  - 13: 327 PASS, 0 FAIL, 8m09s;
+  - each covers the GM's reserve: on 19 through `reserved_connections`
+    2; on 13 through `superuser_reserved_connections`, 3 by default
+    with a floor of 2.
+- **Unit suite:** 2073 OK, 3 skipped. Every scenario and fixture loads at
+  0.7.0. The grep for a literal major in the scripts finds none.
+- **Image measurement (2026-12-03):**
+  - `postgres:0.7.0-pg19`: 266.3 MB, the same as 0.6.0;
+  - `0.7.0-pg13`: 434.9 MB, about 169 MB more, mostly libllvm19
+    (the spec estimated about 180 MB).
+  - Packages as G3 pinned them: `libpq5` 19.0-2.pgdg13+1, libllvm19
+    1:19.1.7-3+b1, no pgcluu.
+  - The shared-layer check wasn't reported; it is left to the gate.
+- **Fixes found while testing:**
+  - 13's programs warn when they can't enter the current directory,
+    which spoiled gm-restart-db's `postgres -C` read. The `gm-*`
+    wrappers and `clone-standby` now `cd /` first.
+  - In the stack test, the settings filter now ignores case.
+- **Deviations:**
+  - the 4a/4b split is by file, not by hunk; accepted, not rebuilt;
+  - 61 fixture pins, because fixture-engines keeps its own 0.6.0 copy;
+  - `partners/shared/nodes.yaml` was re-pinned;
+  - the fixture-local faults also got 0.7.0 in `applies_to`;
+  - the digests were regenerated.
+- **For the wave gate:**
+  - G3's post-change check and `.tech`;
+  - the other bricks' stack tests and `test_coherence.py`'s
+    `GM_TEST_PG_IMAGE` still use `postgres:0.6.0`; the gate decides
+    whether they move;
+  - the 13/19 shared-layer figure.
+- **Risks noted** (all 13-only): `check-psql --node` logs in as
+  gm_check over the network with no reserve; the GM's sessions show as
+  `postgres` with application_name gm_check; gm_check's grants are
+  visible in `\dp`.
+- **Figures:** 1 agent, 209 tool calls, 43.8M tokens in / 167k out,
+  max context 365k (**over 300k**: two 8-minute stack tests per engine,
+  run several times), $16.51.

@@ -461,7 +461,12 @@ Docker: heavy
 
 ### Chunk 4 — `postgres` 0.7.0: engines and PostgreSQL 13
 
-Status: in progress
+Status: merged (w2, 52747a60)
+Record: 90bc2407 (4a), 741735d6 (4b), merge 52747a60. Differs from the
+plan, as reported to the wave log: 4a and 4b are split by file, not by
+hunk (only the final tree tested); 61 fixture pins, not 62
+(fixture-engines keeps its local 0.6.0 copy); `partners/shared/nodes.yaml`
+re-pinned too; the managed refusal reads "needs major 17 or later".
 Wave: 2
 Depends on: wave 1; G3
 Architecture capture: none (W1 fixed the major's variable, the build
