@@ -21,3 +21,16 @@ G3 is not needed in wave 1 unless chunk 3 adds a package.
 **Preflight**: no intent record, no data register (plan, "Read
 first"). The W1 captures go to spec-writer, into the new
 `specs/versions/v1.2/panel-interfaces.md`.
+
+**Captures (W1)**: spec-writer, `8e2448ed`, plan v2.
+`panel-interfaces.md` §1–§6, decisions D774–D778. The decisions cover
+the engine pin, the image key and `PG_MAJOR`, the panel and answer key
+as loaded, the scheduler's control commands, and in-play times as
+`handover+<N>m`. Verdicts: 1 proceed; 2 proceed after 1 (chain, now
+also `model.py` and `localimpl.py`); 3 proceed. New open questions
+O356–O358 (held job's runs, a job due during maintenance, release
+folders before deployment). None blocks: the chunks build their
+defaults. Spec-writer's readings of 5.2, 5.5 and Roll back's
+`repeatable` go to the owner with the wave's report.
+
+**Chunk 1** dispatched (split 1a/1b, Docker none).
