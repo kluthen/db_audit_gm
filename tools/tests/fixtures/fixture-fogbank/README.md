@@ -4,6 +4,6 @@
 
 A test fixture of tools/tests (v1.1 build plan, chunk 1), not a game: a
 bastion, `db` (a managed-db server, `mem.m`) and `archive` (a vm server,
-`std.s`), both on the catalog's `postgres` 0.6.0. One fault instance,
+`std.s`), both on the catalog's `postgres` 0.7.0. One fault instance,
 `f1` (`fixture-random-page-cost`) on `archive`. Authoritative files:
 `scenario.yaml` and `gm/answer-key.yaml`.
