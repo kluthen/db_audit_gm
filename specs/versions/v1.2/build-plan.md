@@ -612,7 +612,7 @@ Docker: heavy
 
 ### Chunk 6 — `bastion` 0.10.0: the panel's page, wrapper and CLI
 
-Status: planned
+Status: in progress
 Wave: 2
 Depends on: wave 1 (chunk 1); capture W2; G3 if it adds a package
 Architecture capture: W2, §8.3 to §9 and §12.3 of
