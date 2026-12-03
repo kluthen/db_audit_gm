@@ -1,0 +1,25 @@
+#!/bin/sh
+# gm-scheduler-control: the scheduler's live operations, on request.
+# Usage: gm-scheduler-control <operation> [<argument>...]
+# DO NOT TAMPER. Root-owned; root only, through the platform's exec verb (the
+# control panel's loop); in no sudoers file. (v1.2 master spec 6.4; capture
+# W1, specs/versions/v1.2/panel-interfaces.md section 6, spec D777.)
+#
+# Operations: run-job, pause-streams, resume-streams, hold-jobs,
+# release-jobs, freeze-releases, unfreeze-releases, maintenance-on,
+# maintenance-off, status (gm_scheduler.control). None restarts the
+# program. On success one line on standard output, the `control` line it
+# logged without its instant (status: the live state, one line each); on
+# refusal one line on standard error.
+# Exits: 0 done or already so, 1 refused by the node's state (or the run
+# on request ended in error), 2 not root or a usage error, 3 the program
+# did not confirm within 15 s.
+set -u
+PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+if [ "$(id -u)" -ne 0 ]; then
+    echo "gm-scheduler-control: root only" >&2
+    exit 2
+fi
+cd /
+exec python3 -I -m gm_scheduler control "$@"

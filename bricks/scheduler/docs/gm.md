@@ -6,7 +6,10 @@ master spec 7.2 for the HTTP driver, the scripts' HTTP client, the
 weighted `choice` and `no-access`; runtime interface: capture W1 item 7
 and W1-y in `specs/versions/v0.3/wave-log.md`, extended by W1 item 7 and
 W1-y in `specs/versions/v0.4/wave-log.md` and by W1 items 3 and 4 and
-W1-y in `specs/versions/v0.5/wave-log.md`). Never shipped to players.
+W1-y in `specs/versions/v0.5/wave-log.md`; v1.2 master spec 6.4 and 7.4
+for the live operations and the per-second count, capture W1 in
+`specs/versions/v1.2/panel-interfaces.md` section 6). Never shipped to
+players.
 Brick version 0.4.0, expected to evolve as games are played.
 
 ## Purpose
@@ -353,6 +356,44 @@ the marker at start runs: from the current time, every timeline change
 whose moment has passed applied, each job at its next time; nothing it
 missed is replayed. After a kill, a container restart or a host restart
 it comes back running the same way.
+
+### Live operations (`gm-scheduler-control`, v1.2)
+
+`/usr/local/sbin/gm-scheduler-control <operation> [<argument>...]`,
+root `0755`, run as root through the platform's exec verb (the control
+panel's loop, v1.2 chunk 5); in no sudoers file, so `player` cannot run
+it. It asks the running program over its control socket
+(`/run/scheduler/control.sock`, `scheduler`'s, `0600`); no operation
+restarts the program or the node.
+
+| Operation | Arguments | Does |
+|---|---|---|
+| `run-job` | `<job> [--on <connection>=<node>]... [<name>=<value>]...` | runs the job now, as its fixed-time run would, `trigger=request` on its `run` lines (`check-runs` counts it); `--on` points one of the job's connections at another node for this run, port and database kept; `<name>=<value>` merged into a builder or script key's `options` for this run (a whole number, a decimal or text; exit 2 on a key without options). Waits for the run's end: exit 0 `result=ok`, 1 otherwise. Neither a hold nor a maintenance stops it; a job already running refuses it (exit 1); an idle program too |
+| `pause-streams`, `resume-streams` | `[<stream>]...` by initial key; none: every stream | a paused stream makes no call; its `key` lines go on with `calls=0` (idle minutes, not errors) |
+| `hold-jobs`, `release-jobs` | `<job>...` | a held job's due runs are skipped (`skip ... reason=held`), never caught up at its release (O356) |
+| `freeze-releases`, `unfreeze-releases` | none | sets, clears the node's freeze |
+| `maintenance-on` | `refuse` or `hold [timeout=<s>]` | `refuse`: every stream call fails at once (`error key=<k> sqlstate=- message="application in maintenance"`); `hold`: every stream call waits, failing after the timeout (default 30 s; `message="application in maintenance (held <s>s)"`); due job runs are skipped (`reason=maintenance`, O357) |
+| `maintenance-off` | none | calls go through again; held calls proceed, none lost |
+| `status` | none | the live state, one `<name> <value>` line each: `program`, `held-jobs`, `paused-streams`, `maintenance`, `maintenance-timeout`, `repointed`, `frozen`, `release` (`-` or `none` when empty); not logged |
+
+- **Output and exits**: on success one line on standard output, the
+  `control` line the program logged without its instant; on refusal one
+  line on standard error, `gm-scheduler-control: <reason>`. Exit 0 done
+  or already so (every operation is idempotent; the line then ends
+  `message=already`), 1 refused by the node's state (the program not
+  running, a job already running, a run ending in error), 2 not root or
+  a usage error (an unknown job, stream, connection or option), 3 the
+  program did not confirm within 15 s.
+- **The log**: one `control op=<operation> status=done <arguments as
+  fields>` line per operation, or `status=refused message="..."`.
+- **The live state** (held jobs, paused streams, the maintenance, the
+  freeze) is kept in `/var/lib/scheduler/control.json` (volume
+  `schedstate`, so in the snapshot): it survives `gm-reload-scheduler`
+  and a restart of the program or the container; a game's restart returns
+  to the hand-over snapshot's. The fill has no live state.
+- **The maintenance gate** applies to the streams' calls; scripts' own
+  calls and runs on request go through, so a migration job can run during
+  a maintenance.
 
 ### The fill mode (0.4.0)
 
@@ -712,14 +753,21 @@ must provide, its timeline needs and aging minimum included.
   - `state state=idle`, `state state=running t0=<instant>`, `state
     state=stopping`;
   - within ten seconds after each UTC minute boundary while running, `summary
-    minute=<YYYY-MM-DDTHH:MMZ> keys=N calls=N errors=N`, then one `key
-    minute=... key=<k> calls=N errors=N p50_ms=x p95_ms=x p99_ms=x` per
-    stream key current in the minute and per key a call of which ended in
-    it (latencies `-` when `calls=0`); a minute with no `summary` is an
-    outage minute;
+    minute=<YYYY-MM-DDTHH:MMZ> keys=N calls=N errors=N error_seconds=N`,
+    then one `key minute=... key=<k> calls=N errors=N p50_ms=x p95_ms=x
+    p99_ms=x error_seconds=N` per stream key current in the minute and per
+    key a call of which ended in it (latencies `-` when `calls=0`); a
+    minute with no `summary` is an outage minute. `error_seconds` (v1.2,
+    master spec 7.4): the seconds of the minute (0 to 60) in which at
+    least one call ended in error, the summary's counting a second once
+    whatever the key; the fill's minute lines carry it too. A ten-second
+    cutover reads 10 across its minutes, a fifty-second one 50;
   - `run job=<name> key=<k> phase=start`, then `phase=end status=ok
     rows=N ms=x` or `status=error sqlstate=S ms=x` (`status=error
-    error=<class> ms=x` for a script's exception without an SQLSTATE);
+    error=<class> ms=x` for a script's exception without an SQLSTATE); a
+    run on request ends both lines with `trigger=request`;
+  - `control op=<operation> status=done|refused ...` (v1.2): one per live
+    operation (above);
   - `http job=<name> connection=<name> method=<M> status=<s> ms=<x>
     path=<path>` (0.3.0): one per call a script makes on an HTTP
     connection (Transformer scripts, above);
@@ -727,7 +775,7 @@ must provide, its timeline needs and aging minimum included.
     the job's name, never parsed as fields (a reader takes the event from
     the second word only, so it never passes for a `run` line);
   - `skip job=<name> key=<k> at=<instant> reason=still-running |
-    connection-refused`;
+    connection-refused | held | maintenance`;
   - `error key=<k> [job=<name>] sqlstate=<S or -> message="..."`; for a
     call (0.3.0), `status=<three digits>|timeout|refused` in place of
     `sqlstate=`;

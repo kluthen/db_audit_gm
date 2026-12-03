@@ -146,6 +146,7 @@ RUN set -eux; \
     chown -R root:root /etc/s6-overlay /usr/local/sbin /usr/local/lib/gm /opt/gm/validator /etc/scheduler \
         /usr/local/lib/python3.13/dist-packages/gm_scheduler /etc/ssh/sshd_config /etc/sudoers.d/gm-player /etc/motd; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-scheduler /usr/local/sbin/gm-validate \
+        /usr/local/sbin/gm-scheduler-control \
         /usr/local/lib/gm/healthcheck /opt/gm/validator/validate.sh \
         /etc/s6-overlay/s6-rc.d/scheduler/run /etc/s6-overlay/s6-rc.d/scheduler/finish \
         /etc/s6-overlay/s6-rc.d/sshd/run; \

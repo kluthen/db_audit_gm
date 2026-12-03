@@ -58,6 +58,8 @@ protected_files:
   - /usr/local/sbin/gm-entrypoint
   - /usr/local/sbin/gm-reload-scheduler
   - /usr/local/sbin/gm-validate
+  - /usr/local/sbin/gm-scheduler-control   # v1.2: the live operations, root only through exec,
+                                           #   in no sudoers file (panel-interfaces.md 6.1)
   - /usr/local/lib/gm/healthcheck
   - /usr/local/lib/gm/check-sql     # root only (0700): the sealed checks' SQL as gm_check
   - /usr/local/lib/gm/check-runs    # root only (0700): a job's runs, the last reload, its next run

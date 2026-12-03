@@ -66,7 +66,7 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRICK=$(cd "$HERE/.." && pwd)
-STACK=gmtest-sched
+STACK=${GM_TEST_PREFIX:-gmtest}-sched           # the build host may ask for another prefix
 IMAGE=127.0.0.1:5000/dbagm/scheduler:0.4.0
 DB_IMAGE=dbagm-test/scheduler-unit:0.4.0
 SERVICE=${STACK}_scheduler
@@ -199,6 +199,11 @@ streams:
     rate: 30/min
     arrivals: poisson
     shape: flat
+    concurrency: 2
+  - key: ping
+    connection: app
+    rate: 600/min
+    arrivals: even
     concurrency: 2
 shapes:
   flat:
@@ -670,7 +675,7 @@ else
 fi
 m=$(gm stat -c '%a %U:%G' "$JOBS")
 [ "$m" = "664 scheduler:schedconf" ] && pass "the wrapper restored jobs.yaml's owner and mode ($o -> $m)" || fail "after reload: $m"
-check "log: reload status=ok" sh -c "docker exec $C cat $LOG | grep -q ' reload status=ok keys=4 jobs=2$'"
+check "log: reload status=ok" sh -c "docker exec $C cat $LOG | grep -q ' reload status=ok keys=5 jobs=2$'"
 out=$(pssh sudo -n gm-validate 2>&1); rc=$?
 [ "$rc" -eq 0 ] && pass "validator green after the reload" || fail "after reload: exit $rc: $out"
 wait_until $((J + 15))
@@ -704,6 +709,116 @@ out=$(pssh sudo -n gm-reload-scheduler 2>&1); rc=$?
 pssh "sed -i '\$d' $JOBS"
 pssh sudo -n gm-reload-scheduler >/dev/null 2>&1 && pass "fixed and reloaded" || fail "reload after the fix"
 
+# --- live operations (v1.2: gm-scheduler-control, panel-interfaces.md 6) -----------------
+CTL=/usr/local/sbin/gm-scheduler-control
+ctl() { docker exec -i "$C" "$CTL" "$@"; }
+tsec() { date +%s.%N; }
+m=$(gm stat -c '%a %U:%G' "$CTL")
+[ "$m" = "755 root:root" ] && pass "$CTL is root 0755" || fail "$CTL: $m"
+denied "player cannot run gm-scheduler-control" "$CTL status"
+denied "player cannot run it through sudo" "sudo -n $CTL status"
+out=$(docker exec -u scheduler "$C" "$CTL" status 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "the service account cannot either (exit 2: $out)" || fail "as scheduler: exit $rc: $out"
+LIVE_PID=$(prog_pid)
+LIVE_RUNS=$(log | grep -c ' state state=running ')
+out=$(ctl status 2>&1); rc=$?
+[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qx 'program running' && printf '%s\n' "$out" | grep -qx 'maintenance off' \
+    && pass "status: $(printf '%s' "$out" | tr '\n' '|')" || fail "status: exit $rc: $out"
+out=$(ctl restart 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "an unknown operation is a usage error (exit 2: $out)" || fail "unknown operation: exit $rc: $out"
+# run-job, with an option for this run only
+n0=$(dbsql "SELECT count(*) FROM reports")
+out=$(ctl run-job nightly days=3 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=run-job status=done job=nightly result=ok options="days=3"' ] \
+    && pass "run-job nightly days=3 waits for the run (exit 0: $out)" || fail "run-job: exit $rc: $out"
+L=$(log)
+printf '%s\n' "$L" | grep -q ' run job=nightly key=reports.daily phase=start trigger=request$' \
+    && printf '%s\n' "$L" | grep -q ' run job=nightly key=reports.daily phase=end status=ok rows=1 ms=[0-9.]* trigger=request$' \
+    && pass "the run on request: its run lines end trigger=request" || fail "run lines: $(printf '%s\n' "$L" | grep ' job=nightly' | tr '\n' '|')"
+[ "$(dbsql "SELECT count(*) FROM reports")" -eq $((n0 + 1)) ] && pass "its statement reached the database" || fail "reports after run-job"
+out=$(ctl run-job nosuchjob 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "run-job of an unknown job: exit 2 ($out)" || fail "unknown job: exit $rc: $out"
+out=$(ctl run-job nightly --on app=nowhere 2>&1); rc=$?
+[ "$rc" -eq 1 ] && pass "run-job --on app=nowhere: the run fails, exit 1 ($out)" || fail "--on nowhere: exit $rc: $out"
+# hold-jobs, release-jobs, the freeze
+out=$(ctl hold-jobs close-day 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=hold-jobs status=done jobs=close-day' ] && pass "hold-jobs close-day ($out)" \
+    || fail "hold-jobs: exit $rc: $out"
+out=$(ctl hold-jobs close-day 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=hold-jobs status=done jobs=close-day message=already' ] \
+    && pass "idempotent: a second hold-jobs exits 0 ($out)" || fail "second hold: exit $rc: $out"
+out=$(ctl release-jobs close-day 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "release-jobs close-day ($out)" || fail "release-jobs: exit $rc: $out"
+out=$(ctl freeze-releases 2>&1) && ctl status | grep -qx 'frozen yes' && out2=$(ctl unfreeze-releases 2>&1) \
+    && ctl status | grep -qx 'frozen no' && pass "freeze-releases, unfreeze-releases ($out; $out2)" || fail "freeze: $out $out2"
+# a pause shows as idle minutes, not errors
+out=$(ctl pause-streams 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "pause-streams, every stream ($out)" || fail "pause-streams: exit $rc: $out"
+P=$(( $(now) / 60 * 60 + 60 ))
+wait_until $((P + 60 + 12))
+mm=$(minute_of "$P")
+k=$(log | grep " key minute=$mm key=ping ")
+printf '%s' "$k" | grep -q ' calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0$' \
+    && pass "a paused minute is an idle minute: $k" || fail "paused minute $mm: [$k]"
+k=$(log | grep " key minute=$mm key=orders.lookup-v2 ")
+printf '%s' "$k" | grep -q ' calls=0 errors=0 ' && pass "every stream paused: $k" || fail "paused lookup: [$k]"
+out=$(ctl resume-streams ping orders.lookup orders.insert 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "resume-streams ($out)" || fail "resume-streams: exit $rc: $out"
+# the per-second count: two refuse maintenances of a known length, each inside one minute
+measure() {  # measure <seconds>: a refuse maintenance of that length from 2 s after the next minute
+    W=$(( $(now) / 60 * 60 + 60 ))
+    wait_until $((W + 2))
+    a=$(tsec); ctl maintenance-on refuse >/dev/null 2>&1; b=$(tsec)
+    sleep "$1"
+    c=$(tsec); ctl maintenance-off >/dev/null 2>&1; d=$(tsec)
+    SET=$(echo "$a $b $c $d" | awk '{ printf "%.1f", ($3 + $4) / 2 - ($1 + $2) / 2 }')
+    WMIN=$(minute_of "$W")
+}
+read_seconds() {  # read_seconds <minute>: error_seconds of key ping in it, once written
+    i=0
+    while [ "$i" -lt 90 ] && ! log | grep -q " key minute=$1 key=ping "; do sleep 1; i=$((i + 1)); done
+    log | grep " key minute=$1 key=ping " | sed -n 's/.* error_seconds=\([0-9]*\)$/\1/p'
+}
+for len in 10 50; do
+    measure "$len"
+    got=$(read_seconds "$WMIN")
+    d=$(echo "$got $SET" | awk '{ d = $1 - $2; if (d < 0) d = -d; print (d <= 1.0) ? "ok" : "off" }')
+    info "MEASURE per-second count: maintenance refuse set ${SET}s, read error_seconds=${got:-none} in $WMIN"
+    [ "$d" = ok ] && pass "the per-second count reads a ${len} s maintenance within a second (set ${SET}s, read $got)" \
+        || fail "the per-second count for ${len} s: set ${SET}s, read [${got:-none}]"
+done
+check "a refused call's error line" sh -c "docker exec $C cat $LOG | grep -q ' error key=ping sqlstate=- message=\"application in maintenance\"$'"
+check "maintenance-on and -off logged" sh -c "docker exec $C cat $LOG | grep -q ' control op=maintenance-on status=done mode=refuse$'"
+
+# maintenance-on hold: calls wait, then fail at the timeout; none lost at maintenance-off
+H=$(( $(now) / 60 * 60 + 60 ))
+wait_until $((H + 2))
+ctl maintenance-on hold timeout=8 >/dev/null 2>&1
+sleep 5
+ctl maintenance-off >/dev/null 2>&1
+sleep 2
+ctl maintenance-on hold timeout=3 >/dev/null 2>&1
+sleep 8
+ctl maintenance-off >/dev/null 2>&1
+HMIN=$(minute_of "$H")
+i=0
+while [ "$i" -lt 90 ] && ! log | grep -q " key minute=$HMIN key=ping "; do sleep 1; i=$((i + 1)); done
+k=$(log | grep " key minute=$HMIN key=ping ")
+held=$(log | grep -c ' error key=ping sqlstate=- message="application in maintenance (held 3s)"$')
+early=$(log | grep -c ' error key=ping sqlstate=- message="application in maintenance (held 8s)"$')
+p99=$(printf '%s' "$k" | sed -n 's/.* p99_ms=\([0-9]*\)\..*/\1/p')
+if [ "$early" -eq 0 ] && [ "$held" -ge 2 ] && [ "${p99:-0}" -ge 2500 ]; then
+    pass "MEASURE maintenance-on hold: calls waited (p99 ${p99} ms), none failed at timeout=8 when ended at 5 s, $held failed at timeout=3 ($k)"
+else
+    fail "MEASURE maintenance-on hold: held-8 errors $early, held-3 errors $held, p99 [$p99] ($k)"
+fi
+# none of it restarted the program; the live state survives a reload
+[ "$(prog_pid)" = "$LIVE_PID" ] && [ "$(log | grep -c ' state state=running ')" -eq "$LIVE_RUNS" ] \
+    && pass "no operation restarted the program (pid $LIVE_PID)" || fail "restarted: pid $(prog_pid), was $LIVE_PID"
+ctl hold-jobs close-day >/dev/null 2>&1
+pssh sudo -n gm-reload-scheduler >/dev/null 2>&1
+ctl status | grep -qx 'held-jobs close-day' && pass "a held job stays held across gm-reload-scheduler" || fail "held after reload"
+
 # --- report-only ------------------------------------------------------------------------
 info "redeploying the node report-only (GM_WRITE_POLICY=report-only)"
 docker service update --detach --env-add GM_WRITE_POLICY=report-only "$SERVICE" >/dev/null 2>&1
@@ -711,6 +826,9 @@ if C2=$(wait_healthy "$SERVICE" "$C"); then C=$C2; pass "report-only container h
 wait_status running 30 && check "the new container's program says it resumed" \
     sh -c "docker exec $C cat $LOG | tail -n 20 | grep -q ' state state=running t0=$T0$'" \
     && pass "a new container resumes running ($(status))" || fail "new container: [$(status)]"
+docker exec "$C" "$CTL" status | grep -qx 'held-jobs close-day' \
+    && pass "the live state survives a new container: close-day still held" || fail "live state after redeploy"
+docker exec "$C" "$CTL" release-jobs close-day >/dev/null 2>&1 && pass "released" || fail "release-jobs after redeploy"
 m=$(modes)
 want="2755 scheduler:schedconf 644 scheduler:schedconf 2755 scheduler:schedconf 644 scheduler:schedconf 2755 scheduler:schedconf 644 scheduler:schedconf "
 [ "$m" = "$want" ] && pass "report-only: owners and modes ($m)" || fail "report-only modes: $m"

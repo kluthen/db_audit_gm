@@ -12,7 +12,7 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRICK=$(cd "$HERE/.." && pwd)
 TAG=dbagm-test/scheduler-unit:0.4.0
-NAME=gmtest-scheduler-unit
+NAME=${GM_TEST_PREFIX:-gmtest}-scheduler-unit   # the build host may ask for another prefix
 
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker build -q --target unit-test -t "$TAG" "$BRICK" >/dev/null
