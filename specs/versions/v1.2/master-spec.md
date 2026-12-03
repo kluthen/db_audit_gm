@@ -22,6 +22,14 @@ paths beside v1.1's (6.6, 9); the security items after v1.1's checks
 (10, 13); v1.1 named (2, 16). The front's open access since `bastion`
 0.8.0 written in (6.6, 13; spec D685).
 
+Amended on 2026-12-03, before its build plan, against v1.1 as built
+(spec D766–D772, under D679's delegation): the press log in the events'
+form `requests.py` writes (6.7); the panel kind's paths and origins
+(6.6, 6.7); v1.1's request front shared by both kinds (6.6); the
+request limits option covering the panel (6.6); the loop's lifecycle,
+and its scheduled deliveries (6.6, 7.5); a domain's engine range (5.4,
+9).
+
 The document was consolidated on 2026-11-24 on the owner's word
 ("agreed to your recomendations. I'll you have the spec writer crunch
 this and prepare a proper v1.2"), from the research record
@@ -289,6 +297,12 @@ for later with moving providers (section 16).
   faults: `public` writable by everyone (before 15), MD5 password
   hashes as the default (13), settings later removed. They carry
   `engines: "<15"` and the like.
+- **A domain has an engine range too** (spec D772). `domain.yaml` gains
+  an optional `engines:`, as a fault's, and the loader refuses a domain
+  on a node whose engine is outside it. Without it the domain loads on
+  every engine. A domain whose schema uses a newer feature (`shop`
+  grants `MAINTAIN`, from 17) either declares its range or has that
+  part made engine-aware.
 
 ### 5.5 PostgreSQL 13
 
@@ -578,15 +592,38 @@ Its defaults, each changeable per scenario:
   2. The panel's GM-side loop claims it through the exec verb, with
      v1.1's claim protocol and claim-and-state library. The loop is
      one per game, a systemd user unit of its own
-     (`dbagm-<game>_panel`) started at the hand-over. It runs in any
-     game with a panel, with or without Fogbank servers, and never
-     inside the provider's loop.
+     (`dbagm-<game>_panel`), installed and started as the provider's
+     unit is (at deployment, running once the game is deployed, the
+     same restart, clean-restart and teardown steps); presses are
+     refused "not available" before the hand-over, as the provider
+     refuses requests then (spec D771). It runs in any game with a
+     panel, a scheduled handout or a scheduled release, with or
+     without Fogbank servers, and never inside the provider's loop.
   3. The loop runs the actions and writes the state file back, which a
      root s6 service on the bastion renders into the page, as v1.1's
      console is rendered.
 
   This adds no door into the infrastructure plane, and v1.2 builds no
   web handler of its own.
+- **The panel kind on v1.1's layout** (spec D768): its spool is
+  `/var/spool/panel`, a link to `/run/spool/panel` on the bastion's
+  `run` volume; its state file `/run/panel/state.json`; its events file
+  `panel-events.yaml`; a press carries v1.1's origins, `cli` from the
+  CLI and `console` from the web front's form, and never `gm`: the GM
+  never presses.
+- **One request front for both kinds** (spec D769). v1.1's form handler,
+  its `fcgiwrap` service, the entrypoint's spools, the sudoers file and
+  the request limits' file were built for Fogbank alone; `bastion`
+  0.10.0 makes each serve every kind present in the game: the handler
+  at `/panel/request` as at `/console/request`, `fcgiwrap` running when
+  either kind is present, one sudoers line per wrapper and caller, and
+  each kind's limits file in its own `/run/<kind>/`.
+- **The request limits** (v1.1 master spec 8.7) cover the panel kind
+  (spec D770): when the game sets them, `gm-panel-press` has the
+  pending limit, the front's rate limit and origin check cover
+  `/panel/request`, and `gmctl fit --request-limits on` is accepted in
+  a game with a panel and no Fogbank servers. Off by default, as for
+  Fogbank.
 - **The `panel` CLI**, on the bastion, as v1.1's `fogbank` CLI is:
   - `panel state`: the state and since when, each button's
     availability, the running actions;
@@ -601,19 +638,28 @@ Its defaults, each changeable per scenario:
 ### 6.7 The press log and the state file
 
 **The press log** is GM-side, `panel-events.yaml` in the game's local
-implementation, in the form of v1.1's `provider-events.yaml`: an
-append-only YAML file, one mapping per event. Every event carries `at`
-(UTC), `scenario` (scenario time) and `event`. The events:
+implementation, written through v1.1's `requests.py` exactly as
+`provider-events.yaml` is (spec D767): one event per line, each with
+`seq` and `at` (game time, the customer's zone, which is the scenario
+time); a request's `written_at` keeps the real instant. The events:
 
-- `press`: `button`, `team`, `from` (the state), `choice`, and
-  `valid_when` (each check's exit code and reason);
-- `action`: `button`, `action`, `status` (`started`, `done` or
-  `failed`), and `outage` (`start` or `end`) where the action marks
-  one;
-- `state`: the new state;
-- `refused`: `button`, `from`, `reason`.
+- the library's own: `request` (a press claimed: `verb` `press`,
+  `origin`, `args` `button` and `choice`) and `outcome` (`done` when
+  the press is accepted, with the `running` text as its message, or
+  `refused` with the reason: a greyed button, a stale or duplicate
+  press, a malformed one);
+- the panel's, appended through the library after an accepted press:
+  `press` (`button`, `team`, `from` the state, `choice`, and
+  `valid_when`, each check's exit code and reason), `action`
+  (`button`, `action`, `status` `started`, `done` or `failed`, and
+  `outage` `start` or `end` where the action marks one) and `state`
+  (the new state).
 
-**The state file** is on the bastion, `/run/gm/panel/state.json`,
+An action started and left without an end by a loop stop is marked
+`failed`, "interrupted", at the loop's next start, and never re-run, as
+v1.1 never applies a request twice (spec D702).
+
+**The state file** is on the bastion, `/run/panel/state.json`,
 player-readable. It holds:
 
 - the state and since when;
@@ -835,7 +881,8 @@ the players' own figure.
 - **Scheduled handouts and releases**: files delivered on the bastion
   at a scenario time during play and announced on the home page, and
   application releases at a scenario time, which a freeze holds. Both
-  are declared in `scenario.yaml`.
+  are declared in `scenario.yaml`, and the panel's loop delivers both
+  (spec D771), in a game with or without buttons.
 
 ## 8. The mission kinds of v1.2
 
@@ -975,6 +1022,7 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
 - **Versions and pins**: a node's brick pin gains `engine`. One brick
   version covers all its engines, and a new engine bumps the brick.
 - **Fault definitions**: `applies_to.bricks[].engines`.
+- **Domain definitions**: an optional `engines:` (section 5.4).
 - **An engine entry's `managed`** (section 5.2), which the loader reads
   for a `managed-db` server.
 - **The scenario**:

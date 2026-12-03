@@ -8,6 +8,8 @@ access model; its machine actor is `panel`, named in v1.1's style; the
 `panel` CLI and the `gm-panel-press` wrapper; the press through v1.1's
 request machinery. The front's open access since `bastion` 0.8.0 is
 written in (spec D675, D685), and the ports' reach (spec D686).
+Amended on 2026-12-03 against v1.1 as built (spec D770): the request
+limits option covers presses (7).
 
 It revises [v1.1's access model](../v1.1/access-model.md), the access
 model in force before v1.2, itself a delta on the access in force at
@@ -161,7 +163,12 @@ Roles are **scoped to one game**.
 | The pair image's wrappers outside the pair's directories | The wrapper refuses, naming the allowed directories | The players get no general `postgres` shell |
 
 Refusals are logged in the press log, and are never rate-limited: a
-retry is harmless.
+retry is harmless. The one exception is the game option of v1.1's
+request limits (v1.1 access model 7), which covers presses too when the
+GM sets it (spec D770): over its pending limit `gm-panel-press` refuses
+"too many requests waiting", the front's rate limit answers 429, and a
+press from another origin is refused 403; nothing is written to the
+spool or the log.
 
 ## 8. Elevation, delegation and non-human actors
 

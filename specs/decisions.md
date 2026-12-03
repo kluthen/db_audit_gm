@@ -46,8 +46,8 @@ bastion's open access and the game assistant's revision; all archived
 with the next milestone, v1.0's, after the junior week. D625 to D643
 and D678, Fogbank Cloud: placed in v1.0, then made v1.1, its own
 version (D643), its rulings and its approval; D644 to D673 and D677,
-v1.2's rulings and approval; each kept live until its version's
-archive.
+v1.2's rulings and approval, and D766 to D772, its re-reading against
+v1.1 as built; each kept live until its version's archive.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -793,3 +793,47 @@ Take the next number from `doc-ids`; no ID is reused.
   the hand run before the hand-over and the busy hours past the session
   are the 25-minute harness tail's; teardown after feedback is already
   unconditional (the GM's brief named the gate). Now in: [build plan](versions/v1.1/build-plan.md#gates) G5.
+- **D766 (2026-12-03, spec-writer under D679's delegation; the owner
+  may revisit): v1.2's overlaps re-read against v1.1 as built.** Items
+  2–5, 7–16 stand or are done; 1 stands with changes (D768, D769); 6
+  changed (D767); new: the request limits (D770), the loop's lifecycle
+  (D771), domain ranges (D772), O354 for the owner, v1.1's release as
+  a gate. Now in: [v1.2 README](versions/v1.2/README.md#the-overlaps-against-v11-as-built-2026-12-03).
+- **D767 (2026-12-03, as D766): the press log is written by
+  `requests.py`, in its event form** (`seq`, `at` in game time;
+  `request` and `outcome` the library's, `press`, `action`, `state`
+  the panel's), not 6.7's separate UTC and scenario times: the library
+  appends every event, and a second format would be a second writer.
+  Now in: [v1.2 master spec](versions/v1.2/master-spec.md#67-the-press-log-and-the-state-file) 6.7;
+  [control-panel-author.md](versions/v1.2/control-panel-author.md) 6.
+- **D768 (2026-12-03, as D766): the panel kind on v1.1's layout:**
+  `/var/spool/panel` linked to `/run/spool/panel` (the root filesystem
+  is read-only), `/run/panel/state.json`, origins `cli` and `console`
+  (`requests.py`'s fixed set), never `gm`. Now in:
+  [v1.2 master spec](versions/v1.2/master-spec.md#66-fixed-behaviour-and-look) 6.6, 6.7.
+- **D769 (2026-12-03, as D766): `bastion` 0.10.0 makes v1.1's request
+  front serve every kind:** the form handler, its `fcgiwrap` gate, the
+  spools, the sudoers lines and the limits file were Fogbank-only in
+  the code. Still one handler, so "no web handler of its own" holds.
+  Now in: [v1.2 master spec](versions/v1.2/master-spec.md#66-fixed-behaviour-and-look) 6.6.
+- **D770 (2026-12-03, as D766): v1.1's request limits option covers the
+  panel kind,** and `fit --request-limits on` is accepted in a game
+  with a panel and no servers: the same front and the same risk.
+  Now in: [v1.2 master spec](versions/v1.2/master-spec.md#66-fixed-behaviour-and-look) 6.6;
+  [v1.2 access model](versions/v1.2/access-model.md#7-denial-behaviour) 7.
+- **D771 (2026-12-03, as D766): the panel's unit lives as the
+  provider's** (installed at deployment, presses refused before the
+  hand-over), not started at the hand-over, a hook the code doesn't
+  have; **and it delivers scheduled handouts and releases,** so it
+  runs in any game that has either. Rejected: the scheduler delivering
+  them, as it cannot write on the bastion. Now in:
+  [v1.2 master spec](versions/v1.2/master-spec.md#66-fixed-behaviour-and-look) 6.6, 7.5.
+- **D772 (2026-12-03, as D766): a domain gets an optional engine
+  range,** checked by the loader as a fault's; `shop`'s `GRANT
+  MAINTAIN` (17) would otherwise fail on a 13 node at `load-data`, not
+  at the loader. Now in: [v1.2 master spec](versions/v1.2/master-spec.md#54-faults-and-engines) 5.4, 9.
+- **D773 (2026-12-03, the owner: "approved"): v1.2's build plan v1 is
+  approved as written (G1); O354 settled yes, `scheduler` 0.5.0
+  re-raises the fill's own refusal (G6, chunk 3); D766–D772 kept, D770
+  and D771 included.** All three as recommended. Resolves O354. Now in:
+  [v1.2 build plan](versions/v1.2/build-plan.md#gates) G1, G6, chunk 3.

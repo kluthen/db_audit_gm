@@ -1,7 +1,8 @@
 # v1.2 — several versions of a tool, the players' control panel, change missions
 
 **Register IDs used on this branch (`v1.2-spec`): D644–D673, D677 and
-O326–O328** (O326–O328 raised and closed here).
+O326–O328** (O326–O328 raised and closed here). **On `v1.2-plan`
+(2026-12-03): D766–D773.**
 
 - D630 was reserved here and never used. D674–D676 were reserved by
   another session.
@@ -18,7 +19,15 @@ recommended (D671–D673). Then the owner kept v1.2 as approved and
 placed provider moves for discussion at v1.3 (D677). Its overlaps with
 v1.1 were settled the same day under the owner's delegation (D679),
 and the approved documents amended accordingly (their status notes).
-There is no build plan yet, and the remaining gates are below.
+
+On 2026-12-03, with v1.1 built (waves 1–4 merged into `dev`, its
+release gate still to run), the overlaps were re-read against v1.1 as
+built (D766; [below](#the-overlaps-against-v11-as-built-2026-12-03)),
+the documents amended for what changed (D767–D772), and the
+[build plan](build-plan.md) written. **The owner approved it the same
+day** ("approved"; D773), as recommended: the plan as written (G1),
+O354 yes (G6, chunk 3), D766–D772 kept. Its gates replace the list
+below from here on; the build waits for v1.1's release (G2).
 
 The version was opened on 2026-11-24 by the owner, who named it:
 "agreed to your recomendations. I'll you have the spec writer crunch
@@ -98,7 +107,8 @@ skills.
 1. **Done (2026-11-24, D670)**: the owner approved the master spec, its
    access model and companions. That also confirmed master spec 6.10's
    amendment of the "no events outside the schedule" rule.
-2. **Dependency checks by the security-advisor** (to do):
+2. **Dependency checks by the security-advisor**: moved to the build
+   plan's gate G3, run before the chunks that add packages:
    - PostgreSQL 13's packages (PGDG for Debian 13, and the archive for
      an exact minor);
    - the pair image;
@@ -107,10 +117,8 @@ skills.
 
    MySQL 8.4 and its migration tools are out of v1.2 (D672), and their
    check comes with their own version.
-3. **A v1.2 prerequisite, the security-advisor's** (to do): the
-   exposure class in `.tech` (D648), with one platform entry per built
-   engine. The class applies from v1.1's dependency checks on (D681),
-   so v1.2 adds its engines' entries to it.
+3. **Done by v1.1** (D681): the exposure class is in `.tech`; v1.2 adds
+   one entry per built engine at its wave gates (build plan G4).
 4. **Done (2026-11-24, D671–D673)**: O326 to O328 answered.
 5. **v1.0 released**: done, 2026-11-23 (`main` `2a310a4`), so D673's
    condition is met. **v1.1 builds first** (the owner, "we're begining
@@ -125,6 +133,7 @@ skills.
 | Document | What |
 |---|---|
 | [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-11-24 |
+| [build-plan.md](build-plan.md) | The build plan, v1 (2026-12-03), approved the same day (D773); waits for v1.1's release (G2) |
 | [access-model.md](access-model.md) | Its access model, revising v1.1's: the panel, the `panel` machine actor, the assistant, the wrappers |
 | [control-panel-player.md](control-panel-player.md) | The players' documentation: the generic page, the `cutover` template's player text, an example of a generated game page |
 | [control-panel-author.md](control-panel-author.md) | The GM and author's documentation: the declaration, the action catalogue, the `cutover` template, designing buttons without giving a fault away, the press log |
@@ -296,6 +305,35 @@ written, for the record.
 16. **The approved master spec says v1.1's content is not set** (status
     and section 16). *Spec change*, proposed: name v1.1 there as Fogbank
     Cloud, with no other change.
+
+## The overlaps against v1.1 as built (2026-12-03)
+
+D766. v1.1 read at `dev` `bf63eaa6`: its build plan v15, wave log,
+D678–D765, `fogbank-interfaces.md`, and the code.
+
+| Item | Against v1.1 as built |
+|---|---|
+| 1 Press transport | **Stands, changed in detail**: `requests.py` is kind-agnostic as D680 asked, but the bastion's request front was built for Fogbank alone, so `bastion` 0.10.0 makes it serve both kinds (D769); paths and origins on v1.1's layout (D768) |
+| 2 Smaller dependency check | **Stands**: v1.1 checked `fcgiwrap`, `sudo` and pgBadger (D682–D684); the panel adds no package expected |
+| 3 One loop or two | **Stands**: a unit of its own, `dbagm-<game>_panel`, as `dbagm-<game>_provider`; its lifecycle the provider's, not a hand-over start (D771) |
+| 4 The `panel` CLI | **Stands**: on the `fogbank` CLI's pattern (Perl, waits on the state file, exits as D721) |
+| 5 Sites entry | **Stands**: v1.1 built the Sites list the panel joins |
+| 6 One event format | **Changed by v1.1 as built**: the events are `requests.py`'s, so the press log follows them (D767) |
+| 7 Engines and the managed mode | **Stands**: v1.1's managed roles need 15–17; 13 declares no `managed` |
+| 8 `postgres` moved | **Built**: `postgres` 0.6.0; `managed.py` and `cleanrestart.py` name 19 too, in the one-time list |
+| 9 `run-report on=spawned` | **No change**: v1.1 creates no server |
+| 10 Provider moves | **No change**: v1.3 (D677) |
+| 11 Access models | **Stands**: v1.2's revises v1.1's; one more row, the request limits (D770) |
+| 12 Reserved paths | **Stands, with a gap**: the loader never reserved `console` (only the bastion's entrypoint does); v1.2's loader reserves both |
+| 13 The game assistant | **Stands**: v1.1's chunk 10 changed both definitions and `.claude/game-assistant.settings.json`; v1.2 edits that text, the settings' denies included |
+| 14 `.tech` | **Done by v1.1**: the exposure class is in `.tech` |
+| 15 Shared files | **Met** by the merges |
+| 16 v1.1 named | **Done** (D679) |
+| New: request limits (D727) | **Extended** to the panel kind (D770) |
+| New: servers with no swap, Engine 29 (D718, D724) | **No change**: a 13 node may be a `vm` server; only `managed-db` needs `managed` |
+| New: the fill's own refusal (D753) and O354 | **In chunk 3** (D773): `scheduler` 0.5.0 re-raises the fill's own refusal; O354 closed |
+| New: a domain's newer features | **Found in the code**: `shop` grants `MAINTAIN` (17), so a 13 node cannot load it as is; domains get an engine range (D772) |
+| New: v1.1's release gate | **Open**: it may land fixes in `provider.py`, `fill.py` and the example; v1.2's wave 1 waits for v1.1's release (plan G2) |
 
 ## Notes for the build plan (from the v1.1 overlaps, D679)
 

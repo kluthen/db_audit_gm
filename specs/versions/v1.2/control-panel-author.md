@@ -3,7 +3,8 @@
 Status: companion of the [master spec](master-spec.md) (section 6),
 consolidated 2026-11-24, approved by the owner with it the same day.
 Amended the same day (spec D679): the press log in the form of v1.1's
-event file. This is
+event file; and on 2026-12-03 against v1.1 as built (spec D767, D768):
+the log as `requests.py` writes it, the state file's path. This is
 the GM side, never shipped to the players. The `scenario-format` and
 `control-panel` skills draw on it.
 
@@ -167,46 +168,30 @@ Freeze and Close.
 
 ## 6. The press log and its uses
 
-`panel-events.yaml` in the game's local implementation is in the form
-of v1.1's `provider-events.yaml`: append-only YAML, one mapping per
-event. Every event has `at` (UTC), `scenario` (scenario time) and
-`event`. The events:
+`panel-events.yaml` in the game's local implementation is written by
+v1.1's `requests.py`, as `provider-events.yaml` is: one event per line,
+`- ` and one-line JSON, each with `seq` and `at` (game time, the
+customer's zone). The events, as master spec 6.7 lists them:
 
+- `request` and `outcome`, the library's: a press claimed (`verb`
+  `press`, `args` `button` and `choice`), then accepted (`done`, the
+  `running` text) or refused (`refused`, the reason);
 - `press`: `button`, `team`, `from`, `choice`, and `valid_when` as
   `{check, exit, reason}` per check;
 - `action`: `button`, `action`, `status` (`started`, `done` or
   `failed`), and `outage` (`start` or `end`) where marked;
-- `state`: `state`;
-- `refused`: `button`, `from`, `reason`.
+- `state`: `state`.
 
 ```yaml
-- at: "2026-12-02T14:02:03Z"
-  scenario: "14:02"
-  event: press
-  button: cutover-stop
-  team: app
-  from: frozen
-  choice: null
-  valid_when:
-    - {check: subscription-caught-up, exit: 0, reason: "lag 0 bytes"}
-- at: "2026-12-02T14:02:03Z"
-  scenario: "14:02"
-  event: action
-  button: cutover-stop
-  action: maintenance-on
-  status: started
-  outage: start
-- at: "2026-12-02T14:03:03Z"
-  scenario: "14:03"
-  event: state
-  state: stopped
-- at: "2026-12-02T15:10:50Z"
-  scenario: "15:10"
-  event: refused
-  button: cutover-close
-  from: stopped
-  reason: "not valid in stopped"
+- {"seq": 14, "at": "2026-12-02T14:02:03+00:00", "event": "request", "request": "20261202T140201Z-0c41aa", "verb": "press", "origin": "console", "button": "cutover-stop", "args": {"button": "cutover-stop", "choice": ""}, "message": ""}
+- {"seq": 15, "at": "2026-12-02T14:02:03+00:00", "event": "outcome", "request": "20261202T140201Z-0c41aa", "verb": "press", "origin": "console", "button": "cutover-stop", "outcome": "done", "message": "Stopping the application"}
+- {"seq": 16, "at": "2026-12-02T14:02:03+00:00", "event": "press", "button": "cutover-stop", "team": "app", "from": "frozen", "choice": null, "valid_when": [{"check": "subscription-caught-up", "exit": 0, "reason": "lag 0 bytes"}]}
+- {"seq": 17, "at": "2026-12-02T14:02:03+00:00", "event": "action", "button": "cutover-stop", "action": "maintenance-on", "status": "started", "outage": "start"}
+- {"seq": 18, "at": "2026-12-02T14:03:03+00:00", "event": "state", "state": "stopped"}
+- {"seq": 31, "at": "2026-12-02T15:10:50+00:00", "event": "outcome", "request": "20261202T151049Z-7be210", "verb": "press", "origin": "cli", "button": "cutover-close", "outcome": "refused", "message": "not available: not valid in stopped"}
 ```
+
+The example is illustrative; the exact keys are capture W2's.
 
 - **The downtime**: the planned outage runs between the `outage` marks.
   The measured outage comes from the producers' logs (master spec 7.4).
@@ -214,7 +199,7 @@ event. Every event has `at` (UTC), `scenario` (scenario time) and
   `panel_path`, against the log. Quote press times in the feedback.
 - **The scenario document** shows the declaration and the answer key's
   entries.
-- **The state file** (`/run/gm/panel/state.json`) is what players and
+- **The state file** (`/run/panel/state.json`) is what players and
   the game assistant read. It never holds `valid_when`, `expected` or
   actions.
 
