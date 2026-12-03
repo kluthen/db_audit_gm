@@ -1454,3 +1454,6 @@ merge into `dev`; confirming D761 (a rewrite of the job credited as
 `f1`'s fix) and D765 (G5 cleared without a fourth play). After the
 merge: the release gate (`v1.1-rg`), then `publish-main` on the
 owner's word.
+
+**The owner's answers** (2026-12-03): merge and push `dev`; D761 kept;
+D765, G5 cleared without a fourth play.
