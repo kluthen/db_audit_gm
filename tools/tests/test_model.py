@@ -7430,3 +7430,95 @@ class TestPanelPlayerSide(RefusalAsserts, ScenarioCopyTest):
         self.edit_yaml("scenario.yaml", lambda d: self.node(d, "bastion")["seed_files"].pop(
             "panel.md"))
         self.load()
+
+
+# --- v1.2: faults and domains per engine (chunk 8; master spec 5.4, 15 item 3) ---
+
+PROVIDER_FAULTS = ("capacity-undersized-server", "cost-idle-server", "cost-oversized-server",
+                   "cost-storage-over-allocated", "managed-pending-reboot")
+
+
+def _postgres_ranges(fault_data):
+    return [b.get("engines") for b in fault_data["applies_to"]["bricks"] if b.get("id") == "postgres"]
+
+
+class TestFaultEngines(unittest.TestCase):
+    """The ranges of the catalog's postgres faults and the per-engine
+    runner's groups (tools/tests/fault-engines-test.sh)."""
+
+    def faults(self):
+        out = {}
+        for path in sorted((REPO_ROOT / "faults").glob("*/fault.yaml")):
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if _postgres_ranges(data):
+                out[data["id"]] = data
+        return out
+
+    def groups(self):
+        import subprocess
+        listed = subprocess.run(["sh", str(REPO_ROOT / "tools/tests/fault-engines-test.sh"),
+                                 "--list"], check=True, capture_output=True, text=True).stdout
+        return [line.split() for line in listed.splitlines() if line.strip()]
+
+    def test_provider_faults_are_ranged_from_17(self):
+        faults = self.faults()
+        provider = sorted(f for f, d in faults.items() if d["injection"]["kind"] == "provider")
+        self.assertEqual(provider, sorted(PROVIDER_FAULTS))
+        for fid in PROVIDER_FAULTS:
+            with self.subTest(fault=fid):
+                self.assertEqual(_postgres_ranges(faults[fid]), [">=17"])
+                self.assertTrue(model.engine_in_range("19", ">=17"))
+                self.assertFalse(model.engine_in_range("13", ">=17"))
+
+    def test_the_runner_covers_every_other_postgres_fault_once(self):
+        faults = self.faults()
+        others = sorted(f for f, d in faults.items() if d["injection"]["kind"] != "provider")
+        listed = [f for row in self.groups() for f in row[3:]]
+        self.assertEqual(sorted(listed), others)
+        self.assertEqual(len(listed), len(set(listed)))
+
+    def test_each_group_holds_its_faults(self):
+        for group, src, overlays, *listed in self.groups():
+            with self.subTest(group=group):
+                source = REPO_ROOT / src
+                sc = yaml.safe_load((source / "scenario.yaml").read_text(encoding="utf-8"))
+                held = {f["fault"]["id"] for f in sc.get("fault_instances") or []}
+                if overlays != "-":
+                    tool, _, ids = overlays.partition(":")
+                    self.assertIn(tool, ("planted.py", "merge.py"))
+                    for fid in ids.split(","):
+                        fragment = source / "planted" / fid / "scenario.yaml"
+                        data = yaml.safe_load(fragment.read_text(encoding="utf-8")) or {}
+                        held |= {f["fault"]["id"] for f in data.get("fault_instances") or []}
+                self.assertLessEqual(set(listed), held)
+                self.assertTrue(any(n["brick"]["id"] == "postgres" for n in sc["nodes"]))
+
+    def test_a_group_never_mixes_ranges(self):
+        faults = self.faults()
+        for group, _src, _overlays, *listed in self.groups():
+            for engine in ("13", "19"):
+                with self.subTest(group=group, engine=engine):
+                    inside = {any(model.engine_in_range(engine, r)
+                                  for r in _postgres_ranges(faults[f])) for f in listed}
+                    self.assertEqual(len(inside), 1, "a group's faults all in or all out")
+
+
+class TestShopEngineAware(unittest.TestCase):
+    """The shop domain grants MAINTAIN only from 17 (spec D772), and the
+    campaign's data file stays its schema then its load."""
+
+    def test_maintain_only_behind_the_version_test(self):
+        schema = (REPO_ROOT / "domains/shop/data/schema.sql").read_text(encoding="utf-8")
+        self.assertNotIn("\nGRANT MAINTAIN", schema)
+        self.assertIn("IF current_setting('server_version_num')::int >= 170000 THEN\n"
+                      "        EXECUTE 'GRANT MAINTAIN ON popular_products TO shop_refresh';",
+                      schema)
+        self.assertIn("ALTER MATERIALIZED VIEW popular_products OWNER TO shop_mv;", schema)
+        domain = yaml.safe_load((REPO_ROOT / "domains/shop/domain.yaml").read_text(encoding="utf-8"))
+        self.assertNotIn("engines", domain)       # engine-aware, so every engine
+
+    def test_campaign_data_file_is_the_domain_s(self):
+        shop = REPO_ROOT / "domains/shop/data"
+        self.assertEqual(
+            (REPO_ROOT / "scenarios/tarnbeck-outdoor-campaign/data/db.sql").read_text(encoding="utf-8"),
+            (shop / "schema.sql").read_text(encoding="utf-8") + (shop / "load.sql").read_text(encoding="utf-8"))

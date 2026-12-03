@@ -104,6 +104,8 @@ $$ SELECT floor(wbase * (0.6 * w + w * (w - 1) / 260.0))::bigint $$;
 -- when it falls at or after load_epoch: its week by the ramp's inverse, its
 -- place in the week the quantile (j + 0.5) / (the week's count) of the
 -- shape c (vc_shape's, passed by the caller so it is computed once a query).
+-- q is cast to c's float8: before 14, width_bucket takes one element type
+-- for the operand and the thresholds (v1.2 chunk 8, engine 13).
 CREATE FUNCTION pg_temp.vc_cal(n bigint, wbase float8, c float8[], load_epoch timestamptz,
                                utc_offset integer) RETURNS timestamp
   LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
@@ -111,7 +113,7 @@ SELECT CASE WHEN t < pg_temp.vc_local(load_epoch, utc_offset) THEN t END
   FROM (SELECT pg_temp.vc_start(load_epoch, utc_offset) + w * interval '7 days'
                + (i - 1) * interval '1 hour'
                + (q - c[i]) / (coalesce(c[i + 1], 1) - c[i]) * interval '1 hour' AS t
-          FROM (SELECT w, q, width_bucket(q, c) AS i
+          FROM (SELECT w, q, width_bucket(q::float8, c) AS i
                   FROM (SELECT w, (n - pg_temp.vc_weeks(w, wbase) - 0.5)
                                   / (pg_temp.vc_weeks(w + 1, wbase) - pg_temp.vc_weeks(w, wbase)) AS q
                           FROM (SELECT floor((sqrt((0.6 - 1 / 260.0) ^ 2 + 4 / 260.0 * (n - 0.5) / wbase)

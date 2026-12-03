@@ -69,7 +69,13 @@ class TestCatalogueStaleness(unittest.TestCase):
         self.assertEqual(rows["19"].cells()[:7], ["postgresql", "postgres 0.6.0", "19", "19.1",
                                                   "current", "2031-11-13", "yes"])
         self.assertEqual(rows["13"].cells()[3:7], ["13.22", "legacy", "2025-11-13", "no"])
-        self.assertEqual(rows["13"].faults, rows["19"].faults + 1)
+        # The provider faults are ranged ">=17" (v1.2 chunk 8, spec D798): 19 only.
+        from_17 = sum(1 for path in (self.root / "faults").glob("*/fault.yaml")
+                      for b in yaml.safe_load(path.read_text())["applies_to"]["bricks"]
+                      if b.get("id") == "postgres" and "0.6.0" in b.get("versions", [])
+                      and b.get("engines") == ">=17")
+        self.assertEqual(from_17, 5)
+        self.assertEqual(rows["13"].faults, rows["19"].faults + 1 - from_17)
         self.assertEqual((rows["19"].legacy_only, rows["13"].legacy_only), (0, 1))
         self.assertIn(("pg-role-superuser", "<15"), by_brick["postgres 0.6.0"])
         self.assertIn("| postgresql | postgres 0.6.0 | 13 | 13.22 | legacy | 2025-11-13 | no | "
