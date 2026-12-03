@@ -227,3 +227,42 @@ since the wave was cut.
 | spec-writer | v1.2 wave 1 W1 captures | 63 | 205k | $3.79 |
 | coding-leader | v1.2 w1 chunk 2: engines in tools | 119 | 177k | $4.60 |
 (! = over 300k tokens of context)
+
+### Wave 1 merged
+
+On the owner's word ("commit cleanup merge push"), `v1.2-w1` was
+merged into `dev` as `0ff8ed96` and `dev` was pushed. The worktrees
+and branches `v1.2-w1`, `v1.2-plan` and `v1.2-spec`, and the three
+chunk branches, are removed.
+
+**For wave 2's driver (a fresh session):**
+- Wave 2 is chunks 4, 5, 6 and 7, run in that order, one owner at a
+  time. Cut `v1.2-w2` from `dev`.
+- G3 is open and blocks chunk 4: security-advisor's preflight for the
+  13 engine of `postgres` 0.7.0 (PGDG 13.23 or the archive's minor,
+  its LLVM library) and the pair image. Dispatch it first; it can run
+  while the wave preflight runs.
+- Wave preflight: spec-writer writes capture W2 (the panel's state
+  file, the press log's events, the kind's spool and wrapper, the
+  front's location), plus the lines chunk 5's W2 line names: who
+  passes the date and the scenario to `choice_values`, which
+  connections `repoint-apps` moves, which `on=` `run-report` names,
+  and where and as whom `valid_when` runs.
+- v1.1's release gate runs this evening. If its fixes land on `dev`,
+  wave 2 is cut after them, or merges `dev` before its gate.
+- Open with the owner, none gated, defaults in force:
+  - O356–O358: held runs skipped, runs due during a maintenance
+    skipped, release folders hidden before deployment;
+  - O359: the cutover's wording as built;
+  - O360: change issues not checked for traps;
+  - O361: refuse `new` without `legacy`;
+  - O362: a running job keeps writing through a maintenance;
+  - O363: no budget tolerance;
+  - Roll back's retry after a rollback: not possible as built.
+
+  Settle these before chunks 5–7 if the owner answers.
+- Carried:
+  - the `DeprecationWarning` at `model.py:5601`;
+  - the READMEs, regenerated in chunk 13a (D788);
+  - `publish.py`'s spoiler check doesn't read `bricks/CATALOGUE.md`
+    (acceptable while `faults/` ships the same names).
