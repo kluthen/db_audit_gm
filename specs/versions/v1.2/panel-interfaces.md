@@ -1,12 +1,15 @@
-# v1.2 — Interfaces (capture W1)
+# v1.2 — Interfaces (captures W1 and W2)
 
-Status: v3 (2026-12-03): chunk 3's points settled in the code recorded
+Status: v4 (2026-12-03): capture W2 recorded in §8 to §13, at wave 2's
+preflight, before any code (spec D789–D793; O364 open); §3.1 and §4
+point to it, §4's `valid_when` as loaded amended (spec D791). v3
+(2026-12-03): chunk 3's points settled in the code recorded
 in §6 (spec D783–D788; O362, O363 open). v2 (2026-12-03): chunk 1's
 points settled in the code recorded
 (spec D779–D782; O359–O361 open). v1 (2026-12-03), settled: capture W1
 of the [build plan](build-plan.md), recorded at wave 1's preflight,
 before any code (spec D774–D778). Chunks 1, 2 and 3 build to it; chunks 4, 5,
-6, 7, 8, 10 and 11 read it in later waves. Captures W2 to W4 are added
+6, 7, 8, 10 and 11 read it in later waves. Captures W3 and W4 are added
 here when their waves start.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
@@ -183,7 +186,7 @@ the panel through it; chunk 5's loop, chunk 6's initial state (through
   a choice's values, a computed one resolved against `today`, the
   customer's date (a `datetime.date`); the `jobs` and `jobs:<node>`
   tokens (§3.4) also need `scenario`, the loaded `Scenario` (spec
-  D779). Who passes which date, and the scenario, is capture W2's.
+  D779). Who passes which date, and the scenario: capture W2, §12.1.
 
 ### 3.2 The expanded panel
 
@@ -299,7 +302,8 @@ present: a key without `panel:` or `changes:` has no such key once
 loaded (spec D779). Normalised:
 
 ```python
-"panel": {"<button id>": {"valid_when": ["checks/feeder-fixed.sh", ...],  # paths under gm/, [] when absent
+"panel": {"<button id>": {"valid_when": [{"script": "checks/feeder-fixed.sh", "on": "records"}, ...],
+                                         # scripts under gm/ and the node each runs on (§11); [] when absent
                           "expected": {...} | None,                       # free map, the GM's
                           "judged": str | None}}
 "changes": [{
@@ -322,8 +326,9 @@ loaded (spec D779). Normalised:
 The loader checks that a change names an existing issue expecting
 `change` or `propose`, existing nodes and their pinned engines, and
 existing checks; that `panel` and `panel_path` name declared buttons;
-and that every `valid_when` file exists under `gm/`. Running a
-`valid_when` check (on which node, as whom) is capture W2's.
+and that every `valid_when` file exists under `gm/`. A `valid_when`
+entry as written, its node and how it runs: capture W2, §11 (spec D791;
+chunk 5 amends the loader, which chunk 1 built for paths alone).
 
 As written (spec D780):
 
@@ -476,7 +481,7 @@ Chunk 5 builds this mapping; listed so the commands cover it:
 | `maintenance-on` / `maintenance-off <apps> [refuse\|hold]` | `maintenance-on refuse\|hold` / `maintenance-off` |
 
 Which connections `repoint-apps` moves, and which connection `on=`
-names for a job with several, are capture W2's. A periodic report's
+names: capture W2, §10.4. A periodic report's
 script reads `options["period"]`; making the reports' scripts honour
 it is the missions' (chunks 14 to 16).
 
@@ -491,3 +496,464 @@ it is the missions' (chunks 14 to 16).
 | §5.1 | chunk 1 | 5 |
 | §5.2 | chunk 1 (the check), 3 (the node), 5 (the mount) | 14 to 16 |
 | §6 | chunk 3 | 5, 11 (the per-second count) |
+| §8.1, §8.2, §9, §10 to §13 | chunk 5 | 6, 11, 13 |
+| §8.3 to §8.5 | chunk 6 (the bastion), 5 (`fit`, `render`) | 5's stack test, 13 |
+| §4's `valid_when` as amended (§11) | chunk 5 (the loader, after 7) | 11, 13 |
+
+## 8. The `panel` kind and a press (chunks 5, 6)
+
+**Capture W2 (wave 2), §8 to §13.** Recorded at wave 2's preflight, before any code, against v1.1 as built
+(`dev` `7f42bd6c`): `tools/gm/requests.py` (the library, unchanged),
+`provider.py` (the kind's registration, the loop, the unit, the state
+file's writes, `rotate_events`), `render.py` (`initial_fogbank_state`,
+`GM_REQUEST_LIMITS`), `localimpl.py` (`fogbank_state_configs`,
+`request_limits`, `_derived_lengths`), `fit.py`, `checks.py`,
+`execnode.py`; `bricks/bastion/` (`gm-entrypoint`,
+`gm-fogbank-request`, `fogbank-form`, `fcgiwrap/run`,
+`sudoers.d/gm-player`, `bin/fogbank`, `brick.yaml`'s seed); and
+[v1.1's interfaces](../v1.1/fogbank-interfaces.md) §3 to §6 and §13.
+Chunks 6 and 5 meet here, an in-wave chain of two (spec D790): 6 builds
+the bastion's side to §8.3 to §9 and tests it with a state file written
+by hand; 5 then builds the loop and runs its stack test on 6's bastion.
+
+Conventions are v1.1's ([interfaces](../v1.1/fogbank-interfaces.md)
+§3): game time is the customer's zone, `isoformat(timespec="seconds")`;
+real instants are UTC `…Z`; lists are oldest first; a key is never
+absent unless marked optional; an unknown value is `null`.
+
+### 8.1 The kind
+
+`tools/gm/panel.py` registers, at import, beside `provider.py`'s
+`fogbank`:
+
+```python
+requests.Kind(name="panel", spool="/var/spool/panel", state_path="/run/panel/state.json",
+              events_file="panel-events.yaml", subject="button",
+              handlers={"press": <the press handler>})
+```
+
+`requests.py` is unchanged (build plan, Read first). Its `Spool` is
+bound to the bastion node, the loop's game clock (§10.2) and the
+bastion's exec. The GM-side spool exists in the library but the panel
+never submits: no `gmctl panel press`, and the GM never presses
+(master spec 6.10).
+
+### 8.2 A press request
+
+```json
+{"kind": "panel", "id": "20261202T140201Z-0c41aa", "verb": "press",
+ "args": {"button": "run-monthly-report", "choice": {"month": "2026-03"}},
+ "origin": "console", "written_at": "2026-12-02T14:02:01Z"}
+```
+
+- **`args.button`**: the button's id, a name.
+- **`args.choice`**: present only for a button with a choice, an object
+  of one entry, the choice's name to the value chosen. The library
+  checks an object argument's values as 1 to 256 printable characters,
+  which a job (`shop-orders/nightly-export`) or a week (`2026-W10`)
+  needs; a plain argument must be a name (spec D789).
+- **`origin`**: `cli` (sudo from `player`) or `console` (sudo from
+  `www-data`, the form handler). A `gm` request is refused by the
+  handler, `not available: the GM does not press`, and never reaches
+  the state file.
+
+### 8.3 The wrapper `gm-panel-press` (chunk 6)
+
+`/usr/local/sbin/gm-panel-press <button> [<choice value>]`, root
+`0755`, in `bastion` 0.10.0, called through sudo alone.
+
+- **Its caller** is taken from `SUDO_USER`: `player` gives `cli`,
+  `www-data` gives `console`; any other caller is refused (exit 2).
+- **It reads `/opt/gm/panel/initial-state.json`** (§12.1), never the
+  live state: absent, or `"panel": false`, it prints `this game has no
+  panel` and exits 2. It checks the button is one of `buttons[].id`,
+  that a choice is given exactly when the button has one, and that it
+  is one of `choice.values`; it builds `args.choice` with the choice's
+  `name` from the same file.
+- **It writes** `requests/.<id>.tmp` then renames it to
+  `requests/<id>.json` in `/var/spool/panel/`, as
+  `gm-fogbank-request` does ([v1.1](../v1.1/fogbank-interfaces.md)
+  §6.2), the request in §8.2's key order.
+- **Exits**: 0, the id printed; 1 broken (the spool missing, a write
+  failed); 2 malformed (the reason on stderr, nothing written); 3 over
+  the pending limit (§8.5).
+
+### 8.4 The bastion's request front (chunk 6; spec D769)
+
+- **A game with a panel**, on the bastion, is one whose
+  `/opt/gm/panel/initial-state.json` exists with `"panel": true`. A
+  file with `"panel": false` is a game with scheduled handouts and no
+  buttons (§9.1): no Control panel, no `/panel/`, no spool, no CLI
+  press.
+- **The spool**: the image links `/var/spool/panel` to
+  `/run/spool/panel`; the entrypoint makes `requests/` and
+  `processing/` there, `root:root` 0700, at each start, in a game with
+  a panel.
+- **The state file**: the entrypoint copies the initial state to
+  `/run/panel/state.json` (`root:root` 0444, in `/run/panel/`, 0755)
+  whenever the initial state exists, before s6 starts the renderer.
+- **sudo**: `/etc/sudoers.d/gm-player` gains `player ALL=(root)
+  NOPASSWD: /usr/local/sbin/gm-panel-press` and the same line for
+  `www-data`, in every game; the wrapper refuses where there is no
+  panel.
+- **The form handler stays `/usr/local/lib/gm/fogbank-form`** (its
+  path and name kept: it is already kind-agnostic, a `%KINDS` entry per
+  kind). Its `panel` entry: the wrapper above, the state file
+  `/run/panel/state.json`, the verb `press` with the form fields
+  `button` and `choice?` (the value alone). The posted `kind` must be
+  the location's: `/console/request` takes `fogbank`, `/panel/request`
+  takes `panel`; another is refused (400). Its request page, `GET
+  /panel/request?kind=panel&id=<id>`, waits for the state's `history`
+  entry whose `request` is the id (§9.2) and shows its `text`.
+- **nginx**: `location = /panel/request` as `/console/request`, the
+  same socket, `SCRIPT_NAME /panel/request`.
+- **`fcgiwrap`** runs when Fogbank's initial state exists or the game
+  has a panel.
+
+### 8.5 The request limits (spec D770)
+
+- **GM side** (chunk 5): `implementation.yaml` gains a top-level
+  `request_limits: true | false`, written by `fit` in a game with
+  Fogbank servers or a panel, always; the provider block no longer
+  carries it. `localimpl.request_limits(impl)` reads the top-level key,
+  else the provider block's (a game fitted by v1.1), else false. `fit
+  --request-limits on` without servers and without a panel is refused:
+  `--request-limits: this scenario has no Fogbank servers and no
+  control panel`. `render` adds `GM_REQUEST_LIMITS=on` to the bastion
+  as before.
+- **Bastion side** (chunk 6): with `GM_REQUEST_LIMITS=on`, the
+  entrypoint writes `request-limits` (`on`, `root:root` 0444) into
+  `/run/fogbank/` when Fogbank's initial state exists and into
+  `/run/panel/` in a game with a panel; it stops the start when there
+  is neither. The wrapper and the form handler read the posted kind's
+  file only.
+  - `gm-panel-press`: the pending limit, 16 `<id>.json` files in
+    `requests/` and `processing/`, under the same `flock`; its text
+    `too many presses waiting (16); press again once some are done`,
+    exit 3.
+  - nginx: a zone of its own, `panel_request`, at Fogbank's rate (12 a
+    minute, burst 6, `POST` only), 429 to
+    `/panel/too-many-requests.html`.
+  - The form handler's origin check covers `/panel/request`, its text
+    `this form must be sent from the control panel`.
+  - The loop has no queue limit: a busy team already refuses.
+
+## 9. The state file
+
+### 9.1 Where, who and when
+
+- **Where**: `/run/panel/state.json` on the bastion, written whole
+  through `Spool.write_state` (root, 0444, a temporary file renamed).
+- **Exists** in a game with a panel or a scheduled handout (§12.1). A
+  game with scheduled releases only has none; its loop claims nothing
+  and writes no state.
+- **Written by** the entrypoint (the initial state's copy) and the
+  loop: after any event it appends, once the bastion's container
+  changed (a restart empties `/run`), and at most once a round.
+- **Read by** the renderer (root), the `panel` CLI as `player` (and
+  the game assistant through it), the form handler, and the home's
+  handout announcements.
+- **Never holds** `valid_when`, `expected`, `judged`, an action's name
+  or arguments, a `gm` origin, or the press log's
+  `press`, `action`, `state` and `complete` events as such.
+
+### 9.2 Keys
+
+| Key | Type | `render` | The loop |
+|---|---|---|---|
+| `format` | int | `1` | `1` |
+| `kind` | `"panel"` | | |
+| `source` | `"render"` or `"loop"` | `"render"` | `"loop"` |
+| `written_at` | real UTC | the render's | the write's |
+| `now` | game time | the render's | the write's |
+| `panel` | bool: the scenario declares a `panel:` | | |
+| `accepting` | bool: presses are taken: the stage is `handed-over` | `false` | |
+| `teams` | list of `{id, name, busy}`, declared order; `busy` true from a press's acceptance to its completion | every `busy` false | |
+| `state` | `{id, name, since}`, or `null` for a panel without states; `since` game time, `null` before the hand-over | the initial state | |
+| `buttons` | list, the expanded panel's order, of `{id, team, label, description, choice, confirm, repeatable, available, reason}` | | |
+| `running` | list of `{request, button, team, text, since}`: the presses accepted and not complete, `text` the `running` ack | `[]` | |
+| `history` | list (below), oldest first | `[]` | |
+| `handouts` | list of `{name, path, announce, at}`: the scheduled handouts delivered, `path` `/home/player/<name>`, `at` game time | `[]` | |
+
+- **A button's `choice`** is `null` or `{name, label, values}`, the
+  values resolved (§12.1). `confirm` is the text or `null`.
+  `available` and `reason` follow §9.3.
+- **A history entry** is `{request, at, button, team, label, choice,
+  origin, status, text, ended_at}`: one per press request of origin
+  `cli` or `console`, at its claim (`at`). `choice` is the request's
+  object or `null`; `status` is `refused`, `running`, `done` or
+  `failed`; `text` the refusal's message, or the ack of the status,
+  substituted; `ended_at` the completion's game time, else `null`. A
+  file the claim refused as malformed has `button`, `team` and `label`
+  `null` when unreadable. The library's restart text (`interrupted:
+  the provider restarted …`) is shown as `interrupted before it was
+  taken; press again`.
+- **Ack placeholders** are substituted at the press: `{time}` the
+  moment's game time as `HH:MM` (acceptance for `running`, completion
+  for `done` and `failed`), `{<choice name>}` the value.
+
+### 9.3 Availability and the refusal texts
+
+A button is available when none of these holds, the first that holds
+being its `reason`; a press of an unavailable button is refused with
+`not available: <reason>`, the reason as the state would show it at
+the claim:
+
+| Order | Condition | Reason |
+|---|---|---|
+| 1 | the stage is before `handed-over` | `the panel opens at the hand-over` |
+| 2 | the stage is `final-answer` or later | `the panel is closed` |
+| 3 | its team has a press running | `<team name> is busy` |
+| 4 | not repeatable and already accepted once, whatever its completion | `already pressed` |
+| 5 | `valid_in` does not hold the current state | `not valid in the state "<state name>"` |
+
+At the claim only, before those: an unknown button, `<button> is not a
+button of this panel`; a choice missing, extra or outside the values,
+`this button takes a choice`, `this button takes no choice`, `<value>
+is not a choice of this button`. Presses are judged one at a time in
+id order within a round, so of two presses of one button the first
+wins and the second reads `busy` or `already pressed` (master spec
+6.6: stale and duplicate presses). These texts are the build's
+(spec D789); the master spec gives none.
+
+### 9.4 Example
+
+```json
+{"format": 1, "kind": "panel", "source": "loop",
+ "written_at": "2026-12-02T14:02:05Z", "now": "2026-12-02T14:02:05+00:00",
+ "panel": true, "accepting": true,
+ "teams": [{"id": "app", "name": "Application team", "busy": true},
+           {"id": "reporting", "name": "Reporting team", "busy": false}],
+ "state": {"id": "frozen", "name": "Frozen", "since": "2026-12-02T13:58:40+00:00"},
+ "buttons": [
+   {"id": "cutover-stop", "team": "app", "label": "Stop the application",
+    "description": "…", "choice": null, "confirm": "…", "repeatable": false,
+    "available": false, "reason": "Application team is busy"},
+   {"id": "run-monthly-report", "team": "reporting", "label": "Run a monthly report now",
+    "description": "…", "choice": {"name": "month", "label": "Month",
+    "values": ["2026-11", "2026-10", "…"]}, "confirm": "…", "repeatable": true,
+    "available": true, "reason": null}],
+ "running": [{"request": "20261202T140201Z-0c41aa", "button": "cutover-stop",
+              "team": "app", "text": "Stopping the application since 14:02",
+              "since": "2026-12-02T14:02:03+00:00"}],
+ "history": [{"request": "20261202T140201Z-0c41aa", "at": "2026-12-02T14:02:03+00:00",
+              "button": "cutover-stop", "team": "app", "label": "Stop the application",
+              "choice": null, "origin": "console", "status": "running",
+              "text": "Stopping the application since 14:02", "ended_at": null}],
+ "handouts": []}
+```
+
+## 10. The loop (chunk 5)
+
+### 10.1 The unit and `gmctl panel`
+
+- **`gmctl panel run <scenario> --playground <p>`** runs the loop; the
+  unit `dbagm-<game>_panel.service` (`aging.unit_name(game_id,
+  "panel")`) runs it, its text as the provider's unit's.
+- **Installed** by `deploy`, enabled and started, in a game where
+  `panel.needs_loop(scenario)`: a `panel:`, or a scheduled handout or
+  release (spec D771). A game with none installs no unit.
+- **Lifecycle**, as the provider's: `restart` rotates the press log
+  and replaces the unit (a new game id); `clean-restart` restarts it;
+  `teardown` removes it; `fit`, over a previous game's local
+  implementation, rotates the press log and removes `panel-status.json`.
+  `panel.rotate_events(ldir)` renames `panel-events.yaml` to
+  `panel-events-<UTC yyyymmddThhmmssZ>.yaml` through
+  `Spool.rotate_events`.
+- **`panel-status.json`**, GM side, after each round: `{game_id, pid,
+  at, accepting, state, busy: [team ids], running: [request ids]}`.
+  `gmctl panel status` prints it with the log's last presses, the GM's
+  view, and says when the loop ran no round within 60 s; `gmctl panel
+  stop` stops the unit. Neither presses.
+
+### 10.2 A round
+
+Every 5 seconds (the provider's period; the plan's latency
+measurement): the game gone ends the loop (`provider.game_gone`'s
+test); the claim (both spools); each valid press judged (§9.3) and
+either refused (`Spool.finish`, `refused`) or accepted (`Spool.finish`,
+`done`, the `running` text) and handed to its team's worker; the
+scheduled deliveries due (§10.5); the state written when due. The game
+clock is `provider.game_now(impl)`; the stage is read from `state.yaml`
+each round.
+
+### 10.3 A press's course
+
+One worker thread per team, one press at a time, after the acceptance:
+
+1. the `valid_when` checks (§11), then the `press` event;
+2. the actions in order (§10.4), each with its `action` events; a
+   failed action ends the press, the later ones not run;
+3. after the last action, the button's `delay` (seconds of game time,
+   which runs at the real rate), slept from the last action's end;
+4. on success, `moves_to`'s `state` event when the button has one;
+5. the `complete` event, `done` or `failed`, with the ack's text.
+
+The team is busy from the acceptance to the `complete` event. A
+non-repeatable button is used by its accepted press, even a failed one.
+Its state does not move on a failure (spec D793).
+
+### 10.4 The actions on the nodes
+
+Each action runs `gm-scheduler-control` (§6) as root through
+`execnode.exec_node(…, "root", argv=(…))` on each node it names, in the
+order written, every node even after one fails; the action is `done`
+when every node exits 0, else `failed` with the first error line
+(`<node>: <line>`; exit 3: `<node>: outcome unknown`). Exec timeouts:
+`run-job` and `run-report` 1800 s, the rest 60 s. §6.5's mapping, with:
+
+- **`maintenance-on <apps> [refuse|hold]`**: `refuse` when absent;
+  `hold` with the wrapper's default timeout.
+- **`run-job <node>/<job> [<name>=<value>...]`**: the options in the
+  order written, placeholders substituted.
+- **`repoint-apps <apps> <node>`** moves, on each app, the
+  **application's database connections**: every `sql/postgresql`
+  connection of the node's `schedule.yaml` as seeded whose target host
+  is the app's **database host**, the target host of the first SQL
+  connection a stream names, else the first a job names (`connection:`,
+  or a script job's `connections:` values, in order) in `jobs.yaml` as
+  seeded. One `repoint <connection> <node>` each; pointing back at the
+  database host ends the repoint (§6.2). HTTP connections never move.
+  `panelspec.app_database(scenario, node) -> (host, [connection
+  names])` computes it; the loader (chunk 5, in `panelspec`) refuses a
+  `repoint-apps` app with none, and a `cutover` whose app's database
+  host is not its `source.node` (spec D792).
+- **`run-report <node>/<report> period=<p> [on=<node>]`**: `on=` points
+  the job's `connection:`, or for a script job its `connections:`'s
+  `source` entry; the loader refuses `on=` on a script job without
+  `source`. The job is read from the `jobs.yaml` of the release the
+  loop last deployed on that node (press or schedule, from the log),
+  else as seeded.
+- **Outage marks**: `maintenance-on`'s `done` event carries `outage:
+  start`, `maintenance-off`'s `done` event `outage: end`; a `started`
+  or `failed` event carries none (master spec 6.7: from completion to
+  completion).
+
+### 10.5 Scheduled handouts and releases
+
+- **Due** at the first hand-over (`aging.handover_instant`) plus `at`
+  minutes, as the game's four hours count; nothing before the
+  hand-over. Each is done once per press log, so a game restart's new
+  log delivers again, at once what has fallen due.
+- **A handout** is written on the bastion as root, atomically, at
+  `/home/player/<name>`, `player:player` 0644, over any file of that
+  name; then its `handout` event and its entry in the state's
+  `handouts`.
+- **A release**, on each app in turn: `deploy-release <release>
+  --scheduled`. A node whose `status` reads frozen gets a `release`
+  event `held` and is tried again each round until unfrozen, then
+  deployed (O364, the default built); a refusal or error, `failed`.
+
+### 10.6 A start after a stop
+
+Besides the library's recovery of claimed requests (D702): a press
+accepted and not complete whose actions have all ended without failure
+resumes its delay and completes; any other (an action `started`
+without its end, or actions left unrun) gets, for a started action, its
+`action` event `failed`, `interrupted`, then `complete` `failed`, and
+nothing is re-run. A press with no `press` event gets none.
+
+## 11. `valid_when` checks (spec D791)
+
+- **As written** in the answer key's `panel.<button>.valid_when`: a
+  path under `gm/`, or `{script: <path>, on: <node>}`. A bare path runs
+  on the `to.node` of the change whose `panel_path` holds the button,
+  else on the scenario's only `postgres` node; otherwise the loader
+  refuses it, naming the `{script, on}` form. Loaded as `[{script,
+  on}]` (§4).
+- **Where and as whom**: on its node, as root, the script fed to `sh
+  -s` through `exec_node`, as a sealed check is; a database is reached
+  as `gm_check` through the node's `check-psql`, which `--node` points
+  at another database node. Environment: `PANEL_BUTTON`,
+  `PANEL_CHOICE` (the value, or empty), `PANEL_FROM` (the state's id,
+  or empty).
+- **When**: in the team's worker after the acceptance, before the first
+  action, one after another, each given 20 s.
+- **Recorded** in the `press` event as `{check: <path>, on: <node>,
+  exit: <int> | null, reason: <text>}`: `reason` the first line of
+  standard output, else of standard error, at most 200 characters;
+  `exit: null` with `timed out after 20 s` or the exec's error. Never
+  shown, never blocking: whatever the exits, the actions run.
+
+## 12. What `render` writes (chunk 5)
+
+### 12.1 The initial state and the customer's date
+
+- **`panel.initial_state(scenario, impl, now) -> dict`** builds §9.2's
+  render-time state; the loop starts from it at every write and fills
+  in the live keys, as the provider does from
+  `initial_fogbank_state`.
+- **Written** to `local/<playground>/panel-state.json` and mounted on
+  the bastion as the config `<game_id>_<bastion>_panel_state` (kind
+  `panel_state`) at `/opt/gm/panel/initial-state.json`, `root:root`
+  0444, in a game with a `panel:` or a scheduled handout
+  (`localimpl.panel_state_configs`, its name in `_derived_lengths`).
+  `render` refuses either without a bastion node.
+- **The customer's date** for `panelspec.choice_values` is
+  `panel.choice_date(impl)`: the planned hand-over
+  (`timeline.planned_handover`) in the game's zone, else the
+  implementation's `created_at` in it. `render` (the initial state) and
+  the loop (the claim's check) both pass `choice_date(impl)` and the
+  loaded `Scenario` (render's, the loop's
+  `localimpl.load_game_scenario`), so the wrapper's lists and the
+  loop's agree for the whole game, a restart included (spec D789).
+
+### 12.2 The release folders' mounts (§5.2)
+
+Every regular file under a scenario's `releases/<release>/<node>/`, for
+each scheduler node, is a config of that node: kind `release`, name
+`<game_id>_<node>_rel-<the first 10 hex of sha256("<release>/<relative
+path>")>`, file its scenario-relative path, path
+`/opt/gm/releases/<release>/<relative path>`, `uid 0`, `gid 0`, mode
+`0400`, as chunk 3's stack test mounts them. `_derived_lengths` counts
+`_<node>_rel-<10 hex>`.
+
+### 12.3 The game's page on the bastion (chunks 6, 7, 5)
+
+`bastion` 0.10.0 adds an optional seed file `panel.md`, path
+`/home/player/panel.md`, rendered at `/docs/panel-game` in a game with a
+panel. A scenario with a `panel:` maps it in its bastion's
+`seed_files` as `panel.md: player/panel.md`; the loader refuses a panel
+without it. Chunk 7 generates the page; chunk 5, after 6 and 7, adds
+the refusal and `fixture-panel`'s mapping.
+
+## 13. The press log
+
+### 13.1 Events and keys
+
+`panel-events.yaml`, in the local implementation, written by
+`requests.py` (spec D767): each line `- ` and one-line JSON, `seq` and
+`at` filled in by the library, then `event`, `request`, and the kind's
+subject `button`. The library's events carry `verb` (`press`) and
+`origin`; the panel's own events do not.
+
+| Event | Keys after `seq`, `at`, `event` | Written |
+|---|---|---|
+| `request` | `request`, `verb`, `origin`, `button`, `args`, `message` (`""`) | by the claim |
+| `outcome` | `request`, `verb`, `origin`, `button`, `outcome` (`done` or `refused`; `failed` only for the library's restart text or an internal error), `message` (the `running` text, substituted, or the refusal's) | at the acceptance or the refusal |
+| `press` | `request`, `button`, `team`, `from` (state id or `null`), `choice` (object or `null`), `valid_when` (§11) | after the checks |
+| `action` | `request`, `button`, `action`, `nodes` (list), `status` (`started`, `done`, `failed`), `outage` (optional, §10.4), `message` (`""` unless failed) | at each action's start and end |
+| `state` | `request`, `button`, `from`, `state` | at a completion that moves it |
+| `complete` | `request`, `button`, `status` (`done` or `failed`), `message` (the ack, substituted) | last |
+| `handout` | `request` (`null`), `scheduled` (its id), `name`, `status` (`delivered` or `failed`), `message` | §10.5 |
+| `release` | `request` (`null`), `scheduled` (its id), `release`, `node`, `status` (`done`, `held`, `failed`), `message` | §10.5 |
+
+The `complete` event is the build's addition to master spec 6.7's list
+(spec D793): a stateless button's completion, and a failed one's, have
+no other mark. A downtime reader takes the `outage` marks; the
+evaluation joins a change's `panel_path` to the `press` events.
+
+### 13.2 Example
+
+The keys are exact; the ack texts are illustrative.
+
+```yaml
+- {"seq": 14, "at": "2026-12-02T14:02:03+00:00", "event": "request", "request": "20261202T140201Z-0c41aa", "verb": "press", "origin": "console", "button": "cutover-stop", "args": {"button": "cutover-stop"}, "message": ""}
+- {"seq": 15, "at": "2026-12-02T14:02:03+00:00", "event": "outcome", "request": "20261202T140201Z-0c41aa", "verb": "press", "origin": "console", "button": "cutover-stop", "outcome": "done", "message": "Stopping the application since 14:02"}
+- {"seq": 16, "at": "2026-12-02T14:02:04+00:00", "event": "press", "request": "20261202T140201Z-0c41aa", "button": "cutover-stop", "team": "app", "from": "frozen", "choice": null, "valid_when": [{"check": "checks/subscription-caught-up.sh", "on": "records-new", "exit": 0, "reason": "lag 0 bytes"}]}
+- {"seq": 17, "at": "2026-12-02T14:02:04+00:00", "event": "action", "request": "20261202T140201Z-0c41aa", "button": "cutover-stop", "action": "maintenance-on", "nodes": ["shop-orders", "shop-web", "reports"], "status": "started", "message": ""}
+- {"seq": 18, "at": "2026-12-02T14:02:05+00:00", "event": "action", "request": "20261202T140201Z-0c41aa", "button": "cutover-stop", "action": "maintenance-on", "nodes": ["shop-orders", "shop-web", "reports"], "status": "done", "outage": "start", "message": ""}
+- {"seq": 19, "at": "2026-12-02T14:03:05+00:00", "event": "state", "request": "20261202T140201Z-0c41aa", "button": "cutover-stop", "from": "frozen", "state": "stopped"}
+- {"seq": 20, "at": "2026-12-02T14:03:05+00:00", "event": "complete", "request": "20261202T140201Z-0c41aa", "button": "cutover-stop", "status": "done", "message": "Application stopped at 14:03"}
+- {"seq": 31, "at": "2026-12-02T15:10:50+00:00", "event": "outcome", "request": "20261202T151049Z-7be210", "verb": "press", "origin": "cli", "button": "cutover-close", "outcome": "refused", "message": "not available: not valid in the state \"Application stopped\""}
+```
