@@ -9,7 +9,7 @@
 version: "3.8"
 
 x-pg: &pg
-  image: 127.0.0.1:5000/dbagm/postgres:0.6.0
+  image: 127.0.0.1:5000/dbagm/postgres:0.7.0
   read_only: true
   cap_drop: [ALL]
   cap_add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SETGID, SETUID, SYS_CHROOT]
@@ -102,7 +102,7 @@ services:
     secrets: *pgsecrets
 
   cold-storage:                     # a stand-in for cold storage's GET /manifests (test only)
-    image: 127.0.0.1:5000/dbagm/postgres:0.6.0
+    image: 127.0.0.1:5000/dbagm/postgres:0.7.0
     hostname: cold-storage
     entrypoint: ["perl", "/opt/standin/manifests.pl"]
     configs:
