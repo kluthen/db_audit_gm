@@ -23,6 +23,7 @@ from tools.gm.model import GmError, HistoryEntry
 from tools.tests import FIXTURES, SUFFICIENT, ScenarioCopyTest
 
 FIXTURE = FIXTURES / "fixture-fill"
+PG19_PATHS = ("/usr/lib/postgresql/19/bin", "/var/lib/postgresql/19/data")   # db's, from its pin
 PG = "laptop"
 UTC = datetime.timezone.utc
 PGBOUNCER_INI = (FIXTURE / "nodes" / "pooler" / "pgbouncer.ini").read_text()
@@ -811,14 +812,15 @@ class TestManagedServer(FilledGame):
         db = self.nodes.ran(lambda r: r["node"] == "db")
         self.assertFalse([r for r in db if "ALTER SYSTEM" in r["stdin"]])
         written = [r for r in db if r["user"] == "root"
-                   and r["stdin"] == fill.managed.gm_lines_script({"autovacuum_naptime": "1s"})]
+                   and r["stdin"] == fill.managed.gm_lines_script({"autovacuum_naptime": "1s"},
+                                                                  PG19_PATHS)]
         removed = [r for r in db if r["user"] == "root" and r["stdin"] ==
-                   fill.managed.gm_lines_removal_script(["autovacuum_naptime"]) + "\n"]
+                   fill.managed.gm_lines_removal_script(["autovacuum_naptime"], PG19_PATHS) + "\n"]
         self.assertEqual((len(written), len(removed)), (1, 1))
         self.assertLess(self.nodes.runs.index(written[0]), self.nodes.runs.index(removed[0]))
         item = next(i for i in self.st()["fill"]["quiet"] if i["what"] == "autovacuum_naptime (fix 7)")
         self.assertEqual(item["restore"], {"user": "root", "script":
-                         fill.managed.gm_lines_removal_script(["autovacuum_naptime"])})
+                         fill.managed.gm_lines_removal_script(["autovacuum_naptime"], PG19_PATHS)})
         self.assertTrue(item["restored_at"])
 
     def test_the_sql_keeps_the_sessions_quieting(self):
@@ -831,6 +833,7 @@ class TestManagedServer(FilledGame):
         survey = {**SURVEY, "settings": dict(SURVEY["settings"], **{
             "cron.launch_active_jobs": "on"})}
         with self.assertRaisesRegex(GmError, "managed-db server with pg_cron's job runs on"):
-            fill.managed_settings_plan("db", survey)
-        script, items = fill.managed_settings_plan("db", survey, held={fill.PG_CRON_WHAT})
+            fill.managed_settings_plan("db", survey, PG19_PATHS)
+        script, items = fill.managed_settings_plan("db", survey, PG19_PATHS,
+                                                   held={fill.PG_CRON_WHAT})
         self.assertEqual([i["what"] for i in items], ["autovacuum_naptime (fix 7)"])

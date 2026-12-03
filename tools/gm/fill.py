@@ -757,13 +757,14 @@ def settings_plan(node, survey, sessions, held=(), system=True):
     return UNSEEN_SQL + "\n".join(sql) + "\n", items
 
 
-def managed_settings_plan(node, survey, held=()):
+def managed_settings_plan(node, survey, paths, held=()):
     """(root's script, [quiet item]): a managed-db server's settings for the
     fill (v1.1 master spec 6.9; spec D694), where ALTER SYSTEM is off: the
     naptime as a GM-marked line of the provider's include, through
     managed.py's writer, restored by its removal. pg_cron's launches and
     archiving have no such means here (their settings are never
-    modifiable on a managed server): a survey needing them off refuses."""
+    modifiable on a managed server): a survey needing them off refuses.
+    `paths`: the server's `(bin, data)` (localimpl.pg_paths)."""
     settings = survey["settings"]
     archiving = settings.get("archive_mode") in ("on", "always") and (
         settings.get("archive_command") not in (None, "", "(disabled)")
@@ -776,8 +777,8 @@ def managed_settings_plan(node, survey, held=()):
             "how": f"autovacuum_naptime = '{NAPTIME}', a GM-marked line of "
                    f"{managed.PARAMS_PATH} (spec D694)", "left_off": False,
             "restore": {"user": "root",
-                        "script": managed.gm_lines_removal_script(["autovacuum_naptime"])}}
-    return managed.gm_lines_script({"autovacuum_naptime": NAPTIME}), [item]
+                        "script": managed.gm_lines_removal_script(["autovacuum_naptime"], paths)}}
+    return managed.gm_lines_script({"autovacuum_naptime": NAPTIME}, paths), [item]
 
 
 def held_whats(st, node):
@@ -965,7 +966,8 @@ class FillRun:
             sql, items = settings_plan(pg, survey, sessions, held, system=not is_managed)
             script = None
             if is_managed:
-                script, more = managed_settings_plan(pg, survey, held)
+                script, more = managed_settings_plan(
+                    pg, survey, localimpl.pg_paths(self.impl, pg, self.scenario), held)
                 items += more
             self.quiet += items
             self.record(quiet=self.quiet)

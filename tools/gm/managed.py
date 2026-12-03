@@ -64,8 +64,6 @@ WAITING = "waiting"
 DEFAULT_DATABASE = "postgres"
 MASTER_USER = "admin"
 MANAGED_DB = model.MANAGED_DB
-PG_BIN = "/usr/lib/postgresql/19/bin"
-PG_DATA = "/var/lib/postgresql/19/data"
 RESTART_DB = "/usr/local/sbin/gm-restart-db"
 # What can't apply until a restart, and so stays pending: never an error of the file.
 NOT_APPLIED = "setting could not be applied"
@@ -257,15 +255,21 @@ def parse_status(text):
                   data.get("log_dir") or "")
 
 
-def write_script():
+def reload_line(paths):
+    """Root's line reloading PostgreSQL; `paths`: the server's `(bin, data)`,
+    from its pin (localimpl.pg_paths, capture W1 §2.3)."""
+    pg_bin, pg_data = paths
+    return f"runuser -u postgres -- {pg_bin}/pg_ctl reload -s -D {pg_data}\n"
+
+
+def write_script(paths):
     """Root's script writing the include from stdin (a temporary file in
     its directory, renamed over it, root:root 0644), then reloading."""
     return (f"set -eu\nd={PARAMS_DIR}\n"
             't=$(mktemp "$d/.params.XXXXXX")\n'
             'cat > "$t" && chmod 0644 "$t" && mv -f "$t" "$d/params.conf" || '
             '{ rm -f "$t"; exit 1; }\n'
-            f"runuser -u postgres -- {PG_BIN}/pg_ctl reload -s -D {PG_DATA}\n"
-            "sleep 1\n")
+            + reload_line(paths) + "sleep 1\n")
 
 
 class Server:
@@ -291,8 +295,9 @@ class Server:
         return parse_status(r.stdout)
 
     def write(self, text):
+        paths = localimpl.pg_paths(self.ctx.impl, self.ctx.server, self.ctx.scenario)
         self._check(self.ctx.exec(self.ctx.server, "root", text.encode("utf-8"),
-                                  argv=("sh", "-c", write_script())),
+                                  argv=("sh", "-c", write_script(paths))),
                     "writing its parameter set")
 
     def restart(self):
@@ -646,26 +651,27 @@ def _gm_filter(names, tag):
     return f'{{ grep -v -E {shlex.quote(pattern)} "$f" || [ $? -eq 1 ]; }}'
 
 
-def _gm_script(body):
+def _gm_script(body, paths):
     return (f"set -eu\nf={PARAMS_PATH}\n"
             f't=$(mktemp "{PARAMS_DIR}/.params.XXXXXX")\n'
             f'if {{ {body}; }} > "$t" && chmod 0644 "$t" && mv -f "$t" "$f"; then :; '
-            'else rm -f "$t"; exit 1; fi\n'
-            f"runuser -u postgres -- {PG_BIN}/pg_ctl reload -s -D {PG_DATA}\n")
+            'else rm -f "$t"; exit 1; fi\n' + reload_line(paths))
 
 
-def gm_lines_script(settings, tag=FILL_TAG):
+def gm_lines_script(settings, paths, tag=FILL_TAG):
     """Root's script writing `settings` ({name: value}) as GM-marked lines
     at the end of the include (each replacing its own earlier one), then
     reloading: the fill's server settings on a managed-db server, where
-    ALTER SYSTEM is off (spec D694). The provider's lines are kept."""
+    ALTER SYSTEM is off (spec D694). The provider's lines are kept.
+    `paths`: the server's `(bin, data)` (localimpl.pg_paths)."""
     lines = "".join(f"{name} = {_quote(value)}{GM_MARK}{tag}\n" for name, value in settings.items())
-    return _gm_script(f"{_gm_filter(list(settings), tag)}; printf '%s' {shlex.quote(lines)}")
+    return _gm_script(f"{_gm_filter(list(settings), tag)}; printf '%s' {shlex.quote(lines)}",
+                      paths)
 
 
-def gm_lines_removal_script(names, tag=FILL_TAG):
+def gm_lines_removal_script(names, paths, tag=FILL_TAG):
     """Root's script removing `names`' GM-marked lines of `tag`, then reloading."""
-    return _gm_script(_gm_filter(list(names), tag))
+    return _gm_script(_gm_filter(list(names), tag), paths)
 
 
 # --- Logs (master spec 7.6) -----------------------------------------------------------

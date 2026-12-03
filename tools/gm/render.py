@@ -1061,6 +1061,9 @@ def _check_fit(scenario, impl, playground):
             recorded = {**recorded, "engine": model.default_engine(brick.data)}
         if recorded != model.brick_pin(brick):
             raise GmError(f"node {node['name']}'s brick changed since gmctl fit: fit again")
+        if impl["nodes"][node["name"]].get("image") != model.image_key(brick):
+            # the image per pin (capture W1 §2.1): the stack names the recorded one
+            raise GmError(f"node {node['name']}'s image changed since gmctl fit: fit again")
     unsupported = localimpl.check_supported(scenario)
     if unsupported:
         raise GmError("cannot render this scenario: " + "; ".join(unsupported))

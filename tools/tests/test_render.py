@@ -2299,3 +2299,25 @@ class TestRenderWithoutServers(RenderedFixture):
         self.assertFalse((self.ldir / "fogbank-state.json").exists())
         self.assertNotIn("fogbank_state", [c["kind"] for n in self.impl["nodes"].values()
                                            for c in n["configs"]])
+
+
+class TestImagePerPin(unittest.TestCase):
+    """The stack names the image fit recorded, the pin's key (capture W1
+    §2.1); one changed since fit is refused."""
+
+    def implementation(self, sc):
+        return localimpl.build_implementation(sc, "laptop", "g1", "2026-12-03T00:00:00Z",
+                                              {n["name"]: "host-1" for n in sc.nodes})
+
+    def test_the_record_and_the_stack_name_the_pins_image(self):
+        sc = model.load_scenario(FIXTURES / "fixture-engines")
+        impl = self.implementation(sc)
+        self.assertEqual(impl["nodes"]["db"]["image"], "127.0.0.1:5000/dbagm/postgres:0.6.0-pg13")
+        render._check_fit(sc, impl, "laptop")
+
+    def test_an_image_changed_since_fit_is_refused(self):
+        sc = model.load_scenario(FIXTURES / "fixture-engines")
+        impl = self.implementation(sc)
+        impl["nodes"]["db"]["image"] = "127.0.0.1:5000/dbagm/postgres:0.6.0"
+        with self.assertRaisesRegex(model.GmError, "node db's image changed since gmctl fit"):
+            render._check_fit(sc, impl, "laptop")
