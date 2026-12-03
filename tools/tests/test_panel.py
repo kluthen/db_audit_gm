@@ -1,14 +1,16 @@
-"""tools/gm/panel.py: the control panel's loop, first half (v1.2 master spec
-6.6, 6.7; capture W2 §8 to §10, §13; build plan chunk 5a).
+"""tools/gm/panel.py: the control panel's loop (v1.2 master spec 6.4, 6.6,
+6.7, 7.5; capture W2 §8 to §13; build plan chunk 5).
 
 The game is a fresh copy of fixture-panel (a routine panel for the
 operations team, the cutover template for the order service team), fitted
 and rendered once per class, its stage set by hand. The bastion's spool
 and state file are a temporary directory: NodeRunner runs the claim's and
 the state's scripts with the local `sh`, their absolute paths moved under
-it. The actions run through a stub dispatch (their runners on the nodes
-are 5b's), the `valid_when` checks through a stub. No wait is real: the
-delay advances a fake monotonic clock."""
+it. The press rules' tests run the actions through a stub dispatch and
+the `valid_when` checks through a stub; the 5b tests run both through
+their real runners on a NodeExec, which stands for the nodes' exec, as do
+the scheduled deliveries. No wait is real: the delay advances a fake
+monotonic clock."""
 
 import contextlib
 import datetime
@@ -22,8 +24,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from tools.gm import (cleanrestart, deploy, fit, localimpl, panel, provider,  # noqa: F401
-                      render, requests, restart, snapshot, teardown)
+from tools.gm import (cleanrestart, deploy, fit, localimpl, panel, panelspec,  # noqa: F401
+                      provider, render, requests, restart, snapshot, teardown)
 from tools.gm.execnode import ExecResult
 from tools.gm.model import GmError
 from tools.tests import (FIXTURES, SUFFICIENT, FakeDocker, ScenarioCopyTest)
@@ -752,6 +754,427 @@ class TestGmSide(PanelTest):
         self.assertEqual(panel.stop(self.scenario, "laptop", systemd=systemd),
                          f"dbagm-{self.gid}_panel.service")
         self.assertEqual(systemd.calls, [["stop", f"dbagm-{self.gid}_panel.service"]])
+
+
+
+# --- 5b: the actions on the nodes, valid_when, the scheduled deliveries, render ---------
+
+READY = "checks/ready.sh"
+
+
+class NodeExec:
+    """The nodes as the actions, the checks and the handouts reach them:
+    records each call; `results[(node, op)]` is `(exit, stdout, stderr)` or
+    an exception, `op` the control operation, `sh -s` for a check or `sh -c`
+    for a handout, which writes the file under `home`."""
+
+    def __init__(self, home):
+        self.home = Path(home)
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.calls = []
+        self.results = {}
+
+    def ops(self):
+        return [(c[0], tuple(c[1][1:]), c[2]) for c in self.calls
+                if c[1] and c[1][0] == panel.CONTROL and c[1][1] != "status"]
+
+    def __call__(self, node, argv, timeout, stdin=None, env=None):
+        self.calls.append((node, argv, timeout, stdin, env))
+        if argv is None:
+            op = "sh -s"
+        elif argv[0] == "sh":
+            op = "sh -c"
+        else:
+            op = argv[1]
+        result = self.results.get((node, op), (0, "frozen no\n" if op == "status" else "", ""))
+        if isinstance(result, Exception):
+            raise result
+        code, out, err = result
+        if op == "sh -c" and code == 0:
+            (self.home / argv[-1]).write_bytes(stdin)
+        return ExecResult(node, "root", "ctr", code, out, err)
+
+
+def a_press(button, value=None):
+    args = {"button": button["id"]}
+    if button["choice"] is not None:
+        args["choice"] = {button["choice"]["name"]: value}
+    request = requests.Request("panel", requests.new_id(), "press", args, "cli", "",
+                               requests.NODE)
+    return panel.Press(request, button, value, None)
+
+
+class NodePanelTest(PanelTest):
+    """A Panel whose actions and checks run through their real runners, on a
+    NodeExec."""
+
+    def setUp(self):
+        super().setUp()
+        self.node = NodeExec(self.tmp / "home")
+        self.p = self.node_panel()
+
+    def node_panel(self):
+        p = panel.Panel(self.scenario, "laptop", runner=self.runner,
+                        real_clock=lambda: self.real, out=lambda text: None,
+                        node_exec=self.node)
+        self.addCleanup(p.stop)
+        return p
+
+    def operations(self, text, button=None, value=None):
+        button = button or {"id": "x", "choice": None}
+        return self.p.operations(panelspec.parse_action(text), a_press(button, value))
+
+
+class TestStageChange(PanelTest):
+
+    def test_the_hand_over_rewrites_the_state_without_an_event(self):
+        # the stack test's finding: `accepting` follows the stage at once
+        with contextlib.redirect_stderr(self.err):
+            self.assertTrue(self.p.round())
+        self.assertFalse(self.state()["accepting"])
+        self.handed_over()
+        with contextlib.redirect_stderr(self.err):
+            self.assertTrue(self.p.round())
+        self.assertEqual(self.events(), [])
+        state = self.state()
+        self.assertTrue(state["accepting"])
+        self.assertIsNone(self.button(state, "run-job")["reason"])
+        self.set_stage("final-answer")
+        with contextlib.redirect_stderr(self.err):
+            self.assertTrue(self.p.round())
+        self.assertEqual(self.button(self.state(), "run-job")["reason"], "the panel is closed")
+
+
+class TestActions(NodePanelTest):
+
+    def test_each_catalogue_action_on_its_operations(self):
+        ops = self.operations
+        self.assertEqual(ops("run-job producer/sweep x=1"),
+                         [("producer", [("run-job", "sweep", "x=1")])])
+        self.assertEqual(ops("run-report producer/weekly-report period=2030-11 on=db"),
+                         [("producer", [("run-job", "weekly-report", "--on", "reports=db",
+                                         "period=2030-11")])])
+        self.assertEqual(ops("run-report producer/weekly-report period=2030-11"),
+                         [("producer", [("run-job", "weekly-report", "period=2030-11")])])
+        self.assertEqual(ops("pause-producer producer orders.insert"),
+                         [("producer", [("pause-streams", "orders.insert")])])
+        self.assertEqual(ops("resume-producer producer"), [("producer", [("resume-streams",)])])
+        self.assertEqual(ops("pause-jobs producer/close-day producer/sweep"),
+                         [("producer", [("hold-jobs", "close-day", "sweep")])])
+        self.assertEqual(ops("resume-jobs producer/close-day"),
+                         [("producer", [("release-jobs", "close-day")])])
+        self.assertEqual(ops("freeze-releases producer"), [("producer", [("freeze-releases",)])])
+        self.assertEqual(ops("unfreeze-releases producer"),
+                         [("producer", [("unfreeze-releases",)])])
+        self.assertEqual(ops("deploy-release producer v2"),
+                         [("producer", [("deploy-release", "v2")])])
+        # the app's database connections, both on db (spec D792)
+        self.assertEqual(ops("repoint-apps producer db"),
+                         [("producer", [("repoint", "app", "db"), ("repoint", "reports", "db")])])
+        self.assertEqual(ops("maintenance-on producer"), [("producer", [("maintenance-on",
+                                                                         "refuse")])])
+        self.assertEqual(ops("maintenance-on producer hold"),
+                         [("producer", [("maintenance-on", "hold")])])
+        self.assertEqual(ops("maintenance-off producer"), [("producer", [("maintenance-off",)])])
+        with self.assertRaisesRegex(GmError, "action restart-node is not built"):
+            ops("restart-node producer")
+
+    def test_a_choice_is_substituted(self):
+        button = {"id": "run-job", "choice": {"name": "job"}}
+        self.assertEqual(self.operations("run-job {job}", button, "producer/close-day"),
+                         [("producer", [("run-job", "close-day")])])
+
+    def test_a_press_runs_its_actions_as_root_on_the_node(self):
+        self.handed_over()
+        self.drop("cutover-freeze")
+        self.round()
+        self.assertEqual(self.node.ops(), [
+            ("producer", ("freeze-releases",), 60), ("producer", ("hold-jobs", "close-day"), 60)])
+        self.drop("run-report", {"month": "2030-11"})
+        self.round()
+        self.assertEqual(self.node.ops()[2:], [
+            ("producer", ("run-job", "weekly-report", "--on", "reports=db", "period=2030-11"),
+             1800)])
+        complete = self.events("complete")
+        self.assertEqual([c["status"] for c in complete], ["done", "done"])
+
+    def test_every_node_even_after_one_fails_the_first_error_line(self):
+        action = {"action": "freeze-releases", "args": ["db", "producer", "reports"],
+                  "options": {}}
+        self.node.results[("db", "freeze-releases")] = (
+            1, "", "gm-scheduler-control: the program is not running\nmore\n")
+        self.node.results[("producer", "freeze-releases")] = (3, "", "")
+        self.node.results[("reports", "freeze-releases")] = GmError("node reports: no container")
+        ok, message = self.p.dispatch(action, a_press({"id": "x", "choice": None}))
+        self.assertFalse(ok)
+        self.assertEqual(message, "db: gm-scheduler-control: the program is not running")
+        self.assertEqual([c[0] for c in self.node.ops()], ["db", "producer", "reports"])
+        self.node.results.pop(("db", "freeze-releases"))
+        self.assertEqual(self.p.dispatch(action, a_press({"id": "x", "choice": None}))[1],
+                         "producer: outcome unknown")
+        self.node.results[("producer", "freeze-releases")] = (0, "", "")
+        self.assertEqual(self.p.dispatch(action, a_press({"id": "x", "choice": None}))[1],
+                         "reports: node reports: no container")
+
+    def test_a_failed_action_is_logged_with_its_message_and_ends_the_press(self):
+        self.handed_over()
+        self.node.results[("producer", "freeze-releases")] = (
+            1, "", "gm-scheduler-control: the program is not running\n")
+        ident = self.drop("cutover-freeze")
+        self.round()
+        actions = self.events("action", ident)
+        self.assertEqual([(a["action"], a["status"], a["message"]) for a in actions], [
+            ("freeze-releases", "started", ""),
+            ("freeze-releases", "failed",
+             "producer: gm-scheduler-control: the program is not running")])
+        self.assertEqual(self.events("complete", ident)[0]["status"], "failed")
+        self.assertNotIn("program is not running", self.runner.path(panel.STATE_PATH).read_text())
+
+    def test_the_outage_marks_on_maintenance_on_and_off(self):
+        self.handed_over()
+        for button in ("cutover-freeze", "cutover-stop", "cutover-start"):
+            self.drop(button)
+            self.round()
+        done = [(a["action"], a.get("outage")) for a in self.events("action")
+                if a["status"] == "done"]
+        self.assertIn(("maintenance-on", "start"), done)
+        self.assertIn(("maintenance-off", "end"), done)
+        self.assertEqual(self.node.ops()[2:], [
+            ("producer", ("maintenance-on", "hold"), 60),
+            ("producer", ("deploy-release", "v2"), 60),
+            ("producer", ("maintenance-off",), 60)])
+
+
+class TestValidWhen(NodePanelTest):
+
+    def stop_press(self):
+        self.handed_over()
+        self.drop("cutover-freeze")
+        self.round()
+        ident = self.drop("cutover-stop")
+        self.round()
+        return self.events("press", ident)[0]
+
+    def test_a_check_runs_as_root_on_its_node_and_is_recorded(self):
+        self.node.results[("db", "sh -s")] = (0, "ready: lag 0 bytes\nmore\n", "")
+        press = self.stop_press()
+        self.assertEqual(press["valid_when"], [
+            {"check": READY, "on": "db", "exit": 0, "reason": "ready: lag 0 bytes"}])
+        node, argv, timeout, stdin, env = next(c for c in self.node.calls if c[1] is None)
+        self.assertEqual((node, timeout), ("db", 20))
+        self.assertEqual(stdin, (self.scenario / "gm" / READY).read_text())
+        self.assertEqual(env, {"PANEL_BUTTON": "cutover-stop", "PANEL_CHOICE": "",
+                               "PANEL_FROM": "frozen"})
+
+    def test_an_early_press_is_logged_with_its_failing_check_and_still_runs(self):
+        self.node.results[("db", "sh -s")] = (1, "", "not ready: lag 42 bytes\n")
+        press = self.stop_press()
+        self.assertEqual(press["valid_when"][0]["exit"], 1)
+        self.assertEqual(press["valid_when"][0]["reason"], "not ready: lag 42 bytes")
+        self.assertIn(("producer", ("maintenance-on", "hold"), 60), self.node.ops())
+        self.assertEqual(self.events("complete")[-1]["status"], "done")
+        self.assertNotIn("lag 42", self.runner.path(panel.STATE_PATH).read_text())
+
+    def test_a_check_timing_out_or_not_started(self):
+        self.node.results[("db", "sh -s")] = GmError("docker exec -i -u: no answer within 20 s")
+        self.assertEqual(self.stop_press()["valid_when"][0],
+                         {"check": READY, "on": "db", "exit": None,
+                          "reason": "timed out after 20 s"})
+        self.node.results[("db", "sh -s")] = GmError("node db: cannot run as root: gone")
+        button = next(b for b in self.p.expanded["buttons"] if b["id"] == "cutover-stop")
+        self.assertEqual(self.p.valid_when(a_press(button))[0]["reason"],
+                         "node db: cannot run as root: gone")
+
+    def test_a_button_without_checks_records_none(self):
+        self.handed_over()
+        ident = self.drop("cutover-freeze")
+        self.round()
+        self.assertEqual(self.events("press", ident)[0]["valid_when"], [])
+        self.assertFalse([c for c in self.node.calls if c[1] is None])
+
+
+SCHEDULED = {"handouts": [{"id": "mapping-v2", "at": "handover+10m",
+                           "file": "player/scheduled/mapping-v2.md", "name": "mapping-v2.md",
+                           "announce": "The analysts sent a revised mapping: ~/mapping-v2.md"}],
+             "releases": [{"id": "orders-v2", "at": "handover+20m", "apps": ["producer"],
+                           "release": "v2"},
+                          {"id": "orders-legacy", "at": "handover+45m", "apps": ["producer"],
+                           "release": "legacy"}]}
+
+
+class TestScheduled(NodePanelTest):
+
+    def setUp(self):
+        PanelTest.setUp(self)
+        handout = self.scenario / "player" / "scheduled" / "mapping-v2.md"
+        handout.parent.mkdir(parents=True)
+        handout.write_text("# Mapping v2\n")
+        text = (self.scenario / "scenario.yaml").read_text()
+        (self.scenario / "scenario.yaml").write_text(
+            text + "\nscheduled: " + json.dumps(SCHEDULED) + "\n")
+        self.node = NodeExec(self.tmp / "home")
+        self.p = self.node_panel()
+
+    def kinds(self, kind):
+        return [(e["scheduled"], e.get("node"), e["status"], e["message"])
+                for e in self.events(kind)]
+
+    def test_nothing_before_the_hand_over(self):
+        self.round()
+        self.assertEqual(self.events(), [])
+        self.assertEqual(self.node.calls, [])
+
+    def test_due_from_the_first_hand_over_each_once(self):
+        self.handed_over()                          # at 14:00, now 14:30
+        self.round()
+        self.assertEqual(self.kinds("handout"), [("mapping-v2", None, "delivered", "")])
+        self.assertEqual((self.tmp / "home" / "mapping-v2.md").read_text(), "# Mapping v2\n")
+        handout = next(c for c in self.node.calls if c[1] and c[1][0] == "sh")
+        self.assertEqual((handout[0], handout[1][-1]), ("bastion", "mapping-v2.md"))
+        self.assertIn('chown player:player "$tmp"; chmod 0644 "$tmp"', handout[1][2])
+        self.assertEqual(self.kinds("release"), [("orders-v2", "producer", "done", "")])
+        self.assertIn(("producer", ("deploy-release", "v2", "--scheduled"), 60), self.node.ops())
+        state = self.state()
+        self.assertEqual(state["handouts"], [{
+            "name": "mapping-v2.md", "path": "/home/player/mapping-v2.md",
+            "announce": "The analysts sent a revised mapping: ~/mapping-v2.md",
+            "at": "2030-12-02T14:30:00+00:00"}])
+        self.round()
+        self.assertEqual(len(self.events("handout")), 1)
+        self.assertEqual(len(self.events("release")), 1)
+        self.real = REAL_NOW + datetime.timedelta(minutes=20)       # 14:50: legacy is due
+        self.round()
+        self.assertEqual(self.kinds("release")[1], ("orders-legacy", "producer", "done", ""))
+        # a start after a stop delivers nothing twice
+        self.p.stop()
+        self.p = self.node_panel()
+        self.p.start()
+        self.round()
+        self.assertEqual(len(self.events("handout")), 1)
+        self.assertEqual(len(self.events("release")), 2)
+        self.assertEqual(self.p.deployed, {"producer": ["v2", "legacy"]})
+
+    def test_a_frozen_node_holds_the_release_until_unfrozen(self):
+        self.handed_over()
+        self.node.results[("producer", "status")] = (0, "program running\nfrozen yes\n", "")
+        self.round()
+        self.round()
+        self.assertEqual(self.kinds("release"),
+                         [("orders-v2", "producer", "held", "the node's releases are frozen")])
+        self.assertNotIn("deploy-release", [op[1][0] for op in self.node.ops()])
+        self.node.results[("producer", "status")] = (0, "frozen no\n", "")
+        self.round()
+        self.assertEqual(self.kinds("release")[1:], [("orders-v2", "producer", "done", "")])
+
+    def test_a_refused_release_fails_once(self):
+        self.handed_over()
+        self.node.results[("producer", "deploy-release")] = (
+            1, "", "gm-scheduler-control: release v2: queries.yaml refused\n")
+        self.round()
+        self.round()
+        self.assertEqual(self.kinds("release"), [
+            ("orders-v2", "producer", "failed",
+             "producer: gm-scheduler-control: release v2: queries.yaml refused")])
+
+    def test_a_failed_handout_is_logged_once_and_tried_again(self):
+        self.handed_over()
+        self.node.results[("bastion", "sh -c")] = (1, "", "mv: cannot move\n")
+        self.round()
+        self.round()
+        self.assertEqual(self.kinds("handout"), [("mapping-v2", None, "failed", "mv: cannot move")])
+        self.assertEqual(self.state()["handouts"], [])
+        del self.node.results[("bastion", "sh -c")]
+        self.round()
+        self.assertEqual([k[2] for k in self.kinds("handout")], ["failed", "delivered"])
+        self.assertEqual(len(self.state()["handouts"]), 1)
+
+
+class TestDeployedRelease(NodePanelTest):
+
+    def test_a_report_reads_the_last_deployed_releases_jobs(self):
+        (self.scenario / "releases" / "v2" / "producer" / "jobs.yaml").write_text(
+            "jobs:\n  - {name: weekly-report, key: reports.revenue, connection: app, "
+            "at: '0 6 * * 1'}\n")
+        self.assertEqual(self.p.report_connection("producer", "weekly-report"), "reports")
+        self.handed_over()
+        for button in ("cutover-freeze", "cutover-stop", "cutover-start"):
+            self.drop(button)
+            self.round()
+        self.assertEqual(self.p.deployed, {"producer": ["v2"]})
+        self.assertEqual(self.p.report_connection("producer", "weekly-report"), "app")
+        # rebuilt from the press log at a start
+        self.p.stop()
+        self.p = self.node_panel()
+        self.p.start()
+        self.assertEqual(self.p.deployed, {"producer": ["v2"]})
+        self.drop("run-report", {"month": "2030-11"})
+        self.round()
+        self.assertEqual(self.node.ops()[-1][1][:4],
+                         ("run-job", "weekly-report", "--on", "app=db"))
+
+
+class TestRenderAndFit(PanelTest):
+    """What fit declares and render writes for a panel (capture W2 §8.5, §12)."""
+
+    def test_the_panel_state_config_and_file(self):
+        configs = self.impl["nodes"]["bastion"]["configs"]
+        state = next(c for c in configs if c["kind"] == "panel_state")
+        self.assertEqual(state, {"kind": "panel_state", "name": f"{self.gid}_bastion_panel_state",
+                                 "file": "local/laptop/panel-state.json",
+                                 "path": "/opt/gm/panel/initial-state.json", "uid": 0, "gid": 0,
+                                 "mode": "0444"})
+        written = json.loads((self.ldir / "panel-state.json").read_text())
+        self.assertEqual(list(written), STATE_KEYS)
+        self.assertEqual((written["source"], written["panel"], written["accepting"]),
+                         ("render", True, False))
+        self.assertEqual(written["buttons"], panel.initial_state(
+            localimpl.load_game_scenario(self.scenario, self.ldir), self.impl,
+            None)["buttons"])
+        stack = (self.ldir / localimpl.STACK_FILE).read_text()
+        self.assertIn("/opt/gm/panel/initial-state.json", stack)
+
+    def test_the_release_folders_mounted_on_their_node(self):
+        configs = [c for c in self.impl["nodes"]["producer"]["configs"] if c["kind"] == "release"]
+        self.assertEqual([(c["file"], c["path"], c["mode"], c["uid"], c["gid"]) for c in configs],
+                         [("releases/legacy/producer/queries.yaml",
+                           "/opt/gm/releases/legacy/queries.yaml", "0400", 0, 0),
+                          ("releases/v2/producer/queries.yaml",
+                           "/opt/gm/releases/v2/queries.yaml", "0400", 0, 0)])
+        import hashlib
+        digest = hashlib.sha256(b"v2/queries.yaml").hexdigest()[:10]
+        self.assertEqual(configs[1]["name"], f"{self.gid}_producer_rel-{digest}")
+        self.assertFalse([c for n in ("bastion", "db") for c in self.impl["nodes"][n]["configs"]
+                          if c["kind"] == "release"])
+        parts = [p for p, _ in localimpl._derived_lengths(
+            localimpl.load_game_scenario(self.scenario, self.ldir))]
+        self.assertIn("_bastion_panel_state", parts)
+        self.assertIn("_producer_rel-0000000000", parts)
+
+    def test_an_empty_release_file_is_refused(self):
+        (self.scenario / "releases" / "v2" / "producer" / "empty.sql").write_text("")
+        with self.assertRaisesRegex(GmError, "releases/v2/producer/empty.sql is empty"):
+            localimpl.release_configs(localimpl.load_game_scenario(self.scenario, self.ldir), "g")
+
+    def test_a_release_folder_changed_since_fit_is_refused(self):
+        (self.scenario / "releases" / "v2" / "producer" / "jobs.yaml").write_text("jobs: []\n")
+        localimpl.set_stage(self.ldir, "rendered", "2030-12-02T13:00:00Z")
+        with self.assertRaisesRegex(GmError, "release folders .* changed since gmctl fit"):
+            render.render(self.scenario, "laptop", handover=PLANNED)
+
+    def test_the_request_limits_with_a_panel_and_no_servers(self):
+        self.assertIs(self.impl["request_limits"], False)
+        self.assertNotIn("provider", self.impl)
+        localimpl.set_stage(self.ldir, "rendered", "2030-12-02T13:00:00Z")
+        with mock.patch("tools.gm.fit.Docker",
+                        lambda endpoint=None: FakeDocker.from_environment(endpoint)):
+            result = fit.fit(self.scenario, "laptop", request_limits="on", **SUFFICIENT)
+            self.assertIn("Request limits: on (--request-limits)", result.text())
+            render.render(self.scenario, "laptop", handover=PLANNED)
+        impl = localimpl.read_implementation(self.ldir)
+        self.assertIs(impl["request_limits"], True)
+        self.assertTrue(localimpl.request_limits(impl))
+        stack = (self.ldir / localimpl.STACK_FILE).read_text()
+        self.assertIn("GM_REQUEST_LIMITS: 'on'", stack)
 
 
 if __name__ == "__main__":

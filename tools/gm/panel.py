@@ -14,18 +14,22 @@ W2 (`specs/versions/v1.2/panel-interfaces.md`): the kind (§8.1), a press
   order (§9.3: the first press wins, a stale or duplicate one is refused
   with the reason), hands an accepted one to its team's worker, runs the
   scheduled deliveries due, and writes the bastion's state file when an
-  event was appended or the bastion's container changed, at most once a
-  round. A game with no panel claims nothing; one with no panel and no
+  event was appended, the bastion's container changed or the stage changed
+  (the hand-over opens the panel, the final answer closes it), at most
+  once a round. A game with no panel claims nothing; one with no panel and no
   scheduled handout writes no state.
 - **A press's course** (§10.3), on its team's worker: the `valid_when`
   checks and the `press` event, the actions in order with their `action`
   events (a failed one ends the press), the button's `delay` after the
   last action, the `state` event on success, the `complete` event.
-- **The plug-in points.** An action runs through `Panel.dispatch(action,
-  press) -> (ok, message)`, `valid_when` through `Panel.valid_when(press)`
-  and the scheduled deliveries through `Panel.deliver_scheduled()`; the
-  actions on the nodes, the checks and the deliveries are build plan chunk
-  5's second half (5b).
+- **The actions** (§10.4) run `gm-scheduler-control` as root on each
+  scheduler node they name, through the platform's exec verb, in the order
+  written, every node even after one fails (`Panel.dispatch`). The
+  `valid_when` checks (§11) run before them, as root on their node, 20 s
+  each, recorded and never blocking (`Panel.valid_when`).
+- **The scheduled deliveries** (§10.5), from the first hand-over: a
+  handout written on the bastion, a release deployed on each app unless
+  frozen, then tried each round until unfrozen (`Panel.deliver_scheduled`).
 - **The state** is rebuilt from the press log at a start (`View.replay`)
   and kept by applying every event the loop appends (`View.apply`); the
   state file is §9.2's, and never holds `valid_when`, `expected`, an
@@ -85,6 +89,20 @@ NOT_A_CHOICE = "{value} is not a choice of this button"
 INTERRUPTED_SHOWN = "interrupted before it was taken; press again"
 INTERRUPTED = "interrupted"
 NOT_BUILT = "action {action} is not built"
+OUTCOME_UNKNOWN = "outcome unknown"
+TIMED_OUT = "timed out after {seconds} s"
+HELD_FROZEN = "the node's releases are frozen"
+
+# The actions on the nodes (W2 §6, §10.4) and the checks (§11).
+CONTROL = "/usr/local/sbin/gm-scheduler-control"
+LONG_ACTIONS = ("run-job", "run-report")
+LONG_TIMEOUT = 1800                 # seconds: run-job and run-report wait for the run's end
+CHECK_TIMEOUT = 20                  # seconds a valid_when check is given
+REASON_MAX = 200
+PRODUCER_OPS = {"pause-producer": "pause-streams", "resume-producer": "resume-streams"}
+JOBS_OPS = {"pause-jobs": "hold-jobs", "resume-jobs": "release-jobs"}
+APPS_OPS = ("freeze-releases", "unfreeze-releases", "maintenance-off")
+DELIVERED, HELD = "delivered", "held"
 
 # The statuses (W2 §9.2, §13.1).
 RUNNING, DONE, FAILED, REFUSED = "running", "done", "failed", "refused"
@@ -119,6 +137,25 @@ def _parse(text):
         return datetime.datetime.fromisoformat(text) if text else None
     except ValueError:
         return None
+
+
+def _text(output):
+    if isinstance(output, (bytes, bytearray)):
+        return output.decode("utf-8", "replace")
+    return output or ""
+
+
+def _first_line(output):
+    """The first non-empty line of a command's output, stripped, or ""."""
+    return next((line.strip() for line in _text(output).splitlines() if line.strip()), "")
+
+
+def _unique(items):
+    out = []
+    for item in items:
+        if item not in out:
+            out.append(item)
+    return out
 
 
 # --- Which games run the loop (W2 §10.1; spec D771) -----------------------------------
@@ -211,6 +248,10 @@ class View:
         self.used = set()           # buttons with an accepted press
         self.courses = {}           # request id -> {press, actions: {i: status}, ...}
         self.handouts = []
+        self.handouts_done = set()  # scheduled handouts delivered (W2 §10.5)
+        self.handouts_failed = set()
+        self.releases_done = set()  # (scheduled release, node) deployed or failed
+        self.releases_held = set()  # (scheduled release, node) logged held
 
     def replay(self, events):
         for event in events:
@@ -252,11 +293,20 @@ class View:
             if running and self.busy.get(running["team"]) == rid:
                 del self.busy[running["team"]]
             self.courses.setdefault(rid, {"log": []})["complete"] = event
-        elif kind == "handout" and event.get("status") == "delivered":
+        elif kind == "handout" and event.get("status") == DELIVERED:
             decl = self.handout_decl.get(event.get("scheduled")) or {}
             name = event.get("name")
             self.handouts.append({"name": name, "path": f"{HOME}/{name}",
                                   "announce": decl.get("announce"), "at": event.get("at")})
+            self.handouts_done.add(event.get("scheduled"))
+        elif kind == "handout":
+            self.handouts_failed.add(event.get("scheduled"))
+        elif kind == "release":
+            key = (event.get("scheduled"), event.get("node"))
+            if event.get("status") == HELD:
+                self.releases_held.add(key)
+            else:
+                self.releases_done.add(key)
 
     def _outcome(self, event, rid):
         if event.get("origin") == GM_ORIGIN:
@@ -316,6 +366,7 @@ class Press:
         self.choice = request.args.get("choice") if button["choice"] else None
         self.choice_value = choice_value
         self.accepted_at = accepted_at
+        self.from_state = None
 
     def substitute(self, text, moment=None):
         """A text with `{time}` (`moment` as HH:MM) and `{<choice name>}` substituted."""
@@ -346,11 +397,14 @@ def action_nodes(action, press):
 
 
 class Panel:
-    """One game's panel loop. `runner` (the bastion's exec), `real_clock`,
-    `sleep`, `dispatch` and `checks` are the tests'."""
+    """One game's panel loop. `runner` (the bastion's exec for the spool
+    and the state file), `node_exec` (a node's exec for the actions, the
+    checks and the handouts: `(node, argv, timeout, stdin, env) ->
+    ExecResult`), `real_clock`, `dispatch` and `checks` (stubs replacing
+    the actions' and the checks' runners) are the tests'."""
 
     def __init__(self, scenario_dir, playground, runner=None, real_clock=None, out=None,
-                 dispatch=None, checks=None, docker=None):
+                 dispatch=None, checks=None, docker=None, node_exec=None):
         self.scenario_dir = scenario_dir
         self.playground = playground
         self.ldir = localimpl.local_dir(scenario_dir, playground)
@@ -371,6 +425,8 @@ class Panel:
                                     runner or self._bastion_runner)
         self.dispatch_action = dispatch
         self.run_checks = checks
+        self.node_exec = node_exec or self._node_exec
+        self.deployed = {}              # node -> releases deployed on it, in order (W2 §10.4)
         self.st = localimpl.read_state(self.ldir) or {}
         self.lock = threading.RLock()
         self.view = View(self.expanded, self.scheduled["handouts"])
@@ -380,6 +436,7 @@ class Panel:
         self.stopping = threading.Event()
         self.bastion_container = None
         self.state_due = True
+        self.written_stage = None       # the stage the last state written was built at
         self._choices = {}
         self._accepted = None           # the press `handle` accepted, for `route`
 
@@ -399,6 +456,12 @@ class Panel:
         from .execnode import exec_node
         return exec_node(self.ldir, self.bastion, "root", stdin=stdin, docker=self._docker(),
                          impl=self.impl, timeout=EXEC_TIMEOUT, argv=("sh", "-c", script))
+
+    def _node_exec(self, node, argv, timeout, stdin=None, env=None):
+        """Run `argv` (None: `sh -s`, the script on stdin) as root on `node`."""
+        from .execnode import exec_node
+        return exec_node(self.ldir, node, "root", stdin=stdin, env=env, docker=self._docker(),
+                         impl=self.impl, timeout=timeout, argv=argv)
 
     def sync(self):
         """Apply to the view the events appended since the last sync: the
@@ -512,18 +575,128 @@ class Panel:
 
     def valid_when(self, press):
         """The press's `valid_when` results (W2 §11), recorded in its `press`
-        event; [] while no check runner is plugged in (5b)."""
-        if self.run_checks is None:
-            return []
-        return self.run_checks(self, press)
+        event: each check of the answer key's `panel.<button>.valid_when`
+        run as root on its node, `sh -s`, 20 s, one after another, with
+        `PANEL_BUTTON`, `PANEL_CHOICE` and `PANEL_FROM`. Never blocking."""
+        if self.run_checks is not None:
+            return self.run_checks(self, press)
+        entry = ((self.scenario.answer_key or {}).get("panel") or {}).get(press.button["id"])
+        results = []
+        for check in (entry or {}).get("valid_when") or []:
+            env = {"PANEL_BUTTON": press.button["id"], "PANEL_CHOICE": press.choice_value or "",
+                   "PANEL_FROM": press.from_state or ""}
+            code, reason = None, ""
+            try:
+                text = (Path(self.scenario.dir) / "gm" / check["script"]).read_text(
+                    encoding="utf-8")
+                run = self.node_exec(check["on"], None, CHECK_TIMEOUT, stdin=text, env=env)
+            except (GmError, OSError) as exc:
+                reason = (TIMED_OUT.format(seconds=CHECK_TIMEOUT)
+                          if "no answer within" in str(exc) else str(exc))
+            else:
+                code = run.returncode
+                reason = _first_line(run.stdout) or _first_line(run.stderr)
+            results.append({"check": check["script"], "on": check["on"], "exit": code,
+                            "reason": reason[:REASON_MAX]})
+        return results
 
     def dispatch(self, action, press):
-        """Run one action of a press on its nodes: `(ok, message)` (W2 §10.4).
-        The catalogue's runners are 5b's; until one is plugged in, an action
-        fails, its name in the message."""
-        if self.dispatch_action is None:
-            return False, NOT_BUILT.format(action=action["action"])
-        return self.dispatch_action(self, action, press)
+        """Run one action of a press on its nodes: `(ok, message)` (W2
+        §10.4): `gm-scheduler-control` on each node, in the order written,
+        every node even after one fails; failed with the first error line,
+        `<node>: <line>`."""
+        if self.dispatch_action is not None:
+            return self.dispatch_action(self, action, press)
+        try:
+            plan = self.operations(action, press)
+        except GmError as exc:
+            return False, str(exc)
+        timeout = LONG_TIMEOUT if action["action"] in LONG_ACTIONS else EXEC_TIMEOUT
+        first = None
+        for node, ops in plan:
+            for op in ops:
+                ok, message = self.control(node, op, timeout)
+                if not ok:
+                    first = first or message
+                    break
+            else:
+                if action["action"] == "deploy-release":
+                    self.deployed.setdefault(node, []).append(press.substitute(
+                        action["args"][-1]))
+        return first is None, first or ""
+
+    def control(self, node, op, timeout=EXEC_TIMEOUT):
+        """`gm-scheduler-control <op...>` as root on `node`: `(ok, message)`,
+        the message `<node>: <its first error line>` on a failure (W2 §6.1)."""
+        try:
+            run = self.node_exec(node, (CONTROL, *op), timeout)
+        except GmError as exc:
+            return False, f"{node}: {exc}"
+        if run.returncode == 0:
+            return True, _text(run.stdout)
+        if run.returncode == 3:
+            return False, f"{node}: {OUTCOME_UNKNOWN}"
+        line = _first_line(run.stderr) or _first_line(run.stdout) \
+            or f"exit status {run.returncode}"
+        return False, f"{node}: {line}"
+
+    def operations(self, action, press):
+        """`[(node, [op, ...])]`: the scheduler operations an action runs,
+        node by node in the order written (W2 §6.5, §10.4). GmError for an
+        action the catalogue does not have."""
+        name = action["action"]
+        args = [press.substitute(a) for a in action["args"]]
+        options = [(k, press.substitute(v)) for k, v in action["options"].items()]
+        if name in ("run-job", "run-report"):
+            node, _, job = args[0].partition("/")
+            words = [job]
+            if name == "run-report" and dict(options).get("on"):
+                words += ["--on", f"{self.report_connection(node, job)}={dict(options)['on']}"]
+            words += [f"{k}={v}" for k, v in options if not (name == "run-report" and k == "on")]
+            return [(node, [("run-job", *words)])]
+        if name in PRODUCER_OPS:
+            return [(args[0], [(PRODUCER_OPS[name], *args[1:2])])]
+        if name in JOBS_OPS:
+            grouped = {}
+            for item in args:
+                node, _, job = item.partition("/")
+                grouped.setdefault(node, []).append(job)
+            return [(node, [(JOBS_OPS[name], *jobs)]) for node, jobs in grouped.items()]
+        forms = panelspec.MAINTENANCE_FORMS
+        if name == "maintenance-on":
+            form = args[-1] if args and args[-1] in forms else forms[0]
+            return [(app, [(name, form)]) for app in _unique(a for a in args if a not in forms)]
+        if name in APPS_OPS:
+            return [(app, [(name,)]) for app in _unique(args)]
+        if name == "deploy-release":
+            return [(app, [(name, args[-1])]) for app in _unique(args[:-1])]
+        if name == "repoint-apps":
+            target = args[-1]
+            return [(app, [("repoint", conn, target)
+                           for conn in panelspec.app_database(self.scenario, app)[1]])
+                    for app in _unique(args[:-1])]
+        raise GmError(NOT_BUILT.format(action=name))
+
+    def report_connection(self, node, job):
+        """The connection `run-report`'s `on=` points (W2 §10.4): the job's
+        `connection:`, or a script job's `source`, read from the jobs.yaml of
+        the release last deployed on the node that has one, else as seeded."""
+        text = None
+        for release in reversed(self.deployed.get(node) or []):
+            path = Path(self.scenario.dir) / panelspec.RELEASES_DIR / release / node / "jobs.yaml"
+            if path.is_file():
+                text = path.read_text(encoding="utf-8")
+                break
+        entry = panelspec.scheduler_job(self.scenario, node, job, text)
+        if entry is None:
+            raise GmError(f"{node}: {job} is not a job of its jobs.yaml")
+        if "connections" in entry:
+            conn = (entry.get("connections") or {}).get(panelspec.SCRIPT_SOURCE)
+        else:
+            conn = entry.get("connection")
+        if not isinstance(conn, str):
+            raise GmError(f"{node}: {job} has no connection for on= to point")
+        return conn
 
     def _action_event(self, press, action, nodes, status, message=""):
         event = {"event": "action", "request": press.id, SUBJECT: press.button["id"],
@@ -536,9 +709,10 @@ class Panel:
     def run_press(self, press):
         """A press's course: the checks and the `press` event, the actions,
         the delay, the state, the completion."""
+        press.from_state = self.view.state
         checks = self.valid_when(press)
         self.record({"event": "press", "request": press.id, SUBJECT: press.button["id"],
-                     "team": press.button["team"], "from": self.view.state,
+                     "team": press.button["team"], "from": press.from_state,
                      "choice": press.choice, "valid_when": checks})
         for action in press.button["actions"]:
             nodes = action_nodes(action, press)
@@ -614,8 +788,111 @@ class Panel:
 
     # --- the scheduled deliveries (W2 §10.5) -----------------------------------------
 
+    def due(self, item, real):
+        """Whether a scheduled item is due at the real instant `real`: the
+        first hand-over plus its `at` minutes; never before the hand-over."""
+        handover = aging.handover_instant(self.st)
+        if handover is None or not isinstance(item.get("at"), int):
+            return False
+        return real >= handover + datetime.timedelta(minutes=item["at"])
+
     def deliver_scheduled(self):
-        """The scheduled handouts and releases due: 5b's (W2 §10.5)."""
+        """The scheduled handouts and releases due (W2 §10.5), each done
+        once per press log: a handout written on the bastion (retried each
+        round after a failure, its `failed` event logged once); a release
+        deployed on each app in turn, a frozen node `held` and tried again
+        each round until unfrozen (O364)."""
+        real = self.real_clock()
+        for handout in self.scheduled["handouts"]:
+            if handout.get("id") not in self.view.handouts_done and self.due(handout, real):
+                self.deliver_handout(handout)
+        for release in self.scheduled["releases"]:
+            if not self.due(release, real):
+                continue
+            for app in release.get("apps") or []:
+                if (release.get("id"), app) not in self.view.releases_done:
+                    self.deliver_release(release, app)
+
+    def deliver_handout(self, handout):
+        name = handout["name"]
+        script = ('set -e; umask 022; dest="/home/player/$1"; tmp="/home/player/.$1.gm-tmp"; '
+                  'cat > "$tmp"; chown player:player "$tmp"; chmod 0644 "$tmp"; '
+                  'mv -f "$tmp" "$dest"')
+        message = ""
+        try:
+            content = (Path(self.scenario.dir) / handout["file"]).read_bytes()
+            run = self.node_exec(self.bastion, ("sh", "-c", script, "sh", name), EXEC_TIMEOUT,
+                                 stdin=content)
+            if run.returncode != 0:
+                message = (_first_line(run.stderr) or _first_line(run.stdout)
+                           or f"exit status {run.returncode}")
+        except (GmError, OSError) as exc:
+            message = str(exc)
+        if message and handout["id"] in self.view.handouts_failed:
+            return
+        self.record({"event": "handout", "request": None, "scheduled": handout["id"],
+                     "name": name, "status": FAILED if message else DELIVERED,
+                     "message": message})
+
+    def deliver_release(self, release, app):
+        key = (release["id"], app)
+        ok, status = self.control(app, ("status",))
+        if ok and "frozen yes" in status.splitlines():
+            if key not in self.view.releases_held:
+                self.record(self._release_event(release, app, HELD, HELD_FROZEN))
+            return
+        if ok:
+            ok, message = self.control(app, ("deploy-release", release["release"], "--scheduled"))
+        else:
+            message = status
+        if not ok and "frozen" in message:
+            if key not in self.view.releases_held:
+                self.record(self._release_event(release, app, HELD, HELD_FROZEN))
+            return
+        if ok:
+            self.deployed.setdefault(app, []).append(release["release"])
+        self.record(self._release_event(release, app, DONE if ok else FAILED,
+                                        "" if ok else message))
+
+    @staticmethod
+    def _release_event(release, app, status, message):
+        return {"event": "release", "request": None, "scheduled": release["id"],
+                "release": release["release"], "node": app, "status": status,
+                "message": message}
+
+    def replay_deployed(self, events):
+        """The releases deployed on each node, from the press log (W2 §10.4:
+        `run-report`'s job is read from the last one's jobs.yaml): a press's
+        `deploy-release` done (its release from the button's action, the
+        actions run in order) and a scheduled release done."""
+        deployed, started, choices = {}, {}, {}
+        for event in events:
+            kind, rid = event.get("event"), event.get("request")
+            if kind == "request":
+                args = event.get("args") if isinstance(event.get("args"), dict) else {}
+                choice = args.get("choice") if isinstance(args.get("choice"), dict) else {}
+                choices[rid] = next(iter(choice.values()), None) if choice else None
+            elif kind == "release" and event.get("status") == DONE:
+                deployed.setdefault(event.get("node"), []).append(event.get("release"))
+            elif kind == "action":
+                if event.get("status") == STARTED:
+                    started[rid] = started.get(rid, 0) + 1
+                    continue
+                button = self.view.buttons.get(event.get(SUBJECT))
+                index = started.get(rid, 0) - 1
+                if event.get("status") != DONE or button is None \
+                        or not 0 <= index < len(button["actions"]):
+                    continue
+                action = button["actions"][index]
+                if action["action"] != "deploy-release":
+                    continue
+                release = action["args"][-1]
+                value = choices.get(rid)
+                if button["choice"] is not None and value is not None:
+                    release = release.replace("{" + button["choice"]["name"] + "}", value)
+                for node in event.get("nodes") or []:
+                    deployed.setdefault(node, []).append(release)
+        return deployed
 
     # --- the state file and the GM side's status ---------------------------------------
 
@@ -657,6 +934,7 @@ class Panel:
         with self.lock:
             state = self.build_state()
             self.state_due = False
+            self.written_stage = self.stage()
         ok = self.spool.write_state(state)
         if not ok:
             self.state_due = True
@@ -709,7 +987,8 @@ class Panel:
                 self.route(request)
         self.deliver_scheduled()
         if self.with_state:
-            if self.bastion_changed():
+            # the hand-over opens the panel and the final answer closes it
+            if self.bastion_changed() or self.stage() != self.written_stage:
                 self.state_due = True
             if self.state_due:
                 self.write_state()
@@ -723,6 +1002,7 @@ class Panel:
             self.view = View(self.expanded, self.scheduled["handouts"])
             self.applied = 0
             self.sync()
+            self.deployed = self.replay_deployed(self.spool.events())
         self.recover()
 
     def run(self):

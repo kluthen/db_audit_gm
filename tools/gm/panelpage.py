@@ -125,7 +125,7 @@ def render(panel, root=model.REPO_ROOT):
             lines += ["", "| Button | Available | Confirms | Again? |", "|---|---|---|---|"]
             for b in buttons:
                 if b["template"] == template:
-                    lines.append(f"| {_cell(b['label'])} | {_cell(_available(b, names))} | "
+                    lines.append(f"| {_cell(_shown_label(b))} | {_cell(_available(b, names))} | "
                                  f"{'yes' if b['confirm'] else 'no'} | {_cell(_again(b, panel))} |")
         own = [b for b in buttons if not b["template"]]
         if own:
@@ -170,6 +170,13 @@ def _player_text(text, template, present):
             number = 0
         out.append(block)
     return "\n".join(out)
+
+
+def _shown_label(button):
+    """A button's label as the page prints it: its held jobs after it, when
+    it holds any (spec D794)."""
+    holds = button.get("holds") or []
+    return f"{button['label']} (holds: {', '.join(holds)})" if holds else button["label"]
 
 
 def _cell(text):
@@ -238,7 +245,7 @@ def _bullet(button, panel):
         after = _again_after(button, panel)
         parts.append(f"Can be asked again after {' or '.join(after)} again." if after else
                      "Can be asked again once the last run has finished.")
-    return f"- **{button['label']}**: " + " ".join(parts)
+    return f"- **{_shown_label(button)}**: " + " ".join(parts)
 
 
 def _diagram(panel):
@@ -360,7 +367,7 @@ def spoiler_words(root=model.REPO_ROOT):
 def player_fields(panel):
     """(where, text) of every field a player reads: the team and state
     names, and each button's label, description, choice label and listed
-    values, confirmation and acknowledgements."""
+    values, confirmation, acknowledgements and held jobs (spec D794)."""
     for tid, name in panel["teams"].items():
         yield f"panel.teams.{tid}", name
     for state, name in panel["states"]["names"].items():
@@ -378,6 +385,8 @@ def player_fields(panel):
             yield f"{p}.confirm", b["confirm"]
         for key, text in (b["ack"] or {}).items():
             yield f"{p}.ack.{key}", text
+        for job in b.get("holds") or []:
+            yield f"{p}.holds", job
 
 
 def _term_re(term):

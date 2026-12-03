@@ -52,7 +52,7 @@ class TestFixturePage(unittest.TestCase):
         table = lines.index("| Button | Available | Confirms | Again? |")
         self.assertGreater(table, team)
         self.assertEqual(lines[table + 2:table + 7], [
-            "| Freeze changes | Not started | no | no |",
+            "| Freeze changes (holds: producer/close-day) | Not started | no | no |",
             "| Stop the application | Frozen | yes | no |",
             "| Start the application on db, upgraded | Application stopped | yes | no |",
             "| Roll back to db | Application stopped; Running on db, upgraded | yes | "
@@ -215,6 +215,16 @@ class TestStaleness(PageCopyTest):
         self.page.unlink()
         self.assertEqual(self.problems(), [])
 
+    def test_a_page_generated_before_holds_is_stale(self):
+        # spec D794: the expansion gained `holds`, so a page generated from the
+        # expansion without it no longer matches
+        before = panelpage.expanded(self.scenario)
+        for button in before["buttons"]:
+            del button["holds"]
+        self.page.write_text(panelpage.render(before))
+        self.assertIn("stale page", "\n".join(self.problems()))
+        self.assertNotIn("(holds:", self.page.read_text())
+
 
 class TestLint(unittest.TestCase):
 
@@ -267,6 +277,13 @@ class TestLint(unittest.TestCase):
         out = self.lint()
         self.assertEqual(len(out), 1)       # shop-floor names shop; shopping does not
         self.assertIn("parameter value 'shop'", out[0])
+
+    def test_held_jobs_are_a_player_field(self):
+        self.button("cutover-freeze")["holds"] = ["producer/customer_id"]
+        self.assertEqual(self.lint(), [
+            "scenario.yaml: panel.buttons[cutover-freeze].holds: names fault instance f2's "
+            "parameter value 'customer_id': a player field gives nothing away (master spec "
+            "6.8)"])
 
     def test_booleans_are_no_values(self):
         self.button("run-job")["description"] = "True to its schedule."

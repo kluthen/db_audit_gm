@@ -673,7 +673,7 @@ class TestRequestLimits(ProviderTest):
 
     def limits(self, on):
         impl = localimpl.read_implementation(self.ldir)
-        impl["provider"]["request_limits"] = on
+        impl["request_limits"] = on
         localimpl.write_implementation(self.ldir, impl)
         self.p.stop()
         self.p = self.new_provider()
@@ -715,7 +715,7 @@ class TestRequestLimits(ProviderTest):
         self.limits(True)
         self.assertTrue(self.p.request_limits)
         impl = localimpl.read_implementation(self.ldir)
-        del impl["provider"]["request_limits"]          # a game fitted before chunk 13
+        del impl["request_limits"]          # a game fitted before chunk 13
         localimpl.write_implementation(self.ldir, impl)
         self.p.stop()
         self.p = self.new_provider()

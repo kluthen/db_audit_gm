@@ -101,6 +101,12 @@ state, `local/<playground>/fogbank-state.json` (initial_fogbank_state: the
 state file's static keys, the price list among them), mounted as a config.
 When `fit` turned the game's request limits on (master spec 8.7,
 interfaces §13.1), the bastion alone gets `GM_REQUEST_LIMITS=on`.
+
+v1.2 capture W2 §12: in a game with a control panel or a scheduled
+handout, render writes the panel's initial state,
+`local/<playground>/panel-state.json` (`panel.initial_state`), mounted on
+the bastion as a config; it refuses either without a bastion. The release
+folders' files are configs of their scheduler nodes (`fit` declares them).
 """
 
 import datetime
@@ -1094,6 +1100,18 @@ def _check_fit(scenario, impl, playground):
            != state.get(name, []) for name, inode in impl["nodes"].items()):
         raise GmError("the bastion's initial state (its config) changed since gmctl fit: fit "
                       "again")
+    if localimpl.has_panel_state(scenario) and localimpl.bastion_node(scenario) is None:
+        raise GmError("the scenario has a control panel or a scheduled handout and no bastion "
+                      "node: the panel's state file has nowhere to go (capture W2 §12.1)")
+    state = localimpl.panel_state_configs(scenario, playground, impl["game_id"])
+    if any([c for c in inode["configs"] if c.get("kind") == localimpl.PANEL_STATE_KIND]
+           != state.get(name, []) for name, inode in impl["nodes"].items()):
+        raise GmError("the panel's initial state (its config) changed since gmctl fit: fit "
+                      "again")
+    releases = localimpl.release_configs(scenario, impl["game_id"])
+    if any([c for c in inode["configs"] if c.get("kind") == localimpl.RELEASE_KIND]
+           != releases.get(name, []) for name, inode in impl["nodes"].items()):
+        raise GmError("the release folders (releases/) changed since gmctl fit: fit again")
     for node in scenario.nodes:
         if [c for c in impl["nodes"][node["name"]]["configs"]
                 if c.get("kind") == localimpl.SEED_KIND] \
@@ -1238,7 +1256,8 @@ def write_rendered(scenario, playground, ldir, impl, timeline, record=None):
     stays at zero replicas while `record` (the restart record; None: the
     one on disk) has no `restart` (W2 item 7). v1.1: with servers, the
     bastion's initial state (initial_fogbank_state, capture W2 §2),
-    computed first too."""
+    computed first too. v1.2: with a panel or a scheduled handout, the
+    panel's initial state (panel.initial_state, capture W2 §12.1)."""
     if record is None:
         record = localimpl.read_restart_record(ldir)
     held = localimpl.monitoring_held({**impl, localimpl.TIMELINE: timeline}, record)
@@ -1249,6 +1268,11 @@ def write_rendered(scenario, playground, ldir, impl, timeline, record=None):
     if impl.get(localimpl.PROVIDER) is not None:
         fogbank_state = initial_fogbank_state(scenario, {**impl, localimpl.TIMELINE: timeline},
                                               datetime.datetime.now(UTC))
+    panel_state = None
+    if localimpl.panel_state_configs(scenario, playground, impl["game_id"]):
+        from . import panel             # panel imports render
+        timed = {**impl, localimpl.TIMELINE: timeline}
+        panel_state = panel.initial_state(scenario, timed, panel.game_now(timed))
     envelope_files = []
     for node in scenario.nodes:
         name = node["name"]
@@ -1281,6 +1305,10 @@ def write_rendered(scenario, playground, ldir, impl, timeline, record=None):
     if fogbank_state is not None:
         path = scenario.dir / localimpl.fogbank_state_file(playground)
         localimpl.write_text(path, state_json(fogbank_state))
+        rendered_files.append(path)
+    if panel_state is not None:
+        path = scenario.dir / localimpl.panel_state_file(playground)
+        localimpl.write_text(path, state_json(panel_state))
         rendered_files.append(path)
 
     if timeline is None:
