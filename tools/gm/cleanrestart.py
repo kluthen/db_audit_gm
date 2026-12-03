@@ -38,6 +38,9 @@ Progress in `state.yaml` `clean_restart` (W2 item 8); the stage stays
 v1.1 (master spec 6.9, 6.11): once it is ok, a game with Fogbank servers
 has its provider's unit restarted: the provider rebuilds its view, and its
 sampling, held during the fill, starts with the tail.
+
+v1.2 (capture W2 §10.1; spec D771): the panel's unit, when the game has
+one, is restarted the same way.
 """
 
 import json
@@ -305,6 +308,8 @@ class CleanRestartResult:
     reason: str = None
     provider_unit: str = None       # v1.1: the Fogbank provider's unit, restarted
     provider_note: str = None       # v1.1: why it was not
+    panel_unit: str = None          # v1.2: the panel's unit, restarted
+    panel_note: str = None          # v1.2: why it was not
 
     def text(self):
         out = [f"Game {self.game_id}: clean-restart."]
@@ -325,6 +330,10 @@ class CleanRestartResult:
                            "figures start at the tail's start")
             elif self.provider_note:
                 out.append(f"  Fogbank provider: {self.provider_note}")
+            if self.panel_unit:
+                out.append(f"  control panel: unit {self.panel_unit} restarted")
+            elif self.panel_note:
+                out.append(f"  control panel: {self.panel_note}")
             out.append("Next: gmctl start-load.")
         else:
             out.append(f"FAILED: {self.reason}")
@@ -545,6 +554,23 @@ def restart_provider(result, impl, systemd):
         result.provider_note = f"unit {unit} is not installed: nothing restarted"
 
 
+def restart_panel(result, scenario, impl, systemd):
+    """v1.2 (W2 §10.1): once the clean restart is ok, the game's panel
+    unit restarted, in a game that runs the loop. Not done, and said, when
+    the manager does not answer or the unit is not installed."""
+    from . import aging, panel
+    if not result.ok or not panel.needs_loop(scenario):
+        return
+    unit = panel.unit_name(impl["game_id"])
+    try:
+        result.panel_unit = panel.restart_unit(systemd or aging.Systemd(), impl["game_id"])
+    except GmError as exc:
+        result.panel_note = f"unit {unit} not restarted: {exc}"
+        return
+    if result.panel_unit is None:
+        result.panel_note = f"unit {unit} is not installed: nothing restarted"
+
+
 def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print, systemd=None):
     """`gmctl clean-restart <scenario-dir> --playground <name>`; returns a
     CleanRestartResult. GmError on a refusal (nothing done, nothing
@@ -563,4 +589,5 @@ def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print, 
     nodes = nodes or fill.Nodes(ldir, impl, docker)
     result = CleanRestart(scenario, ldir, impl, st, record, nodes, docker, out).run()
     restart_provider(result, impl, systemd)
+    restart_panel(result, scenario, impl, systemd)
     return result

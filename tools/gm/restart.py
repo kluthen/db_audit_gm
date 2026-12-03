@@ -70,6 +70,12 @@ the stack, is started with swap 0 right after the stack's deployment
 (`provider.start_servers`; spec D718, D724), and an engine below API 1.52
 refuses the restart before anything is done (interfaces §11.3).
 
+v1.2 (capture W2 §10.1; spec D771): in a game that runs the panel's loop
+(`panel.needs_loop`), the old game's panel unit is removed the same way,
+its press log renamed aside (`panel.rotate_events`: the new game's
+scheduled deliveries are due again), and the new game's unit written,
+enabled and started as the provider's.
+
 A failure from step 3 on tears down what the restart deployed, records
 `failed` (failure stage `handed-over`) and the restart's record `failed`
 with its reason; the snapshot stays.
@@ -479,6 +485,8 @@ class RestartResult:
     seed: int = None
     provider_unit: str = None                       # v1.1: the new game's provider unit
     events_kept: str = None                         # v1.1: the old events file, renamed
+    panel_unit: str = None                          # v1.2: the new game's panel unit
+    press_log_kept: str = None                      # v1.2: the old press log, renamed
 
     def text(self):
         how = "from the hand-over snapshot" if self.from_snapshot else "with no history"
@@ -515,6 +523,10 @@ class RestartResult:
                        f"provider unit {self.provider_unit} started"
                        + (f", the old events kept as {self.events_kept}"
                           if self.events_kept else ""))
+        if self.panel_unit:
+            out.append(f"  control panel: unit {self.panel_unit} started"
+                       + (f", the old press log kept as {self.press_log_kept}"
+                          if self.press_log_kept else ""))
         out.append(f"Stage {HANDED_OVER}; the four hours still count from the first hand-over.")
         return "\n".join(out)
 
@@ -546,11 +558,13 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
     scenario = localimpl.load_game_scenario(scenario_dir, ldir)
     render._check_fit(scenario, impl, playground)
     check_secret_files(scenario_dir, impl)
-    from . import provider
+    from . import panel, provider
     servers = provider.has_servers(impl)
+    loop = panel.needs_loop(scenario)
     systemd = systemd or aging.Systemd()
-    if not systemd.reachable() and (aging.records_timer(st) or servers):
-        what = "host timers" if aging.records_timer(st) else "a Fogbank provider unit"
+    if not systemd.reachable() and (aging.records_timer(st) or servers or loop):
+        what = "host timers" if aging.records_timer(st) else \
+            "a Fogbank provider unit" if servers else "a panel unit"
         raise GmError(f"restart refused: the user's systemd manager does not answer, and game "
                       f"{old} has {what} to remove; nothing done")
     docker = docker or for_local_dir(ldir)
@@ -587,17 +601,24 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
     def undo():
         if servers:
             provider.remove_unit(systemd, current[0])
+        if loop:
+            panel.remove_unit(systemd, current[0])
         return teardown.remove_game_objects(docker, current[0], sleep=sleep, clock=clock).text()
 
     try:
         with state.setup_step(ldir, HANDED_OVER, undo=undo):
             if servers:
                 provider.remove_unit(systemd, old)
+            if loop or panel.unit_installed(systemd, old):
+                panel.remove_unit(systemd, old)
             aging.remove_game_timers(systemd, old, st)
             teardown.remove_game_objects(docker, old, sleep=sleep, clock=clock)
             if servers:
                 kept = provider.rotate_events(ldir)
                 result.events_kept = kept.name if kept else None
+            if loop:
+                kept = panel.set_aside(ldir)
+                result.press_log_kept = kept.name if kept else None
             new_impl = new_implementation(scenario, playground, impl, new, subnet)
             switch_game(ldir, new_impl, new)
             current[0] = new
@@ -632,6 +653,9 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
             if servers:
                 result.provider_unit = provider.install_unit(systemd, new, scenario_dir,
                                                              playground, start=False)
+            if loop:
+                result.panel_unit = panel.install_unit(systemd, new, scenario_dir, playground,
+                                                       start=False)
     except state.SetupFailed as exc:
         def failed(s):
             last = (s.get("restarts") or [None])[-1]
@@ -662,4 +686,6 @@ def restart(scenario_dir, playground, confirmation, docker=None, systemd=None,
     localimpl.update_state(ldir, close)
     if servers:
         provider.start_unit(systemd, new)
+    if loop:
+        panel.start_unit(systemd, new)
     return result
