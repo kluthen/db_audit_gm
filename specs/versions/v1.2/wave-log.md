@@ -800,3 +800,32 @@ even with their output sent to a file. Splitting 5 into two owners kept
   on `dev` as it is.
 - Preflight: spec-writer dispatched for capture W3 (chunks 10, 11, 12)
   and one verdict per chunk.
+
+### Preflight (spec-writer, 321bc303, plan v7)
+
+- Capture W3 in `panel-interfaces.md` (v7):
+  - §14, the pair image (chunk 10): `PAIR` build arguments, `PG_PAIR`,
+    one volume through `pair_path`, the active cluster in
+    `/var/lib/gm-state/pg-active`, `gm-pg-switch` and `gm-pg-upgrade`;
+  - §15, the change checks and downtime (chunk 11);
+  - §16, the mapping and the expected figures (chunk 12).
+- Rulings D795–D798; O366 open (expected figures at setup or rerun at
+  `gmctl check`; default: rerun at check, chunk 11).
+- Verdicts: every chunk go, with plan corrections applied:
+  - 8: a new per-engine runner for 18 faults; the five provider faults
+    ranged `">=17"` (D798);
+  - 9: can be built on `dev` as it is (D753/D754 already there), G2
+    becomes a re-check after v1.1's gate; it runs `smoke-fake-aging.sh
+    --engine 13` on a throwaway copy of `tarnbeck-outdoor-shop`; adds
+    the `pg_stat_reset_shared(NULL)` fix below 14; depends on 8;
+  - 10: 13's `pair_with: ["19"]`, `model.py` and `localimpl.py` added;
+    the pair doesn't change the layer question;
+  - 11: depends on 12; 12: depends on 10, fixture-change's mapping
+    files added.
+- **Order: 8, 10, 12, 11, 9** (D798).
+- Chunk 5's partial-deploy risk: no wave 3 chunk takes it; chunk 13
+  documents it.
+- For the owner, defaults in force: O366; D796 (shared
+  `/etc/postgresql`, no standby on a pair node in v1.2); D798's
+  provider ranges; chunk 9 before v1.1's release, G2 as a re-check;
+  the layer finding.

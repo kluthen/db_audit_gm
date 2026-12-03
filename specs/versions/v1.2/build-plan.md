@@ -757,7 +757,7 @@ Docker: none
 
 ### Chunk 8 — Faults and domains per engine
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: wave 2 (chunk 4)
 Architecture capture: none.
