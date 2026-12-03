@@ -1,0 +1,902 @@
+# v1.2 — Build plan
+
+Status: v1 (2026-12-03): the first version, **a draft, not approved**
+(G1). Written from the [master spec](master-spec.md) and
+[access model](access-model.md) as approved on 2026-11-24 (spec D670)
+and amended against v1.1 as built (spec D766–D772), with the companions
+[control-panel-author.md](control-panel-author.md),
+[control-panel-player.md](control-panel-player.md) and
+[trap-catalogues.md](trap-catalogues.md). There is no design set: the
+panel's look is fixed by master spec 6.6 and the bastion's page style.
+The model is `~/.local/share/dev_team/references/build-plan-model.md`;
+this plan states only its deltas. It carries no date: the build starts
+once v1.1 is released (G2).
+
+## Read first
+
+- **v1.1 is built, not released** (G2). Its release gate runs first and
+  may land fixes on `dev` in `provider.py`, `fill.py`, the faults or the
+  example. Wave 1 is cut from `dev` after v1.1's release and after this
+  branch, `v1.2-plan`, merges into `dev` (`doc-ids compare` first).
+  Waves merge into `dev`; `main` changes only through `publish-main`,
+  at the release gate, on the owner's word.
+- **v1.2 builds on v1.1's code, which differs from what v1.2's spec
+  first assumed** (spec D766):
+  - `tools/gm/requests.py` is kind-agnostic; register the `panel` kind
+    beside `provider.py`'s `fogbank`, and change nothing in the library
+    (its origins `cli`, `console`, `gm` serve the panel, spec D768).
+  - The bastion's request front is Fogbank-only: the form handler
+    (`fogbank-form`, `location = /console/request`), the `fcgiwrap`
+    service's gate on Fogbank's initial state, the entrypoint's spools,
+    the sudoers file and `/run/fogbank/request-limits`. Chunk 6
+    generalises each (spec D769).
+  - The provider's unit is installed at deployment and refuses requests
+    before the hand-over; the panel's unit does the same (spec D771).
+  - The request limits are written under `implementation.yaml`'s
+    `provider:` and refused without servers; chunk 5 extends them to the
+    panel (spec D770).
+  - The loader's `RESERVED_WEB_ROUTES` lacks `console` (only the
+    bastion's entrypoint refuses it); chunk 1 adds `console` and
+    `panel`.
+  - The scheduler has one live operation, `gm-reload-scheduler`, which
+    reloads queries and jobs but not the schedule or connections. Every
+    live operation of master spec 6.4 is new (chunk 3).
+- **The literal majors are more than the brick's** (master spec 5.8):
+  `tools/gm/cleanrestart.py` and `tools/gm/managed.py` name 19 (chunk
+  2), and fake aging reads 14's, 16's and 17's views (`pg_stat_wal`,
+  `pg_stat_io`, `pg_stat_checkpointer`, `pg_stat_statements_info`;
+  chunk 9). The `shop` domain grants `MAINTAIN` (17; spec D772,
+  chunk 8).
+- **No data preflight**: the repository keeps no data register (its
+  data is synthetic game content). **No intent record** either: no
+  atoms, no intent preflight, no wave sync. Captures are written by
+  spec-writer into `specs/versions/v1.2/panel-interfaces.md` (new at
+  wave 1's preflight), as v1.1's were into `fogbank-interfaces.md`.
+- **Dependencies** (the dependency-gating protocol, G3):
+  - `postgres` 0.7.0 adds PostgreSQL 13's packages (PGDG 13.23 for
+    Debian 13, LLVM's library) in the 13 engine's image only, and the
+    pair image;
+  - `scheduler` 0.5.0 and `bastion` 0.10.0 add no package expected;
+  - security-advisor checks **before** chunks 4 and 10 (and 3, 6 if
+    they add one), and **after**, at waves 2 and 3's gates, bringing
+    `.tech` up to date: one platform entry per built engine, PostgreSQL
+    13 in the internal class (master spec 10; G4).
+- **Brick bumps re-pin everything** (the format's "Versions and pins"):
+  - chunk 3: every scenario and fixture on `scheduler` 0.4.0 to 0.5.0,
+    and 0.5.0 into the `applies_to` of each fault that still applies;
+  - chunk 4a: the 13 scenario pins and 59 fixture pins on `postgres`
+    0.6.0 to 0.7.0 (`fixture-v04-refusals`' two 0.4.0 pins stay), and
+    0.7.0 into the 23 faults' `applies_to`;
+  - chunk 6a: every one on `bastion` 0.9.0 to 0.10.0.
+  - A brick changed again later in v1.2 (postgres by chunk 10) keeps
+    its version, unreleased.
+- **Later versions build on v1.2** (v1.4, v1.5, v1.6, drafts on their
+  own branches): keep the engine axis and the action catalogue
+  generic, as the spec has them; nothing of theirs is built here.
+- **Pushes** run only on the owner's word, never from a chunk, a gate
+  or a skill. Both `dev` and `main` go to the public remote (spec
+  D726).
+
+## Gates
+
+| Gate | What | Cleared by | Blocks | Status |
+|---|---|---|---|---|
+| G1 | This plan approved, with the owner's answers to its questions (below, "For the owner"); D766–D772 confirmed or revisited | owner | every chunk | open |
+| G2 | v1.1 released: its release gate passed and its fixes merged into `dev`; then `v1.2-plan` merged into `dev` after `doc-ids compare dev v1.2-plan` | v1.1's wave driver, owner | wave 1 | open |
+| G3 | Security-advisor's dependency check, preflight: `postgres` 0.7.0's 13 engine (PGDG 13.23 or the archive's exact minor, its LLVM dependency), the pair image; `scheduler` 0.5.0 and `bastion` 0.10.0 if their chunk adds a package. The post-change check at waves 2 and 3's gates, under D648's exposure class | security-advisor, called by the driver | chunks 4, 10 (3, 6 only if they add a package) | open |
+| G4 | `.tech`'s exposure class (D648), with one entry per built engine | security-advisor | the release gate | the class done by v1.1 (spec D681); the 13 entry at wave 2's gate |
+| G5 | The three fixture missions played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run: deployed, played as `player` through the panel, the CLI and the databases, evaluated by the GM agent (master spec 15, item 8) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
+| G6 | O354: whether `scheduler` 0.5.0 makes the fill re-raise its own refusal (v1.1's D753, scheduler side) | owner | chunk 3's scope (built without it if unruled when chunk 3 starts) | open |
+
+### For the owner (G1)
+
+1. **Approve this plan** as written (four waves, sixteen chunks, κ = 1)?
+   Recommended: yes.
+2. **O354**: does `scheduler` 0.5.0 (chunk 3) make the fill re-raise
+   its own refusal, so the line v1.1 fails the fill from is never
+   written? Recommended: yes; it is the scheduler's next version, and
+   small.
+3. **D766–D772** were taken under D679's delegation (the overlaps with
+   v1.1 as built): keep them? Recommended: keep. The two that change
+   behaviour the owner may care about are D770 (the request limits
+   option covers presses) and D771 (the panel's loop also delivers
+   scheduled handouts and releases).
+
+## Waves
+
+| Wave | Chunks | Waits for | Status |
+|---|---|---|---|
+| 1 | 1, 2, 3 | G1, G2; G6 for 3's scope | planned |
+| 2 | 4, 5, 6, 7 | wave 1; G3 for 4 | planned |
+| 3 | 8, 9, 10, 11, 12 | wave 2; G3 for 10 | planned |
+| 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | planned |
+
+```
+G1, G2 ──> wave 1: 1 (format, loader) ──> 2 (engines in the tools, catalogue)   [capture W1: the pin, the image key and tag]
+                   3 (scheduler 0.5.0: live operations, per-second count; G6)    [capture W1: the scheduler's control commands]
+                   run in the order 1, 2, 3 (κ = 1)
+wave 1 ──> wave 2: 4 (postgres 0.7.0: engines, 13; G3); 5 (the panel's loop); 6 (bastion 0.10.0); 7 (control-panel skill)
+                   [capture W2: the panel's state file, events, kind and request front]
+                   run in the order 4, 5, 6, 7
+wave 2 ──> wave 3: 8 (faults and domains per engine); 9 (fake aging on 13); 10 (the pair image; G3);
+                   11 (change checks, downtime); 12 (the mapping, the reference migration)
+                   [capture W3: the reference's expected figures; the pair pin's environment]
+                   run in the order 8, 9, 10, 11, 12
+wave 3 ──> wave 4: 13 (skills, specs, the assistant) ──> 14 (replication), 15 (upgrade), 16 (schema)
+                   [capture W4: the scenario document's Changes and Control panel sections]
+                   run in the order 13, 14, 15, 16
+wave 4 gate (G5) ──> release gate
+```
+
+- **Order.** κ = 1: a wave's chunks run one after another in the order
+  of the waves table.
+- **In-wave edges:**
+  - In wave 1, 1 → 2 is a chain of two: capture W1 fixes the engine pin
+    as `localimpl` records it, the image key, and the tag
+    `<version>-<suffix>` (bare for the current engine). 3 has no edge
+    in the wave; W1 also fixes its control commands, which chunk 5
+    calls.
+  - In wave 2, no edge: 5 and 6 meet at capture W2 (the state file's
+    shape, the press log's events, the kind's spool and wrapper, the
+    front's location), 7 reads chunk 1's `panel:`.
+  - In wave 3, no edge: 11's schema check reads the expected figures
+    12 writes, in the form capture W3 fixes.
+  - In wave 4, 13 → 14, 13 → 15 and 13 → 16 are chains of two, fixed
+    by capture W4.
+- **No shared source file** between chunks with no path between them:
+  - wave 1: 1 `model.py`, `localimpl.py`, the templates; 2 `fit.py`,
+    `deploy.py`, `render.py`'s image check, `cleanrestart.py`,
+    `managed.py`, `catalogue.py`; 3 `bricks/scheduler/` and the pins;
+  - wave 2: 4 `bricks/postgres/`, the pins and `faults/*/fault.yaml`'s
+    `applies_to`; 5 `panel.py`, `deploy.py`, `restart.py`,
+    `cleanrestart.py`, `teardown.py`, `fit.py`, `render.py`; 6
+    `bricks/bastion/`; 7 the skill, `panelpage.py`, `model.py`'s
+    staleness and lint;
+  - wave 3: 8 `faults/`, `domains/`, the per-engine fault test; 9
+    `fill.py`, `history.py`, `tools/fake_aging/`; 10
+    `bricks/postgres/` (the pair); 11 `changes.py`, `downtime.py`,
+    `checks.py`; 12 `mapping.py`, `model.py`'s mapping checks,
+    `__init__.py`'s verb;
+  - wave 4: 13 the skills, `specs/` and the assistant; 14, 15, 16
+    each its own scenario folder.
+
+## Workflow deltas
+
+- **κ = 1**, on the owner's standing word (2026-11-25, spec D703, kept
+  for v1.2): one active chunk owner at a time; driven from the
+  top-level session.
+- **Docker is serialised.**
+  - Every Docker-using step runs under `flock /tmp/dbagm-docker.lock
+    <command>`, and under `systemd-inhibit
+    --what=sleep:idle:handle-lid-switch` when longer than a few minutes.
+  - Chunks are marked **Docker: heavy**, **light** or **none**.
+  - The VPS is not used. Never `docker * prune`.
+  - Throwaway stacks and containers are named `v12test-*`. A live game
+    on the host is never touched.
+- **Tests under 30 minutes** each, on a minimal environment. No real
+  aging: the three plays (G5) are fake-aged or unaged, as each mission
+  needs.
+- **Branches and worktrees:**
+  - waves are `v1.2-w<n>` in `/home/bastien/work/db_audit_gm-wt/v1.2-w<n>`,
+    cut from `dev` after G2, merging into `dev`;
+  - chunks are `v1.2-c<id>-<slug>` in
+    `/home/bastien/work/db_audit_gm-wt/v1.2-c<id>-<slug>`;
+  - the release gate is `v1.2-rg`;
+  - never the main checkout.
+- **Shared lists**, under the model's in-wave rule: `.gitignore`;
+  `tools/tests/__init__.py`'s registrations; `.tech`, which
+  security-advisor updates; the brick pins in `scenarios/*/scenario.yaml`
+  and `tools/tests/fixtures/*/scenario.yaml` and the faults'
+  `applies_to` versions (one line per brick, chunks 4 and 6 in wave 2);
+  `gmctl`'s verb table in `tools/gm/__init__.py` (chunks 11 and 12 in
+  wave 3).
+- **Chunk checks**, in addition to the model's:
+  - Python: `python3 -m unittest discover -s tools/tests -t .`, and
+    `python3 -m py_compile` on Python outside the suites, with
+    `PYTHONPYCACHEPREFIX` set to a scratch directory;
+  - the scheduler's own unit tests (`bricks/scheduler/tests/run-unit-tests.sh`)
+    when chunk 3 or a later chunk touches its program;
+  - shell: `sh -n` on every shell file touched, and `shellcheck` when
+    installed; Perl: `perl -c` on every Perl file touched;
+  - YAML and JSON: every file touched parses;
+  - a brick touched: its image build and its stack test
+    (`bricks/<id>/tests/run-stack-test.sh`), under the lock; for
+    `postgres` from chunk 4b, on each built engine;
+  - an agent definition touched: it loads in its tool (`opencode debug
+    agent <name>`; the headless `claude -p --agent <name> --max-turns
+    1` from the clone); the other dialect's file changes in the same
+    commit;
+  - `specs/` touched: `doc-ids lint spec` and `doc-get lint plan`.
+- **Wave gate (the full quality command)**, under the lock and on
+  armenelos alone, each item under 30 minutes:
+  - the full unit suite and the scheduler's unit tests;
+  - `sh -n`, `perl -c` and `py_compile` over every file of their kind;
+  - the wave's brick builds and stack tests, `postgres` on each built
+    engine;
+  - the GM agent's regression smoke (`sh tools/tests/smoke-scenario.sh`
+    on `bookshop-new-server`, through `tools/play gm --dev`), so that a
+    scenario without engines, panel or change plays as before;
+  - v1.1's provider and request tests (`provider-stack-test.sh`,
+    `request-stack-test.sh`) from wave 2, as the request front changes;
+  - from wave 2, the panel's stack test (chunk 5) on a throwaway game;
+  - the post-change dependency check (G3) at waves 2 and 3;
+  - at wave 4, G5.
+
+## Measurements and hand checks
+
+| Measurement or check | Who runs it | Records |
+|---|---|---|
+| The 13 engine's image against 19's (master spec 5.5: about 180 MB more, uncompressed), and that the two images share every layer but the engine's | chunk 4b | sizes and shared layers, in the wave log |
+| The per-second error count: a maintenance of a known length (10 s and 50 s, `refuse`) read from the producers' minute lines within a second | chunk 3's stack test | the read figures against the set ones |
+| `maintenance-on hold`: calls wait up to the timeout, then fail; none lost on `maintenance-off` | chunk 3's stack test | pass or fail, the timeout used |
+| A press's time from the form to its acknowledgement (one claim round, 5 s, plus the exec) | chunk 5's stack test | the median of ten presses |
+| `pg_upgrade --link` from 13 to 19 on the pair image at the fixture's size | chunk 10's stack test | the time, the node serving 19 after |
+| The fill and clean restart of a fake-aged game on 13 | chunk 9 | times against the same game on 19 |
+| The reference migration's time at setup on the schema fixture | chunk 12 | the time; under 5 minutes or the chunk reports it |
+| Each mission's play under 30 minutes; the measured downtime against its budget and best figure; the panel's planned outage against the measured one | G5 | per play, in the wave log |
+
+## Chunks
+
+### Chunk 1 — The format and the loader
+
+Status: planned
+Wave: 1
+Depends on: G1, G2
+Architecture capture: W1: the engine pin (`{id, version, engine}`, the
+default engine filled in) as the loader returns it and `localimpl`
+records it; the pair pin's form; `panel:`'s expanded form after
+templates, which chunks 5 and 7 read; the answer key's `changes:` and
+`panel:` as loaded.
+Docker: none
+
+- Goal: a scenario can pin an engine, declare a panel, schedule
+  handouts and releases, and expect a change, and the loader checks
+  everything master spec 9 says, refusing each failure as a missing
+  item.
+- Scope: in:
+  - 1a, engines: `brick.yaml`'s `technology.default_engine` and
+    `engines:` (5.2), the node pin's `engine` and its default, the pair
+    pin, `localimpl`'s record, `render`'s brick check with the engine;
+    a fault's `applies_to.bricks[].engines` and a domain's `engines`
+    (spec D772) in `_applies_to_brick` and the domain check; a
+    `managed-db` server refused on an engine without `managed`;
+  - 1b, the rest: `panel:` (teams, states, `use`, buttons and their
+    fields, 6.3) with the `cutover` template's expansion (6.5) in one
+    module the loop shares; the answer key's `panel:` and `changes:`
+    (7.1); `change` in `RESOLUTION_KINDS`; the difficulty score with a
+    change counting three (7.3); scheduled handouts and releases and
+    their release folders (7.5); `mapping/v<n>.yaml`'s presence (8.3);
+    `console` and `panel` in `RESERVED_WEB_ROUTES`;
+  - the `scenario-format` templates and checklist for every new key;
+  - fixtures `fixture-engines` (a 13 pin, a range refusal),
+    `fixture-panel` (a routine panel and a `cutover`), `fixture-change`
+    (a change entry, a scheduled handout).
+
+  Out: images and tags (chunk 2); the panel page's staleness and lint
+  (chunk 7); the mapping's digest (chunk 12).
+- Files:
+  - `tools/gm/model.py`, `tools/gm/localimpl.py`, `tools/gm/render.py`
+    (the brick check only);
+  - `tools/gm/panelspec.py` (new: the template and its expansion);
+  - `tools/tests/test_model.py`, `tools/tests/test_localimpl.py`,
+    `tools/tests/test_panelspec.py` (new);
+  - `.claude/skills/scenario-format/templates/` (`scenario.yaml`,
+    `answer-key.yaml`, `fault.yaml`, `domain.yaml`, `brick.yaml` where
+    present), `.claude/skills/scenario-format/SKILL.md`'s checklist;
+  - `tools/tests/fixtures/fixture-engines/`, `fixture-panel/`,
+    `fixture-change/` (new).
+- Spec sections: [master spec](master-spec.md#52-the-brick-definition)
+  5.2, [5.3](master-spec.md#53-pins-and-images),
+  [5.4](master-spec.md#54-faults-and-engines),
+  [6.3](master-spec.md#63-declaring-a-panel),
+  [6.5](master-spec.md#65-the-cutover-template),
+  [7.1](master-spec.md#71-the-change-resolution),
+  [7.3](master-spec.md#73-methods-difficulty-documents),
+  [7.5](master-spec.md#75-what-the-gm-prepares),
+  [9](master-spec.md#9-formats-and-loader-summary-of-the-changes-to-formatsmd);
+  items 5, 7.
+- Atoms: none (no intent record).
+- Done when:
+  - every check of master spec 9 has a test that fails without it and
+    passes with it;
+  - every scenario and fixture loads exactly as before (the whole
+    `test_model.py` suite green), with its default engine recorded;
+  - `cutover` expands to master spec 6.5's buttons and states, and an
+    override and a `drop` apply;
+  - the three fixtures load.
+- Verification: chunk checks.
+- Split rule: 1a engines (pins, ranges, managed, `localimpl`, the
+  render check, `fixture-engines`); 1b the panel, changes, handouts,
+  releases, mapping keys, reserved routes, the other two fixtures.
+
+### Chunk 2 — Engines in the tools: images, the major, the catalogue
+
+Status: planned
+Wave: 1
+Depends on: 1 (capture W1)
+Architecture capture: W1: the image key per `{id, version, engine}`,
+the build arguments an engine entry passes, the environment variable
+holding the major (`PG_MAJOR`) that the brick's scripts and the tools
+read.
+Docker: light
+
+- Goal: `gmctl` builds, finds and checks one image per brick version
+  and engine, the tools name no major, and the engine catalogue is
+  generated.
+- Scope: in:
+  - `fit`'s build command with the engine's build arguments and the
+    derived tag; the images keyed by engine; `deploy`'s missing-image
+    message; the tag checked where only the registry prefix was;
+  - `cleanrestart.py`'s data path and `pg_ctl` and `managed.py`'s
+    `PG_BIN` and `PG_DATA` from the node's engine;
+  - `gmctl catalogue` writing `bricks/CATALOGUE.md` (5.7) and a test
+    that fails when it is stale.
+
+  Out: the brick's own scripts (chunk 4); the pair's build (chunk 10).
+- Files:
+  - `tools/gm/fit.py`, `tools/gm/deploy.py`, `tools/gm/render.py` (the
+    image per node), `tools/gm/cleanrestart.py`, `tools/gm/managed.py`;
+  - `tools/gm/catalogue.py` (new), `tools/gm/__init__.py` (the verb);
+  - `bricks/CATALOGUE.md` (new, generated);
+  - `tools/tests/test_fit.py`, `test_deploy.py`, `test_render.py`,
+    `test_cleanrestart.py`, `test_managed.py`,
+    `tools/tests/test_catalogue.py` (new).
+- Spec sections: [master spec](master-spec.md#53-pins-and-images) 5.3,
+  [5.7](master-spec.md#57-the-engine-catalogue),
+  [5.8](master-spec.md#58-the-engine-axiss-one-time-work); item 1.
+- Atoms: none.
+- Done when:
+  - a 19 node builds `postgres:<version>` with the same layers as
+    before; a 13 pin asks for `postgres:<version>-pg13` and its
+    arguments;
+  - `grep` finds no literal 19 in `tools/gm/` outside tests and
+    comments;
+  - `bricks/CATALOGUE.md` is generated, and its staleness test fails on
+    a changed `brick.yaml`.
+- Verification: chunk checks; one build of the current `postgres`
+  image with the new command, under the lock.
+- Split rule: none expected (five source files, two of them small).
+
+### Chunk 3 — `scheduler` 0.5.0: live operations, the per-second count
+
+Status: planned
+Wave: 1
+Depends on: G1, G2; G6 for O354's part
+Architecture capture: W1: the scheduler's control commands (a root
+wrapper on the node, its operations and arguments, its exits and what
+each leaves in the log), which chunk 5's actions call through exec.
+Docker: heavy
+
+- Goal: the scheduler can, on request and without a restart, run a job
+  now, pause and resume a producer's streams and jobs, enter and leave
+  a maintenance (`refuse` or `hold`), switch to a release folder and
+  repoint a connection; and its minute line counts errors per second.
+- Scope: in:
+  - the live operations of master spec 6.4, each logged as the
+    scheduler logs jobs, a pause shown as idle minutes;
+  - a held job's and a frozen release's state kept across a reload;
+  - the per-second error count on the minute line (7.4);
+  - release folders: a release's query repository, jobs and scripts;
+  - O354's re-raise if G6 rules it in;
+  - the brick's docs, its stack test, and the re-pins.
+
+  Out: which action calls which operation (chunk 5).
+- Files:
+  - `bricks/scheduler/program/gm_scheduler/runner.py`, `metrics.py`,
+    `__main__.py`, `textlog.py`, `control.py` (new);
+  - `bricks/scheduler/rootfs/usr/local/sbin/gm-scheduler-control`
+    (new; its name fixed by W1);
+  - `bricks/scheduler/brick.yaml`, `Dockerfile`, `docs/gm.md`,
+    `docs/player.md`;
+  - `bricks/scheduler/tests/unit/`, `tests/run-stack-test.sh`;
+  - `scenarios/*/scenario.yaml`, `tools/tests/fixtures/*/scenario.yaml`
+    (the pins), `faults/*/fault.yaml` (`applies_to`).
+- Spec sections: [master spec](master-spec.md#64-the-action-catalogue)
+  6.4, [7.4](master-spec.md#74-downtime-the-objective-measured),
+  [13](master-spec.md#13-grounding-the-existing-system); item 5.
+- Atoms: none.
+- Done when:
+  - each operation has a unit test and a stack-test step on a running
+    scheduler, none restarting it;
+  - the per-second count reads a set maintenance's length within a
+    second (measurements);
+  - a producer's pause shows as idle minutes, not errors;
+  - every scenario and fixture loads at 0.5.0, and the brick's docs
+    agree with `brick.yaml` (`test_brick_docs.py`).
+- Verification: chunk checks; the scheduler's unit tests; the stack
+  test's measurements.
+- Split rule: 3a jobs, producers, maintenance and the per-second count;
+  3b release folders, the connection's repoint, O354, the re-pins.
+
+### Chunk 4 — `postgres` 0.7.0: engines and PostgreSQL 13
+
+Status: planned
+Wave: 2
+Depends on: wave 1; G3
+Architecture capture: none (W1 fixed the major's variable and the build
+arguments).
+Docker: heavy
+
+- Goal: the brick declares 19 (current, built) and 13 (legacy, on
+  demand), names no major, and a 13 node runs with the GM's connection
+  reserve and read rights.
+- Scope: in:
+  - 4a: every script of master spec 5.5's list reads the major from the
+    image's environment, the volume path included; `engines:` in
+    `brick.yaml` (19 `managed`, 13 not); the 19 image unchanged in
+    behaviour; the docs in the node's engine; the re-pins and the
+    faults' `applies_to`;
+  - 4b: the 13 engine's packages (G3), its knobs (`md5`), the reserve
+    and read-rights fallbacks (5.5, the build's choice), `check-psql`
+    and the validator's reads made engine-aware, pgCluu absent and said
+    so in the engine's notes; the stack test run on each built engine,
+    13 included while it is built for v1.2's fixture.
+
+  Out: the faults' ranges (chunk 8); fake aging (chunk 9); the pair
+  (chunk 10).
+- Files:
+  - `bricks/postgres/brick.yaml`, `Dockerfile`;
+  - `rootfs/usr/local/sbin/gm-entrypoint`, `gm-reload-db`,
+    `gm-restart-db`, `gm-snapshot-db`;
+  - `rootfs/usr/local/lib/gm/clone-standby`, `check-psql`;
+  - `rootfs/etc/s6-overlay/s6-rc.d/postgres/run`,
+    `rootfs/etc/profile.d/gm-postgres.sh`, `rootfs/etc/motd`;
+  - `docs/player.md`, `docs/gm.md`;
+  - `tests/run-stack-test.sh`, `tests/stack.test.yml`,
+    `tests/fixtures/crontab-v05`;
+  - `scenarios/*/scenario.yaml`, `tools/tests/fixtures/*/scenario.yaml`
+    (the pins), `faults/*/fault.yaml` (`applies_to`).
+- Spec sections: [master spec](master-spec.md#55-postgresql-13) 5.5,
+  [5.2](master-spec.md#52-the-brick-definition),
+  [5.6](master-spec.md#56-what-players-and-agents-see),
+  [10](master-spec.md#10-security); items 1, 2, 9.
+- Atoms: none.
+- Done when:
+  - the stack test passes on 19 as before and on 13: image, base,
+    validator, healthcheck, snapshot, the GM's connection reserve (a
+    player cannot take the GM's last connections);
+  - `grep` finds no literal major in the brick's scripts;
+  - every scenario and fixture loads at 0.7.0;
+  - the image measurement is recorded.
+- Verification: chunk checks; G3's post-change check at wave 2's gate,
+  with the 13 entry in `.tech` (G4).
+- Split rule: 4a no literal major, the engines declared, the re-pins;
+  4b the 13 engine, its fallbacks, its tests.
+
+### Chunk 5 — The panel's loop
+
+Status: planned
+Wave: 2
+Depends on: wave 1 (chunks 1, 3); capture W2
+Architecture capture: W2: the `panel` kind (spool, state path, events
+file, verb `press`, origins), the state file's JSON shape, the press
+log's events and their keys, the initial state `render` mounts on the
+bastion, the request-limits file per kind; recorded in
+`panel-interfaces.md`.
+Docker: heavy
+
+- Goal: in a game with a panel or anything scheduled, a per-game loop
+  claims presses, judges availability, runs the declared actions on
+  scheduler nodes, records the press log and writes the state file; and
+  it delivers scheduled handouts and releases.
+- Scope: in:
+  - `panel.py` registering the kind on `requests.py`; the loop and its
+    unit `dbagm-<game>_panel`, with the provider's lifecycle (spec
+    D771): deploy, restart, clean restart, teardown, `fit`'s rotation of
+    a previous game's files;
+  - the press rules of 6.6 (first press wins, stale and duplicate
+    refused with the reason, greyed buttons, a team busy, no press
+    before the hand-over or after the final answer), `valid_when` run
+    and recorded, never shown; `delay` in game time; the
+    acknowledgement texts;
+  - every action of 6.4 through chunk 3's control commands, with the
+    outage marks; an interrupted action failed at the next start;
+  - scheduled handouts written to the bastion and announced in the
+    state, scheduled releases applied unless frozen (spec D771);
+  - `render`'s initial panel state on the bastion; `fit`'s request
+    limits accepted with a panel (spec D770);
+  - `gmctl panel status` and `stop`, the GM's view (no press);
+  - a stack test on a throwaway game with a scheduler node.
+
+  Out: the bastion's side (chunk 6); the page's generator (chunk 7);
+  the evaluation's use of the log (chunks 11, 13).
+- Files:
+  - `tools/gm/panel.py` (new), `tools/gm/__init__.py`;
+  - `tools/gm/deploy.py`, `restart.py`, `cleanrestart.py`,
+    `teardown.py`, `fit.py`, `render.py`;
+  - `tools/tests/test_panel.py` (new), the existing tests of the files
+    changed;
+  - `tools/tests/panel-stack-test.sh` (new).
+- Spec sections: [master spec](master-spec.md#64-the-action-catalogue)
+  6.4, [6.6](master-spec.md#66-fixed-behaviour-and-look),
+  [6.7](master-spec.md#67-the-press-log-and-the-state-file),
+  [6.10](master-spec.md#610-the-stance-reviewed-in-context),
+  [7.5](master-spec.md#75-what-the-gm-prepares);
+  [access model](access-model.md#8-elevation-delegation-and-non-human-actors) 8; item 5.
+- Atoms: none.
+- Done when:
+  - unit tests cover each press rule, each action's dispatch and log
+    events, the state file never holding `valid_when`, `expected`,
+    actions or arguments, and recovery after a stop;
+  - the stack test presses through the spool on a running game: an
+    action runs on a scheduler node, a duplicate is refused, an early
+    press is logged with its `valid_when`, a handout is delivered at its
+    time;
+  - a game without a panel or a schedule installs no unit.
+- Verification: chunk checks; the panel's stack test; the press
+  latency measurement.
+- Split rule: 5a the kind, the loop, the unit's lifecycle, the press
+  rules, the state and the log; 5b the actions, the scheduled
+  deliveries, `render` and `fit`.
+
+### Chunk 6 — `bastion` 0.10.0: the panel's page, wrapper and CLI
+
+Status: planned
+Wave: 2
+Depends on: wave 1 (chunk 1); capture W2; G3 if it adds a package
+Architecture capture: W2 (chunk 5's).
+Docker: heavy
+
+- Goal: players press from the page or the CLI through
+  `gm-panel-press`, on v1.1's request front made to serve both kinds,
+  and read the panel, its generic documentation and their game's page.
+- Scope: in:
+  - 6a: the request front per kind (spec D769): the form handler's
+    kinds and `/panel/request`, `fcgiwrap` running when either kind is
+    present, the spools at start, a sudoers line per wrapper and caller
+    (the stack test's `sudo -n -l` lists the wrappers present), each
+    kind's limits file and the front's limit on both locations (spec
+    D770); `gm-panel-press` (syntax, the button and choice lists from
+    the initial state); the `panel` CLI (`state`, `history`, `press`);
+    the re-pins;
+  - 6b: the renderer, an s6 service rendering `/panel/` from
+    `/run/panel/state.json` (cards per team, the state and since when,
+    greyed buttons, running actions, the history, the confirmation);
+    Control panel under Sites, only in a game with a panel; `/panel/`
+    "not found" and the CLI's "this game has no panel" otherwise;
+    `/docs/panel` (the generic page, from
+    [control-panel-player.md](control-panel-player.md) Part 1) and
+    `/docs/panel-game` (the game's `player/panel.md`); scheduled
+    handouts announced on the home; `panel` refused at the entrypoint.
+
+  Out: the loop (chunk 5); the game's page's generation (chunk 7).
+- Files:
+  - `bricks/bastion/brick.yaml`, `Dockerfile`, `docs/player.md`,
+    `docs/gm.md`, `docs/panel.md` (new);
+  - `rootfs/usr/local/sbin/gm-entrypoint`, `gm-panel-press` (new),
+    `rootfs/etc/sudoers.d/gm-player`;
+  - `rootfs/usr/local/lib/gm/fogbank-form`, `render-panel` (new),
+    `Panel.pm` (new), `pages.sh`;
+  - `rootfs/etc/s6-overlay/s6-rc.d/fcgiwrap/`, `s6-rc.d/panel/` (new);
+  - `rootfs/usr/local/bin/panel` (new);
+  - `tests/run-stack-test.sh`, `tests/stack.test.yml`;
+  - `scenarios/*/scenario.yaml`, `tools/tests/fixtures/*/scenario.yaml`
+    (the pins).
+- Spec sections: [master spec](master-spec.md#66-fixed-behaviour-and-look)
+  6.6, [6.8](master-spec.md#68-the-players-documentation);
+  [access model](access-model.md#7-denial-behaviour) 7; items 5, 6.
+- Atoms: none.
+- Done when:
+  - the stack test presses from the form and the CLI, sees a malformed
+    press refused before the spool, a greyed button, a running action
+    and the history, with the limits on and off;
+  - v1.1's console, form and CLI pass their tests unchanged
+    (`request-stack-test.sh`);
+  - a game without a panel shows nothing of it.
+- Verification: chunk checks; `request-stack-test.sh`.
+- Split rule: 6a the request front, the wrapper, sudoers, the CLI, the
+  re-pins; 6b the renderer, the home and the documentation pages.
+
+### Chunk 7 — The `control-panel` skill: the game's page
+
+Status: planned
+Wave: 2
+Depends on: wave 1 (chunk 1)
+Architecture capture: none (chunk 1's W1 fixes the expanded `panel:`).
+Docker: none
+
+- Goal: the GM generates `player/panel.md` from the scenario's
+  `panel:` alone, spoiler-safe, and the loader refuses it stale or
+  leaking.
+- Scope: in: the skill and its template, a generator writing the
+  page with its input digests, the loader's staleness check and its
+  lint of every player field against the spoiler words and every fault
+  instance's id, title and parameter values (6.8); the routine panel
+  (6.9) offered by the skill for a scenario with jobs; `fixture-panel`'s
+  page generated.
+- Files:
+  - `.claude/skills/control-panel/SKILL.md`, `template.md` (new);
+  - `tools/gm/panelpage.py` (new), `tools/gm/model.py` (the check);
+  - `tools/tests/test_panelpage.py` (new), `tools/tests/test_model.py`;
+  - `tools/tests/fixtures/fixture-panel/player/panel.md`.
+- Spec sections: [master spec](master-spec.md#68-the-players-documentation)
+  6.8, [6.9](master-spec.md#69-a-routine-panel-by-default),
+  [12](master-spec.md#12-skills-and-documents-to-update); item 6.
+- Atoms: none.
+- Done when: the page matches control-panel-player.md Part 3's shape;
+  a player field naming a fault instance or a spoiler word refuses the
+  scenario; a stale page refuses it; the generator reads no answer key.
+- Verification: chunk checks.
+- Split rule: none expected.
+
+### Chunk 8 — Faults and domains per engine
+
+Status: planned
+Wave: 3
+Depends on: wave 2 (chunk 4)
+Architecture capture: none.
+Docker: heavy
+
+- Goal: every `postgres` fault's planted test runs on each engine its
+  range claims, ranges are narrowed where needed, at least two
+  legacy-only faults exist, and domains declare their ranges.
+- Scope: in: a per-engine runner for the planted tests; ranges or fixes
+  for `purpose-heavy-job-on-database-node` (`pg_stat_checkpointer`)
+  and `security-crontab-superuser` (`MAINTAIN`); `shop`'s range or an
+  engine-aware grant (spec D772); two legacy-only faults from 5.4's
+  list (`public` writable before 15, MD5 by default on 13), each with
+  `gm.md` and its sealed check.
+- Files:
+  - `faults/purpose-heavy-job-on-database-node/`,
+    `faults/security-crontab-superuser/`, two new fault folders;
+  - `domains/shop/domain.yaml` (or `data/schema.sql`);
+  - `tools/tests/fault-engines-test.sh` (new), `tools/tests/test_model.py`.
+- Spec sections: [master spec](master-spec.md#54-faults-and-engines)
+  5.4; items 3.
+- Atoms: none.
+- Done when: the per-engine runner passes every claimed range on 19
+  and 13; the two legacy faults plant and check on 13 and are refused
+  on 19 by the loader.
+- Verification: chunk checks; the per-engine runner (under 30 minutes,
+  or split by engine).
+- Split rule: 8a the runner, the ranges and `shop`; 8b the two legacy
+  faults.
+
+### Chunk 9 — Fake aging on PostgreSQL 13
+
+Status: planned
+Wave: 3
+Depends on: wave 2 (chunk 4); G2 (v1.1's fixes to `fill.py`)
+Architecture capture: none.
+Docker: heavy
+
+- Goal: a fake-aged game whose database runs 13 fills, restarts clean
+  and is checked as one on 19 is.
+- Scope: in: the fill's exporter queries, the history's counter names,
+  the clean restart's statistics reset and the fake-aging scripts read
+  each engine's views (13 has no `pg_stat_wal`, `pg_stat_io`,
+  `pg_stat_checkpointer` or `pg_stat_statements_info`; it has
+  `pg_stat_bgwriter`'s older columns); a counter 13 lacks is absent,
+  never invented.
+- Files: `tools/gm/fill.py`, `tools/gm/history.py`,
+  `tools/gm/cleanrestart.py`, `tools/fake_aging/m1_dump.sh`,
+  `tells.sh`, `calibrate.py`; `tools/tests/test_fill.py`,
+  `test_history.py`, `test_cleanrestart.py`,
+  `tools/tests/smoke-fake-aging.sh`.
+- Spec sections: [master spec](master-spec.md#55-postgresql-13) 5.5;
+  item 4.
+- Atoms: none.
+- Done when: `fixture-engines` deploys fake-aged on 13, fills, restarts
+  clean and validates; the same on 19 is unchanged.
+- Verification: chunk checks; `smoke-fake-aging.sh` on 13 and on 19.
+- Split rule: none expected.
+
+### Chunk 10 — The pair image and `pg_upgrade`
+
+Status: planned
+Wave: 3
+Depends on: wave 2 (chunk 4); G3
+Architecture capture: W3: the pair pin's environment (both majors, the
+active one) and the volume at `/var/lib/postgresql` with `13/data` and
+`19/data`.
+Docker: heavy
+
+- Goal: a node on the pair image serves 13, and players upgrade it in
+  place through the wrappers.
+- Scope: in: the pair's build (only for `pair_with`), the volume
+  layout, `gm-pg-switch <major>` with the healthcheck following,
+  `gm-pg-upgrade` (`initdb` and `pg_upgrade` as `postgres` within the
+  fixed directories), the snapshot of the active cluster, the sudoers
+  lines, the docs; `fit` building the pair.
+- Files: `bricks/postgres/Dockerfile`, `brick.yaml`,
+  `rootfs/usr/local/sbin/gm-pg-switch`, `gm-pg-upgrade` (new),
+  `gm-snapshot-db`, `gm-entrypoint`, `rootfs/etc/sudoers.d/gm-player`,
+  `s6-rc.d/postgres/run`, `docs/player.md`, `docs/gm.md`,
+  `tests/run-stack-test.sh`; `tools/gm/fit.py`, `tools/tests/test_fit.py`.
+- Spec sections: [master spec](master-spec.md#82-postgresql-major-upgrade-13-to-19)
+  8.2, [5.3](master-spec.md#53-pins-and-images);
+  [access model](access-model.md#7-denial-behaviour) 7; items 1, 2.
+- Atoms: none.
+- Done when: the pair builds; the stack test runs `pg_upgrade --check`
+  then `--link` through the wrappers and the node serves 19; a
+  wrapper outside the pair's directories is refused with their names.
+- Verification: chunk checks; the upgrade's measurement.
+- Split rule: none expected.
+
+### Chunk 11 — Change checks and the downtime measure
+
+Status: planned
+Wave: 3
+Depends on: wave 2 (chunk 5); capture W3
+Architecture capture: W3: the change checks' inputs (the node pair,
+the expected figures' file chunk 12 writes) and the downtime's figures
+handed to the evaluation.
+Docker: light
+
+- Goal: at the final answer, a change's end state is checked and its
+  downtime measured from the producers' logs against the planned
+  outage.
+- Scope: in: the change checks of 7.2 as sealed checks (target engine,
+  row counts and key checksums against the source when it stopped
+  taking writes, sequences, extensions, the standby, the applications'
+  target, the old node's writes, the budget); the downtime measure
+  (7.4: write and read unavailability per second, degraded time, failed
+  calls and jobs, the window, planned against measured from the press
+  log); `gmctl check` running them.
+- Files: `tools/gm/changes.py`, `tools/gm/downtime.py` (new),
+  `tools/gm/checks.py`, `tools/gm/__init__.py`; `checks/change/`
+  (new); `tools/tests/test_changes.py`, `test_downtime.py` (new),
+  `test_checks.py`.
+- Spec sections: [master spec](master-spec.md#72-change-checks) 7.2,
+  [7.4](master-spec.md#74-downtime-the-objective-measured); item 7.
+- Atoms: none.
+- Done when: each check passes and fails on a throwaway pair of nodes;
+  the measure reads a known outage from a recorded log to the second
+  and splits planned from unplanned.
+- Verification: chunk checks; one run of the checks on a throwaway
+  game, under the lock.
+- Split rule: 11a the change checks; 11b the downtime measure.
+
+### Chunk 12 — The mapping and the reference migration
+
+Status: planned
+Wave: 3
+Depends on: wave 2; capture W3
+Architecture capture: W3 (the expected figures' file).
+Docker: light
+
+- Goal: a schema mission's mapping sources render to the players'
+  Markdown handouts, and the reference migration gives the expected
+  figures the change checks compare with.
+- Scope: in: `gmctl mapping` rendering `mapping/v<n>.yaml` to
+  `mapping-v<n>.md` (pure formatting, the digest), the loader's
+  staleness check, the revision's summary computed from two versions,
+  the reference migration in a scratch database at setup (per table
+  row counts, per column checksums, rejected rows).
+- Files: `tools/gm/mapping.py` (new), `tools/gm/model.py`,
+  `tools/gm/__init__.py`; `tools/tests/test_mapping.py` (new),
+  `test_model.py`.
+- Spec sections: [master spec](master-spec.md#83-schema-to-schema-migration-with-a-mapping)
+  8.3; item 8.
+- Atoms: none.
+- Done when: a stale handout refuses the scenario; the summary lists a
+  test revision's added, removed and changed rows; the reference's
+  figures are reproducible.
+- Verification: chunk checks; the reference's time measured.
+- Split rule: none expected.
+
+### Chunk 13 — The GM's skills, the specs and the game assistant
+
+Status: planned
+Wave: 4
+Depends on: wave 3
+Architecture capture: W4: the scenario document's Changes and Control
+panel sections, which chunks 14 to 16's READMEs are generated with.
+Docker: none
+
+- Goal: the GM designs, sets up, documents and evaluates a game with
+  engines, a panel and a change, and the assistant reads versions and
+  the panel and never presses.
+- Scope: in:
+  - 13a: `scenario-format`, `game-master-setup` (+ `gmctl.md`),
+    `scenario-document` (its two sections), `network-overview` (the
+    System line from the engine), `game-master-evaluation` (change
+    checks, downtime, the press log), `game-master-feedback`;
+    `gm-stance.md` (6.10's wording), `formats.md`, `concept.md`'s
+    glossary, `bricks-and-faults.md`'s Versions family;
+  - 13b: the assistant's two definitions and
+    `.claude/game-assistant.settings.json` (`panel press` and
+    `gm-panel-press` denied, `panel state` and `history` allowed), in
+    one commit.
+- Files: `.claude/skills/{scenario-format,game-master-setup,scenario-document,network-overview,game-master-evaluation,game-master-feedback}/`;
+  `specs/gm-stance.md`, `specs/formats.md`, `specs/concept.md`,
+  `specs/bricks-and-faults.md`; `.claude/agents/game-assistant.md`,
+  `.opencode/agents/game-assistant.md`,
+  `.claude/game-assistant.settings.json`;
+  `tools/tests/test_game_assistant.py`.
+- Spec sections: [master spec](master-spec.md#12-skills-and-documents-to-update)
+  12, [11](master-spec.md#11-the-game-assistant),
+  [6.10](master-spec.md#610-the-stance-reviewed-in-context); items 10, 11.
+- Atoms: none.
+- Done when: the skills name every new key and step; the assistant
+  loads in both tools, reads a 13 node's version and declines a press
+  (a headless check).
+- Verification: chunk checks.
+- Split rule: 13a the skills and specs; 13b the assistant.
+
+### Chunk 14 — Mission: setting up replication
+
+Status: planned
+Wave: 4
+Depends on: 13 (capture W4); waves 1–3
+Architecture capture: none.
+Docker: heavy
+
+- Goal: a short change mission whose change is a streaming standby
+  built by the players (8.1), with traps the build picks from the
+  catalogue.
+- Scope: in: a scenario folder in `scenarios/`, its answer key with a
+  `replication-setup` change and its checks, a routine panel, its
+  generated documents; one short deploy and check by the chunk.
+- Files: `scenarios/<the mission>/` (new).
+- Spec sections: [master spec](master-spec.md#81-setting-up-replication)
+  8.1; item 8.
+- Atoms: none.
+- Done when: it loads, deploys under 30 minutes, and its change checks
+  read present before and fixed after a scripted set-up.
+- Verification: chunk checks; G5's play at the gate.
+- Split rule: none expected.
+
+### Chunk 15 — Mission: an upgrade from 13 to 19 with the panel's cutover
+
+Status: planned
+Wave: 4
+Depends on: 13 (capture W4); waves 1–3
+Architecture capture: none.
+Docker: heavy
+
+- Goal: a short upgrade mission on a 13 source and an empty 19 target,
+  one method in `methods_accepted` (logical replication, the build's
+  default), the cutover through the panel's `cutover` template,
+  downtime measured, traps from catalogues 1 and 3.
+- Scope: in: the scenario folder, a 13 pin (the first build of the 13
+  engine), its answer key's change, panel entries and budget; one
+  short deploy and a scripted cutover by the chunk.
+- Files: `scenarios/<the mission>/` (new).
+- Spec sections: [master spec](master-spec.md#82-postgresql-major-upgrade-13-to-19)
+  8.2, [8.4](master-spec.md#84-coordination-through-the-panel); item 8.
+- Atoms: none.
+- Done when: it loads, deploys fake-aged under 30 minutes, and a
+  scripted cutover passes the change checks with its downtime measured.
+- Verification: chunk checks; G5's play at the gate.
+- Split rule: none expected.
+
+### Chunk 16 — Mission: schema to schema with a revised mapping
+
+Status: planned
+Wave: 4
+Depends on: 13 (capture W4); waves 1–3
+Architecture capture: none.
+Docker: heavy
+
+- Goal: a short schema mission on 19: the legacy and target nodes, the
+  mapping v1 at hand-over and v2 delivered during play, the reference
+  migration, traps from catalogue 2.
+- Scope: in: the scenario folder, its mapping sources and handouts, its
+  answer key; one short deploy and a check of the delivery by the chunk.
+- Files: `scenarios/<the mission>/` (new).
+- Spec sections: [master spec](master-spec.md#83-schema-to-schema-migration-with-a-mapping)
+  8.3; item 8.
+- Atoms: none.
+- Done when: it loads, deploys under 30 minutes, delivers v2 at its
+  time, and a scripted load of the reference passes its checks.
+- Verification: chunk checks; G5's play at the gate.
+- Split rule: none expected.
+
+## Release gate
+
+Against master spec [15](master-spec.md#15-definition-of-done), on
+`dev`, after wave 4's gate (G5), each test under 30 minutes, Docker
+under the lock:
+
+1. Items 1 to 11 on the merged code.
+2. The full unit suite, the bricks' stack tests (`postgres` on 19 and
+   13), the panel's and v1.1's provider and request tests, and the
+   regression smoke on `bookshop-new-server`.
+3. G5's plays stand if nothing merged since touches the panel, the
+   scheduler, the bricks or the missions; otherwise the one touched is
+   played again.
+4. `.tech` with the 13 entry (G4).
+5. Release notes on [v1.2's page](README.md).
+6. `publish-main` from the release commit; its push only on the
+   owner's word.

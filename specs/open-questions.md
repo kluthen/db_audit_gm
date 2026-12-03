@@ -485,7 +485,9 @@ written, until v1.1 is archived.
   `FillError` as the script's failure and logs it; v1.1 fails the fill
   GM-side from that log line, so the brick keeps 0.4.0. Default
   (proposed): at `scheduler`'s next version the fill re-raises its own
-  refusal, so the line is never written. Refs:
+  refusal, so the line is never written. That version is v1.2's 0.5.0
+  (chunk 3; its gate G6, for the owner). Refs:
+  [v1.2 build plan](versions/v1.2/build-plan.md#gates) G6;
   [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
 - **O355** (after v1.1, raised 2026-12-02 from G5, D761) — The put-back
   reload and checks judging runs. The starter packs say to move a job's
