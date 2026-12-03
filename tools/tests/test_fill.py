@@ -113,6 +113,7 @@ class FakeNodes:
         self.on_cover = None            # called at each cover's ALTER (the state then)
         self.restore_fails = False
         self.drop_fails = False
+        self.fill_logs = {}             # {node: its fill log's text}, the default otherwise
 
     def cover_sql(self, node, database, text):
         if text.endswith("COVER-SQL\n"):
@@ -172,8 +173,11 @@ class FakeNodes:
             self.events.append(f"roles {node}")
         if argv and argv[0] == "tar":
             return ExecResult(node, user, "c", 0, b"TAR", b"")
+        if argv == ("cat", f"{fill.JOBS}/{fill.JOBS_FILE}"):
+            return ok((FIXTURE / "nodes" / node / fill.JOBS_FILE).read_text())
         if argv[:1] == ("cat",) and argv[1].endswith(".log"):
-            return ok("2026-11-16T22:00:00Z state state=stopping\n")
+            return ok(self.fill_logs.get(argv[1].rsplit("/", 1)[1][:-4],
+                                         "2026-11-16T22:00:00Z state state=stopping\n"))
         if argv[:1] == ("cat",) and argv[1].endswith(fill.METRICS_SUFFIX):
             return ok('{"at": "x"}\n')
         if argv[:1] == ("cat",) and argv[1].endswith("sequences.json"):
@@ -507,6 +511,93 @@ class TestRun(FilledGame):
             self.fill()
         self.assertEqual(self.st()["fill"]["outcome"], "failed")
         self.assertIn("drop db/shop", self.nodes.events)
+
+    def test_the_fills_own_refusal_in_a_script_fails_the_fill(self):
+        # v1.1 master spec 6.9, spec D753: never appended to a log players read
+        self.nodes.fill_logs["consumer"] = (
+            "2026-11-17T02:00:00Z run job=settle-payments key=settle phase=start\n"
+            "2026-11-17T02:00:00Z error key=settle job=settle-payments sqlstate=- "
+            'message="script: FillError: a statement with positional parameters reads the '
+            "database's clock\"\n"
+            "2026-11-17T02:00:00Z run job=settle-payments key=settle phase=end status=error "
+            "error=FillError ms=1.2\n")
+        with self.assertRaisesRegex(GmError, "the fill failed: .*FillError.*node consumer: job "
+                                             "settle-payments at virtual 2026-11-17T02:00:00Z"
+                                             ".*never resumed"):
+            self.fill()
+        st = self.st()
+        self.assertEqual(st["fill"]["outcome"], "failed")
+        self.assertIn("node consumer: job settle-payments", st["fill"]["reason"])
+        self.assertFalse(self.nodes.ran(lambda r: r["argv"] == ("sh", "-c",
+                                                                f"cat >> {fill.SCHEDLOG}")))
+        self.assertIn("drop db/shop", self.nodes.events)
+        restored = [i for i in st["fill"]["quiet"] if not i["left_off"]]
+        self.assertTrue(all(i.get("restored_at") for i in restored))
+        self.assertEqual(self.nodes.events[-1], "limits 0.25")
+
+    def test_a_scripts_database_error_is_logged_not_a_failure(self):
+        self.nodes.fill_logs["consumer"] = (
+            "2026-11-17T02:00:00Z run job=settle-payments key=settle phase=start\n"
+            "2026-11-17T02:00:00Z error key=settle job=settle-payments sqlstate=53200 "
+            'message="out of memory"\n'
+            "2026-11-17T02:00:00Z run job=settle-payments key=settle phase=end status=error "
+            "sqlstate=53200 ms=1.2\n"
+            "2026-11-17T03:00:00Z run job=report key=r phase=end status=error "
+            "error=ValueError ms=1.0\n")
+        result = self.fill()
+        self.assertTrue(result.ok, result.text())
+        appended = self.nodes.ran(lambda r: r["argv"] == ("sh", "-c", f"cat >> {fill.SCHEDLOG}"))
+        self.assertIn("sqlstate=53200", [r for r in appended if r["node"] == "consumer"][0]["stdin"])
+
+    def capacity_fault(self, runner="consumer", job="accounting-export"):
+        """fixture-fill with a planted capacity-undersized-server instance
+        f9 on `runner`'s `job` beside f8."""
+        real = fill.fault_instances
+
+        def instances(scenario, impl=None):
+            inst = {"id": "f9", "node": runner,
+                    "parameters": {"type": "std.s", "runner": runner, "job": job,
+                                   "key": "reports.export"}}
+            return real(scenario, impl) + [(inst, SimpleNamespace(id=fill.CAPACITY_UNDERSIZED,
+                                                                  data={}))]
+        history = model.instance_history
+        for patch in (mock.patch.object(fill, "fault_instances", instances),
+                      mock.patch.object(model, "instance_history", lambda sc, iid: (
+                          None if iid == "f9" else history(sc, iid)))):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_a_capacity_faults_job_is_left_out_of_the_fill(self):
+        # v1.1 master spec 6.9, 10.5, spec D754: the fill's nights hold no run of it
+        self.capacity_fault()
+        self.assertEqual(self.plan().omitted, {"consumer": ["accounting-export"]})
+        result = self.fill()
+        self.assertTrue(result.ok, result.text())
+        jobs = f"{fill.WORK}/omitted/consumer/{fill.JOBS_FILE}"
+        self.assertEqual(self.nodes.config["nodes"]["consumer"]["jobs"], jobs)
+        self.assertEqual(self.nodes.config["nodes"]["producer"]["jobs"],
+                         f"{fill.JOBS}/{fill.JOBS_FILE}")
+        written = self.nodes.ran(lambda r: r["node"] == "producer" and r["argv"][:2] == (
+            "sh", "-c") and r["argv"][2].endswith(f"cat > {jobs}"))
+        self.assertEqual(len(written), 2)       # at the start, then again before the pause's GO
+        for w in written:
+            self.assertEqual([j["name"] for j in yaml.safe_load(w["stdin"])["jobs"]],
+                             ["nightly-rollup"])
+
+    def test_the_fill_node_runs_its_own_jobs_in_place_without_the_fault(self):
+        self.assertEqual(self.plan().omitted, {})
+        self.capacity_fault(runner="producer", job="close-day")
+        p = self.plan()
+        self.assertEqual(fill.program_input(p, {"producer": "", "consumer": ""}, None)
+                         ["nodes"]["producer"]["jobs"],
+                         f"{fill.WORK}/omitted/producer/{fill.JOBS_FILE}")
+
+    def test_a_capacity_faults_job_missing_from_its_runner_is_refused(self):
+        self.capacity_fault(job="settle-payments")
+        with self.assertRaisesRegex(GmError, "f9 .*no job 'settle-payments' in scheduler node "
+                                             "'consumer'"):
+            self.fill()
+        self.assertNotIn("fill", self.st() or {})
 
     def test_no_cron_daemon_no_item(self):
         self.nodes.cron_up = False

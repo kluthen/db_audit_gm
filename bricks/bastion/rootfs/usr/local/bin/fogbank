@@ -22,7 +22,9 @@
 # Exit status: 0 (a write verb: its outcome `done`), 1 when the state
 # cannot be read or names no such server, or a request's outcome is
 # `refused` or `failed` or does not come within 60 s, 2 on a usage error
-# or a request the wrapper refuses as malformed. It imitates nothing of
+# or a request the wrapper refuses with nothing submitted: malformed (its
+# exit 2) or over the game's request limits (its exit 3; master spec 8.7,
+# interfaces §13.2). It imitates nothing of
 # any real cloud's CLI.
 use strict;
 use warnings;
@@ -375,7 +377,7 @@ sub request {
         $why =~ s/\s+\z//;
         $why = "the request could not be submitted (exit $rc)" if $why eq '';
         print STDERR "fogbank: $why\n";
-        exit($rc == 2 ? 2 : 1);
+        exit($rc == 2 || $rc == 3 ? 2 : 1);
     }
     local $| = 1;
     print "submitted: request $id\n";

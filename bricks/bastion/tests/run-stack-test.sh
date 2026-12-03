@@ -88,6 +88,16 @@
 #     provider rewrites re-rendered within seconds; after a restart, /run
 #     holds the initial state again; pgBadger, as player, on a fixture log
 #     (tests/fixtures/pgbadger-sample.log) into ~/reports/.
+#   - 0.9.0, the request limits (v1.1 master spec 8.7; interfaces §13.2):
+#     off, 17 pending requests written, a form with a foreign Origin posts,
+#     no POST gets 429; with GM_REQUEST_LIMITS=on (docker service update),
+#     the flag file, 20 concurrent requests of which 16 written and 4
+#     refused with exit 3, the 17th refused (exit 3, nothing written), the
+#     CLI's exit 2 and the form's 429 with the text, a foreign Origin,
+#     `Origin: null` or a cross-site Sec-Fetch-Site 403 before any wrapper
+#     runs, a burst of POSTs past 12 a minute plus 6 nginx's 429 page while
+#     the request's page (GET) is never limited; any other value stops the
+#     start; then off again.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), both images built locally:
@@ -1289,6 +1299,141 @@ gm cat /run/fogbank/state.json | cmp -s - "$FOGBANK_STATE" && [ "$(web "$URL/con
     || fail "after a restart: the state or the pages not the initial state's"
 out=$(pb gm-validate 2>&1); rc=$?
 [ "$rc" -eq 0 ] && pass "gm-validate green with Fogbank servers" || fail "validator with Fogbank: exit $rc: $out"
+
+# --- the request limits, a game option (0.9.0; master spec 8.7; interfaces
+# §13.2): off, nothing limited; on, the wrapper's 16 pending, the CLI's
+# exit 2, the form's 429 and origin check, nginx's limit on POST alone.
+pending_count() { gm sh -c "ls -A $SPOOL/requests $SPOOL/processing" | grep -c '\.json$'; }
+empty_spool() { gm sh -c "rm -f $SPOOL/requests/* $SPOOL/processing/*"; }
+SAME="http://127.0.0.1:$WPORT"
+LIMIT_TEXT='too many requests waiting (16); submit again once some are done'
+FOREIGN_TEXT='this form must be sent from the Fogbank console'
+NGINX_TEXT='Too many requests: wait a minute, then submit again.'
+# Off (this container: no GM_REQUEST_LIMITS).
+w=$(gm grep -c limit_req /run/web-front/nginx.conf || true)
+! gm test -e /run/fogbank/request-limits && [ "$w" = 0 ] \
+    && pass "limits off: no /run/fogbank/request-limits, no limit_req in nginx.conf" \
+    || fail "limits off: the flag file or limit_req present ($w)"
+empty_spool
+bad=0
+for n in $(seq 1 17); do asp reboot bookings >/dev/null 2>&1 || bad=$((bad + 1)); done
+w=$(pending_count)
+[ "$bad" = 0 ] && [ "$w" = 17 ] && pass "limits off: 17 pending requests written" \
+    || fail "limits off: $bad refused, $w pending"
+code=$(form -H 'Origin: http://elsewhere.example' -H 'Sec-Fetch-Site: cross-site' \
+    -d 'kind=fogbank&verb=reboot&server=bookings')
+w=$(pending_count)
+[ "$code" = 303 ] && [ "$w" = 18 ] && pass "limits off: a form with a foreign Origin and Sec-Fetch-Site cross-site posts (303)" \
+    || fail "limits off: the foreign form $code, $w pending"
+empty_spool
+codes=
+for n in $(seq 1 25); do codes="$codes $(form -d 'kind=panel')"; done
+case $codes in
+    *429*) fail "limits off: a POST got 429 ($codes)" ;;
+    *) pass "limits off: 25 POSTs at once, none 429" ;;
+esac
+# On: the variable as render passes it; the container restarted.
+info "restarting the bastion with GM_REQUEST_LIMITS=on"
+docker service update --detach --env-add GM_REQUEST_LIMITS=on "$BASTION" >/dev/null 2>&1
+if B7=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with the request limits on healthy ($B7)"
+    B=$B7
+else
+    fail "bastion with the request limits on not healthy"
+fi
+m=$(gm stat -c '%a %U:%G' /run/fogbank/request-limits 2>&1)
+[ "$m" = "444 root:root" ] && [ "$(gm cat /run/fogbank/request-limits)" = on ] \
+    && gm grep -q 'limit_req zone=fogbank_request burst=6 nodelay;' /run/web-front/nginx.conf \
+    && gm grep -q 'limit_req_zone $fogbank_request_limit zone=fogbank_request:1m rate=12r/m;' /run/web-front/nginx.conf \
+    && pass "limits on: /run/fogbank/request-limits root 0444 holding on, nginx's limit_req" \
+    || fail "limits on: the flag file ($m) or nginx's limit missing"
+# The wrapper: 20 at once from an empty spool, the count under the lock.
+empty_spool
+for n in $(seq 1 20); do
+    (asp reboot bookings >/dev/null 2>"$tmp/race.$n"; echo $? > "$tmp/race.$n.rc") &
+done
+wait
+ok=0; over=0
+for n in $(seq 1 20); do
+    case $(cat "$tmp/race.$n.rc") in
+        0) ok=$((ok + 1)) ;;
+        3) grep -qxF "$LIMIT_TEXT" "$tmp/race.$n" && over=$((over + 1)) ;;
+    esac
+done
+w=$(pending_count)
+[ "$ok" = 16 ] && [ "$over" = 4 ] && [ "$w" = 16 ] \
+    && pass "limits on: 20 concurrent requests, 16 written, 4 refused with exit 3 (the count under the lock)" \
+    || fail "limits on: concurrent: $ok written, $over over the limit, $w pending"
+gm sh -c "for f in \$(ls $SPOOL/requests | head -n 8); do mv $SPOOL/requests/\$f $SPOOL/processing/; done"
+out=$(asp reboot bookings 2>&1 >/dev/null); rc=$?
+w=$(pending_count)
+[ "$rc" = 3 ] && [ "$out" = "$LIMIT_TEXT" ] && [ "$w" = 16 ] \
+    && pass "limits on: the 17th pending (8 in processing/) refused, exit 3, nothing written ($out)" \
+    || fail "limits on: the 17th: exit $rc [$out], $w pending"
+out=$(asp reboot nowhere/x 2>&1 >/dev/null); rc=$?
+[ "$rc" = 2 ] && pass "limits on: a malformed request still exit 2" || fail "limits on: malformed: $rc $out"
+out=$(timeout 30 ssh $SSH_OPTS player@127.0.0.1 fogbank reboot bookings </dev/null 2>&1); rc=$?
+w=$(pending_count)
+[ "$rc" = 2 ] && [ "$out" = "fogbank: $LIMIT_TEXT" ] && [ "$w" = 16 ] \
+    && pass "limits on: fogbank reboot over the limit: the text, exit 2, nothing submitted" \
+    || fail "limits on: fogbank over the limit: exit $rc [$out], $w pending"
+code=$(form -H "Origin: $SAME" -H 'Sec-Fetch-Site: same-origin' -d 'kind=fogbank&verb=reboot&server=bookings')
+w=$(pending_count)
+[ "$code" = 429 ] && grep -qF "<p class=\"outcome\">$LIMIT_TEXT</p>" "$tmp/b" \
+    && grep -qF '<h2>Request not submitted</h2>' "$tmp/b" && [ "$w" = 16 ] \
+    && pass "limits on: the form over the limit: 429, Request not submitted, the text" \
+    || fail "limits on: the form over the limit: $code, $(grep -o '<p class="outcome">.*</p>' "$tmp/b"), $w pending"
+empty_spool
+# The form handler's origin check: 403 before any wrapper runs.
+for hdr in 'Origin: http://elsewhere.example' 'Origin: null' "Origin: http://127.0.0.1:$((WPORT + 1))" \
+           'Sec-Fetch-Site: cross-site' 'Sec-Fetch-Site: same-site'; do
+    form_err 403 "$FOREIGN_TEXT" -H "$hdr" -d 'kind=fogbank&verb=reboot&server=bookings'
+done
+code=$(form -H "Origin: HTTP://127.0.0.1:$WPORT" -H 'Sec-Fetch-Site: same-origin' \
+    -d 'kind=fogbank&verb=reboot&server=bookings')
+w=$(pending_count)
+[ "$code" = 303 ] && [ "$w" = 1 ] && pass "limits on: a same-origin form posts (303)" \
+    || fail "limits on: the same-origin form: $code, $w pending"
+empty_spool
+# nginx: a burst of POSTs past 12 a minute plus 6 gets 429 and the static
+# page; the request's page (GET) never does.
+sleep 30
+codes=
+for n in $(seq 1 25); do codes="$codes $(form -d 'kind=panel')"; done
+n429=$(printf '%s\n' $codes | grep -c '^429$' || true)
+form -d 'kind=panel' >/dev/null
+if [ "$n429" -ge 10 ] && grep -qF "<p class=\"outcome\">$NGINX_TEXT</p>" "$tmp/b" \
+   && grep -qF '<h1>Fogbank console</h1>' "$tmp/b" && [ -z "$(spool_files)" ]; then
+    pass "limits on: a burst of 25 POSTs, $n429 refused by nginx with 429 and its page"
+else
+    fail "limits on: the burst: codes$codes; $(grep -o '<p class="outcome">.*</p>' "$tmp/b")"
+fi
+codes=
+for n in $(seq 1 25); do codes="$codes $(web "$URL/console/request?kind=fogbank&id=20261124T150202Z-000000")"; done
+case $codes in
+    *429*) fail "limits on: a GET of the request's page got 429 ($codes)" ;;
+    *) pass "limits on: 25 GETs of the request's page right after, none 429" ;;
+esac
+# Any other value stops the start; then off again, as before.
+info "GM_REQUEST_LIMITS=yes"
+docker service update --detach --env-add GM_REQUEST_LIMITS=yes "$BASTION" >/dev/null 2>&1
+i=0; found=0
+while [ "$i" -lt 90 ]; do
+    if docker service logs "$BASTION" 2>&1 \
+        | grep -qF "gm-entrypoint: fatal: GM_REQUEST_LIMITS: 'yes' is not on (or absent)"; then
+        found=1; break
+    fi
+    sleep 3; i=$((i + 3))
+done
+[ "$found" = 1 ] && pass "GM_REQUEST_LIMITS=yes: the start refused" || fail "no refusal of GM_REQUEST_LIMITS=yes in the logs"
+info "removing GM_REQUEST_LIMITS"
+docker service update --detach --env-rm GM_REQUEST_LIMITS "$BASTION" >/dev/null 2>&1
+if B8=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion without the request limits healthy again ($B8)"
+    B=$B8
+else
+    fail "bastion without the request limits not healthy again"
+fi
 
 # --- partners.md naming a credential with no secret: the container is refused -----
 info "partners.md back, its credential's secret not mounted"

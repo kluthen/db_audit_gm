@@ -11,6 +11,11 @@
   },
   "autoMemoryEnabled": false,
   "permissions": {
-    "deny": ["Bash(psql:*)", "Bash(docker:*)", "Bash(tools/gmctl:*)"]
+    "deny": [
+      "Bash(psql:*)", "Bash(docker:*)", "Bash(tools/gmctl:*)",
+      "Bash(*fogbank resize*)", "Bash(*fogbank reboot*)",
+      "Bash(*fogbank set-param*)", "Bash(*fogbank enable-extension*)",
+      "Bash(*fogbank logs*--download*)", "Bash(*gm-fogbank-request*)"
+    ]
   }
 }

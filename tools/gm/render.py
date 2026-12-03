@@ -99,6 +99,8 @@ its kind: a `managed-db` server is a `postgres` node in the brick's managed
 mode. In a scenario with servers, render writes the bastion's initial
 state, `local/<playground>/fogbank-state.json` (initial_fogbank_state: the
 state file's static keys, the price list among them), mounted as a config.
+When `fit` turned the game's request limits on (master spec 8.7,
+interfaces §13.1), the bastion alone gets `GM_REQUEST_LIMITS=on`.
 """
 
 import datetime
@@ -534,7 +536,7 @@ def planting_seconds(inst, span):
     return int(m.group(1)) * 3600 if m else span
 
 
-def fake_timeline(scenario, planned, floor=None, left_out=()):
+def fake_timeline(scenario, planned, floor=None, left_out=(), hand_run=()):
     """A fake game's timeline from the planned hand-over `planned` (master
     spec 9.3, 9.6; capture W2 item 7), the one function: `virtual_t0` (H
     minus the scenario's declared aging, `aging.minimum`), `anchor` (H
@@ -546,7 +548,10 @@ def fake_timeline(scenario, planned, floor=None, left_out=()):
     spec D532), and for each instance its fault plants in the tail (`plant_in:
     tail`) its planting moment to H, never less than its aging minimum.
     Instances in `left_out` (the harness's) are neither counted nor
-    refused. GmError when the tail is not shorter than the aging."""
+    refused. Instances in `hand_run` (the harness's `--test-hand-run`, spec
+    D752) stay selected and planted, their `tail_covers` neither sizing
+    the tail nor refusing it: the harness runs their job by hand inside it.
+    GmError when the tail is not shorter than the aging."""
     aging = scenario.data.get("aging") or {}
     span = parse_duration(aging["minimum"])
     designed = str(aging.get("handover_at"))
@@ -563,7 +568,7 @@ def fake_timeline(scenario, planned, floor=None, left_out=()):
         fake = fault_fake_aging(scenario.faults[inst["id"]].data)
         if fake.tail_minimum:
             tail = max(tail, int(fake.tail_minimum))
-        for cover in fake.tail_covers:
+        for cover in () if inst["id"] in hand_run else fake.tail_covers:
             tail = max(tail, lead + covers_seconds(cover, designed))
         if fake.plant_in == "tail":
             minimum = instance_minimum(scenario, inst)
@@ -733,6 +738,7 @@ def service_environment(brick, node, nodes=None):
 # --- Fogbank Cloud's servers (v1.1 capture W2 §1, §4) ------------------------
 
 PROVIDER_KIND_VARIABLE = "GM_PROVIDER_KIND"
+REQUEST_LIMITS_VARIABLE = "GM_REQUEST_LIMITS"     # the bastion's, when on (interfaces §13.1)
 KIND_LABEL, TYPE_LABEL = "fogbank.kind", "fogbank.type"
 STATE_FORMAT = 1
 STATE_KIND = "fogbank"
@@ -902,6 +908,7 @@ def build_stack(scenario, impl, held=False):
     (v1.1 master spec 6.3, 6.9; spec D718)."""
     zero = set(held_nodes(impl, held))
     gid = impl["game_id"]
+    limited = localimpl.bastion_node(scenario) if localimpl.request_limits(impl) else None
     network = localimpl.network_name(scenario)
     params = localimpl.node_parameters(scenario)
     services, volumes, configs, secrets = {}, {}, {}, {}
@@ -928,6 +935,8 @@ def build_stack(scenario, impl, held=False):
             choices["provider_kind"] = labels[KIND_LABEL]
         svc["environment"] = service_environment(brick, choices,
                                                  {n["name"] for n in scenario.nodes})
+        if name == limited:
+            svc["environment"][REQUEST_LIMITS_VARIABLE] = "on"
         svc["healthcheck"] = _healthcheck(brick["healthcheck"])
         if inode["published_ports"]:
             svc["ports"] = [{"target": p["target"], "published": p["published"],
@@ -997,6 +1006,7 @@ class RenderResult:
     left_out: list = field(default_factory=list)
     record: dict = None                 # a fake game's restart record, as written
     tail_floor: str = None              # the harness's --test-tail-floor
+    hand_run: list = field(default_factory=list)    # the harness's --test-hand-run
 
     def text(self):
         out = [f"Game {self.game_id}: rendered.",
@@ -1022,6 +1032,9 @@ class RenderResult:
                            "checked; its seed changes kept)")
         if self.tail_floor:
             out.append(f"  test harness: the tail's floor capped at {self.tail_floor}")
+        if self.hand_run:
+            out.append(f"  test harness: {', '.join(self.hand_run)} run by hand in the tail "
+                       "(planted and checked; their tail_covers not sizing the tail)")
         if self.left_out:
             out.append(f"  test harness: {', '.join(self.left_out)} left out (never planted or "
                        "checked; their seed changes kept)")
@@ -1064,8 +1077,10 @@ def _check_fit(scenario, impl, playground):
     if any([c for c in inode["configs"] if c.get("kind") == localimpl.BRICK_DOC_CONFIG]
            != docs.get(name, []) for name, inode in impl["nodes"].items()):
         raise GmError("the brick pages changed since gmctl fit: fit again")
-    if impl.get(localimpl.PROVIDER) != localimpl.provider_block(
-            scenario, localimpl.reservation_ratio(impl)):
+    recorded = impl.get(localimpl.PROVIDER)
+    if isinstance(recorded, dict):      # the request limits are the game's, not the scenario's
+        recorded = {k: v for k, v in recorded.items() if k != localimpl.REQUEST_LIMITS}
+    if recorded != localimpl.provider_block(scenario, localimpl.reservation_ratio(impl)):
         raise GmError("the scenario's servers (provider: kind, type or storage) changed since "
                       "gmctl fit: fit again")
     state = localimpl.fogbank_state_configs(scenario, playground, impl["game_id"])
@@ -1098,7 +1113,7 @@ def parse_tail_floor(text):
 
 
 def render(scenario_dir, playground, handover=None, catalog_root=REPO_ROOT, test_leave_out=None,
-           aging=REAL_AGING, test_tail_floor=None):
+           aging=REAL_AGING, test_tail_floor=None, test_hand_run=None):
     """Write stack.yml, envelopes/<node>.conf, mounted/ and rendered/, and
     implementation.yaml's `timeline`; stage `rendered`. `handover` (the
     planned hand-over, `--handover`) is required with scheduler nodes.
@@ -1112,11 +1127,17 @@ def render(scenario_dir, playground, handover=None, catalog_root=REPO_ROOT, test
     `refused`) and the restart record; `real` removes a leftover record.
     `test_tail_floor` (the undocumented `--test-tail-floor`, the harness's
     alone, fake only): the tail's floor capped, recorded in
-    `test_harness_override.tail_floor`."""
+    `test_harness_override.tail_floor`. `test_hand_run` (the undocumented
+    `--test-hand-run`, the harness's alone, fake only; spec D752): instance
+    ids, comma-separated, kept selected, planted and checked while their
+    `tail_covers` no longer size the tail; recorded in
+    `test_harness_override.hand_run`."""
     if aging not in AGING_MODES:
         raise GmError(f"--aging {aging}: give {' or '.join(AGING_MODES)}")
     if test_tail_floor is not None and aging != FAKE_AGING:
         raise GmError("--test-tail-floor caps a fake game's tail: give --aging fake")
+    if test_hand_run is not None and aging != FAKE_AGING:
+        raise GmError("--test-hand-run shapes a fake game's tail: give --aging fake")
     floor = parse_tail_floor(test_tail_floor) if test_tail_floor is not None else None
     ldir = localimpl.local_dir(scenario_dir, playground)
     if localimpl.read_state(ldir) is None:
@@ -1139,9 +1160,12 @@ def render(scenario_dir, playground, handover=None, catalog_root=REPO_ROOT, test
         if planned <= now:
             raise GmError(f"--handover {iso(planned)} is not in the future (it is {iso(now)})")
     leave_out = parse_leave_out(scenario, test_leave_out)
+    hand_run = parse_leave_out(scenario, test_hand_run, "--test-hand-run")
     override = {}
     if leave_out:
         override["leave_out"] = leave_out
+    if hand_run:
+        override["hand_run"] = hand_run
     if floor is not None:
         override["tail_floor"] = duration_word(floor)
     if override:
@@ -1150,7 +1174,7 @@ def render(scenario_dir, playground, handover=None, catalog_root=REPO_ROOT, test
         impl.pop(localimpl.TEST_OVERRIDE, None)
     fake, record = None, None
     if aging == FAKE_AGING:
-        fake = fake_timeline(scenario, planned, floor, leave_out)
+        fake = fake_timeline(scenario, planned, floor, leave_out, hand_run)
         if from_iso(fake["anchor"]) <= now:
             raise GmError(f"--handover {iso(planned)}: the anchor, {fake['anchor']} (the "
                           f"hand-over minus the tail, {fake['tail']}), has passed: the fill runs "
@@ -1178,19 +1202,20 @@ def render(scenario_dir, playground, handover=None, catalog_root=REPO_ROOT, test
     localimpl.set_stage(ldir, "rendered")
     return RenderResult(impl["game_id"], ldir, stack_file, envelope_files, node_config_files,
                         rendered_files, timeline, warning, leave_out, record,
-                        override.get("tail_floor"))
+                        override.get("tail_floor"), hand_run)
 
 
-def parse_leave_out(scenario, text):
-    """`--test-leave-out <id>[,<id>...]` -> the ids, in `fault_instances`
-    order; GmError naming one the scenario lacks."""
+def parse_leave_out(scenario, text, flag="--test-leave-out"):
+    """`--test-leave-out <id>[,<id>...]` (or `flag`'s, `--test-hand-run`'s)
+    -> the ids, in `fault_instances` order; GmError naming one the scenario
+    lacks."""
     if text is None:
         return []
     ids = [i.strip() for i in str(text).split(",") if i.strip()]
     known = [inst["id"] for inst in scenario.data.get("fault_instances") or []]
     unknown = [i for i in ids if i not in known]
     if unknown or not ids:
-        raise GmError(f"--test-leave-out {text}: not a fault instance of the scenario: "
+        raise GmError(f"{flag} {text}: not a fault instance of the scenario: "
                       f"{', '.join(unknown) or 'none given'} (it has {', '.join(known) or 'none'})")
     return [i for i in known if i in ids]
 

@@ -34,14 +34,22 @@ virtual clock from the virtual T0 to the anchor:
      is off, the naptime is a GM-marked line of the provider's include
      (`managed.gm_lines_script`), its restore the line's removal, a root
      script (spec D694);
-  4. the program: its JSON on standard input, a `PAUSE <instant>` at each
+  4. the program: its JSON on standard input (a planted
+     `capacity-undersized-server` instance's job left out of its runner's
+     jobs.yaml, v1.1 master spec 6.9, 10.5, spec D754: the fill's nights
+     hold no run of it), a `PAUSE <instant>` at each
      `state` fault instance's virtual planting (its inject scripts run
      unchanged on their nodes with fix 11's session means at the pause's
      virtual instant, PGOPTIONS; recorded under `plantings.<id>`, attempt
      `by: fill` at the real instant with `virtual_at`, `planted_at` the
      virtual instant; then the cover's look again: a routine the planting
      replaced or added is covered), then `DONE` or `FAILED`;
-  5. the outputs: each node's log lines appended to its
+  5. the outputs, after the fill's own refusals are looked for: a run line
+     carrying `error=FillError` on any node (a statement a job's script
+     could not bind to the virtual instant) fails the fill, naming the node
+     and the job, before any log is appended (v1.1 master spec 6.9, spec
+     D753: never a line in a log players read); then each node's log lines
+     appended to its
      `/var/log/scheduler/scheduler.log`, its sequences' positions installed
      for the tail's program, its metrics record kept in
      `local/<playground>/fill/<node>.metrics.jsonl` (read by `gmctl
@@ -432,6 +440,7 @@ class FillPlan:
     overrides: dict                 # {node: {connection: {target, pool}}}
     sessions: dict                  # {(postgres node, database): sorted roles}
     visits: list                    # exporter_visits' entries, no password
+    omitted: dict = field(default_factory=dict)     # {runner: [job]} the fill leaves out (D754)
 
 
 def _instant(value, what):
@@ -525,6 +534,45 @@ def queue_plan(scenario, impl, playground, vt0, anchor, pauses, scheduler_nodes)
     return out
 
 
+# A planted capacity-undersized-server instance's job is left out of the fill
+# on its runner (v1.1 master spec 6.9, 10.5; spec D754): the fill's raised
+# limits would let it complete and write the night the fault says is
+# missing. Its genuine runs are the tail's.
+CAPACITY_UNDERSIZED = "capacity-undersized-server"
+
+
+def omitted_jobs(scenario, impl, jobs_of):
+    """{runner: [job]}: each selected `capacity-undersized-server` instance's
+    `job` on its `runner` (fault_instances: the harness's and the refused
+    ones not planted, so not left out). `jobs_of`: {scheduler node: its
+    jobs.yaml as loaded}. GmError when the runner is no scheduler node of
+    the game or its jobs.yaml has no such job (nothing to leave out: the
+    job would run in the fill)."""
+    out = {}
+    for inst, fault in fault_instances(scenario, impl):
+        if fault.id != CAPACITY_UNDERSIZED:
+            continue
+        params = inst.get("parameters") or {}
+        runner, job = params.get("runner"), params.get("job")
+        names = [j.get("name") for j in (jobs_of.get(runner) or {}).get("jobs") or []
+                 if isinstance(j, dict)]
+        if runner not in jobs_of or job not in names:
+            raise GmError(f"fault instance {inst['id']} ({CAPACITY_UNDERSIZED}): no job {job!r} in "
+                          f"scheduler node {runner!r}'s {JOBS_FILE}: the fill cannot leave it out")
+        out.setdefault(runner, [])
+        if job not in out[runner]:
+            out[runner].append(job)
+    return out
+
+
+def without_jobs(text, names, where):
+    """A jobs.yaml's text without the jobs named `names`."""
+    doc = _yaml(text, where)
+    doc["jobs"] = [j for j in doc.get("jobs") or []
+                   if not (isinstance(j, dict) and j.get("name") in names)]
+    return yaml.safe_dump(doc, sort_keys=False, default_flow_style=False, width=100)
+
+
 def plan_fill(scenario, impl, st, playground, record, poolers, now):
     """The fill's plan from the game's files (and the poolers' live
     pgbouncer.ini, parsed): every refusal before anything changes."""
@@ -542,11 +590,12 @@ def plan_fill(scenario, impl, st, playground, record, poolers, now):
         raise GmError("the game has no scheduler node: nothing to fill")
     pg_nodes = [n["name"] for n in _nodes(scenario, impl, model.POSTGRES_BRICK)
                 if localimpl.standby_of(n) is None]
-    service_times, overrides, sessions = {}, {}, {}
+    service_times, overrides, sessions, jobs_of = {}, {}, {}, {}
     for n in sched:
         name = n["name"]
         schedule = _yaml(_seed_text(scenario, playground, n, SCHEDULE_FILE), f"{name}'s schedule")
         jobs = _yaml(_seed_text(scenario, playground, n, JOBS_FILE), f"{name}'s {JOBS_FILE}")
+        jobs_of[name] = jobs
         service_times[name] = read_service_times(scenario, name, schedule_keys(schedule, jobs))
         overrides[name], used = connection_plan(name, schedule, pg_nodes, poolers)
         for pg, database, role in used:
@@ -558,16 +607,39 @@ def plan_fill(scenario, impl, st, playground, record, poolers, now):
         queue=queue_plan(scenario, impl, playground, vt0, anchor, pauses, sched),
         service_times=service_times, overrides=overrides,
         sessions={k: sorted(v) for k, v in sorted(sessions.items())},
-        visits=exporter_visits(scenario, playground, impl, pg_nodes))
+        visits=exporter_visits(scenario, playground, impl, pg_nodes),
+        omitted=omitted_jobs(scenario, impl, jobs_of))
+
+
+# A fill's own refusal inside a job's script (v1.1 master spec 6.9, spec
+# D753): the program logs it as the script's error, `error=FillError` on the
+# run's end line; gmctl fill fails on it rather than append it to a log
+# players read. The scheduler's side is O354's.
+FILL_REFUSAL = "error=FillError"
+
+
+def fill_refusals(log):
+    """[(virtual instant, job)]: each run line of a fill log carrying
+    FILL_REFUSAL."""
+    out = []
+    for line in (log or "").splitlines():
+        parts = line.split()
+        if len(parts) > 2 and parts[1] == "run" and FILL_REFUSAL in parts[2:]:
+            job = next((p[4:] for p in parts[2:] if p.startswith("job=")), "?")
+            out.append((parts[0], job))
+    return out
 
 
 def node_paths(plan, node):
     """Where the program reads and writes a node's files in the fill
     node's container: the fill node's own files in place, the others'
-    copies under WORK."""
+    copies under WORK; a runner's jobs.yaml without the jobs the fill
+    leaves out (plan.omitted) under WORK."""
     own = node == plan.fill_node
     repo = REPOSITORY if own else f"{WORK}/nodes/{node}/repository"
     jobs = f"{JOBS}/{JOBS_FILE}" if own else f"{WORK}/nodes/{node}/jobs/{JOBS_FILE}"
+    if node in plan.omitted:
+        jobs = f"{WORK}/omitted/{node}/{JOBS_FILE}"
     return {"repository": repo, "jobs": jobs, "log": f"{WORK}/out/{node}.log",
             "metrics": f"{WORK}/out/{node}{METRICS_SUFFIX}",
             "sequences": f"{WORK}/state/{node}/sequences.json"}
@@ -968,8 +1040,10 @@ class FillRun:
 
     def stage_files(self, sequences=None):
         """The other scheduler nodes' repository and jobs, copied into WORK on
-        the fill node (again before each GO: a planting may change them);
-        with `sequences`, the folders and each node's sequences' state."""
+        the fill node (again before each GO: a planting may change them),
+        and each runner's jobs.yaml without the jobs the fill leaves out
+        (plan.omitted, spec D754); with `sequences`, the folders and each
+        node's sequences' state."""
         fill = self.plan.fill_node
         if sequences is not None:
             _check(self.nodes.run(fill, "root", stdin=f"set -eu\nrm -rf {WORK}\n"
@@ -994,6 +1068,14 @@ class FillRun:
                                   argv=("sh", "-c", f"rm -rf {dest} && mkdir -p {dest} && "
                                                     f"tar -C {dest} -xf -")),
                    f"node {fill}: {node}'s repository and jobs")
+        for node, names in self.plan.omitted.items():
+            r = _check(self.nodes.run(node, "root", argv=("cat", f"{JOBS}/{JOBS_FILE}")),
+                       f"node {node}: its {JOBS_FILE}")
+            text = without_jobs(_text(r), names, f"node {node}'s {JOBS_FILE}")
+            dest = posixpath.dirname(node_paths(self.plan, node)["jobs"])
+            _check(self.nodes.run(fill, "root", stdin=text, argv=(
+                "sh", "-c", f"set -eu; mkdir -p {dest}; cat > {dest}/{JOBS_FILE}")),
+                f"node {fill}: {node}'s {JOBS_FILE} without {', '.join(names)} (spec D754)")
 
     def plant(self, at):
         """The pause at virtual `at`: each instance due there, its inject run
@@ -1053,10 +1135,20 @@ class FillRun:
         fill = self.plan.fill_node
         fdir = Path(self.ldir) / FILL_DIR
         fdir.mkdir(parents=True, exist_ok=True)
+        logs, refusals = {}, []
         for node in self.plan.nodes:
             paths = node_paths(self.plan, node)
-            log = _check(self.nodes.run(fill, "root", argv=("cat", paths["log"])),
-                         f"node {fill}: {node}'s fill log")
+            logs[node] = _check(self.nodes.run(fill, "root", argv=("cat", paths["log"])),
+                                f"node {fill}: {node}'s fill log")
+            refusals += [f"node {node}: job {job} at virtual {at}"
+                         for at, job in fill_refusals(_text(logs[node]))]
+        if refusals:
+            raise GmError(f"the fill's own refusal ({FILL_REFUSAL}) in a job's script, a "
+                          f"statement it could not bind to the virtual instant: "
+                          f"{'; '.join(refusals)}")
+        for node in self.plan.nodes:
+            paths = node_paths(self.plan, node)
+            log = logs[node]
             _check(self.nodes.run(node, "root", stdin=log.stdout,
                                   argv=("sh", "-c", f"cat >> {SCHEDLOG}")),
                    f"node {node}: appending to {SCHEDLOG}")

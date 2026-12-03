@@ -1013,3 +1013,447 @@ push"), 2026-11-28; worktree `v1.1-w3` and branches `v1.1-w3`,
 **Where v1.1 stands**: waves 1, 2, 3 merged into `dev`; wave 4 (10, 11,
 plus the flood cap option) next, in a fresh session: read the model, the
 plan's header, gates, waves and deltas, and this entry.
+
+## Wave 4 (started 2026-12-02)
+
+Branch `v1.1-w4` cut from `dev` `6578d4b`, worktree
+`~/work/db_audit_gm-wt/v1.1-w4`. Chunks 10, 11 (κ = 1), plus the
+request flood cap option once spec-writer places it.
+- **No wave preflight**: the repository keeps no intent record (plan,
+  Read first). Capture W4 (the scenario document's "Fogbank Cloud"
+  section) is recorded by spec-writer in
+  [fogbank-interfaces.md](fogbank-interfaces.md), as W2 and W3 were,
+  before chunk 10 is briefed.
+- Sent to spec-writer: the owner's 2026-11-28 rulings (push both,
+  reversing D575's last clause; the flood cap, the nginx rate limit and
+  the CSRF check as an optional game option the GM sets at setup),
+  their placement in wave 4, and capture W4.
+
+**Plan v12** (spec-writer `4747022`, spec D726–D729): D726 push both
+(reverses D575's last clause; v0.7 master spec §16 amended); D727 the
+request limits as one game option, `gmctl fit --request-limits on|off`,
+default `off` (master spec 8.7, interfaces §13, definition of done item
+13); D728 chunk 13 inserted, wave 4 runs 13 → 10 → 11 (13a GM side,
+Docker none; 13b the bastion, Docker heavy; no new dependency, nginx's
+`limit_req` built in); D729 capture W4 (interfaces §12). Lints clean.
+- Inserted chunk's documentalist peek: not applicable, no intent record.
+  No data register. No security-advisor preflight: no new dependency.
+- Driver: `publish-main`'s skill brought to D726 (its two "`dev` off
+  the public remote" lines).
+- For the owner: the option's default `off` (spec-writer's reading of
+  "optional, the GM's choice"); behind Swarm's ingress the nginx limit
+  is per game, not per player (recorded as accepted, defence in depth).
+- Left: master spec §16's "at most two chunk owners" predates D703;
+  the draft `scenario.yaml` header's "chunk 12" (chunk 11 rewrites it).
+
+**Chunk 13 dispatched** (coding-leader, chunk mode; split 13a, 13b).
+
+**Chunk 13 merged** (`df7dd0c`; 13a `a168bc9`, 13b `188f28b`). Every
+Done when met:
+- unit: `fit` both ways, `on` refused without servers, nothing written;
+  `render`'s `GM_REQUEST_LIMITS=on` on the bastion alone; the provider's
+  busy refusal on the 4th waiting players' change, never `gm` nor
+  `download-log`, none when off; games without servers unchanged.
+  test_provider/fit/render/restart 370 OK; related suites 290 OK.
+- bastion stack test, 276 PASS: off, 17 pending written, a foreign
+  Origin posts, 25 POSTs no 429; on, 20 concurrent wrapper calls give
+  16 written and 4 exit 3, the CLI exits 2, the form 429; foreign/null
+  Origin and cross-/same-site Sec-Fetch-Site 403 before sudo; a burst of
+  25 POSTs, 19 nginx 429s; GETs never.
+- Outside the Files line: `tools/gm/restart.py`, so a restart keeps the
+  option (master spec 8.7). Within §13.2: three headers passed to
+  `/console/request` when on (`if_not_empty`); the 429 page outside the
+  console's `www/console/`; `GM_REQUEST_LIMITS=on` without a Fogbank
+  state stops the start (`fit` already refuses it).
+- Risk: the stack test's burst check is timing-based (30 s pause, ≥ 10
+  of 25 refused).
+- Figures: 1 agent, 79 tool calls, 7.8M tokens in / 45k out, max
+  context 212k, $3.45.
+
+**Chunk 10 dispatched** (coding-leader, chunk mode; split 10a, 10b).
+
+**Chunk 10 merged** (`3942e7e`; 10a `212eb72`, 10b `4f89b52`). Every
+Done when met:
+- the assistant: `opencode debug agent game-assistant` shows the deny
+  rules (`fogbank resize|reboot|set-param|enable-extension`,
+  `logs --download`, `gm-fogbank-request`); a headless Claude Code run
+  from the clone runs `fogbank servers` and `logs`, and the permission
+  layer denies `resize`, `logs --download` and `set-param`;
+  `test_game_assistant.py` models both tools' matching over 8 read and
+  6 write forms. No live OpenCode session (its model API unreachable
+  from here).
+- the skills: setup's fit (`--request-limits`, when to turn it on,
+  the ratio), deploy (engine floor, zero replicas, swap 0, the provider
+  unit), planting by `provider apply`/`params`, the hand-over (console,
+  `/docs/fogbank`, `fogbank`, `admin`); `gmctl.md`'s rows and files;
+  evaluation (events, `expected_types`, `saving`, too-soon readings,
+  9.5); network-overview's sizing line.
+- the template: every W4 line inside a provider-only block (diff
+  removes no line; the old resources table wrapped in "no provider").
+- W4's snippet on the draft: 1 014.00 €, "over" by 164.00 €,
+  1 000.11 € for 30 days, 393.00 € after the changes.
+- `publish.py --check-only`: no finding on both commits. Unit: 73 OK.
+- Choices within the spec: the server's sizing line replaces the
+  reserved figures (kind, type, vCPU, memory, storage), since the
+  ratio is the playground's (a one-line change if spec-writer wants
+  them back); the assistant also denies `gm-fogbank-request` (defence
+  in depth).
+- For chunk 11: the example's `f1` still lacks `runner` (its scope).
+- Figures: 1 agent, 107 tool calls, 15.2M tokens in / 59k out, max
+  context 221k, $5.88.
+
+**Chunk 11 dispatched** (coding-leader, chunk mode; split 11a, 11b).
+
+**Chunk 11 merged** (`6d3bd2b`; 11a `da3e1a2`, 11b `a8772dc`). Every
+Done when met:
+- `test_repo_scenarios_load` OK with it (`test_model` 666 OK).
+- README generated by the skill: 1 014.00 € a month, "over" by
+  164.00 €, 1 000.11 € for 30 days, 393.00 € after the changes.
+- `fit` (`--cpu 4 --memory 4G --disk 20G` on armenelos): fits, both
+  `f1` expected types; `render --handover 2026-12-03T14:00Z` rendered.
+- Data into a throwaway `postgres` 0.6.0 (plain initdb, load-data's
+  psql call): `bookings` 267 MB (120 000 bookings), `old-bookings`
+  31 MB.
+- Settlement script, scheduler 0.4.0, no swap: killed at 256 MiB (137,
+  oom_kill 1), completes at 512 MiB (peak 356 MiB, 3.3 s); the other
+  jobs peak 21 MiB at 256 MiB, 0.25 CPU.
+- `settle-payments` at `0 2 * * *` (shift 0; `0 21` at +5); `bookings`'
+  seed (not re-rendered) has `logging_collector = on`.
+- Lints clean; three links into the moved draft fixed
+  (`specs/versions/v1.1/README.md`, `fogbank-cloud.md`,
+  `fogbank-formats.md`).
+- **Differs from the spec** (the chunk owner changed them rather than
+  stopping; sent to spec-writer to record): the script holds the
+  season's payments, not "a night's" (a night is far below 256 MiB);
+  `bookings`' `shared_buffers` `{memory}/8`, since `{memory}/4` is
+  512MB at `mem.l`, past the brick's 256MB envelope, which the loader
+  refuses (master spec 10.1's own example has the same flaw); the data
+  about 0.27 GB, not 1.5 GB (the background reworded); `f4`'s `target`
+  dropped (not a parameter of its fault); `f1` gains `runner`, `key`
+  `settlement.settle`, `aging_minimum: 5h`.
+- **Not made, needed by G5**: the measured figures
+  (`nodes/{booking-app,settlement}/service-times.yaml`,
+  `nodes/{bookings,old-bookings}/wal-rate.yaml`): without them `gmctl
+  fill` and `clean-restart` refuse, so the fake deploy can't run. No
+  chunk or gate holds them: a plan gap, sent to spec-writer.
+- Left: `specs/README.md` and master spec's plain-text mentions of the
+  draft under `specs/`; the template's "Judges: the purpose's runs" for
+  a scenario with no purpose and its budget wording against the
+  snippet's (chunk 10's files).
+- Figures: 2 agents, 145 tool calls, 21.8M tokens in / 108k out, max
+  context 253k, $8.29.
+
+**Every chunk of wave 4 merged** (13, 10, 11).
+
+**Plan v13** (spec-writer `d03809d`, spec D730–D733, O335): D730 the
+example stands as built (master spec 12 brought to it: the season's
+payments, 0.27 GB, `f1`'s keys, `f4` without `target`); D731
+`shared_buffers` `{memory}/8` (10.1's example too; the bill unchanged;
+`f3`'s and `f4`'s live readings checked at G5, a new measurements row);
+D732 the example's measured figures, a short real run as the gate's
+first step ("How the example's figures are measured"); D733 the
+template's "Judges" line and budget wording (interfaces §12.3, §12.4),
+fixed at the gate. O335 after v1.1: a resize's formula is not checked
+against the knob envelope. Lints clean.
+
+**Wave 4 gate, part 1** dispatched (coding-executor, verification
+level wave gate): D733's template fix, the measured figures (D732), the
+full quality command. G5 after it. Docker: `ignition-lab-*` and
+`ollama` running, not ours, left alone.
+
+**Wave 4 gate, part 1** (2026-12-02, armenelos, coding-executor):
+**passes after one fix**.
+- D733 `7c31250`: the template's "Judges" line by `applies_to.purposes`
+  (purpose's / its job's); the account, budget and forecast lines as
+  the snippet prints them, glosses in comments; `scenario-format`'s
+  "a purpose's runs" (and its templates' comments) adds a job's runs.
+- Fix `43759bd` (chunk 11): `publish.py --check-only` found
+  `scenarios/skerrow-ferries-cloud/gm/notes.md` linking a dev-only
+  `specs/` path; the citation kept as plain text.
+- D732 `b26f48a`, the example's measured figures: a real run of
+  1 233 s (10:39:40–11:00:13 UTC), game `skerrow-ferries-cloud-ct5ra5`
+  on playground `v11test-cal`, the copy's only change the manifest at
+  22:58; phase 1 15.6 min of load (22:40–22:55 company time, shape
+  0.2), phase 2 `settlement` at `std.m`, its two jobs moved in. Nothing
+  refused on the managed `bookings`.
+  - `booking-app`: `sailings.search` 0.0012/0.093, `bookings.create`
+    0.015/0 (its 2 s hold subtracted), `bookings.lookup` 0.0015/0.16,
+    `release-holds` 0.017/0, `sailings.manifest` 0.011/0;
+    `settlement`: `settle` 6.5/0, `summary` 0.014/0.
+  - WAL: `bookings` 2 177 484 B/h measured, × 0.479 ÷ 0.2 = 5 215 074;
+    `old-bookings` 1 962 257 B/h unscaled, **with no client at all**
+    (nearly `bookings`' loaded rate): for spec-writer to look at.
+  - Records `tools/fake_aging/calibration/skerrow-ferries-cloud-*`
+    (wal ×2, keys ×2, run-a); README regenerated: four files present,
+    figures unchanged (1 014.00 €, "over" by 164.00 €, 1 000.11 €,
+    393.00 €).
+- Full quality command, all pass: unit 1928 OK, 3 skipped, 439 s;
+  `sh -n` 368 files, `py_compile` 499: clean; `bastion` 0.9.0 build
+  22 s (sha256:f55e002c86b1, 190 MB), stack test 276 PASS in 247 s; GM
+  regression smoke on `bookshop-new-server` 19 PASS, the GM's "VERDICT:
+  PASS" in 38 s; provider stack test 37 PASS in 260 s, clean restart
+  12 s against 120 s; lints clean.
+- Notes: the calibration game's id isn't `v11test-*` (the scenario's
+  own id); the README's Saving lines still "240 €" (outside D733);
+  the previous `bastion:0.9.0` image dangling, nothing pruned; nothing
+  of ours left.
+- G5 (the short play) next.
+
+**The owner's answers** (2026-12-02): the request limits stay off by
+default (D727 as recorded); the nginx rate limit per game, not per
+player, accepted; G5's player seat taken by an agent.
+
+**G5** in three steps: (A) the GM agent (`tools/play gm --dev`,
+headless) sets the example up fake-aged on armenelos and hands it over,
+the console's `f3`/`f4` readings taken; (B) a player agent, given only
+the hand-over and the starter pack, plays as `player` through the
+console and the CLI and writes the report and final answer; (C) the GM
+takes the answer, evaluates, gives feedback, tears down. Step A
+dispatched (coding-executor).
+
+**G5 step A, first attempt** (2026-12-02 12:44–14:01 UTC, GM session
+`f9e5bb07`, $1.96): **failed at `clean-restart`**, game torn down by the
+GM, no hand-over.
+- The GM's fit (4 CPU / 3G / 40G, the host shared), render (T0 11:00Z,
+  anchor 14:00Z, the selection f1–f5 and I1–I3, nothing refused),
+  deploy (9 s), load-data, inject, fill (8 s, 751 calls, 0 errors) all
+  passed; the bill at deploy 1 014 €/month, forecast 1 033.45 € for
+  this game's own period.
+- **Defect** (`tools/gm/cleanrestart.py`, `STATEMENTS_RESET_SQL`):
+  `pg_stat_statements_reset()` runs whenever the extension exists, but
+  `f5` plants the extension with `shared_preload_libraries` pending:
+  "pg_stat_statements must be loaded via shared_preload_libraries".
+  Every fake game of the example with `f5` fails there. Not caught by
+  any test: none ran a clean restart with `f5` planted. WAL padding had
+  worked on both databases.
+- **The tail**: `f1`'s `tail_covers: ["02:00"]` makes the GM's tail
+  13 h (hand-over 03:00 UTC next day), past the 30-minute test rule.
+  Master spec 19 already settles it: "the tests' short play runs the
+  job once by hand inside the tail, through the GM's exec, as a
+  recorded test-harness step". **Driver's ruling**: G5 runs that way
+  (render's harness flags `--test-tail-floor`/`--test-leave-out` as
+  the harness needs, the job run once by hand inside the tail as a
+  recorded step), the GM agent then picking the game up from its local
+  implementation for the hand-over and, at step C, the evaluation.
+- Lock: held around the whole GM session (the GM's commands don't
+  take it); a 13 h tail would hold it about 14 h, another reason for
+  the short route.
+
+**Gate fix and G5 step A, second attempt** dispatched
+(coding-executor).
+
+**Gate fix `f107411`** (chunk 9's `f5` against v0.6's clean restart):
+`pg_stat_statements_reset()` inside its own block catching only
+`object_not_in_prerequisite_state`; checked both ways on a local
+PostgreSQL 18; a unit test and a check in `managed-stack-test.sh`
+(61 PASS); unit suite 1929 OK, 3 skipped.
+
+**G5 step A, second attempt** (2026-12-02 14:16–15:01 UTC, the harness
+route; lock held 44 min): clean restart passed with `f5`; **the GM
+did not hand over**; game torn down.
+- Harness: render `--test-tail-floor 25m --test-leave-out f1` (a
+  floor can't shorten a tail `tail_covers` sets: `f1` had to be left
+  out to stay short, against master spec 19's intent); deploy to fill
+  34 s; clean restart 21 s; `settle-payments` moved into the tail by
+  `gmctl exec` and put back byte for byte: killed (console "Out-of-memory
+  kills 1"). GM session `19a76f0c` (17 turns, $0.85): early check and
+  hand-over check pass, `f2`–`f5` present.
+- **Why the GM stopped**: `settlement`'s `scheduler.log`, which the
+  players' README points at, holds the fill's own error: `FillError: a
+  statement with positional parameters reads the database's clock: the
+  fill binds the virtual instant…`. Two defects: chunk 11's `settle.py`
+  (line 27, `now()` with a positional parameter) so the fill never
+  settled the virtual night; and v0.6's fill writing its own text into
+  a player-visible log.
+- **Readings** (CLI and console agree): `f3` peak 3.7% of `mem.l`
+  (cold cache after a 25-minute tail; expected about 15%); **`f4` 80.2
+  GiB of 200 GiB**: the host's `/var` filesystem, not the volume's
+  data: the provider's storage-use sampling reads the filesystem behind
+  a local volume. A defect, before G5 can count `f4`.
+- Also seen: the clean restart's WAL padding of 149.5 MB in 0.1 s, not
+  investigated.
+- Sent to spec-writer: the storage reading's method, `f1` under a short
+  harness tail, the fill's log leak, the expected readings.
+
+**Plan v14** (spec-writer `c8f9d6b`, spec D751–D755, O354), seven
+fixes before G5's third attempt (plan, "Before G5's third attempt: the
+gate's fixes"): D751 a server's storage use is the volume's bytes
+(`du -skx` in the container), never `df` (chunk 5's sampler, fix 1);
+D752 `render --test-hand-run <id>` keeps `f1` in a short harness tail
+(fix 2); D753 a fill refusal inside a script fails the fill, never a
+player-visible log line (v0.6 master spec 9.4 step 5 amended; fix 3,
+GM side; the brick side O354, after v1.1); `settle.py` lines 27 and
+73 with named parameters (fix 4); D754 the fill leaves a planted
+`capacity-undersized-server` job out, else its completed run at 768m
+erases `f1`'s missing nights (fix 5); D755 the answer key's `f3`/`f4`
+`shows` as bounds, under 20% and under 1 GB (fix 6); the WAL padding's
+figures checked against v0.6's (fix 7).
+- **The owner's answer on D754** (2026-12-02): the fill skips the job,
+  as ruled (the tell, no run on the fill's nights, accepted).
+- Gate fixes and G5's third attempt dispatched (coding-executor).
+
+**Gate fixes 1–6** (coding-executor): `2fb5e00` D751 `du -skx` (live:
+`used_gib` 0.04 against `du` 40 204 KiB, where the old sampler read the
+host's 80 G); `150cf54` D752 `--test-hand-run` (25m tail with `f1`;
+13 h without); `b70514f` D753 a `FillError` run line fails the fill,
+nothing appended, everything restored; `bf70671` `settle.py` named
+parameters (runs through the scheduler's `virtualize`); `7a0feb9` D754
+the fill's runner reads a `jobs.yaml` without the capacity fault's
+job; `a3be686` D755 the bounds, README regenerated (figures
+unchanged). Unit suite 1938 OK, 3 skipped; provider stack test 37 PASS;
+publish check no finding; no brick changed (`scheduler` 0.4.0).
+- Driver accepts two checks added beyond the plan: a capacity instance
+  whose job is missing from its runner's seed `jobs.yaml` is refused
+  before the fill changes anything; `--test-hand-run` needs `--aging
+  fake`.
+- For spec-writer, later: `scenario.yaml`'s comment "about 15% (f3)";
+  `py_compile` on a seed script leaves a `__pycache__/` that makes the
+  scenario fail to load.
+
+**G5 step A, third attempt** dispatched (coding-executor).
+
+**G5 step A, third attempt** (2026-12-02 16:01–17:02 UTC, lock about
+60 min): **handed over**. Game `skerrow-ferries-cloud-s8daat`, playground
+`armenelos`; render `--aging fake --test-tail-floor 25m --test-hand-run
+f1` (tail 25m, UTC−3), f1–f5 all planted at T0; deploy 11 s; fill ok in
+15 s (no `settle-payments` run, 0 errors); clean restart 22 s;
+`settle-payments` run by hand at 16:50 (killed: a start with no end
+line, the scheduler restarting 10 s later), `jobs.yaml` put back byte
+for byte. GM session `c8af6c35` (16 turns, $0.93): hand-over check pass,
+f1–f5 present; snapshot 378.71M; hand-over at 17:00:47.
+- D753/D754: `FillError` 0; no `settle-payments` run before the tail;
+  no `settlements` row for the fill's night.
+- Readings: `f4` 0.6 GiB of 200 GiB (`du -skx` 0.55 GiB, fix 1 holds);
+  **`f3` 20.0% of `mem.l`, on its bound "under 20%"**.
+- **Fix 7 off on both nodes**: `bookings` `padded_bytes` 149 533 336
+  against 24 × rate 125 161 776 (119.5%), `pg_wal_bytes` 190.7% of it;
+  `old-bookings` 153.1% and 93.1%. Likely `padded_bytes` read after the
+  checkpoint and two switches, `pg_wal_bytes` the segments kept (not
+  checked). Same figures in the second attempt.
+- **Defect**: a new fit in a playground keeps a torn-down game's
+  `provider-usage.yaml`/`provider-events.yaml` (`rotate_events` only on
+  a restart): the player saw the second attempt's 13:00 rows (80.2 GiB
+  storage, settlement's OOM kill) and its "pending reboot" event.
+  Removed from the live game as a recorded harness step before step B
+  (driver's call, so the play reads only this game).
+- Also: the kill leaves no line naming it in `settlement`'s log;
+  `outages.incomplete` lists all five nodes (the GM judged it harmless).
+- For spec-writer after G5: fix 7, `f3`'s bound, the stale files, the
+  kill's trace in the log.
+- Harness cleanup (17:04 UTC, backups in the scratchpad): the second
+  attempt's 4 usage rows and its event removed in place (the provider
+  only appends; the unit left running). As `player`: settlement "Out-of-
+  memory kills 1", no 80.2 GiB row, every server "No event yet".
+  **Finding**: this game's `f5` has no "pending reboot" event: at the
+  clean restart `recover_statuses` took the old game's event, so the
+  provider never wrote its own (the same stale-files defect). The
+  status itself still reads "pending reboot". Not restarted (a wrong
+  time, the hour's samples lost); played as is.
+
+**G5 step B** dispatched: a player agent, given only the hand-over.
+
+**G5 step B** (2026-12-02 17:05–17:15 UTC, player agent, about 35 tool
+calls): final answer in `~/report.md` on the bastion. Used the console
+(the bookings page, the budget page, the enable-extension form) and the
+CLI (`help`, `servers`, `budget`, `types`, `show`, `params`, `events`,
+`logs --download`, `reboot`). Changes: enable-extension in `ferries`
+(console, 17:06:55), reboot `bookings` (CLI, 17:07:23, about 15 s),
+`settle.py` rewritten to a window-function query (test run at 17:13
+ok, schedule put back), a `GRANT accountant TO admin` revoked in the
+same session. Proposed: retire `old-bookings` (240 €), `bookings` to
+`mem.m` (210 €), storage to 20 GiB (216 €): 1 014 → 348 €.
+- The player's notes on the game: a multipart POST to the console gets
+  415 (browsers send URL-encoded); `params` showed "pending" a minute
+  after a done reboot; `show` names "the default database" without
+  naming it; no storage-shrink or delete request; `/etc/scheduler/
+  scheduler.yaml` shows game paths (`/opt/gm/seed`, `gm-state`); the
+  missing nights hard to read as `admin`; "game hour" buckets confusing
+  over a 25-minute tail; the harness's 16:48–16:56 reloads and hand run
+  visible before the hand-over; busy hours after the session's end.
+
+**G5 step C** dispatched: the GM's evaluation, feedback, teardown.
+
+**G5 step C** (2026-12-02 17:15–17:18 UTC, GM session `c8af6c35`
+resumed; 12 turns, $1.59, then 2 turns, $1.68 for the teardown): **the
+example played short and evaluated**. Report kept in the scratchpad
+(`g5c-report.md`).
+- The GM's verdicts: all five faults found (f4, hidden, found
+  unprompted), the three issues resolved, t1 (alerting on the
+  settlement) met. f2, f3, f4 proposals acceptable (240 €, 210 €,
+  216 €); f5 fixed (the check reads `fixed`); **f1 credited off-key**:
+  the player rewrote `settle.py` into one window-function query (run at
+  17:13, `status=ok rows=6`) where the key expects a resize, and the
+  sealed check still reads `present`. The GM flags the gap: f1's
+  `acceptable.fix` and its check should credit a run that completes on
+  the original type.
+- The GM's errors: it told the player `settlement` showed 2 OOM kills
+  (the player's 1 was right: the 2 counted the previous game's row the
+  harness removed; the GM read it before the cleanup and never re-read
+  it); it held the game at `feedback-given` "for the gate" and tore
+  down only when the initiator asked.
+- Teardown: 5 services, 1 network, 20 configs, 11 secrets, 57 volumes,
+  3 host units; nothing of ours left; ports free.
+- G5's cost: three attempts, GM $1.96 + $0.85 + $0.93 + $3.27; the lock
+  held about 45, 44 and 60 minutes.
+
+**G5's findings** sent to spec-writer for triage (before the merge, or
+after v1.1): the stale provider files on a new fit; f1's key and check;
+f3 on its bound; fix 7's figures; the kill's trace in the log; the
+player's notes on the game; the GM's re-read and teardown.
+
+**Plan v15** (spec-writer `a23adeb`, spec D760–D765, O355, ISS-013):
+G5's findings triaged. **G5 cleared** by the third attempt, no fourth
+play (D765). Before the merge ("After G5: the gate's fixes"): fix 1 a
+new game's `fit` rotates the old game's provider files (D760); fixes
+2–3 `f1` credits a rewrite of the job as well as a resize, and the
+capacity check judges from `CHECK_SINCE`, not the last reload (D761;
+the fault 0.2.0); `f3`'s memory bound "at most 25%" (D762); `f1`'s
+key text (start, no end, the restart; `admin` reads `settlements` by
+granting itself `accountant`); fix 4 a managed server's parameter state
+refreshed in the round after a change ends (D764); fix 5 the evaluation
+re-reads every figure it quotes (D764). No change: fix 7's WAL figures
+fit the mechanism (D763); the GM's hold came from a brief naming the
+gate (gate briefs no longer name it); the player's other notes (D765).
+After v1.1: ISS-013 ("the default database" unnamed); O355, a check
+judging runs starts at the runner's last reload, so "put it back and
+reload" voids a test run (affects `tarnbeck-outdoor-shop` today).
+- For the owner at the report: D761 (a game-design widening) and D765.
+
+**Gate fixes after G5** dispatched (coding-executor).
+
+**Gate fixes after G5** (coding-executor): `060968f` fix 1 (chunk 4,
+D760) a new game's `fit` sets the old game's provider files aside;
+`0ae7ee5` fix 2 (chunk 9, D761) the capacity fault fixed by a change
+to the job as well as a resize, judged from `CHECK_SINCE` (fault
+0.2.0, pins moved; G5's own case reads fixed); `b80c940` fix 3 (chunk
+11, D761, D762) the example's key as G5 read it, README regenerated
+(figures unchanged); `f8bb19d` fix 4 (chunk 7, D764) a finished change
+refreshes a managed server's parameter state in the next round;
+`83b41ce` fix 5 (chunk 10, D764) the GM quotes only figures read at
+the evaluation; `4160afc` D761's wording in the fault's and the bricks'
+`gm.md` and `checks.py`'s docstring. Unit suite 1946 OK, 3 skipped;
+`provider-faults-test.sh` 28 PASS (1347 s, verdicts as before);
+`provider-stack-test.sh` 37 PASS (263 s); publish check no finding;
+`test_brick_docs`/`test_checks` 47 OK; nothing of ours left.
+- No wave sync (no intent record), no data sync, no dependency check
+  (no dependency changed in wave 4). `doc-ids compare dev v1.1-w4`: 0
+  collisions.
+
+**Wave 4 gated** (2026-12-02). Figures (`agent-stats wave 4`, 09:57 →
+19:07): 31 agents, 1 911 tool calls, 195.4M tokens in / 1.2M out, max
+context 256k (the driver), $95.67 at API prices; by role
+coding-executor $29.33, spec-writer $28.83, coding-leader $15.86,
+driver $10.29; by chunk 13 $3.45, 10 $5.88, 11 $8.29, outside chunks
+$78.05 (the gate and G5). The count includes about $10 of another
+session's v1.4/v1.5 research agents (web-researcher, two spec-writer
+briefs) and excludes the GM's headless sessions (about $7.20). No
+agent over 300k.
+
+**Wave 4 report** to the owner, 2026-12-02. Waiting on the owner: the
+merge into `dev`; confirming D761 (a rewrite of the job credited as
+`f1`'s fix) and D765 (G5 cleared without a fourth play). After the
+merge: the release gate (`v1.1-rg`), then `publish-main` on the
+owner's word.
+
+**The owner's answers** (2026-12-03): merge and push `dev`; D761 kept;
+D765, G5 cleared without a fourth play.

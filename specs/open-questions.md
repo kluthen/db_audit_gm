@@ -469,6 +469,34 @@ written, until v1.1 is archived.
   narrowed to the tests. Refs:
   [master spec](versions/v1.1/master-spec.md#611-how-the-gm-sets-it-up-and-runs-it)
   6.11; [build plan](versions/v1.1/build-plan.md) chunks 8, 10.
+- **O335** (after v1.1, raised 2026-12-02 from chunk 11, D731) — A
+  managed server's knob envelope and its type. The envelope (the
+  brick's, sized for its default footprint: `shared_buffers` at most
+  256MB) bounds what a scenario plants and what a player sets, but a
+  resize writes a formula's value for the new type unchecked against it
+  (`{memory}/8` at `mem.xl` is 512MB), and a player cannot type that
+  value by hand. Default (proposed): on a `managed-db` server the
+  memory knobs' envelope scales with the type's memory (the brick's at
+  its default footprint), as a cloud's parameter limits do. Alternative:
+  hold a resize's formulas to the envelope and refuse past it. No v1.1
+  scenario is affected. Refs: [v1.1 master spec](versions/v1.1/master-spec.md#68-what-a-resize-does) 6.8.
+- **O354** (after v1.1, raised 2026-12-02 from G5, D753) — The
+  scheduler's side of D753. Its `scripts.call` catches the fill's own
+  `FillError` as the script's failure and logs it; v1.1 fails the fill
+  GM-side from that log line, so the brick keeps 0.4.0. Default
+  (proposed): at `scheduler`'s next version the fill re-raises its own
+  refusal, so the line is never written. Refs:
+  [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
+- **O355** (after v1.1, raised 2026-12-02 from G5, D761) — The put-back
+  reload and checks judging runs. The starter packs say to move a job's
+  time, reload, see it run, then put it back and reload; v0.4's judged
+  moment (12.1) is raised to the runner's last reload, so that test run
+  never counts and a nightly job's fix reads too soon, undetermined at
+  the final answer (`tarnbeck-outdoor-shop`'s purpose faults; v1.1's
+  capacity check opts out, D761). Default (proposed): raise the moment
+  to the last reload that changed the job's query or script (the
+  `loaded` file's digests), not one that only moved its time. Refs:
+  [v0.4 master spec](versions/v0.4/master-spec.md) 12.1.
 
 
 ## v1.2: closed, kept until v1.2 is archived

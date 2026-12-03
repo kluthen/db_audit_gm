@@ -1,6 +1,13 @@
-# v1.1 — Fogbank interfaces (captures W2 and W3)
+# v1.1 — Fogbank interfaces (captures W2, W3 and W4)
 
-Status: v6 (2026-11-27), settled. v6: a server's swap, how it is set and
+Status: v9 (2026-12-02), settled. v9: G5's third attempt, a new game's
+provider files set aside at `fit` (§5.2; spec D760) and the capacity
+check's moment and verdict (§10.4; spec D761). v8: wave 4's notes on chunk 10's
+template, a job's runs in section 6 and the template's lines as the
+snippet prints them (§12.3, §12.4; spec D733). v7: capture W4, the scenario
+document's Fogbank Cloud section (§12; spec D729), and the request
+limits option's names (§13; spec D727), recorded before wave 4's code.
+v6 (2026-11-27): a server's swap, how it is set and
 kept (§11; spec D724), recorded when chunk 12 stopped on it. v5: wave 3's note on the capacity
 check's runner (§10.4, §10.6; spec D723). v4: capture W3, what a provider
 fault's sealed check receives (§10; spec D714–D717), recorded in wave 3
@@ -17,7 +24,8 @@ what the spec leaves to the build: the names, keys, types and calls that
 three chunk owners must share without seeing each other's code. Nothing
 here is a chunk's to change. A change is a plan revision, made by
 spec-writer. Code cites §1 to §9 as "capture W2 §<n>", §10 as "capture
-W3 §10.<n>", §11 as "interfaces §11.<n>".
+W3 §10.<n>", §11 and §13 as "interfaces §11.<n>", §12 as "capture W4
+§12.<n>".
 
 ## 1. Labels and the environment
 
@@ -224,7 +232,7 @@ provider:
   | `memory_avg`, `memory_peak` | shares of `type`'s memory (`memory.current` / the type's) |
   | `oom_kills` | int: `memory.events`' `oom_kill` increase over the hour |
   | `throttled_seconds` | number: `cpu.stat`'s throttled time over the hour |
-  | `storage_used_gib` | number from `df`, the hour's last; or `null` |
+  | `storage_used_gib` | number from `du -skx` on the volume's mount path in the container (the volume's own bytes, never its host's filesystem; spec D751), the hour's last; or `null` |
 
 - **`summary`** covers the listed hours. The averages are weighted by
   `samples`, the peaks are the maximum, and the kills and throttled time
@@ -434,6 +442,11 @@ The other texts are the handlers' own.
   (§5.3) to `provider-usage-<the same stamp>.yaml`. The next event is
   `seq` 1, and the new game's hours start from its `use_since` (§4.2;
   spec D704).
+- **A new game** (spec D760): `fit`, when it gives the playground a new
+  game id over a previous game's local implementation, calls the same
+  `provider.rotate_events()` and removes `provider-status.json`, before
+  it writes the new implementation. Its provider's `recover_statuses()`
+  then reads only its own game's events.
 - **Who reads the current file:** the evaluation and the sealed checks
   (master spec 10.3).
 
@@ -492,7 +505,8 @@ checks again:
 
 - On success it prints the request's id and exits 0.
 - On a malformed request it prints the reason on stderr, exits 2 and
-  writes nothing.
+  writes nothing. Over the request limits, when the game sets them, it
+  exits 3 (§13.2).
 - The CLI's write verbs wait for the outcome event whose `request` is
   that id.
 
@@ -790,6 +804,8 @@ HOOKS = {
 | §8 `only_with_provider_kind` | 4 (the loader, `localimpl`, `postgres`) | 6 (the bastion's declaration) |
 | §10 A provider fault's sealed check (capture W3) | 9 (9a: §10.1 to §10.3, §10.6; 9b: §10.4, §10.5, §10.7) | 10 (`game-master-evaluation`'s too soon), 11 (`f1`'s `runner` and `key`) |
 | §11 A server's swap | 12 (`docker.py`, `provider.start_servers`, the floor in `deploy` and `restart`) | 7's resize and reboot and the hold's and clean-restart's scale (they keep it), 7's fill (§11.4) |
+| §12 The scenario document's Fogbank Cloud section (capture W4) | 10 (`scenario-document`'s template, skill and snippet) | 11 (the example's README) |
+| §13 The request limits option | 13 (13a: `fit`, `render`, the provider; 13b: the bastion) | 10 (`game-master-setup`, `gmctl.md`) |
 
 ## 10. A provider fault's sealed check (capture W3)
 
@@ -870,18 +886,25 @@ file whose `type` is `CHECK_SERVER_TYPE`, whose `cpu_peak` and
 
   The `CHECK_SERVER_*` and `CHECK_USE_*` figures are the instance's node's,
   the server's, wherever the check runs.
-- **The judged moment:** `CHECK_SINCE`, as for any check judging runs
-  (the hand-over, before it the planting, raised by `--since`; the check
-  raises it to the runner's last reload), raised on the GM side to
+- **The judged moment:** `CHECK_SINCE` (the hand-over, before it the
+  planting, raised by `--since`), raised on the GM side to
   `CHECK_SERVER_TYPE_SINCE` when that is later. A run before the resize
-  never counts: 10.5 judges the job's next run.
-- **The verdict:**
+  never counts: 10.5 judges the job's next run. Unlike other checks
+  judging runs, this one is **not** raised to the runner's last reload
+  (spec D761): a completed run proves the job fits the type it ran on,
+  and the starter pack's "put it back and reload" after a test run
+  would otherwise push the moment past that run.
+- **The verdict** (spec D761):
   - without `CHECK_EXPECTED_TYPES` (a `report` instance): present
     throughout, judged on the report;
-  - `CHECK_SERVER_TYPE` not one of `CHECK_EXPECTED_TYPES` or larger:
-    present;
-  - a run of `job` completed since the judged moment (`check-runs
-    since`, then `check-runs runs <job> <since>`): fixed;
+  - a run of `job` completed since the judged moment (`check-runs runs
+    <job> <CHECK_SINCE>`): fixed, whatever the type. On the planted
+    type the job was changed to fit it (the run proves it: the
+    precondition kills every run of the unchanged job there); on one
+    of `CHECK_EXPECTED_TYPES` or larger, the resize fixed it. The line
+    says which;
+  - else `CHECK_SERVER_TYPE` not one of `CHECK_EXPECTED_TYPES` or
+    larger: present;
   - else too soon, with the time to the job's next run (`check-runs
     next <job>`), as every check judging runs.
 - **"Without an out-of-memory kill" is the run's completion.** A kill
@@ -1059,3 +1082,174 @@ from the task's spec, whichever call set `SwapBytes`. With swap 0,
 `MemorySwap` equals `Memory`, so the restore gives back
 `memory.swap.max` 0. §11.2 changes nothing here, and `fill.py` is
 unchanged.
+
+## 12. The scenario document's Fogbank Cloud section (capture W4)
+
+Recorded before wave 4's code (spec D729). Chunk 10 writes it into the
+`scenario-document` skill's `template.md` and `SKILL.md`; chunk 11
+generates the example's README with it. Master spec 11 and 12 win on
+what it says; this fixes where and how.
+
+### 12.1 Where it goes
+
+- **A subsection `### Fogbank Cloud` of section 3, Topology**, right
+  after the per-node subsections and before `### Flows`, inside `<!--
+  if: the scenario has provider: -->`. A scenario without servers gets
+  the document it got before, byte for byte. No section is renumbered.
+- **From:** `scenario.yaml`'s top-level `provider:` and each node's
+  `provider:`, `gm/answer-key.yaml`'s `expected_types` and `saving`,
+  and the ladder and prices of `tools/gm/fogbank.py`. Nothing of a
+  playground or a game: no zone, no ratio but fit's default, no date.
+
+### 12.2 What it holds, in this order
+
+1. **The account line:** `**Account**: <provider.account>; budget
+   <budget.monthly> <currency> a month; price scale <price_scale>
+   <"(the default)" when absent>; billing period <"the calendar month
+   holding the hand-over" | "a month from day <d> of the month, from
+   <period_start>">.`
+2. **The servers table**, one row per node with `provider:`, in the
+   scenario's node order, then one bold total row:
+
+   | Server | Kind | Type | Storage | Compute | Storage price | Month | Policy | Instances |
+   |---|---|---|---|---|---|---|---|---|
+
+   - Type: `` `<type>` (<cpu> vCPU, <memory> MiB or GiB) ``, the
+     console's figures (master spec 6.3).
+   - Storage: `<size> <class>`, as written.
+   - Compute, Storage price, Month: `fogbank.price(type, kind, storage,
+     price_scale)`'s `compute`, `storage` and `total`, two decimals, the
+     currency after the figure.
+   - Instances: the fault instances on the node, `` `<id>` (`<fault>`) ``,
+     comma-separated; "—" when none.
+   - The total row: **Monthly bill at the planted types**, the sum of
+     the Month column.
+3. **The budget line**: the monthly bill against the budget, with the
+   budget page's verdict applied to it (master spec 9.4): "over" above
+   the budget, "at risk" within 10% under it, "on track" otherwise, and
+   the difference.
+4. **The forecast at hand-over** (master spec 9.2, 9.3; spec D687),
+   with no change before the hand-over:
+   - the hourly rate, the monthly bill / 730, to the cent;
+   - the forecast for a period of 28, 29, 30 and 31 days, each the
+     monthly bill × the period's hours / 730, to the cent, with its
+     verdict: the period's length is the only thing the forecast depends
+     on;
+   - one line: the spend to date is the hourly rate × the hours from the
+     period's start to the hand-over, and `gmctl provider status` gives
+     both once the game is handed over.
+5. **After the expected changes**: one row per instance with `saving`
+   (minus it) or with `expected_types` (plus the first expected type's
+   Month minus the planted type's, the server's kind and storage
+   unchanged), in the order of `fault_instances`, then the bold result.
+   The first of `expected_types` is the answer key's recommendation; a
+   larger one is accepted too (spec D716), and only the first is
+   priced here.
+6. **Per `managed-db` server**, a block `#### Managed server
+   `<name>``: the parameter set as a table (Setting, Value as written,
+   At `<type>`, Status `applied` | `pending reboot`), `set` then
+   `pending`; a formula's At column is `fogbank.evaluate(formula, type)`,
+   a plain value repeats it; then `Extensions: <extensions,
+   comma-separated>` or "none".
+
+### 12.3 Elsewhere in the document
+
+- **A server's node subsection** replaces its `Resources` table with
+  one line: `Resources: derived from its type `<type>`: limits <cpu>
+  CPU and <memory>; reservations the playground's reservation ratio of
+  them (`fit --reservation-ratio`, default 0.5); disk reserved
+  <reservations.disk> (the brick's footprint), never the allocation.`
+  Its knobs table stays: the envelopes bound the parameter set.
+- **Section 4's placement table**: a server's row shows its
+  reservations at fit's default ratio, 0.5, with "(type × 0.5)" after
+  the memory, and they count in the host's total row.
+- **Section 6**, per instance: after **Why it matters**, `- **Expected
+  types**: <expected_types, comma-separated, the first recommended>, or
+  larger` when present; `- **Saving**: <saving> <currency> a month`
+  when present. After the sealed check's line, `Run on `<node>` (its
+  `<parameter>`).` when the fault's `sealed_check.on` names one
+  (§10.6).
+- **Section 6's judges line** names what is judged: `Judges the
+  purpose's <judges>` for a purpose fault (its definition has
+  `applies_to.purposes`), `Judges its job's <judges>` for any other,
+  as `capacity-undersized-server`, which judges the runs of the job its
+  instance names and has no purpose (spec D733).
+
+### 12.4 How the figures are computed
+
+**Never by hand.** The skill gives one `python3` snippet, run from the
+repository's root, that loads the two files and prints §12.2's figures
+through `fogbank.price` and `fogbank.evaluate`; the generated document
+copies its output. Rounding is §3's. On the example it prints 1 014.00
+€ a month, "over" by 164.00 €, 1 000.11 € for a 30-day period, and
+393.00 € after the expected changes (master spec 12).
+
+**The snippet's output is the wording.** The template's lines for
+§12.2 read as the snippet prints them, character for character: every
+amount, the budget's included, with two decimals and the currency
+after it (`850.00 €`), and no gloss in the text. The verdict's rule and
+the sections it cites sit in the template's comments (spec D733).
+
+## 13. The request limits option
+
+The names behind master spec 8.7 (spec D727). Chunk 13 builds them;
+chunk 10's `game-master-setup` and `gmctl.md` name the flag.
+
+### 13.1 The GM side
+
+- **`gmctl fit --request-limits on|off`**, default `off`. In a scenario
+  with servers `fit` writes `request_limits: true | false` into
+  `implementation.yaml`'s `provider:` (§2), always. `on` in a scenario
+  without servers is refused: "--request-limits: this scenario has no
+  Fogbank servers". A provider block without the key (a game fitted
+  before chunk 13) reads `false`.
+- **`render`** adds `GM_REQUEST_LIMITS=on` to the bastion's environment
+  when `request_limits` is true, and nothing otherwise; no other node
+  gets it.
+- **The provider** reads `request_limits` at its start. In `route`,
+  after the prechecks, a request whose action takes a turn (§7's
+  `turn`), from a players' origin, is refused when
+  `queued(server) >= QUEUE_LIMIT` (3), with the outcome `refused`,
+  message `busy: <server> has 3 changes waiting; submit again once one
+  is done`, and never queued. `gm` requests and `download-log` are never
+  refused by it.
+
+### 13.2 The bastion side (`bastion` 0.9.0)
+
+- **The entrypoint**, at each start: `GM_REQUEST_LIMITS` is `on` or
+  absent, and any other value stops the start, as the other `GM_`
+  variables do. When `on` it writes `/run/fogbank/request-limits`,
+  `root:root` 0444, holding `on`, and the front's limit (below). The
+  wrapper and the form handler read that file only, never the
+  environment, which sudo and `fcgiwrap` do not pass.
+- **nginx**, when `on`:
+
+  ```nginx
+  map $request_method $fogbank_request_limit { POST $binary_remote_addr; default ""; }
+  limit_req_zone $fogbank_request_limit zone=fogbank_request:1m rate=12r/m;
+  # in location = /console/request:
+  limit_req zone=fogbank_request burst=6 nodelay;
+  limit_req_status 429;
+  error_page 429 /console/too-many-requests.html;   # internal; written at start
+  ```
+
+  An empty key is not limited, so the request's page (`GET`) never is.
+  Behind Swarm's ingress every client may share one address, so the
+  limit is in practice the game's whole front's: accepted, as defence in
+  depth.
+- **The wrapper**, when the file holds `on`: opens `requests/` and
+  takes an exclusive `flock` on it, counts the `<id>.json` names in
+  `requests/` and `processing/`, and at 16 or more (`PENDING_LIMIT`)
+  prints `too many requests waiting (16); submit again once some are
+  done` on stderr and **exits 3**, writing nothing; otherwise it writes
+  as §6.2 says and releases the lock after the rename. Its exits are now
+  0 submitted, 1 broken, 2 malformed, 3 over the limit.
+- **The CLI**: a wrapper's exit 3 prints its text and exits 2 (master
+  spec 8.4: refused by the wrapper, nothing submitted).
+- **The form handler**, when the file holds `on`, first of all on a
+  `POST`: refused with 403 and `this form must be sent from the Fogbank
+  console` when `HTTP_SEC_FETCH_SITE` is present and not `same-origin`,
+  or `HTTP_ORIGIN` is present and its authority (after `<scheme>://`) is
+  not `HTTP_HOST`, case-insensitively (`Origin: null` is refused). A
+  wrapper's exit 3 gives 429 and its text on the "Request not
+  submitted" page.

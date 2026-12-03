@@ -8,7 +8,7 @@ description: Use whenever a db_audit_gm scenario's README.md (the scenario docum
 A scenario's `README.md` is its **scenario document**: the readable whole
 of the scenario, for the GM and the lead. It is **generated** from the two
 authoritative files, `scenario.yaml` and `gm/answer-key.yaml`, with this
-skill's [template](template.md). This is its **v0.7 version**, expected
+skill's [template](template.md). This is its **v1.1 version**, expected
 to evolve as games are played; when a game shows the document
 is missing something, change the template and this skill together, and
 the [format skill](../scenario-format/SKILL.md)'s templates first if the
@@ -41,7 +41,11 @@ and v0.7's (ISS-009, `issues/ISS-009_20261120_scenario_document_template_gaps.md
 a node's options and standbys, a non-database node's jobs, the weekdays,
 fake aging's measured figures, where the composed domains load, the
 effective aging minimum, and calls earlier left unwritten; see "The v0.7
-items" below). The template's sections follow the keys of the
+items" below) and v1.1's (`specs/versions/v1.1/master-spec.md` 11, with
+capture W4, `specs/versions/v1.1/fogbank-interfaces.md` §12: the
+"Fogbank Cloud" subsection, a server's resources line and placement row,
+an instance's expected types, saving and the node its sealed check runs
+on; see "The v1.1 items (Fogbank Cloud)" below). The template's sections follow the keys of the
 format skill's
 [scenario.yaml](../scenario-format/templates/scenario.yaml) and
 [answer-key.yaml](../scenario-format/templates/answer-key.yaml) templates,
@@ -80,6 +84,10 @@ so the document is filled field by field.
   node's seed `crontab`, a fault definition's `aging.minimum` or
   `option_absent`, or a `service-times.yaml` or `wal-rate.yaml` added or
   removed; in the same change.
+- After a change to what the v1.1 items read (a scenario with
+  `provider:`): `tools/gm/fogbank.py`'s ladder or prices, a server
+  brick's `footprint.reservations.disk`, or a fault definition's
+  `sealed_check.on`; in the same change.
 - Before deploying, when `README.md` is missing or does not match the
   authoritative files (its scenario version, or any value, differs).
 - After this template changes, for the scenarios the GM is about to use.
@@ -118,7 +126,12 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
    seed `jobs.yaml` and the `shapes:` and keys of its seed
    `schedule.yaml`, and a non-database node's seed `crontab` (see "The
    v0.7 items" below). The measured figures of "Fake aging" are read
-   from the folder listing alone.
+   from the folder listing alone. From v1.1, in a scenario with
+   `provider:`: the ladder and prices of `tools/gm/fogbank.py`, through
+   the snippet of "The v1.1 items (Fogbank Cloud)" below, a server's
+   brick `footprint.reservations.disk`, and a fault definition's
+   `sealed_check.on`; and in any scenario, for a check that judges runs
+   or triggers, whether its fault definition has `applies_to.purposes`.
 3. **Copy [template.md](template.md)** to `scenarios/<id>/README.md` and
    fill it top to bottom. Each section names the keys it comes from.
    Repeat a block once per entry where its comment says so, in the order
@@ -171,6 +184,14 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
      row per instance (support, or "not assessed"), the full selection's
      tail and anchor, or "not assessed", the setup time or "not measured",
      and the limits that hold with the instances each touches;
+   - from v1.1, in a scenario with `provider:`: the Fogbank Cloud
+     subsection with every server, its row's figures as the snippet
+     printed them, the budget line, the four periods' forecasts, every
+     instance with `saving` or `expected_types` in the expected changes,
+     and each `managed-db` server's parameter set and extensions; each
+     server's resources line and placement row; each instance's expected
+     types, saving and `Run on` line; in a scenario without it, none of
+     these;
    - every value matches its key (versions pinned, knobs' initial values
      and envelopes, reservations, placement);
    - each file path it names exists in the folder (`local/` excepted: it
@@ -286,7 +307,10 @@ the v0.3 document, unchanged.
   see them here.
 - **A check judging runs or triggers**: under the sealed check, what it
   judges (`runs` or `triggers`) since the judged moment and its threshold,
-  as the answer key writes them.
+  as the answer key writes them: "Judges the purpose's ..." for a purpose
+  fault (its `fault.yaml` has `applies_to.purposes`), "Judges its job's
+  ..." for any other, as `capacity-undersized-server`, which judges the
+  runs of the job its instance names (v1.1 interfaces §12.3, spec D733).
 
 ## The v0.5 items
 
@@ -530,6 +554,157 @@ row shows, by its `where`, `source` and `how`:
 A row no evidence reads gets "none of this scenario's evidence". The rule
 judges where the evidence reads, not whether the instance is eligible: a
 refused or not assessed instance is listed as any other.
+
+## The v1.1 items (Fogbank Cloud)
+
+Capture W4 (`specs/versions/v1.1/fogbank-interfaces.md` §12; spec D729),
+for a scenario with a top-level `provider:`. **A scenario without one gets
+the document it got before, byte for byte**: every line below sits in a
+template block that only a scenario with servers fills, and no section is
+renumbered.
+
+- **`### Fogbank Cloud`**, a subsection of section 3, after the per-node
+  subsections and before `### Flows`: the account line; the servers
+  table, one row per node with `provider:` in the order of `nodes`, and
+  the bold monthly bill; the budget line with the budget page's verdict
+  ("over" above the budget, "at risk" within 10% under it, "on track"
+  otherwise); the forecast at hand-over for a 28-, 29-, 30- and 31-day
+  period, with the hourly rate and the line on the spend to date; the
+  bill after the expected changes, one row per instance with `saving`
+  (minus it) or `expected_types` (plus the first type's price minus the
+  planted one's); and per `managed-db` server its parameter set, each
+  setting at the type, `applied` or `pending reboot`, and its
+  extensions. It reads `scenario.yaml`'s `provider:` blocks, the answer
+  key's `expected_types` and `saving`, and `tools/gm/fogbank.py`'s ladder
+  and prices: nothing of a playground or a game (no zone, no ratio but
+  fit's default, no date).
+- **A server's node subsection** has no `resources:` to show: its
+  Resources table becomes one line, the limits its type's CPU and memory,
+  the reservations the playground's ratio of them (`fit
+  --reservation-ratio`, default 0.5), the disk its brick's
+  `footprint.reservations.disk` (read from the pinned `brick.yaml`, for
+  this alone), never the allocation. Its knobs table stays: the envelopes
+  bound the parameter set.
+- **Section 4's placement table**: a server's row shows its reservations
+  at fit's default ratio, 0.5, "(type × 0.5)" after the memory, and they
+  count in its host's total row.
+- **Section 6**, per instance: **Expected types** (the first recommended,
+  "or larger") and **Saving** (with the currency, a month) after **Why it
+  matters** when the answer key has them; and after the sealed check's
+  line, "Run on `<node>` (its `<parameter>`)." when the fault's
+  definition names `sealed_check.on` (interfaces §10.6), read from its
+  `fault.yaml` as the fourth exception; and its judges line names a
+  job's runs as its job's when the fault is no purpose fault (spec D733).
+
+**The figures are never computed by hand.** Run this from the
+repository's root, with the scenario folder as its argument, and copy its
+output into the Fogbank Cloud subsection; it prices through
+`fogbank.price` and `fogbank.evaluate`, rounding half up to the cent
+(interfaces §3):
+
+```sh
+python3 - scenarios/<id> <<'PY'
+import decimal, sys
+from fractions import Fraction
+import yaml
+from tools.gm import fogbank
+
+folder = sys.argv[1]
+with open(f"{folder}/scenario.yaml") as fh:
+    sc = yaml.safe_load(fh)
+with open(f"{folder}/gm/answer-key.yaml") as fh:
+    key = yaml.safe_load(fh)
+pv = sc["provider"]
+cur, scale = pv["budget"]["currency"], pv.get("price_scale")
+budget = Fraction(str(pv["budget"]["monthly"]))
+ladder = fogbank.ladder()
+
+def cents(x):                       # interfaces §3: half up, to the cent
+    d = decimal.Decimal(x.numerator) / decimal.Decimal(x.denominator)
+    return Fraction(d.quantize(decimal.Decimal("0.01"), rounding=decimal.ROUND_HALF_UP))
+
+def money(x):
+    return f"{float(x):,.2f}".replace(",", " ") + f" {cur}"
+
+def verdict(x):                     # master spec 9.4
+    if x > budget:
+        return f'"over" by {money(x - budget)}'
+    word = "at risk" if x >= budget * Fraction(9, 10) else "on track"
+    return f'"{word}", {money(budget - x)} under'
+
+def month(type_, p):
+    return fogbank.price(type_, p["kind"], p.get("storage"), scale)
+
+def words(t):
+    mib = ladder[t].memory_mib
+    mem = f"{mib // 1024} GiB" if mib % 1024 == 0 else f"{mib} MiB"
+    return f"`{t}` ({ladder[t].cpu:g} vCPU, {mem})"
+
+servers = {n["name"]: n for n in sc["nodes"] if n.get("provider")}
+insts = sc.get("fault_instances") or []
+start = pv.get("period_start")
+period = (f"a month from day {int(str(start)[8:10])} of the month, from {start}"
+          if start else "the calendar month holding the hand-over")
+print(f"**Account**: {pv['account']}; budget {money(budget)} a month; price scale "
+      f"{scale if scale is not None else '1 (the default)'}; billing period {period}.")
+print("\n| Server | Kind | Type | Storage | Compute | Storage price | Month | Policy | Instances |")
+print("|---|---|---|---|---|---|---|---|---|")
+total = Fraction(0)
+for name, n in servers.items():
+    p, st = n["provider"], n["provider"].get("storage") or {}
+    pr = month(p["type"], p)
+    total += Fraction(str(pr.total))
+    on = ", ".join(f"`{i['id']}` (`{i['fault']['id']}`)"
+                   for i in insts if i["node"] == name) or "—"
+    print(f"| `{name}` | {p['kind']} | {words(p['type'])} | {st.get('size')} "
+          f"{st.get('class')} | {money(pr.compute)} | {money(pr.storage)} | "
+          f"{money(pr.total)} | {n['write_policy']} | {on} |")
+print(f"| **Monthly bill at the planted types** | | | | | | **{money(total)}** | | |")
+print(f"\nBudget: {money(total)} a month against {money(budget)}: {verdict(total)}.")
+print(f"\nForecast at hand-over, no change before it: hourly rate "
+      f"{money(cents(total / 730))} (the monthly bill / 730).")
+for days in (28, 29, 30, 31):
+    f = cents(total * days * 24 / 730)
+    print(f"- a {days}-day period: {money(f)}, {verdict(f)};")
+answers = {a["instance"]: a for a in key.get("instances") or []}
+after, rows = total, []
+for i in insts:
+    a, p = answers.get(i["id"], {}), servers.get(i["node"], {}).get("provider")
+    if "saving" in a:
+        delta, why = -Fraction(str(a["saving"])), "its `saving`"
+    elif a.get("expected_types") and p:
+        to = a["expected_types"][0]
+        delta = (Fraction(str(month(to, p).total))
+                 - Fraction(str(month(p["type"], p).total)))
+        why = f"`{p['type']}` to `{to}`"
+    else:
+        continue
+    after += delta
+    rows.append(f"| `{i['id']}` | {why} | {'+' if delta >= 0 else '−'}{money(abs(delta))} |")
+if rows:
+    print("\n| Instance | Change | A month |\n|---|---|---|\n" + "\n".join(rows))
+    print(f"| **After the expected changes** | | **{money(after)}** |")
+    print(f"\nAfter the expected changes: {money(after)}, {verdict(after)}.")
+for name, n in servers.items():
+    p = n["provider"]
+    if p["kind"] != "managed-db":
+        continue
+    print(f"\n#### Managed server `{name}`\n")
+    print(f"| Setting | Value | At `{p['type']}` | Status |\n|---|---|---|---|")
+    params = p.get("parameters") or {}
+    for block, status in (("set", "applied"), ("pending", "pending reboot")):
+        for k, v in (params.get(block) or {}).items():
+            at = fogbank.evaluate(v, p["type"]) if fogbank.is_formula(v) else v
+            print(f"| `{k}` | `{v}` | {at} | {status} |")
+    print(f"\nExtensions: {', '.join(p.get('extensions') or []) or 'none'}.")
+PY
+```
+
+On Fogbank's example (`skerrow-ferries-cloud`) it prints a monthly bill of
+1 014.00 €, "over" by 164.00 € against a budget of 850 €, 1 000.11 € for a
+30-day period, and 393.00 € after the expected changes. Regenerate the
+document when `tools/gm/fogbank.py`'s ladder or prices change, for every
+scenario with servers.
 
 ## What it does not describe
 

@@ -1,0 +1,18 @@
+command: tools/fake_aging/calibrate.py /home/bastien/work/db_audit_gm-wt/v1.1-cal/scenarios/skerrow-ferries-cloud keys --node booking-app --playground v11test-cal --since 2026-12-02T10:40:07Z --record keys-booking-app
+commit: 43759bdc
+start: 2026-12-02T11:00:02Z
+wall time: 0 s
+
+node booking-app; key lines 2026-12-02T10:40:07Z to end
+key                            min   calls errors  share    p50 s  hold s   median sigma
+bookings.create                 19       2      0  0.000   2.0152     2.0   0.0149     -
+bookings.lookup                 19      28      0  0.000   0.0019     0.0   0.0015  0.16
+bookings.release-holds           1       1      0  0.000   0.0177     0.0   0.0173     -
+sailings.manifest                1       1      0  0.000   0.0112     0.0   0.0108     -
+sailings.search                 19      77      0  0.000   0.0016     0.0   0.0012  0.09
+service-times.yaml keys (median/sigma, seconds):
+  bookings.create: {median: 0.015, sigma: 0}
+  bookings.lookup: {median: 0.0015, sigma: 0.16}
+  bookings.release-holds: {median: 0.017, sigma: 0}
+  sailings.manifest: {median: 0.011, sigma: 0}
+  sailings.search: {median: 0.0012, sigma: 0.093}

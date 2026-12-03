@@ -1,0 +1,7 @@
+command: tools/fake_aging/calibrate.py /home/bastien/work/db_audit_gm-wt/v1.1-cal/scenarios/skerrow-ferries-cloud wal --node old-bookings --playground v11test-cal --from-mark --record wal-old-bookings
+commit: 43759bdc
+start: 2026-12-02T10:55:37Z
+wall time: 0 s
+
+old-bookings: wal_bytes 44073196 at 2026-12-02T10:40:01Z to 44583523 at 2026-12-02T10:55:37Z (15.6 min)
+bytes_per_hour: 1962257

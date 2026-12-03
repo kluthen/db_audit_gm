@@ -2,8 +2,7 @@
 # .claude/skills/scenario-format/templates/answer-key.yaml, with Fogbank Cloud's
 # fields (the v1.1 master spec 10.2: expected_types, saving, and the
 # evidence location console:budget and the like). Sealed: never shipped to any node, never shown
-# to the players before their final answer. NOT DEPLOYABLE YET: see scenario.yaml's
-# header and gm/notes.md, "Missing items".
+# to the players before their final answer.
 #
 # Prices below are after price_scale 3 (master spec 9.1), per month of 730 hours:
 #   bookings     managed mem.l 80 x 1.75 x 3 = 420, storage 200G x 0.40 x 3 = 240
@@ -21,8 +20,11 @@ instances:
   - instance: f1
     what: >-
       The settlement server is a std.s (0.25 CPU, 256 MiB). Its nightly job
-      settle-payments holds the night's payments in memory, and on busy nights it
-      is killed for lack of memory: no settlement row for those nights.
+      settle-payments holds the season's payments in memory to check the night's
+      captures for duplicates, about 360 MiB at the season's 120 000 payments: since
+      the summer's volume passed the type's memory, first on busy weekend nights,
+      now every night, it is killed for lack of memory, and no settlement row is
+      written for those nights.
     why: >-
       The accountant has no settlement for those nights and must rebuild it by
       hand; the job's type was chosen at the cheapest size, not for its work.
@@ -34,11 +36,16 @@ instances:
       - where: node:settlement
         source: the scheduler's log for settle-payments
         how: read the job's log as player
-        shows: the run started at 02:00 and ended killed (signal 9), no rows written
+        shows: >-
+          the run's phase=start at 02:00 with no phase=end, then the scheduler's
+          restart (state state=running), no rows written
       - where: bastion
         source: psql as admin on bookings, ferries.settlements
-        how: select night, count(*) from settlements group by night order by night
-        shows: the last night missing
+        how: >-
+          as admin, after granting itself a role it administers that reads the table
+          (grant accountant to admin): select night, count(*) from settlements group by
+          night order by night; revoke accountant from admin after
+        shows: the last three nights missing, and the weekend nights of the four weeks before
     acceptable:
       diagnosis: >-
         The settlement server's type is too small for its nightly job: out-of-memory
@@ -47,7 +54,10 @@ instances:
         The server resized to one of expected_types or larger, through the console or
         `fogbank resize`, and the job's next run completing (the players may move its
         time to verify, as the starter pack says); the report states the monthly cost
-        of the change (std.m: +45 €).
+        of the change (std.m: +45 €). Also accepted: settle.py changed so the run fits
+        std.s (the duplicate check done in the database, say), its run completed and
+        the night settled (a settlements row); the report states the change, at no
+        monthly cost.
     expected_types: [std.m, mem.s]  # each fits host-1 at set-up (master spec 6.5)
     sealed_check:
       script: faults/capacity-undersized-server/checks/fixed.sh
@@ -56,9 +66,12 @@ instances:
       threshold: 0
       notes: >-
         Reads the service's fogbank.type label and the provider's events, then the
-        job's runs since the judged moment: fixed when the type is one of
-        expected_types or larger and a run of settle-payments completed without an
-        out-of-memory kill.
+        job's runs since the judged moment (the hand-over, raised to the type's
+        change, never to the runner's last reload): fixed when a run of
+        settle-payments completed since then, without an out-of-memory kill, on any
+        type (on std.s the job was changed to fit it, on one of expected_types or
+        larger the resize fixed it; the line says which); else present while the
+        type is below every expected type; else too soon.
     interactions: []
     validators_left_red: []
 
@@ -95,13 +108,13 @@ instances:
   - instance: f3
     what: >-
       bookings runs as a managed mem.l (1 CPU, 2 GiB) while its peak memory use is
-      about 15% of it and its CPU under 20%.
+      at most 25% of it and its CPU under 20%.
     why: About 420 € a month for the database; a mem.m would carry the load at half the price.
     evidence:
       - where: console:budget
         source: the budget page, bookings' row
         how: read the use columns against the type
-        shows: peak memory about 15%, peak CPU under 20%, 420 € a month
+        shows: peak memory at most 25%, peak CPU under 20%, 420 € a month
       - where: console:servers/bookings
         source: memory and CPU against the type, by hour
         how: open the server's page
@@ -132,17 +145,17 @@ instances:
     validators_left_red: []
 
   - instance: f4
-    what: bookings has 200 GiB of storage allocated and holds about 1.5 GB.
+    what: bookings has 200 GiB of storage allocated and holds about 0.27 GB.
     why: About 240 € a month for storage it does not use; 20 GiB would leave years of room at its growth.
     evidence:
       - where: console:budget
         source: the budget page, storage used against allocated
         how: read bookings' storage columns
-        shows: 1.5 GB used of 200 GiB, 240 € a month
+        shows: under 1 GB used of 200 GiB, 240 € a month
       - where: bastion
         source: psql as admin, pg_database_size
         how: select pg_size_pretty(sum(pg_database_size(oid))) from pg_database
-        shows: about 1.5 GB in all
+        shows: about 275 MB in all
     acceptable:
       diagnosis: The allocation is far above use and billed in full.
       proposal: >-

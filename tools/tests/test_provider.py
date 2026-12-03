@@ -15,6 +15,7 @@ import contextlib
 import datetime
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -649,6 +650,118 @@ class TestResize(ProviderTest):
         self.assertEqual(self.p.queued("archive"), 0)
 
 
+class TestRequestLimits(ProviderTest):
+    """Master spec 8.7's per-server limit (interfaces §13.1)."""
+
+    BUSY = "busy: db has 3 changes waiting; submit again once one is done"
+
+    def setUp(self):
+        super().setUp()
+        self.handed_over()
+        self.gate, self.held = [], threading.Event()
+
+        def slow(ctx, request):
+            self.gate.append(request.id)
+            self.held.wait(5)
+            return requests.done("rebooted")
+        fast = lambda ctx, request: requests.done("downloaded")      # noqa: E731
+        patch = mock.patch.dict(provider._RESOLVED, {"tools.gm.provider:reboot": slow,
+                                                     "tools.gm.managed:download_log": fast})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(self.held.set)
+
+    def limits(self, on):
+        impl = localimpl.read_implementation(self.ldir)
+        impl["provider"]["request_limits"] = on
+        localimpl.write_implementation(self.ldir, impl)
+        self.p.stop()
+        self.p = self.new_provider()
+        self.p.st = localimpl.read_state(self.ldir)
+
+    def one_in_progress(self):
+        """A reboot of db running, held: it does not count as waiting."""
+        self.drop("reboot", {"server": "db"}, ident="20261124T150202Z-000000")
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        for _ in range(500):
+            if self.gate:
+                break
+            time.sleep(0.01)
+        self.assertEqual(self.gate, ["20261124T150202Z-000000"])
+        self.assertEqual(self.p.queued("db"), 0)
+
+    def flood(self):
+        """Five players' reboots of db, cli and console, then the GM's and
+        a log download; returns their ids, the round run, nothing let go."""
+        ids = [self.drop("reboot", {"server": "db"}, origin=("cli", "console")[k % 2],
+                         ident=f"20261124T150203Z-00000{k}") for k in range(1, 6)]
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        gm = self.p.spool.submit("reboot", {"server": "db"})
+        log = self.drop("download-log", {"server": "db", "file": "postgresql.log"},
+                        ident="20261124T150210Z-000009")
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        return ids, gm, log
+
+    def release(self):
+        self.held.set()
+        for q in list(self.p.queues.values()):
+            q.join()
+
+    def test_the_provider_reads_the_option(self):
+        self.assertFalse(self.p.request_limits)
+        self.limits(True)
+        self.assertTrue(self.p.request_limits)
+        impl = localimpl.read_implementation(self.ldir)
+        del impl["provider"]["request_limits"]          # a game fitted before chunk 13
+        localimpl.write_implementation(self.ldir, impl)
+        self.p.stop()
+        self.p = self.new_provider()
+        self.assertFalse(self.p.request_limits)
+
+    def test_on_a_fourth_waiting_players_change_is_refused_busy(self):
+        self.limits(True)
+        self.one_in_progress()
+        ids, gm, log = self.flood()
+        refused = [e for e in self.events() if e["event"] == "outcome"
+                   and e["outcome"] == "refused"]
+        self.assertEqual([(e["request"], e["origin"], e["message"]) for e in refused],
+                         [(ids[3], "cli", self.BUSY), (ids[4], "console", self.BUSY)])
+        # the refusal is the request's event: its request event comes first
+        self.assertEqual([e["event"] for e in self.events() if e["request"] == ids[3]],
+                         ["request", "outcome"])
+        self.assertEqual(self.p.queued("db"), 4)          # three players' and the GM's
+        self.assertEqual(self.outcome(log)["outcome"], "done")
+        self.release()
+        for ident in ids[:3] + [gm]:
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+        # once one is done, the players may submit again
+        again = self.drop("reboot", {"server": "db"}, ident="20261124T150300Z-00000a")
+        self.round()
+        self.assertEqual(self.outcome(again)["outcome"], "done")
+
+    def test_the_gms_requests_are_never_refused(self):
+        self.limits(True)
+        self.one_in_progress()
+        gms = [self.p.spool.submit("reboot", {"server": "db"}) for _ in range(5)]
+        with contextlib.redirect_stderr(self.err):
+            self.p.round()
+        self.assertEqual(self.p.queued("db"), 5)
+        self.release()
+        for ident in gms:
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+
+    def test_off_nothing_is_refused(self):
+        self.one_in_progress()
+        ids, gm, log = self.flood()
+        self.assertEqual(self.p.queued("db"), 6)
+        self.release()
+        for ident in ids + [gm, log]:
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+
+
 class TestReboot(ProviderTest):
 
     def setUp(self):
@@ -674,6 +787,38 @@ class TestReboot(ProviderTest):
                          ("failed", "not healthy 120 s after the reboot"))
         self.assertEqual(self.statuses("db"), ["rebooting", "failed"])
         self.assertEqual(self.docker.called("service", "rollback"), [])
+
+    def test_a_finished_reboot_refreshes_the_parameter_state_in_the_next_round(self):
+        # spec D764: not at the next minute's sample, and no sample taken
+        for node in ("db", "archive"):
+            self.docker.samples[self.service(node)] = dict(SAMPLE)
+        setting = {"name": "shared_preload_libraries", "value": "pg_stat_statements"}
+        pending = {"parameters": [setting], "pending_reboot": ["shared_preload_libraries"],
+                   "extensions": [], "logs": []}
+        applied = dict(pending, pending_reboot=[])
+        reported = [pending]
+        hooks = types.SimpleNamespace(server_state=lambda ctx: dict(reported[0]),
+                                      initialize=lambda ctx: True)
+        with mock.patch.dict(sys.modules, {"tools.gm.test_hooks": hooks}), \
+                mock.patch.dict(provider.HOOKS, server_state="tools.gm.test_hooks:server_state",
+                                initialize="tools.gm.test_hooks:initialize"), \
+                mock.patch.dict(provider._RESOLVED, clear=True):
+            self.round()                    # the minute's sample: the setting pending
+            db = self.state()["servers"][0]
+            self.assertEqual((db["status"], db["managed"]), ("pending reboot", pending))
+            samples = self.p.hours["db"].record()["samples"]
+            ident = self.drop("reboot", {"server": "db"})
+            self.round()                    # the reboot runs to its end in this round
+            self.assertEqual(self.outcome(ident)["outcome"], "done")
+            reported[0] = applied           # the rebooted server: none pending
+            self.clock.t += 5               # the next round, well within the minute
+            self.real += datetime.timedelta(seconds=5)
+            self.round()
+        db = self.state()["servers"][0]
+        self.assertEqual((db["status"], db["managed"]), ("available", applied))
+        self.assertEqual(self.p.hours["db"].record()["samples"], samples)
+        self.assertFalse((self.ldir / provider.USAGE_FILE).exists())
+        self.assertEqual(self.statuses("db"), ["pending reboot", "rebooting", "available"])
 
 
 # --- No swap on a server (master spec 6.3, 6.9; spec D718, D724; interfaces §11) -----
@@ -866,7 +1011,7 @@ class TestDrift(ProviderTest):
 
 
 SAMPLE = {"memory_current": 268435456, "memory_max": 1073741824, "oom_kill": 0,
-          "usage_usec": 0, "throttled_usec": 0, "df_used_kib": 1468006}
+          "usage_usec": 0, "throttled_usec": 0, "du_used_kib": 1468006}
 
 
 class TestSampling(ProviderTest):
@@ -875,7 +1020,7 @@ class TestSampling(ProviderTest):
         super().setUp()
         self.docker.samples[self.service("db")] = dict(SAMPLE)
         self.docker.samples[self.service("archive")] = dict(SAMPLE, memory_current=26843545,
-                                                            df_used_kib=1153434)
+                                                            du_used_kib=1153434)
 
     def advance(self, seconds, **figures):
         self.clock.t += seconds
@@ -887,6 +1032,23 @@ class TestSampling(ProviderTest):
         # the sample's exec (chunk 7's hooks read db's status through psql first)
         call = [c for c in self.docker.calls if c[:2] == ["exec", "-i"] and "sh" in c][0]
         self.assertEqual(call[-4:], ["sh", "-s", "--", "/var/lib/postgresql/19/data"])
+
+    def test_storage_use_is_the_volumes_own_bytes_by_du(self):
+        # spec D751: `du -skx` on the mount path, never `df` (the host's filesystem)
+        line = [l for l in provider.SAMPLE_SCRIPT.splitlines() if '"$1"' in l]
+        self.assertEqual(len(line), 1)
+        self.assertIn('du -skx "$1"', line[0])
+        self.assertNotIn("df ", provider.SAMPLE_SCRIPT)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "base").mkdir()
+            (Path(tmp) / "base" / "1").write_bytes(os.urandom(3 * 1024 * 1024))
+            (Path(tmp) / "pg_wal").mkdir()
+            (Path(tmp) / "pg_wal" / "0001").write_bytes(os.urandom(1024 * 1024))
+            out = subprocess.run(["sh", "-s", "--", tmp], input=line[0], text=True,
+                                 capture_output=True, check=True).stdout
+        used = provider.parse_sample(out)["du_used_kib"]
+        self.assertGreaterEqual(used, 4096)            # data and WAL, everything under the mount
+        self.assertLess(used, 4096 + 64)
 
     def test_every_minute_into_the_game_hours_record(self):
         self.round()

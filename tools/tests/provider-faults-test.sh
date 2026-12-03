@@ -123,14 +123,14 @@ bastion = next(n for n in sc["nodes"] if n["name"] == "bastion")
 for p in bastion["published_ports"]:
     if p["port"] == 22:
         p["default"] = port
-swap = {"f2": ("capacity-undersized-server", "export",
+swap = {"f2": ("capacity-undersized-server", "0.2.0", "export",
                {"type": "std.s", "runner": "export", "job": "nightly-export",
                 "key": "export.nightly"}),
-        "f3": ("cost-oversized-server", "db", {"type": "mem.m", "target": "mem.s"})}
+        "f3": ("cost-oversized-server", "0.1.0", "db", {"type": "mem.m", "target": "mem.s"})}
 for inst in sc["fault_instances"]:
     if inst["id"] in swap:
-        fid, node, params = swap[inst["id"]]
-        inst.update(fault={"id": fid, "version": "0.1.0"}, node=node, parameters=params)
+        fid, version, node, params = swap[inst["id"]]
+        inst.update(fault={"id": fid, "version": version}, node=node, parameters=params)
 (sdir / "scenario.yaml").write_text(yaml.safe_dump(sc, sort_keys=False))
 key = yaml.safe_load((sdir / "gm" / "answer-key.yaml").read_text())
 key["scenario"]["id"] = name

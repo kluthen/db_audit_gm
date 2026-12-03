@@ -426,6 +426,39 @@ wish for a quick or an extended game taken into account.
    choose another scenario), or an `--overlay-range` it refuses (not
    IPv4, wider than /8, narrower than /24, host bits set, outside the
    private ranges). These write nothing.
+
+   **A scenario with Fogbank servers** (v1.1: a node with `provider:`,
+   master spec 6.5, 6.11, 8.7) takes two more options, your choices for
+   the game, each recorded in `implementation.yaml` and printed by `fit`:
+
+   - **The ratio**, `--reservation-ratio <ratio>` (above 0, at most 1;
+     default 0.5, the usual practice): a server's reservations as a share
+     of its type's CPU and memory. Its limits are its type's, never
+     recomputed; only its reservations follow the ratio (`Servers: limits
+     their types', reservations <ratio> of them`).
+   - **The request limits**, `--request-limits on|off`, default `off`.
+     Turn them **on** when the bastion is reachable beyond a trusted
+     network, a game on a VPS reachable from the internet above all:
+     each request makes work outside the bastion (the provider's queue,
+     events, real resizes and reboots). Leave them off on a trusted
+     network (one machine, a classroom's). When on: at most 16 of the
+     players' requests pending, 3 changes waiting on a server, the web
+     front's forms at 12 a minute, and a form must come from the console
+     itself; the GM's own requests are never counted. `fit` prints
+     `Request limits: on|off`. **A fit without the flag sets it back to
+     off**: give it again at every re-fit. A scenario without servers
+     refuses `on` (`--request-limits: this scenario has no Fogbank
+     servers; nothing written`). A game restart keeps it; changing it is
+     a new `fit` and `render`, which sets it on the bastion alone. What a
+     refused player sees is the console's own plain words, naming no
+     game and no option: say nothing of the limits at the hand-over (the
+     bastion's `docs/gm.md`, "The request limits").
+
+   `fit` also checks **the expected fixes**: every type an answer key's
+   `expected_types` names must fit on its server's host beside the rest of
+   the game. Otherwise it refuses (`expected fix <instance>: ... the fix
+   would be unplayable`): declare more capacity on that host, or choose
+   another scenario.
 7. **Render.** In a game that ages, with the planned hand-over of step 3
    (a whole UTC hour, in the future):
 
@@ -519,6 +552,33 @@ wish for a quick or an extended game taken into account.
     and the game id) and go on from step 7, rendering with the same
     `--handover`.
 
+    **A game with Fogbank servers** (v1.1; master spec 6.9, 6.11; spec
+    D718, D724). `deploy` refuses first, nothing deployed, when the
+    user's systemd manager does not answer (the provider's unit cannot be
+    installed), or when the manager's or a server's host engine is below
+    Docker Engine 29.0 (API 1.52): the line names the host and its
+    engine, which is the initiator's to upgrade. The stack deploys each
+    server at **zero replicas**, since a stack file cannot set a
+    service's swap; `deploy` then starts each one with its **swap set to
+    0**, before the health wait (a game restart does the same). Last it
+    installs and starts **the provider's unit**,
+    `dbagm-<game>_provider`, as the aging's timers are installed (`Fogbank
+    provider: unit <unit> started`): it runs `gmctl provider run`, the
+    loop that claims the requests, samples each server's use and writes
+    the bastion's state file. Read it with:
+
+    ```sh
+    tools/gmctl provider status <dir> --playground <pg>
+    ```
+
+    the loop, each server's type, status, queue and drift, the GM-side
+    requests not yet claimed, and the bill (`gmctl status` shows the
+    provider too). A **drift** (a server's running limits not its type's,
+    a hand-made `docker update` say) is reported there only: never a
+    fault, never told to the players. The unit is the game's: `gmctl
+    provider stop` stops it and leaves it installed (`systemctl --user
+    start <unit>` starts it again); `teardown` stops and removes it.
+
     In a **fake game** the monitoring's nodes are deployed at zero and
     left out of the health wait, and once the nodes are healthy the
     **hold** turns off each primary `postgres` node's `pg_cron`
@@ -535,7 +595,9 @@ wish for a quick or an extended game taken into account.
     the exporter connected (`pg_up 1`); Grafana's data source healthy and
     its dashboards and alert rules provisioned; the web front's
     starter-pack page answering with no login, its Access section listing
-    the credentials, and each route through it; each scheduler node
+    the credentials, and each route through it; with Fogbank servers, the
+    console (`/console/`) listing every server and `fogbank servers` on
+    the bastion the same; each scheduler node
     `idle` (its load is not started yet); a pooler's console answering.
     Targets can take up to
     two minutes to come up: read again before concluding. A reading that a
@@ -594,6 +656,32 @@ wish for a quick or an extended game taken into account.
     ran on; a node the game lacks is refused before anything runs). A
     `topology` fault (an option a node does not choose, spec D459) runs
     nothing: the topology planted it at render, and `inject` lists it so.
+
+    **A change the customer made from the Fogbank console** (v1.1; master
+    spec 6.11, 8.2; spec D712): a server resized, or a parameter set,
+    before the hand-over, where a fault's `gm.md` or the answer key calls
+    for one. A server's planted types, parameter set and pending settings
+    are the scenario's own and need nothing from you. Plant such a change
+    from the GM's side, once the provider's unit runs (after `deploy`)
+    and before the hand-over:
+
+    ```sh
+    tools/gmctl provider apply <dir> --playground <pg> <server> <type>
+    tools/gmctl provider params <dir> --playground <pg> <server> <file>
+    ```
+
+    `params`' file is a YAML mapping, setting to value. **Plant one
+    setting a `params`**: the players then see it as the customer's own
+    `set-param` from the console; several settings in one file are for
+    the tests. Each waits for its outcome (600 s, `--timeout SECONDS`) and
+    prints `request <id>: <outcome>`: exit 0 done; 1 refused, failed, or
+    no outcome yet (it still waits in the GM-side spool or its server's
+    queue: `gmctl provider status`). While the loop is not running they
+    are refused, nothing submitted. The players' views show such a change
+    with the origin `console`; the events file and `provider status` keep
+    `gm`. There is no GM reboot, and none of this during play: a resize,
+    a reboot or a parameter change then is the players' own, through the
+    console or `fogbank`.
 13. **Start the load** (a game that ages; `start-load` refuses a static
     game, which has no load to start). Right after `inject` (in a fake
     game, right after `clean-restart`, below):
@@ -1038,6 +1126,21 @@ after it: end the line there, or put it on a line of its own (on
     makes them Grafana administrators. The tools password (the content of
     `local/<pg>/secrets/tools_password`) is per game and cannot be
     changed during the game;
+- **in a game with Fogbank servers** (v1.1; master spec 7.2, 8.1, 8.4):
+  - **the Fogbank console**, the customer's account at its hosting
+    provider: `http://<address>:<port>/console/` on the same web front,
+    listed under Sites on its home, with its documentation at
+    `/docs/fogbank` under Tools; and the **`fogbank`** command on the
+    bastion, which shows the same as text. Changes to a server (a resize,
+    a reboot, a parameter, an extension) are asked of Fogbank there,
+    within each server's write policy;
+  - with a `managed-db` server, **its master user**, `admin`: they
+    connect to it with `psql -h <server> -U admin -d <database>`, its
+    password on the home's Access section and in `~/.pgpass`. That server
+    has no `dba` and no SSH.
+
+  Name them, and nothing of what they show: no type, figure or budget
+  verdict. Say nothing of the request limits;
 - **the starter pack**: in their home on the bastion (`~/README.md`,
   `~/story.md`, `~/issues.md`, and `~/data-policy.md`, the company's data
   policy, when the scenario has `governance:`), and on the web front's

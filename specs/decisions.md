@@ -663,3 +663,133 @@ Take the next number from `doc-ids`; no ID is reused.
   flags. Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#11-a-servers-swap)
   §11; [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9;
   [build plan](versions/v1.1/build-plan.md) chunk 12.
+- **D726 (2026-11-28, the owner; form by spec-writer): push both.**
+  `dev` is pushed to the public remote as well as `main` (published from
+  `dev` through `publish-main`), its answers public: "true game will be
+  spawned by the end users, these here are test subjects". Reverses
+  D575's last clause (`dev` off the public remote); pushes still run
+  only on the owner's word. Now in: [v0.7 master spec](versions/v0.7/master-spec.md#16-deferred-items-open-questions-and-points-left-to-the-build)
+  16.
+- **D727 (2026-11-28, the owner, "optional, the GM's choice by the
+  game's security risk"; form by spec-writer under the owner's
+  delegation): the request limits are one game option,** set at `fit`,
+  `off` by default: the wrapper's pending limit (16), the provider's
+  per-server limit (3), nginx's rate limit and the form's origin check,
+  as security-advisor proposed at wave 3's gate. A game choice, not a
+  scenario key: the risk is the host's, not the story's. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#87-request-limits-a-game-option)
+  8.7, 14 item 13; [access model](versions/v1.1/access-model.md#7-denial-behaviour)
+  7; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#13-the-request-limits-option) §13.
+- **D728 (2026-12-02, spec-writer under the owner's delegation): chunk
+  13 inserted into wave 4, first,** building D727 (13a the GM side, 13b
+  the bastion); wave 4 runs 13, 10, 11. 13 shares no file with 10 or 11
+  and depends on neither; 10 names the flag from interfaces §13, so no
+  chain of three forms. Now in: [build plan](versions/v1.1/build-plan.md#chunk-13--the-request-limits-a-game-option)
+  chunk 13, waves.
+- **D729 (2026-12-02, spec-writer under the owner's delegation): capture
+  W4, the scenario document's Fogbank Cloud section,** in section 3
+  after the nodes; the bill priced by `fogbank.py`, never by hand; after
+  the expected changes, a capacity instance priced at its first
+  expected type (the example's 393 €). Now in: [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#12-the-scenario-documents-fogbank-cloud-section-capture-w4)
+  §12; [build plan](versions/v1.1/build-plan.md) chunks 10, 11.
+- **D730 (2026-12-02, spec-writer under the owner's delegation, chunk
+  11's differences): the example as built stands.** The settlement
+  script holds the season's payments to check the night's captures for
+  duplicates (a night's are far below 256 MiB); killed at `std.s`,
+  completes at `std.m`, so D718 holds. `bookings` about 0.27 GB; `f1`
+  gains `runner`, `key`, `aging_minimum: 5h`; `f4` has no `target`, not
+  a parameter of its fault. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#12-the-example-scenario)
+  12; [build plan](versions/v1.1/build-plan.md) chunk 11.
+- **D731 (2026-12-02, spec-writer under the owner's delegation, chunk
+  11's differences): `bookings`' `shared_buffers` is `{memory}/8`,** as
+  `{memory}/4` computes 512MB at `mem.l`, past the brick's 256MB
+  envelope, which the loader refuses; 10.1's example brought inside it.
+  A resize's recomputed formula is held to shared memory only, not the
+  envelope, as built; whether that should change is O335, after v1.1.
+  The bill (types and storage only) is unchanged. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#68-what-a-resize-does)
+  6.8, 10.1, 12, 19.
+- **D732 (2026-12-02, spec-writer under the owner's delegation, a plan
+  gap): the example's measured figures are measured at wave 4's gate,
+  before G5,** by a short real run as v0.6's run A (no aging run, under
+  30 minutes): `calibrate.py`'s WAL marks and key lines, `settlement`
+  resized to `std.m` so its job logs a line, `bookings`' rate scaled to
+  the day's mean shape. Without them `fill` and `clean-restart` refuse.
+  Now in: [build plan](versions/v1.1/build-plan.md#measurements-and-hand-checks)
+  measurements, G5; [v1.1 master spec](versions/v1.1/master-spec.md#12-the-example-scenario) 12.
+- **D733 (2026-12-02, spec-writer under the owner's delegation, chunk
+  10's template): section 6's judges line names a job's runs as such,
+  and the template's Fogbank lines are the snippet's output** (amounts
+  `850.00 €`, no gloss in the text). Fixed at wave 4's gate. Now in:
+  [fogbank interfaces](versions/v1.1/fogbank-interfaces.md#12-the-scenario-documents-fogbank-cloud-section-capture-w4)
+  §12.3, §12.4.
+- **D751 (2026-12-02, spec-writer under the owner's delegation, G5's
+  second attempt): a server's storage use is its volume's own bytes,**
+  `du -skx` on the volume's mount path in the container, never `df`,
+  which reads the host's filesystem behind a local volume (80.2 GiB
+  shown for `bookings`). Chunk 5's sampler, fixed at the gate. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md#64-storage) 6.4, 6.10;
+  [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) §4.5.
+- **D752 (2026-12-02, spec-writer under the owner's delegation, G5's
+  second attempt): `f1` stays in the short play** through `render`'s
+  harness flag `--test-hand-run`: planted and checked, its `tail_covers`
+  no longer sizing the tail, its job run once by hand in the tail.
+  Leaving it out would leave G5 nothing on the fault. Now in:
+  [v1.1 master spec](versions/v1.1/master-spec.md) 19;
+  [build plan](versions/v1.1/build-plan.md#before-g5s-third-attempt-the-gates-fixes) gate fixes.
+- **D753 (2026-12-02, spec-writer under the owner's delegation, G5's
+  second attempt): a fill's own refusal inside a script fails the
+  fill,** never a line in a log players read: an in-world wording would
+  hide a night the fill never made. Amends v0.6 master spec 9.4 step 5;
+  built GM-side now, the scheduler side at its next version (O354). Now
+  in: [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
+- **D754 (2026-12-02, spec-writer under the owner's delegation, found
+  settling D753): the capacity fault's job is left out of the fill,** as
+  the fill's raised limits would let it complete and write the night
+  `f1` says is missing; `settle.py`'s positional-parameter error had
+  hidden it. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging)
+  6.9, 10.5.
+- **D755 (2026-12-02, spec-writer under the owner's delegation, G5's
+  second attempt): `f3`'s and `f4`'s `shows` become bounds now,** peak
+  memory under 20% of `mem.l` and under 1 GB used: a short tail reads a
+  cold cache, and D751's reading adds WAL and logs. `f3` reads
+  oversized either way (the check's bar is 90% of `mem.m`). Now in:
+  [build plan](versions/v1.1/build-plan.md#before-g5s-third-attempt-the-gates-fixes) gate fixes.
+- **D760 (2026-12-02, spec-writer under the owner's delegation, G5's
+  third attempt): a new game's `fit` sets the previous game's provider
+  files aside,** as a restart does: its provider took the torn-down
+  game's "pending reboot" event and never wrote f5's own, its console
+  showed the old rows. Now in: [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging)
+  6.9; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) §5.2.
+- **D761 (2026-12-02, spec-writer under the owner's delegation, G5's
+  third attempt): the capacity fault is fixed by a change to the job as
+  well as by a resize,** judged by a completed run since the hand-over
+  and the type's change, not raised to the runner's reload; a real DBA
+  fixes the script, and the starter pack's put-back reload hid the run.
+  Now in: [v1.1 master spec](versions/v1.1/master-spec.md#105-the-five-new-faults) 10.5; [fogbank interfaces](versions/v1.1/fogbank-interfaces.md) §10.4.
+- **D762 (2026-12-02, spec-writer under the owner's delegation, G5's
+  third attempt): the example's key follows what G5 read:** `f3`'s peak
+  memory "at most 25% of `mem.l`" (20.0% read; the check's bar is 45%),
+  `f1`'s log a start with no end then the scheduler's restart (a killed
+  program writes nothing), its settlements read as `admin` through a
+  role it administers. Now in: [build plan](versions/v1.1/build-plan.md#after-g5-the-gates-fixes) fix 3.
+- **D763 (2026-12-02, spec-writer under the owner's delegation, G5's
+  fix 7): the WAL padding's figures stand, no change.** `padded_bytes`
+  is read after two `pg_switch_wal()`, so it runs up to two segments
+  past the target (24 MB and 25 MB over, both nodes); `pg_wal` keeps
+  recycled segments up to `max_wal_size`. v0.6's 98 to 100% was its
+  games' reading, not a rule; the `pg-wal` tell reads the state's own
+  figure. Now in: [build plan](versions/v1.1/build-plan.md#measurements-and-hand-checks) measurements.
+- **D764 (2026-12-02, spec-writer under the owner's delegation, G5's
+  third attempt): a finished change refreshes a managed server's
+  parameter state in the same round,** not at the next minute's sample
+  (`params` read "pending" after a done reboot), and the GM quotes only
+  figures read at the evaluation. Now in: [build plan](versions/v1.1/build-plan.md#after-g5-the-gates-fixes) fixes 4, 5.
+- **D765 (2026-12-02, spec-writer under the owner's delegation): G5 is
+  cleared by its third attempt;** no fourth: the example played and
+  evaluated as 14 item 10 asks, the harness's steps recorded; its fixes
+  are checked by unit tests, `f1`'s on G5's own log. No change, with why:
+  the 415 names the form's type; no shrink or retire request is 10.5's
+  design; the `gm` paths are the game's open tooling; the hour buckets,
+  the hand run before the hand-over and the busy hours past the session
+  are the 25-minute harness tail's; teardown after feedback is already
+  unconditional (the GM's brief named the gate). Now in: [build plan](versions/v1.1/build-plan.md#gates) G5.

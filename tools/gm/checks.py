@@ -32,8 +32,10 @@ the game's stage.
   `check-runs` takes it, W1-y): the first hand-over, from the state; before
   it (the early check, the hand-over check, the smoke runs) the instance's
   planting moment, its `plantings` entry's `planted_at`. The check itself
-  raises it to the runner's last reload (`check-runs since`). `--since
-  <time>` raises it for the instances run (one with `--instance <id>`),
+  raises it to the runner's last reload (`check-runs since`), except
+  `capacity-undersized-server`'s, which judges from `CHECK_SINCE` itself
+  (spec D761). `--since <time>` raises it for the instances run (one with
+  `--instance <id>`),
   the GM dating a fix made outside the runner from the players' report.
   Its exit 3 line names the time to the job's next run: `<instance>
   <fault-id>: too-soon — the job's next run is in <N> s (<duration>),

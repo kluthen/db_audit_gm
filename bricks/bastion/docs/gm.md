@@ -183,6 +183,7 @@ published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
 | Secret `tools_password` (kind `password`, handed over) | `/opt/gm/secrets/tools_password`, root `0400`; read at every start | `gmctl deploy`, whenever `bastion` is in the topology, in every game (D224). Grafana's administrator password (user `admin`), the same secret as the Grafana node's; no longer the front's password (0.8.0). The bastion shows it on the home's Access section when a route is named `grafana` |
 | Secret `fogbank_admin_password` (kind `password`, handed over, `only_with_provider_kind: managed-db`; 0.9.0) | `/opt/gm/secrets/fogbank_admin_password`, root `0400`; read at every start onto the home's Access section and into `~/.pgpass`, one `admin` line per `managed-db` server of the initial state | render and `gmctl deploy`, in a game with a `managed-db` server only (v1.1 master spec 7.2, spec D685, D688; capture W2 §8): the managed servers' master user `admin`, the same Swarm secret as the `postgres` nodes'. The declaration matches `postgres` 0.6.0's, or `game_secrets` refuses the topology |
 | Initial state `fogbank_state` (config; 0.9.0) | `/opt/gm/fogbank/initial-state.json`, root `0444`; copied at every start to `/run/fogbank/state.json` | render, in a game with Fogbank servers only (capture W2 §2, spec D699): `local/<playground>/fogbank-state.json`, the state file as render knows it (`accepting: false`, no event, no bill); the provider rewrites the copy from its first loop on |
+| Request limits `GM_REQUEST_LIMITS` (0.9.0) | `on` or absent, any other value failing the start; when `on`, `/run/fogbank/request-limits` (root, `0444`, holding `on`) and nginx's limit on the forms (see "The request limits") | render, from the game's `gmctl fit --request-limits on` (default `off`; v1.1 master spec 8.7, spec D727, interfaces §13), in a game with Fogbank servers only, on the bastion alone. The game's option, not the scenario's: kept across a game restart, changed by a new `fit` and `render` |
 | Routes `web_routes` | `GM_WEB_ROUTES`, turned into `/run/web-front/nginx.conf` and the page's links at start-up | the scenario's node `parameters` (above) |
 | Published ports | the host's ports for container ports 22 and 8080 | the scenario's `published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]`, routes or none |
 
@@ -532,6 +533,33 @@ Master spec 7.6; access model 5 ("Bastion and web front"), 6 and 7.
   `www-data` (spawn-fcgi's `-U` refuses root as the socket's owner, and
   its `-u` gives the socket to that user). No process of the path runs as
   root but the wrapper, and nothing listens on TCP.
+- **The request limits** (0.9.0, a game option, off by default; master
+  spec 8.7, interfaces §13.2): for a game whose bastion is reachable
+  beyond a trusted network. With `GM_REQUEST_LIMITS=on` the entrypoint
+  writes `/run/fogbank/request-limits`, which the wrapper and the form
+  handler read (never the environment, which sudo and fcgiwrap do not
+  pass), and:
+  - the wrapper takes an exclusive `flock` on `requests/`, counts the
+    `<id>.json` files in `requests/` and `processing/`, and at 16 refuses
+    with "too many requests waiting (16); submit again once some are
+    done", exit 3, nothing written (its exits: 0 submitted, 1 broken, 2
+    malformed, 3 over the limit); `fogbank` prints that text and exits 2,
+    the form handler answers 429 with it;
+  - the form handler first refuses a `POST` with 403, "this form must be
+    sent from the Fogbank console", when `Sec-Fetch-Site` is present and
+    not `same-origin`, or `Origin` is present and its host and port are
+    not the request's `Host` (`Origin: null` included); nginx passes
+    these three headers, each only when present, in this mode alone;
+  - nginx limits `POST /console/request` per client address, 12 a minute
+    with a burst of 6 (`limit_req`, an empty key for any other method, so
+    the request's page is never limited), answering 429 with the internal
+    page `/console/too-many-requests.html`, "Too many requests: wait a
+    minute, then submit again.", written at start. Behind Swarm's ingress
+    every client may share one address: in practice the whole front's
+    limit, accepted as defence in depth.
+
+  The provider's own limit (3 changes waiting per server) is on the GM
+  side. Off, none of this exists and the bastion is as before.
   Without the initial state the service stays down.
 - **The `fogbank` CLI** (0.9.0; master spec 8.4, 7.6): as `player`,
   `fogbank servers`, `show <server>`, `types`, `events [<server>]`,

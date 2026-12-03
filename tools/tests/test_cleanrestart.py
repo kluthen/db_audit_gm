@@ -92,6 +92,19 @@ class TestWalRate(unittest.TestCase):
         self.assertEqual([cleanrestart.SHARED_RESET_SQL in r[2] for r in nodes.runs], [False, False, True])
         self.assertTrue(all(cleanrestart.STATEMENTS_RESET_SQL in r[2] for r in nodes.runs))
 
+    def test_the_statement_reset_skips_a_library_not_loaded(self):
+        # managed-pending-reboot: the extension created, its library pending
+        # a reboot; the reset's refusal (55000) caught around the reset alone
+        sql = cleanrestart.STATEMENTS_RESET_SQL
+        guard = sql.index("IF s IS NOT NULL THEN")
+        block = sql.index("    BEGIN\n", guard)
+        reset = sql.index("EXECUTE pg_catalog.format('SELECT %I.pg_stat_statements_reset()', s);", block)
+        handler = sql.index("EXCEPTION WHEN object_not_in_prerequisite_state THEN\n      NULL;\n    END;\n"
+                            "  END IF;", reset)
+        self.assertEqual(sql[block:reset].strip(), "BEGIN")
+        self.assertEqual(sql[reset:handler].count(";"), 1)
+        self.assertNotIn("WHEN OTHERS", sql)
+
 
 class TestLeftovers(unittest.TestCase):
 

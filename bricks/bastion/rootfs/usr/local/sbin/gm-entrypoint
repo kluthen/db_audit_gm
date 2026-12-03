@@ -12,7 +12,10 @@
 #      makes the request spool (/var/spool/fogbank, a link in the image to
 #      /run/spool/fogbank: requests/ and processing/, root 0700; W2 §6.2,
 #      spec D702) and the form handler's socket directory (/run/fcgiwrap,
-#      root:www-data 0750; spec D683);
+#      root:www-data 0750; spec D683); with GM_REQUEST_LIMITS=on (the
+#      game's request limits, master spec 8.7; interfaces §13.2), writes
+#      /run/fogbank/request-limits, root 0444, holding `on`, which the
+#      wrapper and the form handler read;
 #   2. creates the sshd host key in the `hostkeys` volume, once;
 #   3. checks the secrets, and writes partners.md with the partners'
 #      credentials handed over in place of its {{credential:<name>}}
@@ -45,7 +48,10 @@
 #      service `console`), listed in the home's Sites, and its player
 #      documentation at /docs/fogbank, listed under Tools; with the master
 #      user's secret, the managed databases' row on Access (master spec
-#      7.2). Without either, every page is as in 0.8.0.
+#      7.2). Without either, every page is as in 0.8.0. With the request
+#      limits, nginx's limit_req on POST /console/request (12 a minute, a
+#      burst of 6), its 429 page, and the headers the form handler's origin
+#      check reads.
 set -eu
 
 SECRETS_DIR=/opt/gm/secrets
@@ -72,6 +78,7 @@ SPOOL_RUN=/run/spool                # the kinds' request spools (W2 §6.2): /var
 FCGI_DIR=/run/fcgiwrap              # the form handler's unix socket (spec D683)
 FORM_HANDLER=/usr/local/lib/gm/fogbank-form   # the console's form handler, nginx's fixed
                                     # SCRIPT_FILENAME
+LIMITS_FILE=$FOGBANK_DIR/request-limits   # the game's request limits, when on (interfaces §13.2)
 
 . /usr/local/lib/gm/pages.sh
 log() { printf 'gm-entrypoint: %s\n' "$*" >&2; }
@@ -131,6 +138,21 @@ if [ -f "$FOGBANK_INITIAL" ]; then
     # The form handler's socket, made by spawn-fcgi (s6 service fcgiwrap),
     # in a directory nginx (www-data) reaches and `player` does not.
     install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$FCGI_DIR"
+fi
+# The game's request limits (master spec 8.7; interfaces §13.2):
+# GM_REQUEST_LIMITS is `on` or absent. The wrapper and the form handler
+# read the file, never the environment, which sudo and fcgiwrap do not pass.
+request_limits=
+if [ -n "${GM_REQUEST_LIMITS+set}" ]; then
+    [ "$GM_REQUEST_LIMITS" = on ] \
+        || die "GM_REQUEST_LIMITS: '$GM_REQUEST_LIMITS' is not on (or absent)"
+    [ -f "$FOGBANK_INITIAL" ] || die "GM_REQUEST_LIMITS=on in a game without Fogbank servers"
+    printf 'on\n' > "$LIMITS_FILE.tmp"
+    chown root:root "$LIMITS_FILE.tmp"
+    chmod 0444 "$LIMITS_FILE.tmp"
+    mv -f "$LIMITS_FILE.tmp" "$LIMITS_FILE"
+    request_limits=on
+    log "request limits on"
 fi
 
 # --- 2. sshd host key ---------------------------------------------------
@@ -516,6 +538,49 @@ unset doc_links tool_links site_links status_links customer access_section
 # the s6 service `console` writes them; any other path under it 404. Only
 # in a game with Fogbank servers: otherwise the configuration is 0.8.0's.
 console_location=
+limits_http=
+limits_location=
+if [ -n "$request_limits" ]; then
+    # The request limits (master spec 8.7; interfaces §13.2): POST
+    # /console/request limited per client address, 12 a minute with a
+    # burst of 6, answering 429 with a page in the console's style; an
+    # empty key is never limited, so the request's page (GET) is not. The
+    # form handler's origin check reads Host, Origin and Sec-Fetch-Site,
+    # each passed only when the request has it.
+    limits_http="
+    map \$request_method \$fogbank_request_limit { POST \$binary_remote_addr; default \"\"; }
+    limit_req_zone \$fogbank_request_limit zone=fogbank_request:1m rate=12r/m;"
+    limits_location="
+            limit_req zone=fogbank_request burst=6 nodelay;
+            limit_req_status 429;
+            error_page 429 /console/too-many-requests.html;
+            fastcgi_param HTTP_HOST \$http_host if_not_empty;
+            fastcgi_param HTTP_ORIGIN \$http_origin if_not_empty;
+            fastcgi_param HTTP_SEC_FETCH_SITE \$http_sec_fetch_site if_not_empty;"
+    {
+        page_open "Too many requests — Fogbank console" "" \
+            'header.console nav { margin: 0.4rem 0 0; }
+header.console nav a { margin-right: 1rem; }
+p.outcome { font-size: 1.15rem; font-weight: 600; }'
+        cat <<'PAGE'
+<header class="console">
+<h1>Fogbank console</h1>
+<nav class="console">
+<a href="/console/">Servers</a>
+<a href="/console/types">Types and prices</a>
+<a href="/console/events">Events</a>
+<a href="/console/budget">Budget</a>
+</nav>
+</header>
+<section id="request">
+<h2>Too many requests</h2>
+<p class="outcome">Too many requests: wait a minute, then submit again.</p>
+<p><a href="/console/">Back</a></p>
+</section>
+PAGE
+        page_close
+    } | put_page "$WEB_DIR/www/too-many-requests.html"
+fi
 if [ -f "$FOGBANK_INITIAL" ]; then
     console_location="
         # The Fogbank console (v1.1 master spec 8.1): /console/ (index.html),
@@ -552,7 +617,18 @@ if [ -f "$FOGBANK_INITIAL" ]; then
             fastcgi_param SERVER_NAME \$server_name;
             fastcgi_param SERVER_PORT \$server_port;
             fastcgi_param REMOTE_ADDR \$remote_addr;
-            fastcgi_param HTTP_PROXY \"\";
+            fastcgi_param HTTP_PROXY \"\";$limits_location
+        }"
+fi
+if [ -n "$request_limits" ]; then
+    console_location="$console_location
+        # The request limits' 429 page, written at start (interfaces §13.2).
+        location = /console/too-many-requests.html {
+            internal;
+            alias $WEB_DIR/www/too-many-requests.html;
+            types { }
+            default_type text/html;
+            charset utf-8;
         }"
 fi
 cat > "$WEB_DIR/nginx.conf" <<EOF
@@ -576,7 +652,7 @@ http {
     # down or replaced does not stop the front (502 until it is back).
     resolver 127.0.0.11 valid=10s ipv6=off;
     resolver_timeout 5s;
-    map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }
+    map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }$limits_http
     server {
         listen $WEB_PORT;
         absolute_redirect off;
@@ -657,6 +733,6 @@ chmod 0444 "$WEB_DIR/nginx.conf"
     -p "$WEB_DIR/" -c "$WEB_DIR/nginx.conf" \
     || die "the web front's configuration does not load"
 log "web front on port $WEB_PORT, routes:${web_names:- none}"
-unset web_names web_locations console_location managed_servers
+unset web_names web_locations console_location managed_servers limits_http limits_location
 
 exec /init "$@"

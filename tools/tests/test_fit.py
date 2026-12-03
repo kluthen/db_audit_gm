@@ -362,6 +362,41 @@ class TestFit(ScenarioCopyTest):
         self.assertEqual(st["stage"], "fitted")
         self.assertNotIn("teardown", st)        # the game went on: the record is cleared
 
+    PROVIDER_FILES = {"provider-events.yaml": '- {"seq": 1, "kind": "reboot"}\n',
+                      "provider-usage.yaml": '- {"server": "db", "hour": 1}\n',
+                      "provider-status.json": '{"at": "2026-12-02T17:00:00Z"}\n'}
+
+    def write_provider_files(self):
+        for name, text in self.PROVIDER_FILES.items():
+            (self.ldir() / name).write_text(text, encoding="utf-8")
+
+    def test_a_new_game_sets_the_previous_games_provider_files_aside(self):
+        # v1.1 master spec 6.9, interfaces §5.2, spec D760
+        first = fit.fit(self.scenario, "laptop", **SUFFICIENT).game_id
+        self.write_provider_files()
+        localimpl.set_stage(self.ldir(), localimpl.TORN_DOWN)
+        second = fit.fit(self.scenario, "laptop").game_id
+        self.assertNotEqual(first, second)
+        for name in self.PROVIDER_FILES:
+            self.assertFalse((self.ldir() / name).exists(), name)
+        events = list(self.ldir().glob("provider-events-*.yaml"))
+        usage = list(self.ldir().glob("provider-usage-*.yaml"))
+        self.assertEqual((len(events), len(usage)), (1, 1))
+        stamp = events[0].name[len("provider-events-"):-len(".yaml")]
+        self.assertRegex(stamp, r"^\d{8}T\d{6}Z$")
+        self.assertEqual(usage[0].name, f"provider-usage-{stamp}.yaml")
+        self.assertEqual(events[0].read_text(), self.PROVIDER_FILES["provider-events.yaml"])
+        self.assertEqual(usage[0].read_text(), self.PROVIDER_FILES["provider-usage.yaml"])
+
+    def test_a_refit_keeping_the_game_id_leaves_the_provider_files(self):
+        first = fit.fit(self.scenario, "laptop", **SUFFICIENT).game_id
+        self.write_provider_files()
+        self.assertEqual(fit.fit(self.scenario, "laptop").game_id, first)
+        for name, text in self.PROVIDER_FILES.items():
+            self.assertEqual((self.ldir() / name).read_text(), text, name)
+        self.assertEqual(sorted(p.name for p in self.ldir().glob("provider-*")),
+                         sorted(self.PROVIDER_FILES))
+
     def test_failed_capacity_marks_an_existing_game_failed(self):
         fit.fit(self.scenario, "laptop", **SUFFICIENT)
         result = fit.fit(self.scenario, "laptop", **INSUFFICIENT)
@@ -878,8 +913,11 @@ class TestFitFogbank(FogbankCopyTest):
                          {"limits": {"cpu": 0.5, "memory": "1024M"},
                           "reservations": {"cpu": 0.25, "memory": "512M", "disk": "2.25G"}})
         self.assertEqual(impl["nodes"]["archive"]["resources"]["reservations"]["cpu"], 0.125)
-        self.assertEqual(list(impl["provider"]), ["reservation_ratio", "servers"])
+        self.assertEqual(list(impl["provider"]), ["reservation_ratio", "request_limits",
+                                                  "servers"])
         self.assertEqual(impl["provider"]["reservation_ratio"], 0.5)
+        self.assertIs(impl["provider"]["request_limits"], False)
+        self.assertIn("Request limits: off (--request-limits)", result.text())
         self.assertEqual(list(impl["provider"]["servers"]), ["db", "archive"])
         self.assertIn("Servers: limits their types', reservations 0.5 of them", result.text())
 
@@ -970,6 +1008,45 @@ class TestFitFogbank(FogbankCopyTest):
         self.assertEqual(r.returncode, 1)
         self.assertIn("--reservation-ratio 2: give a number above 0 and at most 1", r.stderr)
 
+    def test_the_request_limits_both_ways(self):
+        result = self.fit(request_limits="on")
+        self.assertTrue(result.ok, result.text())
+        self.assertIs(self.impl()["provider"]["request_limits"], True)
+        self.assertIn("Request limits: on (--request-limits)", result.text())
+        self.assertTrue(localimpl.request_limits(self.impl()))
+        self.fit(request_limits="off")
+        self.assertIs(self.impl()["provider"]["request_limits"], False)
+        self.fit(request_limits="on")
+        self.fit()                          # a new fit without the flag: off
+        self.assertIs(self.impl()["provider"]["request_limits"], False)
+
+    def test_a_provider_block_without_the_key_reads_off(self):
+        self.assertFalse(localimpl.request_limits({"provider": {"reservation_ratio": 0.5}}))
+        self.assertFalse(localimpl.request_limits({}))
+        self.assertFalse(localimpl.request_limits(None))
+
+    def test_a_restart_keeps_the_request_limits(self):
+        from tools.gm import restart
+        self.fit(request_limits="on")
+        old = self.impl()
+        scenario = localimpl.load_game_scenario(self.scenario, self.ldir)
+        new = restart.new_implementation(scenario, "laptop", old, "fixture-fogbank-zzzzzz", None)
+        self.assertIs(new["provider"]["request_limits"], True)
+
+    def test_a_bad_request_limits_value_is_refused_writing_nothing(self):
+        with self.assertRaisesRegex(model.GmError, "--request-limits yes: give on or off"):
+            self.fit(request_limits="yes")
+        self.assertFalse(self.ldir.exists())
+
+    def test_the_request_limits_cli_option(self):
+        r = run_gmctl("fit", self.scenario, "--playground", "laptop", "--cpu", "2", "--memory",
+                      "4G", "--disk", "20G", "--request-limits", "on")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("Request limits: on", r.stdout)
+        self.assertIs(self.impl()["provider"]["request_limits"], True)
+        r = run_gmctl("fit", self.scenario, "--playground", "laptop", "--request-limits", "maybe")
+        self.assertEqual(r.returncode, 2)
+
 
 class TestFitWithoutServers(ScenarioCopyTest):
 
@@ -981,3 +1058,19 @@ class TestFitWithoutServers(ScenarioCopyTest):
         self.assertNotIn("expected fix", result.text())
         self.assertNotIn("fogbank_state", [c["kind"] for n in impl["nodes"].values()
                                            for c in n["configs"]])
+        self.assertNotIn("Request limits", result.text())
+
+    def test_the_request_limits_off_fit_as_before(self):
+        fit.fit(self.scenario, "laptop", request_limits="off", **SUFFICIENT)
+        impl = localimpl.read_implementation(self.scenario / "local" / "laptop")
+        self.assertNotIn("provider", impl)
+
+    def test_the_request_limits_on_are_refused_writing_nothing(self):
+        with self.assertRaisesRegex(model.GmError, "^--request-limits: this scenario has no "
+                                                   "Fogbank servers; nothing written$"):
+            fit.fit(self.scenario, "laptop", request_limits="on", **SUFFICIENT)
+        self.assertFalse((self.scenario / "local").exists())
+        r = run_gmctl("fit", self.scenario, "--playground", "laptop", "--cpu", "2", "--memory",
+                      "4G", "--disk", "20G", "--request-limits", "on")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--request-limits: this scenario has no Fogbank servers", r.stderr)

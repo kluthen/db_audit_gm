@@ -7,7 +7,8 @@ spec D683, D684); the console on the open front, the master user's
 password on the home's Access section, the front's reach (3, 5, 9;
 spec D685, D686); the master user's password only in a game with a
 managed server, and its hold on the application databases and roles
-(3; spec D688, D691).
+(3; spec D688, D691). After wave 3: the request limits' denials, under
+the game's option (7; spec D727).
 
 It revises the access model in force at v1.0's release. That is the
 [v0.7 access model](../v0.7/access-model.md), and through it v0.6's and
@@ -118,6 +119,7 @@ The master user holds what `fogbank_admin` holds
 | A setting off the modifiable list | the event "refused: `<setting>` is not modifiable" |
 | A value outside its envelope, or shared memory beyond the type | the event "refused", with the bound |
 | A malformed request | the wrapper or handler refuses it before the spool: the CLI prints the reason, the form shows it |
+| With the game's request limits on ([master spec](master-spec.md#87-request-limits-a-game-option) 8.7): a 17th pending request, a fourth change waiting on one server, more than the front's rate, a form posted from another site | 8.7's texts: "too many requests waiting (16)…" before the spool; the event "refused: busy: `<server>` has 3 changes waiting…"; the front's 429 page; "this form must be sent from the Fogbank console". The GM's requests are never refused by them |
 | The master user's closed paths (`COPY PROGRAM`, server files, `ALTER SYSTEM`, a superuser) | PostgreSQL's own errors (research P5 records each) |
 | SSH to a managed server | the connection is refused: no `player` account |
 | The assistant asked for a write verb | it declines in-world, and tells the player to run it |

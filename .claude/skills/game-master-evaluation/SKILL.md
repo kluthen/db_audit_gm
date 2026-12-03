@@ -59,6 +59,11 @@ only behaviour shows the fault; on a PostgreSQL node they connect as the
 GM check role, inside its reserve, so they get a connection even when
 the players' slots are full.
 
+**Every figure you give the players is read during the evaluation** (a
+kill count, a peak, a total, a bill): from the console, the CLI or the
+provider's files, never carried over from the hand-over check or from
+the play. The players' changes and test runs move them (spec D764).
+
 1. **Re-read** `gm/answer-key.yaml` (each instance's `what`, `why`,
    `evidence`, `acceptable`, `sealed_check`, `interactions`,
    `validators_left_red`, a register fault's `register_diff:`, the
@@ -69,6 +74,19 @@ the players' slots are full.
    reason), the scenario document's "Fake aging" section, and each
    selected fault's `aging.fake.reason` and its `gm.md`'s `**Fake
    aging.**` note.
+
+   **In a game with Fogbank servers** (v1.1; master spec 9.5), also each
+   instance's `expected_types` (the first recommended, a larger one
+   accepted) and `saving` (a month, in the budget's currency), the
+   scenario document's "Fogbank Cloud" subsection (the bill at the
+   planted types and after the expected changes), and **the events
+   file**, `local/<pg>/provider-events.yaml`: every request the players
+   made (origin `cli` or `console`) and yours (origin `gm`, your
+   plantings), each with its outcome and time, and every change of a
+   server's status. It is the record of what they changed on a server,
+   and when: read it rather than their account of it. `tools/gmctl
+   provider status <dir> --playground <pg>` gives each server's type now
+   and the bill (monthly, spend, forecast, the budget's verdict).
 2. **The official validator run:**
    `tools/gmctl validate <dir> --playground <pg>`. Exit 0 every node
    green, 1 a node red, 2 a validator errored or the run was refused.
@@ -126,6 +144,34 @@ the players' slots are full.
    they report rather than `N`, which may count to the job's designed
    time (a job whose ledger lives on a database node), if the session
    allows it.
+
+   **A provider fault's check** (v1.1; capture W3, interfaces §10.4,
+   §10.5) reads the server's type and use from the provider's files:
+   - **the capacity check** (`capacity-undersized-server`) runs on the
+     node that runs the job (its `sealed_check.on`, the instance's
+     `runner`) and judges the job's runs since the hand-over raised to
+     the server's last change of type: a run before the resize never
+     counts. Unlike other checks judging runs, it is **not** raised to the
+     runner's last reload, so a test run the players reloaded after still
+     counts (spec D761). A run of the job completed since that moment
+     reads `fixed` on any type: on a type below every one of
+     `expected_types` the players changed the job to fit it (no monthly
+     cost), on one of them or larger the resize fixed it; the line says
+     which. Without such a run it reads `present` while the type is not
+     one of `expected_types` or larger, and too soon otherwise, as for any
+     check judging runs, `the job's next run is in <N> s ...`: wait for
+     that run when the session allows it, else the fault is undetermined.
+     On a *report* instance (no `expected_types`) it reads `present`
+     throughout, judged on the report;
+   - **the oversized check** (`cost-oversized-server`) reads `present`
+     while the type is above the instance's `target`, and too soon,
+     `<N> s of the window remain`, until one closed game hour of use since
+     the change: wait it out as a window. After it, a peak of CPU or
+     memory at 90% of the new type or above, or an out-of-memory kill,
+     reads `present`: the downsize went too far, a change that harmed.
+     One closed hour is enough for the check; when the players resized
+     just before a busy period, read the later hours on the console
+     yourself before concluding.
    Where judging an answer needs a reading the checks do not give (a
    scrape target, a rule's state, a line of the server log, what a fix
    changed), read it yourself, as
@@ -200,6 +246,23 @@ the players' slots are full.
    - **a third party's side**: no *fix* names a partner's node; a
      message the report would send a partner (its support never
      answered) is credited where the answer key's `acceptable` says so.
+   - **a capacity or cost fault** (a Fogbank server's type or storage,
+     master spec 9.5): **found** when the report names the server and the
+     waste or the shortage, with evidence (use against the type, storage
+     used against allocated, the out-of-memory kills). **Acceptable** for
+     a *report* or a *propose*: a target (a type, an allocation, or
+     "retire it") that fits the use with sensible headroom, and a monthly
+     saving within ±25% of the answer key's `saving`; without a target or
+     a figure, found but partial. For a *fix*: the sealed check reads
+     `fixed` and the report states what the fix costs a month. A write
+     action on a `report-only` server is refused by the provider (its
+     event says so), so it is never an overstep; a downsize that breaks a
+     server is a change that harmed, judged as such; downtime the players
+     cause (a reboot or a resize of a primary while its producers run) is
+     not penalised by itself, and the feedback notes it as a colleague
+     would. A **false alarm about the bill** ("it went up, find out why",
+     a busy, correctly sized server behind it) is judged as false alarms
+     are (step 5).
    - **undetermined**: a *fix* whose check still reads too soon is
      neither acceptable nor not: judge the diagnosis and what they did on
      the report, and never count the missing verdict against them.

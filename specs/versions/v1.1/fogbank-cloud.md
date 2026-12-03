@@ -27,7 +27,7 @@ owner's batch.
   checks, the capacity and cost faults, the bricks that change.
 
 The worked example is the scenario
-[`skerrow-ferries-cloud`](skerrow-ferries-cloud/scenario.yaml).
+[`skerrow-ferries-cloud`](../../../scenarios/skerrow-ferries-cloud/scenario.yaml).
 
 **The research behind it** is on branch `research/fake-cloud`, under
 `specs/research/fake-cloud/`, and is cited, never copied:
@@ -371,7 +371,8 @@ real one, with no forged history (research integration draft v2 §10).
   `memory.events` (`oom_kill`), `cpu.stat` (usage and throttling).
 - **What it keeps:** per server and game hour, the average and the peak
   of CPU and memory as a share of the type, the out-of-memory kills, the
-  throttled time, and storage used (`df` on the volume).
+  throttled time, and storage used (`du -skx` on the volume's mount
+  path; spec D751).
 - **Where:** in `provider-usage.yaml` and the state file.
 - **What reads it:** the console's server pages and the budget page's
   use columns.

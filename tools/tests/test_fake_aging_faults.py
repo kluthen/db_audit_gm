@@ -242,7 +242,7 @@ def fogbank_with_export(sdir, params=None):
     scenario["aging"] = {"minimum": "8h", "handover_at": "14:00"}
     scenario["designed_for"]["placement"]["export"] = "host-1"
     inst = next(i for i in scenario["fault_instances"] if i["id"] == "f2")
-    inst.update(fault={"id": CAPACITY, "version": "0.1.0"}, node="export",
+    inst.update(fault={"id": CAPACITY, "version": "0.2.0"}, node="export",
                 parameters=dict(params or CAPACITY_PARAMS))
     (sdir / "scenario.yaml").write_text(yaml.safe_dump(scenario, sort_keys=False))
     key = yaml.safe_load((sdir / "gm" / "answer-key.yaml").read_text())
@@ -310,6 +310,70 @@ class CapacityCheckRunner(unittest.TestCase):
         rc, out = self.check(stub)
         self.assertEqual(rc, 1, out)
         self.assertIn("smaller than every expected type", out)
+
+
+class CapacityCheckVerdict(unittest.TestCase):
+    """The capacity check's verdict (capture W3 §10.4; spec D761): judged
+    from CHECK_SINCE as given, never raised to the runner's last reload; a
+    completed run since then reads fixed on any type, saying how; else the
+    type below every expected type reads present; else too soon. Its
+    check-runs a stub: `runs` prints the set runs ending after the moment
+    given, `since` the later of it and the set reload, `next` the set next
+    run."""
+
+    STUB = ("#!/bin/sh\n"
+            "case $1 in\n"
+            "    runs) printf '%s\\n' \"${STUB_RUNS:-}\" | awk -v s=\"$3\" 'NF >= 2 && $2 > s' ;;\n"
+            "    since) printf '%s\\n%s\\n' \"$2\" \"${STUB_RELOAD:-}\" | sort | tail -n 1 ;;\n"
+            "    next) echo \"${STUB_NEXT:-never}\" ;;\n"
+            "    *) exit 2 ;;\n"
+            "esac\n")
+    # G5's own case: the hand-over 17:00:47Z, the player's rewritten job run
+    # at 17:13:00 (ended the same second), the runner reloaded at 17:13:11
+    G5 = {"CHECK_SINCE": "2026-12-02T17:00:47Z",
+          "STUB_RUNS": "2026-12-02T17:13:00Z 2026-12-02T17:13:00Z rows=6 ms=412.0",
+          "STUB_RELOAD": "2026-12-02T17:13:11Z",
+          "STUB_NEXT": "2026-12-03T02:00:00Z remaining=31000"}
+
+    SCRIPT, BUILT_IN = CapacityCheckRunner.SCRIPT, CapacityCheckRunner.BUILT_IN
+    setUp, check = CapacityCheckRunner.setUp, CapacityCheckRunner.check
+
+    def verdict(self, **env):
+        stub = self.tmp / "check-runs"
+        if not stub.exists():
+            stub.write_text(self.STUB, encoding="utf-8")
+            stub.chmod(0o755)
+        return self.check(stub, **{**self.G5, **env})
+
+    def test_g5s_case_the_job_changed_on_the_planted_type_reads_fixed(self):
+        rc, out = self.verdict(CHECK_SERVER_TYPE="std.s", CHECK_EXPECTED_TYPES="std.m mem.s")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("the job changed to fit std.s", out)
+        self.assertIn("started 2026-12-02T17:13:00Z, ended 2026-12-02T17:13:00Z", out)
+        self.assertIn("since 2026-12-02T17:00:47Z", out)
+
+    def test_a_completed_run_after_a_resize_reads_fixed_resized(self):
+        rc, out = self.verdict(CHECK_SERVER_TYPE="std.m")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("resized to std.m (at least std.m)", out)
+        self.assertNotIn("the job changed", out)
+
+    def test_the_planted_type_with_no_completed_run_reads_present(self):
+        for runs in ("", "2026-12-02T02:00:00Z 2026-12-02T02:00:09Z rows=6 ms=9000.0"):
+            with self.subTest(runs=runs):
+                rc, out = self.verdict(CHECK_SERVER_TYPE="std.s", STUB_RUNS=runs)
+                self.assertEqual(rc, 1, out)
+                self.assertIn("smaller than every expected type", out)
+
+    def test_an_expected_type_with_no_completed_run_is_too_soon(self):
+        rc, out = self.verdict(CHECK_SERVER_TYPE="std.m", STUB_RUNS="")
+        self.assertEqual(rc, 3, out)
+        self.assertTrue(out.startswith("remaining=31000 "), out)
+
+    def test_no_expected_types_reads_present(self):
+        rc, out = self.verdict(CHECK_SERVER_TYPE="std.s", CHECK_EXPECTED_TYPES="")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("a report instance", out)
 
 
 class CapacityFault(unittest.TestCase):

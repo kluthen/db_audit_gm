@@ -3,13 +3,9 @@
 # gm/answer-key.yaml; README.md is generated from both by the scenario-document
 # skill once the scenario is complete.
 #
-# NOT DEPLOYABLE YET. A DRAFT, kept under specs/versions/v1.1/ until v1.1's build
-# moves it to scenarios/skerrow-ferries-cloud/ and completes it (build plan,
-# chunk 12). Fogbank Cloud is specified, not built: this scenario uses the
-# provider fields of the v1.1 master spec (10.1, 10.2), pins brick versions that
-# do not exist yet (postgres 0.6.0, bastion 0.9.0) and five faults not yet in the
-# catalogue (master spec 10.5). Do not run gmctl on it; the loader would refuse
-# it. Its missing items are listed in gm/notes.md, "Missing items".
+# Moved from its draft under specs/versions/v1.1/ and completed by v1.1's build
+# (build plan, chunk 11): the provider fields of the v1.1 master spec (10.1,
+# 10.2), postgres 0.6.0, bastion 0.9.0 and the five faults of master spec 10.5.
 
 # --- Scenario information --------------------------------------------
 id: skerrow-ferries-cloud
@@ -31,7 +27,7 @@ background: >-
   settlement for the night before, and query statistics, switched on in the
   console last month at the booking app vendor's request, never appeared. The
   bookings database is oversized for its use and its storage allocation is
-  ten times what it holds, while the settlement server is too small for its
+  far above what it holds, while the settlement server is too small for its
   nightly job. The data files create the roles skerrow (owner of the
   tables, no login), booking_app (the application's login), settlement
   (the nightly job's login) and accountant (read access to settlements); the
@@ -67,7 +63,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.9.0                # not built yet: the console, the fogbank CLI, pgBadger
+      version: 0.9.0                # the console, the fogbank CLI, pgBadger
                                     # (master spec 11)
     description: The integrator's jump host, where the staff open the Fogbank console.
     role: bastion
@@ -93,7 +89,7 @@ nodes:
   - name: bookings
     brick:
       id: postgres
-      version: 0.6.0                # not built yet: the managed mode (master spec 7.2)
+      version: 0.6.0                # the managed mode (master spec 7.2)
     description: The bookings database, Fogbank's managed PostgreSQL.
     role: database
     stateful: true
@@ -101,13 +97,14 @@ nodes:
     write_policy: fixable
     provider:
       kind: managed-db
-      type: mem.l                   # 1 CPU, 2 GiB; peak memory use about 15% of it (f3)
+      type: mem.l                   # 1 CPU, 2 GiB; peak memory use at most 25% of it (f3)
       storage:
-        size: 200G                  # holds about 1.5 GB (f4)
+        size: 200G                  # holds about 0.27 GB (f4)
         class: standard
       parameters:
-        set:
-          shared_buffers: "{memory}/4"
+        set:                        # each value, at the type, within the knob's envelope
+          shared_buffers: "{memory}/8"   # 256MB at mem.l, 128MB at mem.m: the brick's
+                                         # envelope stops at 256MB (master spec 10.4)
           work_mem: 8MB
           maintenance_work_mem: 64MB
           max_connections: 100
@@ -122,8 +119,8 @@ nodes:
       pg_hba.conf: nodes/bookings/pg_hba.conf
     knobs:
       - setting: shared_buffers
-        initial: 512MB              # {memory}/4 at mem.l
-        envelope: {min: 32MB, max: 1GB}
+        initial: 256MB              # {memory}/8 at mem.l
+        envelope: {min: 32MB, max: 256MB}
       - setting: work_mem
         initial: 8MB
         envelope: {min: 1MB, max: 64MB}
@@ -160,12 +157,14 @@ nodes:
             - name: payments
               description: >-
                 About 120 000 card payments (id, booking_id, amount, provider_ref,
-                captured_at); one per confirmed booking.
+                captured_at, provider_response: the card provider's answer, jsonb);
+                one per paid booking, a cancelled one refunded.
             - name: settlements
               description: >-
                 One row per night and route (night, route_id, bookings, amount,
-                status), written by the settlement job; the nights f1 broke are
-                missing.
+                status, settled_at), written by the settlement job at 02:00 for the
+                day before; the nights f1 broke are missing (the weekend nights of
+                the last four weeks, every night of the last three).
 
   - name: old-bookings
     brick:
@@ -215,11 +214,11 @@ nodes:
             - name: routes
               description: The same 6 routes, as of the migration in April.
             - name: sailings
-              description: The sailings known in April, about 1 500.
+              description: The sailings known on the migration day, about 1 500.
             - name: bookings
-              description: About 40 000 bookings, the last one from the migration day.
+              description: About 36 000 bookings, the last one from the migration day.
             - name: payments
-              description: About 40 000 payments, as of the migration day.
+              description: About 36 000 payments, as of the migration day.
 
   - name: booking-app
     brick:
@@ -255,8 +254,8 @@ nodes:
     write_policy: fixable           # in-house: the office manager's script; resizing it is theirs to do
     provider:
       kind: vm
-      type: std.s                   # 0.25 CPU, 256 MiB: the job holds a night's payments in memory
-                                    # and is killed on busy nights (f1)
+      type: std.s                   # 0.25 CPU, 256 MiB: the job holds the season's payments in
+                                    # memory, about 360 MiB, and is killed every night (f1)
       storage:
         size: 10G
         class: standard
@@ -297,7 +296,7 @@ flows:
     cadence: continuous, busiest 07:00-10:00 and 17:00-20:00
   - from: settlement
     to: bookings
-    what: the night's payments and bookings read, one settlement row per route written, as settlement
+    what: the season's payments and bookings read, one settlement row per route written for the night, as settlement
     how: postgresql 5432
     cadence: nightly at 02:00
 
@@ -306,12 +305,15 @@ fault_instances:
   - id: f1
     fault:
       id: capacity-undersized-server
-      version: 0.1.0
+      version: 0.2.0
     node: settlement
     parameters:
       type: std.s                   # restates provider.type (master spec 10.3)
+      runner: settlement            # a script job of the server itself (capture W3 §10.4)
       job: settle-payments          # the job of nodes/settlement/jobs.yaml it starves
+      key: settlement.settle        # that job's key in jobs.yaml (capture W3 §10.7)
     visibility: known
+    aging_minimum: 5h               # its first run at 02:00, T0 + 4h, plus 1h (spec D189)
   - id: f2
     fault:
       id: cost-idle-server
@@ -335,8 +337,7 @@ fault_instances:
       version: 0.1.0
     node: bookings
     parameters:
-      size: 200G
-      target: 20G
+      size: 200G                    # the answer key's proposal: 20G
     visibility: hidden
   - id: f5
     fault:
