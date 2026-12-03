@@ -650,3 +650,105 @@ throughout and were left alone.
   - the `DeprecationWarning` at `model.py:5602`.
 - **Next:** G3's post-change check and the `.tech` entry for 13,
   dispatched to security-advisor.
+
+### G3 post-change check (security-advisor, 6110da7c): CLEAR
+
+- **The 13 image meets every preflight condition:**
+  - 13.23-2.pgdg13+2;
+  - `libpq5` 19.0-2.pgdg13+1;
+  - libllvm19 1:19.1.7-3+b1;
+  - the cron and pgaudit pins;
+  - no pgcluu and no other major.
+- The 19 image is identical to 0.6.0's packages, and bastion 0.10.0 to
+  0.9.0's.
+- **Findings:**
+  - the 8 internal CVEs on 13.23 are unchanged, and 19.0 has none;
+  - no exposed finding was introduced or fixed (22 exposed, the same
+    as the morning's sweep).
+- **`.tech`:**
+  - a new PostgreSQL 13.23 entry (internal, D648);
+  - `[stack]`, the header and the 19 entry updated;
+  - `cve-watch lint` clean.
+- G4's 13 entry is done. The pair image is read at wave 3's gate.
+- **Still the owner's, optional:** confirm that D648 covers a
+  deliberately EOL engine. Nothing has been accepted.
+- **Before the merge:** `doc-ids compare dev v1.2-w2` found 0
+  collisions. `dev` is still 7f42bd6c: v1.1's release gate hasn't
+  landed.
+
+### Report to the owner (2026-12-03 ~19:50)
+
+Wave 2 is gated:
+- chunks 4, 6, 7 and 5 are merged, none moved;
+- the gate passed with four version fixes;
+- G3's post-change check is CLEAR.
+
+The cost is below.
+
+**Owner, to decide:**
+- the merge into `dev` (and a push);
+- the layer finding;
+- O365;
+- the EOL confirmation;
+- O356–O364 and the Roll back retry; defaults in force.
+
+### Wave 2 figures
+
+### v1.2 wave 2
+
+- Time: 2026-12-03 13:48 → 2026-12-03 19:47 (5h58)
+- Agents: 12 · tool calls: 1,006 · model turns: 1,002
+- Tokens in: 177.7M (fresh 2k, cache write 3.3M, cache read 174.4M) · out: 811k
+- Max context: 367k (coding-leader: v1.2 chunk 6: bastion 0.10.0)
+- Cost: $68.25 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: 2ffbe275, 50aff1f6
+
+### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 5 | 669 | 138.8M | 561k | $50.08 | 73% | 367k |
+| spec-writer | 3 | 114 | 14.8M | 112k | $6.96 | 10% | 253k |
+| driver (top level) | 1 | 47 | 8.7M | 55k | $4.77 | 7% | 206k |
+| coding-executor | 1 | 101 | 10.4M | 41k | $3.63 | 5% | 152k |
+| security-advisor | 2 | 75 | 4.9M | 42k | $2.81 | 4% | 107k |
+
+### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 1 | 209 | 43.8M | 167k | $16.51 | 24% | 365k |
+| 5a | 1 | 77 | 12.4M | 76k | $5.02 | 7% | 231k |
+| 5b | 1 | 175 | 40.0M | 112k | $11.80 | 17% | 343k |
+| 6 | 1 | 142 | 35.0M | 146k | $13.34 | 20% | 367k |
+| 7 | 1 | 66 | 7.6M | 60k | $3.42 | 5% | 165k |
+| outside chunks |  |  |  |  | $18.17 | 27% |  |
+
+### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 9 | 1% |  | 10k |
+| doc-get | 11 | 1% |  | 20k |
+| plan | 48 | 5% | 12 | 106k |
+| spec | 62 | 6% | 7 | 265k |
+| other docs | 136 | 14% | 30 | 320k |
+| source | 310 | 31% | 71 | 817k |
+| git | 53 | 5% |  | 71k |
+| shell other | 345 | 34% | 43 | 694k |
+| skills | 2 | 0% |  | 66 |
+| other files | 17 | 2% | 5 | 205k |
+| other tools | 13 | 1% |  | 14k |
+
+### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.2 chunk 6: bastion 0.10.0 | 142 | 367k | $13.34 |
+| ! coding-leader | v1.2 chunk 4: postgres 0.7.0 | 209 | 365k | $16.51 |
+| ! coding-leader | v1.2 chunk 5b: panel actions | 175 | 343k | $11.80 |
+| spec-writer | Capture W2 for v1.2 wave 2 | 80 | 253k | $5.67 |
+| coding-leader | v1.2 chunk 5a: panel loop | 77 | 231k | $5.02 |
+(! = over 300k tokens of context)
+
+Contexts over 300k: chunk 4 (365k), chunk 6 (367k) and 5b (343k). In
+each, the brick's stack tests ran several times, 4 to 8 minutes a run,
+even with their output sent to a file. Splitting 5 into two owners kept
+5a at 231k.
