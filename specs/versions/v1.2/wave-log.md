@@ -787,3 +787,16 @@ even with their output sent to a file. Splitting 5 into two owners kept
   regenerated in 13a; the `DeprecationWarning` at `model.py:5602`.
 - If v1.1's release gate lands on `dev`, merge `dev` into `v1.2-w3`
   before its gate.
+
+## Wave 3
+
+### Start (2026-12-03 ~20:05)
+
+- `v1.2-w3` cut from `dev` 4dc2d6e9 (worktree
+  `~/work/db_audit_gm-wt/v1.2-w3`), on the owner's "proceed onward".
+- Chunks 8, 9, 10, 11, 12, one owner at a time. Chunk 9 depends on G2
+  (v1.1's fixes to `fill.py`), and v1.1's release gate hasn't run, so
+  chunk 9 is planned last; the preflight says whether it can be built
+  on `dev` as it is.
+- Preflight: spec-writer dispatched for capture W3 (chunks 10, 11, 12)
+  and one verdict per chunk.
