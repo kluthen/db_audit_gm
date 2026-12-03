@@ -962,3 +962,10 @@ Take the next number from `doc-ids`; no ID is reused.
   press; outage marks on the `done` events; a `complete` event added;
   deliveries count from the first hand-over. Now in:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#103-a-presss-course) §10.3–§10.6, §13.1.
+- **D794 (2026-12-03, after chunk 7): Freeze's held jobs are a
+  player field.** The expansion gives every button `holds` (default
+  `[]`; the `cutover` Freeze button: its `held_jobs`, as written), the
+  page prints it after the label, the lint checks it: the generator
+  still reads the expanded panel alone. Built by chunk 5. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#32-the-expanded-panel) §3.2;
+  [control-panel-player.md](versions/v1.2/control-panel-player.md#part-3--example-of-a-generated-game-page) Part 3.

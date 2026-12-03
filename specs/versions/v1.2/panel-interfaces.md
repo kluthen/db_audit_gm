@@ -1,6 +1,6 @@
 # v1.2 — Interfaces (captures W1 and W2)
 
-Status: v4 (2026-12-03): capture W2 recorded in §8 to §13, at wave 2's
+Status: v5 (2026-12-03): §3.2's `holds` (spec D794). v4 (2026-12-03): capture W2 recorded in §8 to §13, at wave 2's
 preflight, before any code (spec D789–D793; O364 open); §3.1 and §4
 point to it, §4's `valid_when` as loaded amended (spec D791). v3
 (2026-12-03): chunk 3's points settled in the code recorded
@@ -215,6 +215,7 @@ A button, every field present, every default filled in:
 | `delay` | `int`, seconds of game time | `0` |
 | `ack` | `{"running": str, "done": str, "failed": str}` | panelspec's generic texts |
 | `template` | `str` or `None` | `None` |
+| `holds` | `[str]`, `<node>/<job>`, a player field (spec D794) | `[]`; the `cutover` Freeze button: its `held_jobs` |
 
 - `delay` is written `<n>s` or `<n>m` in `scenario.yaml`.
 - The `ack` texts keep `{time}` and `{<choice name>}` as placeholders,

@@ -1,6 +1,9 @@
 # v1.2 — Build plan
 
-Status: v5 (2026-12-03): wave 2's preflight, capture W2 recorded in
+Status: v6 (2026-12-03): chunk 7's two points (spec D794, O365 open):
+chunk 5 builds Freeze's `holds` and prints it on the page; chunk 13a
+moves the spoiler words to `main` if O365 is so ruled (G7).
+v5 (2026-12-03): wave 2's preflight, capture W2 recorded in
 [panel-interfaces.md](panel-interfaces.md) §8 to §13 (spec D789–D793;
 O364 open): wave 2 runs 4, 6, 7, 5 with the edges 6 → 5 and 7 → 5
 (spec D790); chunk 4's pin counts and validator, chunk 5's files
@@ -106,6 +109,7 @@ once v1.1 is released (G2).
 | G4 | `.tech`'s exposure class (D648), with one entry per built engine | security-advisor | the release gate | the class done by v1.1 (spec D681); the 13 entry at wave 2's gate |
 | G5 | The three fixture missions played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run: deployed, played as `player` through the panel, the CLI and the databases, evaluated by the GM agent (master spec 15, item 8) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
 | G6 | O354: whether `scheduler` 0.5.0 makes the fill re-raise its own refusal (v1.1's D753, scheduler side) | owner | chunk 3's scope | done (2026-12-03, spec D773): yes, in chunk 3 |
+| G7 | O365: whether the spoiler words move to `main` (`tools/gm/spoiler-words`) | owner | chunk 13a's spoiler-words line | open |
 
 ### For the owner (G1)
 
@@ -568,6 +572,12 @@ Docker: heavy
   - the loader's refusal of a panel whose bastion does not map
     `panel.md`, and `fixture-panel`'s mapping (W2 §12.3);
   - `gmctl panel status` and `stop`, the GM's view (no press);
+  - Freeze's held jobs as a player field (spec D794, W1 §3.2): the
+    expansion's `holds` on every button, `[]` by default, the
+    `cutover` Freeze button's set to its `held_jobs`; `panelpage.py` prints
+    "(holds: a, b)" after a button's label when not empty and yields
+    it in `player_fields`, so the lint checks it; never in the state
+    file;
   - a stack test on a throwaway game with a scheduler node, on chunk
     6's `bastion` 0.10.0.
 
@@ -578,8 +588,8 @@ Docker: heavy
   - `tools/gm/deploy.py`, `restart.py`, `cleanrestart.py`,
     `teardown.py`, `fit.py`, `render.py`;
   - `tools/gm/localimpl.py` (the configs, `request_limits`),
-    `panelspec.py` (`app_database`, the checks), `model.py`
-    (`valid_when`, the page's seed);
+    `panelspec.py` (`app_database`, the checks, `holds`), `model.py`
+    (`valid_when`, the page's seed), `panelpage.py` (`holds`);
   - `tools/tests/fixtures/fixture-panel/scenario.yaml` (the seed
     mapping);
   - `tools/tests/test_panel.py` (new), the existing tests of the files
@@ -602,7 +612,10 @@ Docker: heavy
     is delivered at its time;
   - a bare `valid_when` path with no node to default to refuses the
     scenario, as does a `repoint-apps` app with no database connection;
-  - a game without a panel or a schedule installs no unit.
+  - a game without a panel or a schedule installs no unit;
+  - a cutover with held jobs generates Freeze's row as in
+    control-panel-player.md Part 3, a spoiler word in a held job
+    refuses the scenario, and a page generated before is stale.
 - Verification: chunk checks; the panel's stack test; the press
   latency measurement.
 - Split rule: 5a the kind, the loop, the unit's lifecycle, the press
@@ -902,6 +915,10 @@ Docker: none
     `gm-stance.md` (6.10's wording), `formats.md` (every v1.2 key,
     left as v1.1's by chunk 1: capture W1 §1, §3 to §5, spec D779),
     `concept.md`'s glossary, `bricks-and-faults.md`'s Versions family;
+    if O365 is ruled so (G7), the spoiler words moved to
+    `tools/gm/spoiler-words` (out of `game-mode/`), read there by
+    `panelpage.py`'s lint and `game-mode/publish.py`, with
+    `game-mode/paths`' comment and the dev `CLAUDE.md` brought to it;
     every scenario's and fixture's README regenerated through the
     updated `scenario-document`, replacing chunk 3's re-pin by sed
     (spec D788);
@@ -911,7 +928,10 @@ Docker: none
     one commit.
 - Files: `.claude/skills/{scenario-format,game-master-setup,scenario-document,network-overview,game-master-evaluation,game-master-feedback}/`;
   `specs/gm-stance.md`, `specs/formats.md`, `specs/concept.md`,
-  `specs/bricks-and-faults.md`; `scenarios/*/README.md`,
+  `specs/bricks-and-faults.md`; if G7 so rules, `game-mode/spoiler-words`
+  → `tools/gm/spoiler-words`, `tools/gm/panelpage.py`,
+  `game-mode/publish.py`, `game-mode/paths`, `CLAUDE.md` and their
+  tests; `scenarios/*/README.md`,
   `tools/tests/fixtures/*/README.md`; `.claude/agents/game-assistant.md`,
   `.opencode/agents/game-assistant.md`,
   `.claude/game-assistant.settings.json`;
