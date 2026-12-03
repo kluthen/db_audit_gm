@@ -25,6 +25,8 @@ Python 3, standard library plus PyYAML. Modules:
                the state file written back, kind-agnostic (v1.1);
 - `provider`   `provider`, Fogbank Cloud's provider: the first kind of request, its
                loop, actions and unit (v1.1);
+- `panel`      `panel`, the control panel's loop: the second kind of request, its
+               presses, state file, press log and unit (v1.2);
 - `teardown`   removing everything carrying the game's label.
 - `compose`    `compose`, merging the composed domains' producer fragments into the
                scenario folder, at design time (v0.5).
@@ -241,6 +243,19 @@ def _cmd_logs(args):
     from . import execnode, localimpl
     return execnode.logs(localimpl.local_dir(args.scenario_dir, args.playground), args.node,
                          tail=args.tail, follow=args.follow)
+
+
+def _cmd_panel(args):
+    from . import panel
+    if args.action == "run":
+        return panel.run(args.scenario_dir, args.playground)
+    if args.action == "status":
+        print(panel.status_text(args.scenario_dir, args.playground))
+        return 0
+    unit = panel.stop(args.scenario_dir, args.playground)
+    print(f"Unit {unit} stopped (systemctl --user start {unit} starts it again; gmctl "
+          "teardown removes it).")
+    return 0
 
 
 def _cmd_provider(args):
@@ -505,6 +520,21 @@ def build_parser():
     a = actions.add_parser("stop", help="stop the game's provider unit (teardown removes it)")
     _scenario_args(a)
     p.set_defaults(func=_cmd_provider)
+
+    p = sub.add_parser("panel", help="the control panel's loop: the presses, the actions and "
+                                     "the scheduled deliveries (its unit's command), its "
+                                     "status; the GM never presses")
+    actions = p.add_subparsers(dest="action", metavar="<action>")
+    actions.required = True
+    a = actions.add_parser("run", help="the loop, every 5 seconds, until stopped or the game is "
+                                       "torn down (the unit dbagm-<game>_panel runs it)")
+    _scenario_args(a)
+    a = actions.add_parser("status", help="the loop, the state, the busy teams, the running "
+                                          "presses and the last ones (the GM's view)")
+    _scenario_args(a)
+    a = actions.add_parser("stop", help="stop the game's panel unit (teardown removes it)")
+    _scenario_args(a)
+    p.set_defaults(func=_cmd_panel)
 
     p = sub.add_parser("teardown", help="remove everything carrying the game's label, "
                                         "volumes included (never images or the swarm)")

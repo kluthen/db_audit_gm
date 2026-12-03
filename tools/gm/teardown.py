@@ -14,7 +14,8 @@ persistent systemd user units `dbagm-<game_id>_*` (`aging`); a unit left
 fails the teardown as a labelled object does. v1.1 (master spec 6.11): the
 game's Fogbank provider unit, `dbagm-<game_id>_provider.service`, is
 stopped, disabled and removed first (`provider.remove_unit`), so its
-enablement goes with it.
+enablement goes with it. v1.2 (capture W2 §10.1): the game's panel unit,
+`dbagm-<game_id>_panel.service`, the same way (`panel.remove_unit`).
 
 When nothing labelled is left, `gmctl teardown` records it: stage
 `torn-down` and the teardown record `{stage, reason, at}` in `state.yaml`
@@ -258,11 +259,14 @@ def teardown(scenario_dir, playground, reason=None, docker=None, timeout=TEARDOW
     check_game_id(game_id)
     docker = docker or for_local_dir(ldir)
     systemd = systemd or aging.Systemd()
-    from . import provider
+    from . import panel, provider
     unit = provider.remove_unit(systemd, game_id) if provider.has_servers(impl) else None
+    panel_unit = panel.remove_unit(systemd, game_id) \
+        if panel.unit_installed(systemd, game_id) else None
     timers, note = aging.remove_game_timers(systemd, game_id, st)
-    if unit and unit not in timers:
-        timers = [unit] + timers
+    for removed in (panel_unit, unit):
+        if removed and removed not in timers:
+            timers = [removed] + timers
     report = remove_game_objects(docker, game_id, timeout=timeout, sleep=sleep, clock=clock,
                                  snapshot_ids=snapshot_ids(st, game_id))
     report.timers, report.timer_note = timers, note

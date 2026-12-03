@@ -57,6 +57,8 @@ playground a new game id over a previous game's local implementation sets
 that game's provider files aside before it writes the new implementation:
 its events and usage files renamed under one stamp, as a restart does, its
 `provider-status.json` removed. A refit keeping the game id leaves them.
+v1.2 (capture W2 §10.1): the panel's press log the same way, and its
+`panel-status.json` removed (`panel.set_aside`).
 """
 
 import re
@@ -845,9 +847,10 @@ def set_aside_provider_files(ldir):
     §5.2; spec D760): its events and usage files renamed under one stamp
     by `provider.rotate_events()`, its `provider-status.json` removed, so
     the new game's provider, console and checks read only its own."""
-    from . import provider              # provider imports fit
+    from . import panel, provider       # provider imports fit
     provider.rotate_events(ldir)
     (Path(ldir) / provider.STATUS_FILE).unlink(missing_ok=True)
+    panel.set_aside(ldir)
 
 
 def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=None,
