@@ -77,3 +77,15 @@ brick, as `faults/` already does on `main`); run `publish.py
 57k out, max context 177k, $4.60.
 
 **Chunk 3** dispatched (split 3a/3b, Docker heavy).
+
+**Chunk 3 paused after 3a** (WIP `9c6c123a` on `v1.2-c3-scheduler`,
+worktree kept, about 72 calls, as briefed). The control socket, the
+root wrapper and every operation but `deploy-release` and `repoint`;
+the O356 and O357 defaults; `error_seconds`; state in
+`control.json`. Scheduler unit tests: 130 OK. Tools suite: 2072 tests,
+with 4 stale-digest errors fixed (aldermoor-centre). The stack test and
+its measurements are deferred to 3b at 0.5.0, so as not to overwrite
+the `scheduler:0.4.0` tag. Interpretations for spec-writer at the
+wave's end: `status` not logged; a run on request passes a hold or a
+maintenance; the maintenance gate covers stream calls only;
+`error_seconds` is appended last. A fresh owner resumes for 3b.
