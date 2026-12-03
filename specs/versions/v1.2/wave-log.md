@@ -335,3 +335,33 @@ cpe = "cpe:2.3:a:postgresql:postgresql"
 source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at wave 2's gate). PGDG postgresql-13 and postgresql-client-13 13.23-2.pgdg13+2 (apt.postgresql.org trixie-pgdg main, also in apt-archive trixie-pgdg-archive; 13.23 of 2025-11-13 is 13's last release, end of support; -2 is packaging only: test dependencies, the nollvm build profile, the lib packages moved to component 13). libpq5 stays PGDG main's 19.x (postgresql-client-13 Depends libpq5 >= 13.23): never component 13's libpq5 13.23, which lacks 2026's libpq fixes (CVE-2026-6477, CVE-2025-12818's follow-ups). JIT is built into postgresql-13 (llvmjit.so, jit on by default in 13) and hard-Depends Debian libllvm19 1:19.1.7-3+b1 (trixie main, with libz3-4 4.13.3-1, libedit2, libffi8): OSV Debian:13 llvm-toolchain-19: 3 open, no fix, the tracker marks CVE-2026-13573/-13574 unimportant (crafted IR or bitcode crashing LLVM's CLI tools; PostgreSQL's JIT builds IR from its own expression trees, never from user bitcode) and CVE-2024-7883 is Arm CMSE only. EOL: no fixes after 13.23; NVD (cve-watch latest --version 13.23, 2026-12-03) matches 8, all of 2026-05-14 (CVE-2026-6472, -6473, -6474, -6475, -6477, -6478, -6479, -6637), and postgresql.org's later batches (2026-08, 2026-11-12) list only 15 to 18 although most core-server and contrib issues there very likely reach 13 too (master spec 10). Internal under D648 (game content: the postgres node publishes no port, no web route reaches it, 13 is never `managed`, its players are the superuser dba, so an authenticated-user code-execution CVE grants nothing a superuser lacks); a CVE reaching the host is flagged whatever the class (the brick runs cap_drop ALL plus nine capabilities, not privileged, no host path). The bastion keeps psql and libpq 19. Moves to exposed, and EOL then needs an owner decision, if 13 ever becomes managed or a web route reaches a 13 node. Watch: postgresql.org/support/security (for 14-18 issues likely to reach 13) and PGDG's trixie suite (13 leaving main for the archive only)"
 
 ```
+
+### Wave preflight (2026-12-03): spec-writer, d72d640a, plan v5
+
+- **Capture W2** is written into `panel-interfaces.md` §8–§13: the kind
+  and a press, the state file, the loop, `valid_when`, what `render`
+  writes, and the press log. The lints are clean.
+- **Rulings:**
+  - D789: the kind, the press request, the state file and the front.
+    The request limits move to `implementation.yaml`'s top-level
+    `request_limits`.
+  - D790: the order is now **4, 6, 7, 5**, with the edges 6 → 5 and
+    7 → 5.
+  - D791: `valid_when` runs as root on a named node.
+  - D792: `repoint-apps` and `run-report`'s `on=`.
+  - D793: a press's course.
+- **Verdicts:**
+  - chunk 4: go with plan corrections. The pin counts are now 12
+    scenarios and 62 fixtures, and `validate.sh` is added.
+  - chunk 6: go with plan corrections; it is tested against a state
+    file written by hand.
+  - chunk 7: go.
+  - chunk 5: go with plan corrections. It depends on 6 and 7, and more
+    files are named.
+- **For the owner, defaults in force:**
+  - O364: a scheduled release that falls due while its app is frozen
+    is held and deployed after the unfreeze.
+  - The refusal texts (W2 §9.3) are the build's own, like O359.
+  - A failed non-repeatable press stays used.
+- G3's status is set in the gates table. Wave 2 is in progress.
+  Chunk 4 is next.
