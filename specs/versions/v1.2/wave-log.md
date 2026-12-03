@@ -266,3 +266,18 @@ chunk branches, are removed.
   - the READMEs, regenerated in chunk 13a (D788);
   - `publish.py`'s spoiler check doesn't read `bricks/CATALOGUE.md`
     (acceptable while `faults/` ships the same names).
+
+## Wave 2 (started 2026-12-03)
+
+- Chunks 4, 5, 6 and 7, run in that order (κ = 1). `v1.2-w2` is cut
+  from `dev` 7f42bd6c, in worktree
+  `/home/bastien/work/db_audit_gm-wt/v1.2-w2`.
+- v1.1's release gate hasn't run yet (it is due this evening). If its
+  fixes land on `dev`, `dev` is merged into `v1.2-w2` before wave 2's
+  gate.
+- Dispatched in parallel:
+  - security-advisor: G3's preflight, covering the 13 engine
+    (PGDG, LLVM) and the pair image. Chunk 4 waits for it.
+  - spec-writer: capture W2 in `panel-interfaces.md` and the
+    preflight read of chunks 4–7, one verdict per chunk, with plan
+    corrections applied on `v1.2-w2`.
