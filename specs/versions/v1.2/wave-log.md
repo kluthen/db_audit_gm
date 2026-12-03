@@ -141,3 +141,89 @@ For the owner, neither gated:
 - O363: no tolerance on the budget. Default: none.
 
 The scheduler docs' "reads 10/50" wording went to the gate executor.
+
+### Wave 1 gate (2026-12-03, armenelos, 12:56–13:29 CET)
+
+Passed on all seven items. The machine was not idle: another project's
+Playwright/vite run kept the load between 6 and 10.
+
+| Item | Result | Time |
+|---|---|---|
+| Full unit suite | 2072 OK, 3 skipped | 559 s |
+| Scheduler unit tests | 136 OK (the watched test passed under load) | 237 s |
+| `sh -n` (295 + 91), `perl -c` (19), `py_compile` (243) | pass | about 40 s |
+| `scheduler:0.5.0` build and stack test | same image `bddf03db`, 174 MB; 226 PASS / 0 FAIL | 1414 s |
+| `postgres` 0.6.0 by chunk 2's command | the same command as the plain build | cached |
+| GM regression smoke, `bookshop-new-server` | 19/19, the GM's verdict PASS | 64 s, $0.40 (plus a failed first attempt, $0.51: `flock` blocked inside the GM session, so the lock was held outside) |
+| `publish.py --check-only --from HEAD` | no finding | 8 s |
+| `doc-ids lint spec`, `doc-get lint plan` | 0 / 0 | 1 s |
+
+One fix: `562b5ee0`, the scheduler docs' wording of the per-second
+count (D786), traced to chunk 3.
+
+Notes:
+- The untagged `postgres` image `c6c9be` is chunk 2's test build,
+  10:14; its tags were removed. `postgres:0.6.0` stays on `b5766c`.
+- `publish.py` checks spoilers in the session files only, so
+  `bricks/CATALOGUE.md` goes to `main` unchecked. It holds the same
+  names `faults/` ships, so nothing new is exposed.
+- A `DeprecationWarning` at `model.py:5601` (`re.split`'s maxsplit
+  passed by position), for a later chunk.
+
+No wave sync (no intent record). No dependency changed (`scheduler`
+0.5.0 adds no package), so no post-change check.
+`doc-ids compare dev v1.2-w1`: 0 collisions. `dev` has no new commit
+since the wave was cut.
+
+### Wave 1 figures
+
+### v1.2 wave 1
+
+- Time: 2026-12-03 09:14 → 2026-12-03 13:29 (4h15)
+- Agents: 9 · tool calls: 732 · model turns: 715
+- Tokens in: 109.4M (fresh 1k, cache write 2.4M, cache read 107.1M) · out: 543k
+- Max context: 335k (coding-leader: v1.2 w1 chunk 1: format and loader)
+- Cost: $44.83 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: 59013b51, c6e1f7f5
+
+### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 4 | 517 | 88.9M | 382k | $33.41 | 75% | 335k |
+| spec-writer | 3 | 120 | 11.9M | 100k | $6.08 | 14% | 205k |
+| driver (top level) | 1 | 24 | 4.0M | 37k | $3.10 | 7% | 161k |
+| coding-executor | 1 | 71 | 4.6M | 24k | $2.24 | 5% | 97k |
+
+### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1 | 159 | 31.3M | 153k | $10.84 | 24% | 335k |
+| 2 | 1 | 119 | 13.6M | 57k | $4.60 | 10% | 177k |
+| 3 | 2 | 239 | 44.1M | 172k | $17.96 | 40% | 274k |
+| outside chunks |  |  |  |  | $11.42 | 25% |  |
+
+### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 8 | 1% |  | 8k |
+| doc-get | 10 | 1% |  | 38k |
+| plan | 36 | 5% | 9 | 114k |
+| spec | 62 | 8% | 3 | 232k |
+| other docs | 78 | 11% | 12 | 152k |
+| source | 292 | 40% | 40 | 785k |
+| git | 40 | 5% |  | 76k |
+| shell other | 194 | 27% | 13 | 223k |
+| skills | 1 | 0% |  | 33 |
+| other files | 3 | 0% | 1 | 377 |
+| other tools | 8 | 1% |  | 488 |
+
+### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.2 w1 chunk 1: format and loader | 159 | 335k | $10.84 |
+| coding-leader | v1.2 w1 chunk 3b: scheduler resume | 153 | 274k | $12.10 |
+| coding-leader | v1.2 w1 chunk 3: scheduler 0.5.0 | 86 | 254k | $5.86 |
+| spec-writer | v1.2 wave 1 W1 captures | 63 | 205k | $3.79 |
+| coding-leader | v1.2 w1 chunk 2: engines in tools | 119 | 177k | $4.60 |
+(! = over 300k tokens of context)
