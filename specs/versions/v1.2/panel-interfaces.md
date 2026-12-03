@@ -1,6 +1,9 @@
 # v1.2 — Interfaces (captures W1 and W2)
 
-Status: v5 (2026-12-03): §3.2's `holds` (spec D794). v4 (2026-12-03): capture W2 recorded in §8 to §13, at wave 2's
+Status: v6 (2026-12-03): chunk 5 as built recorded, no behaviour
+changed: §9.1's stage-change write, §10.4's nodes and the partial
+deploy's risk, §10.5's retries, §12.1's bastion refusal at the loader,
+§13.2's key order. v5 (2026-12-03): §3.2's `holds` (spec D794). v4 (2026-12-03): capture W2 recorded in §8 to §13, at wave 2's
 preflight, before any code (spec D789–D793; O364 open); §3.1 and §4
 point to it, §4's `valid_when` as loaded amended (spec D791). v3
 (2026-12-03): chunk 3's points settled in the code recorded
@@ -649,8 +652,11 @@ never submits: no `gmctl panel press`, and the GM never presses
   game with scheduled releases only has none; its loop claims nothing
   and writes no state.
 - **Written by** the entrypoint (the initial state's copy) and the
-  loop: after any event it appends, once the bastion's container
-  changed (a restart empties `/run`), and at most once a round.
+  loop: after any event it appends, after a stage change (the
+  hand-over, the final answer: without it the panel stayed closed
+  after the hand-over until an event came), once the bastion's
+  container changed (a restart empties `/run`), and at most once a
+  round.
 - **Read by** the renderer (root), the `panel` CLI as `player` (and
   the game assistant through it), the form handler, and the home's
   handout announcements.
@@ -801,7 +807,12 @@ Each action runs `gm-scheduler-control` (§6) as root through
 order written, every node even after one fails; the action is `done`
 when every node exits 0, else `failed` with the first error line
 (`<node>: <line>`; exit 3: `<node>: outcome unknown`). Exec timeouts:
-`run-job` and `run-report` 1800 s, the rest 60 s. §6.5's mapping, with:
+`run-job` and `run-report` 1800 s, the rest 60 s. The nodes, the
+`action` event's `nodes` (`panel.action_nodes`): the job's node for
+`run-job` and `run-report` (never the `on=` node, an option), the apps
+for `repoint-apps`, `deploy-release` and `maintenance-on`/`-off`, the
+producer for `pause-producer`/`resume-producer`; deduplicated, in the
+order written. §6.5's mapping, with:
 
 - **`maintenance-on <apps> [refuse|hold]`**: `refuse` when absent;
   `hold` with the wrapper's default timeout.
@@ -825,6 +836,12 @@ when every node exits 0, else `failed` with the first error line
   `source`. The job is read from the `jobs.yaml` of the release the
   loop last deployed on that node (press or schedule, from the log),
   else as seeded.
+  **Known risk** (chunk 5): a pressed `deploy-release` that fails on
+  some apps and succeeds on others is logged as one `failed` action,
+  so the rebuild at a start counts the release on none of them, and
+  `run-report`'s `on=` may read the previous release's `jobs.yaml` on
+  a node that has the new one. A failed deploy already ends the press;
+  fixing it (per-node results in the log) is a plan revision.
 - **Outage marks**: `maintenance-on`'s `done` event carries `outage:
   start`, `maintenance-off`'s `done` event `outage: end`; a `started`
   or `failed` event carries none (master spec 6.7: from completion to
@@ -839,11 +856,15 @@ when every node exits 0, else `failed` with the first error line
 - **A handout** is written on the bastion as root, atomically, at
   `/home/player/<name>`, `player:player` 0644, over any file of that
   name; then its `handout` event and its entry in the state's
-  `handouts`.
+  `handouts`. A handout that fails to write is tried again each round
+  until written; its `failed` event is logged once.
 - **A release**, on each app in turn: `deploy-release <release>
   --scheduled`. A node whose `status` reads frozen gets a `release`
   event `held` and is tried again each round until unfrozen, then
-  deployed (O364, the default built); a refusal or error, `failed`.
+  deployed (O364, the default built); `held` is logged once per node
+  and release, and a deploy refused because the node is frozen (frozen
+  between the read and the deploy) counts as `held`. A failed `status`
+  read or any other refusal or error is `failed`, and not tried again.
 
 ### 10.6 A start after a stop
 
@@ -889,7 +910,9 @@ nothing is re-run. A press with no `press` event gets none.
   `panel_state`) at `/opt/gm/panel/initial-state.json`, `root:root`
   0444, in a game with a `panel:` or a scheduled handout
   (`localimpl.panel_state_configs`, its name in `_derived_lengths`).
-  `render` refuses either without a bastion node.
+  `render` refuses either without a bastion node, and the loader
+  already refuses a `panel:` without one (`scenario.yaml: panel: no
+  bastion node`).
 - **The customer's date** for `panelspec.choice_values` is
   `panel.choice_date(impl)`: the planned hand-over
   (`timeline.planned_handover`) in the game's zone, else the
@@ -946,7 +969,11 @@ evaluation joins a change's `panel_path` to the `press` events.
 
 ### 13.2 Example
 
-The keys are exact; the ack texts are illustrative.
+The key names are exact; the ack texts are illustrative. Key order
+carries no meaning: the log as built writes each event's keys in
+`requests.py`'s order (`seq`, `at`, `event`, `request`, the subject
+`button`, then `status` and `message`, then the kind's own keys such as
+`action`, `nodes`, `outage`), not in the order shown here.
 
 ```yaml
 - {"seq": 14, "at": "2026-12-02T14:02:03+00:00", "event": "request", "request": "20261202T140201Z-0c41aa", "verb": "press", "origin": "console", "button": "cutover-stop", "args": {"button": "cutover-stop"}, "message": ""}
