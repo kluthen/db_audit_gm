@@ -60,15 +60,22 @@
 #      7.2). Without either, every page is as in 0.8.0. With the request
 #      limits, nginx's limit_req on POST /console/request (12 a minute, a
 #      burst of 6), its 429 page, and the headers the form handler's origin
-#      check reads. v1.2 (0.10.0), in a game with a panel: the form
-#      handler at /panel/request too, with the request limits its own
-#      limit_req zone and 429 page.
+#      check reads. v1.2 (0.10.0; master spec 6.6, 6.8; W2 §8.4, §12.3),
+#      in a game with a panel: the control panel at /panel/ (its page
+#      written by the s6 service `panel`), listed in the home's Sites as
+#      "Control panel"; the form handler at /panel/request too, with the
+#      request limits its own limit_req zone and 429 page; under Tools, the
+#      panel's generic page at /docs/panel and, with the optional seed file
+#      panel.md, the game's page at /docs/panel-game. Whenever the panel's
+#      initial state exists, the home carries a marker where the s6 service
+#      `panel` announces the scheduled handouts delivered, and its copy
+#      /run/gm/home.html is what that service rewrites the home from.
 set -eu
 
 SECRETS_DIR=/opt/gm/secrets
 STARTER_DIR=/opt/gm/starter
 STARTER_FILES="README.md story.md issues.md"   # seed.files: required
-STARTER_OPTIONAL="data-policy.md partners.md data-register.md network-overview.md"   # seed.optional: each absent
+STARTER_OPTIONAL="data-policy.md partners.md data-register.md network-overview.md panel.md"   # seed.optional: each absent
                                                 # unless the scenario has it
 RESOLVED_DIR=/run/gm/starter        # starter files with their placeholders replaced
 HOSTKEY_DIR=/var/lib/gm-sshd-keys
@@ -93,6 +100,9 @@ LIMITS_FILE=$FOGBANK_DIR/request-limits   # the game's request limits, when on (
 PANEL_INITIAL=/opt/gm/panel/initial-state.json   # the panel's initial state, in a game with a
                                     # panel or a scheduled handout (v1.2 capture W2 §12.1)
 PANEL_DIR=/run/panel                # the panel's state file's directory (W2 §9.1)
+PANEL_DOC=/usr/local/share/gm/panel.md   # /docs/panel, the panel's generic player page
+HOME_TEMPLATE=/run/gm/home.html     # the home as written here, which the s6 service `panel`
+                                    # rewrites the home from, its announcements in place
 
 . /usr/local/lib/gm/pages.sh
 log() { printf 'gm-entrypoint: %s\n' "$*" >&2; }
@@ -423,7 +433,12 @@ done
 if [ -f "$FOGBANK_INITIAL" ]; then
     install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$WEB_DIR/www/routes/console" "$WEB_DIR/www/console"
 fi
-
+# The control panel (v1.2 master spec 6.6): its page, written by the s6
+# service `panel` under www/panel/, and routes/panel/ for the redirect of
+# /panel; only in a game with a panel.
+if [ -n "$panel" ]; then
+    install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$WEB_DIR/www/routes/panel" "$WEB_DIR/www/panel"
+fi
 printf 'No web interface at this path; see /\n' | put_page "$WEB_DIR/www/not-found.txt"
 
 # The documentation site (v0.6 master spec 7.3; spec D221, D222): the
@@ -493,7 +508,25 @@ if [ -f "$FOGBANK_INITIAL" ]; then
     tool_links="$tool_links<li><a href=\"/docs/fogbank\">$(printf '%s' "$title" | html_escape)</a></li>
 "
 fi
-
+# The control panel's player documentation (v1.2 master spec 6.8): the
+# generic page, /docs/panel, and the game's own, /docs/panel-game, from the
+# optional seed file panel.md as handed over (W2 §12.3); in a game with a
+# panel only.
+if [ -n "$panel" ]; then
+    title=$(md_title "$PANEL_DOC" "The control panel")
+    md_page "$PANEL_DOC" "$title" > /run/gm/page.html || die "could not render $PANEL_DOC"
+    put_page "$WEB_DIR/www/docs/panel.html" < /run/gm/page.html
+    tool_links="$tool_links<li><a href=\"/docs/panel\">$(printf '%s' "$title" | html_escape)</a></li>
+"
+    if [ -f "$STARTER_DIR/panel.md" ]; then
+        title=$(md_title "$STARTER_DIR/panel.md" "This game's control panel")
+        md_page "$STARTER_DIR/panel.md" "$title" > /run/gm/page.html \
+            || die "could not render $STARTER_DIR/panel.md"
+        put_page "$WEB_DIR/www/docs/panel-game.html" < /run/gm/page.html
+        tool_links="$tool_links<li><a href=\"/docs/panel-game\">$(printf '%s' "$title" | html_escape)</a></li>
+"
+    fi
+fi
 rm -f /run/gm/page.html /run/gm/status-map
 
 # Access (the owner's ruling of 2026-11-23): every credential the players'
@@ -555,7 +588,16 @@ if [ -f "$FOGBANK_DIR/state.json" ]; then
     site_links="<li><a href=\"/console/\">Fogbank console</a></li>
 "
 fi
-
+# The control panel (v1.2 master spec 6.6), in a game with a panel.
+if [ -n "$panel" ]; then
+    site_links="$site_links<li><a href=\"/panel/\">Control panel</a></li>
+"
+fi
+# The scheduled handouts' announcements (v1.2 master spec 7; W2 §9.1): a
+# marker the s6 service `panel` replaces, whenever the panel's state exists.
+announcements=
+[ ! -f "$PANEL_INITIAL" ] || announcements='<!-- gm:announcements -->
+'
 for name in $web_names; do
     site_links="$site_links<li><a href=\"/$name/\">$name</a></li>
 "
@@ -569,7 +611,7 @@ $status_links"
 <h1>$customer</h1>
 <p>The documents below are what $customer handed over at the mission's start. Your own copies are in your home on the bastion.</p>
 </header>
-$access_section
+${announcements}$access_section
 <section id="sites">
 <h2>Sites</h2>
 <ul>
@@ -586,7 +628,10 @@ HOME
     printf '</section>\n'
     page_close
 } | put_page "$WEB_DIR/www/index.html"
-unset doc_links tool_links site_links status_links customer access_section
+if [ -f "$PANEL_INITIAL" ]; then
+    install -o root -g root -m 0600 "$WEB_DIR/www/index.html" "$HOME_TEMPLATE"
+fi
+unset doc_links tool_links site_links status_links customer access_section announcements
 
 # The Fogbank console (v1.1 master spec 8.1): /console/ and its pages, as
 # the s6 service `console` writes them; any other path under it 404. Only
@@ -722,6 +767,16 @@ if [ -n "$request_limits" ] && [ -f "$FOGBANK_INITIAL" ]; then
 fi
 if [ -n "$panel" ]; then
     panel_location="
+        # The control panel (v1.2 master spec 6.6): /panel/ (index.html),
+        # written by the s6 service panel; any other path under it 404.
+        location /panel/ {
+            root $WEB_DIR/www;
+            types { }
+            default_type text/html;
+            charset utf-8;
+            try_files \$uri.html \${uri}index.html =404;
+            error_page 403 404 =404 /.gm-not-found;
+        }
         # The control panel's form (v1.2 master spec 6.6; W2 §8.4; spec
         # D769): POST a press, GET its page, to the same handler and socket
         # as the console's forms, SCRIPT_NAME naming the location, which

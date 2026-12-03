@@ -114,7 +114,16 @@
 #     malformed press shown with the wrapper's reason); `panel state` and
 #     `panel history`; the request limits off and on for the panel alone
 #     (16 pending, exit 3, the CLI's exit 2, 429, the origin check, nginx's
-#     zone panel_request and its 429 page).
+#     zone panel_request and its 429 page). Then the page /panel/ from the
+#     initial state (every button greyed, the reason) and from a loop's
+#     state written by hand (tests/fixtures/panel-state-loop.json: the
+#     state and since when, a running action with its spinner, a busy
+#     team's buttons greyed, a choice and a confirmation, the history), the
+#     home's Sites entry and Tools' /docs/panel and /docs/panel-game (the
+#     optional seed file panel.md, tests/fixtures/panel.md), a scheduled
+#     handout announced at the home's top, and a route named panel refused;
+#     before the panel, no Control panel on the home, /panel/ and
+#     /docs/panel 404, the panel service down.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), both images built locally:
@@ -141,11 +150,11 @@ PORT=${GMTEST_BASTION_PORT:-22222}
 WPORT=${GMTEST_BASTION_WEB_PORT:-28080}
 export GMTEST_BASTION_PORT=$PORT GMTEST_BASTION_WEB_PORT=$WPORT
 LABEL=dbagm.test=chunk3-bastion
-CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream fogbank_state panel_state"
+CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream fogbank_state panel_state starter_panel"
 SECRETS="player_ssh_key player_ssh_pubkey dba_password tools_password monitoring_password http_demo_customer fogbank_admin_password"
 FOGBANK_STATE=$HERE/fixtures/fogbank-state.json
 PANEL_STATE=$HERE/fixtures/panel-state.json
-
+PANEL_LOOP_STATE=$HERE/fixtures/panel-state-loop.json
 VOLUMES="bastion_home bastion_hostkeys bastion_run db_pgdata db_pgconf db_home db_gmstate db_pglog db_run db_cronspool"
 
 failures=0
@@ -238,7 +247,7 @@ docker config create -l "$LABEL" "${STACK}_envelopes" "$PG_FIXTURES/envelopes.co
 docker config create -l "$LABEL" "${STACK}_stub_upstream" "$HERE/fixtures/stub-upstream.pl" >/dev/null
 docker config create -l "$LABEL" "${STACK}_fogbank_state" "$FOGBANK_STATE" >/dev/null
 docker config create -l "$LABEL" "${STACK}_panel_state" "$PANEL_STATE" >/dev/null
-
+docker config create -l "$LABEL" "${STACK}_starter_panel" "$HERE/fixtures/panel.md" >/dev/null
 
 docker secret create -l "$LABEL" "${STACK}_player_ssh_key" "$tmp/id" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_player_ssh_pubkey" "$tmp/id.pub" >/dev/null
@@ -709,8 +718,13 @@ w=$(docker exec -u player "$B" sudo -n /usr/local/sbin/gm-fogbank-request reboot
 # No control panel either (0.10.0; access model 7): no /run/panel, no
 # spool, /panel/request 404, the CLI and the wrapper say so.
 code=$(web -X POST -d 'kind=panel&verb=press&button=x' "$URL/panel/request")
-[ "$code" = 404 ] && ! docker exec "$B" test -e /run/panel \
-    && pass "without a panel: no /run/panel, /panel/request 404" || fail "without a panel: /panel/request $code"
+c2=$(web "$URL/panel/"); c3=$(web "$URL/docs/panel")
+st=$(gm /command/s6-svstat -o up,wantedup /run/service/panel 2>&1)
+web "$URL/" >/dev/null
+[ "$code" = 404 ] && [ "$c2" = 404 ] && [ "$c3" = 404 ] && [ "$st" = "false false" ] && ! docker exec "$B" test -e /run/panel \
+    && ! grep -qi -e 'control panel' -e '/panel' -e 'announcements' "$tmp/b" \
+    && pass "without a panel: the panel service down ($st), no /run/panel, /panel/, /panel/request and /docs/panel 404, nothing of it on the home" \
+    || fail "without a panel: panel service $st, /panel/request $code, /panel/ $c2, /docs/panel $c3"
 w=$(pb panel state 2>&1); rc=$?
 [ "$rc" = 1 ] && [ "$w" = "panel: this game has no panel" ] \
     && pass "without a panel: panel state exits 1 ($w)" || fail "panel without a panel: exit $rc: $w"
@@ -1477,7 +1491,7 @@ fi
 info "a game with a control panel and no Fogbank server: the panel's initial state mounted"
 docker service update --detach --config-rm "${STACK}_fogbank_state" \
     --config-add "source=${STACK}_panel_state,target=/opt/gm/panel/initial-state.json,uid=0,gid=0,mode=0444" \
-
+    --config-add "source=${STACK}_starter_panel,target=/opt/gm/starter/panel.md,uid=0,gid=0,mode=0444" \
     "$BASTION" >/dev/null 2>&1
 if B9=$(wait_healthy "$BASTION" "$B"); then
     pass "bastion with a control panel healthy ($B9)"
@@ -1750,6 +1764,110 @@ if B11=$(wait_healthy "$BASTION" "$B"); then
     B=$B11
 else
     fail "bastion with a panel, without the request limits, not healthy again"
+fi
+
+# --- the control panel's page, the home and its documentation (0.10.0;
+# v1.2 master spec 6.6, 6.8; access model 7; W2 §9, §12.3): rendered by the
+# s6 service `panel` from the initial state, then from a loop's state
+# written by hand (tests/fixtures/panel-state-loop.json, W2 §9.4's shape).
+st=$(gm /command/s6-svstat -o up,wantedup /run/service/panel 2>&1)
+i=0
+while [ "$i" -lt 30 ] && [ "$(web "$URL/panel/")" != 200 ]; do
+    sleep 1; i=$((i + 1))
+done
+m=$(gm stat -c '%a %U:%G' /run/web-front/www/panel /run/web-front/www/panel/index.html | tr '\n' ' ')
+[ "$st" = "true true" ] && [ "$m" = "750 root:www-data 440 root:www-data " ] \
+    && pass "the panel service up ($st), /panel/ written ($m)" || fail "the panel service: $st, $m"
+code=$(web "$URL/panel/")
+n=$(grep -c '<button type="button" disabled>' "$tmp/b")
+miss=
+for s in '<h1>Control panel</h1>' '<p class="state">Not started</p>' 'The panel takes no request now.' \
+         '<section id="team-app" class="team">' '<h2>Application team</h2>' '<h2>Reporting team</h2>' \
+         'Not available: the panel opens at the hand-over' '<h3>Stop the application</h3>' \
+         'The application team stops the application: no more writes reach its database.' \
+         '<a href="/docs/panel">How the panel works</a>' '<a href="/docs/panel-game">' \
+         '<p>No request yet.</p>' "As of 2026-12-02 13:00, the customer's time."; do
+    grep -qF -- "$s" "$tmp/b" || miss="$miss [$s]"
+done
+[ "$code" = 200 ] && [ "$n" = 3 ] && [ -z "$miss" ] && ! grep -q '<form' "$tmp/b" \
+    && grep -qi '^Content-Type: text/html; charset=utf-8' "$tmp/h" \
+    && pass "/panel/ from the initial state: two team cards, the three buttons greyed with the reason, no form" \
+    || fail "/panel/ from the initial state: $code, $n greyed, missing:$miss"
+c1=$(web "$URL/panel"); l1=$(sed -n 's/^Location: *\([^[:space:]]*\).*/\1/ip' "$tmp/h")
+c2=$(web "$URL/panel/nothing")
+[ "$c1" = 301 ] && [ "$l1" = /panel/ ] && [ "$c2" = 404 ] && pass "/panel redirected to /panel/, any other path under it 404" \
+    || fail "/panel: $c1 $l1; /panel/nothing: $c2"
+web "$URL/" >/dev/null
+w=$(homelinks "$tmp/b")
+section "$tmp/b" sites | grep -qF '<a href="/panel/">Control panel</a>' \
+    && printf '%s\n' "$w" | grep -qF '/docs/panel /docs/panel-game' && ! grep -qF 'gm:announcements' "$tmp/b" \
+    && ! grep -qF 'id="announcements"' "$tmp/b" \
+    && pass "the home: Control panel under Sites, /docs/panel then /docs/panel-game under Tools, no announcement ($w)" \
+    || fail "the home with a panel: $w"
+c2=$(web "$URL/docs/panel-game")
+grep -qF "control panel</h1>" "$tmp/b" && grep -qF 'Run a monthly report now' "$tmp/b"; w=$?
+code=$(web "$URL/docs/panel")
+[ "$code" = 200 ] && [ "$c2" = 200 ] && [ "$w" = 0 ] && grep -qF '<h1 id="the-control-panel">The control panel</h1>' "$tmp/b" \
+    && grep -qF 'How buttons behave' "$tmp/b" && grep -qF 'What the panel does not do' "$tmp/b" \
+    && pass "/docs/panel (the generic page) and /docs/panel-game (the seed file) served" \
+    || fail "/docs/panel $code, /docs/panel-game $c2"
+# A loop's write (W2 §9.1: whole, through a rename): the page and the
+# home follow within seconds.
+docker exec -i "$B" sh -c 'cat > /run/panel/.state.json.tmp && chmod 0444 /run/panel/.state.json.tmp \
+    && mv -f /run/panel/.state.json.tmp /run/panel/state.json' < "$PANEL_LOOP_STATE"
+i=0
+while [ "$i" -lt 15 ] && ! { web "$URL/panel/" >/dev/null; grep -qF 'Frozen, since 2026-12-02 13:58' "$tmp/b"; }; do
+    sleep 1; i=$((i + 1))
+done
+miss=
+for s in '<p class="state">Frozen, since 2026-12-02 13:58</p>' \
+         '<p class="running"><span class="spinner" aria-hidden="true"></span>Stopping the application since 14:02 <span class="note">(started 14:02)</span></p>' \
+         '<meta http-equiv="refresh" content="15">' \
+         '<button type="button" disabled>Stop the application</button> <span class="reason">Not available: Application team is busy</span>' \
+         '<p class="once">Asked once only.</p>' \
+         '<form method="post" action="/panel/request">' '<input type="hidden" name="button" value="run-monthly-report">' \
+         '<label>Month <select name="choice" required>' '<option value="2026-09">2026-09</option>' \
+         '<details class="confirm">' '<p class="confirm">The report runs on the reporting server now. Run it?</p>' \
+         '<button type="submit">Confirm: Run a monthly report now</button>' \
+         '<td>2026-10</td><td>the page</td><td>failed</td><td>The report for 2026-10 failed at 14:01</td><td>2026-12-02 14:01</td>' \
+         '<td>not available: already pressed</td>'; do
+    grep -qF -- "$s" "$tmp/b" || miss="$miss [$s]"
+done
+rows=$(sed -n '/<section id="history">/,/<\/section>/p' "$tmp/b" | grep -c '^<tr><td>')
+first=$(sed -n '/<section id="history">/,/<\/section>/p' "$tmp/b" | grep -m1 '^<tr><td>')
+n=$(grep -c '<button type="button" disabled>' "$tmp/b")
+[ "$i" -lt 15 ] && [ -z "$miss" ] && [ "$rows" = 4 ] && [ "$n" = 2 ] \
+    && printf '%s\n' "$first" | grep -qF 'Stopping the application since 14:02' \
+    && pass "a loop's state re-rendered within ${i} s: the state and since when, a running action with its spinner, a team's buttons greyed, a choice and a confirmation, the history newest first" \
+    || fail "the loop's state on /panel/: after ${i} s, $rows history rows, $n greyed, missing:$miss"
+web "$URL/" >/dev/null
+s=$(sections "$tmp/b")
+section "$tmp/b" announcements | grep -qF '<li><strong>2026-12-02 13:40</strong> The analysts sent a revised mapping: ~/mapping-v2.md</li>' \
+    && [ "${s%% *}" = announcements ] \
+    && pass "the home announces the scheduled handout delivered, at its top ($s)" || fail "the home's announcements: sections $s"
+out=$(pb panel state 2>&1)
+printf '%s\n' "$out" | grep -qF 'State: Frozen, since 2026-12-02 13:58' && printf '%s\n' "$out" | grep -qF 'Application team (busy)' \
+    && printf '%s\n' "$out" | grep -Eq '^2026-12-02 14:02 +Application team +cutover-stop +Stopping the application since 14:02$' \
+    && pass "panel state reads the loop's state: the state, the busy team, the running action" || fail "panel state: $out"
+# `panel` is the front's own: a route of that name stops the start.
+routes=$(docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' "$BASTION" \
+    | sed -n 's/^GM_WEB_ROUTES=//p')
+info "GM_WEB_ROUTES with a route named panel"
+docker service update --detach --env-add 'GM_WEB_ROUTES=panel=stub:9090' "$BASTION" >/dev/null 2>&1
+i=0; found=0
+while [ "$i" -lt 90 ]; do
+    if docker service logs "$BASTION" 2>&1 | grep -qF "gm-entrypoint: fatal: GM_WEB_ROUTES: /panel/ is the front's own"; then
+        found=1; break
+    fi
+    sleep 3; i=$((i + 3))
+done
+[ "$found" = 1 ] && pass "a route named panel: the start refused" || fail "no refusal of a route named panel in the logs"
+docker service update --detach --env-add "GM_WEB_ROUTES=$routes" "$BASTION" >/dev/null 2>&1
+if B12=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with its routes back healthy ($B12)"
+    B=$B12
+else
+    fail "bastion with its routes back not healthy"
 fi
 
 # --- partners.md naming a credential with no secret: the container is refused -----

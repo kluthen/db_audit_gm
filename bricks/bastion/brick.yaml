@@ -11,8 +11,12 @@
 # history, press); v1.1's request front made to serve both kinds (the form
 # handler at /panel/request as at /console/request, fcgiwrap with either
 # kind, one sudoers line per wrapper and caller, each kind's limits file in
-# its own /run/<kind>/). A game with neither initial state gets 0.9.0's
-# bastion; `panel` joins the routes the front keeps for itself.
+# its own /run/<kind>/); the s6 service `panel` (render-panel) renders
+# /panel/, listed under Sites as "Control panel", and announces the
+# scheduled handouts delivered on the home; /docs/panel (docs/panel.md) and,
+# from the optional seed file panel.md, /docs/panel-game under Tools. A game
+# with neither initial state gets 0.9.0's bastion; `panel` joins the routes
+# the front keeps for itself.
 # 0.9.0 (v1.1 chunk 6; master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
 # capture W2 §2, §4, §5 and §8 of specs/versions/v1.1/fogbank-interfaces.md):
 # 0.8.0 plus the Fogbank console's read side. In a game with Fogbank
@@ -216,7 +220,9 @@ seed:                               # the starter pack: copied once into /home/p
                                     # governance.register (v0.5, master spec 13.2)
     - network-overview.md           # network-overview.md: player/network-overview.md, with a
                                     # network overview (v0.6)
-  optional: [data-policy.md, partners.md, data-register.md, network-overview.md]   # each mapped
+    - panel.md                      # panel.md: player/panel.md, with a control panel (0.10.0,
+                                    # v1.2 W2 §12.3): the game's page, /docs/panel-game
+  optional: [data-policy.md, partners.md, data-register.md, network-overview.md, panel.md]   # each mapped
                                     # only when the scenario has it (master spec 7.3)
   paths:                            # seed file -> its live in-container path
     README.md: /home/player/README.md
@@ -226,7 +232,7 @@ seed:                               # the starter pack: copied once into /home/p
     partners.md: /home/player/partners.md
     data-register.md: /home/player/data-register.md
     network-overview.md: /home/player/network-overview.md
-
+    panel.md: /home/player/panel.md
 protected_configs: []
 volumes:
   - name: home
@@ -243,7 +249,9 @@ processes:
                                     # the status file, it is no process node health watches or a
                                     # snapshot stops; nor is 0.9.0's `console` (the Fogbank
                                     # console's pages, every change and minute), down by design
-                                    # in a game without Fogbank servers
+                                    # in a game without Fogbank servers; nor is 0.10.0's `panel`
+                                    # (the control panel's page and the home's announcements),
+                                    # down by design without the panel's initial state
 snapshot:                           # per volume, the hand-over copy (v0.3 master spec 6.4,
                                     # 7.3 to 7.5); run, emptied at every start, is never copied
   home: copy
