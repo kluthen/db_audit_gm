@@ -1,0 +1,10 @@
+# Mapping source v1 of fixture-change (v1.2 master spec 8.3): per legacy
+# table, its new table and the rows. The handout's form and digest are
+# chunk 12's; the loader checks only that the versions are present.
+tables:
+  orders:
+    new_table: sales.orders
+    rows:
+      - {old_field: id, old_type: integer, new_field: order_id, new_type: bigint, notes: ""}
+      - {old_field: placed, old_type: text, new_field: placed_at, new_type: timestamptz,
+         notes: "dd/mm/yyyy hh:mi, customer time"}

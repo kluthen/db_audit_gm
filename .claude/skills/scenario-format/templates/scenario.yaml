@@ -181,6 +181,87 @@ provider:                           # optional: exactly when a node declares pro
   period_start: <"2026-11-01">      # optional: the billing period's first day in game time,
                                     # quoted YYYY-MM-DD
 
+# --- Control panel (v1.2 master spec 6.3 to 6.5, 6.9) -------------------
+panel:                              # optional: the customer's teams and the buttons they offer
+                                    #   the players (capture W1 §3); the system as designed,
+                                    #   never naming a fault. tools/gm/panelspec.py expands it.
+                                    #   Its GM side is gm/answer-key.yaml's panel:
+  teams:                            # team id -> in-world name, in the order shown
+    <app>: <Application team>
+  states:                           # optional: when buttons depend on one another; a template
+                                    #   brings its own (cutover: not-started, frozen, stopped,
+                                    #   running-on-target, closed). Every state is reached from
+                                    #   initial through the buttons' valid_in and moves_to
+    initial: <not-started>          # optional: required with states (here or a template's)
+    names:
+      <not-started>: <Not started>  # state id -> display name
+  use:                              # optional: templates expanded, their buttons first, each in
+                                    #   its order, named <template>-<button> (cutover-stop)
+    - template: <cutover>           # cutover only in v1.2 (master spec 6.5)
+      team: <app>                   # the team offering it
+      apps: [<shop-orders>]         # optional: required by cutover; the scheduler nodes the
+                                    #   team owns
+      source: {node: <records>, label: <records>}       # optional: required by cutover
+      target: {node: <records-new>, label: <records-new>}   # optional: required by cutover;
+                                    #   the source's node with another label for an in-place
+                                    #   upgrade (Start and Roll back then do not repoint)
+      maintenance: <refuse>         # optional: refuse (default: calls fail) | hold (calls wait)
+      releases: {}                  # optional: {legacy: releases/legacy/, new: releases/pg19/},
+                                    #   either or both, release folders
+                                    #   (releases/<release>/<node>/); without them Start and Roll
+                                    #   back only repoint
+      held_jobs: [<reports/nightly-report>]   # optional: <node>/<job>s Freeze holds, Close
+                                    #   releases
+      override:                     # optional: per button (freeze, stop, start, rollback,
+                                    #   close), any field but id replaced whole, or {drop: true}
+        <rollback>: {}              # ({valid_in: [stopped]}); may be {}
+  buttons:                          # optional: the scenario's own buttons; a panel has at least
+                                    #   one button, its own or a template's
+    - id: <run-monthly-report>      # unique in the scenario; the press log's key
+      team: <reporting>             # one of teams
+      label: <Run a monthly report now>   # short, imperative
+      description: <what the team will do, in its words>   # one or two sentences
+      choice: {name: <month>, label: <Month>, values: <last-12-months>}
+                                    # optional: at most one closed list; values a list, or a
+                                    #   computed token: last-<n>-months | last-<n>-weeks |
+                                    #   last-<n>-years (n 1 to 24), jobs, jobs:<node>
+      valid_in: <any>               # optional: any (default) | [<state>, ...]
+      moves_to: <frozen>            # optional: the state after its actions complete
+      repeatable: <true>            # optional: false (default): once per game
+      confirm: <This runs the report now. Continue?>   # optional: asked once before the press
+      actions:                      # catalogue actions (master spec 6.4), in order:
+        - <run-report reports/monthly-activity period={month} on=reports>
+                                    #   run-job, run-report, pause-/resume-producer,
+                                    #   pause-/resume-jobs, freeze-/unfreeze-releases,
+                                    #   deploy-release, repoint-apps, maintenance-on/-off;
+                                    #   <name>=<value> an option, {<choice>} the choice's value
+      delay: <2m>                   # optional: game time before completion, <n>s or <n>m
+      ack:                          # optional: the generic texts by default; {time} and
+                                    #   {<choice>} as placeholders
+        running: <Running the {month} report since {time}>   # optional
+        done: <The {month} report completed at {time}>        # optional
+        failed: <The {month} report failed at {time}>         # optional
+
+# --- Scheduled deliveries (v1.2 master spec 7.5; capture W1 §5.1) --------
+scheduled:                          # optional: handouts and releases delivered during play, at
+                                    #   handover+<N>m (game minutes after the hand-over, within
+                                    #   the session; spec D778), by the panel's loop
+  handouts:                         # optional: files delivered on the bastion, announced on its
+                                    #   home page; may be []
+    - id: <mapping-v2>              # unique among scheduled ids
+      at: <handover+40m>
+      file: <player/scheduled/mapping-v2.md>   # in the scenario folder, never under gm/
+      name: <mapping-v2.md>         # delivered as ~player/<name>; no other delivery's name
+      announce: <The analysts sent a revised mapping, ~/mapping-v2.md>
+  releases:                         # optional: application releases applied at a time, unless
+                                    #   a freeze holds them; may be []
+    - id: <orders-2-4>
+      at: <handover+30m>
+      apps: [<shop-orders>]         # scheduler nodes
+      release: <v2-4>               # releases/<release>/<node>/ for each app: a full repository
+                                    #   (queries.yaml, builders/ and scripts/ optional) and an
+                                    #   optional jobs.yaml (capture W1 §5.2)
+
 # --- Topology ---------------------------------------------------------
 networks:                           # each renders as <game_id>_<name>; v0.2 scenarios declare
                                     # one network, and the scripts refuse a second (D85, D106)
@@ -197,6 +278,11 @@ nodes:                              # one entry per node (one service, one conta
     brick:
       id: <postgres>                # looked up in the scenario's bricks/ first, then the catalog
       version: <0.1.0>              # pinned: the brick's current version (one per brick)
+      engine: <"13">                # optional: one of the brick's engines, never a retired one
+                                    #   (v1.2 master spec 5.3); absent: the brick's default
+                                    #   engine, which the local implementation records
+      pair: <"19">                  # optional: a pair image's second engine, in engine's
+                                    #   pair_with; engine is the one served at the hand-over
     description: <The record's database server, the medical record and the agenda.>
                                     # optional: one line on what the node is for, in the
                                     # customer's words (v0.6 master spec 6.1). Required on every
@@ -408,8 +494,12 @@ issues:                             # given to the players at hand-over; may be 
   - id: <I1>
     complaint: >-
       <The complaint as the players read it (also in player/issues.md).>
-    expected_resolution: <fix>      # report | propose | fix | improve; fix needs the policy of the
-                                    # file the fault lives in to be fixable (write_overrides)
+    expected_resolution: <fix>      # report | propose | fix | improve | change; fix needs the policy
+                                    # of the file the fault lives in to be fixable
+                                    # (write_overrides). change (v1.2 master spec 7.1): a change
+                                    # entry of gm/answer-key.yaml's changes: names the issue, which
+                                    # covers the traps it meets, zero or more; a plan-only change
+                                    # names an issue expecting propose
     covers: [<f1>]                  # fault instance ids, and tooling expectation ids of
                                     # gm/answer-key.yaml (an issue covering only expectations
                                     # expects report or propose). may be [] for a false alarm

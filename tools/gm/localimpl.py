@@ -1505,7 +1505,7 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
             node_secrets.append({"name": sname, "path": sec["path"], "uid": sec["uid"],
                                  "gid": sec["gid"], "mode": sec["mode"]})
         nodes[name] = {
-            "brick": {"id": brick.id, "version": brick.version},
+            "brick": model.brick_pin(brick),
             "image": b["image"],
             "host": hosts[name],
             "resources": copy.deepcopy(node["resources"]),
