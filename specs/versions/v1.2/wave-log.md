@@ -752,3 +752,38 @@ Contexts over 300k: chunk 4 (365k), chunk 6 (367k) and 5b (343k). In
 each, the brick's stack tests ran several times, 4 to 8 minutes a run,
 even with their output sent to a file. Splitting 5 into two owners kept
 5a at 231k.
+
+### Wave 2 merged (2026-12-03 ~20:00)
+
+- Owner: "you may merge, cleanup and proceed onward". `v1.2-w2` merged
+  `--no-ff` into `dev` (635394be, the figures in its message); not
+  pushed (no word on a push).
+- Removed: the `v1.2-w2` worktree, and the branches `v1.2-w2`,
+  `v1.2-c4-postgres-engines`, `v1.2-c6-bastion-panel`,
+  `v1.2-c7-control-panel-skill`, `v1.2-c5-panel-loop`.
+- v1.1's release gate still hasn't landed on `dev`.
+- "Proceed onward": wave 3 starts from this merge.
+
+**For wave 3's driver:**
+- Wave 3 is chunks 8, 9, 10, 11 and 12, one owner at a time. Cut
+  `v1.2-w3` from `dev`.
+- G3: the preflight covered the pair image (the wave log's "G3
+  preflight"); the post-change check for the pair is read at wave 3's
+  gate, by security-advisor.
+- Chunk 10 touches `bricks/postgres/Dockerfile`: the layer finding
+  (four ~114 kB layers rebuilt per engine) is open with the owner;
+  default: accept as built, no restructuring unless the owner asks.
+- Chunks 11 and 12 share `gmctl`'s verb table (a shared list).
+- Chunk 5's risks to keep in view: a `deploy-release` that fails on
+  some nodes leaves the rebuilt list counting it on none, so
+  `run-report`'s `on=` could read the wrong jobs.yaml; games fitted
+  before 5b must be fitted again.
+- Open with the owner, defaults in force: the layer finding; O365
+  (G7, blocks only chunk 13a, wave 4; recommended: move the words to
+  `tools/gm/spoiler-words`); the EOL confirmation (D648 covering 13,
+  review 2027-06-01); O356–O364; the Roll back retry.
+- Carried to chunk 13: `control-panel` into the OpenCode game-master
+  allow-list, the GM helper lists and Setup step 2; the READMEs
+  regenerated in 13a; the `DeprecationWarning` at `model.py:5602`.
+- If v1.1's release gate lands on `dev`, merge `dev` into `v1.2-w3`
+  before its gate.
