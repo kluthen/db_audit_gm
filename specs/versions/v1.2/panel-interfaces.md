@@ -1,6 +1,8 @@
 # v1.2 — Interfaces (capture W1)
 
-Status: v2 (2026-12-03): chunk 1's points settled in the code recorded
+Status: v3 (2026-12-03): chunk 3's points settled in the code recorded
+in §6 (spec D783–D788; O362, O363 open). v2 (2026-12-03): chunk 1's
+points settled in the code recorded
 (spec D779–D782; O359–O361 open). v1 (2026-12-03), settled: capture W1
 of the [build plan](build-plan.md), recorded at wave 1's preflight,
 before any code (spec D774–D778). Chunks 1, 2 and 3 build to it; chunks 4, 5,
@@ -388,9 +390,14 @@ root `0755`, in `scheduler` 0.5.0.
 
 - **Caller**: root only, through the platform's exec verb (chunk 5's
   loop). It is in no sudoers file; `player` cannot run it.
+- **Channel**: the wrapper talks to the running program over a Unix
+  socket, `/run/scheduler/control.sock`, owned by `scheduler`, mode
+  `0600`. Its path is derived from the status file's, so
+  `scheduler.yaml`'s keys are unchanged.
 - **Output**: on success one line on standard output, the `control`
-  line it logged (§6.4) without its instant; on refusal or error one
-  line on standard error, `gm-scheduler-control: <reason>`.
+  line it logged (§6.4) without its instant (`status`: its state lines,
+  nothing logged); on refusal or error one line on standard error,
+  `gm-scheduler-control: <reason>`.
 - **Exits**:
 
   | Exit | Meaning |
@@ -408,31 +415,32 @@ root `0755`, in `scheduler` 0.5.0.
 
 | Operation | Arguments | Does |
 |---|---|---|
-| `run-job` | `<job> [--on <connection>=<node>]... [<name>=<value>]...` | runs the job now, as its fixed-time run would; `--on` points a connection at another node, port and database kept, for this run only; `<name>=<value>` are merged into a builder or script key's `options` for this run (refused, exit 2, on a key without options). Waits for the run's end: exit 0 `status=ok`, 1 `status=error` |
+| `run-job` | `<job> [--on <connection>=<node>]... [<name>=<value>]...` | runs the job now, as its fixed-time run would; `--on` points a connection at another node, port and database kept, for this run only; `<name>=<value>` are merged into a builder or script key's `options` for this run (refused, exit 2, on a key without options). Neither a hold nor a maintenance stops it, nor its calls: a migration job runs inside a maintenance window. Waits for the run's end: exit 0 `status=ok`, 1 `status=error` |
 | `pause-streams`, `resume-streams` | `[<stream>]...`, by initial key; none: every stream | a paused stream makes no call; its `key` lines go on with `calls=0` (idle minutes) |
 | `hold-jobs`, `release-jobs` | `<job>...` | a held job's due runs are skipped (`skip ... reason=held`), never caught up at release (O356) |
 | `freeze-releases`, `unfreeze-releases` | none | sets, clears the node's freeze |
-| `deploy-release` | `<release> [--scheduled]` | replaces the repository with `/opt/gm/releases/<release>/`'s, and `jobs.yaml` when the release has one, restores owners and modes, and reloads with `gm-reload-scheduler`'s checks; on a refusal the previous files are put back (exit 1). `--scheduled` (a scheduled release) is refused, exit 1, while frozen; a press's deploy is not |
-| `repoint` | `<connection> <node>` | the connection's target host becomes `<node>`, port and database kept; open sessions are closed after their call, new ones go to `<node>` |
-| `maintenance-on` | `refuse` or `hold` `[timeout=<s>]` | `refuse`: every call fails at once; `hold`: every call waits, failing after `timeout` (default 30 s); due job runs are skipped (`reason=maintenance`, O357) |
+| `deploy-release` | `<release> [--scheduled]` | replaces the repository with `/opt/gm/releases/<release>/`'s, and `jobs.yaml` when the release has one, restores owners and modes, and reloads with `gm-reload-scheduler`'s checks; on a refusal the previous files are put back (exit 1), the reload's problems on standard error. It writes as root through directory handles and never follows a symlink: a link planted in the repository is removed, not followed. The previous files are kept in memory only: a wrapper killed mid-deploy can leave the files on disk half-replaced, the program still running on the files it had loaded. `--scheduled` (a scheduled release) is refused, exit 1, while frozen; a press's deploy is not. A release the node does not have: exit 2 |
+| `repoint` | `<connection> <node>` | the connection's target host becomes `<node>` in place, port and database kept; open sessions are closed after their call, new ones go to `<node>`. Saved in the live state and applied again at start; repointing at the schedule's own host for that connection ends it. Stated for SQL connections only: an HTTP connection keeps its original `Host` header |
+| `maintenance-on` | `refuse` or `hold` `[timeout=<s>]` | `refuse`: every stream call fails at once; `hold`: every stream call waits, failing after `timeout` (default 30 s); scripts' own calls and runs on request go through (§6.4); due job runs are skipped (`reason=maintenance`, O357) |
 | `maintenance-off` | none | calls go through again; held calls proceed, none lost |
-| `status` | none | prints the live state, one `<name> <value>` line each (§6.3); exit 0 |
+| `status` | none | prints the live state, one `<name> <value>` line each (§6.3); exit 0; not logged, so chunk 5's loop may poll it |
 
 ### 6.3 The live state
 
 Held jobs, paused streams, the maintenance and its mode, repointed
 connections, the freeze and the deployed release (or none) are the
-node's live state. The program keeps it in its state directory
-(`/var/lib/scheduler`, volume `schedstate`), so it survives a
+node's live state. The program keeps it in its state directory, in
+`/var/lib/scheduler/control.json` (volume `schedstate`), so it survives a
 `gm-reload-scheduler`, a deployed release's reload and a restart of the
 program; a game's restart returns to the hand-over snapshot's. The
 fill (fake aging) has no live state.
 
 ### 6.4 The log
 
-- **Each operation** logs one line: `control op=<operation> status=done
-  <arguments as fields> [message="..."]`, or `status=refused
-  message="..."`. Readers that do not know `control` skip it.
+- **Each operation but `status`** logs one line: `control
+  op=<operation> status=done <arguments as fields> [message="..."]`, or
+  `status=refused message="..."`. Readers that do not know `control`
+  skip it.
 - **A run on request** logs as a scheduled run, with `trigger=request`
   on its `run ... phase=start` and `phase=end` lines; `check-runs`
   counts it as a run.
@@ -440,11 +448,17 @@ fill (fake aging) has no live state.
 - **A call refused by a maintenance** logs `error key=<k>
   sqlstate=- message="application in maintenance"`; a held call that
   times out, `message="application in maintenance (held <s>s)"`. Both
-  count as errors on the minute lines.
-- **The per-second count**: every `summary` and `key` line gains
-  `error_seconds=N`, the seconds of that minute with at least one
-  error (0 to 60), written by the fill's minute lines as by the real
-  mode's.
+  count as errors on the minute lines. The maintenance gates stream
+  calls only: a script's own calls and a run on request go through
+  (O362 for a scheduled run already going at `maintenance-on`).
+- **The per-second count**: every `summary` and `key` line ends with
+  `error_seconds=N`, the seconds of that minute in which at least one
+  call ended in error (0 to 60), written by the fill's minute lines as
+  by the real mode's. It counts every second touched, partial seconds at
+  both ends included, so an outage reads up to about 1.5 s above its
+  length (measured: a 10.9 s maintenance read 12, a 50.7 s one 52), and
+  it counts only seconds in which a call ended: a producer calling less
+  than once a second reads short (spec D786, O363).
 
 ### 6.5 The catalogue's actions on these operations
 

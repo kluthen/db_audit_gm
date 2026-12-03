@@ -543,6 +543,23 @@ written, until v1.1 is archived.
   release deployed against the source. Default (proposed): the loader
   refuses `new` without `legacy`. Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **O362** (v1.2, raised 2026-12-03 after chunk 3, D784) — Master spec
+  6.4 says a maintenance stops "the applications' calls"; as built it
+  gates stream calls only, so a scheduled job already running at
+  `maintenance-on` (a nightly batch) keeps writing, to the old node
+  until the repoint, inside the planned outage. Default (proposed): keep
+  as built (a migration job must run in the window), and the missions'
+  stories (chunks 14 to 16) schedule no writing job across the window,
+  or name it as a trap. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4.
+- **O363** (v1.2, raised 2026-12-03 after chunk 3, D786) — The measured
+  downtime counts whole seconds touched, up to about 1.5 s above the
+  outage's length. Judged against a budget with no tolerance, a play a
+  second under the budget can read over it. Default (proposed): no
+  tolerance; budgets and best figures are stated in this count, the
+  best figures measured with it (chunk 12, G5), and the feedback says
+  the figure is whole seconds touched. Refs:
+  [master spec](versions/v1.2/master-spec.md#74-downtime-the-objective-measured) 7.4.
 
 ## v1.2: closed, kept until v1.2 is archived
 
