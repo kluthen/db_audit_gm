@@ -837,3 +837,37 @@ Take the next number from `doc-ids`; no ID is reused.
   re-raises the fill's own refusal (G6, chunk 3); D766–D772 kept, D770
   and D771 included.** All three as recommended. Resolves O354. Now in:
   [v1.2 build plan](versions/v1.2/build-plan.md#gates) G1, G6, chunk 3.
+- **D774 (2026-12-03, capture W1, chunk 1): the engine pin.** A node's
+  `Definition` carries `engine` (the default filled in) and `pair`;
+  `implementation.yaml` records `{id, version, engine}`, `pair` when
+  set; a brick without `engines:` has one implicit engine, its
+  `technology.version`, so wave 1 loads every scenario as before; ranges
+  are lists or comma-joined comparisons. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#1-the-engine-pin-chunk-1) §1.
+- **D775 (2026-12-03, capture W1, chunk 2): images and the major.** One
+  image key per pin, bare for the current engine; an engine's build
+  passes `ENGINE`, `ENGINE_SOURCE` and its `source.packages` as build
+  arguments; the image sets `PG_MAJOR`; the volume path takes an
+  `{engine}` token the loader resolves, so the data stays at
+  `/var/lib/postgresql/<major>/data` and a 19 node is unchanged. Generic
+  argument names keep the tools free of `postgres`'s. Rejected: one
+  volume at `/var/lib/postgresql` for every image, which would move a 19
+  node's data. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#2-images-and-the-major-chunk-2) §2.
+- **D776 (2026-12-03, capture W1, chunk 1): the panel, the answer key's
+  `panel:` and `changes:`, and scheduled deliveries as loaded,** through
+  `panelspec.expand` (every default filled in), with computed choices'
+  tokens and the `cutover` template's expansion; release folders per
+  node, mounted at `/opt/gm/releases/<release>/`. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#3-the-panel-as-loaded-chunk-1) §3–§5.
+- **D777 (2026-12-03, capture W1, chunk 3): the scheduler's control
+  commands,** `gm-scheduler-control <operation>`, root only through
+  exec, idempotent, exits 0 to 3, one `control` log line each, the live
+  state kept in the state directory, and `error_seconds` on the minute
+  lines. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#6-the-schedulers-control-commands-chunk-3) §6.
+- **D778 (2026-12-03, capture W1): in-play times are offsets from the
+  hand-over,** `handover+<N>m`, for scheduled handouts and releases and
+  a change's window, as v0.3's timeline writes `handover-<N>h`. A
+  clock time would depend on when each game is handed over. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#51-in-scenarioyaml-as-loaded) §5.1, §4.

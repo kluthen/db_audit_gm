@@ -501,6 +501,25 @@ written, until v1.1 is archived.
   `loaded` file's digests), not one that only moved its time. Refs:
   [v0.4 master spec](versions/v0.4/master-spec.md) 12.1.
 
+## v1.2: the build
+
+- **O356** (v1.2, raised 2026-12-03 at wave 1's preflight, D777) — A
+  held job's due runs (`pause-jobs`, the cutover's Freeze): skipped, or
+  run once at release? Default (proposed, built by chunk 3): skipped,
+  never caught up, as cron would; a nightly report held past its hour
+  then misses that night. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2.
+- **O357** (v1.2, raised 2026-12-03 at wave 1's preflight, D777) — A
+  job due during a maintenance: skipped, or run and failing as calls
+  do? Default (proposed, built by chunk 3): skipped, `reason=maintenance`.
+  Refs: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2.
+- **O358** (v1.2, raised 2026-12-03 at wave 1's preflight, D776) — May
+  players read a release folder on the scheduler node before it is
+  deployed? Default (proposed): no, it is the application team's; once
+  deployed it is the repository they read. Reading it early would let
+  players catch "the release still writes an old column" (trap
+  catalogue 2) before Start. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#52-release-folders) §5.2.
 
 ## v1.2: closed, kept until v1.2 is archived
 

@@ -1,7 +1,10 @@
 # v1.2 — Build plan
 
-Status: v1 (2026-12-03): the first version, **approved** by the owner
-on 2026-12-03 as written (spec D773; G1, G6). Written from the
+Status: v2 (2026-12-03): wave 1's preflight, capture W1 recorded in
+[panel-interfaces.md](panel-interfaces.md) (spec D774–D778), chunk 2's
+files and chunks 4 and 5's scopes brought to it. v1 (2026-12-03): the
+first version, **approved** by the owner on 2026-12-03 as written (spec
+D773; G1, G6). Written from the
 [master spec](master-spec.md) and
 [access model](access-model.md) as approved on 2026-11-24 (spec D670)
 and amended against v1.1 as built (spec D766–D772), with the companions
@@ -51,8 +54,9 @@ once v1.1 is released (G2).
 - **No data preflight**: the repository keeps no data register (its
   data is synthetic game content). **No intent record** either: no
   atoms, no intent preflight, no wave sync. Captures are written by
-  spec-writer into `specs/versions/v1.2/panel-interfaces.md` (new at
-  wave 1's preflight), as v1.1's were into `fogbank-interfaces.md`.
+  spec-writer into [panel-interfaces.md](panel-interfaces.md) (new at
+  wave 1's preflight, capture W1), as v1.1's were into
+  `fogbank-interfaces.md`.
 - **Dependencies** (the dependency-gating protocol, G3):
   - `postgres` 0.7.0 adds PostgreSQL 13's packages (PGDG 13.23 for
     Debian 13, LLVM's library) in the 13 engine's image only, and the
@@ -151,7 +155,9 @@ wave 4 gate (G5) ──> release gate
 - **No shared source file** between chunks with no path between them:
   - wave 1: 1 `model.py`, `localimpl.py`, the templates; 2 `fit.py`,
     `deploy.py`, `render.py`'s image check, `cleanrestart.py`,
-    `managed.py`, `catalogue.py`; 3 `bricks/scheduler/` and the pins;
+    `managed.py`, `catalogue.py`, and after 1 (the chain)
+    `model.py`'s `image_key` and tag check and `localimpl.py`'s
+    `image`; 3 `bricks/scheduler/` and the pins;
   - wave 2: 4 `bricks/postgres/`, the pins and `faults/*/fault.yaml`'s
     `applies_to`; 5 `panel.py`, `deploy.py`, `restart.py`,
     `cleanrestart.py`, `teardown.py`, `fit.py`, `render.py`; 6
@@ -251,7 +257,9 @@ Architecture capture: W1: the engine pin (`{id, version, engine}`, the
 default engine filled in) as the loader returns it and `localimpl`
 records it; the pair pin's form; `panel:`'s expanded form after
 templates, which chunks 5 and 7 read; the answer key's `changes:` and
-`panel:` as loaded.
+`panel:` as loaded. Recorded in
+[panel-interfaces.md](panel-interfaces.md) §1, §2.3 (the volume's
+`{engine}` token), §3, §4 and §5.1.
 Docker: none
 
 - Goal: a scenario can pin an engine, declare a panel, schedule
@@ -321,8 +329,9 @@ Wave: 1
 Depends on: 1 (capture W1)
 Architecture capture: W1: the image key per `{id, version, engine}`,
 the build arguments an engine entry passes, the environment variable
-holding the major (`PG_MAJOR`) that the brick's scripts and the tools
-read.
+holding the major (`PG_MAJOR`) that the brick's scripts read; the tools
+read the major from the pin. Recorded in
+[panel-interfaces.md](panel-interfaces.md) §2.
 Docker: light
 
 - Goal: `gmctl` builds, finds and checks one image per brick version
@@ -330,8 +339,9 @@ Docker: light
   generated.
 - Scope: in:
   - `fit`'s build command with the engine's build arguments and the
-    derived tag; the images keyed by engine; `deploy`'s missing-image
-    message; the tag checked where only the registry prefix was;
+    derived tag; the images keyed by engine (`model.image_key`, the
+    record's `image`); `deploy`'s missing-image message; the tag
+    checked where only the registry prefix was;
   - `cleanrestart.py`'s data path and `pg_ctl` and `managed.py`'s
     `PG_BIN` and `PG_DATA` from the node's engine;
   - `gmctl catalogue` writing `bricks/CATALOGUE.md` (5.7) and a test
@@ -341,6 +351,8 @@ Docker: light
 - Files:
   - `tools/gm/fit.py`, `tools/gm/deploy.py`, `tools/gm/render.py` (the
     image per node), `tools/gm/cleanrestart.py`, `tools/gm/managed.py`;
+  - `tools/gm/model.py` (`image_key`, the tag check) and
+    `tools/gm/localimpl.py` (the record's `image`), after chunk 1;
   - `tools/gm/catalogue.py` (new), `tools/gm/__init__.py` (the verb);
   - `bricks/CATALOGUE.md` (new, generated);
   - `tools/tests/test_fit.py`, `test_deploy.py`, `test_render.py`,
@@ -370,6 +382,8 @@ Depends on: G1, G2
 Architecture capture: W1: the scheduler's control commands (a root
 wrapper on the node, its operations and arguments, its exits and what
 each leaves in the log), which chunk 5's actions call through exec.
+Recorded in [panel-interfaces.md](panel-interfaces.md) §6, with the
+release folders' place on the node (§5.2).
 Docker: heavy
 
 - Goal: the scheduler can, on request and without a restart, run a job
@@ -420,8 +434,9 @@ Docker: heavy
 Status: planned
 Wave: 2
 Depends on: wave 1; G3
-Architecture capture: none (W1 fixed the major's variable and the build
-arguments).
+Architecture capture: none (W1 fixed the major's variable, the build
+arguments and the data path:
+[panel-interfaces.md](panel-interfaces.md) §2.2, §2.3).
 Docker: heavy
 
 - Goal: the brick declares 19 (current, built) and 13 (legacy, on
@@ -429,7 +444,8 @@ Docker: heavy
   reserve and read rights.
 - Scope: in:
   - 4a: every script of master spec 5.5's list reads the major from the
-    image's environment, the volume path included; `engines:` in
+    image's environment (`ARG ENGINE`, `ENV PG_MAJOR`), the volume's
+    path in `brick.yaml` written with `{engine}`; `engines:` in
     `brick.yaml` (19 `managed`, 13 not); the 19 image unchanged in
     behaviour; the docs in the node's engine; the re-pins and the
     faults' `applies_to`;
@@ -478,8 +494,10 @@ Depends on: wave 1 (chunks 1, 3); capture W2
 Architecture capture: W2: the `panel` kind (spool, state path, events
 file, verb `press`, origins), the state file's JSON shape, the press
 log's events and their keys, the initial state `render` mounts on the
-bastion, the request-limits file per kind; recorded in
-`panel-interfaces.md`.
+bastion, the request-limits file per kind; which connections
+`repoint-apps` moves and which one `run-report`'s `on=` names; where
+and as whom a `valid_when` check runs; recorded in
+[panel-interfaces.md](panel-interfaces.md).
 Docker: heavy
 
 - Goal: in a game with a panel or anything scheduled, a per-game loop
@@ -500,8 +518,9 @@ Docker: heavy
     outage marks; an interrupted action failed at the next start;
   - scheduled handouts written to the bastion and announced in the
     state, scheduled releases applied unless frozen (spec D771);
-  - `render`'s initial panel state on the bastion; `fit`'s request
-    limits accepted with a panel (spec D770);
+  - `render`'s initial panel state on the bastion, and the release
+    folders mounted on the scheduler nodes (capture W1 §5.2); `fit`'s
+    request limits accepted with a panel (spec D770);
   - `gmctl panel status` and `stop`, the GM's view (no press);
   - a stack test on a throwaway game with a scheduler node.
 
