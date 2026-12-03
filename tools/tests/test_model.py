@@ -396,8 +396,8 @@ class TestLoadFixture(ScenarioCopyTest):
             "bastion": ("bastion", "0.9.0", "catalog"),
             "db": ("postgres", "0.6.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
-            "producer": ("scheduler", "0.4.0", "catalog"),
-            "consumer": ("scheduler", "0.4.0", "catalog"),
+            "producer": ("scheduler", "0.5.0", "catalog"),
+            "consumer": ("scheduler", "0.5.0", "catalog"),
             "prometheus": ("prometheus", "0.2.2", "catalog"),
             "exporter": ("postgres-exporter", "0.2.1", "catalog"),
             "grafana": ("grafana", "0.4.0", "catalog")})
@@ -3002,10 +3002,10 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.9.0"), "db": ("postgres", "0.6.0"),
-            "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.4.0"),
-            "consumer": ("scheduler", "0.4.0"), "reporting": ("postgres", "0.6.0"),
-            "bi": ("scheduler", "0.4.0"), "crm": ("scheduler", "0.4.0"),
-            "gateway": ("scheduler", "0.4.0"), "prometheus": ("prometheus", "0.2.2"),
+            "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.5.0"),
+            "consumer": ("scheduler", "0.5.0"), "reporting": ("postgres", "0.6.0"),
+            "bi": ("scheduler", "0.5.0"), "crm": ("scheduler", "0.5.0"),
+            "gateway": ("scheduler", "0.5.0"), "prometheus": ("prometheus", "0.2.2"),
             "exporter": ("postgres-exporter", "0.2.1"), "grafana": ("grafana", "0.4.0")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes

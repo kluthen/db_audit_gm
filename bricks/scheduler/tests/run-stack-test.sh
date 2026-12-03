@@ -59,7 +59,7 @@
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the image built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
 # On the build host, run it under the host lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/scheduler/tests/run-stack-test.sh
 set -eu
@@ -67,8 +67,8 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRICK=$(cd "$HERE/.." && pwd)
 STACK=${GM_TEST_PREFIX:-gmtest}-sched           # the build host may ask for another prefix
-IMAGE=127.0.0.1:5000/dbagm/scheduler:0.4.0
-DB_IMAGE=dbagm-test/scheduler-unit:0.4.0
+IMAGE=127.0.0.1:5000/dbagm/scheduler:0.5.0
+DB_IMAGE=dbagm-test/scheduler-unit:0.5.0
 SERVICE=${STACK}_scheduler
 TR_SERVICE=${STACK}_transformer
 CL_SERVICE=${STACK}_caller
@@ -79,6 +79,7 @@ STUB=${STACK}-stub
 LABEL=dbagm.test=chunk3-scheduler
 CONFIGS="seed_schedule seed_queries seed_builder_report seed_jobs db_init tr_schedule tr_queries tr_script_rollup tr_jobs"
 CONFIGS="$CONFIGS cl_schedule cl_queries cl_builder_orders cl_script_relay cl_jobs"
+CONFIGS="$CONFIGS rel_r2_queries rel_r2_builder_report rel_r2_jobs rel_broken_queries"
 SECRETS="player_ssh_pubkey role_shop_app_password gm_check_password role_shop_etl_password role_bi_etl_password"
 SECRETS="$SECRETS http_interfaces_stub"
 VOLUMES="sch_repository sch_jobs sch_schedlog sch_schedstate sch_home sch_gmstate sch_run"
@@ -309,6 +310,20 @@ cfg cl_queries "$HERE/fixtures/caller-queries.yaml"
 cfg cl_builder_orders "$HERE/fixtures/builders/orders.py"
 cfg cl_script_relay "$HERE/fixtures/scripts/relay.py"
 cfg cl_jobs "$tmp/cl_jobs.yaml"
+# v1.2: two release folders on the scheduler node (panel-interfaces.md 5.2;
+# render's mount is chunk 5's, this test mounts its own): r2, the repository
+# plus a key and its job; broken, a repository without the streams' keys
+{ cat "$HERE/fixtures/queries.yaml"
+  printf '  release.marker:                    # v1.2: release r2 only\n    sql: SELECT 2\n'; } > "$tmp/rel_r2_queries.yaml"
+printf '%s\n' "# release r2's fixed-time operations" 'jobs:' \
+    '  - {name: nightly, key: reports.daily, connection: app, at: "0 4 * * *"}' \
+    '  - {name: close-day, key: reports.daily, connection: app, at: "0 3 * * *"}' \
+    '  - {name: marker, key: release.marker, connection: app, at: "0 5 * * *"}' > "$tmp/rel_r2_jobs.yaml"
+printf 'queries:\n  reports.daily:\n    sql: SELECT 1\n' > "$tmp/rel_broken_queries.yaml"
+cfg rel_r2_queries "$tmp/rel_r2_queries.yaml"
+cfg rel_r2_builder_report "$HERE/fixtures/builders/report.py"
+cfg rel_r2_jobs "$tmp/rel_r2_jobs.yaml"
+cfg rel_broken_queries "$tmp/rel_broken_queries.yaml"
 docker secret create -l "$LABEL" "${STACK}_http_interfaces_stub" "$tmp/http_interfaces_stub" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_player_ssh_pubkey" "$tmp/id.pub" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_role_shop_app_password" "$tmp/role_shop_app_password" >/dev/null
@@ -318,7 +333,9 @@ for r in shop_etl bi_etl; do
 done
 
 info "deploying stack $STACK (timeline change and job nightly at $(utc "$X"))"
-docker stack deploy --resolve-image never -c "$HERE/stack.test.yml" "$STACK" >/dev/null 2>&1
+# the stack file names its external configs and secrets for the default prefix
+sed "s/ name: gmtest-sched_/ name: ${STACK}_/" "$HERE/stack.test.yml" > "$tmp/stack.yml"
+docker stack deploy --resolve-image never -c "$tmp/stack.yml" "$STACK" >/dev/null 2>&1
 
 # From here on, every check records its own result; keep going on failure.
 set +e
@@ -586,7 +603,7 @@ for b in $B1 $B2; do
         fail "no summary for $mm"
     fi
     k=$(printf '%s\n' "$L" | grep " key minute=$mm key=orders.insert ")
-    printf '%s' "$k" | grep -q 'calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=-$' \
+    printf '%s' "$k" | grep -q 'calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0$' \
         && pass "the 2-per-hour stream has its key line at calls=0 in $mm" || fail "2/h key line in $mm: [$k]"
 done
 k=$(printf '%s\n' "$L" | grep " key minute=$(minute_of "$B1") key=orders.lookup ")
@@ -772,6 +789,9 @@ measure() {  # measure <seconds>: a refuse maintenance of that length from 2 s a
     sleep "$1"
     c=$(tsec); ctl maintenance-off >/dev/null 2>&1; d=$(tsec)
     SET=$(echo "$a $b $c $d" | awk '{ printf "%.1f", ($3 + $4) / 2 - ($1 + $2) / 2 }')
+    # the whole seconds the window touches, partial ones at both ends included:
+    # what error_seconds counts at 10 calls a second
+    TOUCH=$(echo "$a $b $c $d" | awk '{ s = ($1 + $2) / 2; e = ($3 + $4) / 2; print int(e) - int(s) + 1 }')
     WMIN=$(minute_of "$W")
 }
 read_seconds() {  # read_seconds <minute>: error_seconds of key ping in it, once written
@@ -782,10 +802,10 @@ read_seconds() {  # read_seconds <minute>: error_seconds of key ping in it, once
 for len in 10 50; do
     measure "$len"
     got=$(read_seconds "$WMIN")
-    d=$(echo "$got $SET" | awk '{ d = $1 - $2; if (d < 0) d = -d; print (d <= 1.0) ? "ok" : "off" }')
-    info "MEASURE per-second count: maintenance refuse set ${SET}s, read error_seconds=${got:-none} in $WMIN"
-    [ "$d" = ok ] && pass "the per-second count reads a ${len} s maintenance within a second (set ${SET}s, read $got)" \
-        || fail "the per-second count for ${len} s: set ${SET}s, read [${got:-none}]"
+    d=$(echo "${got:-999} $TOUCH" | awk '{ d = $1 - $2; if (d < 0) d = -d; print (d <= 1) ? "ok" : "off" }')
+    info "MEASURE per-second count: maintenance refuse set ${SET}s (${TOUCH} whole seconds touched), read error_seconds=${got:-none} in $WMIN"
+    [ "$d" = ok ] && pass "the per-second count reads a ${len} s maintenance within a second (set ${SET}s over $TOUCH seconds, read $got)" \
+        || fail "the per-second count for ${len} s: set ${SET}s over $TOUCH seconds, read [${got:-none}]"
 done
 check "a refused call's error line" sh -c "docker exec $C cat $LOG | grep -q ' error key=ping sqlstate=- message=\"application in maintenance\"$'"
 check "maintenance-on and -off logged" sh -c "docker exec $C cat $LOG | grep -q ' control op=maintenance-on status=done mode=refuse$'"
@@ -818,6 +838,66 @@ fi
 ctl hold-jobs close-day >/dev/null 2>&1
 pssh sudo -n gm-reload-scheduler >/dev/null 2>&1
 ctl status | grep -qx 'held-jobs close-day' && pass "a held job stays held across gm-reload-scheduler" || fail "held after reload"
+
+# deploy-release: a release folder put in place and reloaded, the previous files back on a refusal
+REL=/opt/gm/releases
+gm cat "$JOBS" > "$tmp/jobs.before"
+denied "player cannot read a release folder's files" cat "$REL/r2/queries.yaml"
+pssh "printf 'canary\n' > ~/canary && ln -s /home/player/canary $REPO/builders/planted.py" \
+    && pass "player plants a link in builders/" || fail "planting a link"
+sum0=$(gm sha256sum "$REPO/queries.yaml" "$JOBS")
+out=$(ctl deploy-release nosuch 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "deploy-release of a release the node has not: exit 2 ($out)" || fail "no release: exit $rc: $out"
+out=$(ctl deploy-release broken 2>&1); rc=$?
+[ "$rc" -eq 1 ] && [ "$(gm sha256sum "$REPO/queries.yaml" "$JOBS")" = "$sum0" ] \
+    && pass "a release the checks refuse: exit 1, the previous files back ($out)" || fail "broken release: exit $rc: $out"
+ctl freeze-releases >/dev/null 2>&1
+out=$(ctl deploy-release r2 --scheduled 2>&1); rc=$?
+[ "$rc" -eq 1 ] && [ "$(gm sha256sum "$REPO/queries.yaml" "$JOBS")" = "$sum0" ] \
+    && pass "a scheduled release while frozen: exit 1, nothing changed ($out)" || fail "frozen: exit $rc: $out"
+ctl unfreeze-releases >/dev/null 2>&1
+gen0=$(gm sed -n 's/^generation=//p' /run/scheduler/loaded)
+out=$(ctl deploy-release r2 --scheduled 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=deploy-release status=done release=r2 scheduled=yes' ] \
+    && pass "deploy-release r2 --scheduled ($out)" || fail "deploy r2: exit $rc: $out"
+gm cmp -s "$REL/r2/queries.yaml" "$REPO/queries.yaml" && gm cmp -s "$REL/r2/jobs.yaml" "$JOBS" \
+    && gm cmp -s "$REL/r2/builders/report.py" "$REPO/builders/report.py" \
+    && pass "the repository and jobs.yaml are the release's" || fail "files after the deploy"
+[ "$(gm ls -A "$REPO/builders")" = "report.py" ] && [ "$(pssh cat /home/player/canary)" = canary ] \
+    && pass "the planted link removed, never followed" || fail "builders/ after the deploy: $(gm ls -lA "$REPO/builders")"
+m=$(modes)
+want="2775 scheduler:schedconf 664 scheduler:schedconf 2775 scheduler:schedconf 664 scheduler:schedconf 2775 scheduler:schedconf 664 scheduler:schedconf "
+[ "$m" = "$want" ] && pass "the write policy's owners and modes restored ($m)" || fail "modes after the deploy: $m"
+[ "$(gm sed -n 's/^generation=//p' /run/scheduler/loaded)" -gt "$gen0" ] && gm grep -q '^job marker next=' /run/scheduler/loaded \
+    && pass "reloaded: the release's job is loaded" || fail "loaded after the deploy: $(gm cat /run/scheduler/loaded | tr '\n' '|')"
+ctl status | grep -qx 'release r2' && pass "status: release r2" || fail "status after the deploy"
+out=$(ctl run-job marker 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "the release's job runs on request ($out)" || fail "run-job marker: exit $rc: $out"
+out=$(ctl deploy-release r2 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=deploy-release status=done release=r2 message=already' ] \
+    && pass "idempotent: deploy-release r2 again ($out)" || fail "second deploy: exit $rc: $out"
+check "the refusal is logged" sh -c "docker exec $C cat $LOG | grep -q ' control op=deploy-release status=refused message=\"release broken: refused by the reload.s checks; the previous files are back\"$'"
+# back to the files the next steps edit (as gm-reload-scheduler restores and reloads them)
+gm sh -c "cat > $JOBS" < "$tmp/jobs.before"
+pssh sudo -n gm-reload-scheduler >/dev/null 2>&1 && pass "the previous jobs.yaml back, reloaded" || fail "jobs.yaml back"
+
+# repoint: new sessions go to the new node, port and database kept; then back
+out=$(ctl repoint app nowhere 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=repoint status=done connection=app node=nowhere' ] \
+    && pass "repoint app nowhere ($out)" || fail "repoint: exit $rc: $out"
+ctl status | grep -qx 'repointed app=nowhere' && pass "status: repointed app=nowhere" || fail "status after repoint"
+sleep 4
+e1=$(log | grep -c ' error key=ping sqlstate=08')
+out=$(ctl repoint app db 2>&1); rc=$?
+sleep 3
+e2=$(log | grep -c ' error key=ping sqlstate=08')
+sleep 4
+e3=$(log | grep -c ' error key=ping sqlstate=08')
+[ "$rc" -eq 0 ] && [ "$e1" -gt 0 ] && [ "$e2" -eq "$e3" ] && ctl status | grep -qx 'repointed -' \
+    && pass "the calls went to nowhere ($e1 connection errors), then back to db, none since ($out)" \
+    || fail "repoint back: exit $rc, errors $e1 $e2 $e3: $out"
+[ "$(prog_pid)" = "$LIVE_PID" ] && [ "$(log | grep -c ' state state=running ')" -eq "$LIVE_RUNS" ] \
+    && pass "neither a deploy nor a repoint restarted the program (pid $LIVE_PID)" || fail "restarted: pid $(prog_pid)"
 
 # --- report-only ------------------------------------------------------------------------
 info "redeploying the node report-only (GM_WRITE_POLICY=report-only)"

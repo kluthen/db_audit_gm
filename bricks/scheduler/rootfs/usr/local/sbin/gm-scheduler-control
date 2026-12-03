@@ -7,8 +7,8 @@
 #
 # Operations: run-job, pause-streams, resume-streams, hold-jobs,
 # release-jobs, freeze-releases, unfreeze-releases, maintenance-on,
-# maintenance-off, status (gm_scheduler.control). None restarts the
-# program. On success one line on standard output, the `control` line it
+# maintenance-off, deploy-release, repoint, status (gm_scheduler.control).
+# None restarts the program. On success one line on standard output, the `control` line it
 # logged without its instant (status: the live state, one line each); on
 # refusal one line on standard error.
 # Exits: 0 done or already so, 1 refused by the node's state (or the run

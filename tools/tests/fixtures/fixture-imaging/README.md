@@ -64,10 +64,10 @@ The story as the players read it: `player/story.md`.
 | `bastion` | `bastion` 0.9.0 | bastion | yes | backend | report-only |
 | `records` | `postgres` 0.6.0 | database | yes | backend | fixable |
 | `clinic-api` | `api` 0.1.1 | api | yes | backend | report-only |
-| `pms` | `scheduler` 0.4.0 | producer | yes | backend | no-access |
+| `pms` | `scheduler` 0.5.0 | producer | yes | backend | no-access |
 | `machines` | `postgres` 0.6.0 | database | yes | backend | fixable |
-| `equipment` | `scheduler` 0.4.0 | producer | yes | backend | no-access |
-| `interfaces` | `scheduler` 0.4.0 | transformer | yes | backend | no-access |
+| `equipment` | `scheduler` 0.5.0 | producer | yes | backend | no-access |
+| `interfaces` | `scheduler` 0.5.0 | transformer | yes | backend | no-access |
 
 #### Node `bastion`
 
@@ -149,7 +149,7 @@ No knobs.
 
 #### Node `pms`
 
-- **Brick**: `scheduler`, version 0.4.0 (pinned).
+- **Brick**: `scheduler`, version 0.5.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
@@ -216,7 +216,7 @@ Data, restored from `data/machines.sql`:
 
 #### Node `equipment`
 
-- **Brick**: `scheduler`, version 0.4.0 (pinned).
+- **Brick**: `scheduler`, version 0.5.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
@@ -239,7 +239,7 @@ No knobs.
 
 #### Node `interfaces`
 
-- **Brick**: `scheduler`, version 0.4.0 (pinned).
+- **Brick**: `scheduler`, version 0.5.0 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

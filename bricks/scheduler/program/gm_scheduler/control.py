@@ -23,8 +23,23 @@ Operations (panel-interfaces.md 6.2): `run-job <job> [--on <conn>=<node>]...
 `hold-jobs` / `release-jobs <job>...` (a held job's due runs are skipped,
 never caught up: O356); `freeze-releases` / `unfreeze-releases`;
 `maintenance-on refuse|hold [timeout=<s>]` (due job runs are skipped:
-O357) / `maintenance-off`; `status`, the live state one `<name> <value>`
-line each (read only, not logged).
+O357) / `maintenance-off`; `deploy-release <release> [--scheduled]`;
+`repoint <connection> <node>`; `status`, the live state one `<name>
+<value>` line each (read only, not logged).
+
+`deploy-release` is the one operation whose files the wrapper itself
+handles, as root: it asks the program first (`prepare`: a `--scheduled`
+deploy is refused while the node's releases are frozen), keeps the
+current repository and jobs.yaml in memory, puts the release's
+(`/opt/gm/releases/<release>/`, panel-interfaces.md 5.2) in their place,
+restores the write policy's owner and modes, and runs
+`gm-reload-scheduler`'s checks (`check` as `scheduler`, `check-keys` as
+root). On a refusal it puts the previous files back and tells the program
+(`abort`, logged as refused, exit 1); otherwise the program reloads
+(`commit`), and when its reload refuses the files, they are put back too.
+Every file is read and written through directory descriptors, never
+through a symbolic link: the repository and jobs directories are the
+player's to write on a fixable node.
 """
 
 import asyncio
@@ -32,6 +47,8 @@ import json
 import os
 import re
 import socket
+import stat
+import subprocess
 import sys
 
 EXIT_DONE, EXIT_REFUSED, EXIT_USAGE, EXIT_UNCONFIRMED = 0, 1, 2, 3
@@ -41,7 +58,10 @@ MAX_HOLD = 3600.0
 STATE_FILE = "control.json"
 SOCKET_NAME = "control.sock"
 OPERATIONS = ("run-job", "pause-streams", "resume-streams", "hold-jobs", "release-jobs", "freeze-releases",
-              "unfreeze-releases", "maintenance-on", "maintenance-off", "status")
+              "unfreeze-releases", "maintenance-on", "maintenance-off", "deploy-release", "repoint", "status")
+RELEASES_DIR = "/opt/gm/releases"
+RELEASE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+REPOSITORY_SUBDIRS = ("builders", "scripts")
 JOB_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")                      # jobs.NAME_RE
 KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 NODE_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
@@ -161,7 +181,11 @@ class Controller:
             return
         handler = getattr(self, "op_" + op.replace("-", "_"))
         try:
-            fields, message, code, error = await handler(args, send)
+            result = await handler(args, send)
+            if result is None:                   # a deploy's `prepare`: allowed, nothing done yet
+                await send({"exit": EXIT_DONE})
+                return
+            fields, message, code, error = result
         except Refused as r:
             self.s.log.write("control", ("op", op), ("status", "refused"), ("message", r.message))
             await send({"exit": r.code, "error": r.message})
@@ -299,6 +323,44 @@ class Controller:
         self.s.open_gate()
         return [], "already" if already else None, EXIT_DONE, None
 
+    # --- releases ------------------------------------------------------------------
+    async def op_deploy_release(self, args, send):
+        """The program's half of a deploy, in the phases the wrapper runs:
+        `prepare` (a scheduled release refused while frozen), `commit` (the
+        release's files are in place and checked: reload them), `abort`
+        (the wrapper put the previous files back: log why)."""
+        s, live = self.s, self.s.live
+        release, phase, scheduled = str(args["release"]), args["phase"], bool(args.get("scheduled"))
+        if not RELEASE_RE.match(release):
+            raise Refused(f"release {release!r}: not a valid name", EXIT_USAGE)
+        if phase in ("prepare", "commit") and scheduled and live.frozen:
+            raise Refused(f"release {release}: the node's releases are frozen")
+        if phase == "prepare":
+            return None
+        if phase == "abort":
+            raise Refused(f"release {release}: {args.get('message') or 'refused'}; the previous files are back")
+        if phase != "commit":
+            raise Refused(f"deploy-release: unknown phase {phase}", EXIT_USAGE)
+        if not s.reload():
+            raise Refused(f"release {release}: refused by the reload; the previous files are put back")
+        already = live.release == release
+        live.release = release
+        live.save()
+        fields = [("release", release)] + ([("scheduled", "yes")] if scheduled else [])
+        return fields, "already" if already else None, EXIT_DONE, None
+
+    # --- connections ---------------------------------------------------------------
+    async def op_repoint(self, args, send):
+        s = self.s
+        cname, node = str(args["connection"]), str(args["node"])
+        if cname not in s.schedule.connections:
+            raise Refused(f"no connection {cname} in the schedule", EXIT_USAGE)
+        if not NODE_RE.match(node):
+            raise Refused(f"{node}: not a node name", EXIT_USAGE)
+        already = s.schedule.connections[cname].host == node
+        await s.repoint(cname, node)
+        return [("connection", cname), ("node", node)], "already" if already else None, EXIT_DONE, None
+
 
 async def serve(controller, path):
     """The control socket at `path`, 0600 (the program's account; root);
@@ -403,6 +465,19 @@ def parse(argv):
                 raise Usage("timeout=<seconds>, with hold only")
             args["timeout"] = float(m.group(1))
         return op, args
+    if op == "deploy-release":
+        flags = [a for a in rest if a.startswith("-")]
+        names = [a for a in rest if not a.startswith("-")]
+        if len(names) != 1 or set(flags) - {"--scheduled"}:
+            raise Usage(f"usage: {ME} deploy-release <release> [--scheduled]")
+        _names(names, "release", RELEASE_RE)
+        return op, {"release": names[0], "scheduled": "--scheduled" in flags}
+    if op == "repoint":
+        if len(rest) != 2:
+            raise Usage(f"usage: {ME} repoint <connection> <node>")
+        _names(rest[:1], "connection", CONN_RE)
+        _names(rest[1:], "node", NODE_RE)
+        return op, {"connection": rest[0], "node": rest[1]}
     if rest:
         raise Usage(f"usage: {ME} {op} (no arguments)")
     return op, {}
@@ -465,6 +540,9 @@ def main(argv, cfg):
     path = socket_path(cfg)
     try:
         msg = run_operation(path, op, args, cfg)
+    except Usage as exc:
+        err(str(exc))
+        return EXIT_USAGE
     except NotRunning:
         err("the scheduler program is not running")
         return EXIT_REFUSED
@@ -481,4 +559,213 @@ def main(argv, cfg):
 
 
 def run_operation(path, op, args, cfg):
+    if op == "deploy-release":
+        return deploy(path, args, cfg)
     return request(path, {"op": op, "args": args})
+
+
+# --- deploy-release: the files, as root --------------------------------------------
+class Snapshot:
+    """A repository and a jobs.yaml, read into memory: `queries` (bytes),
+    `subdirs` ({builders|scripts: {name: bytes}}), `jobs` (bytes or None)."""
+
+    def __init__(self, queries, subdirs, jobs):
+        self.queries, self.subdirs, self.jobs = queries, subdirs, jobs
+
+
+def _open_dir(name, dir_fd=None):
+    return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+
+
+def _read_file(dfd, name):
+    """A regular file's bytes, never through a link; None when there is no
+    such regular file."""
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY, dir_fd=dfd)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as exc:
+        if exc.errno == 40:          # ELOOP: a link
+            return None
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return None
+        with os.fdopen(fd, "rb", closefd=False) as f:
+            return f.read()
+    finally:
+        os.close(fd)
+
+
+def _remove(dfd, name):
+    try:
+        st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    if stat.S_ISDIR(st.st_mode):
+        import shutil
+        shutil.rmtree(name, dir_fd=dfd)
+    else:
+        os.unlink(name, dir_fd=dfd)
+
+
+def _write_file(dfd, name, data):
+    """Replaces `name` in the directory by a new regular file (0644, the
+    caller's), never writing through what was there."""
+    _remove(dfd, name)
+    fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=dfd)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+
+
+def read_snapshot(repository, jobs_dir, jobs_name="jobs.yaml"):
+    """The repository at `repository` (its queries.yaml, and the regular
+    files of builders/ and scripts/) and `jobs_dir`'s jobs.yaml."""
+    rfd = _open_dir(repository)
+    try:
+        queries = _read_file(rfd, "queries.yaml")
+        subdirs = {}
+        for sub in REPOSITORY_SUBDIRS:
+            try:
+                sfd = _open_dir(sub, rfd)
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            except OSError as exc:
+                if exc.errno == 40:
+                    continue
+                raise
+            try:
+                files = {}
+                for entry in sorted(os.listdir(sfd)):
+                    data = _read_file(sfd, entry)
+                    if data is not None:
+                        files[entry] = data
+                subdirs[sub] = files
+            finally:
+                os.close(sfd)
+    finally:
+        os.close(rfd)
+    jobs = None
+    if jobs_dir is not None:
+        jfd = _open_dir(jobs_dir)
+        try:
+            jobs = _read_file(jfd, jobs_name)
+        finally:
+            os.close(jfd)
+    return Snapshot(queries, subdirs, jobs)
+
+
+def write_snapshot(snap, repository, jobs_dir, jobs_name="jobs.yaml"):
+    """Puts `snap` in place: queries.yaml, builders/ and scripts/ emptied
+    and filled with its files, jobs.yaml when it holds one (left as it is
+    otherwise)."""
+    rfd = _open_dir(repository)
+    try:
+        if snap.queries is None:
+            _remove(rfd, "queries.yaml")
+        else:
+            _write_file(rfd, "queries.yaml", snap.queries)
+        for sub in REPOSITORY_SUBDIRS:
+            try:
+                st = os.stat(sub, dir_fd=rfd, follow_symlinks=False)
+                if not stat.S_ISDIR(st.st_mode):
+                    os.unlink(sub, dir_fd=rfd)
+                    raise FileNotFoundError
+            except FileNotFoundError:
+                os.mkdir(sub, 0o755, dir_fd=rfd)
+            sfd = _open_dir(sub, rfd)
+            try:
+                for entry in os.listdir(sfd):
+                    _remove(sfd, entry)
+                for name, data in sorted(snap.subdirs.get(sub, {}).items()):
+                    _write_file(sfd, name, data)
+            finally:
+                os.close(sfd)
+    finally:
+        os.close(rfd)
+    if snap.jobs is not None:
+        jfd = _open_dir(jobs_dir)
+        try:
+            _write_file(jfd, jobs_name, snap.jobs)
+        finally:
+            os.close(jfd)
+
+
+def release_snapshot(release, root=RELEASES_DIR):
+    """The release's folder on the node, read; raises Usage when there is no
+    such release (no `<root>/<release>/queries.yaml`)."""
+    if not RELEASE_RE.match(release):
+        raise Usage(f"release {release!r}: not a valid name")
+    folder = os.path.join(root, release)
+    try:
+        snap = read_snapshot(folder, folder)
+    except (FileNotFoundError, NotADirectoryError):
+        snap = None
+    except OSError as exc:
+        raise Usage(f"release {release}: {folder} cannot be read ({exc.strerror})") from None
+    if snap is None or snap.queries is None:
+        raise Usage(f"no release {release} on this node (no {folder}/queries.yaml)")
+    return snap
+
+
+def restore_modes(cfg):
+    """The write policy's owner and modes on the files just written
+    (gm_scheduler.policy, as gm-reload-scheduler's first step)."""
+    from . import policy as wp
+    pol, overrides = wp.read_policy()
+    wp.restore(pol, overrides, repository=cfg["repository"], jobs=os.path.dirname(cfg["jobs"]))
+
+
+def reload_checks(cfg):
+    """gm-reload-scheduler's checks on the files in place: `check` as
+    `scheduler`, then `check-keys` as root; the problems, one a line (none:
+    an empty list)."""
+    runs = (["runuser", "-u", "scheduler", "--", "env", "HOME=/var/lib/scheduler",
+             "python3", "-I", "-m", "gm_scheduler", "check"],
+            ["python3", "-I", "-m", "gm_scheduler", "check-keys"])
+    for argv in runs:
+        p = subprocess.run(argv, capture_output=True, text=True, cwd="/", timeout=60)
+        if p.returncode != 0:
+            return [l for l in (p.stdout + p.stderr).splitlines() if l.strip()] or [f"{argv[-1]}: exit {p.returncode}"]
+    return []
+
+
+def deploy(path, args, cfg, releases=RELEASES_DIR, checks=reload_checks, restore=restore_modes, send=None):
+    """The wrapper's `deploy-release`: returns the program's last answer;
+    raises Usage (no such release), NotRunning, Unconfirmed. `send(path,
+    request)`: how a request reaches the program (`request`)."""
+    send = send or request
+    release = args["release"]
+    snap = release_snapshot(release, releases)
+    req = {"op": "deploy-release", "args": {"release": release, "scheduled": bool(args.get("scheduled"))}}
+
+    def ask(phase, **extra):
+        return send(path, {"op": req["op"], "args": {**req["args"], "phase": phase, **extra}})
+
+    msg = ask("prepare")
+    if msg.get("exit") != EXIT_DONE:
+        return msg
+    jobs_dir = os.path.dirname(cfg["jobs"])
+    jobs_name = os.path.basename(cfg["jobs"])
+    previous = read_snapshot(cfg["repository"], jobs_dir, jobs_name)
+
+    def put_back():
+        write_snapshot(previous, cfg["repository"], jobs_dir, jobs_name)
+        restore(cfg)
+
+    try:
+        write_snapshot(snap, cfg["repository"], jobs_dir, jobs_name)
+        restore(cfg)
+        problems = checks(cfg)
+    except Exception as exc:  # the files could not be put in place: the previous ones go back
+        put_back()
+        return ask("abort", message=f"the files could not be put in place ({type(exc).__name__})")
+    if problems:
+        put_back()
+        msg = ask("abort", message="refused by the reload's checks")
+        msg["error"] = f"{msg.get('error')}: {'; '.join(problems)}"
+        return msg
+    msg = ask("commit")
+    if msg.get("exit") != EXIT_DONE:
+        put_back()
+    return msg

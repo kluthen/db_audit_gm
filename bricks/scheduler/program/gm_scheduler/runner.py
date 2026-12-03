@@ -26,8 +26,12 @@ request, through the control socket (gm_scheduler.control): a job run now
 lines go on at calls=0), jobs held (`skip ... reason=held`), a maintenance
 (`refuse`: every stream call fails at once; `hold`: every stream call
 waits for its end, failing after the timeout; due job runs are skipped,
-`reason=maintenance`), the freeze. The live state is kept in the state
-directory and read again at start.
+`reason=maintenance`), the freeze, a release deployed (the wrapper puts
+its files in place; the program reloads them), a connection repointed (its
+host changed in place, port and database kept: the pools on it close, busy
+sessions after their call, and new sessions go to the new node). The live
+state is kept in the state directory and read again at start, the
+repointed connections applied to the schedule then.
 """
 
 import asyncio
@@ -273,6 +277,13 @@ class Scheduler:
         self.ctx = Context(Sequences(os.path.join(cfg["state"], "sequences.json") if cfg.get("state") else None))
         self.live = control.LiveState.load(control.state_path(cfg))
         self._gate = None             # the maintenance hold's event, set at maintenance-off
+        self.origin_hosts = {name: c.host for name, c in schedule.connections.items()}
+        for name, node in sorted(self.live.repointed.items()):
+            if name in schedule.connections:
+                schedule.connections[name].host = node
+            else:
+                print(f"gm-scheduler: repointed connection {name} is not in the schedule; left aside",
+                      file=sys.stderr, flush=True)
 
     # --- files ---------------------------------------------------------------
     def load_files(self):
@@ -339,6 +350,23 @@ class Scheduler:
             pools[name] = pool
             self.all_pools.append(pool)
         return pool
+
+    async def repoint(self, name, node):
+        """Points connection `name` at `node`, port and database kept: its
+        pools close (idle sessions now, busy ones after their call) and
+        the next session opens on `node`. Back on the schedule's own host,
+        the connection is no longer repointed."""
+        c = self.schedule.connections[name]
+        c.host = node
+        if node == self.origin_hosts.get(name):
+            self.live.repointed.pop(name, None)
+        else:
+            self.live.repointed[name] = node
+        self.live.save()
+        for pool in list(self.all_pools):
+            if pool.connection is c and not pool.closing:
+                await pool.close()
+        self.all_pools = [p for p in self.all_pools if not p.closing or p.size_open()]
 
     async def close_pools(self):
         pools, self.all_pools = self.all_pools, []

@@ -10,14 +10,14 @@ W1-y in `specs/versions/v0.5/wave-log.md`; v1.2 master spec 6.4 and 7.4
 for the live operations and the per-second count, capture W1 in
 `specs/versions/v1.2/panel-interfaces.md` section 6). Never shipped to
 players.
-Brick version 0.4.0, expected to evolve as games are played.
+Brick version 0.5.0, expected to evolve as games are played.
 
 ## Purpose
 
 The producers and consumers of a game: a small Python 3.13 program on
 Debian 13 (`program/gm_scheduler`, asyncio, Debian's `psycopg` 3 and
 PyYAML), with an SSH server for the players, in the image
-`127.0.0.1:5000/dbagm/scheduler:0.4.0`. It runs one rendered schedule
+`127.0.0.1:5000/dbagm/scheduler:0.5.0`. It runs one rendered schedule
 against one query repository and the fixed-time operations of
 `jobs.yaml`, as the customer's applications would, over SQL and, from
 0.3.0, HTTP (the driver `http`, below); a fixed-time operation
@@ -59,7 +59,7 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image,
   which must be on the engine that runs the game (deployment never pulls
   it).
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler`.
+- **Build**: `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler`.
 - **How many**: one per application the story needs (a shop front, a
   reporting job, a batch consumer); each node has its own schedule,
   repository and jobs, and the same game seed (the program mixes in its
@@ -374,6 +374,8 @@ restarts the program or the node.
 | `freeze-releases`, `unfreeze-releases` | none | sets, clears the node's freeze |
 | `maintenance-on` | `refuse` or `hold [timeout=<s>]` | `refuse`: every stream call fails at once (`error key=<k> sqlstate=- message="application in maintenance"`); `hold`: every stream call waits, failing after the timeout (default 30 s; `message="application in maintenance (held <s>s)"`); due job runs are skipped (`reason=maintenance`, O357) |
 | `maintenance-off` | none | calls go through again; held calls proceed, none lost |
+| `deploy-release` | `<release> [--scheduled]` | replaces the repository (`queries.yaml`, `builders/`, `scripts/`) with the release folder's, `/opt/gm/releases/<release>/` (below), and `jobs.yaml` when the release has one; restores the write policy's owner and modes, runs `gm-reload-scheduler`'s checks (`check` as `scheduler`, `check-keys` as root) and reloads (a `reload status=ok` line, the schedule, connections and counters kept). On a refusal (the checks, or the program's reload) the previous files are put back, exit 1, the checks' problems on standard error. `--scheduled` (a scheduled release) is refused, exit 1, while the releases are frozen; a press's deploy is not. No release folder: exit 2 |
+| `repoint` | `<connection> <node>` | the connection's host becomes `<node>`, port and database kept: its pools close (idle sessions at once, busy ones after their call) and new sessions go to `<node>`. Repointing it at the schedule's own host ends the repoint. A script job's connections follow at its next run |
 | `status` | none | the live state, one `<name> <value>` line each: `program`, `held-jobs`, `paused-streams`, `maintenance`, `maintenance-timeout`, `repointed`, `frozen`, `release` (`-` or `none` when empty); not logged |
 
 - **Output and exits**: on success one line on standard output, the
@@ -386,10 +388,21 @@ restarts the program or the node.
   program did not confirm within 15 s.
 - **The log**: one `control op=<operation> status=done <arguments as
   fields>` line per operation, or `status=refused message="..."`.
+- **Release folders** (panel-interfaces.md 5.2): a scenario's
+  `releases/<release>/<node>/` is a full repository (`queries.yaml`
+  required, `builders/` and `scripts/` optional) and optionally a
+  `jobs.yaml`; render mounts it read-only at `/opt/gm/releases/<release>/`
+  on that node, root-owned and unreadable by `player` (v1.2 chunk 5). The
+  wrapper reads it and writes the repository as root through directory
+  descriptors, never through a symbolic link: on a fixable node the
+  repository is the players' to write, and a link they planted is removed,
+  never followed. The files a deploy replaced are kept in memory only.
 - **The live state** (held jobs, paused streams, the maintenance, the
-  freeze) is kept in `/var/lib/scheduler/control.json` (volume
+  repointed connections, the freeze, the deployed release) is kept in
+  `/var/lib/scheduler/control.json` (volume
   `schedstate`, so in the snapshot): it survives `gm-reload-scheduler`
-  and a restart of the program or the container; a game's restart returns
+  and a restart of the program or the container, the repointed
+  connections applied to the schedule at start; a game's restart returns
   to the hand-over snapshot's. The fill has no live state.
 - **The maintenance gate** applies to the streams' calls; scripts' own
   calls and runs on request go through, so a migration job can run during
@@ -486,6 +499,12 @@ every change to `program/` keeps it green.
   session for its hold in virtual time (vacuum held back as in a real
   day); one that wrote commits at once.
 - HTTP connections are refused (the clinic's fake aging is later).
+- **The fill's own refusal inside a script** (a statement it cannot bind
+  to the virtual instant, positional parameters reading the clock) fails
+  the fill, `FAILED node <node>: job <job>: <reason>`, from 0.5.0 (v1.2
+  spec D773, O354): `scripts.call` re-raises it, so the run writes no
+  script-failure line (`error=FillError`) a player could read. `gmctl
+  fill`'s own look for that line (v1.1 spec D753) stays, for 0.4.0.
 
 ## Connections
 
@@ -670,15 +689,17 @@ snapshot: a restart's re-render brings the new game's seed.
 
 Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59). This list is every catalog fault (`faults/`) whose `applies_to`
-names `scheduler` `0.4.0`, and no other; all but v1.1's four provider
-faults (master spec 10.5: `cost-idle-server`, `cost-oversized-server`,
-`cost-storage-over-allocated`, `capacity-undersized-server`, which name
-`0.4.0` alone) also name `0.3.0`, and all of those but v0.5's `0.2.0`. The `scheduler-*` faults are
+names `scheduler` `0.5.0`, and no other; every one also names `0.4.0`
+(the live operations of 0.5.0 change no file a fault plants); all but
+v1.1's four provider faults (master spec 10.5: `cost-idle-server`,
+`cost-oversized-server`, `cost-storage-over-allocated`,
+`capacity-undersized-server`, which name `0.5.0` and `0.4.0` alone) also
+name `0.3.0`, and all of those but v0.5's `0.2.0`. The `scheduler-*` faults are
 those of v0.3 master spec 15.3 that live in a scheduler node's files
 (capture W4), and also name `0.1.0`; the `purpose-*` faults are v0.4's
 purpose faults planted on a purpose's runner (v0.4 master spec 16.2),
-`0.4.0`, `0.3.0` and `0.2.0` only, the transformer role and scripts being theirs;
-v0.5's (master spec 17.2, the clinic's) name `0.4.0` and `0.3.0` alone, their
+`0.5.0`, `0.4.0`, `0.3.0` and `0.2.0` only, the transformer role and scripts being theirs;
+v0.5's (master spec 17.2, the clinic's) name `0.5.0`, `0.4.0` and `0.3.0` alone, their
 purposes and the HTTP driver being v0.5's. A scenario's
 own `faults/` folder may define more for itself (`fixture-load`'s
 `fixture-job-every-minute`); those are not listed here.
@@ -824,7 +845,7 @@ must provide, its timeline needs and aging minimum included.
   scheduler node, a transformer node and, from 0.3.0, a caller node on
   HTTP connections to a stub server started after it, with a throwaway
   PostgreSQL, as a Swarm stack; it needs the scheduler image built
-  first, `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0
+  first, `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0
   bricks/scheduler`, and builds only the `unit-test` stage); both under
   the host lock.
 

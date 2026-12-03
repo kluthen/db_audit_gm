@@ -32,12 +32,18 @@ class TestParse(unittest.TestCase):
         self.assertEqual(p(["maintenance-off"]), ("maintenance-off", {}))
         self.assertEqual(p(["status"]), ("status", {}))
         self.assertEqual(p(["freeze-releases"]), ("freeze-releases", {}))
+        self.assertEqual(p(["deploy-release", "r2"]), ("deploy-release", {"release": "r2", "scheduled": False}))
+        self.assertEqual(p(["deploy-release", "--scheduled", "r2"]),
+                         ("deploy-release", {"release": "r2", "scheduled": True}))
+        self.assertEqual(p(["repoint", "app", "db-2"]), ("repoint", {"connection": "app", "node": "db-2"}))
 
     def test_usage_errors(self):
         for argv in ([], ["restart"], ["run-job"], ["run-job", "x", "--on"], ["run-job", "x", "--on", "app"],
                      ["run-job", "x", "Bad=1"], ["hold-jobs"], ["maintenance-on"], ["maintenance-on", "drop"],
                      ["maintenance-on", "refuse", "timeout=3"], ["maintenance-off", "now"], ["status", "x"],
-                     ["hold-jobs", "../x"]):
+                     ["hold-jobs", "../x"], ["deploy-release"], ["deploy-release", "../r"], ["deploy-release", "a", "b"],
+                     ["deploy-release", "r", "--now"], ["repoint", "app"], ["repoint", "app", "Db_2"],
+                     ["repoint", "App", "db"]):
             with self.assertRaises(control.Usage, msg=argv):
                 control.parse(argv)
 
@@ -261,6 +267,143 @@ class TestOperations(ControlBase):
         self.assertTrue(any(" run job=close-day key=slow.hold phase=end status=ok rows=1 ms=" in l
                             and l.endswith(" trigger=request") for l in log), log)
         self.assertEqual(s.stats.job_runs[("slow.hold", "close-day")], 1)
+
+
+class TestRelease(ControlBase):
+    """deploy-release: the wrapper's files, the program's reload, the
+    previous files back on a refusal (panel-interfaces.md 6.2, 5.2)."""
+
+    NEW_QUERIES = tp.QUERIES + "  reports.new:\n    builder: builders/batch.py:build\n    options: {base: 1}\n"
+    NEW_JOBS = "jobs:\n  - name: nightly\n    key: reports.new\n    connection: app\n    at: \"0 2 * * *\"\n"
+
+    def setUp(self):
+        super().setUp()
+        self.releases = os.path.join(self.root, "releases")
+        r2 = os.path.join(self.releases, "r2")
+        os.makedirs(os.path.join(r2, "builders"))
+        with open(os.path.join(r2, "queries.yaml"), "w") as f:
+            f.write(self.NEW_QUERIES)
+        with open(os.path.join(r2, "builders", "batch.py"), "w") as f:
+            f.write(tp.BUILDER)
+        with open(os.path.join(r2, "jobs.yaml"), "w") as f:
+            f.write(self.NEW_JOBS)
+        bad = os.path.join(self.releases, "nokeys")             # loads, but lacks the stream's key
+        os.makedirs(bad)
+        with open(os.path.join(bad, "queries.yaml"), "w") as f:
+            f.write("queries:\n  slow.hold:\n    sql: SELECT 1\n")
+
+    def deploy(self, s, release, scheduled=False, problems=()):
+        def send(path, req):
+            sent = Sent()
+            asyncio.run(control.Controller(s).handle(req, sent))
+            return sent.msgs[-1]
+        return control.deploy("unused", {"release": release, "scheduled": scheduled}, self.paths,
+                              releases=self.releases, checks=lambda cfg: list(problems), restore=lambda cfg: None,
+                              send=send)
+
+    def files(self):
+        repo = self.paths["repository"]
+        with open(os.path.join(repo, "queries.yaml")) as f, open(self.paths["jobs"]) as g:
+            return f.read(), g.read(), sorted(os.listdir(os.path.join(repo, "builders")))
+
+    def test_deploy_reloads_the_release_without_a_restart(self):
+        s = self.scheduler(self.stream_doc())
+        before = self.files()
+        outside = os.path.join(self.root, "outside.txt")
+        with open(outside, "w") as f:
+            f.write("not the repository's\n")
+        os.symlink(outside, os.path.join(self.paths["repository"], "builders", "planted.py"))
+        msg = self.deploy(s, "r2")
+        self.assertEqual(msg, {"exit": 0, "line": "control op=deploy-release status=done release=r2"})
+        self.assertEqual(self.files(), (self.NEW_QUERIES, self.NEW_JOBS, ["batch.py"]))
+        self.assertEqual([j.name for j in s.jobs], ["nightly"])
+        self.assertIn("reports.new", s.repo)
+        self.assertEqual(s.live.release, "r2")
+        with open(outside) as f:
+            self.assertEqual(f.read(), "not the repository's\n")          # the link was removed, never followed
+        self.assertEqual(self.deploy(s, "r2")["line"], "control op=deploy-release status=done release=r2 "
+                                                       "message=already")
+        self.assertNotEqual(before, self.files())
+        log = tp.read_log(self.paths)
+        self.assertEqual(sum(" reload status=ok " in l for l in log), 2, log)
+
+    def test_a_refused_release_puts_the_previous_files_back(self):
+        s = self.scheduler(self.stream_doc())
+        before = self.files()
+        msg = self.deploy(s, "r2", problems=["queries.yaml: reports.new: builder does not import"])
+        self.assertEqual(msg["exit"], control.EXIT_REFUSED)
+        self.assertEqual(msg["error"], "release r2: refused by the reload's checks; the previous files are back: "
+                                       "queries.yaml: reports.new: builder does not import")
+        self.assertEqual(self.files(), before)
+        msg = self.deploy(s, "nokeys")                               # the program's reload refuses it
+        self.assertEqual(msg["exit"], control.EXIT_REFUSED)
+        self.assertEqual(self.files(), before)
+        self.assertIsNone(s.live.release)
+        self.assertEqual([j.name for j in s.jobs], ["close-day"])
+        with self.assertRaises(control.Usage):
+            self.deploy(s, "none")
+        log = tp.read_log(self.paths)
+        self.assertTrue(any(" reload status=refused " in l for l in log), log)
+        self.assertTrue(any(l.endswith(' control op=deploy-release status=refused message="release nokeys: refused by '
+                                       'the reload; the previous files are put back"') for l in log), log)
+
+    def test_a_scheduled_release_waits_for_the_unfreeze(self):
+        s = self.scheduler(self.stream_doc())
+        before = self.files()
+        self.op(s, "freeze-releases")
+        msg = self.deploy(s, "r2", scheduled=True)
+        self.assertEqual((msg["exit"], msg["error"]), (1, "release r2: the node's releases are frozen"))
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.deploy(s, "r2")["exit"], 0)          # a press's deploy is not frozen
+        self.op(s, "unfreeze-releases")
+        self.assertEqual(self.deploy(s, "r2", scheduled=True)["line"],
+                         "control op=deploy-release status=done release=r2 scheduled=yes message=already")
+
+
+class TestRepoint(ControlBase):
+    def test_repoint_moves_new_sessions_and_back(self):
+        s = self.scheduler(self.stream_doc())
+        stream = s.schedule.streams[0]
+
+        async def go():
+            """One stream, never restarted: its open pool is repointed under it."""
+            def rows():
+                return asyncio.to_thread(lambda: admin("SELECT count(*) FROM orders")[0][0])
+            task = asyncio.ensure_future(s.run_stream(stream, []))
+            await asyncio.sleep(0.8)
+            before = (await rows(), s.stats.totals["orders.insert"].errors)
+            sent = Sent()
+            await control.Controller(s).handle({"op": "repoint", "args": {"connection": "app",
+                                                                          "node": "no-such-node.invalid"}}, sent)
+            await asyncio.sleep(0.8)
+            moved = (await rows(), s.stats.totals["orders.insert"].errors)
+            await control.Controller(s).handle({"op": "repoint", "args": {"connection": "app", "node": tp.HOST}},
+                                               Sent())
+            await asyncio.sleep(0.8)
+            back = await rows()
+            task.cancel()
+            await asyncio.gather(task, *s.calls, return_exceptions=True)
+            return before, sent.msgs[-1], moved, back
+
+        before, msg, moved, back = asyncio.run(go())
+        self.assertGreaterEqual(before[0], 4)
+        self.assertEqual(before[1], 0)
+        self.assertEqual(msg["line"], "control op=repoint status=done connection=app node=no-such-node.invalid")
+        self.assertLessEqual(moved[0] - before[0], 4)                  # at most the calls already in flight
+        self.assertGreater(moved[1], 0)                                 # new sessions went to the new node
+        self.assertGreater(back, moved[0])
+        self.assertEqual(s.live.repointed, {})
+        self.assertEqual(s.schedule.connections["app"].port, tp.PORT)
+        self.assertEqual(self.op(s, "repoint", connection="nope", node="db")["exit"], control.EXIT_USAGE)
+        self.assertEqual(self.op(s, "repoint", connection="app", node="db-2")["exit"], 0)
+        self.assertIn("repointed app=db-2", self.op(s, "status")["lines"])
+
+    def test_a_saved_repoint_applies_at_start(self):
+        s = self.scheduler(self.stream_doc())
+        self.op(s, "repoint", connection="nowhere", node="db-9")
+        t = self.scheduler(self.stream_doc())
+        self.assertEqual(t.schedule.connections["nowhere"].host, "db-9")
+        self.assertEqual(t.origin_hosts["nowhere"], tp.HOST)
 
 
 class TestControlSocket(tp.ProgramRun):

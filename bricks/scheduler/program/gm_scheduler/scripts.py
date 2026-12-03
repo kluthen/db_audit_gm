@@ -115,11 +115,15 @@ def classify(exc):
     return Outcome(field="error", value=name, message=f"script: {name}: {text}" if text else f"script: {name}")
 
 
-def call(fn, conns, options, log):
+def call(fn, conns, options, log, reraise=()):
     """Calls the script and closes its connections; returns an Outcome,
-    never raises."""
+    never raises, but for an exception of a class in `reraise` (the
+    fill's own refusal, v1.2 spec D773: re-raised so the run writes no
+    script-failure line), raised once the connections are closed."""
     try:
         rows = fn(conns, dict(options), log)
+    except reraise:
+        raise
     except BaseException as exc:  # the script's own failure ends its run, never the program
         return classify(exc)
     finally:
