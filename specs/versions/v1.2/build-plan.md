@@ -1,7 +1,8 @@
 # v1.2 — Build plan
 
-Status: v1 (2026-12-03): the first version, **a draft, not approved**
-(G1). Written from the [master spec](master-spec.md) and
+Status: v1 (2026-12-03): the first version, **approved** by the owner
+on 2026-12-03 as written (spec D773; G1, G6). Written from the
+[master spec](master-spec.md) and
 [access model](access-model.md) as approved on 2026-11-24 (spec D670)
 and amended against v1.1 as built (spec D766–D772), with the companions
 [control-panel-author.md](control-panel-author.md),
@@ -81,14 +82,18 @@ once v1.1 is released (G2).
 
 | Gate | What | Cleared by | Blocks | Status |
 |---|---|---|---|---|
-| G1 | This plan approved, with the owner's answers to its questions (below, "For the owner"); D766–D772 confirmed or revisited | owner | every chunk | open |
+| G1 | This plan approved, with the owner's answers to its questions (below, "For the owner"); D766–D772 confirmed or revisited | owner | every chunk | done (2026-12-03, spec D773) |
 | G2 | v1.1 released: its release gate passed and its fixes merged into `dev`; then `v1.2-plan` merged into `dev` after `doc-ids compare dev v1.2-plan` | v1.1's wave driver, owner | wave 1 | open |
 | G3 | Security-advisor's dependency check, preflight: `postgres` 0.7.0's 13 engine (PGDG 13.23 or the archive's exact minor, its LLVM dependency), the pair image; `scheduler` 0.5.0 and `bastion` 0.10.0 if their chunk adds a package. The post-change check at waves 2 and 3's gates, under D648's exposure class | security-advisor, called by the driver | chunks 4, 10 (3, 6 only if they add a package) | open |
 | G4 | `.tech`'s exposure class (D648), with one entry per built engine | security-advisor | the release gate | the class done by v1.1 (spec D681); the 13 entry at wave 2's gate |
 | G5 | The three fixture missions played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run: deployed, played as `player` through the panel, the CLI and the databases, evaluated by the GM agent (master spec 15, item 8) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
-| G6 | O354: whether `scheduler` 0.5.0 makes the fill re-raise its own refusal (v1.1's D753, scheduler side) | owner | chunk 3's scope (built without it if unruled when chunk 3 starts) | open |
+| G6 | O354: whether `scheduler` 0.5.0 makes the fill re-raise its own refusal (v1.1's D753, scheduler side) | owner | chunk 3's scope | done (2026-12-03, spec D773): yes, in chunk 3 |
 
 ### For the owner (G1)
+
+Answered on 2026-12-03 (spec D773), all three as recommended: the
+plan approved as written, O354 yes, D766–D772 kept (D770, D771
+included).
 
 1. **Approve this plan** as written (four waves, sixteen chunks, κ = 1)?
    Recommended: yes.
@@ -106,14 +111,14 @@ once v1.1 is released (G2).
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 1, 2, 3 | G1, G2; G6 for 3's scope | planned |
+| 1 | 1, 2, 3 | G1, G2 | planned |
 | 2 | 4, 5, 6, 7 | wave 1; G3 for 4 | planned |
 | 3 | 8, 9, 10, 11, 12 | wave 2; G3 for 10 | planned |
 | 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | planned |
 
 ```
 G1, G2 ──> wave 1: 1 (format, loader) ──> 2 (engines in the tools, catalogue)   [capture W1: the pin, the image key and tag]
-                   3 (scheduler 0.5.0: live operations, per-second count; G6)    [capture W1: the scheduler's control commands]
+                   3 (scheduler 0.5.0: live operations, per-second count, O354)  [capture W1: the scheduler's control commands]
                    run in the order 1, 2, 3 (κ = 1)
 wave 1 ──> wave 2: 4 (postgres 0.7.0: engines, 13; G3); 5 (the panel's loop); 6 (bastion 0.10.0); 7 (control-panel skill)
                    [capture W2: the panel's state file, events, kind and request front]
@@ -361,7 +366,7 @@ Docker: light
 
 Status: planned
 Wave: 1
-Depends on: G1, G2; G6 for O354's part
+Depends on: G1, G2
 Architecture capture: W1: the scheduler's control commands (a root
 wrapper on the node, its operations and arguments, its exits and what
 each leaves in the log), which chunk 5's actions call through exec.
@@ -377,7 +382,9 @@ Docker: heavy
   - a held job's and a frozen release's state kept across a reload;
   - the per-second error count on the minute line (7.4);
   - release folders: a release's query repository, jobs and scripts;
-  - O354's re-raise if G6 rules it in;
+  - O354's re-raise: the fill's own refusal re-raised by
+    `scripts.call`, so the script-failure line v1.1 fails the fill from
+    is never written (G6 ruled it in, spec D773);
   - the brick's docs, its stack test, and the re-pins.
 
   Out: which action calls which operation (chunk 5).

@@ -2,7 +2,7 @@
 
 **Register IDs used on this branch (`v1.2-spec`): D644–D673, D677 and
 O326–O328** (O326–O328 raised and closed here). **On `v1.2-plan`
-(2026-12-03): D766–D772.**
+(2026-12-03): D766–D773.**
 
 - D630 was reserved here and never used. D674–D676 were reserved by
   another session.
@@ -24,8 +24,10 @@ On 2026-12-03, with v1.1 built (waves 1–4 merged into `dev`, its
 release gate still to run), the overlaps were re-read against v1.1 as
 built (D766; [below](#the-overlaps-against-v11-as-built-2026-12-03)),
 the documents amended for what changed (D767–D772), and the
-[build plan](build-plan.md) written, **a draft awaiting the owner's
-approval**. Its gates replace the list below from here on.
+[build plan](build-plan.md) written. **The owner approved it the same
+day** ("approved"; D773), as recommended: the plan as written (G1),
+O354 yes (G6, chunk 3), D766–D772 kept. Its gates replace the list
+below from here on; the build waits for v1.1's release (G2).
 
 The version was opened on 2026-11-24 by the owner, who named it:
 "agreed to your recomendations. I'll you have the spec writer crunch
@@ -131,7 +133,7 @@ skills.
 | Document | What |
 |---|---|
 | [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-11-24 |
-| [build-plan.md](build-plan.md) | The build plan, draft v1 (2026-12-03), awaiting the owner's approval (G1) |
+| [build-plan.md](build-plan.md) | The build plan, v1 (2026-12-03), approved the same day (D773); waits for v1.1's release (G2) |
 | [access-model.md](access-model.md) | Its access model, revising v1.1's: the panel, the `panel` machine actor, the assistant, the wrappers |
 | [control-panel-player.md](control-panel-player.md) | The players' documentation: the generic page, the `cutover` template's player text, an example of a generated game page |
 | [control-panel-author.md](control-panel-author.md) | The GM and author's documentation: the declaration, the action catalogue, the `cutover` template, designing buttons without giving a fault away, the press log |
@@ -329,7 +331,7 @@ D678–D765, `fogbank-interfaces.md`, and the code.
 | 16 v1.1 named | **Done** (D679) |
 | New: request limits (D727) | **Extended** to the panel kind (D770) |
 | New: servers with no swap, Engine 29 (D718, D724) | **No change**: a 13 node may be a `vm` server; only `managed-db` needs `managed` |
-| New: the fill's own refusal (D753) and O354 | **For the owner**: the scheduler's next version is v1.2's (chunk 3); O354 folds into it if the owner says so |
+| New: the fill's own refusal (D753) and O354 | **In chunk 3** (D773): `scheduler` 0.5.0 re-raises the fill's own refusal; O354 closed |
 | New: a domain's newer features | **Found in the code**: `shop` grants `MAINTAIN` (17), so a 13 node cannot load it as is; domains get an engine range (D772) |
 | New: v1.1's release gate | **Open**: it may land fixes in `provider.py`, `fill.py` and the example; v1.2's wave 1 waits for v1.1's release (plan G2) |
 

@@ -832,3 +832,8 @@ Take the next number from `doc-ids`; no ID is reused.
   range,** checked by the loader as a fault's; `shop`'s `GRANT
   MAINTAIN` (17) would otherwise fail on a 13 node at `load-data`, not
   at the loader. Now in: [v1.2 master spec](versions/v1.2/master-spec.md#54-faults-and-engines) 5.4, 9.
+- **D773 (2026-12-03, the owner: "approved"): v1.2's build plan v1 is
+  approved as written (G1); O354 settled yes, `scheduler` 0.5.0
+  re-raises the fill's own refusal (G6, chunk 3); D766–D772 kept, D770
+  and D771 included.** All three as recommended. Resolves O354. Now in:
+  [v1.2 build plan](versions/v1.2/build-plan.md#gates) G1, G6, chunk 3.
