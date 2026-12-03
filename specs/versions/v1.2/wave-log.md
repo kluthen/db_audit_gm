@@ -89,3 +89,36 @@ the `scheduler:0.4.0` tag. Interpretations for spec-writer at the
 wave's end: `status` not logged; a run on request passes a hold or a
 maintenance; the maintenance gate covers stream calls only;
 `error_seconds` is appended last. A fresh owner resumes for 3b.
+
+**Chunk 3 merged** `e80c4b8a` (3a `9c6c123a`, 3b `5e765006`, by a
+second owner resumed from the WIP). The stack test passed on its 2nd
+run, 226 PASS and 0 FAIL; run 1's four failures were test-script bugs.
+Tools suite: 2072 OK. Scheduler unit tests: 135 of 136 OK, and
+`test_running_summaries_metrics_and_a_resume_without_replay` timed out
+once under load, then passed alone. It is re-run at the wave gate.
+Re-pins: 57 pins to 0.5.0, `applies_to` in 20 catalogue faults and 9
+fixture faults, 26 test scripts; the generated files were regenerated,
+except the 26 READMEs, whose pin cells were changed by sed.
+
+Measurements (stack run 2):
+
+| Check | Set | Read | Note |
+|---|---|---|---|
+| `refuse`, 10 s | 10.9 s (12 whole seconds touched) | `error_seconds=12` | run 1: 11.0 s set, read 12 |
+| `refuse`, 50 s | 50.7 s (52 whole seconds touched) | 52 | run 1: 50.5 s set, read 52 |
+| `hold`, timeout 8 s | ended at 5 s | none failed, none lost | calls waited, p99 3002 ms |
+| `hold`, timeout 3 s | — | 4 failed "(held 3s)" | that minute's `error_seconds=2` |
+
+`error_seconds` counts every second touched, so a partial second at
+either end counts, and it reads up to about 1.5 s over the set length.
+
+Risks the owner named:
+- a killed deploy can leave the files half-replaced (the backup is
+  held in memory only);
+- repointing an HTTP connection keeps its Host header.
+
+Figures: 2 agents, 239 tool calls, 44.1M tokens in / 172k out, max
+context 274k, $17.96.
+
+Every chunk of wave 1 is merged; next, the wave gate. `dev` has no new
+commit since the wave was cut: v1.1's gate hasn't run yet.

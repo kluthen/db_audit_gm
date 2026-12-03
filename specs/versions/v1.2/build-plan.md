@@ -386,7 +386,12 @@ Docker: light
 
 ### Chunk 3 — `scheduler` 0.5.0: live operations, the per-second count
 
-Status: planned
+Status: merged (w1, e80c4b8a)
+Record: 3a `9c6c123a`, 3b `5e765006`, merge `e80c4b8a`. The scenario
+and fixture READMEs had only their pin cells moved by sed, not
+regenerated; the 3a owner's readings (status not logged, a run on
+request passes a hold or maintenance, the gate covers stream calls
+only) are routed to spec-writer, wave log.
 Wave: 1
 Depends on: G1, G2
 Architecture capture: W1: the scheduler's control commands (a root
