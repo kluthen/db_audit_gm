@@ -285,7 +285,20 @@ The rules from v0.2:
   every required fault parameter is set; a state fault's script item
   `{script, on: <parameter>}` runs on the node that parameter's value
   names, a node of the topology whose brick (at its version) the fault's
-  `applies_to` names (spec D459);
+  `applies_to` names (spec D459); from v1.2, the node's engine is inside
+  that entry's `engines:` range, when it has one (master spec 5.4);
+- **Engines** (v1.2 master spec 5.3; capture W1 §1.2): a node's brick pin
+  is `{id, version}` plus an optional `engine`, one of the brick's
+  engines (`engines:`), never a `retired` one, written as a quoted
+  string (`"13"`; an unquoted `13` is read as `"13"`); absent, the node
+  gets the brick's default engine, which the local implementation
+  records. A brick without `engines:` has one implicit engine,
+  `technology.version`; a pin naming another is refused. An optional
+  `pair` (a pair image) names a second engine listed in the engine's
+  `pair_with`; `engine` is the one served at the hand-over. A
+  `managed-db` server's engine sets `managed: true`; a `domains:` entry
+  places its domain only on nodes whose engine is inside the domain's
+  `engines:` range;
 - an instance is `known` exactly when an issue `covers` it; every `covers`
   id is a fault instance or a tooling expectation; an issue covering only
   expectations expects `report` or `propose`; expectation ids are unique
@@ -850,6 +863,19 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
   `/etc/os-release` has `NAME` and `VERSION_ID`, which the brick's stack
   test checks with `tools/tests/check-base.sh`. The network overview's
   **System** reads `<os> <version>`.
+- **Engines** (v1.2 master spec 5.2; capture W1 §1.1): a brick serving
+  several majors declares `engines:`, one entry per engine (`engine`,
+  `minor`, `status`, `upstream_eol`, `source` with its `kind` and its
+  `packages` keyed by Dockerfile build argument, `image_suffix`,
+  `built`, `knobs`, `settings_removed_after`, `pair_with`, `managed`,
+  `notes`, and an optional `build: {dockerfile}`), and
+  `technology.default_engine` instead of `technology.version`. Exactly
+  one entry is `current`, built, and it is the default; the others are
+  `supported`, `legacy` or `retired`. Engine ids are quoted dotted
+  numbers, unique, as are the suffixes. A volume path may hold
+  `{engine}`, replaced by the node's engine. A brick without `engines:`
+  keeps `technology.version`, its one implicit engine. One brick
+  version covers all its engines: adding one bumps the brick.
 - **Roles**: each one of the closed list `bastion`, `producer`, `queue`,
   `database`, `pooler` (PgBouncer), `transformer`, `consumer`,
   `monitoring`, `backup`, `api`. A scenario node's `role` is one of its brick's.
@@ -993,6 +1019,12 @@ the contracts in [templates/layouts.md](templates/layouts.md). In
 particular (v0.2 master spec 6.4, v0.3 master spec 6.3 and 6.5, v0.4
 master spec 6.3 and 6.5):
 
+- **Engine range** (`applies_to.bricks[].engines`, optional, v1.2 master
+  spec 5.4): a list of engines (`["13", "14"]`) or comparisons joined by
+  commas (`">=15"`, `"<15"`, `">=13,<17"`; `>=`, `>`, `<=`, `<`,
+  `==`); absent, every engine of those versions. A fault reading a
+  newer engine's feature declares its range; a legacy-only fault
+  `"<15"` and the like.
 - **Family** (`family`): free text. From v0.4 a purpose fault is
   `data-flow` (duplicates, dropped records) or `rules` (a wrong zone, a
   wrong segment), and a governance or credential fault is `security`,
@@ -1406,6 +1438,10 @@ checks what a script can decide, reading every file refusing duplicate
 keys. Capture W1 item 7 of `specs/versions/v0.5/wave-log.md` settles the
 keys. In particular:
 
+- `engines` (optional, v1.2 master spec 5.4, spec D772): the engines the
+  domain loads on, as a fault's `applies_to.bricks[].engines`; absent,
+  every engine. A schema using a newer feature (`shop` grants
+  `MAINTAIN`, from 17) declares its range or is made engine-aware.
 - `id` (the folder's name), `title`; no `version`. `purposes`: the ids of
   the purposes that fit (may be `[]`; each id's form is checked, not that
   the purpose exists yet).

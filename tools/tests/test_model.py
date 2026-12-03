@@ -6757,3 +6757,366 @@ class TestProviderTemplates(unittest.TestCase):
         for item in ("seed-file | state | parameter | topology | provider",
                      "state (provider only", "capacity", "cost"):
             self.assertIn(item, text)
+
+
+# --- v1.2: engines (chunk 1a; master spec 5.2 to 5.4, 9; capture W1 §1) -------
+
+FIXTURE_ENGINES = FIXTURES / "fixture-engines"
+
+
+class TestEngineHelpers(unittest.TestCase):
+
+    def test_engine_id_reads_numbers_as_strings(self):
+        self.assertEqual(model.engine_id(13), "13")
+        self.assertEqual(model.engine_id("13"), "13")
+        self.assertEqual(model.engine_id(9.6), "9.6")
+        for bad in (True, "pg13", "", None, "13.", [13]):
+            self.assertIsNone(model.engine_id(bad), bad)
+
+    def test_engines_compare_as_version_tuples(self):
+        self.assertLess(model.engine_key("9.6"), model.engine_key("13"))
+        self.assertTrue(model.engine_in_range("9.6", "<13"))
+
+    def test_ranges(self):
+        cases = [(">=15", "15", True), (">=15", "13", False), ("<15", "13", True),
+                 (">=13,<17", "16", True), (">=13,<17", "17", False), ("==13", "13", True),
+                 (">13", "13", False), ("<=13", "13", True), (["13", 14], "14", True),
+                 (["13"], "19", False), (None, "13", True)]
+        for spec, engine, expected in cases:
+            with self.subTest(spec=spec, engine=engine):
+                self.assertIs(model.engine_in_range(engine, spec), expected)
+
+    def test_malformed_ranges(self):
+        for spec in ("15", "=>15", ">=15;<17", 15, [], ["pg13"], {"min": 13}):
+            with self.subTest(spec=spec):
+                self.assertIsNotNone(model.engine_range_problem(spec))
+                self.assertFalse(model.engine_in_range("15", spec))
+        self.assertIsNone(model.engine_range_problem(" >= 13 , < 17 "))
+
+
+class TestEnginesFixture(unittest.TestCase):
+
+    def test_loads_with_its_13_pin(self):
+        sc = model.load_scenario(FIXTURE_ENGINES)
+        db = sc.bricks["db"]
+        self.assertEqual((db.engine, db.pair), ("13", None))
+        self.assertEqual(db.engine_entry["status"], "legacy")
+        self.assertEqual(model.brick_pin(db),
+                         {"id": "postgres", "version": "0.6.0", "engine": "13"})
+        self.assertEqual(sc.node("db")["brick"]["engine"], "13")     # data left as written
+        self.assertIn("/var/lib/postgresql/13/data", [v["path"] for v in db.data["volumes"]])
+        self.assertIsNone(sc.bricks["bastion"].engine_entry)
+        self.assertIsNone(sc.faults["f1"].engine)
+
+    def test_catalog_scenarios_record_the_default_engine(self):
+        sc = model.load_scenario(FIXTURE_SCENARIO)
+        self.assertEqual(sc.bricks["db"].engine, "19")
+        self.assertIsNone(sc.bricks["db"].engine_entry)            # no engines: yet
+        self.assertEqual(model.brick_pin(sc.bricks["db"]),
+                         {"id": "postgres", "version": "0.6.0", "engine": "19"})
+        self.assertIn("/var/lib/postgresql/19/data",
+                      [v["path"] for v in sc.bricks["db"].data["volumes"]])
+
+    def test_every_repo_scenario_and_fixture_has_its_default_engine(self):
+        dirs = [d for d in sorted((REPO_ROOT / "scenarios").iterdir()) if d.is_dir()]
+        for sdir in dirs + [FIXTURE_SCENARIO, FIXTURE_MOUNTED, FIXTURE_MONITORING]:
+            with self.subTest(scenario=sdir.name):
+                sc = model.load_scenario(sdir)
+                for name, brick in sc.bricks.items():
+                    self.assertEqual(brick.engine, model.default_engine(brick.data), name)
+                    self.assertIsNotNone(brick.engine, name)
+
+
+class EnginesCopyTest(RefusalAsserts, ScenarioCopyTest):
+    """Each test works on a fresh copy of fixture-engines: db pins engine 13
+    of the scenario's own postgres 0.6.0 (engines 19, 13, 11 retired); f1
+    is legacy-only (engines: "<15")."""
+
+    S = "scenario.yaml"
+    BRICK = "bricks/postgres/brick.yaml"
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-engines"
+        shutil.copytree(FIXTURE_ENGINES, self.scenario)
+
+    def pin(self, **change):
+        def edit(d):
+            ref = self.node(d, "db")["brick"]
+            for key, value in change.items():
+                if value is None:
+                    ref.pop(key, None)
+                else:
+                    ref[key] = value
+        self.edit_yaml(self.S, edit)
+
+    def engine_entry(self, engine, **change):
+        def edit(d):
+            entry = next(e for e in d["engines"] if e["engine"] == engine)
+            for key, value in change.items():
+                if value is None:
+                    entry.pop(key, None)
+                else:
+                    entry[key] = value
+        self.edit_yaml(self.BRICK, edit)
+
+    def brick_missing(self):
+        return model.check_brick_dir(self.scenario / "bricks" / "postgres")
+
+
+class TestEnginePinRefusals(EnginesCopyTest):
+
+    def test_engine_written_as_a_number(self):
+        self.pin(engine=13)
+        self.assertEqual(self.load().bricks["db"].engine, "13")
+
+    def test_range_refusal_on_the_default_engine(self):
+        self.pin(engine=None)                                # the default, 19
+        self.assertRefused("fault_instances[f1].node: db runs postgres 0.6.0 on engine 19, "
+                           "outside fault fixture-random-page-cost's engines (<15")
+
+    def test_range_refusal_on_a_pinned_engine(self):
+        self.pin(engine="19")
+        self.assertRefused("outside fault fixture-random-page-cost's engines")
+
+    def test_range_as_a_list(self):
+        self.edit_yaml("faults/fixture-random-page-cost/fault.yaml",
+                       lambda d: d["applies_to"]["bricks"][0].update(engines=["13", "14"]))
+        self.load()
+        self.pin(engine="19")
+        self.assertRefused("outside fault fixture-random-page-cost's engines")
+
+    def test_unknown_engine(self):
+        self.pin(engine="14")
+        self.assertRefused("nodes[db].brick.engine: 14 is not an engine of brick postgres "
+                           "0.6.0 (19, 13, 11)")
+
+    def test_not_an_engine_id(self):
+        self.pin(engine="pg13")
+        self.assertRefused("nodes[db].brick.engine: 'pg13' is not an engine id")
+
+    def test_retired_engine(self):
+        self.pin(engine="11")
+        self.assertRefused("nodes[db].brick.engine: 11 is retired")
+
+    def test_engine_on_a_brick_without_engines(self):
+        def edit(d):
+            self.node(d, "bastion")["brick"]["engine"] = "11"
+        self.edit_yaml(self.S, edit)
+        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.9.0 declares "
+                           "no engines: its one engine is 10.0")
+
+    def test_implicit_engine_pinned_explicitly(self):
+        def edit(d):
+            self.node(d, "bastion")["brick"]["engine"] = "10.0"
+        self.edit_yaml(self.S, edit)
+        self.assertEqual(self.load().bricks["bastion"].engine, "10.0")
+
+    def test_pair_pin(self):
+        self.pin(pair="19")
+        db = self.load().bricks["db"]
+        self.assertEqual((db.engine, db.pair), ("13", "19"))
+        self.assertEqual(model.brick_pin(db),
+                         {"id": "postgres", "version": "0.6.0", "engine": "13", "pair": "19"})
+
+    def test_pair_outside_pair_with(self):
+        self.pin(engine="19", pair="13", )                     # 19's pair_with is []
+        self.assertRefused("nodes[db].brick.pair: 13 is not in engine 19's pair_with (none)")
+
+    def test_pair_unknown_or_retired(self):
+        self.pin(pair="14")
+        self.assertRefused("nodes[db].brick.pair: 14 is not an engine of brick postgres")
+        self.pin(pair="11")
+        self.assertRefused("nodes[db].brick.pair: 11 is retired")
+
+    def test_pair_on_a_brick_without_engines(self):
+        def edit(d):
+            self.node(d, "bastion")["brick"]["pair"] = "19"
+        self.edit_yaml(self.S, edit)
+        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.9.0 declares no engines")
+
+
+class TestBrickEngineRefusals(EnginesCopyTest):
+
+    def test_fixture_brick_is_complete(self):
+        self.assertEqual(self.brick_missing(), [])
+
+    def assertBrickRefused(self, *fragments):
+        missing = "\n".join(self.brick_missing())
+        for fragment in fragments:
+            self.assertIn(fragment, missing)
+        self.assertRefused(*fragments)
+
+    def test_version_beside_engines(self):
+        self.edit_yaml(self.BRICK, lambda d: d["technology"].update(version="19"))
+        self.assertBrickRefused("technology.version: replaced by technology.default_engine")
+
+    def test_default_engine_missing(self):
+        self.edit_yaml(self.BRICK, lambda d: d["technology"].pop("default_engine"))
+        self.assertBrickRefused("technology.default_engine: missing (a brick with engines:)")
+
+    def test_default_engine_without_engines(self):
+        def edit(d):
+            d.pop("engines")
+            d["technology"]["version"] = "19"
+        self.edit_yaml(self.BRICK, edit)
+        self.pin(engine=None)
+        self.edit_yaml("faults/fixture-random-page-cost/fault.yaml",
+                       lambda d: d["applies_to"]["bricks"][0].pop("engines"))
+        self.assertBrickRefused("technology.default_engine: only with engines:")
+
+    def test_version_missing_without_engines(self):
+        def edit(d):
+            d.pop("engines")
+            d["technology"].pop("default_engine")
+        self.edit_yaml(self.BRICK, edit)
+        self.assertIn("bricks/postgres/brick.yaml: technology.version: missing (a brick without "
+                      "engines:)", "\n".join(self.brick_missing()))
+
+    def test_current_entry_count_and_default(self):
+        self.engine_entry("13", status="current", built=True)
+        self.assertBrickRefused("engines: 2 entries of status current")
+        self.engine_entry("13", status="legacy", built=False)
+        self.edit_yaml(self.BRICK, lambda d: d["technology"].update(default_engine="13"))
+        self.assertBrickRefused("technology.default_engine: 13, but the current engine is 19")
+
+    def test_current_is_built(self):
+        self.engine_entry("19", built=False)
+        self.assertBrickRefused("engines[19].built: the current engine is built")
+
+    def test_entry_fields(self):
+        self.engine_entry("13", status="old", minor="12.1", upstream_eol="soon",
+                          image_suffix="pg19", built="no", managed="yes",
+                          knobs={"password_encryption": "md5"}, settings_removed_after="x",
+                          pair_with=["13", "15"], build={"dockerfile": "Dockerfile.pg13"})
+        self.assertBrickRefused(
+            "engines[13].status: old is not one of current, supported, legacy, retired",
+            "engines[13].minor: '12.1' is not a quoted release of engine 13",
+            "engines[13].upstream_eol: 'soon' is not YYYY-MM-DD",
+            "engines[13].image_suffix: pg19 is another engine's",
+            "engines[13].built: not a boolean",
+            "engines[13].managed: not a boolean",
+            "engines[13].knobs: not a map of setting -> the fields that differ",
+            "engines[13].settings_removed_after: not a list of setting names",
+            "engines[13].pair_with: 13 is the engine itself",
+            "engines[13].pair_with: '15' is not an engine of the brick",
+            "bricks/postgres/Dockerfile.pg13: missing file (engines[13].build.dockerfile)")
+
+    def test_build_overlay_present(self):
+        (self.scenario / "bricks" / "postgres" / "Dockerfile.pg13").write_text("FROM scratch\n")
+        self.engine_entry("13", build={"dockerfile": "Dockerfile.pg13"})
+        self.assertEqual(self.brick_missing(), [])
+        self.engine_entry("13", build={"dockerfile": "../../scenario.yaml"})
+        self.assertBrickRefused("engines[13].build.dockerfile: '../../scenario.yaml' is not a "
+                                "path in the brick folder")
+
+    def test_required_entry_fields(self):
+        self.engine_entry("13", managed=None, image_suffix=None, source=None)
+        self.assertBrickRefused("engines[13].managed: missing", "engines[13].image_suffix: missing",
+                                "engines[13].source: missing")
+
+    def test_duplicate_engine_and_bad_id(self):
+        def edit(d):
+            d["engines"].append(dict(d["engines"][1], image_suffix="pg13b"))
+            d["engines"].append(dict(d["engines"][1], engine="pg12", image_suffix="pg12"))
+        self.edit_yaml(self.BRICK, edit)
+        self.assertBrickRefused("engines[13]: duplicate engine",
+                                "engines[4].engine: 'pg12' is not an engine id")
+
+    def test_source(self):
+        self.engine_entry("13", source={"kind": "apt", "packages": {
+            "pg_cron": "1", "ENGINE": "13", "PG_AUDIT_PACKAGE": 17}})
+        self.assertBrickRefused(
+            "engines[13].source.kind: apt is not one of pgdg, pgdg-archive",
+            "engines[13].source.packages.pg_cron: not a build argument's name",
+            "engines[13].source.packages.ENGINE: reserved for the build itself",
+            "engines[13].source.packages.PG_AUDIT_PACKAGE: 17 is not a quoted package version")
+
+    def test_brick_level_check_sees_the_token(self):
+        data = yaml.safe_load((self.scenario / self.BRICK).read_text())
+        self.assertIn("/var/lib/postgresql/{engine}/data", [v["path"] for v in data["volumes"]])
+
+
+class TestFaultAndDomainEngineRefusals(EnginesCopyTest):
+
+    def test_fault_range_syntax(self):
+        self.edit_yaml("faults/fixture-random-page-cost/fault.yaml",
+                       lambda d: d["applies_to"]["bricks"][0].update(engines="15"))
+        missing = model.check_fault_dir(self.scenario / "faults" / "fixture-random-page-cost")
+        self.assertIn("applies_to.bricks[postgres].engines: '15': '15' is not a comparison",
+                      "\n".join(missing))
+        self.assertRefused("applies_to.bricks[postgres].engines")
+
+    def test_script_node_engine_refusal_names_the_engine(self):
+        fault = model.Definition("fault", "x", "0.1.0", Path("."), {"applies_to": {"bricks": [
+            {"id": "postgres", "versions": ["0.6.0"], "engines": ">=15"}]}}, "catalog")
+        brick = model.Definition("brick", "postgres", "0.6.0", Path("."), {}, "catalog", "13")
+        self.assertEqual(model._applies_to_problem(fault, brick), "engine")
+        self.assertIn("on engine 13, outside fault x's engines (>=15",
+                      model._not_applying(fault, brick))
+        brick.engine = "15"
+        self.assertIsNone(model._applies_to_problem(fault, brick))
+        brick.version = "0.5.0"
+        self.assertEqual(model._applies_to_problem(fault, brick), "version")
+        self.assertIn("which fault x does not apply to", model._not_applying(fault, brick))
+
+    def test_domain_range_syntax(self):
+        root = self.tmp / "catalog"
+        shutil.copytree(REPO_ROOT / "domains" / "shop", root / "domains" / "shop")
+        path = root / "domains" / "shop" / "domain.yaml"
+        path.write_text(path.read_text() + 'engines: "~17"\n')
+        self.assertIn("domains/shop/domain.yaml: engines: '~17': '~17' is not a comparison",
+                      "\n".join(model.check_domain_dir(root / "domains" / "shop")))
+        path.write_text(path.read_text().replace('engines: "~17"', 'engines: ">=17"'))
+        self.assertEqual(model.check_domain_dir(root / "domains" / "shop"), [])
+
+    def test_domain_on_a_node_outside_its_range(self):
+        domain = {"engines": ">=17"}
+        sc = model.load_scenario(self.scenario)
+        out = []
+        with tempfile.TemporaryDirectory() as tmp:
+            ddir = Path(tmp) / "domains" / "shop"
+            ddir.mkdir(parents=True)
+            (ddir / "domain.yaml").write_text(yaml.safe_dump(domain))
+            data = {"domains": [{"id": "shop", "at": "db/shop"}]}
+            model._check_domain_engines(data, sc.bricks, tmp, out)
+            self.assertEqual(out, ["scenario.yaml: domains[shop].at: db/shop: db runs engine 13, "
+                                   "outside domain shop's engines (>=17; master spec 5.4)"])
+            out.clear()
+            model._check_domain_engines({"domains": [{"id": "shop", "at": {
+                "shop": "db/shop"}}]}, sc.bricks, tmp, out)
+            self.assertIn("domains[shop].at.shop: db/shop", out[0])
+            out.clear()
+            sc.bricks["db"].engine = "19"
+            model._check_domain_engines(data, sc.bricks, tmp, out)
+            self.assertEqual(out, [])
+            (ddir / "domain.yaml").write_text(yaml.safe_dump({"title": "no range"}))
+            sc.bricks["db"].engine = "13"
+            model._check_domain_engines(data, sc.bricks, tmp, out)
+            self.assertEqual(out, [])
+
+
+class TestManagedEngineRefusal(FogbankCopyTest):
+    """A managed-db server on an engine without `managed` (master spec 5.2):
+    fixture-fogbank's db is a managed-db server on postgres 0.6.0, here
+    fixture-engines' own brick, with engines:."""
+
+    def give_engines(self, managed):
+        shutil.copytree(FIXTURE_ENGINES / "bricks" / "postgres",
+                        self.scenario / "bricks" / "postgres")
+
+        def edit(d):
+            next(e for e in d["engines"] if e["engine"] == "19")["managed"] = managed
+        self.edit_yaml("bricks/postgres/brick.yaml", edit)
+
+    def test_managed_engine_accepted(self):
+        self.give_engines(True)
+        self.assertEqual(self.load().bricks["db"].engine_entry["managed"], True)
+
+    def test_engine_without_managed_refused(self):
+        self.give_engines(False)
+        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.6.0, "
+                           "which has no managed mode")
+
+    def test_brick_without_engines_keeps_v1_1(self):
+        self.load()

@@ -210,7 +210,7 @@ class TestFit(ScenarioCopyTest):
         self.assertEqual(impl["stack"], gid)
         self.assertEqual(impl["network"], gid + "_backend")   # the scenario's network
         db = impl["nodes"]["db"]
-        self.assertEqual(db["brick"], {"id": "postgres", "version": "0.6.0"})
+        self.assertEqual(db["brick"], {"id": "postgres", "version": "0.6.0", "engine": "19"})
         self.assertEqual(db["image"], "127.0.0.1:5000/dbagm/postgres:0.6.0")
         self.assertEqual(db["resources"]["limits"], {"cpu": 1, "memory": "1G"})
         self.assertEqual(db["service"], gid + "_db")

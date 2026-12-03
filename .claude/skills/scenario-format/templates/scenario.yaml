@@ -197,6 +197,11 @@ nodes:                              # one entry per node (one service, one conta
     brick:
       id: <postgres>                # looked up in the scenario's bricks/ first, then the catalog
       version: <0.1.0>              # pinned: the brick's current version (one per brick)
+      engine: <"13">                # optional: one of the brick's engines, never a retired one
+                                    #   (v1.2 master spec 5.3); absent: the brick's default
+                                    #   engine, which the local implementation records
+      pair: <"19">                  # optional: a pair image's second engine, in engine's
+                                    #   pair_with; engine is the one served at the hand-over
     description: <The record's database server, the medical record and the agenda.>
                                     # optional: one line on what the node is for, in the
                                     # customer's words (v0.6 master spec 6.1). Required on every
