@@ -122,3 +122,22 @@ context 274k, $17.96.
 
 Every chunk of wave 1 is merged; next, the wave gate. `dev` has no new
 commit since the wave was cut: v1.1's gate hasn't run yet.
+
+**Chunk 3's readings recorded**: spec-writer, `ce6f7c4a`, plan v4,
+capture W1 v3.
+- D783: the control socket and its live state.
+- D784: a run on request passes a hold or a maintenance; the gate
+  covers stream calls.
+- D785: `deploy-release` and `repoint` as built.
+- D786: the downtime measure takes `error_seconds` as it is; chunk 11's
+  text says how it rounds and that slow producers read short.
+- D787: O354 built.
+- D788: the READMEs' sed re-pin stands; chunk 13a regenerates them.
+
+For the owner, neither gated:
+- O362: a job already running at `maintenance-on` keeps writing.
+  Default: keep it as built, and missions schedule no writing job
+  across the window, or make one a trap.
+- O363: no tolerance on the budget. Default: none.
+
+The scheduler docs' "reads 10/50" wording went to the gate executor.
