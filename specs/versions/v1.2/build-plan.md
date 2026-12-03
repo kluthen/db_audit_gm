@@ -612,7 +612,12 @@ Docker: heavy
 
 ### Chunk 6 — `bastion` 0.10.0: the panel's page, wrapper and CLI
 
-Status: in progress
+Status: merged (w2, a47d0a7a)
+Record: fff7135f (6a), fe43f53a (6b), merge a47d0a7a. Built to W2 §8.3–§9,
+§12.3; the details the capture leaves open (the verb passed only to
+wrappers taking one, the home's announcements rewritten by the `panel`
+service from `/run/gm/home.html`, `/panel/` reloading every 15 s while an
+action runs) are in the wave log.
 Wave: 2
 Depends on: wave 1 (chunk 1); capture W2; G3 if it adds a package
 Architecture capture: W2, §8.3 to §9 and §12.3 of
@@ -679,7 +684,7 @@ Docker: heavy
 
 ### Chunk 7 — The `control-panel` skill: the game's page
 
-Status: planned
+Status: in progress
 Wave: 2
 Depends on: wave 1 (chunk 1)
 Architecture capture: none (chunk 1's W1 fixes the expanded `panel:`;

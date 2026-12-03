@@ -408,3 +408,57 @@ source = "DRAFT (G3 preflight, 2026-12-03; versions to be read by dpkg-query at 
 - **Figures:** 1 agent, 209 tool calls, 43.8M tokens in / 167k out,
   max context 365k (**over 300k**: two 8-minute stack tests per engine,
   run several times), $16.51.
+
+### Chunk 6 merged (a47d0a7a)
+
+- **Commits:** fff7135f (6a) and fe43f53a (6b).
+- **Checks:**
+  - the bastion stack test: 345 PASS, 0 FAIL;
+  - `request-stack-test.sh`, unchanged: 28 PASS, 0 FAIL;
+  - unit suite: 2073 OK.
+- **Re-pins:** 41 pins moved to bastion 0.10.0, and the two bastion
+  faults' `applies_to`. The digests were regenerated.
+- **Done when,** each item held:
+  - presses from the CLI and the form land in the spool, and about
+    nine malformed presses are refused before it;
+  - a greyed button, a running action and the history show from a
+    state written by hand;
+  - with the limits on, 20 concurrent presses give 16 written and 4
+    refused, and the form answers 429;
+  - a game without a panel shows nothing of it.
+- **Choices the capture left open** (none contradicts W2):
+  - the form passes the verb only to wrappers that take one;
+  - a posted kind that isn't the location's is refused with v1.1's
+    text;
+  - the request page keeps refreshing while its entry is `running`;
+  - the home's announcements: the `panel` service rewrites the home
+    from the entrypoint's copy at `/run/gm/home.html`;
+  - `/docs/panel-game` is listed under Tools;
+  - `/panel/` reloads every 15 s while an action runs;
+  - `docs/panel.md` is control-panel-player.md's Part 1, verbatim.
+- **For chunk 5** (pass it in its brief):
+  - the entrypoint refuses an initial state without `kind: panel`,
+    `format: 1`, a boolean `panel` and the `buttons`/`handouts`
+    arrays;
+  - `render` mounts it at `/opt/gm/panel/initial-state.json`;
+  - the loader's refusal of a panel without the
+    `panel.md: player/panel.md` seed mapping, and fixture-panel's
+    mapping;
+  - the top-level `request_limits`, GM side.
+- **For the wave gate:**
+  - `request-stack-test.sh` (and maybe `provider-stack-test.sh`)
+    checks for `bastion:0.9.0` and `postgres:0.6.0` images;
+  - the bastion stack test uses `postgres:0.6.0`;
+  - the fixture READMEs, `run-short-test.sh` and
+    `run-planted-test.sh`, and the generated scenario READMEs still
+    name bastion 0.9.0 and postgres 0.6.0. The scenario READMEs are
+    regenerated in 13a (D788); the rest is for the gate.
+- **Risks:**
+  - a game with scheduled handouts and no panel isn't covered by the
+    stack test;
+  - the 15 s reload during a running action can reset a choice being
+    made;
+  - if the `panel` service fails, the home shows no announcements.
+- **Figures:** 1 agent, 142 tool calls, 35.0M tokens in / 146k out,
+  max context 367k (**over 300k**, mostly stack-test cycles even with
+  the output going to a file), $13.34.
