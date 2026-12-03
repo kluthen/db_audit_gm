@@ -137,12 +137,20 @@ One line per event, each beginning with its UTC time:
 
 - `summary minute=...` every minute while the application runs, then one
   `key` line per query key: calls, errors and latency percentiles
-  (`p50_ms`, `p95_ms`, `p99_ms`) in that minute;
+  (`p50_ms`, `p95_ms`, `p99_ms`) in that minute, and `error_seconds`, the
+  seconds of that minute in which at least one call failed (so a
+  ten-second outage reads 10 across its minutes);
 - `run job=... phase=start` and `phase=end` for each fixed-time run, with
   its rows or its error (`sqlstate=...` for a database error, `error=...`
-  naming the kind of error a script raised otherwise); `skip job=...`
-  for a run that could not start (the previous one still going, or a
-  database refusing the connection);
+  naming the kind of error a script raised otherwise), and
+  `trigger=request` on a run started on request rather than at its time;
+  `skip job=...` for a run that could not start (the previous one still
+  going, a database refusing the connection, the job held, or the
+  application in maintenance);
+- `control op=...` for each operation the application's operators ran
+  on it (a job run now, a pause, a maintenance, a release deployed...);
+  during a maintenance the application's calls fail with `message="application
+  in maintenance"`, or wait and then fail with `(held <s>s)`;
 - `script job=... <text>` for each line a script logs, and `http job=...`
   for each call a script makes to an API;
 - `error key=... sqlstate=... message="..."` for each failed call; for

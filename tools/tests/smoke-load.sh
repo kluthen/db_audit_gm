@@ -66,7 +66,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
 #   docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.0 bricks/grafana

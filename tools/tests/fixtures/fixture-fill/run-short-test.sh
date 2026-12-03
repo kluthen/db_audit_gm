@@ -60,7 +60,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
 # Host ports 2222 and 8080 free. Run it under the host lock and the sleep
@@ -74,7 +74,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=fill-short
 IMAGES="127.0.0.1:5000/dbagm/bastion:0.9.0 127.0.0.1:5000/dbagm/postgres:0.6.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 127.0.0.1:5000/dbagm/scheduler:0.4.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 127.0.0.1:5000/dbagm/scheduler:0.5.0"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/prometheus:0.2.2 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"

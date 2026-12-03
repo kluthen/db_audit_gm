@@ -17,7 +17,7 @@ version: "3.8"
 
 services:
   scheduler:
-    image: 127.0.0.1:5000/dbagm/scheduler:0.4.0
+    image: 127.0.0.1:5000/dbagm/scheduler:0.5.0
     hostname: scheduler
     read_only: true
     cap_drop: [ALL]
@@ -43,6 +43,11 @@ services:
       - {source: seed_queries, target: /opt/gm/seed/queries.yaml, uid: "0", gid: "0", mode: 0444}
       - {source: seed_builder_report, target: /opt/gm/seed/builders/report.py, uid: "0", gid: "0", mode: 0444}
       - {source: seed_jobs, target: /opt/gm/seed/jobs.yaml, uid: "0", gid: "0", mode: 0444}
+      # v1.2: release folders (panel-interfaces.md 5.2), root-only as render will mount them (chunk 5)
+      - {source: rel_r2_queries, target: /opt/gm/releases/r2/queries.yaml, uid: "0", gid: "0", mode: 0400}
+      - {source: rel_r2_builder_report, target: /opt/gm/releases/r2/builders/report.py, uid: "0", gid: "0", mode: 0400}
+      - {source: rel_r2_jobs, target: /opt/gm/releases/r2/jobs.yaml, uid: "0", gid: "0", mode: 0400}
+      - {source: rel_broken_queries, target: /opt/gm/releases/broken/queries.yaml, uid: "0", gid: "0", mode: 0400}
     secrets:
       - {source: player_ssh_pubkey, target: /opt/gm/secrets/player_ssh_pubkey, uid: "0", gid: "0", mode: 0444}
       - {source: role_shop_app_password, target: /opt/gm/secrets/role_shop_app_password, uid: "0", gid: "0", mode: 0400}
@@ -54,7 +59,7 @@ services:
         limits: {cpus: "0.25", memory: 128M}
 
   transformer:
-    image: 127.0.0.1:5000/dbagm/scheduler:0.4.0
+    image: 127.0.0.1:5000/dbagm/scheduler:0.5.0
     hostname: transformer
     read_only: true
     cap_drop: [ALL]
@@ -91,7 +96,7 @@ services:
         limits: {cpus: "0.25", memory: 128M}
 
   caller:
-    image: 127.0.0.1:5000/dbagm/scheduler:0.4.0
+    image: 127.0.0.1:5000/dbagm/scheduler:0.5.0
     hostname: caller
     read_only: true
     cap_drop: [ALL]
@@ -129,7 +134,7 @@ services:
         limits: {cpus: "0.25", memory: 128M}
 
   db:
-    image: dbagm-test/scheduler-unit:0.4.0
+    image: dbagm-test/scheduler-unit:0.5.0
     hostname: db
     command: ["/bin/sh", "/opt/gmtest/db.sh"]
     healthcheck:
@@ -194,6 +199,10 @@ configs:
   cl_builder_orders: {external: true, name: gmtest-sched_cl_builder_orders}
   cl_script_relay: {external: true, name: gmtest-sched_cl_script_relay}
   cl_jobs: {external: true, name: gmtest-sched_cl_jobs}
+  rel_r2_queries: {external: true, name: gmtest-sched_rel_r2_queries}
+  rel_r2_builder_report: {external: true, name: gmtest-sched_rel_r2_builder_report}
+  rel_r2_jobs: {external: true, name: gmtest-sched_rel_r2_jobs}
+  rel_broken_queries: {external: true, name: gmtest-sched_rel_broken_queries}
 
 secrets:
   player_ssh_pubkey: {external: true, name: gmtest-sched_player_ssh_pubkey}

@@ -1321,35 +1321,35 @@
 # log
 2026-01-05T11:58:30Z state state=running t0=2026-01-05T10:58:30Z
 2026-01-05T11:59:00Z run job=close-day key=orders.close-day phase=start
-2026-01-05T11:59:01Z summary minute=2026-01-05T11:58Z keys=4 calls=51 errors=0
-2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=catalog.lookup calls=41 errors=0 p50_ms=27.0 p95_ms=32.2 p99_ms=32.2
-2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=orders.place calls=9 errors=0 p50_ms=36.3 p95_ms=73.9 p99_ms=73.9
-2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=reports.dashboard calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=-
-2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=reports.recent calls=1 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6
+2026-01-05T11:59:01Z summary minute=2026-01-05T11:58Z keys=4 calls=51 errors=0 error_seconds=0
+2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=catalog.lookup calls=41 errors=0 p50_ms=27.0 p95_ms=32.2 p99_ms=32.2 error_seconds=0
+2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=orders.place calls=9 errors=0 p50_ms=36.3 p95_ms=73.9 p99_ms=73.9 error_seconds=0
+2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=reports.dashboard calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0
+2026-01-05T11:59:01Z key minute=2026-01-05T11:58Z key=reports.recent calls=1 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6 error_seconds=0
 2026-01-05T12:00:00Z skip job=close-day key=orders.close-day at=2026-01-05T12:00:00Z reason=still-running
 2026-01-05T12:00:00Z run job=batch key=reports.batch phase=start
 2026-01-05T12:00:00Z error key=reports.recent job=offline sqlstate=08001 message="could not translate host name \"gone\""
 2026-01-05T12:00:00Z skip job=offline key=reports.recent at=2026-01-05T12:00:00Z reason=connection-refused
 2026-01-05T12:00:00Z run job=batch key=reports.batch phase=end status=ok rows=3 ms=24.7
-2026-01-05T12:00:01Z summary minute=2026-01-05T11:59Z keys=5 calls=110 errors=0
-2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=catalog.lookup calls=87 errors=0 p50_ms=26.9 p95_ms=32.2 p99_ms=32.2
-2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=orders.close-day calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=-
-2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=orders.place calls=18 errors=0 p50_ms=32.7 p95_ms=67.6 p99_ms=67.6
-2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0
-2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=reports.recent calls=3 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6
+2026-01-05T12:00:01Z summary minute=2026-01-05T11:59Z keys=5 calls=110 errors=0 error_seconds=0
+2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=catalog.lookup calls=87 errors=0 p50_ms=26.9 p95_ms=32.2 p99_ms=32.2 error_seconds=0
+2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=orders.close-day calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0
+2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=orders.place calls=18 errors=0 p50_ms=32.7 p95_ms=67.6 p99_ms=67.6 error_seconds=0
+2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0 error_seconds=0
+2026-01-05T12:00:01Z key minute=2026-01-05T11:59Z key=reports.recent calls=3 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6 error_seconds=0
 2026-01-05T12:00:15Z run job=close-day key=orders.close-day phase=end status=ok rows=4 ms=75027.9
 2026-01-05T12:00:35Z reload status=ok keys=8 jobs=4
 2026-01-05T12:01:00Z run job=broken key=reports.broken phase=start
 2026-01-05T12:01:00Z error key=reports.broken job=broken sqlstate=- message="builder: ValueError: no data for this month"
 2026-01-05T12:01:00Z run job=broken key=reports.broken phase=end status=error ms=0.0
 2026-01-05T12:01:00Z run job=close-day key=orders.close-day phase=start
-2026-01-05T12:01:01Z summary minute=2026-01-05T12:00Z keys=6 calls=162 errors=0
-2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=catalog.lookup calls=104 errors=0 p50_ms=26.9 p95_ms=32.2 p99_ms=32.2
-2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=orders.close-day calls=1 errors=0 p50_ms=75027.9 p95_ms=75027.9 p99_ms=75027.9
-2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=orders.place calls=48 errors=0 p50_ms=41.2 p95_ms=63.2 p99_ms=65.1
-2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=reports.batch calls=1 errors=0 p50_ms=24.7 p95_ms=24.7 p99_ms=24.7
-2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0
-2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=reports.recent calls=6 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6
+2026-01-05T12:01:01Z summary minute=2026-01-05T12:00Z keys=6 calls=162 errors=0 error_seconds=0
+2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=catalog.lookup calls=104 errors=0 p50_ms=26.9 p95_ms=32.2 p99_ms=32.2 error_seconds=0
+2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=orders.close-day calls=1 errors=0 p50_ms=75027.9 p95_ms=75027.9 p99_ms=75027.9 error_seconds=0
+2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=orders.place calls=48 errors=0 p50_ms=41.2 p95_ms=63.2 p99_ms=65.1 error_seconds=0
+2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=reports.batch calls=1 errors=0 p50_ms=24.7 p95_ms=24.7 p99_ms=24.7 error_seconds=0
+2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0 error_seconds=0
+2026-01-05T12:01:01Z key minute=2026-01-05T12:00Z key=reports.recent calls=6 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6 error_seconds=0
 2026-01-05T12:01:02Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
 2026-01-05T12:01:02Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
 2026-01-05T12:01:02Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
@@ -1444,13 +1444,13 @@
 2026-01-05T12:01:58Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
 2026-01-05T12:02:00Z skip job=close-day key=orders.close-day at=2026-01-05T12:02:00Z reason=still-running
 2026-01-05T12:02:00Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
-2026-01-05T12:02:01Z summary minute=2026-01-05T12:01Z keys=6 calls=143 errors=93
-2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=catalog.search calls=92 errors=92 p50_ms=30.2 p95_ms=30.2 p99_ms=30.2
-2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=orders.close-day calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=-
-2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=orders.place calls=42 errors=0 p50_ms=41.2 p95_ms=73.9 p99_ms=77.1
-2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=reports.broken calls=1 errors=1 p50_ms=0.0 p95_ms=0.0 p99_ms=0.0
-2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0
-2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=reports.recent calls=6 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6
+2026-01-05T12:02:01Z summary minute=2026-01-05T12:01Z keys=6 calls=143 errors=93 error_seconds=49
+2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=catalog.search calls=92 errors=92 p50_ms=30.2 p95_ms=30.2 p99_ms=30.2 error_seconds=48
+2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=orders.close-day calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0
+2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=orders.place calls=42 errors=0 p50_ms=41.2 p95_ms=73.9 p99_ms=77.1 error_seconds=0
+2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=reports.broken calls=1 errors=1 p50_ms=0.0 p95_ms=0.0 p99_ms=0.0 error_seconds=1
+2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0 error_seconds=0
+2026-01-05T12:02:01Z key minute=2026-01-05T12:01Z key=reports.recent calls=6 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6 error_seconds=0
 2026-01-05T12:02:01Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
 2026-01-05T12:02:01Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
 2026-01-05T12:02:01Z error key=catalog.search sqlstate=42883 message="function gm_fail(text) does not exist"
@@ -1506,13 +1506,13 @@
 2026-01-05T12:03:00Z run job=batch key=reports.batch phase=start
 2026-01-05T12:03:00Z run job=close-day key=orders.close-day phase=start
 2026-01-05T12:03:00Z run job=batch key=reports.batch phase=end status=ok rows=3 ms=24.7
-2026-01-05T12:03:01Z summary minute=2026-01-05T12:02Z keys=6 calls=117 errors=52
-2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=catalog.lookup calls=15 errors=0 p50_ms=26.9 p95_ms=32.2 p99_ms=32.2
-2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=catalog.search calls=52 errors=52 p50_ms=30.2 p95_ms=30.2 p99_ms=30.2
-2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=orders.close-day calls=1 errors=0 p50_ms=75027.9 p95_ms=75027.9 p99_ms=75027.9
-2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=orders.place calls=41 errors=0 p50_ms=40.2 p95_ms=66.6 p99_ms=71.0
-2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0
-2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=reports.recent calls=6 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6
+2026-01-05T12:03:01Z summary minute=2026-01-05T12:02Z keys=6 calls=117 errors=52 error_seconds=26
+2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=catalog.lookup calls=15 errors=0 p50_ms=26.9 p95_ms=32.2 p99_ms=32.2 error_seconds=0
+2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=catalog.search calls=52 errors=52 p50_ms=30.2 p95_ms=30.2 p99_ms=30.2 error_seconds=26
+2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=orders.close-day calls=1 errors=0 p50_ms=75027.9 p95_ms=75027.9 p99_ms=75027.9 error_seconds=0
+2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=orders.place calls=41 errors=0 p50_ms=40.2 p95_ms=66.6 p99_ms=71.0 error_seconds=0
+2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=reports.dashboard calls=2 errors=0 p50_ms=7016.0 p95_ms=7016.0 p99_ms=7016.0 error_seconds=0
+2026-01-05T12:03:01Z key minute=2026-01-05T12:02Z key=reports.recent calls=6 errors=0 p50_ms=19.6 p95_ms=19.6 p99_ms=19.6 error_seconds=0
 2026-01-05T12:04:00Z state state=stopping
 # metrics
 # HELP scheduler_calls_total Calls ended, per repository key, failed ones included.
