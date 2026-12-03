@@ -60,3 +60,20 @@ ack texts (default keep), O360 change issues not checked for traps or
 false alarm (default keep), O361 `new` release without `legacy`
 (default: the loader refuses it, a small chunk 1 follow-up). Chunk 2
 in progress.
+
+**Chunk 2 merged** `486b85df` (`1f9a488a`). A brick without engines
+builds the same image id as before (real build under the lock,
+`v12test-postgres:c2`, tags removed); a 13 pin asks for
+`postgres:0.6.0-pg13` with `ENGINE`/`ENGINE_SOURCE` arguments; no
+literal 19 left in `tools/gm/` outside comments; `gmctl catalogue
+[--check]` and `bricks/CATALOGUE.md` with a staleness test. Full
+discover: 2072 tests, 2 failures from the chunk (the catalogue taken
+as a brick folder, the verb list), fixed and re-run by class. The full
+run is repeated at the wave gate. Outside its file list: `fill.py`'s
+`managed_settings_plan` takes the node's paths. For the wave gate:
+`bricks/CATALOGUE.md` is published to `main` (it lists fault names by
+brick, as `faults/` already does on `main`); run `publish.py
+--check-only`. Figures: 1 agent, 119 tool calls, 13.6M tokens in /
+57k out, max context 177k, $4.60.
+
+**Chunk 3** dispatched (split 3a/3b, Docker heavy).

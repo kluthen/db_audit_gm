@@ -331,7 +331,10 @@ Docker: none
 
 ### Chunk 2 — Engines in the tools: images, the major, the catalogue
 
-Status: planned
+Status: merged (w1, 486b85df)
+Record: `1f9a488a`, merge `486b85df`. Also touched `fill.py`
+(`managed_settings_plan` takes the node's paths) and its tests; no
+spec deviation.
 Wave: 1
 Depends on: 1 (capture W1)
 Architecture capture: W1: the image key per `{id, version, engine}`,
