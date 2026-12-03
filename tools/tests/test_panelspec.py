@@ -15,7 +15,7 @@ FIXTURE_PANEL = FIXTURES / "fixture-panel"
 CUTOVER_IDS = ["cutover-freeze", "cutover-stop", "cutover-start", "cutover-rollback",
                "cutover-close"]
 BUTTON_KEYS = ["id", "team", "label", "description", "choice", "valid_in", "moves_to",
-               "repeatable", "confirm", "actions", "delay", "ack", "template"]
+               "repeatable", "confirm", "actions", "delay", "ack", "template", "holds"]
 
 
 def by_id(panel):
@@ -66,6 +66,10 @@ class TestFixturePanel(ScenarioCopyTest):
                           "Close the change"])
         for bid in CUTOVER_IDS:
             self.assertEqual((b[bid]["team"], b[bid]["template"]), ("app", "cutover"))
+        # spec D794: Freeze's held jobs, a player field; [] on every other button
+        self.assertEqual({bid: b[bid]["holds"] for bid in b}, {
+            "cutover-freeze": ["producer/close-day"], "cutover-stop": [], "cutover-start": [],
+            "cutover-rollback": [], "cutover-close": [], "run-job": [], "run-report": []})
 
     def test_cutover_actions_in_place_with_releases(self):
         b = by_id(self.panel)
@@ -100,7 +104,9 @@ class TestFixturePanel(ScenarioCopyTest):
     def test_answer_key_panel_normalised(self):
         key = model.load_scenario(FIXTURE_PANEL).answer_key["panel"]
         self.assertEqual(key["cutover-stop"], {
-            "valid_when": ["checks/ready.sh"], "expected": {"press": "after-ready"},
+            # a bare path: no change, so the scenario's only postgres node (W2 §11)
+            "valid_when": [{"script": "checks/ready.sh", "on": "db"}],
+            "expected": {"press": "after-ready"},
             "judged": "a stop once the target is ready; earlier is an outage for nothing"})
         self.assertEqual(key["run-report"]["valid_when"], [])
         self.assertIsNone(key["run-report"]["expected"])
@@ -267,6 +273,62 @@ class TestPanelRefusals(PanelCopyTest):
             "action pause-producer: ghost is not a node",
             "action run-report: period=<p> missing")
 
+    def test_repoint_apps_needs_a_database_connection(self):
+        # spec D792: an app with no sql/postgresql connection has nothing to repoint
+        def edit(d):
+            for conn in d["connections"].values():
+                conn["driver"] = "http"
+        self.edit_yaml("nodes/producer/schedule.yaml", edit)
+        self.button("run-job", actions=["repoint-apps producer db"])
+        self.assertRefused("panel: button run-job: action repoint-apps: producer has no "
+                           "database connection")
+
+    def test_cutover_apps_on_their_source(self):
+        self.use(source={"node": "producer", "label": "the producer"})
+        self.assertRefused("panel.use[cutover].apps: producer's database host is db, not the "
+                           "source producer (spec D792)")
+
+    def test_report_on_a_script_job_needs_its_source(self):
+        def edit(d):
+            d["jobs"].append({"name": "copy", "key": "orders.lookup", "at": "0 3 * * *",
+                              "connections": {"target": "app"}})
+        self.edit_yaml("nodes/producer/jobs.yaml", edit)
+        self.button("run-report", actions=["run-report producer/copy period={month} on=db"])
+        self.assertRefused("action run-report: on=: producer/copy is a script job without a "
+                           "source connection to point")
+
+    def test_app_database(self):
+        sc = self.load()
+        self.assertEqual(panelspec.app_database(sc, "producer"), ("db", ["app", "reports"]))
+        self.assertEqual(panelspec.app_database(sc, "db"), (None, []))
+        self.assertEqual(panelspec.scheduler_job(sc, "producer", "weekly-report")["connection"],
+                         "reports")
+        self.assertEqual(panelspec.scheduler_job(
+            sc, "producer", "weekly-report",
+            "jobs:\n  - {name: weekly-report, key: k, connection: app, at: '0 6 * * 1'}\n"
+        )["connection"], "app")
+        self.assertIsNone(panelspec.scheduler_job(sc, "producer", "absent"))
+
+    def test_the_bastion_maps_the_panel_page(self):
+        # capture W2 §12.3: a panel needs panel.md: player/panel.md on its bastion
+        self.edit_yaml("scenario.yaml", lambda d: next(
+            n for n in d["nodes"] if n["name"] == "bastion")["seed_files"].pop("panel.md"))
+        self.assertRefused("scenario.yaml: nodes[bastion].seed_files.panel.md: a scenario with "
+                           "a panel maps panel.md: player/panel.md")
+
+    def test_a_missing_page_is_refused(self):
+        (self.scenario / "player" / "panel.md").unlink()
+        self.assertRefused("player/panel.md: missing file (nodes[bastion].seed_files.panel.md)")
+
+    def test_a_spoiler_word_in_a_held_job(self):
+        # spec D794: held jobs are a player field, so the lint checks them
+        self.edit_yaml("nodes/producer/jobs.yaml", lambda d: d["jobs"].append(
+            {"name": "planted-check", "key": "orders.lookup", "connection": "app",
+             "at": "0 3 * * *"}))
+        self.use(held_jobs=["producer/planted-check"])
+        self.assertRefused("scenario.yaml: panel.buttons[cutover-freeze].holds: names the "
+                           "spoiler word 'planted'")
+
     def test_release_folder_needs_a_repository(self):
         (self.scenario / "releases" / "v2" / "producer" / "queries.yaml").unlink()
         self.assertRefused("releases/v2/producer/queries.yaml: missing file")
@@ -386,6 +448,34 @@ class TestAnswerKeyPanelRefusals(PanelCopyTest):
                            "panel.cutover-stop.valid_when: '../scenario.yaml' is not a path "
                            "under gm/",
                            "panel.cutover-stop.verdict: not one of valid_when, expected, judged")
+
+    def test_valid_when_script_and_node(self):
+        self.answer_panel(lambda p: p["cutover-stop"].update(
+            valid_when=[{"script": "checks/ready.sh", "on": "producer"}, "checks/ready.sh",
+                        {"script": "checks/ready.sh", "on": "ghost"}, {"path": "x"}]))
+        self.assertRefused("panel.cutover-stop.valid_when: checks/ready.sh: on ghost is not a "
+                           "node",
+                           "panel.cutover-stop.valid_when: {'path': 'x'} is neither a path "
+                           "under gm/ nor {script: <path under gm/>, on: <node>}")
+        self.answer_panel(lambda p: p["cutover-stop"].update(
+            valid_when=[{"script": "checks/ready.sh", "on": "producer"}, "checks/ready.sh"]))
+        self.assertEqual(self.load().answer_key["panel"]["cutover-stop"]["valid_when"], [
+            {"script": "checks/ready.sh", "on": "producer"},
+            {"script": "checks/ready.sh", "on": "db"}])
+
+    def test_a_bare_valid_when_with_no_node_to_default_to(self):
+        # a second postgres node, and no change naming the button: refused
+        def edit(d):
+            db = next(n for n in d["nodes"] if n["name"] == "db")
+            twin = dict(db, name="db2")
+            twin.pop("data", None)
+            d["nodes"].append(twin)
+            d["designed_for"]["placement"]["db2"] = "host-1"
+        self.edit_yaml("scenario.yaml", edit)
+        self.assertRefused("panel.cutover-stop.valid_when: checks/ready.sh: no node to run it "
+                           "on (no change's panel_path holds the button, and the scenario has "
+                           "not exactly one postgres node): write {script: checks/ready.sh, "
+                           "on: <node>}")
 
     def test_answer_panel_without_a_panel(self):
         self.edit_yaml("scenario.yaml", lambda d: d.pop("panel"))

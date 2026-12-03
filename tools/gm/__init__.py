@@ -334,7 +334,8 @@ def build_parser():
     p.add_argument("--request-limits", choices=("on", "off"), default="off",
                    help="the players' request limits, for a game at risk (a bastion reachable "
                         "beyond a trusted network): on or off (default off; recorded in "
-                        "implementation.yaml; refused on a scenario without servers)")
+                        "implementation.yaml; refused on a scenario without servers and "
+                        "without a control panel)")
     p.set_defaults(func=_cmd_fit)
 
     p = sub.add_parser("render", help="write the stack file, the envelope files and the "

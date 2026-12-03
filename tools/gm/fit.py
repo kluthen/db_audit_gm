@@ -49,8 +49,10 @@ rest of the game (each type in turn, the other nodes as fitted); otherwise
 
 v1.1 master spec 8.7 (spec D727; interfaces §13.1): `--request-limits
 on|off` (default off) sets the game's request limits, written as
-`request_limits` into `provider:` in a scenario with servers, always; `on`
-in a scenario without servers is refused, nothing written.
+`request_limits` in a scenario with servers, always; `on` in a scenario
+without servers is refused, nothing written. v1.2 (spec D770, capture W2
+§8.5): the key is top-level in `implementation.yaml`, written in a scenario
+with servers or a control panel; `on` is refused only with neither.
 
 v1.1 master spec 6.9 (spec D760; interfaces §5.2): a fit that gives the
 playground a new game id over a previous game's local implementation sets
@@ -340,7 +342,8 @@ def parse_ratio(value):
 
 
 REQUEST_LIMITS_VALUES = {"on": True, "off": False}
-NO_SERVERS_FOR_LIMITS = "--request-limits: this scenario has no Fogbank servers"
+NO_SERVERS_FOR_LIMITS = ("--request-limits: this scenario has no Fogbank servers and no "
+                         "control panel")
 
 
 def parse_request_limits(value):
@@ -428,7 +431,7 @@ class FitResult:
     report: CapacityReport
     game_id: str = None
     reservation_ratio: float = None     # in a scenario with servers (master spec 6.5)
-    request_limits: bool = None         # in a scenario with servers (master spec 8.7)
+    request_limits: bool = None         # with servers or a panel (master spec 8.7; W2 §8.5)
 
     def text(self):
         pg = self.playground
@@ -876,7 +879,9 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
                         else reservation_ratio)
     limits = parse_request_limits(request_limits)
     scenario = load_scenario(scenario_dir, catalog_root, ratio)
-    if limits and not any(is_server(n) for n in scenario.nodes):
+    servers = any(is_server(n) for n in scenario.nodes)
+    limited = servers or localimpl.has_panel(scenario)
+    if limits and not limited:
         raise GmError(f"{NO_SERVERS_FOR_LIMITS}; nothing written")
     unsupported = localimpl.check_supported(scenario)
     if unsupported:
@@ -902,11 +907,10 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     report.lines += fix_lines
     report.problems += fix_problems
     report.ok = not report.problems
-    servers = any(is_server(n) for n in scenario.nodes)
     result = FitResult(ok=report.ok, scenario_id=scenario.id, playground=declared,
                        local_dir=ldir, report=report,
                        reservation_ratio=ratio if servers else None,
-                       request_limits=limits if servers else None)
+                       request_limits=limits if limited else None)
     state = localimpl.read_state(ldir)
     if not report.ok:
         if keep is not None and state and state.get("stage") != localimpl.FAILED:

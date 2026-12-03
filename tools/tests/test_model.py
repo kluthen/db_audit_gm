@@ -7426,4 +7426,7 @@ class TestPanelPlayerSide(RefusalAsserts, ScenarioCopyTest):
         self.edit_yaml("gm/answer-key.yaml", lambda d: d.pop("panel"))
         self.assertRefused("player/panel.md: the scenario declares no panel: remove the page")
         (self.scenario / "player" / "panel.md").unlink()
+        self.assertRefused("player/panel.md: missing file (nodes[bastion].seed_files.panel.md)")
+        self.edit_yaml("scenario.yaml", lambda d: self.node(d, "bastion")["seed_files"].pop(
+            "panel.md"))
         self.load()

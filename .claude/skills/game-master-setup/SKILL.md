@@ -446,9 +446,12 @@ wish for a quick or an extended game taken into account.
      front's forms at 12 a minute, and a form must come from the console
      itself; the GM's own requests are never counted. `fit` prints
      `Request limits: on|off`. **A fit without the flag sets it back to
-     off**: give it again at every re-fit. A scenario without servers
-     refuses `on` (`--request-limits: this scenario has no Fogbank
-     servers; nothing written`). A game restart keeps it; changing it is
+     off**: give it again at every re-fit. In a game with a control
+     panel they cover its presses too: at most 16 presses waiting, the
+     panel's form at 12 a minute and from the panel itself. A scenario
+     without servers and without a panel refuses `on`
+     (`--request-limits: this scenario has no Fogbank servers and no
+     control panel; nothing written`). A game restart keeps it; changing it is
      a new `fit` and `render`, which sets it on the bastion alone. What a
      refused player sees is the console's own plain words, naming no
      game and no option: say nothing of the limits at the hand-over (the

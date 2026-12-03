@@ -68,6 +68,14 @@ the bastion's initial state, `local/<playground>/fogbank-state.json`, which
 `fit` that loads the scenario passes the recorded ratio to the loader
 (load_game_scenario).
 
+v1.2 (capture W2 §8.5, §12): the game's request limits are a top-level
+`request_limits`, written in a game with servers or a control panel; in a
+game with a panel or a scheduled handout the bastion mounts the panel's
+initial state, `local/<playground>/panel-state.json`, which `render`
+writes; and every file of a scenario's release folders,
+`releases/<release>/<node>/`, is a config of its scheduler node at
+`/opt/gm/releases/<release>/`, root-only.
+
 Every path an implementation records (`file:`) is relative to the scenario
 folder.
 """
@@ -76,6 +84,7 @@ import contextlib
 import copy
 import datetime
 import fcntl
+import hashlib
 import ipaddress
 import os
 import posixpath
@@ -236,12 +245,23 @@ VAULT_CREDENTIAL = "vault_credential"
 PROVIDER = "provider"
 RESERVATION_RATIO = "reservation_ratio"
 # v1.1 master spec 8.7 (spec D727; interfaces §13.1): the game's request
-# limits, `gmctl fit --request-limits`, in the provider block.
+# limits, `gmctl fit --request-limits`; v1.2 (spec D770, capture W2 §8.5): a
+# top-level key, the provider block's read for a game fitted by v1.1.
 REQUEST_LIMITS = "request_limits"
 FOGBANK_STATE_KIND = "fogbank_state"
 FOGBANK_STATE_FILE = "fogbank-state.json"
 FOGBANK_STATE_PATH = "/opt/gm/fogbank/initial-state.json"
 FOGBANK_STATE_UID, FOGBANK_STATE_GID, FOGBANK_STATE_MODE = 0, 0, "0444"
+# v1.2 capture W2 §12.1, §12.2: the panel's initial state and the release folders.
+PANEL_STATE_KIND = "panel_state"
+PANEL_STATE_FILE = "panel-state.json"
+PANEL_STATE_PATH = "/opt/gm/panel/initial-state.json"
+PANEL_STATE_UID, PANEL_STATE_GID, PANEL_STATE_MODE = 0, 0, "0444"
+RELEASE_KIND = "release"
+RELEASES_DIR = "releases"
+RELEASE_MOUNT = "/opt/gm/releases"
+RELEASE_UID, RELEASE_GID, RELEASE_MODE = 0, 0, "0400"
+RELEASE_DIGEST = 10                 # hex digits of a release config's name
 
 GAME_ID_MAX = 63                    # master spec 10.3
 SERVICE_NAME_MAX = 63               # Swarm service names
@@ -417,11 +437,26 @@ def reservation_ratio(impl):
 
 
 def request_limits(impl):
-    """Whether `fit` turned the game's request limits on
-    (`provider.request_limits`, interfaces §13.1); a provider block
-    without the key (a game fitted before them) or no block reads False."""
-    provider = (impl or {}).get(PROVIDER) if isinstance(impl, dict) else None
+    """Whether `fit` turned the game's request limits on: the top-level
+    `request_limits` (capture W2 §8.5), else the provider block's (a game
+    fitted by v1.1, interfaces §13.1), else False."""
+    if not isinstance(impl, dict):
+        return False
+    if REQUEST_LIMITS in impl:
+        return bool(impl[REQUEST_LIMITS])
+    provider = impl.get(PROVIDER)
     return bool(provider.get(REQUEST_LIMITS)) if isinstance(provider, dict) else False
+
+
+def has_panel(scenario):
+    """Whether the scenario declares a control panel (`panel:`)."""
+    return bool(model._dict(scenario.data).get("panel"))
+
+
+def has_panel_state(scenario):
+    """Whether the game has the panel's state file (capture W2 §9.1): a
+    `panel:` or a scheduled handout."""
+    return has_panel(scenario) or bool(model.scheduled_deliveries(scenario.data)["handouts"])
 
 
 def load_game_scenario(scenario_dir, ldir, catalog_root=REPO_ROOT):
@@ -820,6 +855,10 @@ def _derived_lengths(scenario, catalog_root=REPO_ROOT):
             parts.append((f"_{bastion}_doc-{bid}", OBJECT_NAME_MAX))
         if any(is_server(n) for n in scenario.nodes):
             parts.append((f"_{bastion}_{FOGBANK_STATE_KIND}", OBJECT_NAME_MAX))
+        if has_panel_state(scenario):
+            parts.append((f"_{bastion}_{PANEL_STATE_KIND}", OBJECT_NAME_MAX))
+    for node in release_nodes(scenario):
+        parts.append((f"_{node}_rel-{'0' * RELEASE_DIGEST}", OBJECT_NAME_MAX))
     return parts
 
 
@@ -1456,6 +1495,72 @@ def fogbank_state_configs(scenario, playground, game_id):
                        "mode": FOGBANK_STATE_MODE}]}
 
 
+def panel_state_file(playground):
+    """The panel's initial state, relative to the scenario folder (written
+    by render; capture W2 §12.1)."""
+    return f"local/{playground}/{PANEL_STATE_FILE}"
+
+
+def panel_state_configs(scenario, playground, game_id):
+    """`{bastion node: [config]}`: the panel's initial state, one config
+    `<game_id>_<bastion>_panel_state` at /opt/gm/panel/initial-state.json,
+    root-owned, read-only (capture W2 §12.1), in a game with a panel or a
+    scheduled handout; `{}` otherwise or with no bastion."""
+    bastion = bastion_node(scenario)
+    if bastion is None or not has_panel_state(scenario):
+        return {}
+    return {bastion: [{"kind": PANEL_STATE_KIND, "name": f"{game_id}_{bastion}_panel_state",
+                       "file": panel_state_file(playground), "path": PANEL_STATE_PATH,
+                       "uid": PANEL_STATE_UID, "gid": PANEL_STATE_GID,
+                       "mode": PANEL_STATE_MODE}]}
+
+
+def _release_files(scenario):
+    """`[(release, node, relative path, file)]`: every regular file of the
+    scenario's release folders, `releases/<release>/<node>/`, for its
+    scheduler nodes, sorted."""
+    root = Path(scenario.dir) / RELEASES_DIR
+    if not root.is_dir():
+        return []
+    schedulers = [n["name"] for n in scenario.nodes if is_scheduler_node(n)]
+    found = []
+    for release in sorted(p.name for p in root.iterdir() if p.is_dir()):
+        for node in schedulers:
+            folder = root / release / node
+            if not folder.is_dir():
+                continue
+            for path in sorted(folder.rglob("*")):
+                if path.is_file() and not path.is_symlink():
+                    found.append((release, node, path.relative_to(folder).as_posix(), path))
+    return found
+
+
+def release_nodes(scenario):
+    """The scheduler nodes a release folder covers, in topology order."""
+    covered = {node for _, node, _, _ in _release_files(scenario)}
+    return [n["name"] for n in scenario.nodes if n["name"] in covered]
+
+
+def release_configs(scenario, game_id):
+    """`{node: [config]}`: every file of the scenario's release folders as
+    a config of its scheduler node (capture W2 §12.2; W1 §5.2): mounted at
+    /opt/gm/releases/<release>/<relative path>, root-owned, 0400, named
+    `<game_id>_<node>_rel-<10 hex of sha256("<release>/<relative path>")>`.
+    GmError for an empty file (Swarm refuses an empty config)."""
+    configs = {}
+    for release, node, rel, path in _release_files(scenario):
+        if path.stat().st_size == 0:
+            raise GmError(f"{RELEASES_DIR}/{release}/{node}/{rel} is empty: Swarm refuses an "
+                          "empty config; give the file content or remove it")
+        digest = hashlib.sha256(f"{release}/{rel}".encode("utf-8")).hexdigest()[:RELEASE_DIGEST]
+        configs.setdefault(node, []).append({
+            "kind": RELEASE_KIND, "name": f"{game_id}_{node}_rel-{digest}",
+            "file": _scenario_relative(scenario, path),
+            "path": posixpath.join(RELEASE_MOUNT, release, rel),
+            "uid": RELEASE_UID, "gid": RELEASE_GID, "mode": RELEASE_MODE})
+    return configs
+
+
 def mounted_configs(scenario, params, playground, game_id):
     """`{node: [config]}` for every node of the topology: the mounted items'
     files (one config each, shared by the receiving nodes, its `file` the
@@ -1506,7 +1611,10 @@ def node_config_text(scenario, impl, node_name, entry):
 
 def build_implementation(scenario, playground, game_id, created_at, hosts, snapshot_fit=None,
                          reservation_ratio=DEFAULT_RESERVATION_RATIO, request_limits=False):
-    """implementation.yaml's content (capture W2-A; v0.2: the network named
+    """implementation.yaml's content (v1.2 capture W2 §8.5, §12: the
+    top-level `request_limits` in a game with servers or a panel, the
+    panel's initial state and the release folders among the configs;
+    capture W2-A; v0.2: the network named
     after the scenario's, the secrets by kind, the mounted material and the
     parameter faults applied before it is derived; v0.3 W3 items 2 and 5:
     `hosts`, node name -> its host, and the snapshot's verdict; v0.5 W2
@@ -1520,6 +1628,8 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
     mounted = mounted_configs(scenario, node_parameters(scenario), playground, gid)
     brick_docs = brick_doc_configs(scenario, gid)
     fogbank_state = fogbank_state_configs(scenario, playground, gid)
+    panel_state = panel_state_configs(scenario, playground, gid)
+    releases = release_configs(scenario, gid)
     nodes = {}
     for node in scenario.nodes:
         name = node["name"]
@@ -1536,6 +1646,8 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
         configs += mounted[name]
         configs += brick_docs.get(name, [])
         configs += fogbank_state.get(name, [])
+        configs += panel_state.get(name, [])
+        configs += releases.get(name, [])
         node_secrets = []
         for sec in node_secret_declarations(scenario, node):
             sname = f"{gid}_{sec['name']}"
@@ -1570,9 +1682,11 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
         "secrets": implementation_secrets(scenario, playground, gid),
         "parameter_faults": parameter_faults(scenario),
     }
-    provider = provider_block(scenario, reservation_ratio, bool(request_limits))
+    provider = provider_block(scenario, reservation_ratio)
     if provider is not None:
         impl[PROVIDER] = provider
+    if provider is not None or has_panel(scenario):
+        impl[REQUEST_LIMITS] = bool(request_limits)
     if snapshot_fit is not None:
         impl["snapshot_fit"] = dict(snapshot_fit)
     _check_names(impl)

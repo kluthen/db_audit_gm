@@ -6,7 +6,9 @@
 # template for the application team, in place on db (source and target
 # the same node, labelled before and after), with releases legacy and v2
 # (releases/<release>/producer/) and close-day held. The answer key's
-# panel: gives cutover-stop a valid_when check. Loaded by
+# panel: gives cutover-stop a valid_when check, a bare path run on db, the
+# only postgres node; the bastion maps the game's page, player/panel.md
+# (capture W2 §11, §12.3). Loaded by
 # tools/tests/test_panelspec.py, the base its refusal tests change.
 
 # --- Scenario information --------------------------------------------
@@ -111,6 +113,7 @@ nodes:
       story.md: player/story.md
       issues.md: player/issues.md
       partners.md: player/partners.md
+      panel.md: player/panel.md
     knobs: []
 
   - name: db
