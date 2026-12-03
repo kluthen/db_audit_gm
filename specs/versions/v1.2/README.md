@@ -133,8 +133,8 @@ skills.
 | Document | What |
 |---|---|
 | [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-11-24 |
-| [build-plan.md](build-plan.md) | The build plan, v2 (2026-12-03): v1 approved the same day (D773); wave 1 started with G2 waived for its start |
-| [panel-interfaces.md](panel-interfaces.md) | The build's interfaces: capture W1 (the engine pin, images and the major, the panel and the answer key as loaded, scheduled deliveries, the scheduler's control commands; D774–D778), amended to chunk 1 as built (D779–D782; O359–O361) and chunk 3 (D783–D788; O362, O363); capture W2 (the panel kind, its press and front, the state file, the loop, `valid_when`, render's state and mounts, the press log; D789–D793; O364) |
+| [build-plan.md](build-plan.md) | The build plan, v7 (2026-12-03): v1 approved the same day (D773); wave 1 started with G2 waived for its start; waves 1 and 2 merged; wave 3's preflight (D795–D798) |
+| [panel-interfaces.md](panel-interfaces.md) | The build's interfaces: capture W1 (the engine pin, images and the major, the panel and the answer key as loaded, scheduled deliveries, the scheduler's control commands; D774–D778), amended to chunk 1 as built (D779–D782; O359–O361) and chunk 3 (D783–D788; O362, O363); capture W2 (the panel kind, its press and front, the state file, the loop, `valid_when`, render's state and mounts, the press log; D789–D793; O364); capture W3 (the pair image, change checks and downtime, the mapping and expected figures; D795–D798; O366) |
 | [access-model.md](access-model.md) | Its access model, revising v1.1's: the panel, the `panel` machine actor, the assistant, the wrappers |
 | [control-panel-player.md](control-panel-player.md) | The players' documentation: the generic page, the `cutover` template's player text, an example of a generated game page |
 | [control-panel-author.md](control-panel-author.md) | The GM and author's documentation: the declaration, the action catalogue, the `cutover` template, designing buttons without giving a fault away, the press log |

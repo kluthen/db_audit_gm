@@ -969,3 +969,30 @@ Take the next number from `doc-ids`; no ID is reused.
   still reads the expanded panel alone. Built by chunk 5. Now in:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#32-the-expanded-panel) §3.2;
   [control-panel-player.md](versions/v1.2/control-panel-player.md#part-3--example-of-a-generated-game-page) Part 3.
+- **D795 (2026-12-03, capture W3): the pair node.** Build arguments
+  `PAIR`, `PAIR_SOURCE`, `PAIR_<NAME>`; one volume at `pair_path`
+  `/var/lib/postgresql`; the active major in `gmstate`'s `pg-active`,
+  exported as `PG_MAJOR` before s6 so every script follows it; the
+  wrappers' verbs and allow-lists; the snapshot rooted at the volume.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#14-the-pair-image-chunk-10) §14.
+- **D796 (2026-12-03, capture W3, under D679's delegation): one
+  configuration for both majors, and no pair standby in v1.2.** Per-major
+  configuration directories would touch every script reading
+  `/etc/postgresql`; no v1.2 mission uses the pair (chunk 15 upgrades
+  by logical replication), so a pair with a standby is refused until a
+  mission needs it. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#142-the-volume) §14.2.
+- **D797 (2026-12-03, capture W3): change checks, downtime, mapping.**
+  `check` runs `end_state` with `CHANGE_*` figures; downtime read per
+  minute, planned by overlap with the outage marks, handed over in
+  `downtime-<id>.yaml`; new optional `downtime.consumers` and
+  `degraded_p99_ms`; mapping GM keys (`databases`, `key`, `sql`,
+  `added_tables`), the digest line, one checksum SQL, `reference-<id>.yaml`.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#15-change-checks-and-the-downtime-chunk-11) §15, §16.
+- **D798 (2026-12-03, wave 3's preflight): wave 3's order and scopes.**
+  Runs 8, 10, 12, 11, 9 (edges 8 → 9, 10 → 12 → 11); chunk 9 built on
+  `dev` now, v1.1's known fill fixes being in, G2 a re-check; its 13
+  run on a shop copy (`fixture-engines` never deploys); the five
+  provider faults ranged `">=17"`; chunk 5's partial-deploy risk left
+  a documented limit (no wave 3 chunk touches `panel.py`). Now in:
+  [build plan](versions/v1.2/build-plan.md#waves) waves, chunks 8 to 13.
