@@ -1,0 +1,186 @@
+#!/bin/sh
+# gm-pg-basebackup: the players' standby build (v1.2 master spec 8.1;
+# access model 6, `marked-node`; capture §18.2, spec D821). Usage, through
+# sudo:
+#   sudo gm-pg-basebackup [options]
+# turns this node into a copy of another server, a streaming standby when
+# the options ask for one: stops PostgreSQL, empties the node's own data
+# directory, copies the other server into it with pg_basebackup as
+# postgres, and starts it.
+# DO NOT TAMPER. Root-owned, read-only; allowed by /etc/sudoers.d/gm-player
+# with any arguments, checked here. It refuses (exit 2, nothing stopped,
+# the reason named) unless the node chooses the option standby_build
+# (GM_OPTIONS), carries one engine (no PG_PAIR: a pair node's clusters are
+# gm-pg-switch's and gm-pg-upgrade's) and is no standby the GM built
+# (GM_STANDBY_OF: that one is clone-standby's); all three read from
+# s6-overlay's copy of the container's environment. Options are
+# allow-listed, the connection string's keywords too; -D (the node's data
+# directory) and -F p are fixed; a refusal names the allowed options and
+# the fixed directory. Every argument is checked before anything stops.
+# pg_basebackup runs as postgres with a clean environment, the terminal
+# kept so that -W prompts. The primary's side (its replication role,
+# pg_hba.conf line, slot) is the players'.
+# Exit: 0 started (the server accepting connections, the wrapper printing
+# whether it is in recovery, or running and not yet accepting them);
+# 1 not done: PostgreSQL did not stop, pg_basebackup failed (the node is
+# left down with an empty or partial data directory: running the wrapper
+# again is the way back) or the server did not start (its log under
+# /var/log/postgresql names why); 2 refused.
+set -u
+cd /
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+ENV_DIR=/run/s6/container_environment
+SERVICE=/run/service/postgres
+PG_HOME=/var/lib/postgresql
+WAIT=60
+
+refuse() { printf 'gm-pg-basebackup: %s\n' "$*" >&2; exit 2; }
+notdone() { printf 'gm-pg-basebackup: %s\n' "$*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || refuse "run it through sudo: sudo gm-pg-basebackup [options]"
+PG_MAJOR=$(cat "$ENV_DIR/PG_MAJOR" 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) notdone "the container's environment names no engine (PG_MAJOR)" ;;
+esac
+GM_OPTIONS=$(cat "$ENV_DIR/GM_OPTIONS" 2>/dev/null) || GM_OPTIONS=
+PG_PAIR=$(cat "$ENV_DIR/PG_PAIR" 2>/dev/null) || PG_PAIR=
+GM_STANDBY_OF=$(cat "$ENV_DIR/GM_STANDBY_OF" 2>/dev/null) || GM_STANDBY_OF=
+case " $GM_OPTIONS " in
+    *" standby_build "*) ;;
+    *) refuse "this node is not one the scenario marks for a standby build (option standby_build); nothing stopped" ;;
+esac
+[ -z "$PG_PAIR" ] \
+    || refuse "this node carries two engines ($PG_PAIR beside its engine): its clusters are gm-pg-switch's and gm-pg-upgrade's; nothing stopped"
+[ -z "$GM_STANDBY_OF" ] \
+    || refuse "this node is the game master's standby of $GM_STANDBY_OF, not one to rebuild; nothing stopped"
+PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
+PGDATA=$PG_HOME/$PG_MAJOR/data
+FIXED="the data directory and format are fixed: -D $PGDATA -F p"
+ALLOWED="-h/--host, -p/--port, -U/--username, -d/--dbname (a connection string with the keywords host, hostaddr, port, user, password, application_name, sslmode, connect_timeout), -w/--no-password, -W/--password, -S/--slot, -C/--create-slot, --no-slot, -R/--write-recovery-conf, -X/--wal-method (stream, fetch, none), -c/--checkpoint (fast, spread), -l/--label, -r/--max-rate, -s/--status-interval, -k/--no-verify-checksums, -P/--progress, -v/--verbose"
+not_allowed() { refuse "$1; nothing stopped; $FIXED. Allowed options: $ALLOWED"; }
+
+# conninfo_keywords <string>: prints the first keyword outside the
+# allow-list, or why the string does not parse, and fails; parsed as libpq
+# parses a keyword=value connection string (a URI is refused).
+conninfo_keywords() {
+    perl -e '
+        my $s = $ARGV[0];
+        if ($s =~ m{^postgres(?:ql)?://}) { print "a URI is not allowed, give keyword=value pairs\n"; exit 1 }
+        my %ok = map { $_ => 1 } qw(host hostaddr port user password application_name sslmode connect_timeout);
+        pos($s) = 0;
+        while ($s =~ /\G\s*(?=\S)/gc) {
+            $s =~ /\G([^\s=]+)\s*=\s*/gc or do { print "the string is not keyword=value pairs\n"; exit 1 };
+            my $k = $1;
+            if ($s =~ /\G\x27/gc) {
+                $s =~ /\G(?:[^\x27\\]|\\.)*\x27/gcs or do { print "a quoted value is not closed\n"; exit 1 };
+            } else {
+                $s =~ /\G(?:[^\s\\]|\\.)*/gcs;
+            }
+            $ok{$k} or do { print "the keyword $k is not allowed\n"; exit 1 };
+        }
+        $s =~ /\G\s*\z/gc or do { print "the string is not keyword=value pairs\n"; exit 1 };
+        exit 0;
+    ' "$1"
+}
+# check_value <long option> <value>: refuses a value the option does not take
+check_value() {
+    case $1 in
+        --port) case $2 in ''|*[!0-9,]*) not_allowed "--port needs a port number" ;; esac ;;
+        --wal-method) case $2 in stream|fetch|none) ;; *) not_allowed "--wal-method $2 is not one of stream, fetch, none" ;; esac ;;
+        --checkpoint) case $2 in fast|spread) ;; *) not_allowed "--checkpoint $2 is not one of fast, spread" ;; esac ;;
+        --max-rate)
+            case $2 in ''|*[!0-9kM]*|[!0-9]*|*[kM]?*) not_allowed "--max-rate needs a number, with k or M after it" ;; esac ;;
+        --status-interval) case $2 in ''|*[!0-9]*) not_allowed "--status-interval needs a number of seconds" ;; esac ;;
+        --dbname)
+            why=$(conninfo_keywords "$2") || not_allowed "--dbname: ${why:-the connection string does not parse}" ;;
+        *) [ -n "$2" ] || not_allowed "$1 needs a value" ;;
+    esac
+}
+long_of() {
+    case $1 in
+        -h) echo --host ;; -p) echo --port ;; -U) echo --username ;; -d) echo --dbname ;;
+        -S) echo --slot ;; -X) echo --wal-method ;; -c) echo --checkpoint ;; -l) echo --label ;;
+        -r) echo --max-rate ;; -s) echo --status-interval ;; *) echo "$1" ;;
+    esac
+}
+
+# Every argument checked, then rotated to the end of the list in its long
+# form, a value attached (--label=-D stays a label).
+n=$#
+while [ "$n" -gt 0 ]; do
+    opt=$1
+    shift
+    n=$((n - 1))
+    case $opt in
+        -w|--no-password) set -- "$@" --no-password; continue ;;
+        -W|--password) set -- "$@" --password; continue ;;
+        -C|--create-slot) set -- "$@" --create-slot; continue ;;
+        --no-slot) set -- "$@" --no-slot; continue ;;
+        -R|--write-recovery-conf) set -- "$@" --write-recovery-conf; continue ;;
+        -k|--no-verify-checksums) set -- "$@" --no-verify-checksums; continue ;;
+        -P|--progress) set -- "$@" --progress; continue ;;
+        -v|--verbose) set -- "$@" --verbose; continue ;;
+        -h|-p|-U|-d|-S|-X|-c|-l|-r|-s|--host|--port|--username|--dbname|--slot|--wal-method|--checkpoint|--label|--max-rate|--status-interval)
+            [ "$n" -gt 0 ] || not_allowed "$opt needs a value"
+            long=$(long_of "$opt")
+            val=$1
+            shift
+            n=$((n - 1)) ;;
+        --host=*|--port=*|--username=*|--dbname=*|--slot=*|--wal-method=*|--checkpoint=*|--label=*|--max-rate=*|--status-interval=*)
+            long=${opt%%=*}
+            val=${opt#*=} ;;
+        -h?*|-p?*|-U?*|-d?*|-S?*|-X?*|-c?*|-l?*|-r?*|-s?*)
+            long=$(long_of "${opt%"${opt#??}"}")
+            val=${opt#??} ;;
+        *)
+            not_allowed "option $opt is not allowed" ;;
+    esac
+    check_value "$long" "$val"
+    set -- "$@" "$long=$val"
+done
+[ -d "$PGDATA" ] && [ ! -L "$PGDATA" ] || notdone "$PGDATA is not a directory; nothing stopped"
+
+as_postgres() { runuser -u postgres -- env -i PATH=/usr/bin:/bin HOME="$PG_HOME" "$@"; }
+service_up() { [ "$(s6-svstat -o up "$SERVICE" 2>/dev/null)" = true ]; }
+
+# PostgreSQL stopped through s6 (fast shutdown: the sessions on it end),
+# bounded; the data directory emptied as postgres.
+echo "gm-pg-basebackup: stopping PostgreSQL $PG_MAJOR"
+s6-svc -wD -T $((WAIT * 1000)) -d "$SERVICE" 2>/dev/null
+service_up && notdone "PostgreSQL did not stop within ${WAIT}s; nothing emptied"
+as_postgres find "$PGDATA" -mindepth 1 -delete
+[ -z "$(as_postgres find "$PGDATA" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ] \
+    || notdone "could not empty $PGDATA; PostgreSQL is left down (run gm-pg-basebackup again)"
+echo "gm-pg-basebackup: PostgreSQL stopped, $PGDATA emptied; copying with pg_basebackup"
+
+as_postgres "$PGBIN/pg_basebackup" -D "$PGDATA" -F p "$@"
+rc=$?
+[ "$rc" -eq 0 ] \
+    || notdone "pg_basebackup failed (exit $rc); PostgreSQL is left down, $PGDATA empty or partial: run gm-pg-basebackup again"
+
+# Started, and waited for, bounded.
+s6-svc -u "$SERVICE" || notdone "could not start the postgres service"
+i=0
+ready=2
+while [ "$i" -lt "$WAIT" ]; do
+    sleep 1
+    i=$((i + 1))
+    "$PGBIN/pg_isready" -q -h /run/postgresql -p 5432 -t 2
+    ready=$?
+    [ "$ready" -eq 0 ] && break
+done
+case $ready in
+    0)
+        r=$(as_postgres "$PGBIN/psql" -X -A -t -q -h /run/postgresql -p 5432 -d postgres \
+            -c 'select pg_catalog.pg_is_in_recovery()' 2>/dev/null)
+        case $r in
+            t) echo "gm-pg-basebackup: PostgreSQL $PG_MAJOR started from the copy, in recovery (a standby)" ;;
+            f) echo "gm-pg-basebackup: PostgreSQL $PG_MAJOR started from the copy, not in recovery (a server of its own)" ;;
+            *) echo "gm-pg-basebackup: PostgreSQL $PG_MAJOR started from the copy, accepting connections" ;;
+        esac
+        exit 0 ;;
+    1)
+        echo "gm-pg-basebackup: PostgreSQL $PG_MAJOR started from the copy but does not accept connections after ${WAIT}s (still starting, or a standby with hot_standby off); its log under /var/log/postgresql says more"
+        exit 0 ;;
+esac
+notdone "PostgreSQL $PG_MAJOR did not start within ${WAIT}s; its server log under /var/log/postgresql says why"

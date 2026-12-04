@@ -10,6 +10,10 @@
 # its pair_path with 13/data and 19/data under it, the active cluster in
 # /var/lib/gm-state/pg-active, the players' upgrade through the wrappers
 # gm-pg-switch and gm-pg-upgrade (docs/gm.md, "The pair image").
+# Chunk 18 (capture §18, spec D821): the option standby_build marks a node
+# the players may rebuild as a copy of another server, a streaming standby
+# when they ask for one, through the wrapper gm-pg-basebackup (master spec
+# 8.1; docs/gm.md, "Option `standby_build`").
 #
 # Version 0.6.0 (v1.1, chunk 3): 0.5.1 plus the managed mode of a Fogbank
 # Cloud `managed-db` server (v1.1 master spec 7.2 to 7.7; capture W1: the
@@ -160,6 +164,11 @@ options:                            # chosen per node, `options: [monitoring]`; 
       secrets: [monitoring_password]
       roles: [monitoring]            # created at initdb, member of pg_monitor
     docs: docs/gm.md#option-monitoring
+  - name: standby_build             # v1.2 (chunk 18; capture §18.1): the node the players may
+                                    #   rebuild as a copy of another server through
+                                    #   gm-pg-basebackup; changes nothing at start
+    brings: {secrets: [], roles: []}  # nothing (§18.1's `{}`, in the format's required keys)
+    docs: docs/gm.md#option-standby_build
 
 # --- Player plane -----------------------------------------------------
 write_policies:                     # v0.1: the database node is fixable (master spec 14)
@@ -186,6 +195,7 @@ protected_files:
   - /usr/local/sbin/gm-snapshot-db  # root only (0700): the pgdata snapshot (snapshot: below)
   - /usr/local/sbin/gm-pg-switch    # the pair image's active cluster (refuses on one engine)
   - /usr/local/sbin/gm-pg-upgrade   # the pair image's initdb and pg_upgrade (refuses on one engine)
+  - /usr/local/sbin/gm-pg-basebackup  # the players' standby build (only with standby_build)
   - /usr/local/lib/gm/healthcheck
   - /usr/local/lib/gm/check-psql    # root only (0700): the sealed checks' psql as gm_check
   - /usr/local/lib/gm/clone-standby # root only (0700): load-data's clone of a standby
@@ -211,6 +221,10 @@ player_access:                      # none in the managed mode (GM_PROVIDER_KIND
     - /usr/local/sbin/gm-pg-switch  # the pair image (capture W3 §14.4): status, off or a major;
     - /usr/local/sbin/gm-pg-upgrade #   initdb, pg_upgrade or discard, options allow-listed by
                                     #   the wrappers; both refuse on a single-engine image
+    - /usr/local/sbin/gm-pg-basebackup  # v1.2 chunk 18 (capture §18.2): the standby build,
+                                    #   options allow-listed by the wrapper; refuses unless the
+                                    #   node chooses standby_build, carries one engine and is no
+                                    #   GM standby
 capabilities:                       # added back after cap_drop: ALL; no-new-privileges stays off (sudo)
   - AUDIT_WRITE                     # sudo: audit message (else a warning on every sudo)
   - CHOWN                          # entrypoint: ownership of volumes and seeded files

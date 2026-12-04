@@ -268,7 +268,7 @@ RUN set -eux; \
         /etc/ssh/sshd_config /etc/sudoers.d/gm-player /etc/motd /etc/profile.d/gm-postgres.sh; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-db /usr/local/sbin/gm-restart-db \
         /usr/local/sbin/gm-validate /usr/local/sbin/gm-crontab /usr/local/lib/gm/healthcheck \
-        /usr/local/sbin/gm-pg-switch /usr/local/sbin/gm-pg-upgrade \
+        /usr/local/sbin/gm-pg-switch /usr/local/sbin/gm-pg-upgrade /usr/local/sbin/gm-pg-basebackup \
         /opt/gm/validator/validate.sh /usr/local/bin/vault-post \
         /etc/s6-overlay/s6-rc.d/postgres/run /etc/s6-overlay/s6-rc.d/sshd/run /etc/s6-overlay/s6-rc.d/cron/run; \
     # root only: the GM check role's psql (its secret is root's alone), the
