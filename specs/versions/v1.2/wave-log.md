@@ -1129,3 +1129,17 @@ even with their output sent to a file. Splitting 5 into two owners kept
   `placed_at` mismatch to the gate fix.
 - spec-writer, in parallel (docs only): place chunk 9's gap (sealed
   checks from a scheduler node on 13).
+
+### Chunk 9's gap placed (spec-writer, 6d5df935, plan v13)
+
+- D813: `gmctl check` (`checks.check`, so the early and hand-over
+  checks too) gives `gm_check` its read rights once per run, before the
+  first check, on each non-standby database node below 14, through
+  D799's `check-psql`; a node that fails gives one stderr line, the run
+  goes on. Placed in the wave 3 gate fix (`checks.py`, maybe
+  `inject.py`, `test_checks.py`, the postgres brick's `docs/gm.md`).
+- The gate gains `smoke-fake-aging.sh --engine 13` (about 27 min); f3
+  must read present at the early check. Chunk 9's validation on 13 is
+  met there.
+- Chunk 8's runner left as is. Optional, for the owner: a
+  scheduler-fault group on 13 (one game, about 20 min).
