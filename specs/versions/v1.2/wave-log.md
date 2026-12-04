@@ -1071,3 +1071,18 @@ even with their output sent to a file. Splitting 5 into two owners kept
   two downtime keys and the standard checks in the format skill.
 - The wave gate gains one coding-executor fix before its runs: D809's
   key, D810's note in `downtime.py`, D811's fixture.
+
+### Chunk 17's peek (spec-writer, 75250cfd, plan v12): go with corrections
+
+- `model.py` (one call: `_check_mappings` passes the nodes to
+  `mapping.check`) added to Files; the `/docs/` line `mapping-v1
+  mapping-v1.md Mapping v1` and `html-ids`' `%docs` entry spelled out;
+  fixture-change's two `.sql` handouts stated.
+- No collision with the gate fix (D809 in `mapping.py`'s reference
+  writing, D811 in `data/db.sql`); the gate fix also aligns
+  `player/legacy-schema.sql`.
+- Found: fixture-change's `mapping/v1.yaml` maps `orders.placed`
+  (text) where `data/db.sql` has `placed_at` (timestamptz); a reference
+  run on it would fail. The gate fix meets it.
+- Open, optional (owner): whether the loader also requires the two
+  `.sql` seed lines (D806 keeps them optional).
