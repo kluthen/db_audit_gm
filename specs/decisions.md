@@ -1089,3 +1089,13 @@ Take the next number from `doc-ids`; no ID is reused.
   granting in `check-sql` (a scheduler node has no root on the database).
   Now in: [master spec](versions/v1.2/master-spec.md#55-postgresql-13) 5.5;
   [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate, chunk 9.
+- **D814 (2026-12-04, wave 3's gate, the 13 smoke's one FAIL): the
+  autovacuum tell without run R allows twice a table's dirtied rows
+  over its threshold, plus one;** the ×1 ceiling (v0.6's implementer's
+  choice) is no bound a real server keeps: R made 216 runs on
+  `products` against about 206, the 13 copy 129 and 143 against 128
+  and 129 while its per-update rate matched R's (×1.06, ×1.16). ×2 is
+  the rule with R's own tolerance. Rejected: R's rate on 13 (chunk 9
+  keeps R's comparisons unjudged there); the ceiling a FIGURE on 13
+  (it would lose the over-eager-fill check). Technical, not the owner's.
+  Now in: [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate, chunk 9.

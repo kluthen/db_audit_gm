@@ -1,6 +1,11 @@
 # v1.2 — Build plan
 
-Status: v13 (2026-12-04): chunk 9's gap (spec D813): wave 3's gate
+Status: v14 (2026-12-04): the 13 smoke's autovacuum tell (spec D814):
+a second fix at wave 3's gate, by a coding-executor on the wave
+branch: `tells.sh`'s autovacuum rule without run R allows at most
+twice a table's dirtied rows over its threshold, plus one; the gate
+reruns the 13 fake-aging smoke alone.
+v13 (2026-12-04): chunk 9's gap (spec D813): wave 3's gate
 fix also makes `gmctl check` give `gm_check` its read rights on every
 database node below 14 before any check runs, and the gate reruns the
 13 fake-aging smoke.
@@ -348,6 +353,23 @@ wave 4 gate (G5) ──> release gate
     minutes): chunk 9's "validates", f3
     (`scheduler-insert-retry-duplicates`, read from the scheduler node
     over the network) present at the early check;
+  - at wave 3, after those runs, a second fix by a coding-executor on
+    the wave branch (spec D814): `tools/fake_aging/tells.sh`'s
+    `autovacuum` check without run R (no `--reference`, or a table R
+    doesn't hold) passes a table with at most **twice** its dirtied
+    (inserted, updated, deleted) rows over its autovacuum threshold,
+    plus one (`high = int(2 * dirtied // thr) + 1`), its line saying
+    "twice its dirtied rows over the threshold, plus one"; the floor
+    (one run once its updated and deleted rows passed the threshold)
+    and the rule with R unchanged. `tools/fake_aging/README.md`'s
+    `autovacuum` row says the same; `smoke-fake-aging.sh`'s two
+    comments on the engine copy's tells name R's runs as 18's, not
+    19's. `sh -n tools/fake_aging/tells.sh`; then the gate's one rerun,
+    `sh tools/tests/smoke-fake-aging.sh --engine 13` (about 28 minutes,
+    started between hh:31 and hh:35), all its checks passing, the
+    `products` line's runs and ceiling in the wave log. Nothing else
+    reruns: the change only widens a pass band, which the 19 runs
+    and the campaign already pass;
   - at wave 4, G5.
 
 ## Measurements and hand checks
@@ -977,7 +999,7 @@ Docker: heavy
   for `smoke-fake-aging.sh`: a throwaway copy of `tarnbeck-outdoor-shop`
   (`v12test-fake13`) with `db` pinned to 13, its seed settings 13
   lacks commented out as the brick's stack test does, the same
-  selection; the comparisons with run R (recorded on 19) become
+  selection; the comparisons with run R (recorded on 18) become
   FIGURE lines, not judged.
 - Files: `tools/gm/fill.py`, `tools/gm/history.py`,
   `tools/gm/cleanrestart.py`, `tools/fake_aging/m1_dump.sh`,
@@ -989,7 +1011,7 @@ Docker: heavy
 - Atoms: none.
 - Done when: `tarnbeck-outdoor-shop`'s copy on 13 deploys fake-aged,
   fills, restarts clean and validates (its validation on 13 met at
-  wave 3's gate, spec D813); the shop on 19 is unchanged.
+  wave 3's gate, spec D813, D814); the shop on 19 is unchanged.
   (`fixture-engines` is load-only, with its own 0.6.0 brick and a
   fictional engine 11: it never deploys.)
 - Verification: chunk checks; `smoke-fake-aging.sh` on the shop, with
