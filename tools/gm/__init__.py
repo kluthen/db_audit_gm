@@ -223,12 +223,13 @@ def _cmd_check(args):
     from . import checks
     if not (args.early_check or args.handover_check):
         return _evaluation(args, lambda d, pg: checks.check(
-            d, pg, instances=args.instance or None, since=args.since))
+            d, pg, instances=args.instance or None, since=args.since,
+            changes=args.change or None))
     from . import aging
     kind = aging.EARLY_CHECK if args.early_check else aging.HANDOVER_CHECK
-    if args.since is not None or args.instance:
-        print(f"gmctl check: --since and --instance are not for --{kind}: it checks every "
-              "planted fault from its planting (master spec 12.1)", file=sys.stderr)
+    if args.since is not None or args.instance or args.change:
+        print(f"gmctl check: --since, --instance and --change are not for --{kind}: it checks "
+              "every planted fault from its planting (master spec 12.1)", file=sys.stderr)
         return checks.ERROR
     try:
         return _evaluation(args, lambda d, pg: aging.run_check(d, pg, kind))
@@ -451,9 +452,11 @@ def build_parser():
     _scenario_args(p)
     p.set_defaults(func=_cmd_validate)
 
-    p = sub.add_parser("check", help="run every sealed check, one line per fault instance; "
-                                     "exit 0 all fixed, 1 any present, 3 any too soon, "
-                                     "2 any error. --early-check, --handover-check: the "
+    p = sub.add_parser("check", help="run every sealed check, one line per fault instance, "
+                                     "then each change's checks and downtime; exit 0 all "
+                                     "fixed or passed, 1 any present, failed or over, 3 any "
+                                     "too soon, 2 any error or unknown. --early-check, "
+                                     "--handover-check: the "
                                      "aging's checks, recorded; exit 0 passed, 1 failed, "
                                      "3 failed only on too-soon readings, 2 refused")
     _scenario_args(p)
@@ -469,6 +472,9 @@ def build_parser():
                         "report dates outside the runner (master spec 12.1)")
     p.add_argument("--instance", action="append", default=[], metavar="<id>",
                    help="run this fault instance's check only (repeatable)")
+    p.add_argument("--change", action="append", default=[], metavar="<id>",
+                   help="run this change's checks and downtime only (repeatable); with "
+                        "--instance, both selections")
     p.set_defaults(func=_cmd_check)
 
     p = sub.add_parser("snapshot", help="take the hand-over snapshot: every volume copied by its "

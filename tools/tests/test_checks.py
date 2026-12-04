@@ -389,6 +389,18 @@ class TestReadCheck(unittest.TestCase):
         self.assertEqual(result("too-soon", "present"), 1)
         self.assertEqual(result("present", "too-soon", "error"), 2)
 
+    def test_exit_order_with_changes(self):
+        # capture W3 §15.1: failed and over count as present, unknown as an error
+        def result(*verdicts):
+            return checks.CheckResult("g", [checks.CheckLine(f"f{i}", "x", v, "r")
+                                            for i, v in enumerate(verdicts)]).exit_code
+        self.assertEqual(result("fixed", "passed", "within"), 0)
+        self.assertEqual(result("too-soon", "passed"), 3)
+        self.assertEqual(result("too-soon", "failed"), 1)
+        self.assertEqual(result("fixed", "over"), 1)
+        self.assertEqual(result("failed", "unknown"), 2)
+        self.assertEqual(result("passed", "error"), 2)
+
 
 class TestEvaluationExit(unittest.TestCase):
 
@@ -418,17 +430,25 @@ class TestCheckOptions(unittest.TestCase):
                                         "--instance", "f6")
         self.assertEqual(code, 0)
         check.assert_called_once_with("s", "p", instances=["f5", "f6"],
-                                      since="2026-10-30T13:30:00Z")
+                                      since="2026-10-30T13:30:00Z", changes=None)
         code, check, _ = self.run_check()
-        check.assert_called_once_with("s", "p", instances=None, since=None)
+        check.assert_called_once_with("s", "p", instances=None, since=None, changes=None)
+
+    def test_change_reaches_check(self):
+        code, check, _ = self.run_check("--change", "orders-new-schema", "--change", "b",
+                                        "--instance", "f1")
+        self.assertEqual(code, 0)
+        check.assert_called_once_with("s", "p", instances=["f1"], since=None,
+                                      changes=["orders-new-schema", "b"])
 
     def test_not_with_the_agings_checks(self):
         for argv in (("--early-check", "--since", "2026-10-30T13:30:00Z"),
-                     ("--handover-check", "--instance", "f5")):
+                     ("--handover-check", "--instance", "f5"),
+                     ("--handover-check", "--change", "c1")):
             with self.subTest(argv=argv):
                 code, check, err = self.run_check(*argv)
                 self.assertEqual(code, 2)
-                self.assertIn("--since and --instance are not for", err)
+                self.assertIn("--since, --instance and --change are not for", err)
                 check.assert_not_called()
 
 
