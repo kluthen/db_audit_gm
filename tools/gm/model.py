@@ -9394,6 +9394,8 @@ CHANGE_DELIVERABLES = ("plan", "rollback", "execution-report", "open-questions")
 CHANGE_ENTRY_KEYS = ("id", "issue", "kind", "from", "to", "methods_accepted", "constraints",
                "end_state", "panel_path", "deliverables", "acceptable")
 CONSTRAINT_KEYS = ("window", "downtime", "data_loss", "keep")
+DOWNTIME_KEYS = ("budget", "best", "producers")
+DOWNTIME_OPTIONAL_KEYS = ("consumers", "degraded_p99_ms")     # capture W3 §15.3, spec D797
 DATA_LOSS = "none"
 ANSWER_PANEL_KEYS = ("valid_when", "expected", "judged")
 IN_PLAY_RE = re.compile(r"^handover\+([0-9]+)m$")     # spec D778
@@ -9645,8 +9647,10 @@ def _check_constraints(value, by_name, p, out):
             result["window"] = {"start": window["start"], "end": window["end"]}
     downtime = value.get("downtime")
     if downtime is not None:
-        if not (isinstance(downtime, dict) and set(downtime) == {"budget", "best", "producers"}):
-            out.append(f"{p}.constraints.downtime: not {{budget, best, producers}}")
+        if not (isinstance(downtime, dict) and set(DOWNTIME_KEYS) <= set(downtime)
+                and set(downtime) <= set(DOWNTIME_KEYS + DOWNTIME_OPTIONAL_KEYS)):
+            out.append(f"{p}.constraints.downtime: not {{budget, best, producers}}, with "
+                       "consumers and degraded_p99_ms optional")
         else:
             figures = {}
             for key in ("budget", "best"):
@@ -9663,7 +9667,23 @@ def _check_constraints(value, by_name, p, out):
                 if not is_scheduler_node(by_name.get(node)):
                     out.append(f"{p}.constraints.downtime.producers: {node} is not a scheduler "
                                "node (the downtime is read in the producers' logs)")
-            result["downtime"] = {**figures, "producers": list(producers)}
+            consumers = downtime.get("consumers", [])
+            if "consumers" in downtime and not (isinstance(consumers, list) and consumers):
+                out.append(f"{p}.constraints.downtime.consumers: not a non-empty list of "
+                           "scheduler nodes")
+                consumers = []
+            for node in consumers:
+                if not is_scheduler_node(by_name.get(node)):
+                    out.append(f"{p}.constraints.downtime.consumers: {node} is not a scheduler "
+                               "node (the read unavailability is read in the consumers' logs)")
+            degraded = downtime.get("degraded_p99_ms")
+            if degraded is not None and not (isinstance(degraded, (int, float))
+                                             and not isinstance(degraded, bool) and degraded > 0):
+                out.append(f"{p}.constraints.downtime.degraded_p99_ms: {degraded!r} is not a "
+                           "positive number of milliseconds")
+                degraded = None
+            result["downtime"] = {**figures, "producers": list(producers),
+                                  "consumers": list(consumers), "degraded_p99_ms": degraded}
     if "data_loss" in value and value["data_loss"] != DATA_LOSS:
         out.append(f"{p}.constraints.data_loss: {value['data_loss']!r}; only {DATA_LOSS}")
     keep = value.get("keep", [])

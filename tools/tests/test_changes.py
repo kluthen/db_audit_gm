@@ -69,6 +69,7 @@ class ChangeGame(DeployedGame):
 
     def check(self, **kwargs):
         kwargs.setdefault("reference", self.reference)
+        kwargs.setdefault("read_log", lambda node: "")
         return checks.check(self.scenario, "laptop", docker=self.fake, now=NOW, **kwargs)
 
     def change_runs(self):
@@ -84,8 +85,9 @@ class TestChangeChecks(ChangeGame):
         self.replies["fixture-change (v1.2 chunk 1b)"] = (0, "every table matches.\n", "")
         result = self.check()
         lines = result.text().splitlines()
-        self.assertEqual(lines[-1], f"{CID} {SCRIPT}: passed — every table matches.")
-        self.assertTrue(all(not line.startswith(CID) for line in lines[:-1]))
+        self.assertEqual(lines[-2], f"{CID} {SCRIPT}: passed — every table matches.")
+        self.assertTrue(lines[-1].startswith(f"{CID} downtime: "))
+        self.assertTrue(all(not line.startswith(CID) for line in lines[:-2]))
         run, = self.change_runs()
         self.assertEqual((run["container"], run["user"], run["argv"]),
                          (f"{self.gid}_db.1.ctr", "root", ["sh", "-s"]))
@@ -157,10 +159,11 @@ class TestChangeChecks(ChangeGame):
         self.assertEqual([line.instance for line in result.lines], ["f1"])
         self.assertEqual(self.change_runs(), [])
         result = self.check(changes=[CID])
-        self.assertTrue(all(isinstance(line, changes.ChangeLine) for line in result.lines))
-        self.assertEqual(len(result.lines), 1)
-        result = self.check(changes=[CID], instances=["f2"])
+        self.assertTrue(all(isinstance(line, (changes.ChangeLine, changes.DowntimeLine))
+                            for line in result.lines))
         self.assertEqual(len(result.lines), 2)
+        result = self.check(changes=[CID], instances=["f2"])
+        self.assertEqual(len(result.lines), 3)
         self.assertEqual(result.lines[0].instance, "f2")
 
     def test_refusals_run_nothing(self):

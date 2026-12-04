@@ -7215,7 +7215,8 @@ class TestChangeFixture(unittest.TestCase):
                          ({"node": "db", "engine": "19"}, {"node": "db", "engine": "19"}))
         self.assertEqual(change["constraints"], {
             "window": {"start": "handover+10m", "end": "handover+50m"},
-            "downtime": {"budget": 300, "best": 30, "producers": ["producer"]},
+            "downtime": {"budget": 300, "best": 30, "producers": ["producer"],
+                         "consumers": [], "degraded_p99_ms": None},
             "data_loss": "none", "keep": ["the weekly revenue report"]})
         self.assertEqual(change["panel_path"], [])
         self.assertEqual(sc.data["difficulty"]["score"], 6)
@@ -7335,6 +7336,31 @@ class TestChangeRefusals(ChangeCopyTest):
             "constraints.keep: not a list")
         self.change(constraints={"window": {"start": "14:00", "end": "handover+10m"}})
         self.assertRefused("constraints.window.start: '14:00' is not handover+<N>m")
+
+    def test_downtime_consumers_and_degraded_p99(self):
+        # capture W3 §15.3 (spec D797): both optional
+        self.change(constraints={"downtime": {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": ["db"],
+            "degraded_p99_ms": 0, "tolerance": 5}})
+        self.assertRefused("constraints.downtime: not {budget, best, producers}, with consumers "
+                           "and degraded_p99_ms optional")
+        self.change(constraints={"downtime": {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": ["db"],
+            "degraded_p99_ms": 0}})
+        self.assertRefused("constraints.downtime.consumers: db is not a scheduler node",
+                           "constraints.downtime.degraded_p99_ms: 0 is not a positive number")
+        self.change(constraints={"downtime": {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": [],
+            "degraded_p99_ms": True}})
+        self.assertRefused("constraints.downtime.consumers: not a non-empty list",
+                           "constraints.downtime.degraded_p99_ms: True is not a positive number")
+        self.change(constraints={"downtime": {
+            "budget": "1m", "best": 10, "producers": ["producer"], "consumers": ["producer"],
+            "degraded_p99_ms": 250.5}})
+        change, = self.load().answer_key["changes"]
+        self.assertEqual(change["constraints"]["downtime"], {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": ["producer"],
+            "degraded_p99_ms": 250.5})
 
     def test_checks_exist_under_gm(self):
         self.change(end_state=[{"script": "checks/absent.sh", "at_handover": "one"},

@@ -15,6 +15,8 @@ and §15.2 of specs/versions/v1.2/panel-interfaces.md, spec D797).
   else empty; `CHANGE_STOPPED_AT`, the planned outage's start, else empty.
   Figures, never the GM files' lines. A rerun that fails makes each of that
   change's lines an error, nothing run: its figures would be stale.
+- Then, for a change with `constraints.downtime`, the downtime line and its
+  figures file (`downtime.py`, §15.3 and §15.4).
 - `plan` refuses, before anything runs, an unknown or plan-only `--change`,
   a check whose node is not the game's, and a script that cannot be read.
 
@@ -48,6 +50,16 @@ class ChangeLine:
         return f"{self.change} {self.script}: {self.verdict} — {self.reason}"
 
 
+@dataclass
+class DowntimeLine:
+    figures: dict
+
+    @property
+    def verdict(self):              # within | over | unknown
+        return self.figures["verdict"]
+
+    def text(self):
+        return downtime.line_text(self.figures)
 
 
 def is_plan_only(scenario, change):
@@ -120,8 +132,8 @@ def read_line(cid, script, returncode, lines):
 
 def run(scenario_dir, playground, scenario, impl, ldir, st, docker, planned, now,
         reference=None, read_log=None):
-    """The change lines (ChangeLine), in order, for `planned` (`plan`'s).
-    `reference(changes)`
+    """The change lines (ChangeLine, DowntimeLine), in order, for `planned`
+    (`plan`'s); each downtime's figures written. `reference(changes)`
     reruns the reference migration of the schema-mapping change ids given
     (default `mapping.reference` at phase check); `read_log(node)`: a
     scheduler node's log text (default the exec path)."""
@@ -154,4 +166,8 @@ def run(scenario_dir, playground, scenario, impl, ldir, st, docker, planned, now
                                         f"the check could not be started: {exc}"))
                 continue
             lines.append(read_line(cid, script, res.returncode, output_lines(res)))
+        if (change.get("constraints") or {}).get("downtime"):
+            figures = downtime.measure(change, ldir, st, docker, now, read=read_log)
+            downtime.write_figures(ldir, figures)
+            lines.append(DowntimeLine(figures))
     return lines
