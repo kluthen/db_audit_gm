@@ -1055,3 +1055,19 @@ even with their output sent to a file. Splitting 5 into two owners kept
 - G2 still open (`dev` unchanged at 4dc2d6e9): chunk 9 dispatched on
   `dev` as is (D798), G2 a re-check later. spec-writer dispatched for
   chunk 11's notes in parallel (docs only).
+
+### Chunk 11's notes recorded (spec-writer, 83b203a2, plan v11)
+
+- D809: a mapping `key` other than the primary key stays; the
+  reference file stores each table's resolved `key`,
+  `CHANGE_EXPECTED` carries it, `rows-match.sh` orders by it.
+- D810: D786's bound restated both ways (about 1.5 s above to about
+  2 s below; further below for a producer calling less than once a
+  second); O363's text updated.
+- D811: fixture-panel fixed at wave 3's gate (the release builders;
+  the producer's roles, identity and grants; the same `db.sql` in
+  fixture-change).
+- D812: the check limits are interface (W3 §15.2); chunk 13a gets the
+  two downtime keys and the standard checks in the format skill.
+- The wave gate gains one coding-executor fix before its runs: D809's
+  key, D810's note in `downtime.py`, D811's fixture.
