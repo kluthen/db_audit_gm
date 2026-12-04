@@ -570,16 +570,23 @@ written, until v1.1 is archived.
   meet the release. Alternative: skipped for good, as a held job's runs
   are (O356). Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#105-scheduled-handouts-and-releases) §10.5.
-- **O365** (v1.2, raised 2026-12-03 after chunk 7) — The panel page's
-  lint reads `game-mode/spoiler-words`, which is dev-only, so in a
-  game clone, where GMs build scenarios, only its fault-instance half
-  runs (as built by chunk 7; it stands until ruled). Default
-  (proposed): the list moves to `tools/gm/spoiler-words`, on `main`,
-  read by both the lint and `publish.py`; it reveals nothing `main`
-  does not already carry, the GM's agent and skills naming every word.
-  Alternative: accept the fault-instance half on `main`. Owner's call
-  (what `main` carries); built by chunk 13a if moved (G7). Refs:
-  [master spec](versions/v1.2/master-spec.md#68-the-players-documentation) 6.8.
+- **O370** (v1.1 and v1.2, raised 2026-12-04 with D823) — The joint
+  release test's draft: approve it, with its defaults (proposed): two
+  games aged overnight side by side, a v1.1 game (Fogbank, a managed
+  database, requests) and a v1.2 game (a 13 source upgraded to 19
+  through the panel), each with an `aging.minimum` of at most 8 hours;
+  when `fit` refuses both on the host, the v1.2 game ages for real and
+  the v1.1 game fake; the replication and schema missions replayed
+  short the next day; the pass criteria and the steps' owners as
+  drafted. Owner's call. Refs:
+  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
+- **O371** (v1.1 and v1.2, raised 2026-12-04 with D823) — When one
+  half of the joint release test fails and the other passes: hold both
+  (default, proposed: fix, replay the failed half short, one
+  `publish-main`), or release the passing version alone. And the tags:
+  both `v1.1` and `v1.2` on the one `main` commit (default) or `v1.2`
+  only. Owner's call. Refs:
+  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
 
 ## v1.2: closed, kept until v1.2 is archived
 
@@ -658,22 +665,4 @@ the question concerns.
   the last run. Alternative: setup only, the missions' legacy tables
   kept static. Owner's call. Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#164-the-reference-migration-and-its-file) §16.4.
-- **O369** (v1.2, raised 2026-12-04 at wave 4's preflight) — Master
-  spec 8.1's players build a streaming standby on an empty node (and
-  8.2's rebuild one after an upgrade), but nothing lets `player`
-  replace a node's data directory by a base backup and start it as a
-  standby: the pair's wrappers act only within the pair, the access
-  model gives no general `postgres` shell, and the player docs forbid
-  `COPY ... TO PROGRAM`. Default (proposed): a chunk 18 inserted in
-  wave 4 before chunk 14, `postgres` 0.7.0 (no bump): a players'
-  wrapper on a node the scenario marks for it, which stops the server,
-  empties its data directory, runs `pg_basebackup` as `postgres` with
-  the players' options from an allow-list (host, port, user, slot,
-  `-C`, `-R`, `-X stream`, the checkpoint mode) and starts it; the
-  access model and `docs/player.md` amended; its interface fixed at
-  its peek. Alternatives: the replication mission out of v1.2 (master
-  spec 15's item 8 down to two plays); or the GM builds the standby and
-  the mission keeps its slot, monitoring and checks only. Owner's call
-  (the players' powers). Blocks chunk 14 (G8). Refs:
-  [master spec](versions/v1.2/master-spec.md#81-setting-up-replication) 8.1;
-  [access model](versions/v1.2/access-model.md).
+

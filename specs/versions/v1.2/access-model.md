@@ -9,7 +9,9 @@ access model; its machine actor is `panel`, named in v1.1's style; the
 request machinery. The front's open access since `bastion` 0.8.0 is
 written in (spec D675, D685), and the ports' reach (spec D686).
 Amended on 2026-12-03 against v1.1 as built (spec D770): the request
-limits option covers presses (7).
+limits option covers presses (7). Amended on 2026-12-04 by the
+owner's ruling on O369 (spec D820): the players' standby build (1, 4
+to 7, 12).
 
 It revises [v1.1's access model](../v1.1/access-model.md), the access
 model in force before v1.2, itself a delta on the access in force at
@@ -27,7 +29,9 @@ v1.2 changes three things about who may do what in a game:
 - **Change missions**: players may carry out changes on the customer's
   databases, within the rights they already had. In an in-place
   upgrade, two new wrappers let them run the upgrade as the database
-  server's own account.
+  server's own account. On a node the scenario marks for it, a third
+  lets them rebuild the node as a copy of another server, a standby
+  (spec D820).
 - **The game assistant** reads the panel and never acts through it.
 
 Not covered here:
@@ -84,6 +88,7 @@ Roles are **scoped to one game**.
 | The press log (GM-side) | `read` |
 | The scenario's declared actions | `run` |
 | The pair image's wrappers (`gm-pg-switch`, `gm-pg-upgrade`) on a pair-image node | `run` |
+| The standby build's wrapper (`gm-pg-basebackup`) on a node marked for it | `run` |
 | The change handouts (schemas, the mapping and its revision, as Markdown files) on the bastion | `read` |
 | The scheduler nodes' live operations (job run, producer pause, maintenance, release switch, repoint) | `invoke` |
 
@@ -133,6 +138,12 @@ Roles are **scoped to one game**.
 |---|---|---|---|---|---|
 | `run` | `fixable-node` | deny (by stance) | allow | deny | deny |
 
+**The standby build's wrapper**
+
+| Operation | `player` | `assistant` | `gm` | `panel` | `network-visitor` |
+|---|---|---|---|---|---|
+| `run` | `marked-node` | deny (by stance) | allow | deny | deny |
+
 **The change handouts**
 
 | Operation | `player` | `assistant` | `gm` | `panel` | `network-visitor` |
@@ -149,6 +160,7 @@ Roles are **scoped to one game**.
 | `declared` | The action is one the scenario's `panel:` declares for the button just pressed, with those arguments, from the game-wide catalogue |
 | `not-in-play` | Before the hand-over (setup, planting and aging) or after the final answer (evaluation, teardown) |
 | `fixable-node` | The node runs the pair image and its write policy is fixable; the wrappers act only within the fixed pair of data directories |
+| `marked-node` | The node's scenario chooses its option `standby_build`, its write policy is fixable, it carries one engine and it is no standby the GM built; the wrapper stops the server, empties the node's own data directory, copies another server into it with `pg_basebackup` as the database server's account, options from an allow-list, and starts it |
 
 ## 7. Denial behaviour
 
@@ -161,6 +173,7 @@ Roles are **scoped to one game**.
 | The assistant asked to press | It declines in one sentence: a request to a customer's team is the players' decision. It offers what it can do: explain the button, check the state, suggest the timing | Its stance: it never acts for the players |
 | A player asking the GM, during play, to run an action | The GM declines: during the game it only stops it. It points to the panel if one exists | The GM's stance |
 | The pair image's wrappers outside the pair's directories | The wrapper refuses, naming the allowed directories | The players get no general `postgres` shell |
+| The standby build's wrapper on a node not marked for it, or with an option off its list | The wrapper refuses before stopping anything, naming why, or the allowed options and the fixed directory | As the pair's wrappers: no general `postgres` shell, and only the node the scenario meant |
 
 Refusals are logged in the press log, and are never rate-limited: a
 retry is harmless. The one exception is the game option of v1.1's
@@ -232,7 +245,8 @@ spool or the log.
 - New resources: the `panel` CLI, the `gm-panel-press` wrapper and the
   panel's spool.
 - Players: `press` on the panel's buttons; `run` the pair image's
-  wrappers.
+  wrappers; `run` the standby build's wrapper on a marked node (spec
+  D820).
 - The assistant: `view` the panel's state and documentation, never
   `press`.
 - The GM: no new right during play; the scheduler's live operations

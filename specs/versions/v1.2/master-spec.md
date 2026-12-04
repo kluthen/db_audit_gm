@@ -350,9 +350,9 @@ What the brick needs for it:
 
 ### 5.6 What players and agents see
 
-- **The network overview's System line** reads the node's engine
-  ("PostgreSQL 13.23 on Debian 13"). Its skill reads the pin as well as
-  the brick.
+- **The network overview's Applications line** reads the node's
+  engine ("PostgreSQL 13", the pin's major); its System line stays the
+  node's OS (spec D824). Its skill reads the pin as well as the brick.
 - **The bastion's pages and the documentation site** name only the
   engines in play in the game. The catalogue is the GM's.
 - **The game assistant** reads the version from the node (section 11).
@@ -891,6 +891,9 @@ the players' own figure.
 The target is an empty standby node. The end state is a streaming
 standby with its slot, its `primary_conninfo` and its monitoring. It
 needs no engine axis and no panel. It is the first change mission.
+The players build the standby with the wrapper `gm-pg-basebackup`, on
+the node the scenario marks for it (access model 6, `marked-node`;
+spec D820).
 
 ### 8.2 PostgreSQL major upgrade (13 to 19)
 

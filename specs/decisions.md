@@ -1137,3 +1137,40 @@ Take the next number from `doc-ids`; no ID is reused.
   enum or domain columns, small tables); 14's `standby-streams.sh` on
   the primary. Now in:
   [build plan](versions/v1.2/build-plan.md#chunk-14--mission-setting-up-replication) chunks 14 to 16, waves.
+- **D820 (2026-12-04, the owner's ruling on O369, G8): the players
+  build a standby through a wrapper,** chunk 18, inserted in wave 4
+  before chunk 14, in `postgres` 0.7.0 with no bump: on a node the
+  scenario marks, it stops the server, empties the data directory, runs
+  `pg_basebackup` as `postgres` with allow-listed options and starts it.
+  Closes O369. Now in: [access model](versions/v1.2/access-model.md) 4 to 7;
+  [build plan](versions/v1.2/build-plan.md#chunk-18--postgres-070-the-players-standby-build) chunk 18, G8, waves.
+- **D821 (2026-12-04, chunk 18's peek): the marker is the brick option
+  `standby_build`, the wrapper `gm-pg-basebackup`,** refusing on a pair
+  image and a GM standby; the options and the order of its steps fixed
+  before any code. No package: `pg_basebackup` is in the image already
+  (`clone-standby`'s), so no G3 preflight. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#18-the-players-standby-build-chunk-18) §18.
+- **D822 (2026-12-04, the owner's ruling on O365, G7): the spoiler
+  words stay in `game-mode/spoiler-words`;** on `main` the page's lint
+  keeps its fault-instance half. Closes O365. Now in:
+  [build plan](versions/v1.2/build-plan.md#gates) G7, chunk 13, wave gate.
+- **D823 (2026-12-04, the owner's ruling): v1.1 and v1.2 share one
+  release test, this weekend, after wave 4 merges,** from a
+  `--no-cache --pull` rebuild of every brick, played by D817's player
+  agent, the GM agent setting up and evaluating. Real aging of at most
+  8 hours on an idle host is allowed for this one test, an exception
+  to both plans' "no real aging" and "tests under 30 minutes"; aged runs
+  stay one-off, never a standing release item. Now in:
+  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
+- **D824 (2026-12-04, chunk 13's deviation): the engine is on the
+  network overview's Applications line** ("PostgreSQL 13", the pin's
+  major), not its System line, which stays the node's OS as every
+  overview has it; master spec 5.6 meant the version the players read,
+  and the minor is the node's (the assistant reads it). No overview
+  regenerated. Now in: [master spec](versions/v1.2/master-spec.md#56-what-players-and-agents-see) 5.6.
+- **D825 (2026-12-04, with D823): G2 folded into the joint release
+  test;** v1.1's release gate runs as part of v1.2's, on one branch,
+  with both release notes and one `publish-main`; v1.1's plan points
+  there, and chunk 9's re-check against v1.1's gate is its 13 smoke.
+  Now in: [build plan](versions/v1.2/build-plan.md#release-gate) release gate, G2;
+  [v1.1's build plan](versions/v1.1/build-plan.md#release-gate).

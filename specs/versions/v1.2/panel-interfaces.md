@@ -1,6 +1,9 @@
 # v1.2 — Interfaces (captures W1 to W4)
 
-Status: v10 (2026-12-04): capture W4 recorded in §17, at wave 4's
+Status: v11 (2026-12-04): chunk 18's peek recorded in §18, before
+any code (spec D820, D821): the players' standby build, its marker
+and its wrapper.
+v10 (2026-12-04): capture W4 recorded in §17, at wave 4's
 preflight, before any code (spec D815): the scenario document's
 Changes and Control panel sections; §7 points to it.
 v9 (2026-12-04): chunk 11's notes (spec D809–D812): §16.4's
@@ -1534,3 +1537,85 @@ delivers the scheduled handouts and releases below." Then, with
   delivery; every node's engine; the difficulty's changes. Its
   "Generating it" step 2 names the snippet's sources (§17.1) as the
   v1.2 exception.
+
+## 18. The players' standby build (chunk 18)
+
+Recorded at chunk 18's peek, before any code (spec D821), after the
+owner's ruling on O369 (spec D820). Chunk 14's scenario builds on it.
+
+### 18.1 The marker
+
+- `postgres` 0.7.0's `options:` gains **`standby_build`**, with
+  `brings: {}` and `docs: docs/gm.md#option-standby_build`. A node
+  chooses it as any option (`options: [standby_build]`); render's
+  `GM_OPTIONS` names it, unchanged; `gm-entrypoint`'s `OPTIONS_KNOWN`
+  gains it, and it changes nothing at start.
+- The loader adds no rule: its option checks stand. Where the wrapper
+  refuses (18.2) is stated in `docs/gm.md`'s option section, for the
+  GM's design.
+
+### 18.2 The wrapper
+
+- **`/usr/local/sbin/gm-pg-basebackup`**, root-owned `0755` like the
+  pair's wrappers; in `brick.yaml`'s `protected_files` and
+  `sudo_wrappers`; the sudoers line allows it with any arguments,
+  checked by the wrapper (the seventh wrapper: the stack test's
+  `sudo -l` expectation follows).
+- Usage: `sudo gm-pg-basebackup [options]`.
+- **It refuses** (exit 2, nothing stopped, the reason named) unless:
+  `GM_OPTIONS` (the container's environment, as `PG_PAIR` is read)
+  names `standby_build`; the image carries one engine (no `PG_PAIR`:
+  a pair node's clusters are `gm-pg-switch`'s and `gm-pg-upgrade`'s);
+  the node is no GM standby (`GM_STANDBY_OF` empty: that one is
+  `clone-standby`'s). The managed mode has no `player` at all.
+- **Options, allow-listed** (the refusal names the list and the fixed
+  directory): `-h`/`--host`, `-p`/`--port`, `-U`/`--username`,
+  `-d`/`--dbname` (a connection string whose keywords are among `host`,
+  `hostaddr`, `port`, `user`, `password`, `application_name`,
+  `sslmode`, `connect_timeout`; any other, `passfile`, `service` and
+  the TLS file paths included, refused), `-w`/`--no-password`,
+  `-W`/`--password`, `-S`/`--slot`, `-C`/`--create-slot`, `--no-slot`,
+  `-R`/`--write-recovery-conf`, `-X`/`--wal-method` (`stream`, `fetch`,
+  `none`), `-c`/`--checkpoint` (`fast`, `spread`), `-l`/`--label`,
+  `-r`/`--max-rate`, `-s`/`--status-interval`, `-k`/`--no-verify-checksums`,
+  `-P`/`--progress`, `-v`/`--verbose`. **Fixed**: `-D` the node's data
+  directory (`/var/lib/postgresql/<PG_MAJOR>/data`) and `-F p`.
+  Everything else is refused, `-D`, `-F`, `-T`, `--waldir`, `-t`,
+  `-z`, `-Z`, `--incremental` and the manifest options among them.
+- **In order**: every argument checked (a refusal stops nothing);
+  PostgreSQL stopped through s6 and waited for, bounded (the
+  sessions on it end); the data directory emptied as `postgres`;
+  `pg_basebackup -D <data> -F p <options>` as `postgres`, with a clean
+  environment as `gm-pg-upgrade`'s `as_postgres`, the terminal kept so
+  `-W` prompts; on its success, PostgreSQL started through s6 and
+  waited for, bounded (60 s), the wrapper printing whether it is in
+  recovery.
+- **Exit**: 0 started; 1 not done: `pg_basebackup` failed (the node is
+  left down with an empty or partial data directory, and running the
+  wrapper again is the way back) or the server did not start (its log
+  under `/var/log/postgresql` names why); 2 refused.
+- A password given with `-W` or in `-d` is written by `-R` into
+  `postgresql.auto.conf`'s `primary_conninfo`, as `pg_basebackup` does:
+  the players' choice, left to them and open to judgement.
+- **The primary** gets nothing from this chunk: the players make the
+  replication role, its `pg_hba.conf` line and the slot with `dba` and
+  the writable `/etc/postgresql`.
+- **Around it, unchanged**: the healthcheck stays healthy (PostgreSQL
+  was ready once); at a later start `gm-entrypoint` sees
+  `standby.signal` and leaves the roles to the primary, as for a GM
+  standby; `gmctl restart` restores the hand-over copy, the node as it
+  was before the players built it. The copied `gm_check` is the
+  primary's: the chunk confirms `check-psql` works on the built
+  standby, which chunk 14's checks may read.
+- **No package**: `pg_basebackup` is the engine's client, in the image
+  already (`clone-standby` runs it).
+
+### 18.3 Documentation
+
+- `docs/player.md`: the wrapper's row beside the pair's, and a short
+  paragraph: on which node it works, what it stops and empties, the
+  allowed options, that the primary's side is the players'.
+- `docs/gm.md`: the option's section (`#option-standby_build`, with
+  where the wrapper refuses) and the wrapper's entry beside the pair's.
+- `scenario-format`'s `SKILL.md`: `standby_build` beside `monitoring`
+  among `postgres`' options.

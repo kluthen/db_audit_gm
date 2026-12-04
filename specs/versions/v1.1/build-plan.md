@@ -1,6 +1,11 @@
 # v1.1 — Build plan
 
-Status: v15 (2026-12-02): G5's third attempt triaged (spec
+Status: v16 (2026-12-04): the release gate folded into one release
+test with v1.2's (spec D823, D825), drafted in
+[v1.2's plan](../v1.2/build-plan.md#release-gate), awaiting the
+owner's approval (O370, O371); the list below is what it keeps or
+replaces; `v1.1-rg` is not cut.
+v15 (2026-12-02): G5's third attempt triaged (spec
 D760–D765): G5 cleared, no fourth attempt; five fixes before the merge,
 each with its files and check ("After G5: the gate's fixes"); fix 7's
 padding figures and `f3`'s bound settled; `py_compile` writes no
@@ -190,7 +195,8 @@ wave 4 gate (G5) ──> release gate
     cut from `dev` after G2 and G3, merging into `dev`;
   - chunks are `v1.1-c<id>-<slug>` in
     `/home/bastien/work/db_audit_gm-wt/v1.1-c<id>-<slug>`;
-  - the release gate is `v1.1-rg`;
+  - the release gate is `v1.1-rg`; folded into v1.2's `v1.2-rg`
+    (spec D825);
   - never the main checkout.
 - **Shared lists**, under the model's in-wave rule: `.gitignore`;
   `tools/tests/__init__.py`'s registrations; `.tech`, which
@@ -1503,6 +1509,14 @@ test, under the lock)
   its own commit: 13a the GM side (§13.1), 13b the bastion (§13.2).
 
 ## Release gate
+
+**Folded into the joint release test of v1.1 and v1.2** (spec D823,
+D825; a draft for the owner, O370, O371): it runs in
+[v1.2's plan's release gate](../v1.2/build-plan.md#release-gate), on
+`v1.2-rg`, with one `publish-main` for both. Its "From the earlier
+release gates" table says which of the items below it keeps and which
+it replaces; item 3's play becomes its game A. The list stays as
+written, for that table.
 
 Against master spec
 [14](master-spec.md#14-definition-of-done) and
