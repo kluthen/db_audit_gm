@@ -553,6 +553,8 @@ ENGINE_ID_RE = re.compile(r"^\d+(\.\d+)*$")
 ENGINE_COMPARISON_RE = re.compile(r"^\s*(>=|<=|==|>|<)\s*(\d+(?:\.\d+)*)\s*$")
 ENGINE_BUILD_ARG_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 ENGINE_RESERVED_BUILD_ARGS = ("ENGINE", "ENGINE_SOURCE")   # the build's own (capture W1 §2.2)
+PAIR_BUILD_ARG = "PAIR"             # a pair's build arguments: PAIR, PAIR_SOURCE, PAIR_<NAME>
+                                    #   (capture W3 §14.1)
 IMAGE_SUFFIX_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 ENGINE_TOKEN = "{engine}"           # a volume path's token for the node's engine (capture W1 §2.3)
 
@@ -704,15 +706,24 @@ def image_tags(definition):
 def image_build_args(definition):
     """`[(name, value)]`, the pin's build arguments (capture W1 §2.2):
     ENGINE, ENGINE_SOURCE, then the entry's source.packages in key order;
-    none for a brick without engines:, which builds as before. A pair's own
-    arguments are capture W3's (chunk 10)."""
+    none for a brick without engines:, which builds as before. A pair adds
+    PAIR, PAIR_SOURCE and the pair entry's source.packages as PAIR_<NAME>,
+    in key order (capture W3 §14.1)."""
     entry = definition.engine_entry
     if entry is None:
         return []
     source = _dict(entry.get("source"))
     packages = _dict(source.get("packages"))
-    return ([("ENGINE", definition.engine), ("ENGINE_SOURCE", str(source.get("kind")))]
+    args = ([("ENGINE", definition.engine), ("ENGINE_SOURCE", str(source.get("kind")))]
             + [(name, str(packages[name])) for name in sorted(packages)])
+    if definition.pair is None:
+        return args
+    pair_source = _dict(_dict(brick_engines(definition.data).get(definition.pair)).get("source"))
+    pair_packages = _dict(pair_source.get("packages"))
+    return (args + [(PAIR_BUILD_ARG, definition.pair),
+                    (f"{PAIR_BUILD_ARG}_SOURCE", str(pair_source.get("kind")))]
+            + [(f"{PAIR_BUILD_ARG}_{name}", str(pair_packages[name]))
+               for name in sorted(pair_packages)])
 
 
 def image_dockerfile(definition):
@@ -1685,10 +1696,14 @@ def _check_engine_pin(ref, brick, p, out):
                        f"pair_with ({', '.join(e for e in pair_with if e) or 'none'})")
         else:
             brick.pair = pid
+    # On a pair node, a volume's pair_path replaces its path (capture W3 §14.2).
     for volume in brick.data.get("volumes") or [] \
             if isinstance(brick.data.get("volumes"), list) else []:
-        if isinstance(volume, dict) and isinstance(volume.get("path"), str) \
-                and brick.engine is not None:
+        if not isinstance(volume, dict):
+            continue
+        if brick.pair is not None and isinstance(volume.get("pair_path"), str):
+            volume["path"] = volume["pair_path"]
+        if isinstance(volume.get("path"), str) and brick.engine is not None:
             volume["path"] = volume["path"].replace(ENGINE_TOKEN, brick.engine)
 
 
@@ -1790,6 +1805,7 @@ def _check_brick_engines(data, brick_dir, base, label, out):
             elif not path.is_file():
                 out.append(f"{_rel(brick_dir / dockerfile, base)}: missing file "
                            f"({p}.build.dockerfile)")
+    _check_pair_paths(data, entries, label, out)
     if len(current) != 1:
         out.append(f"{label}: engines: {len(current)} entries of status current; exactly one, "
                    "the default engine (master spec 5.2)")
@@ -1799,6 +1815,30 @@ def _check_brick_engines(data, brick_dir, base, label, out):
     if default is not None and default not in engines:
         out.append(f"{label}: technology.default_engine: {default} is not an engine of the "
                    "brick (engines:)")
+
+
+def _check_pair_paths(data, entries, label, out):
+    """`pair_path` (capture W3 §14.2): where a pair node mounts the volume, an
+    absolute path without the {engine} token; required on every {engine}
+    volume of a brick one of whose engines pairs (a non-empty pair_with)."""
+    pairs = any(isinstance(e, dict) and isinstance(e.get("pair_with"), list) and e["pair_with"]
+                for e in entries)
+    for i, volume in enumerate(data.get("volumes") or []
+                               if isinstance(data.get("volumes"), list) else []):
+        if not isinstance(volume, dict):
+            continue
+        p = f"volumes[{_item_label(volume, i)}].pair_path"
+        pair_path = volume.get("pair_path")
+        if "pair_path" in volume:
+            problem = _path_problem(pair_path)
+            if problem:
+                out.append(f"{label}: {p}: {problem}")
+            elif ENGINE_TOKEN in pair_path:
+                out.append(f"{label}: {p}: {pair_path} holds {ENGINE_TOKEN}: both engines' "
+                           "clusters live under it (capture W3 §14.2)")
+        elif pairs and ENGINE_TOKEN in str(volume.get("path", "")):
+            out.append(f"{label}: {p}: missing (the path holds {ENGINE_TOKEN} and an engine has "
+                       "a pair_with: where a pair node mounts the volume; capture W3 §14.2)")
 
 
 def _check_engine_source(source, p, label, out):
@@ -1823,6 +1863,9 @@ def _check_engine_source(source, p, label, out):
         elif arg in ENGINE_RESERVED_BUILD_ARGS:
             out.append(f"{label}: {p}.source.packages.{arg}: reserved for the build itself "
                        f"({', '.join(ENGINE_RESERVED_BUILD_ARGS)})")
+        elif arg == PAIR_BUILD_ARG or arg.startswith(f"{PAIR_BUILD_ARG}_"):
+            out.append(f"{label}: {p}.source.packages.{arg}: PAIR, PAIR_SOURCE and PAIR_* are "
+                       "the pair build's own (capture W3 §14.1)")
         if not isinstance(version, str):
             out.append(f"{label}: {p}.source.packages.{arg}: {version!r} is not a quoted package "
                        "version")
@@ -5570,6 +5613,12 @@ def _check_standbys(nodes, bricks, sdir, out):
         brick = bricks.get(name)
         if brick is not None and brick.id != POSTGRES_BRICK:
             out.append(f"{p}: node {name} runs {brick.id}: only a postgres node is a standby")
+        if brick is not None and brick.pair is not None:
+            out.append(f"{p}: node {name} is on a pair image (pair {brick.pair}): a pair node is "
+                       "no standby (spec D796)")
+        if bricks.get(primary) is not None and bricks[primary].pair is not None:
+            out.append(f"{p}: {primary} is on a pair image (pair {bricks[primary].pair}): a pair "
+                       "node has no standby (spec D796)")
         if primary == name:
             out.append(f"{p}: names the node itself")
         elif primary not in by_name:

@@ -21,6 +21,15 @@
 # FIFO only this script writes. Temporary, the slot goes with that
 # session, which ends when the FIFO closes: on every exit of this script,
 # a failure, a signal or a SIGKILL included, the slot is dropped.
+#
+# On a pair image (capture W3 §14.5; PG_PAIR in the container's
+# environment) the stream is rooted at the data volume, postgres's home:
+# the active cluster's base backup under ./<active>/data/ (before the
+# hand-over always the engine's) and the other major's ./<major>/data/
+# empty, postgres 0700, nothing else of the home. How: a plain base
+# backup into a scratch directory on the volume, then one tar of it, the
+# slot held until the tar is written; a scratch directory a SIGKILL left
+# is removed at the next run.
 set -u
 # From /, which every user can enter: PostgreSQL's programs before 14 warn on
 # stderr when they cannot enter the caller's directory (a player's home).
@@ -34,6 +43,20 @@ case $PG_MAJOR in
     ''|*[!0-9]*) echo "gm-snapshot-db: the container's environment names no engine (PG_MAJOR)" >&2; exit 1 ;;
 esac
 PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
+PG_PAIR=$(cat /run/s6/container_environment/PG_PAIR 2>/dev/null) || PG_PAIR=
+PG_HOME=/var/lib/postgresql
+other=
+if [ -n "$PG_PAIR" ]; then
+    # the other major: the pair when the engine is active, else the engine,
+    # the image's one installed major that is not the pair
+    for m in $(ls /usr/lib/postgresql); do
+        [ "$m" = "$PG_PAIR" ] || engine=$m
+    done
+    if [ "$PG_MAJOR" = "$PG_PAIR" ]; then other=${engine:-}; else other=$PG_PAIR; fi
+    case $other in
+        ''|*[!0-9]*) echo "gm-snapshot-db: the pair image names no second engine" >&2; exit 1 ;;
+    esac
+fi
 SLOT=gm_snapshot
 WAIT=30
 
@@ -58,11 +81,13 @@ slot_rows() { pg_q "SELECT count(*) FROM pg_catalog.pg_replication_slots WHERE s
 
 work=$(mktemp -d /run/gm/snapshot-db.XXXXXX) || { log "cannot create a work directory in /run/gm"; exit 1; }
 holder=
+scratch=
 cleanup() {
     # Closing the FIFO ends the holding session, and the slot with it.
     exec 3>&-
     [ -n "$holder" ] && wait "$holder" 2>/dev/null
     rm -rf "$work"
+    [ -z "$scratch" ] || as_postgres rm -rf "$scratch"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -92,11 +117,32 @@ done
 [ -n "$lsn" ] || { log "the replication slot $SLOT did not appear within ${WAIT}s"; exit 1; }
 log "temporary replication slot $SLOT reserving WAL from $lsn"
 
-# 2. The base backup, to standard output.
-as_postgres "$PGBIN/pg_basebackup" -h /run/postgresql -p 5432 -U postgres -w \
-    -D - -F tar -X fetch --checkpoint=fast --no-manifest \
-    -l "gm-snapshot-db $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-rc=$?
+# 2. The base backup, to standard output; on a pair image into the
+# scratch directory, then its tar.
+label="gm-snapshot-db $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+if [ -z "$PG_PAIR" ]; then
+    as_postgres "$PGBIN/pg_basebackup" -h /run/postgresql -p 5432 -U postgres -w \
+        -D - -F tar -X fetch --checkpoint=fast --no-manifest -l "$label"
+    rc=$?
+else
+    for d in "$PG_HOME"/.gm-snapshot.*; do
+        [ -e "$d" ] && as_postgres rm -rf "$d"
+    done
+    scratch=$(as_postgres mktemp -d "$PG_HOME/.gm-snapshot.XXXXXX") \
+        || { log "cannot create a scratch directory in $PG_HOME"; exit 1; }
+    as_postgres chmod 0755 "$scratch" \
+        && as_postgres mkdir -m 0755 "$scratch/$PG_MAJOR" "$scratch/$other" \
+        && as_postgres mkdir -m 0700 "$scratch/$other/data" \
+        || { log "cannot lay out $scratch"; exit 1; }
+    as_postgres "$PGBIN/pg_basebackup" -h /run/postgresql -p 5432 -U postgres -w \
+        -D "$scratch/$PG_MAJOR/data" -F plain -X fetch --checkpoint=fast --no-manifest -l "$label"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+        as_postgres tar --create --file=- --numeric-owner --directory="$scratch" .
+        rc=$?
+        [ "$rc" -eq 0 ] || { log "tar of the base backup failed (exit $rc); no snapshot"; exit "$rc"; }
+    fi
+fi
 if [ "$rc" -ne 0 ]; then
     log "pg_basebackup failed (exit $rc); no snapshot"
     exit "$rc"

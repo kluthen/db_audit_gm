@@ -5,6 +5,11 @@
 # release, the image as 0.6.0's; 13, legacy, built on demand, with the
 # fallbacks of 5.5 (docs/gm.md, "Engines"). The major is the image's
 # PG_MAJOR, which every script reads; the data volume's path names it.
+# Chunk 10 (capture W3 §14): 13 pairs with 19, the pair image
+# `0.7.0-pg13-19` (master spec 5.3, 8.2): both engines, the data volume at
+# its pair_path with 13/data and 19/data under it, the active cluster in
+# /var/lib/gm-state/pg-active, the players' upgrade through the wrappers
+# gm-pg-switch and gm-pg-upgrade (docs/gm.md, "The pair image").
 #
 # Version 0.6.0 (v1.1, chunk 3): 0.5.1 plus the managed mode of a Fogbank
 # Cloud `managed-db` server (v1.1 master spec 7.2 to 7.7; capture W1: the
@@ -88,7 +93,8 @@ engines:                            # v1.2 master spec 5.2 (capture W1 §1.1); t
       - trace_recovery_messages
       - vacuum_cleanup_index_scale_factor
       - vacuum_defer_cleanup_age
-    pair_with: []
+    pair_with: ["19"]               # the pair image 0.7.0-pg13-19, built when a scenario pins
+                                    #   {engine: "13", pair: "19"} (capture W3 §14.1)
     managed: false                  # no SET ON PARAMETER, CREATEROLE limits or pg_maintain
     notes: "#engine-13"
 image: 127.0.0.1:5000/dbagm/postgres:0.7.0
@@ -178,6 +184,8 @@ protected_files:
   - /usr/local/sbin/gm-validate
   - /usr/local/sbin/gm-crontab      # lists or replaces postgres's crontab (the cron daemon)
   - /usr/local/sbin/gm-snapshot-db  # root only (0700): the pgdata snapshot (snapshot: below)
+  - /usr/local/sbin/gm-pg-switch    # the pair image's active cluster (refuses on one engine)
+  - /usr/local/sbin/gm-pg-upgrade   # the pair image's initdb and pg_upgrade (refuses on one engine)
   - /usr/local/lib/gm/healthcheck
   - /usr/local/lib/gm/check-psql    # root only (0700): the sealed checks' psql as gm_check
   - /usr/local/lib/gm/clone-standby # root only (0700): load-data's clone of a standby
@@ -200,6 +208,9 @@ player_access:                      # none in the managed mode (GM_PROVIDER_KIND
     - /usr/local/sbin/gm-validate
     - /usr/local/sbin/gm-crontab    # -l, or one file read as player (any argument, checked
                                     #   by the wrapper itself; sudoers gives it no "")
+    - /usr/local/sbin/gm-pg-switch  # the pair image (capture W3 §14.4): status, off or a major;
+    - /usr/local/sbin/gm-pg-upgrade #   initdb, pg_upgrade or discard, options allow-listed by
+                                    #   the wrappers; both refuse on a single-engine image
 capabilities:                       # added back after cap_drop: ALL; no-new-privileges stays off (sudo)
   - AUDIT_WRITE                     # sudo: audit message (else a warning on every sudo)
   - CHOWN                          # entrypoint: ownership of volumes and seeded files
@@ -309,8 +320,9 @@ protected_configs:
     gid: 0
     mode: "0444"
 volumes:
-  - name: pgdata                    # the node's engine's directory (capture W1 §2.3)
-    path: /var/lib/postgresql/{engine}/data
+  - name: pgdata                    # the node's engine's directory (capture W1 §2.3); on a
+    path: /var/lib/postgresql/{engine}/data   # pair node postgres's home, holding <engine>/data
+    pair_path: /var/lib/postgresql  #   and <pair>/data (capture W3 §14.2)
   - name: pgconf
     path: /etc/postgresql
   - name: home
