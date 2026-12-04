@@ -1,0 +1,35 @@
+# Query repository of the Kilnworth Playhouse's box office (master spec 7.1;
+# template: .claude/skills/scenario-format/templates/queries.yaml).
+queries:
+  bookings.create:                   # a booking: the seats, then the performance's count, one transaction
+    transaction: {isolation: read committed}
+    steps:
+      - sql: >-
+          INSERT INTO bookings (performance_id, customer_id, booked_at, seats, price)
+          VALUES (%(performance)s, %(customer)s, %(now)s, %(seats)s, %(seats)s * 18.00)
+        params:
+          performance: {int: [1, 600]}
+          customer: {int: [1, 5000]}
+          now: {now: utc}
+          seats: {int: [1, 4]}
+      - sql: >-
+          UPDATE performances SET seats_left = greatest(seats_left - 1, 0)
+          WHERE id = %(performance)s
+        params:
+          performance: {int: [1, 600]}
+  bookings.lookup:                   # a customer's bookings
+    sql: >-
+      SELECT id, performance_id, booked_at, seats, price FROM bookings
+      WHERE customer_id = %(customer)s ORDER BY booked_at DESC LIMIT 20
+    params: {customer: {int: [1, 5000]}}
+  performances.search:               # what is on, and the seats left
+    sql: >-
+      SELECT s.title, p.starts_at, p.seats_left FROM performances p JOIN shows s ON s.id = p.show_id
+      WHERE p.show_id = %(show)s ORDER BY p.starts_at DESC LIMIT 10
+    params: {show: {int: [1, 5]}}
+  days.close:                        # the night's takings
+    sql: >-
+      INSERT INTO daily_takings (day, bookings, takings)
+      SELECT current_date - 1, count(*), coalesce(sum(price), 0) FROM bookings
+      WHERE booked_at >= current_date - 1 AND booked_at < current_date
+      ON CONFLICT (day) DO NOTHING

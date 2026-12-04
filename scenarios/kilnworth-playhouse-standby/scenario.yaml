@@ -1,0 +1,293 @@
+# scenario.yaml — the Kilnworth Playhouse's standby (v1.2 build plan, chunk
+# 14), built from .claude/skills/scenario-format/templates/scenario.yaml.
+# Authoritative, with gm/answer-key.yaml; README.md is generated from both by
+# the scenario-document skill, player/panel.md by the control-panel skill.
+#
+# A short change mission (master spec 8.1; 15 item 8): db on PostgreSQL 19
+# taking the box office's writes, an empty db-standby on 19 chosen for the
+# players' standby build (options: [standby_build], capture §18), which the
+# players turn into a streaming standby with `sudo gm-pg-basebackup`, the
+# primary's replication role, pg_hba.conf line and slot theirs to make. No
+# engine axis, no cutover; the routine panel only. Small on purpose: an
+# 8-hour aging minimum, a small data set, no monitoring node, so that it
+# deploys fake-aged in under 30 minutes. db-standby's max_connections (100)
+# is below db's (150): a standby refuses to start below its primary's, a
+# teaching point the players meet at the build (gm/notes.md).
+
+# --- Scenario information --------------------------------------------
+id: kilnworth-playhouse-standby
+version: 0.1.0
+title: A theatre's box office database given a streaming standby, the box office kept open
+date: 2026-12-04
+origin: gm-designed
+session_length_minutes: 90
+brief: brief.md
+background: >-
+  The Kilnworth Playhouse is a 220-seat theatre in the market town of
+  Kilnworth. Its box office sells tickets online and at the counter through
+  one application, which the playhouse's own small IT team runs; the box
+  office closes each day's takings at night. The application's database
+  server, db, runs PostgreSQL 19 and is the only copy of the bookings
+  between the nightly backups. After a scare last month, the playhouse has
+  had its hosting company rack a second server, db-standby, with
+  PostgreSQL 19 and nothing on it, set aside to become a copy of db. The
+  manager wants that copy following db continuously from today, without
+  closing the box office. The data file creates the database tickets and
+  the roles tickets (owner of the tables, no login) and tickets_web (the
+  box office's login).
+
+# --- Aging and difficulty ---------------------------------------------
+aging:
+  minimum: 8h                       # T0 06:00, hand-over 14:00: a morning of bookings;
+  handover_at: "14:00"              # short on purpose (spec D819)
+difficulty:
+  score: 5                          # its two fault instances, and its change worth three
+                                    # (v1.2 master spec 7.3)
+  level: normal
+
+# --- Control panel (v1.2 master spec 6.3, 6.5, 6.9) -------------------
+panel:                              # the routine panel (control-panel skill)
+  teams:
+    office: the Kilnworth Playhouse's IT team
+  buttons:
+    - id: run-job
+      team: office
+      label: Run a job now
+      description: >-
+        Asks the IT team to run one of the box office's scheduled jobs now,
+        outside its schedule, as its scheduled run does.
+      choice: {name: job, label: Job, values: jobs}
+      repeatable: true
+      actions:
+        - run-job {job}
+
+# --- Topology ---------------------------------------------------------
+networks:
+  - name: backend
+    description: the box office's SQL, the players' SSH and SQL sessions
+
+nodes:
+  - name: bastion
+    brick:
+      id: bastion
+      version: 0.10.0
+    role: bastion
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 256M
+    published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
+    seed_files:
+      README.md: player/README.md
+      story.md: player/story.md
+      issues.md: player/issues.md
+      panel.md: player/panel.md
+    knobs: []
+
+  - name: db
+    brick:
+      id: postgres
+      version: 0.7.0
+      engine: "19"
+    description: The box office's database server, PostgreSQL 19.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/db/postgresql.conf
+      pg_hba.conf: nodes/db/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 256MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 8MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 128MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 150
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/db.sql
+      databases:
+        - name: tickets
+          owner: tickets
+          tables:
+            - name: shows
+              description: the five shows of the season (id, title); primary key on id.
+            - name: performances
+              description: >-
+                600 performances (id, show_id, starts_at, seats_left), the
+                seats left updated by every booking; primary key on id.
+            - name: customers
+              description: 5 000 customers (id, name, email); primary key on id, an identity.
+            - name: bookings
+              description: >-
+                40 000 bookings (id, performance_id, customer_id, booked_at,
+                seats, price); primary key on id, an identity; indexes on
+                booked_at and customer_id.
+            - name: daily_takings
+              description: each day's bookings and takings (day, bookings, takings); primary key on day.
+
+  - name: db-standby
+    brick:
+      id: postgres
+      version: 0.7.0
+      engine: "19"
+    description: The second database server the hosting company racked, PostgreSQL 19, empty, set aside to become a copy of db.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    options: [standby_build]        # the players' standby build (capture §18; spec D820)
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/db-standby/postgresql.conf
+      pg_hba.conf: nodes/db-standby/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 256MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+
+  - name: boxoffice
+    brick:
+      id: scheduler
+      version: 0.5.0
+    description: The box office application, run by the playhouse's IT team, and its nightly job.
+    role: producer
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 128M
+    published_ports: []
+    seed_files:
+      queries.yaml: nodes/boxoffice/queries.yaml
+      jobs.yaml: nodes/boxoffice/jobs.yaml
+      schedule.yaml: nodes/boxoffice/schedule.yaml
+    knobs: []
+
+flows:
+  - from: bastion
+    to: db
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: db-standby
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: boxoffice
+    what: players' SSH sessions, read-only
+    how: ssh 22
+    cadence: interactive
+  - from: boxoffice
+    to: db
+    what: the box office's bookings, look-ups and searches, the nightly takings, as tickets_web
+    how: postgresql 5432
+    cadence: continuous, busiest 18:00-20:00
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:
+  - id: f1
+    fault:
+      id: pg-abandoned-replication-slot
+      version: 0.1.0
+    node: db
+    parameters:
+      slot-name: reports_copy
+    visibility: known
+  - id: f2
+    fault:
+      id: pg-hba-trust-remote
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: known
+
+issues:
+  - id: I1
+    complaint: >-
+      Our box office's database server, db, holds the only copy of our
+      bookings between the nightly backups. The hosting company has racked
+      a second server, db-standby, with PostgreSQL 19 and nothing on it,
+      set aside to become a copy of db. Make db-standby a standby that
+      follows db continuously, today, without closing the box office: the
+      bookings must keep coming in while you work. Tell us how we will
+      know if it stops following, and send us your plan and what you did.
+    expected_resolution: change
+    covers: [f1, f2]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 2
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    db: host-1
+    db-standby: host-1
+    boxoffice: host-1
