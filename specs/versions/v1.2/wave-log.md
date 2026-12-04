@@ -1481,3 +1481,31 @@ owner's word, with wave 2's merge.
 - A coding-leader on `v1.2-c16-schema-mission` (brief carries chunk
   15's lessons: spoiler lint on fault parameters, trap checks tested
   both ways live).
+
+### Chunk 16 merged (2026-12-04)
+
+- 42c988aa, merge 6cef976e: `scenarios/wrayholme-allotments-migration/`
+  (19 → 19, legacy `allotments` to Fenwick Data's `society`; v2 at
+  handover+10m; traps f1 JSON key variants, f2 date format changed,
+  f3 orphan rows; change `members-new-schema`: rows-match,
+  sequences-ahead, scenario check `constraints-kept.sh`; no panel, no
+  cutover).
+- Done when: loads; deploy to hand-over 1815 s (30.25 min wall, of
+  which setup 50 s, tail 10 min, hand-over 44 s; the rest the anchor
+  wait); reference setup run in `reference-members-new-schema.yaml`
+  (2.04 s, 48 orphans rejected by design); handouts and
+  `/docs/mapping-v1` at hand-over; v2 at +603 s; naive load fails all
+  three change checks, the right load passes them.
+- f2's check compared a boolean to `'t'` (reads `'true'`): fixed after
+  the run, tested both ways on a local copy, not live.
+- Checks: full suite 2273 OK (13 skipped); `sh -n`, YAML, spoiler,
+  `publish.py --check-only` clean; no `v12test-*` left.
+- To spec-writer: 8.3's topology names a release folder; left out (no
+  cutover in this mission).
+- Left for the gate: G5 play with f2 live; measured WAL rates (estimated
+  now); short-game calibration ("not measured" in the README).
+- **Figures** (chunk 16): 1 agents, 127 tool calls, 22.9M tokens in / 101k out, max context 258k, $7.76 at API prices.
+
+### Chunk 18 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c18-standby-build`.
