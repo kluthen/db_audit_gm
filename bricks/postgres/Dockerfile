@@ -60,9 +60,10 @@ ARG PG_AUDIT_PACKAGE=19.0-1.pgdg13+1
 # Empty: no pgCluu, asserted absent (13: it collects from 17 only, v1.2
 # master spec 5.5).
 ARG PG_CLUU_PACKAGE=5.0-1.pgdg13+1
-# The OpenSSL floor PostgreSQL's TLS runs on (G5: DSA-6531-1, fixed only in
-# trixie-security); the libraries come with postgresql-common.
-ARG LIBSSL_FLOOR=3.5.7-1~deb13u3
+# The OpenSSL floor PostgreSQL's TLS runs on (G5: DSA-6531-1, raised for
+# DSA-6682-1, spec D818; fixed only in trixie-security); the libraries come
+# with postgresql-common.
+ARG LIBSSL_FLOOR=3.5.10-1~deb13u1
 # zlib1g, named in the install below (v0.6 spec D588): debian:13-slim ships
 # +b1, and DSA-6613-1's fix is in trixie-security
 # only, so naming it upgrades it; the build fails below this floor.
