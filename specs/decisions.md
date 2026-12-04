@@ -1099,3 +1099,41 @@ Take the next number from `doc-ids`; no ID is reused.
   keeps R's comparisons unjudged there); the ceiling a FIGURE on 13
   (it would lose the over-eager-fill check). Technical, not the owner's.
   Now in: [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate, chunk 9.
+- **D815 (2026-12-04, wave 4's preflight): capture W4, the scenario
+  document's `## Changes` and `## Control panel`,** unnumbered, after
+  section 7 and before "Fake aging", each present only when the
+  scenario has changes, or a panel or scheduled deliveries; filled by a
+  snippet from the loader, `panelspec.expand` and `mapping.revision`;
+  the node table shows the engine. Unnumbered so no anchor of sections
+  1 to 7 moves. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#17-the-scenario-documents-changes-and-control-panel-chunk-13a) §17.
+- **D816 (2026-12-04, wave 4's preflight): chunk 13b also brings the
+  GM agent to v1.2:** `control-panel` among its helpers in both
+  dialects and in `tools/play` (a game session switched it off, though
+  setup runs it), and its "No load control" bullet in 6.10's wording.
+  The assistant's live 13 reading moves to G5 (chunk 13 has no
+  Docker). G7 unruled at 13a's start: the words stay, a later "move"
+  is a gate fix. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunk 13, G5, G7.
+- **D817 (2026-12-04, the owner may not have time to play): G5's
+  plays have a player agent in the players' seat,** a fresh session
+  outside the repository, denied its paths, given only the GM's
+  hand-over; the GM agent sets up and evaluates; the driver relays
+  verbatim. Not the game assistant: it never presses and never acts on
+  the system (master spec 11). Now in:
+  [build plan](versions/v1.2/build-plan.md#gates) G5.
+- **D818 (2026-12-04, the owner's OpenSSL ruling of the day):
+  `postgres`' `LIBSSL_FLOOR` to 3.5.10-1~deb13u1 as wave 4's gate's
+  first item,** no bump (0.7.0 unreleased), then 19, 13 and the pair
+  rebuilt `--no-cache --pull` and stack-tested before G5. No wave 4
+  chunk rebuilds the brick. Now in:
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate,
+  release gate item 4.
+- **D819 (2026-12-04, wave 4's preflight): wave 4 runs 13, 15, 16,
+  then 14, which waits for O369 (G8);** no wrapper lets the players
+  turn an empty node into a standby, and the player docs forbid
+  `COPY ... TO PROGRAM`. 15 bounded by chunks 8, 9 and 11's figures,
+  16 by chunk 12's risks (no writes to the mapped tables in play, no
+  enum or domain columns, small tables); 14's `standby-streams.sh` on
+  the primary. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-14--mission-setting-up-replication) chunks 14 to 16, waves.

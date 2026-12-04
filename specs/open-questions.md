@@ -658,3 +658,22 @@ the question concerns.
   the last run. Alternative: setup only, the missions' legacy tables
   kept static. Owner's call. Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#164-the-reference-migration-and-its-file) §16.4.
+- **O369** (v1.2, raised 2026-12-04 at wave 4's preflight) — Master
+  spec 8.1's players build a streaming standby on an empty node (and
+  8.2's rebuild one after an upgrade), but nothing lets `player`
+  replace a node's data directory by a base backup and start it as a
+  standby: the pair's wrappers act only within the pair, the access
+  model gives no general `postgres` shell, and the player docs forbid
+  `COPY ... TO PROGRAM`. Default (proposed): a chunk 18 inserted in
+  wave 4 before chunk 14, `postgres` 0.7.0 (no bump): a players'
+  wrapper on a node the scenario marks for it, which stops the server,
+  empties its data directory, runs `pg_basebackup` as `postgres` with
+  the players' options from an allow-list (host, port, user, slot,
+  `-C`, `-R`, `-X stream`, the checkpoint mode) and starts it; the
+  access model and `docs/player.md` amended; its interface fixed at
+  its peek. Alternatives: the replication mission out of v1.2 (master
+  spec 15's item 8 down to two plays); or the GM builds the standby and
+  the mission keeps its slot, monitoring and checks only. Owner's call
+  (the players' powers). Blocks chunk 14 (G8). Refs:
+  [master spec](versions/v1.2/master-spec.md#81-setting-up-replication) 8.1;
+  [access model](versions/v1.2/access-model.md).

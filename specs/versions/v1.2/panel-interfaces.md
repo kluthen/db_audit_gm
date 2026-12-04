@@ -1,6 +1,9 @@
-# v1.2 — Interfaces (captures W1, W2 and W3)
+# v1.2 — Interfaces (captures W1 to W4)
 
-Status: v9 (2026-12-04): chunk 11's notes (spec D809–D812): §16.4's
+Status: v10 (2026-12-04): capture W4 recorded in §17, at wave 4's
+preflight, before any code (spec D815): the scenario document's
+Changes and Control panel sections; §7 points to it.
+v9 (2026-12-04): chunk 11's notes (spec D809–D812): §16.4's
 tables and §15.2's `CHANGE_EXPECTED` carry each table's `key`;
 the per-second count's bound stated both ways in §6.4 and §15.3; the
 standard checks' limits a scenario designs around listed in §15.2.
@@ -21,8 +24,7 @@ points settled in the code recorded
 (spec D779–D782; O359–O361 open). v1 (2026-12-03), settled: capture W1
 of the [build plan](build-plan.md), recorded at wave 1's preflight,
 before any code (spec D774–D778). Chunks 1, 2 and 3 build to it; chunks 4, 5,
-6, 7, 8, 10 and 11 read it in later waves. Capture W4 is added here
-when its wave starts.
+6, 7, 8, 10 and 11 read it in later waves. Capture W4 is §17.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys,
@@ -517,6 +519,7 @@ it is the missions' (chunks 14 to 16).
 | §14 | chunk 10 | 13, the upgrade missions of later versions |
 | §16 | chunk 12 (before 11) | 11, 13, 16 |
 | §15 | chunk 11 | 13 (the evaluation), 15, 16 |
+| §17 | chunk 13a | 14 to 16 (their READMEs) |
 
 ## 8. The `panel` kind and a press (chunks 5, 6)
 
@@ -1365,3 +1368,169 @@ runs:                                  # oldest first
         checksums: {<column>: <md5>}
         rejects: [{key: {<legacy key column>: <value>}, column: <name> | null, reason: <text>}]
 ```
+
+## 17. The scenario document's Changes and Control panel (chunk 13a)
+
+**Capture W4 (wave 4).** Recorded at wave 4's preflight, before any
+code, against `dev` `165ced75` (wave 3 merged):
+`.claude/skills/scenario-document/` (`SKILL.md`, `template.md`),
+`tools/gm/panelspec.py` (`expand`), `tools/gm/mapping.py`
+(`load_sources`, `revision`, `revision_lines`), `tools/gm/model.py`
+(`load_scenario`, `_check_difficulty`, `CHANGE_DIFFICULTY`, the
+`changes:` loader), and fixture-panel's and fixture-change's folders.
+Chunk 13a builds it into the skill; chunks 14 to 16 generate their
+READMEs with it (spec D815).
+
+### 17.1 Where, and when present
+
+- Two unnumbered top-level sections, `## Changes` then `## Control
+  panel`, after section 7 and before `## Fake aging`, which stays last.
+  No numbered section is renumbered; no anchor of sections 1 to 7
+  moves.
+- `## Changes` is present when the answer key has `changes:`.
+  `## Control panel` is present when `scenario.yaml` has `panel:` or
+  `scheduled:` (the panel's loop delivers scheduled handouts and
+  releases with or without buttons, spec D771). Otherwise each is
+  absent, with no placeholder line: a scenario with neither gets the
+  document it got before, apart from §17.4's lines.
+- GM-side material, as the whole document. Player texts (labels,
+  descriptions, confirmations, acknowledgements, announcements) are
+  quoted beside the GM side; nothing here reaches the bastion.
+- **Never expanded by hand.** The tables come from a snippet in
+  `SKILL.md` (chunk 13a writes it, as v1.1's Fogbank snippet): the
+  scenario loaded by `model.load_scenario`, the panel from
+  `panelspec.expand`, the answer key's `panel:` and `changes:` as loaded
+  (§4), `Scenario.scheduled` (§5.1), and the revisions from
+  `mapping.load_sources`, `revision` and `revision_lines`, which write
+  nothing. Computed choices print as their token, never resolved: the
+  document holds no date of a game.
+
+### 17.2 `## Changes`
+
+Its first line: "What the players are asked to change (the answer
+key's `changes:`). Judged at the final answer by `gmctl check`: one
+line per end-state check, then the downtime line; the figures are the
+local implementation's, never this document's."
+
+One subsection per change, in the answer key's order:
+`### Change `<id>`: `<kind>`, issue `<issue>``, then a table, Item and
+Value, these rows in this order:
+
+| Item | Value |
+|---|---|
+| From | `<from.node>`, engine <from.engine>; `—` on a plan-only change |
+| To | `<to.node>`, engine <to.engine>; `—` on a plan-only change |
+| Methods accepted | each as `<method>`, comma-separated |
+| Window | `handover+<N>m` to `handover+<N>m`, or "none" |
+| Downtime | "budget <B> s, best <b> s; writes on `<producer>`, ...; reads on `<consumer>`, ... or "reads not measured"; degraded above a p99 of <ms> ms, or "degraded time listed, not judged"", or "not measured" without `downtime` |
+| Data loss | none |
+| Keep | the items, joined with "; ", or "nothing named" |
+| Deliverables | as written, comma-separated |
+| Panel path | the buttons in order, each `` `<id>` `` linked to its subsection in "Control panel", joined with " → ", or "none: not through the panel" |
+| Traps | the fault instances the issue covers, `` `<instance>` (`<fault.id>`) ``, or "none" |
+
+Seconds as loaded (§4): a budget written `5m` reads 300 s.
+
+- **A plan-only change** (`from` and `to` null; its issue expects
+  `propose`): after the table, "Plan only: judged on the report alone;
+  no end state is checked and no downtime measured." It has no
+  end-state table.
+- **The end state**: "End state, sealed change checks (§15.1), in
+  order:", then one row per `end_state` entry:
+
+  | Check | Runs on | At hand-over | Notes |
+  |---|---|---|---|
+  | `<script>` | `<on>`, or "`<to.node>` (the default)" | <exit> (0: fixed, 1: present, 3: too soon to tell) | <notes>, or — |
+
+- **Acceptable answers**: as an instance's (section 6), each present
+  item of `acceptable` on its own line.
+- **A `schema-mapping` change** adds `#### Mapping`:
+  - the sources, GM side: `mapping/v<n>.yaml`, each;
+  - the handouts: `player/mapping-v1.md` (the bastion's seed file
+    `mapping-v1.md`, also at `/docs/mapping-v1`), then each later one,
+    `player/scheduled/mapping-v<n>.md`, with the scheduled handout
+    delivering it (its `id` and `at`), or "not scheduled";
+  - the databases: `<databases.from>` → `<databases.to>`, from the
+    last source;
+  - each revision, as `revision_lines` prints it (`mapping v<a> -> v<b>:
+    ...`), verbatim in a code block;
+  - the line "Reference migration: `gmctl mapping reference`, at setup
+    before the snapshot and again at `gmctl check` (O366's default);
+    its runs are in the local implementation's `reference-<id>.yaml`,
+    never in this document."
+
+### 17.3 `## Control panel`
+
+Its first line, with `panel:`: "The players' control panel
+(`scenario.yaml`'s `panel:`, expanded; the GM side from the answer
+key's `panel:`). The players' page is `player/panel.md`, served at
+`/docs/panel-game` and generated by the `control-panel` skill; the
+generic page is served at `/docs/panel`." Without `panel:`: "No
+buttons: the scenario declares no `panel:`. The panel's loop still
+delivers the scheduled handouts and releases below." Then, with
+`panel:`:
+
+- `### Teams`: | Team | Name | Buttons |, one row per team in declared
+  order, its buttons' ids.
+- `### States`: "Initial: `<initial>`.", then | State | Name |, one row
+  per state; without states, "None: every button is stateless."
+- `### Buttons`: one row per expanded button, in expansion order
+  (§3.2):
+
+  | Button | Team | Label | From | Choice | Valid in | Moves to | Repeatable | Confirm | Delay |
+  |---|---|---|---|---|---|---|---|---|---|
+  | `<id>` | `<team>` | <label> | template `<template>`, or scenario | `<name>` (<label>): the values as written, or `computed: <token>`; — | `any`, or the states | `<state>`, or — (stateless) | yes \| no | yes \| no | <n> s, or 0 |
+
+  then `#### Button `<id>``, one per button, in the same order:
+  - **Description**: as expanded;
+  - **Confirm**: its text, when it has one;
+  - **Actions**, in order, one item each, rejoined from §3.3's form:
+    `` `<action> <arg>... <option>=<value>...` ``, placeholders kept;
+  - **Acknowledgements**: running, done and failed, as expanded;
+  - **Holds**: each `<node>/<job>`, when not empty;
+  - **GM side** (the answer key's `panel.<id>`): **Valid when**, each
+    `` `<script>` on `<on>` ``, or "none"; **Expected**, the map in one
+    line of YAML flow style, or "none"; **Judged**, its text, or "not
+    judged". Without an entry: "GM side: none.";
+  - **In a panel path**: "step <n> of change `<id>`'s panel path", when
+    a change names it.
+- `### Scheduled handouts and releases`, with or without `panel:`:
+
+  | Id | Kind | At | What |
+  |---|---|---|---|
+  | `<id>` | handout | `handover+<N>m` | `<file>`, delivered as `~/<name>`; announced: "<announce>" |
+  | `<id>` | release | `handover+<N>m` | `<release>` to `<app>`, ... (`releases/<release>/<node>/`) |
+
+  Handouts first, then releases, each in `scheduled:`'s order; "None
+  scheduled." without any. The line under it: "Due at the first
+  hand-over plus `at` (§10.5); a release is held on a frozen node and
+  deployed once it is unfrozen."
+
+### 17.4 Elsewhere in the document
+
+- **Section 1, Difficulty**: with changes, "score <score> (<n> fault
+  instances, and <c> change(s) counting three each)" (master spec 7.3,
+  `CHANGE_DIFFICULTY`).
+- **Section 3, the Nodes table**: for a brick with `engines:`, the
+  Brick column reads `` `<id>` <version>, engine <engine> `` (the engine
+  as loaded, the default filled in: §1.2), and `engine <e>, pair <p>`
+  for a pair pin; a brick without `engines:` as before.
+- **Section 5, an issue a change names**: its Covers line ends with
+  "; change `<id>` (see "Changes")".
+- **Section 7**:
+  - the starter pack names, when the bastion maps them, the game's
+    panel page `player/panel.md`, the mapping v1
+    `player/mapping-v1.md`, and the schemas `player/legacy-schema.sql`
+    and `player/target-schema.sql`;
+  - with `scheduled:` handouts, an item **Scheduled handouts**,
+    delivered during play: each `<file>`;
+  - with release folders, an item **Release folders**, mounted
+    read-only on their nodes and unreadable by `player` (§5.2): each
+    `releases/<release>/`;
+  - the GM side adds the mapping sources, `mapping/v<n>.yaml`.
+- **`SKILL.md`'s "Check by reading"** gains the v1.2 items: every
+  change with its table, end state and, for a mapping, its revisions;
+  every expanded button with its actions and GM side; every scheduled
+  delivery; every node's engine; the difficulty's changes. Its
+  "Generating it" step 2 names the snippet's sources (§17.1) as the
+  v1.2 exception.

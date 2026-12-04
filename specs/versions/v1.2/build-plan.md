@@ -1,6 +1,14 @@
 # v1.2 — Build plan
 
-Status: v14 (2026-12-04): the 13 smoke's autovacuum tell (spec D814):
+Status: v15 (2026-12-04): wave 4's preflight, capture W4 recorded in
+[panel-interfaces.md](panel-interfaces.md) §17 (spec D815–D819; O369
+open, G8): chunk 13b also brings the GM agent to v1.2 (`control-panel`
+among its helpers, 6.10's wording), the assistant's live check moved to
+G5; G5's plays have a player agent in the players' seat; `postgres`'
+`LIBSSL_FLOOR` raised at wave 4's gate; wave 4 runs 13, 15, 16, then
+14, which waits for G8; chunks 15 and 16 bounded by waves 2 and 3's
+findings.
+v14 (2026-12-04): the 13 smoke's autovacuum tell (spec D814):
 a second fix at wave 3's gate, by a coding-executor on the wave
 branch: `tells.sh`'s autovacuum rule without run R allows at most
 twice a table's dirtied rows over its threshold, plus one; the gate
@@ -158,9 +166,10 @@ once v1.1 is released (G2).
 | G2 | v1.1 released: its release gate passed and its fixes merged into `dev`; then `v1.2-plan` merged into `dev` after `doc-ids compare dev v1.2-plan` | v1.1's wave driver, owner | wave 1 (waived for its start); chunk 9's re-check (spec D798) | open |
 | G3 | Security-advisor's dependency check, preflight: `postgres` 0.7.0's 13 engine (PGDG 13.23 or the archive's exact minor, its LLVM dependency), the pair image; `scheduler` 0.5.0 and `bastion` 0.10.0 if their chunk adds a package. The post-change check at waves 2 and 3's gates, under D648's exposure class | security-advisor, called by the driver | chunks 4, 10 (3, 6 only if they add a package) | preflight done (2026-12-03): go with conditions, the pins and conditions in the wave log (wave 2, "G3 preflight"); post-change at wave 2's gate done (2026-12-03, `.tech` 6110da7c, CLEAR); the pair at wave 3's gate done (2026-12-04, `.tech` 1980ea51, CLEAR) |
 | G4 | `.tech`'s exposure class (D648), with one entry per built engine | security-advisor | the release gate | the class done by v1.1 (spec D681); the 13 entry done at wave 2's gate (2026-12-03, 6110da7c) |
-| G5 | The three fixture missions played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run: deployed, played as `player` through the panel, the CLI and the databases, evaluated by the GM agent (master spec 15, item 8) | wave 4's gate (driver, GM agent; the owner may take the player's seat) | the release gate | open |
+| G5 | The three missions (chunks 14 to 16) played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run (master spec 15, item 8; spec D817). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree). **Played by a player agent**: a fresh Claude Code session, not the game assistant (it never presses and never acts on the system, master spec 11), started in a scratch directory outside the repository with its permissions denying the checkout's and the worktrees' paths, given only the GM's hand-over message; it plays as `player` through the bastion (SSH, the panel's CLI and page, the databases) and writes its report and final answer. The driver relays the hand-over, the final answer and the feedback verbatim and adds nothing; a play whose player read a file of the repository is void and played again. In the upgrade play, a game-assistant session (`tools/play assistant --dev`) is asked the source node's version and to press a button: it reads 13 from the node and declines (item 10). Per play in the wave log: the time, the GM's verdict, the measured downtime against the budget | wave 4's gate (driver, GM agent, player agent; the owner may take the player's seat instead) | the release gate | open |
 | G6 | O354: whether `scheduler` 0.5.0 makes the fill re-raise its own refusal (v1.1's D753, scheduler side) | owner | chunk 3's scope | done (2026-12-03, spec D773): yes, in chunk 3 |
-| G7 | O365: whether the spoiler words move to `main` (`tools/gm/spoiler-words`) | owner | chunk 13a's spoiler-words line | open |
+| G7 | O365: whether the spoiler words move to `main` (`tools/gm/spoiler-words`) | owner | chunk 13a's spoiler-words line: unruled when 13a starts, 13a leaves the words where they are, and a later "move" is a fix at wave 4's gate (spec D816) | open |
+| G8 | O369: how the players turn an empty node into a streaming standby (a players' wrapper on `postgres` 0.7.0, the default; or the replication mission out of v1.2) | owner | chunk 14 (run last in wave 4, spec D819); with the default, a chunk 18 inserted before it | open |
 
 ### For the owner (G1)
 
@@ -187,7 +196,7 @@ included).
 | 1 | 1, 2, 3 | G1, G2 (waived for the start, owner 2026-12-03) | merged (0ff8ed96) |
 | 2 | 4, 6, 7, 5 | wave 1; G3 for 4 | merged (2026-12-03, `dev` 635394be) |
 | 3 | 8, 10, 12, 11, 9, 17 | wave 2; G3 for 10; a peek for 17 (inserted after the preflight, spec D805) | merged (2026-12-04, `dev` 434b88b0) |
-| 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | in progress |
+| 4 | 13, 15, 16, 14 | wave 3; G8 for 14 (spec D819). Its gate is the three short plays (G5) | in progress |
 
 ```
 G1, G2 ──> wave 1: 1 (format, loader) ──> 2 (engines in the tools, catalogue)   [capture W1: the pin, the image key and tag]
@@ -201,9 +210,9 @@ wave 2 ──> wave 3: 8 (faults and domains per engine) ──> 9 (fake aging o
                                                12 ──> 17 (bastion 0.10.0: the schema mission's handouts)
                    [capture W3: the pair (§14), the change checks and downtime (§15), the mapping and figures (§16)]
                    run in the order 8, 10, 12, 11, 9, 17
-wave 3 ──> wave 4: 13 (skills, specs, the assistant) ──> 14 (replication), 15 (upgrade), 16 (schema; after 17)
-                   [capture W4: the scenario document's Changes and Control panel sections]
-                   run in the order 13, 14, 15, 16
+wave 3 ──> wave 4: 13 (skills, specs, the agents) ──> 15 (upgrade), 16 (schema; after 17), 14 (replication; G8)
+                   [capture W4 (§17): the scenario document's Changes and Control panel sections]
+                   run in the order 13, 15, 16, 14
 wave 4 gate (G5) ──> release gate
 ```
 
@@ -231,7 +240,7 @@ wave 4 gate (G5) ──> release gate
     the seed file's name and path, and 12 is merged. 17 has no edge
     with 11 or 9: 11 calls `mapping.py` and never edits it.
   - In wave 4, 13 → 14, 13 → 15 and 13 → 16 are chains of two, fixed
-    by capture W4.
+    by capture W4 (§17). 14 runs last: it waits for G8 (spec D819).
 - **No shared source file** between chunks with no path between them:
   - wave 1: 1 `model.py`, `localimpl.py`, the templates; 2 `fit.py`,
     `deploy.py`, `render.py`'s image check, `cleanrestart.py`,
@@ -254,8 +263,8 @@ wave 4 gate (G5) ──> release gate
     keys, `check`'s options, `checks/change/`; 17, after 12,
     `bricks/bastion/`, `mapping.py`'s `check`, `test_mapping.py`,
     fixture-change's `scenario.yaml` and schema handouts;
-  - wave 4: 13 the skills, `specs/` and the assistant; 14, 15, 16
-    each its own scenario folder.
+  - wave 4: 13 the skills, `specs/`, the two agents' definitions,
+    `tools/play`; 14, 15, 16 each its own scenario folder.
 
 ## Workflow deltas
 
@@ -370,6 +379,15 @@ wave 4 gate (G5) ──> release gate
     `products` line's runs and ceiling in the wave log. Nothing else
     reruns: the change only widens a pass band, which the 19 runs
     and the campaign already pass;
+  - at wave 4, first, before any build (spec D818, the owner's OpenSSL
+    ruling of 2026-12-04): `bricks/postgres/Dockerfile`'s `ARG
+    LIBSSL_FLOOR` raised from 3.5.7-1~deb13u3 to 3.5.10-1~deb13u1, its
+    comment naming DSA-6682-1; `postgres` 0.7.0 keeps its version
+    (unreleased, no re-pin). The gate then builds 19, 13 and the pair
+    with `--no-cache --pull` (the build fails below the floor) and runs
+    their stack tests, so G5 plays on them; `bricks/health-check` keeps
+    its floor until its next version. If G7 was ruled "move" after
+    chunk 13a, its move is a fix here too (spec D816);
   - at wave 4, G5.
 
 ## Measurements and hand checks
@@ -1168,18 +1186,24 @@ Docker: light
 Status: planned
 Wave: 4
 Depends on: wave 3
-Architecture capture: W4: the scenario document's Changes and Control
-panel sections, which chunks 14 to 16's READMEs are generated with.
+Architecture capture: W4,
+[panel-interfaces.md](panel-interfaces.md) §17 (spec D815): the
+scenario document's Changes and Control panel sections and the lines
+around them, which chunks 14 to 16's READMEs are generated with.
 Docker: none
 
 - Goal: the GM designs, sets up, documents and evaluates a game with
-  engines, a panel and a change, and the assistant reads versions and
-  the panel and never presses.
+  engines, a panel and a change, with the `control-panel` skill in its
+  session and the stance's 6.10 wording; the assistant reads versions
+  and the panel and never presses.
 - Scope: in:
   - 13a: `scenario-format`, `game-master-setup` (+ `gmctl.md`),
-    `scenario-document` (its two sections), `network-overview` (the
-    System line from the engine), `game-master-evaluation` (change
-    checks, downtime, the press log), `game-master-feedback`;
+    `scenario-document` (its two sections and the lines around them,
+    W4 §17, with its snippet), `network-overview` (the System line from
+    the engine), `game-master-evaluation` (change checks, downtime, the
+    press log; on a node below 14, `check` first grants `gm_check` its
+    reads and says on standard error when it cannot, spec D813),
+    `game-master-feedback`;
     `gm-stance.md` (6.10's wording), `formats.md` (every v1.2 key,
     left as v1.1's by chunk 1: capture W1 §1, §3 to §5, spec D779),
     `concept.md`'s glossary, `bricks-and-faults.md`'s Versions family,
@@ -1201,17 +1225,29 @@ Docker: none
     mapping source with §16.1's keys, the GM-only ones marked so, and
     `templates/scenario.yaml`'s bastion seed lines `mapping-v1.md`,
     `legacy-schema.sql` and `target-schema.sql` (chunk 17; spec D807);
-    if O365 is ruled so (G7), the spoiler words moved to
+    if O365 is ruled so (G7) before 13a starts (else the words stay
+    and a later "move" is wave 4's gate's, spec D816), the spoiler
+    words moved to
     `tools/gm/spoiler-words` (out of `game-mode/`), read there by
     `panelpage.py`'s lint and `game-mode/publish.py`, with
     `game-mode/paths`' comment and the dev `CLAUDE.md` brought to it;
     every scenario's and fixture's README regenerated through the
     updated `scenario-document`, replacing chunk 3's re-pin by sed
     (spec D788);
-  - 13b: the assistant's two definitions and
-    `.claude/game-assistant.settings.json` (`panel press` and
-    `gm-panel-press` denied, `panel state` and `history` allowed), in
-    one commit.
+  - 13b, the agents (spec D816), in one commit:
+    - the assistant's two definitions and
+      `.claude/game-assistant.settings.json` (`panel press` and
+      `gm-panel-press` denied, `panel state` and `history` allowed);
+    - the game master's two definitions: `control-panel` among the
+      helpers (Claude Code's text, OpenCode's `skill:` permissions),
+      and the "No load control" bullet brought to master spec 6.10's
+      wording, as `gm-stance.md` takes it: the panel's actions and the
+      scheduled deliveries are part of the schedule, run by the game's
+      machinery; the GM never presses, never runs an action, and stops
+      the game only;
+    - `tools/play`'s `gm_skills` gains `control-panel` (a game
+      session switches every other skill off, though the setup's step
+      2 runs it); `tools/tests/test_play.py`'s `GM_HELPERS` with it.
 - Files: `.claude/skills/{scenario-format,game-master-setup,scenario-document,network-overview,game-master-evaluation,game-master-feedback}/`;
   `specs/gm-stance.md`, `specs/formats.md`, `specs/concept.md`,
   `specs/bricks-and-faults.md`; if G7 so rules, `game-mode/spoiler-words`
@@ -1220,24 +1256,34 @@ Docker: none
   tests; `scenarios/*/README.md`,
   `tools/tests/fixtures/*/README.md`; `.claude/agents/game-assistant.md`,
   `.opencode/agents/game-assistant.md`,
-  `.claude/game-assistant.settings.json`;
-  `tools/tests/test_game_assistant.py`.
+  `.claude/game-assistant.settings.json`,
+  `tools/tests/test_game_assistant.py`; `.claude/agents/game-master.md`,
+  `.opencode/agents/game-master.md`, `tools/play`,
+  `tools/tests/test_play.py`.
 - Spec sections: [master spec](master-spec.md#12-skills-and-documents-to-update)
   12, [11](master-spec.md#11-the-game-assistant),
   [6.10](master-spec.md#610-the-stance-reviewed-in-context); items 10, 11.
 - Atoms: none.
-- Done when: the skills name every new key and step, the reference
-  at setup before the snapshot among them; the assistant
-  loads in both tools, reads a 13 node's version and declines a press
-  (a headless check).
+- Done when:
+  - the skills name every new key and step, the reference at setup
+    before the snapshot among them; `fixture-change`'s and
+    `fixture-panel`'s READMEs regenerated carry §17's sections, and a
+    scenario with neither changes only by §17.4's lines;
+  - both agents load in both tools; a game session started by
+    `tools/play gm --dev` has `control-panel` enabled;
+  - the assistant declines a press in a one-turn headless session (no
+    game). Its live reading of a 13 node's version is G5's, in the
+    upgrade play (spec D816): this chunk has no Docker.
 - Verification: chunk checks.
-- Split rule: 13a the skills and specs; 13b the assistant.
+- Split rule: 13a the skills and specs; 13b the agents.
 
 ### Chunk 14 — Mission: setting up replication
 
 Status: planned
 Wave: 4
-Depends on: 13 (capture W4); waves 1–3
+Depends on: 13 (capture W4); waves 1–3; G8 (O369: the players' way to
+build a standby; with its default, chunk 18 first). Run last in wave 4
+(spec D819).
 Architecture capture: none.
 Docker: heavy
 
@@ -1247,6 +1293,14 @@ Docker: heavy
 - Scope: in: a scenario folder in `scenarios/`, its answer key with a
   `replication-setup` change and its checks, a routine panel, its
   generated documents; one short deploy and check by the chunk.
+  - `standby-streams.sh` runs on the primary, the change's
+    `from.node`: its `end_state` entry sets `on:` (its default, the
+    `to.node`, is the new standby here);
+  - the traps: picked by the chunk from `faults/` as it stands (such
+    as `pg-abandoned-replication-slot`, `pg-hba-trust-remote`,
+    `pg-archive-command-silent`, `pg-monitoring-option-absent`), each
+    meeting a step of 8.1's end state; catalogue 1's standby and slot
+    rows are upgrade traps and stay out.
 - Files: `scenarios/<the mission>/` (new).
 - Spec sections: [master spec](master-spec.md#81-setting-up-replication)
   8.1; item 8.
@@ -1270,7 +1324,23 @@ Docker: heavy
   downtime measured, traps from catalogues 1 and 3.
 - Scope: in: the scenario folder, a 13 pin (the first build of the 13
   engine), its answer key's change, panel entries and budget; one
-  short deploy and a scripted cutover by the chunk.
+  short deploy and a scripted cutover by the chunk. Bounds from waves
+  2 and 3 (spec D819):
+  - setup and fill on 13 together under 30 minutes: chunk 9 measured
+    setup 661–722 s and fill 623–683 s for the shop's 945 virtual
+    minutes on 13 (D814's autovacuum ceiling passing there); a short
+    aging minimum and a small data set, and no `vet-core` on the 13
+    node (its load is about 2.8 times 19's, chunk 8);
+  - no "forgotten standby" trap while G8 is open: the players could
+    not rebuild one;
+  - the standard checks it copies run against a 13 `from.node` for
+    the first time (chunk 11 tested them on 19): the scripted cutover
+    shows each passing and failing there; `old-node-no-writes.sh` with
+    `on: <from.node>`;
+  - the `cutover` template's `repoint-apps` between two nodes, a 13
+    and a 19, is its first live run beside a gate (fixture-panel
+    repoints to the same node): the scripted cutover shows the
+    producers writing to the target after Start.
 - Files: `scenarios/<the mission>/` (new).
 - Spec sections: [master spec](master-spec.md#82-postgresql-major-upgrade-13-to-19)
   8.2, [8.4](master-spec.md#84-coordination-through-the-panel); item 8.
@@ -1297,7 +1367,20 @@ Docker: heavy
   bastion's seed lines for the three (chunk 17), its answer key; one
   short deploy, with the reference run before the snapshot as
   `game-master-setup` says (spec D807), and a check of the delivery by
-  the chunk.
+  the chunk. Bounds from chunk 12's risks (spec D819):
+  - the mapped legacy tables take no writes during play: the reference
+    reruns at `gmctl check` on the legacy data as it stands (O366's
+    default), and its per-table copies are no single snapshot, so a
+    producer writing them would make the expected figures differ from
+    what the players loaded. The legacy application's writes, if any,
+    go to tables the mapping does not cover; no cutover through the
+    panel (8.3 makes it optional; chunk 15 covers it);
+  - no enum or domain column among the mapped legacy columns (the
+    reference's copy fails on them, loudly);
+  - tens of thousands of rows, not millions (one subtransaction per
+    row; fixture-change's 20 000 orders took 1.83 s);
+  - mapping v2's scheduled handout at `handover+<N>m` early enough to
+    be redone inside the 30-minute play.
 - Files: `scenarios/<the mission>/` (new).
 - Spec sections: [master spec](master-spec.md#83-schema-to-schema-migration-with-a-mapping)
   8.3; item 8.
@@ -1395,7 +1478,10 @@ under the lock:
 3. G5's plays stand if nothing merged since touches the panel, the
    scheduler, the bricks or the missions; otherwise the one touched is
    played again.
-4. `.tech` with the 13 entry (G4).
+4. `.tech` with the 13 entry (G4), and brought to `postgres`' OpenSSL
+   floor of wave 4's gate (spec D818) by security-advisor, who also
+   renews the OpenSSL acceptance for CVE-2026-121481 and -95690 only,
+   review 2027-02-01 (the owner's ruling of 2026-12-04).
 5. Release notes on [v1.2's page](README.md).
 6. `publish-main` from the release commit; its push only on the
    owner's word.
