@@ -1164,3 +1164,28 @@ even with their output sent to a file. Splitting 5 into two owners kept
 - **Figures** (chunk 17): 1 agent, 75 tool calls, 7.7M tokens in / 31k
   out, max context 142k, $2.76.
 - Next: the gate fix (D809–D811, D813), then the wave gate.
+
+### Wave 3 gate fix (coding-executor: 7d7ee4f6, e615f680, c353fc5f)
+
+- D809: `key` in the reference run and `CHANGE_EXPECTED`;
+  `rows-match.sh` orders by it (an old run without one falls back to
+  the primary key). D810: `downtime.py` states the bound both ways.
+- D813: `checks.check` grants `gm_check` read rights below 14
+  (`checks.read_rights_nodes`, `inject.give_node_read_rights`).
+- D811: fixture-panel's cause confirmed (`role "shop_app" does not
+  exist`; then `23502 null value in column "id"`); roles, identity
+  restarted at 20001, grants, the releases' `builders/revenue.py`.
+  `panel-stack-test.sh` no longer patches the roles itself.
+- Item 6 (`orders.placed` / `placed_at`): the legacy column made
+  `placed text` (master spec 8.3's "a date stored as text"; the mapping
+  sources, handouts and W3 §16 all describe it); fixture-change's
+  `db.sql` also creates the empty target `sales.orders`; handouts
+  unchanged.
+- Checks: unit 2273 OK (13 skipped, 820 s); panel stack 26/0, press
+  latency median 4313 ms; cutover on a fixture-panel copy deployed v2
+  (`reload status=ok`), 4 `orders.insert` errors, all inside the
+  outage; fixture-change's reference 1.83 s (20 000 rows, 0 rejected);
+  change/reference Docker tests 10 OK; `publish.py --check-only` clean.
+- Left: fixture-change's README still says `placed_at`;
+  `bricks/scheduler/docs/gm.md` states D786's bound one way only. Both
+  go to the gate.
