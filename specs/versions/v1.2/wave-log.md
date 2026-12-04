@@ -1451,3 +1451,27 @@ owner's word, with wave 2's merge.
 ### Chunk 15 dispatched (2026-12-04)
 
 - A coding-leader on `v1.2-c15-upgrade-mission`.
+
+### Chunk 15 merged (2026-12-04)
+
+- b5f582df, merge 905cad57: `scenarios/brackwater-cycles-upgrade/`
+  (13 `db` → empty 19 `db-new`, logical replication, the `cutover`
+  template, change `move-to-19`; traps f1 table without a key, f2
+  removed settings, f3 a job not held; difficulty 6).
+- Done when: loads (panel page current); fake-aged deploy to hand-over
+  20.7 min (setup 76 s); scripted cutover as `player`: every change
+  check failed then passed except `extensions.sh` (not shown failing);
+  downtime `within`, write 73 s of a 300 s budget, `in_window: false`
+  (scripted at hand-over+1m).
+- Checks: full suite 2273 OK (13 skipped); `sh -n`, YAML, `panelpage
+  --check`, `publish.py --check-only` clean.
+- Outside Files: `tools/tests/test_model.py` (the default-engine test
+  now accepts a node's pin).
+- To spec-writer: the `cutover` template's Stop/Start delays (60 s,
+  120 s, W2 §3.5) did not stretch the outage (Stop took effect in 3 s,
+  Stop→Start end 70 s); `best` set to 60s from the measure.
+- Left for the gate: G5's play inside the real window; the corrected
+  f1 (pattern) and f3 (span freeze→repoint) checks live; window
+  figures. Risks: `rows-match.sh` doesn't apply to a major upgrade,
+  so data loss rests on `old-node-no-writes`, sequences and the GM.
+- **Figures** (chunk 15): 2 agents, 152 tool calls, 28.3M tokens in / 124k out, max context 300k, $18.13 at API prices. Marked: 300k context (a long run with four live tries).

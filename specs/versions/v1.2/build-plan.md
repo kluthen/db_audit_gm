@@ -1329,7 +1329,7 @@ Docker: heavy
 
 ### Chunk 15 — Mission: an upgrade from 13 to 19 with the panel's cutover
 
-Status: in progress
+Status: merged (w4, 905cad57)
 Wave: 4
 Depends on: 13 (capture W4); waves 1–3
 Architecture capture: none.
@@ -1366,6 +1366,11 @@ Docker: heavy
   scripted cutover passes the change checks with its downtime measured.
 - Verification: chunk checks; G5's play at the gate.
 - Split rule: none expected.
+
+Record: b5f582df, merge 905cad57 (`scenarios/brackwater-cycles-upgrade/`).
+Reported to the wave log; sent to spec-writer: the `cutover` template's
+delays don't bound the outage (W2 §3.5). Left to the gate: the corrected
+f1 and f3 checks, live.
 
 ### Chunk 16 — Mission: schema to schema with a revised mapping
 
