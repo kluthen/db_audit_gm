@@ -1874,9 +1874,11 @@ case $(archiver) in "$SEG "*) pass "still not archived after the short receipt" 
 vault sh -c 'echo accept > /srv/vault/mode'
 wait_archived "$SEG2" 150 && pass "the archiver retries and ships $SEG2 once the vault accepts ($(archiver))" || fail "$SEG2 not shipped on the retry: $(archiver)"
 w=$(docker exec -u postgres "$J" sh -c 'vault-post wal x /etc/hostname; echo "rc=$?"' 2>&1 | tr '\n' ' ')
-case $w in *"no vault configured"*"rc=1 ") pass "vault-post with no vault: exit 1, no vault configured" ;; *) fail "vault-post on db2: $w" ;; esac
+# docker exec relays stdout and stderr apart: the message and "rc=" come in
+# either order
+case $w in *"no vault configured"*"rc=1 "*|*"rc=1 "*"no vault configured"*) pass "vault-post with no vault: exit 1, no vault configured" ;; *) fail "vault-post on db2: $w" ;; esac
 w=$(docker exec -u postgres "$REC" sh -c 'vault-post nightly x; echo "rc=$?"' 2>&1 | tr '\n' ' ')
-case $w in *"rc=2 ") pass "vault-post refuses a bad usage (exit 2)" ;; *) fail "vault-post usage: $w" ;; esac
+case $w in *"rc=2 "*) pass "vault-post refuses a bad usage (exit 2)" ;; *) fail "vault-post usage: $w" ;; esac
 m=$(rec stat -c '%a %U:%G' /usr/local/bin/vault-post)
 [ "$m" = "755 root:root" ] && pass "vault-post root-owned 0755, on PATH ($m)" || fail "vault-post mode: $m"
 
