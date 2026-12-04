@@ -996,3 +996,22 @@ Take the next number from `doc-ids`; no ID is reused.
   provider faults ranged `">=17"`; chunk 5's partial-deploy risk left
   a documented limit (no wave 3 chunk touches `panel.py`). Now in:
   [build plan](versions/v1.2/build-plan.md#waves) waves, chunks 8 to 13.
+- **D799 (2026-12-04, chunk 8's pause): load-data's sourced runs on a
+  source below 14.** Before each derivation, history or coherence check,
+  a source node below 14 gives `gm_check` its read rights through the
+  brick's `check-psql` (one definition of 13's read rights, already
+  unseen and incremental); nothing on 14 and later. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D800 (2026-12-04, chunk 8's pause): vet-core on 13 and the 30-minute
+  runs.** A same-output speed-up of vet-core's key-function load
+  (proved by hashed rows) and the runner's runs split; no domain range
+  (it would move six faults), no JIT change (measured no gain), no
+  longer test: a run still over 30 minutes stops the chunk for the
+  owner. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D801 (2026-12-04, chunk 8's pause): the runner's harness steps.**
+  Commented unknown settings, `scram-sha-256` written in, +1G disk, the
+  host-hygiene WARN, `too-soon`/`error` as `smoke-scenario.sh`: test
+  detail, each logged; `tools/tests/legacy-faults/` (dev-only) keeps the
+  shipped `bookshop-new-server` free of legacy overlays. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
