@@ -876,3 +876,42 @@ even with their output sent to a file. Splitting 5 into two owners kept
 - Note for chunks 14–16: a 13 game on vet-core has a slow setup (~13
   min of load at the pause); no setup budget in the spec.
 - A fresh owner resumes chunk 8 from the WIP.
+
+### Chunk 8 merged (030578a7)
+
+- 8c bf0447be: D799 in `inject.py` (`give_read_rights()` before every
+  sourced run on a source below 14; 3 tests in `test_coherence.py`);
+  D800 in vet-core's `keys.sql` (15 `vc_*` helpers as PL/pgSQL,
+  `vc_shape` constants); `extract(epoch …)::numeric` in the
+  vet-working-time purpose and its copies (13 returns double
+  precision).
+- **Runner times** (all checks passing; archive and scope end on the
+  WARN rule, another project's Docker objects changed):
+
+  | Run | 13 | 19 |
+  |---|---|---|
+  | core | 51 s | 25 s |
+  | monitor | 36 s | 33 s |
+  | campaign | 400 s | 287 s |
+  | lab | 21 s | 21 s |
+  | reports (s3 too-soon, s7, s8 present) | 1135 s | 788 s |
+  | archive + scope | 867 s | 673 s |
+  | legacy | pass | refused by `fit` (as designed) |
+
+- **vet-core rows** (load_epoch 2026-12-04T08:00Z, offset 6), the same
+  before and after, on 13 and 19: `l_c` 24178
+  `e3c1610ce59dd44cdf82fb7681ce7094`, `l_s` 2439
+  `a8fd0a33e50d9404cd22dd02369fc653`, `l_r` 16351
+  `726f85db742e97e3ee0ec5b09bc69a8d`, `l_e` 673
+  `dd10cae04ed7fc3d94f27fba7632168b`.
+- **vet-core load, bare container:** 13 367 s → 122 s; 19 115 s → 88 s.
+- Ranges for chunk 9: the 18 non-provider faults unranged, the five
+  provider faults `>=17`, the legacy faults `<15` and `<14`.
+- Unit 2183 OK. Deviations (for spec-writer, at the next revision):
+  the purpose files outside Files; D799's tests in `test_coherence.py`;
+  `reports` not split.
+- Risk: a database without PL/pgSQL would refuse `keys.sql`.
+- **Figures** (chunk 8, three agents): 412 tool calls, 77.0M tokens in
+  / 227k out, max context 314k (**over 300k**, the first owner's runner
+  cycles), $28.99.
+- Next: chunk 10.

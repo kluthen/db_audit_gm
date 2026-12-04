@@ -765,7 +765,13 @@ Docker: none
 
 ### Chunk 8 — Faults and domains per engine
 
-Status: in progress
+Status: merged (w3, 030578a7)
+Record: 3d487ecd (8a), d46fb616 (8b), bf0447be (8c), merge 030578a7.
+Reported to the wave log, for spec-writer: the `::numeric` fix on
+`extract()` also touched the vet-working-time purpose and its copies
+(aldermoor-centre, fixture-reports); D799's tests are in
+`test_coherence.py`, not `test_inject.py`; `reports` stays one game
+(under 30 minutes on 13).
 Wave: 3
 Depends on: wave 2 (chunk 4)
 Architecture capture: none.
