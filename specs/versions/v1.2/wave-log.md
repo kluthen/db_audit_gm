@@ -1016,3 +1016,42 @@ even with their output sent to a file. Splitting 5 into two owners kept
   PROGRAM` untried live, per-row subtransactions) stay unowned:
   chunk 16 will meet them; carry them into its brief.
 - Chunk 11 dispatched (v1.2-c11-change-checks).
+
+### Chunk 11 merged (a6319c6e)
+
+- 7ffca2a9 (11a, the change checks: `changes.py`, 7 scripts in
+  `checks/change/`, `check --change`), 54adae79 (11b, `downtime.py`,
+  the two answer-key keys).
+- Done when: the 7 standard checks pass and fail on
+  `v12test-chg-old/new/standby` (7/7, 16 s); a synthetic 86.3 s
+  outage reads 87 s, planned split from unplanned per minute;
+  `downtime-<id>.yaml` key order asserted.
+- **Throwaway game** (copy of fixture-panel, `v12test-chg`): run 2
+  ~8.5 min; the reference reran live (first live `COPY FROM PROGRAM`),
+  `rows-match` passed; downtime "within — write 130 s (budget 300 s,
+  best 30 s), planned 65 s, unplanned 67 s". A 65 s cutover read 63 s
+  (2 s short: the maintenance acts before its `done` mark, and only
+  seconds in which a call ended count); a ~10.2 s stop read 9 s.
+- **For spec-writer:**
+  - `CHANGE_EXPECTED` (W3 §15.2) has no `key`: a mapping `key` other
+    than the primary key would give `rows-match.sh` a false mismatch;
+    no fixture uses one;
+  - D786's bound is stated "up to about 1.5 s above"; live readings
+    can be a few seconds short;
+  - the format skill's answer-key template lacks `consumers` and
+    `degraded_p99_ms` (chunk 13a?);
+  - fixture-panel: `releases/v2` refused (`builders/revenue.py`
+    missing), so cutover-start fails; `orders.insert` fails always,
+    noise in the unplanned figure. The panel stack test (26/26)
+    doesn't reach either.
+- Check limits in the scripts' headers: `old-node-no-writes.sh` runs
+  `on: <from.node>`; replication back counts as writes;
+  `apps-on-target.sh` counts network sessions with a non-tool
+  `application_name`; the checks read every database on the node.
+- Risks: the old-node check's 15 s sample vs statistics flush delay;
+  the window starts at the hand-over minute.
+- **Figures** (chunk 11): 1 agent, 129 tool calls, 22.5M tokens in /
+  112k out, max context 279k, $7.99.
+- G2 still open (`dev` unchanged at 4dc2d6e9): chunk 9 dispatched on
+  `dev` as is (D798), G2 a re-check later. spec-writer dispatched for
+  chunk 11's notes in parallel (docs only).

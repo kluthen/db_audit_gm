@@ -902,7 +902,7 @@ Docker: heavy
 
 ### Chunk 9 — Fake aging on PostgreSQL 13
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: wave 2 (chunk 4); chunk 8 (the ranges); G2 as a re-check
 only (spec D798): v1.1's known fixes to `fill.py` (D753, D754) are on
@@ -995,7 +995,12 @@ Docker: heavy
 
 ### Chunk 11 — Change checks and the downtime measure
 
-Status: in progress
+Status: merged (w3, a6319c6e)
+Record: 7ffca2a9 (11a), 54adae79 (11b), merge a6319c6e. Reported to the
+wave log, sent to spec-writer: `CHANGE_EXPECTED` carries no `key`; a live
+reading 2 s short of D786's stated bound; the format skill lacks the two
+downtime keys; fixture-panel's `releases/v2` lacks `builders/revenue.py`
+and its `orders.insert` always fails.
 Wave: 3
 Depends on: wave 2 (chunk 5); chunk 12 (the reference and its file);
 capture W3
