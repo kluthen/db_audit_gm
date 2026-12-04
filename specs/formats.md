@@ -2256,6 +2256,131 @@ partners' database (its `target` there) stays out of the register's
 `where`. A foreign server or a transformer connection reaching a node
 not walked still reads "cannot judge".
 
+## Engines, the control panel and changes (from v1.2)
+
+v1.2's keys (master spec 5 to 9; captures W1 §1, §3 to §5 and W3 §14.2,
+§15, §16 of [panel-interfaces.md](versions/v1.2/panel-interfaces.md);
+D779, D797, D806, D807, D812). The format skill's templates hold each
+key's comment; the loader refuses what this section refuses.
+
+### Engines (master spec 5; W1 §1)
+
+- **A brick serving several majors** declares `engines:`, one entry per
+  engine: `engine` (a quoted dotted number, `"13"`; engines compare as
+  version tuples), `minor` (`"<engine>.<n>"`), `status` (`current`,
+  `supported`, `legacy`, `retired`), `upstream_eol`, `source` (`kind`,
+  `pgdg` or `pgdg-archive`, and `packages`, Dockerfile build argument
+  to package version; never `ENGINE` or `ENGINE_SOURCE`),
+  `image_suffix`, `built`, `knobs` (the fields that differ from the
+  brick's knob), `settings_removed_after`, `pair_with`, `managed`,
+  `notes`, and optionally `build: {dockerfile}`. It then has
+  `technology.default_engine`, never `technology.version`; exactly one
+  entry is `current`, built, and it is the default. A brick without
+  `engines:` keeps `technology.version`, one implicit engine
+  (`str(version)`, current, built, no suffix). The loader checks every
+  brick's `image` tag equals its `version`.
+- **A volume path** may hold `{engine}`, the node's engine
+  (`/var/lib/postgresql/{engine}/data`); on such a volume, a brick one
+  of whose engines has a non-empty `pair_with` also declares
+  `pair_path`, without the token, where a pair node mounts it
+  (`/var/lib/postgresql`; W3 §14.2).
+- **A node's pin** is `{id, version}` plus optional `engine` (the
+  brick's default when absent, which the local implementation records)
+  and `pair` (a second engine in `engine`'s `pair_with`; `engine` is the
+  one served at the hand-over). A `retired` engine is refused. A pair
+  node is no standby and has none (D796). A `managed-db` server's
+  engine sets `managed: true`.
+- **Ranges**: a fault's `applies_to.bricks[].engines` and a domain's
+  `engines:` are a list of engine ids or comparisons joined by commas
+  (`">=13,<17"`); absent, every engine. A fault instance on a node whose
+  engine is outside its range is refused, as is a `domains:` entry
+  placing a domain on such a node.
+- **The image**, one per pin: the bare tag for the current engine,
+  `<repository>:<version>-<suffix>` for another (`postgres:0.7.0-pg13`),
+  `<repository>:<version>-<suffix>-<pair>` for a pair (W1 §2).
+
+### The scenario
+
+- **`panel:`** (optional; master spec 6.3 to 6.5, 6.9; W1 §3): `teams`
+  (id to in-world name), optionally `states` (`initial`, `names`),
+  templates under `use:` (`cutover` in v1.2: `team`, `apps`, `source`
+  and `target` `{node, label}`, optional `maintenance`, `releases`
+  `{legacy, new}`, `held_jobs`, `override`) and `buttons:`, each with
+  `id`, `team`, `label`, `description`, at most one `choice` (`name`,
+  `label`, `values` a list or a computed token: `last-<n>-months`,
+  `-weeks`, `-years`, `jobs`, `jobs:<node>`), `valid_in`, `moves_to`,
+  `repeatable`, `confirm`, `actions` (the catalogue's, as strings
+  `<action> <arg>... <option>=<value>...`), `delay` (`<n>s`, `<n>m`) and
+  `ack` (`running`, `done`, `failed`). `tools/gm/panelspec.py` is the
+  only code reading it. A scenario with `panel:` maps `panel.md:
+  player/panel.md` in its bastion's `seed_files`, the page the
+  `control-panel` skill generates, which the loader refuses when stale.
+- **`scheduled:`** (optional; master spec 7.5; W1 §5): `handouts` (`id`,
+  `at` written `handover+<N>m`, `file` in the scenario folder outside
+  `gm/`, `name` delivered as `~player/<name>`, `announce`) and
+  `releases` (`id`, `at`, `apps` scheduler nodes, `release`), from the
+  release folders `releases/<release>/<node>/` (each a scheduler
+  repository: `queries.yaml`, optional `builders/`, `scripts/`,
+  `jobs.yaml`).
+- **Issues** may expect `change` (an answer key's change names the
+  issue; `propose` for a plan-only change).
+- **The mapping sources**, `mapping/v<n>.yaml`, numbered from 1 without
+  a gap (W3 §16.1): `databases` (`{from, to}`, GM-only), `tables`
+  (per legacy table its `new_table`, a `<schema.table>` or `null`, an
+  optional GM-only `key`, and `rows`, each with the players' columns
+  `old_field`, `old_type`, `new_field`, `new_type`, `notes` and an
+  optional GM-only `sql`) and optional GM-only `added_tables`. Their
+  handouts, `player/mapping-v1.md` and `player/scheduled/mapping-v<n>.md`,
+  are written by `gmctl mapping render`, each ending with its source's
+  digest; a stale one is refused. A scenario with sources maps
+  `mapping-v1.md: player/mapping-v1.md` on its bastion (D806); the
+  schemas `legacy-schema.sql` and `target-schema.sql` are optional
+  seed files of `bastion` 0.10.0 (D807).
+- **The difficulty**: each change counts three in the score.
+
+### The answer key
+
+- **`panel:`** (optional, exactly with the scenario's `panel:`; W1 §4):
+  keyed by declared button ids, each with optional `valid_when` (checks
+  under `gm/`, a path or `{script, on}`; recorded at each press, never
+  blocking, never shown), `expected` (a free map) and `judged`.
+- **`changes:`** (optional; master spec 7.1, 7.3; W1 §4): each change's
+  `id`, `issue`, `kind` (`pg-major-upgrade`, `schema-mapping`,
+  `replication-setup`), `from` and `to` (`{node, engine}`; absent only
+  on a plan-only change), `methods_accepted`, `constraints` (`window`
+  `{start, end}` in `handover+<N>m`; `downtime` with `budget` and
+  `best` in seconds or `<n>s`, `<n>m`, `producers` (scheduler nodes)
+  and, optional (W3 §15.3, D797, D812), `consumers` (scheduler nodes
+  whose reads are measured) and `degraded_p99_ms`; `data_loss: none`;
+  `keep`), `end_state` (sealed check entries, scripts under `gm/`, `on`
+  defaulting to `to.node`), `panel_path`, `deliverables` (a subset of
+  `plan`, `rollback`, `execution-report`, `open-questions`) and
+  `acceptable`. A `schema-mapping` change needs `mapping/v1.yaml`.
+- **The standard change checks** (W3 §15.2, D812): `checks/change/` at
+  the repository's root (`engine.sh`, `rows-match.sh`,
+  `sequences-ahead.sh`, `extensions.sh`, `standby-streams.sh`,
+  `apps-on-target.sh`, `old-node-no-writes.sh`), copied into a
+  scenario's `gm/checks/`, reading the variables `CHANGE_ID`,
+  `CHANGE_KIND`, `CHANGE_FROM_NODE`, `CHANGE_FROM_ENGINE`,
+  `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE`, `CHANGE_EXPECTED` and
+  `CHANGE_STOPPED_AT`; `old-node-no-writes.sh` runs only with `on:
+  <from.node>`. Their limits are the format skill's.
+
+### The local implementation
+
+- `implementation.yaml`'s `nodes.<node>.brick` records the pin with its
+  `engine` (`pair` when set), and `nodes.<node>.image` the image key; a
+  file written before v1.2 reads as the brick's default engine.
+- A game with a panel or scheduled deliveries: the press log
+  `panel-events.yaml` (one-line JSON events: `request`, `outcome`,
+  `press`, `action` with its `outage` marks, `state`, `complete`,
+  `handout`, `release`; W2 §13), rotated to `panel-events-<stamp>.yaml`
+  by a restart, and `panel-status.json`, the loop's last round.
+- A change with a downtime budget: `downtime-<change id>.yaml`, written
+  at each `gmctl check` (W3 §15.4). A `schema-mapping` change:
+  `reference-<change id>.yaml`, the reference migration's runs, `setup`
+  then `check` (W3 §16.4).
+
 ## Versions and pins (D57–D62, D72, D75, D86, D100, D229)
 
 A scenario pins every brick and fault it uses by id and version: each
@@ -2280,6 +2405,10 @@ pin that does not match the definition's `version`.
   0.4.0 and `scheduler` to 0.2.0: every scenario with a `postgres` node
   pins 0.4.0, every scenario with a scheduler node 0.2.0, and every fault
   applying to either adds the new version to `applies_to` (D206, D215).
+- **Engines** (from v1.2, master spec 5.3): a node's pin gains
+  `engine` (and `pair`), the brick's default when absent, so every pin
+  written before v1.2 stays valid. One brick version covers all its
+  engines: adding, removing or changing an engine bumps the brick.
 - **Faults never bump** (D60). A fault keeps its version whatever changes
   in its folder (injection, sealed check, acceptance criteria,
   `applies_to`); git history is the record. A fault pin therefore names

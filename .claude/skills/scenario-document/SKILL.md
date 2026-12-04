@@ -8,7 +8,7 @@ description: Use whenever a db_audit_gm scenario's README.md (the scenario docum
 A scenario's `README.md` is its **scenario document**: the readable whole
 of the scenario, for the GM and the lead. It is **generated** from the two
 authoritative files, `scenario.yaml` and `gm/answer-key.yaml`, with this
-skill's [template](template.md). This is its **v1.1 version**, expected
+skill's [template](template.md). This is its **v1.2 version**, expected
 to evolve as games are played; when a game shows the document
 is missing something, change the template and this skill together, and
 the [format skill](../scenario-format/SKILL.md)'s templates first if the
@@ -45,7 +45,11 @@ items" below) and v1.1's (`specs/versions/v1.1/master-spec.md` 11, with
 capture W4, `specs/versions/v1.1/fogbank-interfaces.md` §12: the
 "Fogbank Cloud" subsection, a server's resources line and placement row,
 an instance's expected types, saving and the node its sealed check runs
-on; see "The v1.1 items (Fogbank Cloud)" below). The template's sections follow the keys of the
+on; see "The v1.1 items (Fogbank Cloud)" below) and v1.2's
+(`specs/versions/v1.2/master-spec.md` 12, with capture W4,
+`specs/versions/v1.2/panel-interfaces.md` §17: the "Changes" and
+"Control panel" sections, a node's engine, the difficulty's changes and
+the starter pack's v1.2 files; see "The v1.2 items" below). The template's sections follow the keys of the
 format skill's
 [scenario.yaml](../scenario-format/templates/scenario.yaml) and
 [answer-key.yaml](../scenario-format/templates/answer-key.yaml) templates,
@@ -88,6 +92,10 @@ so the document is filled field by field.
   `provider:`): `tools/gm/fogbank.py`'s ladder or prices, a server
   brick's `footprint.reservations.disk`, or a fault definition's
   `sealed_check.on`; in the same change.
+- After a change to what the v1.2 items read (a scenario with
+  `panel:`, `scheduled:` or `changes:`): a mapping source
+  `mapping/v<n>.yaml`, or `tools/gm/panelspec.py`'s templates or
+  texts; in the same change.
 - Before deploying, when `README.md` is missing or does not match the
   authoritative files (its scenario version, or any value, differs).
 - After this template changes, for the scenarios the GM is about to use.
@@ -132,6 +140,12 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
    brick `footprint.reservations.disk`, and a fault definition's
    `sealed_check.on`; and in any scenario, for a check that judges runs
    or triggers, whether its fault definition has `applies_to.purposes`.
+   From v1.2, the "Changes" and "Control panel" sections come from the
+   snippet of "The v1.2 items" below, which reads the scenario through
+   `model.load_scenario`, the expanded panel (`panelspec.expand`), the
+   answer key's `panel:` and `changes:` as loaded, `Scenario.scheduled`
+   and the mapping sources (`mapping.load_sources`, `revision`,
+   `revision_lines`); a node's engine is the pin as loaded.
 3. **Copy [template.md](template.md)** to `scenarios/<id>/README.md` and
    fill it top to bottom. Each section names the keys it comes from.
    Repeat a block once per entry where its comment says so, in the order
@@ -192,6 +206,11 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
      server's resources line and placement row; each instance's expected
      types, saving and `Run on` line; in a scenario without it, none of
      these;
+   - from v1.2: every change with its table, its end state and, for a
+     mapping, its revisions; every expanded button with its actions and
+     its GM side; every scheduled delivery; every node's engine in the
+     Nodes table; the difficulty's changes; in a scenario with neither
+     `changes:`, `panel:` nor `scheduled:`, neither section;
    - every value matches its key (versions pinned, knobs' initial values
      and envelopes, reservations, placement);
    - each file path it names exists in the folder (`local/` excepted: it
@@ -705,6 +724,257 @@ On Fogbank's example (`skerrow-ferries-cloud`) it prints a monthly bill of
 30-day period, and 393.00 € after the expected changes. Regenerate the
 document when `tools/gm/fogbank.py`'s ladder or prices change, for every
 scenario with servers.
+
+## The v1.2 items (engines, the control panel, changes)
+
+Capture W4 (`specs/versions/v1.2/panel-interfaces.md` §17; spec D815).
+Two unnumbered top-level sections, `## Changes` then `## Control
+panel`, after section 7 and before `## Fake aging`, which stays last; no
+numbered section is renumbered and no anchor of sections 1 to 7 moves.
+`## Changes` is present when the answer key has `changes:`; `## Control
+panel` when `scenario.yaml` has `panel:` or `scheduled:` (the panel's
+loop delivers the scheduled handouts and releases with or without
+buttons). Otherwise each is absent, with no placeholder line: **a
+scenario with neither gets the document it got before, apart from the
+lines below.** Both are GM-side material, as the whole document: the
+player texts (labels, descriptions, confirmations, acknowledgements,
+announcements) are quoted beside the GM side, and nothing here reaches
+the bastion.
+
+- **Section 1, Difficulty**: with changes, "score <score> (<n> fault
+  instances, and <c> change(s) counting three each)" (master spec 7.3,
+  `model.CHANGE_DIFFICULTY`).
+- **Section 3, the Nodes table**: for a brick with `engines:`, the
+  Brick column reads `` `<id>` <version>, engine <engine> `` (the engine
+  as loaded, the brick's default filled in), and `` `<id>` <version>,
+  engine <engine>, pair <pair> `` for a pair pin; a brick without
+  `engines:` as before.
+- **Section 5, an issue a change names**: its Covers line ends with
+  "; change `<id>` (see "Changes")".
+- **Section 7**: the starter pack names, when the bastion maps them, the
+  game's panel page `player/panel.md`, the mapping v1
+  `player/mapping-v1.md` and the schemas `player/legacy-schema.sql` and
+  `player/target-schema.sql`; with `scheduled:` handouts, an item
+  **Scheduled handouts**, delivered during play, each `<file>`; with
+  release folders, an item **Release folders**, mounted read-only on
+  their nodes and unreadable by `player`, each `releases/<release>/`;
+  and the GM side adds the mapping sources, `mapping/v<n>.yaml`.
+
+**The two sections are never expanded by hand.** Run this from the
+repository's root, with the scenario folder as its argument, and copy
+its output in place of the template's "Changes" and "Control panel"
+blocks. It reads the scenario through `model.load_scenario`, the panel
+through `panelspec.expand`, the answer key's `panel:` and `changes:` as
+loaded, `Scenario.scheduled`, and the revisions through
+`mapping.load_sources`, `revision` and `revision_lines`, which write
+nothing. A computed choice prints as its token, never resolved: the
+document holds no date of a game.
+
+```sh
+python3 - scenarios/<id> <<'PY'
+import sys
+import yaml
+from pathlib import Path
+from tools.gm import model, panelspec, mapping
+
+folder = Path(sys.argv[1])
+sc = model.load_scenario(folder)
+key, data = sc.answer_key, sc.data
+panel = panelspec.expand(sc)
+sched = sc.scheduled
+insts = {i["id"]: i for i in data.get("fault_instances") or []}
+issues = {i["id"]: i for i in data.get("issues") or []}
+gm_panel = key.get("panel") or {}
+changes = key.get("changes") or []
+code = lambda x: f"`{x}`"
+EXITS = "(0: fixed, 1: present, 3: too soon to tell)"
+ACCEPT = ("diagnosis", "proposal", "fix", "improvement")
+
+def action_text(a):
+    words = [a["action"], *a["args"], *(f"{k}={v}" for k, v in a["options"].items())]
+    return code(" ".join(str(w) for w in words))
+
+def choice_text(c):
+    if not c:
+        return "—"
+    v = c["values"]
+    vals = f"computed: {v['computed']}" if isinstance(v, dict) else ", ".join(v)
+    return f"{code(c['name'])} ({c['label']}): {vals}"
+
+path_step = {}
+for ch in changes:
+    for n, b in enumerate(ch.get("panel_path") or [], 1):
+        path_step.setdefault(b, []).append(f"step {n} of change {code(ch['id'])}'s panel path")
+
+if changes:
+    print("## Changes\n")
+    print("What the players are asked to change (the answer key's `changes:`). Judged at the "
+          "final answer by `gmctl check`: one line per end-state check, then the downtime "
+          "line; the figures are the local implementation's, never this document's.")
+    for ch in changes:
+        fr, to, cons = ch.get("from"), ch.get("to"), ch.get("constraints") or {}
+        print(f"\n### Change {code(ch['id'])}: {code(ch['kind'])}, issue {code(ch['issue'])}\n")
+        print("| Item | Value |\n|---|---|")
+        side = lambda e: f"{code(e['node'])}, engine {e['engine']}" if e else "—"
+        print(f"| From | {side(fr)} |\n| To | {side(to)} |")
+        print(f"| Methods accepted | {', '.join(code(m) for m in ch['methods_accepted'])} |")
+        w = cons.get("window")
+        win = f"{code(w['start'])} to {code(w['end'])}" if w else "none"
+        print(f"| Window | {win} |")
+        d = cons.get("downtime")
+        if d:
+            reads = (f"reads on {', '.join(code(n) for n in d['consumers'])}"
+                     if d.get("consumers") else "reads not measured")
+            deg = (f"degraded above a p99 of {d['degraded_p99_ms']} ms"
+                   if d.get("degraded_p99_ms") is not None else "degraded time listed, not judged")
+            dt = (f"budget {d['budget']} s, best {d['best']} s; writes on "
+                  f"{', '.join(code(n) for n in d['producers'])}; {reads}; {deg}")
+        else:
+            dt = "not measured"
+        print(f"| Downtime | {dt} |")
+        print(f"| Data loss | {cons.get('data_loss') or 'none'} |")
+        print(f"| Keep | {'; '.join(cons.get('keep') or []) or 'nothing named'} |")
+        print(f"| Deliverables | {', '.join(ch['deliverables'])} |")
+        pp = ch.get("panel_path") or []
+        links = " → ".join(f"[{code(b)}](#button-{b})" for b in pp)
+        print(f"| Panel path | {links or 'none: not through the panel'} |")
+        covers = issues.get(ch["issue"], {}).get("covers") or []
+        traps = ", ".join(f"{code(i)} ({code(insts[i]['fault']['id'])})" for i in covers)
+        print(f"| Traps | {traps or 'none'} |")
+        if fr is None and to is None:
+            print("\nPlan only: judged on the report alone; no end state is checked and no "
+                  "downtime measured.")
+        elif ch.get("end_state"):
+            print("\nEnd state, sealed change checks (§15.1), in order:\n")
+            print("| Check | Runs on | At hand-over | Notes |\n|---|---|---|---|")
+            for e in ch["end_state"]:
+                on = code(e["on"]) if e.get("on") else f"{code(to['node'])} (the default)"
+                print(f"| {code(e['script'])} | {on} | {e['at_handover']} {EXITS} | "
+                      f"{e.get('notes') or '—'} |")
+        acc = ch.get("acceptable") or {}
+        print("\nAcceptable answers:\n")
+        for k in [*ACCEPT, *(k for k in acc if k not in ACCEPT)]:
+            if acc.get(k):
+                print(f"- **{k.capitalize()}**: {' '.join(str(acc[k]).split())}")
+        if ch["kind"] == mapping.SCHEMA_MAPPING:
+            sources = mapping.load_sources(folder)
+            last = sources[max(sources)][0]
+            handouts = {h["file"]: h for h in sched["handouts"]}
+            print("\n#### Mapping\n")
+            print(f"- Sources, GM side: {', '.join(code(mapping.source_rel(n)) for n in sources)}.")
+            hs = [f"{code(mapping.FIRST_HANDOUT)} (the bastion's seed file "
+                  f"{code(mapping.FIRST_SEED)}, also at `/docs/mapping-v1`)"]
+            for n in list(sources)[1:]:
+                rel = mapping.handout_rel(n)
+                h = handouts.get(rel)
+                at = code(f"handover+{h['at']}m") if h else None
+                hs.append(f"{code(rel)}, " + (f"delivered by the scheduled handout {code(h['id'])} "
+                          f"at {at}" if h else "not scheduled"))
+            print(f"- Handouts: {'; '.join(hs)}.")
+            db = last.get("databases") or {}
+            print(f"- Databases: {code(db.get('from'))} → {code(db.get('to'))}, from the last source.")
+            ns = list(sources)
+            if len(ns) > 1:
+                print("- Revisions:\n\n  ```")
+                for a, b in zip(ns, ns[1:]):
+                    for line in mapping.revision_lines(mapping.revision(sources[a][0], sources[b][0]), a, b):
+                        print(f"  {line}")
+                print("  ```\n")
+            print("- Reference migration: `gmctl mapping reference`, at setup before the snapshot "
+                  "and again at `gmctl check` (O366's default); its runs are in the local "
+                  f"implementation's `reference-{ch['id']}.yaml`, never in this document.")
+
+if panel or data.get("scheduled"):
+    print("\n## Control panel\n")
+    if panel:
+        print("The players' control panel (`scenario.yaml`'s `panel:`, expanded; the GM side "
+              "from the answer key's `panel:`). The players' page is `player/panel.md`, served "
+              "at `/docs/panel-game` and generated by the `control-panel` skill; the generic "
+              "page is served at `/docs/panel`.")
+        btns = panel["buttons"]
+        print("\n### Teams\n\n| Team | Name | Buttons |\n|---|---|---|")
+        for t, name in panel["teams"].items():
+            print(f"| {code(t)} | {name} | "
+                  f"{', '.join(code(b['id']) for b in btns if b['team'] == t) or '—'} |")
+        print("\n### States\n")
+        st = panel["states"]
+        if st["names"]:
+            print(f"Initial: {code(st['initial'])}.\n\n| State | Name |\n|---|---|")
+            for s, name in st["names"].items():
+                print(f"| {code(s)} | {name} |")
+        else:
+            print("None: every button is stateless.")
+        print("\n### Buttons\n")
+        print("| Button | Team | Label | From | Choice | Valid in | Moves to | Repeatable "
+              "| Confirm | Delay |\n|---|---|---|---|---|---|---|---|---|---|")
+        yn = lambda x: "yes" if x else "no"
+        for b in btns:
+            vi = b["valid_in"] if b["valid_in"] == "any" else ", ".join(code(s) for s in b["valid_in"])
+            frm = f"template {code(b['template'])}" if b["template"] else "scenario"
+            delay = f"{b['delay']} s" if b["delay"] else "0"
+            print(f"| {code(b['id'])} | {code(b['team'])} | {b['label']} | {frm} | "
+                  f"{choice_text(b['choice'])} | {vi} | "
+                  f"{code(b['moves_to']) if b['moves_to'] else '— (stateless)'} | "
+                  f"{yn(b['repeatable'])} | {yn(b['confirm'])} | {delay} |")
+        for b in btns:
+            print(f"\n#### Button {code(b['id'])}\n")
+            print(f"- **Description**: {' '.join(b['description'].split())}")
+            if b["confirm"]:
+                print(f"- **Confirm**: {b['confirm']}")
+            print("- **Actions**, in order:")
+            for a in b["actions"]:
+                print(f"  - {action_text(a)}")
+            ack = b["ack"]
+            print(f"- **Acknowledgements**: running \"{ack['running']}\"; done \"{ack['done']}\"; "
+                  f"failed \"{ack['failed']}\"")
+            if b["holds"]:
+                print(f"- **Holds**: {', '.join(code(h) for h in b['holds'])}")
+            g = gm_panel.get(b["id"])
+            if g is None:
+                print("- **GM side**: none.")
+            else:
+                vw = ", ".join(f"{code(v['script'])} on {code(v['on'])}" for v in g["valid_when"])
+                ex = (yaml.safe_dump(g["expected"], default_flow_style=True, width=10**6).strip()
+                      if g.get("expected") else None)
+                print(f"- **GM side**: **Valid when** {vw or 'none'}; **Expected** "
+                      f"{code(ex) if ex else 'none'}; **Judged** {g.get('judged') or 'not judged'}")
+            for line in path_step.get(b["id"], []):
+                print(f"- **In a panel path**: {line}")
+    else:
+        print("No buttons: the scenario declares no `panel:`. The panel's loop still delivers "
+              "the scheduled handouts and releases below.")
+    print("\n### Scheduled handouts and releases\n")
+    rows = []
+    for h in sched["handouts"]:
+        at = code(f"handover+{h['at']}m")
+        rows.append(f"| {code(h['id'])} | handout | {at} | "
+                    f"{code(h['file'])}, delivered as `~/{h['name']}`; announced: "
+                    f"\"{h['announce']}\" |")
+    for r in sched["releases"]:
+        apps = ", ".join(code(a) for a in r["apps"])
+        at = code(f"handover+{r['at']}m")
+        rows.append(f"| {code(r['id'])} | release | {at} | "
+                    f"{code(r['release'])} to {apps} ("
+                    + ", ".join(code(f"releases/{r['release']}/{a}/") for a in r["apps"]) + ") |")
+    if rows:
+        print("| Id | Kind | At | What |\n|---|---|---|---|\n" + "\n".join(rows))
+    else:
+        print("None scheduled.")
+    print("\nDue at the first hand-over plus `at` (§10.5); a release is held on a frozen node "
+          "and deployed once it is unfrozen.")
+PY
+```
+
+On `tools/tests/fixtures/fixture-change` it prints the change
+`orders-new-schema` (budget 300 s, best 30 s, writes on `producer`), its
+end state `checks/rows-match.sh` on `db` (the default), the mapping's
+revision `mapping v1 -> v2` and, with no `panel:`, the "No buttons" line
+and the scheduled handout `mapping-v2`; on `fixture-panel`, two teams,
+the `cutover` template's five buttons then `run-job` and `run-report`,
+and "None scheduled.". Regenerate the document after any change to
+`panel:`, `scheduled:`, `changes:`, the answer key's `panel:` or a
+mapping source, and after `tools/gm/panelspec.py`'s templates or texts
+change, for every scenario with a panel.
 
 ## What it does not describe
 

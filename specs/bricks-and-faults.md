@@ -153,7 +153,7 @@ declare such dependencies explicitly (proposed).
 | Performance | missing index; autovacuum disabled on a hot table; bloat; bad memory settings |
 | Replication | lag; abandoned replication slot filling the disk |
 | Data flow | consumer producing duplicates; producer silently dropping records; transformer running on stale input |
-| Versions | outdated engine needing a minor hotfix or a major upgrade |
+| Versions | outdated engine needing a minor hotfix or a major upgrade; from v1.2 ([v1.2 master spec](versions/v1.2/master-spec.md) 5, 8.2), a node pinned to a legacy engine (`postgres` 0.7.0's 13), the faults whose `applies_to.bricks[].engines` range holds that engine (MD5 password hashing, a setting the next major removes, by the engine's `settings_removed_after`), and the traps of a major-upgrade change mission (a pair image, `pg_upgrade` and what depends on the node); the engine catalogue, `bricks/CATALOGUE.md`, lists the faults each engine hosts |
 | Rules | a node whose initial configuration is out of bounds and cannot be fixed by the player (see [planes-and-access.md](planes-and-access.md)) |
 | Documentation | from v0.6, a handout describing the system planted wrong: the network overview's `docs-overview-*` faults (a node missing or invented, a stale version, a wrong sizing, a claimed backup, a task, user or third party wrong or missing, a vague page; [v0.6 master spec](versions/v0.6/master-spec.md) 8.5), resolved by *propose* against `overview_diff:`; the data register's faults stay `governance-*` (D330). Never the README, the rules, the data policy or `partners.md`, and never the overview's **Your access** or its absence (D502, D505) |
 | Network | exposure through the routing mesh, wrong segmentation (only if O12 allows it) |

@@ -60,7 +60,7 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
-| `db` | `postgres` 0.6.0 | database | yes | backend | fixable |
+| `db` | `postgres` 0.6.0, engine 13 | database | yes | backend | fixable |
 
 #### Node `bastion`
 
