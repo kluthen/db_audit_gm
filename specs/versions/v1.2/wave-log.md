@@ -1000,3 +1000,19 @@ even with their output sent to a file. Splitting 5 into two owners kept
   slow on millions of rows.
 - **Figures** (chunk 12): 1 agent, 62 tool calls, 7.2M tokens in / 73k
   out, max context 170k, $3.63.
+
+### Chunk 12's gap placed (spec-writer, 99d506c2, plan v10)
+
+- D805: new **chunk 17**, "`bastion` 0.10.0: the schema mission's
+  handouts", in wave 3 (no re-pin, no package); order now 8, 10, 12,
+  11, 9, 17; it needs a peek before it starts (inserted after the
+  preflight).
+- D806: the players' `legacy-schema.sql` and `target-schema.sql`
+  (master spec 8.3) are optional bastion seed files in chunk 17 too.
+- D807: the reference at setup is a `game-master-setup` step (chunk
+  13a), with `templates/mapping.yaml` and the three bastion seed lines.
+- D808: chunk 12's Files brought up to date.
+- Chunk 12's risks (enum/domain columns, per-table copies, `COPY FROM
+  PROGRAM` untried live, per-row subtransactions) stay unowned:
+  chunk 16 will meet them; carry them into its brief.
+- Chunk 11 dispatched (v1.2-c11-change-checks).

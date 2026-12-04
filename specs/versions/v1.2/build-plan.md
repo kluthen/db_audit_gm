@@ -995,7 +995,7 @@ Docker: heavy
 
 ### Chunk 11 — Change checks and the downtime measure
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: wave 2 (chunk 5); chunk 12 (the reference and its file);
 capture W3
