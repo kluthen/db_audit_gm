@@ -15,7 +15,7 @@
 # commented out and, where a conf leaves password_encryption out,
 # scram-sha-256 written in (13's default being md5), as the brick's stack
 # test does; the same selection, the same checks. The comparisons with run
-# R, recorded on 19 (m1_compare.py, m3_profile.py compare), become FIGURE
+# R, recorded on 18 (m1_compare.py, m3_profile.py compare), become FIGURE
 # lines, never judged; the tells run without --reference (their autovacuum
 # rule without R's runs); below 14 the WAL rate's FIGURE says pg_stat_wal
 # is absent.
@@ -683,7 +683,7 @@ for n in $DB_NODES; do nodes="$nodes --node $n"; done
 rc=0
 ref=
 # On another engine the copy is not the shop tells' --reference knows, and
-# R's autovacuum runs are 19's: the tells take their rule without R.
+# R's autovacuum runs are 18's: the tells take their rule without R.
 if [ "$SID" = tarnbeck-outdoor-shop ] && [ -z "$ENGINE" ]; then
     ref=--reference
     [ -f "$tmp/m1-t0/table_stats.csv" ] && ref="$ref --start $tmp/m1-t0"

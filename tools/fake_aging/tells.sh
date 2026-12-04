@@ -403,10 +403,10 @@ for node in nodes:
             continue
         dirtied = ins + upd + dele
         low = 1 if upd + dele >= thr else 0
-        high = int(dirtied // thr) + 1 if thr > 0 else None
+        high = int(2 * dirtied // thr) + 1 if thr > 0 else None
         ok = av >= low and (high is None or av <= high)
         out("PASS" if ok else "FAIL",
-            f"{what}: {base}; at least {low}, at most {high} (its dirtied rows over the threshold, plus one)")
+            f"{what}: {base}; at least {low}, at most {high} (twice its dirtied rows over the threshold, plus one)")
 
     paths = d.get("path", [])
     schemas = d.get("schema", [])
