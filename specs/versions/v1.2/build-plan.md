@@ -1,6 +1,12 @@
 # v1.2 — Build plan
 
-Status: v11 (2026-12-04): chunk 11's notes (spec D809–D812): a fix
+Status: v12 (2026-12-04): chunk 17's peek, go with corrections:
+`mapping.py`'s `check` is given the scenario's nodes by `model.py`'s
+`_check_mappings`, which joins its Files; the documentation list's line
+and `html-ids`' entry named; fixture-change's two schema handouts
+stated; wave 3's gate fix keeps fixture-change's `legacy-schema.sql`
+in step with the `data/db.sql` it edits.
+v11 (2026-12-04): chunk 11's notes (spec D809–D812): a fix
 at wave 3's gate, before its runs, by a coding-executor on the wave
 branch: `CHANGE_EXPECTED` and the reference file carry each table's
 `key` (W3 §15.2, §16.4), the downtime's `note` states D786's bound
@@ -315,7 +321,8 @@ wave 4 gate (G5) ──> release gate
     `CHANGE_EXPECTED` (§15.2), `rows-match.sh` orders by it;
     `downtime.py`'s `note` and docstring state the bound both ways
     (§15.3); fixture-panel's and fixture-change's `data/db.sql` create
-    the producer's roles and give `orders.id` a default, and
+    the producer's roles and give `orders.id` a default, fixture-change's
+    `player/legacy-schema.sql` (chunk 17's) changed with them, and
     fixture-panel's two releases carry `builders/revenue.py`; the
     tests to match, and a cutover-start on a throwaway copy of
     fixture-panel;
@@ -1260,7 +1267,7 @@ Status: planned
 Wave: 3
 Depends on: wave 2 (chunk 6); chunk 12 (the handout, `mapping.py`);
 capture W3 §16.2; a peek before it starts (inserted after wave 3's
-preflight, spec D805)
+preflight, spec D805; done, plan v12)
 Architecture capture: none: W3 §16.2 and master spec 8.3 fix the
 file names and where the players find them.
 Docker: heavy
@@ -1276,14 +1283,23 @@ Docker: heavy
     `paths` (`/home/player/<name>`) and the entrypoint's
     `STARTER_OPTIONAL`;
   - `mapping-v1.md` rendered at each start to `/docs/mapping-v1`, in
-    the documentation list after Network overview, and known to
-    `html-ids` as a starter file; the two `.sql` files in the home
-    only, never rendered;
+    the documentation list after Network overview (the entrypoint's
+    `DOCUMENTS` line `mapping-v1 mapping-v1.md Mapping v1`, the
+    handout's own first heading), and known to `html-ids` as a starter
+    file (`%docs`' `mapping-v1.md` → `mapping-v1`); the two `.sql`
+    files in the home only, never rendered;
   - the loader's check, in `mapping.py`'s `check`: a scenario with
-    mapping sources maps `mapping-v1.md: player/mapping-v1.md` on its
-    bastion, as `panel.md` is checked (W2 §12.3);
+    mapping sources maps `mapping-v1.md: player/mapping-v1.md` on each
+    of its bastions, as `panel.md` is checked (W2 §12.3, `model.py`'s
+    `_check_panel_seed`), the refusal naming
+    `nodes[<name>].seed_files.mapping-v1.md`; `check` takes the
+    scenario's nodes, which `model.py`'s `_check_mappings` passes it
+    (it has only the folder today);
   - fixture-change's bastion seed line for `mapping-v1.md`, and its two
-    schema handouts with their seed lines;
+    schema handouts with their seed lines: `legacy-schema.sql`, the
+    DDL of `data/db.sql`'s `customers` and `orders`; `target-schema.sql`,
+    the `sales` schema and its `sales.orders` as the mapping's sources
+    name them;
   - `docs/gm.md`'s seed table and `docs/player.md`.
 
   Out: the mapping v2's delivery (a scheduled handout, already built);
@@ -1295,7 +1311,8 @@ Docker: heavy
     `rootfs/usr/local/lib/gm/html-ids`;
   - `tests/run-stack-test.sh`, `tests/fixtures/` (the three seed
     files);
-  - `tools/gm/mapping.py` (`check`), `tools/tests/test_mapping.py`;
+  - `tools/gm/mapping.py` (`check`), `tools/gm/model.py`
+    (`_check_mappings`' call to it), `tools/tests/test_mapping.py`;
   - `tools/tests/fixtures/fixture-change/scenario.yaml`,
     `player/legacy-schema.sql` (new), `player/target-schema.sql` (new).
 - Spec sections: [master spec](master-spec.md#83-schema-to-schema-migration-with-a-mapping)
