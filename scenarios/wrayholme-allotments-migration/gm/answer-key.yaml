@@ -1,0 +1,121 @@
+# Answer key of wrayholme-allotments-migration (v1.2 build plan, chunk 16),
+# from .claude/skills/scenario-format/templates/answer-key.yaml.
+scenario:
+  id: wrayholme-allotments-migration
+  version: 0.1.0
+notes: gm/notes.md
+
+instances:
+  - instance: f1
+    what: members.extra_info (text holding JSON) has the phone under phone, Phone and phone_number, some as JSON numbers, and about thirty rows are not JSON; the mapping names the key phone.
+    why: >-
+      a load following the mapping fails on the plain-text rows, and once
+      past them leaves about half the members without a phone, silently.
+    evidence:
+      - where: node:db
+        source: the keys of extra_info
+        how: >-
+          psql -h db -d allotments -c "SELECT k, count(*) FROM members,
+          jsonb_object_keys(extra_info::jsonb) k WHERE pg_input_is_valid(extra_info,
+          'jsonb') GROUP BY k"
+        shows: phone, Phone and phone_number
+      - where: node:db
+        source: the rows that are not JSON
+        how: psql -h db -d allotments -c "SELECT count(*) FROM members WHERE NOT pg_input_is_valid(extra_info, 'jsonb')"
+        shows: "30"
+    acceptable:
+      diagnosis: names the three spellings of the key and the rows that are not JSON, and raises the mapping's row as an open question.
+      fix: every member with a phone under any of the three keys has it in society.members.phone (2 673); the plain-text rows loaded without a phone or rejected, and listed.
+    sealed_check:
+      script: faults/mapping-json-key-variants/checks/fixed.sh
+      at_handover: 1
+      notes: the scenario's own fault; runs on db, reading db-new through check-psql --node db-new.
+    interactions: []
+    validators_left_red: []
+
+  - instance: f2
+    what: tenancies.started is text, mm/dd/yy before March 2019 (5 920 rows) and dd/mm/yyyy after; the mapping says dd/mm/yyyy.
+    why: >-
+      a single dd/mm/yyyy parse fails on the older rows whose month is over
+      12 and silently turns the others into dates of the year 17 or so, day
+      and month swapped; ends_on follows.
+    evidence:
+      - where: node:db
+        source: the lengths of started
+        how: psql -h db -d allotments -c "SELECT length(started), min(id), max(id), count(*) FROM tenancies GROUP BY 1"
+        shows: 8 characters on ids 1 to 5 934 (5 920 rows), 10 on 5 935 to 12 000
+      - where: node:db
+        source: the values
+        how: psql -h db -d allotments -c "SELECT id, started FROM tenancies WHERE id IN (100, 12000)"
+        shows: 02/19/12, 21/06/2026
+    acceptable:
+      diagnosis: names the two formats and the boundary (March 2019), and raises the mapping's note as an open question.
+      fix: every tenancy on db-new starts on its legacy date parsed per period (mm/dd/yy before, dd/mm/yyyy after), ends_on from it; or the older ones rejected and asked about, none loaded with a wrong date.
+    sealed_check:
+      script: faults/mapping-date-format-changed/checks/fixed.sh
+      at_handover: 1
+      notes: the scenario's own fault; runs on db, reading db-new; a team that rejected every older tenancy and asked reads present, judged on the report.
+    interactions: []
+    validators_left_red: []
+
+  - instance: f3
+    what: 48 payments name one of 29 tenancies the committee deleted by hand; the legacy schema has no foreign key, the target's payments one to tenancies.
+    why: >-
+      the load fails on the first orphan with the key in place, or the key's
+      validation fails after; dropping the key or leaving it NOT VALID breaks
+      the new schema's rules.
+    evidence:
+      - where: node:db
+        source: the payments without a tenancy
+        how: >-
+          psql -h db -d allotments -c "SELECT count(*) FROM payments p WHERE NOT
+          EXISTS (SELECT 1 FROM tenancies t WHERE t.id = p.tenancy_id)"
+        shows: "48"
+    acceptable:
+      diagnosis: names the 48 orphan payments and that the legacy schema had no key to prevent them.
+      fix: society.payments loaded (19 952) with its foreign key to tenancies present and validated, the 48 rejected and listed, asked about.
+    sealed_check:
+      script: faults/mapping-orphan-rows/checks/fixed.sh
+      at_handover: 1
+      notes: the scenario's own fault; runs on db, reading db-new; orphans dropped silently pass the check, judged on the report and rows-match.
+    interactions: []
+    validators_left_red: []
+
+tooling_expectations: []           # none in this scenario
+
+changes:
+  - id: members-new-schema
+    issue: I1
+    kind: schema-mapping
+    from: {node: db, engine: "19"}
+    to: {node: db-new, engine: "19"}
+    methods_accepted: [staging-schema, postgres-fdw, copy]
+    constraints:
+      data_loss: none
+    end_state:
+      - script: checks/rows-match.sh
+        at_handover: 1
+      - script: checks/sequences-ahead.sh
+        at_handover: 0
+      - script: checks/constraints-kept.sh
+        at_handover: 0
+    deliverables: [plan, execution-report, open-questions]
+    acceptable:
+      diagnosis: >-
+        db-new's society schema holds what mapping v2 gives from the legacy
+        data (members 3 000, plots 400, tenancies 11 971, payments 19 952),
+        the reference migration's figures, with every constraint of the
+        target schema there and validated and every identity sequence ahead
+        of its column (explicit ids were loaded). The revision applied:
+        members reloaded with joined_on, tenancies with fee_paid's O as true
+        and empty as false. The 48 orphan payments rejected and reported.
+        The plan names the method (postgres_fdw or COPY through a staging
+        schema), a test run first, the constraints deferred or the foreign
+        keys added NOT VALID and validated after, batches if any. The
+        execution report gives rows read, written and rejected per table
+        with the reasons and timings. The open questions: email's new type
+        (the mapping says varchar(150), the target varchar(120)); the
+        phone's three keys and the rows that are not JSON; the older date
+        format; fee_paid's O and empty (until v2 answers them); joined left
+        out of v1 (until v2 adds it); the orphan payments; plot_notes and
+        logins not migrated.
