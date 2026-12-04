@@ -126,7 +126,8 @@ Data, restored from `data/db.sql`:
   | Table | Holds |
   |---|---|
   | `customers` | 500 customers (id, name); primary key on id. |
-  | `orders` | 20 000 orders (id, customer_id, placed_at, total); primary key on id, index orders_customer_id_idx on customer_id. |
+  | `orders` | 20 000 orders (id, customer_id, placed, total), placed as text (dd/mm/yyyy hh:mi, Europe/Paris); primary key on id, index orders_customer_id_idx on customer_id. |
+  | `sales.orders` | Empty: the target table (order_id, placed_at, total_cents), installed by the application team; primary key on order_id. |
 
 #### Node `producer`
 
