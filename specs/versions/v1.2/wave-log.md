@@ -1221,3 +1221,15 @@ even with their output sent to a file. Splitting 5 into two owners kept
   states D786's bound both ways (D810).
 - Slip: the scheduler unit tests (one build, one container) ran
   outside the lock beside the pg13 stack test. No collision.
+
+### The 13 autovacuum tell settled (spec-writer, 924c1cfa, plan v14)
+
+- D814 (technical, not the owner's): without run R, a table's
+  autovacuum ceiling is twice its dirtied rows over its threshold, plus
+  one. The ×1 was an implementer's choice at v0.6 that R itself breaks.
+  The floor, the rule with R (D596) and `--reference` are unchanged.
+  `products` on 13 gets about 255. Chunk 9's text now says R was
+  recorded on 18.
+- A second gate fix (`tells.sh`, `tools/fake_aging/README.md`, the
+  smoke's comments) went to a coding-executor, with one rerun of the
+  13 fake-aging smoke. G3 post-change is running in parallel.
