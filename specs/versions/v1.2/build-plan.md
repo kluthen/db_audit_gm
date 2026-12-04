@@ -928,7 +928,11 @@ Docker: heavy
 
 ### Chunk 9 — Fake aging on PostgreSQL 13
 
-Status: in progress
+Status: merged (w3, ff6fd266)
+Record: 5fa16340, merge ff6fd266. Reported to the wave log, sent to
+spec-writer: on 13 a sealed check run from a scheduler node (`check-sql`
+as `gm_check` over the network) is denied, since D799's grants come only
+from `check-psql` on sourced runs; f3 fails the 13 smoke's validation.
 Wave: 3
 Depends on: wave 2 (chunk 4); chunk 8 (the ranges); G2 as a re-check
 only (spec D798): v1.1's known fixes to `fill.py` (D753, D754) are on

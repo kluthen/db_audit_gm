@@ -1086,3 +1086,38 @@ even with their output sent to a file. Splitting 5 into two owners kept
   run on it would fail. The gate fix meets it.
 - Open, optional (owner): whether the loader also requires the two
   `.sql` seed lines (D806 keeps them optional).
+
+### Chunk 9 merged (5fa16340, merge ff6fd266), one gap
+
+- Engine-aware: `fill.py` (`exporter_sql(major)`: no
+  `pg_stat_checkpointer` or newer slot columns below 17, no
+  `pg_stat_wal` below 14), `cleanrestart.py` (`shared_reset_sql(major)`:
+  named targets below 17 plus `pg_stat_reset_slru(NULL)`; the padding
+  figure cast to `numeric`), `m1_dump.sh`, `tells.sh`, `calibrate.py`;
+  `history.py` comment and tests only. `smoke-fake-aging.sh --engine <e>`
+  on the copy `v12test-fake<e>`.
+- Done when: the 13 copy deploys fake-aged, fills (623 s for 945
+  virtual minutes), restarts clean (29 s), seam 0 findings, tells 10/0;
+  **validates: no** (f3, `scheduler-insert-retry-duplicates`: `check-sql:
+  42501 permission denied for table delivery_events`); the shop on 19
+  unchanged, 54/0.
+- The gap (outside chunk 9's Files): the scheduler brick's `check-sql`
+  reads a 13 database over the network as `gm_check`; 13 has no
+  `pg_read_all_data`, and D799's grants come only from `check-psql`,
+  which `inject.give_read_rights` calls on sourced runs. Any sealed
+  check from a scheduler node on 13 is denied, fake-aged or not.
+  Chunk 8's runner covers postgres faults only. Sent to spec-writer to
+  place (the owner proposes the existing grant called on each below-14
+  database node before sealed checks, in `gmctl check` and the early
+  check).
+- Smoke figures (2026-12-04, armenelos): 19 wall 1703 s, fill 634 s,
+  setup 667 s, history 152 s (2072 series, 7.83M samples, promtool
+  peak 1086 MiB), WAL rate ratio 1.09, 54/0; 13 wall 1636 s, fill
+  623 s, setup 661 s, history 86 s (1987 series, 7.50M samples, peak
+  1091 MiB), 37/2 (both f3), m3 FIGURE ratios 0.986–1.01.
+- Risk: setup 661–667 s on both engines, above `SETUP_MAX` (600 s, a
+  FIGURE, measured 2026-11-20); the start window still held.
+- Left for the gate: the gap's fix and a rerun of the 13 smoke. G2
+  still a re-check after v1.1's release gate (D798).
+- **Figures** (chunk 9): 1 agent, 112 tool calls, 17.7M tokens in /
+  62k out, max context 223k, $10.23.
