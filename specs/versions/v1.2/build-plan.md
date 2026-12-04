@@ -1291,7 +1291,7 @@ Docker: none
 
 ### Chunk 14 — Mission: setting up replication
 
-Status: planned
+Status: in progress
 Wave: 4
 Depends on: 13 (capture W4); waves 1–3; chunk 18 (the players'
 standby build, [panel-interfaces.md](panel-interfaces.md) §18; G8
@@ -1493,7 +1493,7 @@ Docker: heavy
 
 ### Chunk 18 — `postgres` 0.7.0: the players' standby build
 
-Status: in progress
+Status: merged (w4, 34478eb6)
 Wave: 4
 Depends on: wave 3 (`postgres` 0.7.0 as chunks 4 and 10 left it);
 chunk 13 (its `scenario-format` `SKILL.md`). Inserted after wave 4's
@@ -1554,6 +1554,11 @@ Docker: heavy
 - Verification: chunk checks (the brick's build and stack test on 19
   and 13, under the lock, off 03:30 UTC).
 - Split rule: none expected.
+
+Record: fb33a1a0, merge 34478eb6. Reported to the wave log; sent to
+spec-writer: §18.1's `brings: {}` written `{secrets: [], roles: []}`;
+§18.2's readings (URI refused, short options alone). For chunk 14: a
+standby's `max_*` settings must be at least its primary's.
 
 ## Release gate
 

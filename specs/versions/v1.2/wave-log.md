@@ -1509,3 +1509,33 @@ owner's word, with wave 2's merge.
 ### Chunk 18 dispatched (2026-12-04)
 
 - A coding-leader on `v1.2-c18-standby-build`.
+
+### Chunk 18 merged (2026-12-04)
+
+- fb33a1a0, merge 34478eb6: option `standby_build`, wrapper
+  `gm-pg-basebackup`, docs (§18).
+- Done when: stack test 19 447/0 (502 s), 13 376/0 (470 s), pair
+  378/0 (487 s, unchanged, wrapper refuses there); every §18.2 refusal
+  exits 2 with the postmaster untouched; player rebuild streams from an
+  active slot, `check-psql` works on it (13 too); a wrong host leaves
+  it down, a rerun brings it back; build 1–2 s. A scenario choosing
+  the option loads (new test).
+- Checks: affected unit tests pass (`aldermoor-centre`'s overview
+  digest of `brick.yaml` refreshed); `sh -n`, `visudo -cf`, YAML,
+  `publish.py --check-only` clean; shellcheck not installed. Images
+  from cache: 19 266 MB (was 274, layer chain; D818's rebuild settles
+  it), 13 435 MB, pair 463 MB. Brief read-only docker calls outside
+  the lock (logged as a slip).
+- To spec-writer: §18.1 `brings: {}` → `{secrets: [], roles: []}` (the
+  loader refuses `{}`); §18.2 readings: a `-d` URI refused, short
+  options given alone, exit 0 when up but refusing connections after
+  60 s.
+- For chunk 14: a standby won't start with `max_*` below its
+  primary's; teaching point or seed alignment.
+- Risk: any later `brick.yaml` change makes `aldermoor-centre`'s
+  overview digest stale.
+- **Figures** (chunk 18): 1 agents, 117 tool calls, 18.0M tokens in / 69k out, max context 216k, $5.95 at API prices.
+
+### Chunk 14 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c14-replication-mission`, last of wave 4.
