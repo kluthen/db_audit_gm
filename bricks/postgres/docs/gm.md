@@ -1946,7 +1946,11 @@ docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg13 \
   is granted, so a check on a quiet cluster writes nothing. The grants
   are visible in the ACLs (`\dp`), as 19's membership is in `\du`; not
   on a standby, which gets its primary's by replication. `gm_check` keeps
-  `pg_monitor`.
+  `pg_monitor`. `gmctl load-data` relies on the same grants: before each
+  derivation, history and coherence query reading a database on a 13
+  node (as `gm_check`, through `postgres_fdw`), it runs a `SELECT 1`
+  through `check-psql` as root on that node (spec D799); nothing on 14
+  and later.
 - **What the wrappers read differently**: `pg_hba_file_rules` has no
   `file_name` before 16; `gm-reload-db` and `gm-restart-db` report the
   `hba_file` instead. 13's programs warn on stderr when they cannot enter

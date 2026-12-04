@@ -26,6 +26,15 @@
 -- to 1.0 in week 52; inside a week, events follow the hour-of-week shape of
 -- their stream (vet-core-domain.md, "The business hours"). Every draw is a
 -- hash of the id (vc_u), never random().
+--
+-- Speed on every engine (v1.2 spec D800; docs/gm.md "Core keys"): before
+-- PostgreSQL 18 an SQL function called inside another is planned again at
+-- every call of the outer one. The vc_* helpers a query cannot inline (a
+-- FROM, a set) are therefore PL/pgSQL running the same query, which keeps
+-- its plans for the session: `#variable_conflict use_column` resolves a
+-- name as an SQL function does (a column first), a scalar one returns its
+-- query's first row (INTO), a set one its rows (RETURN QUERY). The simple
+-- expressions stay SQL, inlined where they are called.
 
 -- --- Shared formulas (pg_temp.vc_*) -------------------------------------------
 
@@ -84,8 +93,11 @@ SELECT CASE shape
 $$;
 
 -- A shape as 168 cumulative fractions, the share of the week before each
--- hour (Monday 00:00 first).
-CREATE FUNCTION pg_temp.vc_shape(shape text) RETURNS float8[]
+-- hour (Monday 00:00 first): vc_shape_of computes it; vc_shape returns the
+-- two shapes the functions use as the constants vc_shape_of gave when this
+-- file loaded (written with every digit, so read back the same), any other
+-- shape computed.
+CREATE FUNCTION pg_temp.vc_shape_of(shape text) RETURNS float8[]
   LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
 SELECT array_agg(coalesce(c, 0) / t ORDER BY i)
   FROM (SELECT i, sum(w) OVER (ORDER BY i ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS c,
@@ -93,6 +105,16 @@ SELECT array_agg(coalesce(c, 0) / t ORDER BY i)
           FROM (SELECT i, pg_temp.vc_weight(shape, i / 24 + 1, i % 24) AS w
                   FROM generate_series(0, 167) AS i) AS a) AS b
 $$;
+DO $$
+BEGIN
+    PERFORM pg_catalog.set_config('extra_float_digits', '3', true);
+    EXECUTE pg_catalog.format($f$CREATE FUNCTION pg_temp.vc_shape(shape text) RETURNS float8[]
+  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $b$
+SELECT CASE shape WHEN 'consult' THEN %L::float8[] WHEN 'stay' THEN %L::float8[]
+                  ELSE pg_temp.vc_shape_of(shape) END
+$b$
+$f$, pg_temp.vc_shape_of('consult'), pg_temp.vc_shape_of('stay'));
+END $$;
 
 -- A stream's events in the weeks before week w: the weekly volume wbase
 -- times the ramp 0.6 + 0.4 v / 52 summed over v < w, floored.
@@ -108,7 +130,10 @@ $$ SELECT floor(wbase * (0.6 * w + w * (w - 1) / 260.0))::bigint $$;
 -- for the operand and the thresholds (v1.2 chunk 8, engine 13).
 CREATE FUNCTION pg_temp.vc_cal(n bigint, wbase float8, c float8[], load_epoch timestamptz,
                                utc_offset integer) RETURNS timestamp
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+#variable_conflict use_column
+DECLARE gm_r timestamp;
+BEGIN
 SELECT CASE WHEN t < pg_temp.vc_local(load_epoch, utc_offset) THEN t END
   FROM (SELECT pg_temp.vc_start(load_epoch, utc_offset) + w * interval '7 days'
                + (i - 1) * interval '1 hour'
@@ -121,13 +146,19 @@ SELECT CASE WHEN t < pg_temp.vc_local(load_epoch, utc_offset) THEN t END
                                generate_series(greatest(0, w0 - 1), least(52, w0 + 1)) AS w
                          WHERE n >= 1 AND pg_temp.vc_weeks(w, wbase) < n
                            AND n <= pg_temp.vc_weeks(w + 1, wbase) OFFSET 0) AS a OFFSET 0) AS b OFFSET 0) AS e
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- How many of a stream's events fall before local time t (t at or before
 -- load_epoch): vc_cal's inverse.
 CREATE FUNCTION pg_temp.vc_before(t timestamp, wbase float8, c float8[], load_epoch timestamptz,
                                   utc_offset integer) RETURNS bigint
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+#variable_conflict use_column
+DECLARE gm_r bigint;
+BEGIN
 SELECT CASE WHEN w < 0 THEN 0
             ELSE pg_temp.vc_weeks(w, wbase)
                  + greatest(0, least(cw, ceil((c[i] + (coalesce(c[i + 1], 1) - c[i]) * (hw - i + 1)) * cw - 0.5)))::bigint END
@@ -136,6 +167,9 @@ SELECT CASE WHEN w < 0 THEN 0
           FROM (SELECT w, extract(epoch FROM t - s - w * interval '7 days') / 3600 AS hw
                   FROM (SELECT s, floor(extract(epoch FROM t - s) / 604800)::integer AS w
                           FROM (SELECT pg_temp.vc_start(load_epoch, utc_offset) AS s) AS a) AS b) AS c) AS d
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- The ramp's quantile: the fraction of the year by which a share x of a
@@ -154,7 +188,10 @@ CREATE FUNCTION pg_temp.vc_night_vet(d date) RETURNS integer
 $$ SELECT 1 + (d - date '2000-01-03') % 25 $$;
 -- [horse duty, farm duty, domestic duty, Saturday consulting 1, 2]
 CREATE FUNCTION pg_temp.vc_weekend_vets(d date) RETURNS integer[]
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+#variable_conflict use_column
+DECLARE gm_r integer[];
+BEGIN
 WITH k AS (SELECT (d - date '2000-01-03') / 7 AS wk, d - (d - date '2000-01-03') % 7 + 4 AS fri),
      x AS (SELECT wk, ARRAY[pg_temp.vc_night_vet(fri), pg_temp.vc_night_vet(fri + 1),
                             pg_temp.vc_night_vet(fri + 2)] AS rest FROM k),
@@ -170,6 +207,9 @@ SELECT ARRAY[horse, farm, dom]
                  WHERE 18 + (2 * wk + g) % 8 <> ALL (rest) AND 18 + (2 * wk + g) % 8 <> dom
                  ORDER BY g LIMIT 2)
   FROM duty
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- --- Staff ---------------------------------------------------------------------
@@ -217,7 +257,10 @@ $$;
 -- fortnights and weeks from their late week ((n + wk) mod 4 = 2, five
 -- weekday shifts), at four times the rate, and their short leave at twice.
 CREATE FUNCTION pg_temp.vc_absence(n integer, dn integer) RETURNS text
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+#variable_conflict use_column
+DECLARE gm_r text;
+BEGIN
 SELECT CASE WHEN dn % 7 >= 5 THEN NULL
             WHEN (NOT nur OR (n + w - 1) % 4 = 2) AND pg_temp.vc_u(n * 100000 + w - 1, 14) < f / 52.0 THEN 'leave'
             WHEN (NOT nur OR (n + w) % 4 = 2) AND pg_temp.vc_u(n * 100000 + w, 14) < f / 52.0 THEN 'leave'
@@ -232,6 +275,9 @@ SELECT CASE WHEN dn % 7 >= 5 THEN NULL
                  THEN 'absent' END
   FROM (SELECT dn / 7 AS w, dn % 7 AS d, n BETWEEN 29 AND 51 OR n BETWEEN 57 AND 66 AS nur,
                CASE WHEN n BETWEEN 29 AND 51 OR n BETWEEN 57 AND 66 THEN 4 ELSE 1 END AS f) AS a
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- staff n's shifts starting on local day `day`, by the rota's pattern
@@ -318,7 +364,10 @@ $$;
 -- else the night vet. The section vets' rules of core_shifts, in closed form
 -- (docs/gm.md says the two are one formula).
 CREATE FUNCTION pg_temp.vc_vet_at(section integer, t timestamp, utc_offset integer, salt bigint)
-  RETURNS integer LANGUAGE sql IMMUTABLE AS $$
+  RETURNS integer LANGUAGE plpgsql IMMUTABLE AS $$
+#variable_conflict use_column
+DECLARE gm_r integer;
+BEGIN
 WITH p AS MATERIALIZED (SELECT dn, dn / 7 AS wk, dn % 7 + 1 AS dow, t::time AS tm,
                   pg_temp.vc_night_vet(t::date) AS nv0, pg_temp.vc_night_vet(t::date - 1) AS nv1,
                   CASE WHEN dn % 7 >= 5 THEN pg_temp.vc_weekend_vets(t::date) END AS we
@@ -336,6 +385,9 @@ on_shift AS MATERIALIZED (
 SELECT coalesce((SELECT v FROM on_shift WHERE sec = section ORDER BY pg_temp.vc_u(salt * 32 + v, 21) LIMIT 1),
                 (SELECT v FROM on_shift ORDER BY pg_temp.vc_u(salt * 32 + v, 22) LIMIT 1),
                 (SELECT CASE WHEN tm < time '08:00' THEN nv1 ELSE nv0 END FROM p))
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- The section vets' shifts starting on local day d (vets 1-25; core_shifts'
@@ -345,7 +397,10 @@ $$;
 -- vets (08:00-13:00), kind 'day'.
 CREATE FUNCTION pg_temp.vc_vet_shifts(d date)
   RETURNS TABLE (v integer, sec integer, kind text, s timestamp, e timestamp, absent boolean)
-  LANGUAGE sql IMMUTABLE STRICT AS $$
+  LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+#variable_conflict use_column
+BEGIN
+RETURN QUERY
 WITH p AS MATERIALIZED (SELECT dn, dn / 7 AS wk, dn % 7 + 1 AS dow,
                   pg_temp.vc_night_vet(d) AS nv0, pg_temp.vc_night_vet(d - 1) AS nv1,
                   CASE WHEN dn % 7 >= 5 THEN pg_temp.vc_weekend_vets(d) END AS we
@@ -362,7 +417,8 @@ x (v, kind, s, e, absent) AS MATERIALIZED (
   SELECT g, 'day', d + time '08:00', d + time '20:00', false FROM p, unnest(we[1:3]) AS g WHERE dow >= 6
   UNION ALL
   SELECT g, 'day', d + time '08:00', d + time '13:00', false FROM p, unnest(we[4:5]) AS g WHERE dow = 6)
-SELECT x.v, CASE WHEN x.v <= 10 THEN 1 WHEN x.v <= 17 THEN 2 ELSE 3 END, x.kind, x.s, x.e, x.absent FROM x
+SELECT x.v, CASE WHEN x.v <= 10 THEN 1 WHEN x.v <= 17 THEN 2 ELSE 3 END, x.kind, x.s, x.e, x.absent FROM x;
+END
 $$;
 
 -- --- Animals, their identifiers, owners and herds --------------------------------
@@ -437,7 +493,10 @@ $$;
 -- during the year at its place in id order on the ramp, Monday to Saturday,
 -- 08:00-19:00 (new animals, about 20 a day at 1.0).
 CREATE FUNCTION pg_temp.vc_registered(n integer, load_epoch timestamptz, utc_offset integer)
-  RETURNS timestamptz LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  RETURNS timestamptz LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+#variable_conflict use_column
+DECLARE gm_r timestamptz;
+BEGIN
 SELECT pg_temp.vc_utc(least(t, pg_temp.vc_local(load_epoch, utc_offset) - interval '10 minutes'), utc_offset)
   FROM (SELECT CASE
           WHEN n BETWEEN 1 AND 12 OR n BETWEEN 14601 AND 14608 THEN s - interval '800 days' + interval '10 hours'
@@ -452,6 +511,9 @@ SELECT pg_temp.vc_utc(least(t, pg_temp.vc_local(load_epoch, utc_offset) - interv
           FROM (SELECT pg_temp.vc_start(load_epoch, utc_offset) AS s) AS a,
                pg_temp.vc_pool(pg_temp.vc_section(n)) AS p) AS b
  WHERE n BETWEEN 1 AND 17000
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- animal n's identity and food-chain status (D266, D280 rule 5): a horse is
@@ -558,18 +620,25 @@ $$;
 -- stays, seven horse, three farm and ten domestic places, shuffled by a hash
 -- of the block's number (u91); i counts the section's stays before it.
 CREATE FUNCTION pg_temp.vc_stay_place(n integer) RETURNS TABLE (sec integer, i integer)
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+#variable_conflict use_column
+BEGIN
+RETURN QUERY
 WITH r AS MATERIALIZED (
   SELECT q, CASE WHEN rk < 7 THEN 1 WHEN rk < 10 THEN 2 ELSE 3 END AS s
     FROM (SELECT q, (rank() OVER (ORDER BY pg_temp.vc_u((n / 20) * 32 + q, 91), q) - 1)::integer AS rk
             FROM generate_series(0, 19) AS q) AS a)
 SELECT r.s, ((n / 20) * CASE r.s WHEN 1 THEN 7 WHEN 2 THEN 3 ELSE 10 END
              + (SELECT count(*) FROM r AS o WHERE o.s = r.s AND o.q < r.q))::integer
-  FROM r WHERE r.q = n % 20
+  FROM r WHERE r.q = n % 20;
+END
 $$;
 -- Its inverse: the stay holding rank i of section sec.
 CREATE FUNCTION pg_temp.vc_stay_at(sec integer, i integer) RETURNS integer
-  LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
+  LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
+#variable_conflict use_column
+DECLARE gm_r integer;
+BEGIN
 SELECT (b * 20 + q)::integer
   FROM (SELECT i / c AS b, i % c AS j, c
           FROM (SELECT CASE sec WHEN 1 THEN 7 WHEN 2 THEN 3 ELSE 10 END AS c) AS x) AS y,
@@ -577,6 +646,9 @@ SELECT (b * 20 + q)::integer
                                  FROM generate_series(0, 19) AS q) AS a
                  WHERE CASE WHEN rk < 7 THEN 1 WHEN rk < 10 THEN 2 ELSE 3 END = sec
                  ORDER BY q OFFSET j LIMIT 1) AS z
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 -- A stay's outcome by its id (D386): in each block of 25 one transfer, in
 -- each block of 16 one death, each at a place drawn by a hash of the block.
@@ -711,12 +783,18 @@ $$ SELECT (v + 1) / 2 WHERE v BETWEEN 1 AND 800 $$;
 -- is registered an hour before t and alive at t; never a teaching animal.
 CREATE FUNCTION pg_temp.vc_patient(section integer, t timestamptz, load_epoch timestamptz,
                                    utc_offset integer, salt bigint) RETURNS integer
-  LANGUAGE sql IMMUTABLE AS $$
+  LANGUAGE plpgsql IMMUTABLE AS $$
+#variable_conflict use_column
+DECLARE gm_r integer;
+BEGIN
 SELECT c.a FROM generate_series(0, 5) AS g, pg_temp.vc_pool(section) AS p,
        LATERAL (SELECT p.lo + floor((p.hi - p.lo + 1) * pg_temp.vc_u(salt * 8 + g, 51))::integer AS a) AS c
  WHERE pg_temp.vc_registered(c.a, load_epoch, utc_offset) < t - interval '1 hour'
    AND NOT EXISTS (SELECT 1 FROM pg_temp.core_death(c.a, load_epoch, utc_offset) AS d WHERE d.died_at <= t)
  LIMIT 1
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- --- Consultations -------------------------------------------------------------
@@ -740,7 +818,10 @@ $$ SELECT CASE section WHEN 3 THEN 4 WHEN 1 THEN 3 WHEN 2 THEN 2 END $$;
 -- in id order (0 first). The draws alone: no time, no patient computed.
 CREATE FUNCTION pg_temp.vc_slot_rank(s0 timestamp, load_epoch timestamptz, utc_offset integer)
   RETURNS TABLE (c integer, sec integer, rk integer)
-  LANGUAGE sql IMMUTABLE STRICT AS $$
+  LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+#variable_conflict use_column
+BEGIN
+RETURN QUERY
 WITH r AS MATERIALIZED (
   SELECT pg_temp.vc_before(s0, 589, pg_temp.vc_shape('consult'), load_epoch, utc_offset) AS lo,
          pg_temp.vc_before(s0 + interval '30 minutes', 589, pg_temp.vc_shape('consult'), load_epoch, utc_offset) AS hi,
@@ -752,17 +833,22 @@ SELECT y.c, y.sec, (row_number() OVER (PARTITION BY y.sec ORDER BY y.c) - 1)::in
                CASE WHEN x < r.sd THEN 3 WHEN x < r.sd + r.sh THEN 1 WHEN x < r.sd + r.sh + r.sf THEN 2 END AS sec
           FROM r, generate_series(r.lo + 1, least(r.hi, 25000)) AS g,
                LATERAL (SELECT r.w * pg_temp.vc_u(g, 1) AS x) AS z) AS y
- WHERE y.sec IS NOT NULL
+ WHERE y.sec IS NOT NULL;
+END
 $$;
 
 -- Slot s0's vets by section: the section's vets on a day shift covering the
 -- whole slot with no absence, in an order hashed by the slot (u23).
 CREATE FUNCTION pg_temp.vc_slot_vets(s0 timestamp) RETURNS TABLE (sec integer, vets integer[])
-  LANGUAGE sql IMMUTABLE STRICT AS $$
+  LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+#variable_conflict use_column
+BEGIN
+RETURN QUERY
 SELECT x.sec, array_agg(x.v ORDER BY pg_temp.vc_u((extract(epoch FROM s0)::bigint / 1800) * 32 + x.v, 23), x.v)
   FROM pg_temp.vc_vet_shifts(s0::date) AS x
  WHERE x.kind = 'day' AND NOT x.absent AND x.s <= s0 AND x.e >= s0 + interval '30 minutes'
- GROUP BY x.sec
+ GROUP BY x.sec;
+END
 $$;
 
 -- A placed scheduled consultation's start and close from its drawn local
@@ -780,14 +866,18 @@ $$;
 -- vets and the section's spaces; past that, the agenda is full (no row).
 CREATE FUNCTION pg_temp.vc_agenda(s0 timestamp, load_epoch timestamptz, utc_offset integer)
   RETURNS TABLE (c integer, sec integer, vet integer, started timestamp, closed timestamp)
-  LANGUAGE sql IMMUTABLE STRICT AS $$
+  LANGUAGE plpgsql IMMUTABLE STRICT AS $$
+#variable_conflict use_column
+BEGIN
+RETURN QUERY
 WITH q AS MATERIALIZED (SELECT * FROM pg_temp.vc_slot_rank(s0, load_epoch, utc_offset)),
 v AS MATERIALIZED (SELECT * FROM pg_temp.vc_slot_vets(s0) WHERE EXISTS (SELECT 1 FROM q))
 SELECT q.c, q.sec, v.vets[q.rk + 1], tt.s, tt.e
   FROM q JOIN v ON v.sec = q.sec,
        LATERAL (SELECT pg_temp.vc_cal(q.c, 589, pg_temp.vc_shape('consult'), load_epoch, utc_offset) AS t OFFSET 0) AS ct,
        LATERAL pg_temp.vc_slot_times(ct.t, q.c) AS tt
- WHERE q.rk < least(cardinality(v.vets), pg_temp.vc_spaces(q.sec)) AND ct.t IS NOT NULL
+ WHERE q.rk < least(cardinality(v.vets), pg_temp.vc_spaces(q.sec)) AND ct.t IS NOT NULL;
+END
 $$;
 
 -- An unbooked consultation's vet (emergency, in hospital, herd visit) from
@@ -797,7 +887,10 @@ $$;
 -- hashes); when there is none, vc_vet_at's draw.
 CREATE FUNCTION pg_temp.vc_free_vet(section integer, t timestamp, e timestamp, load_epoch timestamptz,
                                     utc_offset integer, salt bigint)
-  RETURNS integer LANGUAGE sql IMMUTABLE AS $$
+  RETURNS integer LANGUAGE plpgsql IMMUTABLE AS $$
+#variable_conflict use_column
+DECLARE gm_r integer;
+BEGIN
 WITH busy AS MATERIALIZED (
   SELECT a.vet FROM generate_series(pg_temp.vc_slot(t), e, interval '30 minutes') AS s0,
                     LATERAL pg_temp.vc_agenda(s0, load_epoch, utc_offset) AS a
@@ -812,6 +905,9 @@ on_shift AS MATERIALIZED (
 SELECT coalesce((SELECT v FROM on_shift WHERE sec = section ORDER BY pg_temp.vc_u(salt * 32 + v, 21) LIMIT 1),
                 (SELECT v FROM on_shift ORDER BY pg_temp.vc_u(salt * 32 + v, 22) LIMIT 1),
                 pg_temp.vc_vet_at(section, t, utc_offset, salt))
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- consultation n (1-25 000 in drawn-time order, 589 a week at 1.0, 84 a
@@ -901,7 +997,10 @@ $$;
 -- vc_before, and a consultation is a herd visit when its kind draw passes
 -- the other streams' rates at that hour (core_consultation's rule).
 CREATE FUNCTION pg_temp.vc_herd_visit_on(h integer, d date, load_epoch timestamptz, utc_offset integer)
-  RETURNS date LANGUAGE sql IMMUTABLE AS $$
+  RETURNS date LANGUAGE plpgsql IMMUTABLE AS $$
+#variable_conflict use_column
+DECLARE gm_r date;
+BEGIN
 WITH dd AS MATERIALIZED (SELECT x::date AS day FROM generate_series(d - 111, d, interval '1 day') AS x
                           WHERE extract(isodow FROM x) IN (2, 4)),
 hb AS MATERIALIZED (SELECT dd.day, hh,
@@ -915,6 +1014,9 @@ hb AS MATERIALIZED (SELECT dd.day, hh,
 SELECT max(hb.day) FROM hb, generate_series(hb.lo + 1, hb.hi) AS c
  WHERE hb.hi > hb.lo AND c BETWEEN 1 AND 25000
    AND pg_temp.vc_u(c, 1) >= hb.cut AND 1 + floor(200 * pg_temp.vc_u(c, 5))::integer = h
+  INTO gm_r;
+RETURN gm_r;
+END
 $$;
 
 -- request n (1-17 000, in its consultation's order; D302, D375, D385, D386):

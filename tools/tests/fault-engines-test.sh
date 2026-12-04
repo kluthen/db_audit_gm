@@ -59,10 +59,15 @@ legacy    scenarios/bookshop-new-server                 planted.py@tools/tests/l
 #     refuses the copy (the loader's range check, chunk 1), nothing deployed;
 # then one line per listed fault: its instance and its reading.
 #
-# Under 30 minutes a run: split by engine and by group. Measured on 19
-# (2026-12-03): core 25 s, monitor 33 s, lab 23 s, campaign 5 min, archive
-# 8 min, scope 7 min, reports 16 min; so three runs an engine: core monitor
-# campaign lab; archive scope; reports.
+# Under 30 minutes a run (spec D800): split by engine and by group, three
+# runs an engine: core monitor campaign lab legacy; archive scope; reports
+# (its three overlays in one game, which passes on both engines). Measured
+# (2026-12-03/04, smoke-scenario's time; vet-core's keys as PL/pgSQL):
+#   engine 13: core 51 s, monitor 36 s, campaign 400 s, lab 22 s (run 511 s);
+#              archive 447 s, scope 417 s (run 867 s); reports 1132 s
+#   engine 19: core 25 s, monitor 33 s, campaign 287 s, lab 23 s;
+#              archive 352 s, scope 320 s (run 673 s); reports 787 s
+# A run over 30 minutes is a failure to report, never a longer run.
 # Needs what smoke-scenario.sh needs (a swarm manager on the local engine,
 # the user's systemd manager, host ports 2222 and 8080 free), and the
 # postgres images of the engine built (`127.0.0.1:5000/dbagm/postgres:0.7.0`
