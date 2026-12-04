@@ -1189,3 +1189,35 @@ even with their output sent to a file. Splitting 5 into two owners kept
 - Left: fixture-change's README still says `placed_at`;
   `bricks/scheduler/docs/gm.md` states D786's bound one way only. Both
   go to the gate.
+
+### Wave 3 gate (coding-executor, armenelos, 2026-12-04 10:00–12:59 UTC, at 3d058e55): one item fails
+
+- Pass:
+  - unit 2273 OK (13 skipped); scheduler unit 136 OK;
+  - `sh -n` 401 files, `perl -c` 23, `py_compile` 520, all clean;
+  - postgres stack 19 405/0 (563 s), 13 334/0 (563 s), pair 374/0
+    (636 s); bastion 355/0 (489 s);
+  - GM smoke 19/19 (GM verdict PASS, $0.37);
+  - provider 37/0, request 28/0;
+  - panel 26/0, press latency median 4802 ms;
+  - `fault-engines-test.sh 13` on core, monitor, campaign and lab:
+    13/13 in 379 s (the whole runner is about 2500 s, over the bound).
+- Images: `0.7.0`/`-pg19` 274 MB, `-pg13` 435 MB, `-pg13-19` 463 MB,
+  `bastion:0.10.0` 190 MB.
+- `smoke-fake-aging.sh --engine 13`, twice: 38/1 both times.
+  - f3 now present at the early check (122 and 112 duplicate rows),
+    so D813 works.
+  - The FAIL is the autovacuum tell on `products`. Without
+    `--reference` it is judged by the fallback ceiling (dirtied ÷
+    threshold + 1): 129 against 128, then 143 against 129.
+  - Systematic: run R itself would break this ceiling. On 19 the
+    reference rule (×0.5–×2) judges it. Chunk 9's run passed close to
+    the line.
+  - Changing the rule is stated behaviour (D596's lineage): sent to
+    spec-writer.
+  - Figures: wall 1687/1696 s, fill 630/678 s, setup 668/717 s,
+    clean-restart 27/29 s, history 1995 series, 7.53M samples.
+- Commit 3d058e55: fixture-change's README; `bricks/scheduler/docs/gm.md`
+  states D786's bound both ways (D810).
+- Slip: the scheduler unit tests (one build, one container) ran
+  outside the lock beside the pg13 stack test. No collision.
