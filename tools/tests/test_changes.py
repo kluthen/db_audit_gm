@@ -278,6 +278,8 @@ SELECT g, timestamptz '2026-01-01 10:00+01' + g * interval '1 hour', g * 7
   FROM generate_series(1, 200) g;
 CREATE TABLE sales.currencies (code text);
 INSERT INTO sales.currencies VALUES ('GBP'), ('EUR');
+CREATE TABLE sales.lines (line_id integer PRIMARY KEY, ref text NOT NULL UNIQUE);
+INSERT INTO sales.lines SELECT g, md5(g::text) FROM generate_series(1, 50) g;
 CREATE EXTENSION hstore VERSION '1.4';
 """
 
@@ -327,9 +329,14 @@ class TestStandardChecksOnNodes(unittest.TestCase):
                         + mapping.checksum_sql("code", "sales.currencies", ["code"]),
                         "shop_new").split()[-1]
         cls.expected = {"tables": [
-            {"target": "sales.orders", "rows": 200,
+            {"target": "sales.orders", "rows": 200, "key": ["order_id"],
              "checksums": dict(zip(("order_id", "placed_at", "total_cents"), sums))},
             {"target": "sales.currencies", "rows": 2, "checksums": {"code": currency}}]}
+        # spec D809: a natural key (ref) over the primary key (line_id), the two orders
+        # differing, so that a checksum ordered by the wrong one differs
+        cls.lines = {c: psql(NEW, mapping.checksum_session()
+                             + mapping.checksum_sql(c, "sales.lines", ["ref"]),
+                             "shop_new").split()[-1] for c in ("line_id", "ref")}
 
     @classmethod
     def tearDownClass(cls):
@@ -377,6 +384,19 @@ class TestStandardChecksOnNodes(unittest.TestCase):
         finally:
             psql(NEW, "UPDATE sales.orders SET total_cents = total_cents - 1 WHERE order_id = 7;"
                       "INSERT INTO sales.currencies VALUES ('EUR');", "shop_new")
+
+    def test_rows_match_orders_by_the_key(self):
+        table = {"target": "sales.lines", "rows": 50, "key": ["ref"], "checksums": self.lines}
+        code, line = self.run_check("rows-match.sh",
+                                    CHANGE_EXPECTED=json.dumps({"tables": [table]}))
+        self.assertEqual(code, 0, line)
+        # without its key (figures written before D809) the primary key orders: line_id's
+        # checksum differs, ref's too
+        del table["key"]
+        code, line = self.run_check("rows-match.sh",
+                                    CHANGE_EXPECTED=json.dumps({"tables": [table]}))
+        self.assertEqual(code, 1)
+        self.assertIn("sales.lines.line_id: checksum differs", line)
 
     def test_sequences_ahead(self):
         code, line = self.run_check("sequences-ahead.sh")

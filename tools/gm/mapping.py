@@ -32,10 +32,12 @@ spec D797).
   or one expression alone fails. Then the figures: per table rows read,
   written and rejected, and a checksum per column the mapping's rows
   write, ordered by the table's `key` (default its primary key, else every
-  checksummed column). Appended to `reference-<change id>.yaml` in the
-  local implementation. `reference_run` is the same run on any
-  `run(node, argv, stdin)`, so `gmctl check` (chunk 11) and the tests call
-  it without the CLI; `expected_figures` gives `CHANGE_EXPECTED`.
+  checksummed column), the key as resolved written beside them (spec
+  D809). Appended to `reference-<change id>.yaml` in the local
+  implementation. `reference_run` is the same run on any `run(node, argv,
+  stdin)`, so `gmctl check` (chunk 11) and the tests call it without the
+  CLI; `expected_figures` gives `CHANGE_EXPECTED`, each table's `key`
+  with it, so that `rows-match.sh` orders as the reference did.
 
 The migration runs on the database's own session defaults; only the
 checksums take `CHECKSUM_SETTINGS`. An added table's rows come from one
@@ -782,7 +784,8 @@ def reference_run(run, source, from_node, to_node, phase="setup", now=None):
     tables, it = [], iter(sums)
     for plan in plans:
         read, written = counts.get(plan.target, (0, 0))
-        tables.append({"legacy": plan.legacy, "target": plan.target, "read": read,
+        tables.append({"legacy": plan.legacy, "target": plan.target, "key": list(plan.key),
+                       "read": read,
                        "written": written, "rejected": len(rejects.get(plan.target, [])),
                        "checksums": {c: next(it) for c in plan.checksummed},
                        "rejects": rejects.get(plan.target, [])})
@@ -818,14 +821,22 @@ def append_run(ldir, change_id, n, run):
 
 def expected_figures(ldir, change_id):
     """CHANGE_EXPECTED's value (W3 §15.2) from the file's last run, or None
-    when the change has no run yet."""
+    when the change has no run yet. Each table carries the run's `key`
+    (spec D809); a run written before it had none, and its tables go
+    without one (`rows-match.sh` then falls back to the primary key)."""
     from . import localimpl
     path = reference_path(ldir, change_id)
     runs = _rows(_mapping(localimpl.read_yaml(path) if path.exists() else None).get("runs"))
     if not runs:
         return None
-    return {"tables": [{"target": t["target"], "rows": t["written"],
-                        "checksums": t["checksums"]} for t in runs[-1]["tables"]]}
+    tables = []
+    for t in runs[-1]["tables"]:
+        entry = {"target": t["target"], "rows": t["written"]}
+        if t.get("key"):
+            entry["key"] = list(t["key"])
+        entry["checksums"] = t["checksums"]
+        tables.append(entry)
+    return {"tables": tables}
 
 
 def mapping_changes(answer_key, only=None):

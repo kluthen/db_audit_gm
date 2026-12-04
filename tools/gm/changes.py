@@ -12,7 +12,8 @@ and §15.2 of specs/versions/v1.2/panel-interfaces.md, spec D797).
   `CHANGE_EXPECTED`, a `schema-mapping` change's expected figures as one-line
   JSON, from the reference migration rerun at the check (§16.4, O366's
   default: on the legacy data as it stands, the check using the last run),
-  else empty; `CHANGE_STOPPED_AT`, the planned outage's start, else empty.
+  each table's `key` copied from the run (the columns the reference ordered
+  its checksums by, spec D809), else empty; `CHANGE_STOPPED_AT`, the planned outage's start, else empty.
   Figures, never the GM files' lines. A rerun that fails makes each of that
   change's lines an error, nothing run: its figures would be stale.
 - Then, for a change with `constraints.downtime`, the downtime line and its

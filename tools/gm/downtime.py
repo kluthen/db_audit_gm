@@ -11,10 +11,12 @@ first hand-over to the check.
 - **Write unavailability** per producer: the sum of `error_seconds` over its
   `summary` lines in the window, plus 60 for each minute of the window with
   no `summary` (an outage minute); the headline is the largest producer's.
-  Taken as is (spec D786): every second a call ended in error counts whole,
-  up to about 1.5 s above an outage's length, and a producer calling less
-  than once a second reads short; `note` says so. No tolerance at the budget
-  (O363's default).
+  Taken as is (spec D786, D810): every second a call ended in error counts
+  whole, and an outage reads from about 1.5 s above its length to about 2 s
+  below it (the maintenance acts before its `done` mark, and only the
+  seconds a call ended in count), further below for a producer calling less
+  than once a second; `note` says so. No tolerance at the budget (O363's
+  default).
 - **Read unavailability**: the same over `consumers`; none, null.
 - **Degraded time**: per producer, the minutes in which a `key` line's p99
   is above `degraded_p99_ms`; absent, null (each error minute still lists
@@ -55,8 +57,9 @@ grep -E '^[^ ]+ (summary|key|run) ' {LOG}
 """
 NOTE = ("write and read unavailability are the scheduler's per-second error counts "
         "(error_seconds) taken as is: every second in which a call ended in error counts "
-        "whole, so an outage reads up to about 1.5 s above its length, and a producer calling "
-        "less than once a second reads short; a minute of the window with no summary line "
+        "whole, so an outage reads from about 1.5 s above its length to about 2 s below it, "
+        "further below for a producer calling less than once a second; a minute of the "
+        "window with no summary line "
         "counts 60 s; a minute is the finest grain of planned and unplanned, so an unplanned "
         "error in a minute the planned outage touches counts as planned; no tolerance at the "
         "budget")

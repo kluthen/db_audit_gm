@@ -264,7 +264,8 @@ class TestReferenceRun(unittest.TestCase):
         self.assertEqual(run["at"], "2026-12-04T10:00:00Z")
         self.assertIsInstance(run["seconds"], float)
         self.assertEqual(run["tables"], [{
-            "legacy": "orders", "target": "sales.orders", "read": 3, "written": 2, "rejected": 1,
+            "legacy": "orders", "target": "sales.orders", "key": ["order_id"],
+            "read": 3, "written": 2, "rejected": 1,
             "checksums": {"order_id": "a" * 32, "placed_at": "b" * 32, "total_cents": "c" * 32},
             "rejects": [{"key": {"id": 3}, "column": "placed_at",
                          "reason": "date/time field value out of range"}]}])
@@ -323,8 +324,35 @@ class TestReferenceRun(unittest.TestCase):
             self.assertEqual((doc["format"], doc["change"], doc["mapping"]), (1, "c1", "v2"))
             self.assertEqual([r["phase"] for r in doc["runs"]], ["setup", "check"])
             self.assertEqual(mapping.expected_figures(ldir, "c1"), {"tables": [{
-                "target": "sales.orders", "rows": 2, "checksums": {
+                "target": "sales.orders", "rows": 2, "key": ["order_id"], "checksums": {
                     "order_id": "a" * 32, "placed_at": "b" * 32, "total_cents": "c" * 32}}]})
+
+    def test_a_key_other_than_the_primary_key_is_kept(self):
+        # spec D809: a natural key over the generated primary key, written as resolved and
+        # carried into the expected figures, the checksums ordered by it
+        src = source(2)
+        src["tables"]["orders"]["key"] = ["placed_at", "total_cents"]
+        node = ScriptedNode()
+        run = mapping.reference_run(node, src, "db", "db")
+        self.assertEqual(run["tables"][0]["key"], ["placed_at", "total_cents"])
+        self.assertIn('ORDER BY "placed_at", "total_cents"', node.calls[-2][2])
+        with tempfile.TemporaryDirectory() as ldir:
+            mapping.append_run(ldir, "c1", 2, run)
+            self.assertEqual(mapping.expected_figures(ldir, "c1")["tables"][0]["key"],
+                             ["placed_at", "total_cents"])
+
+    def test_the_key_resolved_without_a_mapping_key(self):
+        src = source(2)
+        del src["tables"]["orders"]["key"]
+        run = mapping.reference_run(ScriptedNode(), src, "db", "db")
+        self.assertEqual(run["tables"][0]["key"], ["order_id"])       # the target's primary key
+
+    def test_a_run_written_before_the_key_has_none_in_the_figures(self):
+        with tempfile.TemporaryDirectory() as ldir:
+            run = mapping.reference_run(ScriptedNode(), source(2), "db", "db")
+            del run["tables"][0]["key"]
+            mapping.append_run(ldir, "c1", 2, run)
+            self.assertNotIn("key", mapping.expected_figures(ldir, "c1")["tables"][0])
 
     def test_mapping_changes(self):
         key = {"changes": [{"id": "up", "kind": "pg-major-upgrade"},

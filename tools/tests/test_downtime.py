@@ -163,7 +163,8 @@ class TestDowntime(unittest.TestCase):
                          ("2030-12-02T14:12Z", "2030-12-02T14:25Z"))
         self.assertIs(f["in_window"], False)        # 14:25 is past handover+20m
         self.assertEqual(f["verdict"], "over")      # 150 s, budget 120 s
-        self.assertIn("up to about 1.5 s", f["note"])
+        self.assertIn("from about 1.5 s above its length to about 2 s below it, further below "
+                      "for a producer calling less than once a second", f["note"])
 
     def test_planned_and_unplanned_split_by_the_minute(self):
         # an unplanned error in a minute the planned outage touches counts as planned

@@ -3,14 +3,16 @@
 # table's row count and a checksum of its key columns match the source as
 # it stood when it stopped taking writes. Run as root on the change's
 # to.node (the default), for a schema-mapping change: $CHANGE_EXPECTED holds
-# the reference migration's figures, `{"tables": [{"target", "rows",
-# "checksums": {"<column>": "<md5>"}}]}`. In the database of the node that
-# holds every target table, each table's count against `rows` and each
-# column's checksum against its md5, computed with §16.3's text on its
-# session settings, ordered by the table's primary key, else by the
-# checksummed columns in their order (the mapping's default key). Exit 0
-# when every figure matches, 1 when one differs or a table is missing,
-# 2 on an error.
+# the reference migration's figures, `{"tables": [{"target", "rows", "key":
+# ["<column>", ...], "checksums": {"<column>": "<md5>"}}]}`. In the database
+# of the node that holds every target table, each table's count against
+# `rows` and each column's checksum against its md5, computed with §16.3's
+# text on its session settings, ordered by the table's `key`, the columns
+# the reference ordered its checksums by (spec D809: a mapping's key other
+# than the primary key is kept); a table without one (figures written
+# before D809) by its primary key, else by the checksummed columns in their
+# order (the mapping's default key). Exit 0 when every figure matches, 1
+# when one differs or a table is missing, 2 on an error.
 set -u
 CHECK_PSQL=/usr/local/lib/gm/check-psql
 pg() {
@@ -54,6 +56,7 @@ SET extra_float_digits = 1;
 SET bytea_output = 'hex';
 WITH t AS (
     SELECT x.ord, e->>'target' AS target, (e->>'rows')::bigint AS nrows, e->'checksums' AS sums,
+           CASE WHEN json_typeof(e->'key') = 'array' THEN e->'key' END AS keycols,
            CASE WHEN strpos(e->>'target', '.') > 0
                 THEN quote_ident(split_part(e->>'target', '.', 1)) || '.'
                      || quote_ident(split_part(e->>'target', '.', 2))
@@ -61,6 +64,8 @@ WITH t AS (
       FROM json_array_elements((:'expected')::json -> 'tables') WITH ORDINALITY AS x(e, ord)
 ), k AS (
     SELECT t.*, coalesce(
+        (SELECT string_agg(quote_ident(c), ', ' ORDER BY n)
+           FROM json_array_elements_text(t.keycols) WITH ORDINALITY AS y(c, n)),
         (SELECT string_agg(quote_ident(a.attname), ', '
                            ORDER BY array_position(i.indkey::int2[], a.attnum))
            FROM pg_index i JOIN pg_attribute a
