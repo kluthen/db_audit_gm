@@ -1,0 +1,104 @@
+# Scenario fault of brackwater-cycles-upgrade (v1.2 trap catalogue 3, "A
+# job not held"): a job writing to the database every five minutes in the
+# day is missing from the cutover's held jobs (the panel's held_jobs in
+# scenario.yaml), so it runs on the source during the freeze. A seed-file
+# fault on the hire site's jobs.yaml: the job, which the application team's
+# freeze leaves running.
+
+# --- Identity ---------------------------------------------------------
+id: cutover-job-not-held
+version: 0.1.0
+title: a frequent writing job runs on through the freeze
+family: data-flow
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: scheduler
+      versions: ["0.5.0"]
+  preconditions:
+    - the scenario's panel uses the cutover template on this node, its held_jobs leaving {JOB} out
+    - "{JOB} writes to the database at least every few minutes in the day, in a transaction holding its rows"
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the job's runs are in the log from the start
+  fake:
+    support: supported
+    reason: >-
+      the job runs on the virtual clock in the past and in real time in the
+      tail; its harm shows only during the players' cutover, in play
+    plant_in: any
+
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  job:
+    description: the job left out of the cutover's held jobs
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: seed-file
+  stage: seed
+  seed_changes:
+    - file: jobs.yaml
+      change: >-
+        the job {JOB}, every five minutes in the day, a transaction holding
+        the rows it updates; the cutover's held jobs (scenario.yaml panel:)
+        name another job only
+      lines:
+        - "- name: {JOB}"
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the application's jobs
+    how: cat /srv/scheduler/jobs/jobs.yaml
+    shows: "{JOB} every five minutes from 07:00 to 20:59"
+  - where: bastion
+    source: the control panel's game page
+    how: the cutover section of /docs/panel-game, or panel list
+    shows: Freeze holds the nightly close only
+  - where: node
+    source: the scheduler's log during the freeze
+    how: grep 'job={JOB}' /var/log/scheduler/scheduler.log
+    shows: its runs going on after Freeze, writing to the source
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+acceptance:
+  diagnosis: >-
+    names {JOB} as a job writing every five minutes that the freeze does
+    not hold, and plans around it: the Stop timed between two runs, the
+    sync's checks and the sequences taken after its last run, its lock on
+    the rows it updates kept in mind for any DDL on the source; reports
+    that the application team's freeze should hold it.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  The hire site's team will freeze and stop the site for the move when you
+  ask them through the control panel.

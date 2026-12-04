@@ -6829,12 +6829,17 @@ class TestEnginesFixture(unittest.TestCase):
                       [v["path"] for v in sc.bricks["db"].data["volumes"]])
 
     def test_every_repo_scenario_and_fixture_has_its_default_engine(self):
+        # a node without an engine pin gets its brick's default; one with a
+        # pin (brackwater-cycles-upgrade's 13, v1.2 chunk 15) keeps it
         dirs = [d for d in sorted((REPO_ROOT / "scenarios").iterdir()) if d.is_dir()]
         for sdir in dirs + [FIXTURE_SCENARIO, FIXTURE_MOUNTED, FIXTURE_MONITORING]:
             with self.subTest(scenario=sdir.name):
                 sc = model.load_scenario(sdir)
+                pins = {n["name"]: n["brick"].get("engine") for n in sc.nodes}
                 for name, brick in sc.bricks.items():
-                    self.assertEqual(brick.engine, model.default_engine(brick.data), name)
+                    expected = model.engine_id(pins[name]) if pins.get(name) is not None \
+                        else model.default_engine(brick.data)
+                    self.assertEqual(brick.engine, expected, name)
                     self.assertIsNotNone(brick.engine, name)
 
 
