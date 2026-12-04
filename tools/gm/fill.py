@@ -176,7 +176,9 @@ QUIET_SETTINGS = tuple((m.group(1), m.group(2).strip("'"))
 # then one statement per collector, of the same catalog views. On 17 and
 # later the slots' query reads the newer columns; `stat_replication`'s
 # reads the sender's pid, `settings`' each one's pending_restart.
-# `--collector.stat_statements` adds the last.
+# `--collector.stat_statements` adds the last. EXPORTER_SQL is the newest
+# engine's (19); exporter_sql(major) gives an older one's (v1.2 master spec
+# 5.5): a view the engine lacks is left out, never invented.
 EXPORTER_SQL = (
     "SELECT pg_catalog.version()",
     "SELECT pg_catalog.current_database(), pg_catalog.to_regproc('aurora_version') IS NOT NULL",
@@ -200,6 +202,17 @@ EXPORTER_SQL = (
     "SELECT * FROM pg_catalog.pg_stat_user_tables",
     "SELECT * FROM pg_catalog.pg_statio_user_tables",
     "SELECT * FROM pg_catalog.pg_stat_wal",
+)
+# The views and columns the newest engine's scrape reads that came later
+# than 13: (the statement, its first major, its form below that major or
+# None, the statement left out).
+EXPORTER_SINCE = (
+    ("SELECT * FROM pg_catalog.pg_stat_checkpointer", 17, None),
+    ("SELECT * FROM pg_catalog.pg_stat_wal", 14, None),
+    ("SELECT slot_name, slot_type, active, safe_wal_size, wal_status, conflicting, inactive_since, "
+     "failover, synced FROM pg_catalog.pg_replication_slots", 17,
+     "SELECT slot_name, slot_type, active, safe_wal_size, wal_status "
+     "FROM pg_catalog.pg_replication_slots"),
 )
 STAT_STATEMENTS_COLLECTOR = "--collector.stat_statements"
 STAT_STATEMENTS_SQL = ("SELECT userid, dbid, queryid, calls, total_exec_time, rows "
@@ -397,11 +410,41 @@ def scrape_interval(prometheus, target):
     return None
 
 
+def engine_major(scenario, impl, node):
+    """The major of `node`'s engine (v1.2 master spec 5.5): the engine its
+    pin records, else its brick's default; None for a brick without
+    `engines:` (the newest engine's views)."""
+    pin = impl["nodes"][node].get("brick")
+    engine = pin.get("engine") if isinstance(pin, dict) else None
+    if engine is None:
+        brick = scenario.bricks.get(node)
+        data = brick.data if brick is not None else None
+        if not model.has_engines(data):
+            return None
+        engine = model.default_engine(data)
+    return None if engine is None else model.engine_key(engine)[0]
+
+
+def exporter_sql(major):
+    """The statements of one scrape on an engine of `major` (None: the
+    newest, EXPORTER_SQL)."""
+    since = {sql: (first, older) for sql, first, older in EXPORTER_SINCE}
+    out = []
+    for sql in EXPORTER_SQL:
+        first, older = since.get(sql, (None, None))
+        if major is not None and first is not None and major < first:
+            if older is not None:
+                out.append(older)
+            continue
+        out.append(sql)
+    return out
+
+
 def exporter_visits(scenario, playground, impl, pg_nodes):
     """Fix 9: each `postgres-exporter` node's sessions at its scrape
     interval, as Prometheus' jobs scrape it, without the password: [{name,
-    target, role, every, sql}]. An exporter no Prometheus scrapes opens
-    none."""
+    target, role, every, sql}], the statements its database's engine
+    answers (exporter_sql). An exporter no Prometheus scrapes opens none."""
     proms = [_yaml(_seed_text(scenario, playground, n, PROMETHEUS_YML), PROMETHEUS_YML)
              for n in _nodes(scenario, impl, PROMETHEUS_BRICK)]
     visits = []
@@ -415,7 +458,7 @@ def exporter_visits(scenario, playground, impl, pg_nodes):
                  if s]
         if not every:
             continue
-        sql = list(EXPORTER_SQL)
+        sql = exporter_sql(engine_major(scenario, impl, host))
         if STAT_STATEMENTS_COLLECTOR in (conf.get("COLLECTORS") or "").split():
             sql.append(STAT_STATEMENTS_SQL)
         visits.append({"name": EXPORTER_APPLICATION, "target": f"{host}:{port}/{database}",

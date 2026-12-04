@@ -40,7 +40,7 @@ COVER = {"node": "db", "what": "P0's cover: search_path of procedure rpt.close_d
 
 def game(st, record=None, nodes=None):
     impl = {"game_id": "g1", "nodes": {"db": {"service": "g1_db", "brick": {"id": "postgres"}}}}
-    scenario = SimpleNamespace(dir=str(FIXTURES / "fixture-fill"), nodes=[])
+    scenario = SimpleNamespace(dir=str(FIXTURES / "fixture-fill"), nodes=[], bricks={})
     run = cleanrestart.CleanRestart(scenario, "/nonexistent", impl, st, record or {}, nodes or FakeNodes(),
                                     docker=None, out=lambda *a: None)
     run.primaries = lambda: ["db"]
@@ -80,6 +80,8 @@ class TestWalRate(unittest.TestCase):
         self.assertIn("< 1053150288 LOOP", sql)
         self.assertIn("pg_logical_emit_message(false, 'gm_pad', chunk)", sql)
         self.assertEqual(sql.count("CHECKPOINT;\nSELECT pg_switch_wal()"), 2)
+        # extract() is double precision on 13, whose round() takes no places
+        self.assertIn("current_setting('gm.pad_t')::timestamptz)::numeric, 1)", sql)
 
     def test_the_resets_end_in_one_session(self):
         # one stats_reset instant: postgres last, its statement and shared
@@ -91,6 +93,30 @@ class TestWalRate(unittest.TestCase):
         self.assertEqual([r[3][-1] for r in nodes.runs], ["shop", "template1", "postgres"])
         self.assertEqual([cleanrestart.SHARED_RESET_SQL in r[2] for r in nodes.runs], [False, False, True])
         self.assertTrue(all(cleanrestart.STATEMENTS_RESET_SQL in r[2] for r in nodes.runs))
+
+    def test_the_shared_reset_on_13_names_its_targets(self):
+        # pg_stat_reset_shared is strict on 13: NULL resets nothing there
+        # (v1.2 master spec 5.5); bgwriter and archiver named, the SLRU's
+        # reset beside them, one statement, one instant
+        nodes = FakeNodes()
+        run = game({}, nodes=nodes)
+        run.impl["nodes"]["db"]["brick"] = {"id": "postgres", "version": "0.7.0", "engine": "13"}
+        with mock.patch("tools.gm.inject._databases", return_value=["postgres", "shop"]):
+            run.reset()
+        last = nodes.runs[-1][2]
+        self.assertNotIn(cleanrestart.SHARED_RESET_SQL, last)
+        self.assertIn("SELECT pg_catalog.pg_stat_reset_shared('archiver'), "
+                      "pg_catalog.pg_stat_reset_shared('bgwriter'), "
+                      "pg_catalog.pg_stat_reset_slru(NULL) \\g /dev/null\n", last)
+        self.assertNotIn("reset_shared", nodes.runs[0][2])
+
+    def test_the_shared_reset_by_major(self):
+        self.assertEqual(cleanrestart.shared_reset_sql(None), cleanrestart.SHARED_RESET_SQL)
+        self.assertEqual(cleanrestart.shared_reset_sql(19), cleanrestart.SHARED_RESET_SQL)
+        self.assertEqual(cleanrestart.shared_reset_sql(17), cleanrestart.SHARED_RESET_SQL)
+        self.assertEqual(cleanrestart.shared_reset_sql(16).count("pg_stat_reset_shared("), 5)
+        self.assertIn("pg_stat_reset_shared('wal')", cleanrestart.shared_reset_sql(14))
+        self.assertNotIn("'wal'", cleanrestart.shared_reset_sql(13))
 
     def test_the_statement_reset_skips_a_library_not_loaded(self):
         # managed-pending-reboot: the extension created, its library pending

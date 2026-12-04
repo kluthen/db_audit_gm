@@ -5,7 +5,20 @@
 # as it is (its span, its data; never a copy at another span), on one host,
 # under 30 minutes with the deployment.
 #
-#   sh tools/tests/smoke-fake-aging.sh <scenario-dir> [--record]
+#   sh tools/tests/smoke-fake-aging.sh <scenario-dir> [--engine <engine>] [--record]
+#
+# --engine <engine> (v1.2 master spec 5.5, 15 item 4; build plan chunk 9):
+# the game played on a throwaway copy, v12test-fake<engine> (its id; the
+# folder in a temporary directory, removed at the end), with every
+# `postgres` node pinned to the engine, in each seed postgresql.conf a
+# setting the engine's image does not know (`postgres --describe-config`)
+# commented out and, where a conf leaves password_encryption out,
+# scram-sha-256 written in (13's default being md5), as the brick's stack
+# test does; the same selection, the same checks. The comparisons with run
+# R, recorded on 19 (m1_compare.py, m3_profile.py compare), become FIGURE
+# lines, never judged; the tells run without --reference (their autovacuum
+# rule without R's runs); below 14 the WAL rate's FIGURE says pg_stat_wal
+# is absent.
 #
 # The scenario is known by its scenario.yaml `id`: tarnbeck-outdoor-shop or
 # tarnbeck-outdoor-campaign (any other: exit 2). Playground `fake-smoke`, in
@@ -96,18 +109,22 @@ LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 
 usage() {
-    echo "usage: sh tools/tests/smoke-fake-aging.sh <scenario-dir> [--record]" >&2
+    echo "usage: sh tools/tests/smoke-fake-aging.sh <scenario-dir> [--engine <engine>] [--record]" >&2
     exit 2
 }
-SRC= record=no
-for arg in "$@"; do
-    case $arg in
-        --record) record=yes ;;
+SRC= record=no ENGINE=
+while [ $# -gt 0 ]; do
+    case $1 in
+        --record) record=yes; shift ;;
+        --engine) [ $# -ge 2 ] || usage; ENGINE=$2; shift 2 ;;
         -*) usage ;;
-        *) [ -z "$SRC" ] || usage; SRC=$arg ;;
+        *) [ -z "$SRC" ] || usage; SRC=$1; shift ;;
     esac
 done
 [ -n "$SRC" ] && [ -f "$SRC/scenario.yaml" ] || usage
+case $ENGINE in
+    *[!0-9.]*) echo "smoke-fake-aging.sh: --engine $ENGINE: not an engine id" >&2; exit 2 ;;
+esac
 SCN=$(cd "$SRC" && pwd)
 SID=$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["id"])' "$SCN/scenario.yaml")
 
@@ -139,15 +156,15 @@ if [ "$record" = yes ]; then
     stamp=$(date -u -d "@$start" +%Y%m%dT%H%MZ)
     out=$(mktemp "${TMPDIR:-/tmp}/smoke-fake-aging.XXXXXX")
     rcf=$out.rc
-    { rc=0; sh "$0" "$SRC" 2>&1 || rc=$?; echo "$rc" > "$rcf"; } | tee "$out"
+    { rc=0; sh "$0" "$SRC" ${ENGINE:+--engine "$ENGINE"} 2>&1 || rc=$?; echo "$rc" > "$rcf"; } | tee "$out"
     rc=$(cat "$rcf")
     if [ "$rc" -le 1 ]; then
         commit=$(git -C "$REPO" rev-parse --short HEAD)
         [ -z "$(git -C "$REPO" status --porcelain -- tools scenarios)" ] \
             || commit="$commit, with uncommitted changes under tools/ or scenarios/ (this record's own chunk)"
-        dest=$FA/calibration/$SID-short-game-$stamp.txt
+        dest=$FA/calibration/$SID${ENGINE:+-engine-$ENGINE}-short-game-$stamp.txt
         {
-            echo "command: sh tools/tests/smoke-fake-aging.sh ${SRC} --record (under flock /tmp/dbagm-docker.lock and systemd-inhibit)"
+            echo "command: sh tools/tests/smoke-fake-aging.sh ${SRC}${ENGINE:+ --engine $ENGINE} --record (under flock /tmp/dbagm-docker.lock and systemd-inhibit)"
             echo "commit: $commit"
             echo "start: $(date -u -d "@$start" +%Y-%m-%dT%H:%M:%SZ)"
             echo "wall time: $(( $(date +%s) - start )) s, deployment and teardown included; exit $rc"
@@ -193,6 +210,80 @@ if [ $(( anchor - now )) -gt "$LEAD_MAX" ]; then
 fi
 HANDOVER=$(date -u -d "@$h" +%Y-%m-%dT%H:%MZ)
 
+# --- --engine: the throwaway copy, pinned, its settings fitted ------------------
+CP=
+if [ -n "$ENGINE" ]; then
+    CP=$(mktemp -d "${TMPDIR:-/tmp}/smoke-fake-aging-copy.XXXXXX")
+    trap 'rm -rf "${CP:?}"' EXIT
+    NAME=v12test-fake$(printf '%s' "$ENGINE" | tr . -)
+    cp -R "$SCN" "$CP/$NAME"
+    rm -rf "${CP:?}/$NAME/local"
+    IMAGE=$(python3 -B - "$REPO" "$CP/$NAME" "$ENGINE" 2>/dev/null <<'EOF'
+import dataclasses, sys
+sys.path.insert(0, sys.argv[1])
+from tools.gm import model
+sc = model.load_scenario(sys.argv[2])
+pg = [n["name"] for n in sc.nodes if sc.bricks[n["name"]].id == "postgres"]
+print(model.image_key(dataclasses.replace(sc.bricks[pg[0]], engine=sys.argv[3])))
+EOF
+) || { echo "smoke-fake-aging.sh: --engine $ENGINE: the postgres image not found" >&2; exit 2; }
+    docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "image $IMAGE not built" >&2; exit 2; }
+    docker run --rm --user postgres --entrypoint "/usr/lib/postgresql/$ENGINE/bin/postgres" "$IMAGE" \
+        --describe-config | cut -f1 > "$CP/settings"
+    [ -s "$CP/settings" ] || { echo "no settings read from $IMAGE" >&2; exit 2; }
+    python3 -B - "$CP/$NAME" "$ENGINE" "$NAME" "$CP/settings" <<'EOF' || exit 2
+import re, sys
+from pathlib import Path
+import yaml
+copy, engine, name = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+known = {s.strip().lower() for s in Path(sys.argv[4]).read_text(encoding="utf-8").splitlines() if s.strip()}
+
+def dump(data, path):
+    path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=100), encoding="utf-8")
+
+sc = yaml.safe_load((copy / "scenario.yaml").read_text(encoding="utf-8"))
+sc["id"] = name
+pinned = []
+for node in sc["nodes"]:
+    if node["brick"]["id"] == "postgres":
+        node["brick"]["engine"] = engine
+        pinned.append(node["name"])
+dump(sc, copy / "scenario.yaml")
+key = yaml.safe_load((copy / "gm" / "answer-key.yaml").read_text(encoding="utf-8"))
+key.setdefault("scenario", {})["id"] = name
+dump(key, copy / "gm" / "answer-key.yaml")
+setting = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_.]*)\s*=")
+for conf in sorted(copy.rglob("postgresql.conf")):
+    lines = conf.read_text(encoding="utf-8").splitlines(keepends=True)
+    changed = False
+    for i, line in enumerate(lines):
+        m = setting.match(line)
+        if m and "." not in m.group(1) and m.group(1).lower() not in known:
+            print(f"....  {conf.relative_to(copy)}: {m.group(1)} not a setting of engine {engine}, commented out")
+            lines[i] = f"#{line.rstrip(chr(10))}   # not a setting of engine {engine} (smoke-fake-aging)\n"
+            changed = True
+    if not any((m := setting.match(line)) and m.group(1).lower() == "password_encryption" for line in lines):
+        print(f"....  {conf.relative_to(copy)}: password_encryption = scram-sha-256 written in")
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.append("password_encryption = scram-sha-256   # 19's default (smoke-fake-aging)\n")
+        changed = True
+    if changed:
+        conf.write_text("".join(lines), encoding="utf-8")
+print(f"....  copy {name}: postgres nodes pinned to engine {engine}: {' '.join(pinned)}")
+EOF
+    SCN=$CP/$NAME
+fi
+# not_judged: on another engine, a comparison with run R's (recorded on 19)
+# PASS and FAIL lines made FIGURE lines
+not_judged() {
+    if [ -n "$ENGINE" ]; then
+        sed -E "s/^(PASS|FAIL)  (.*)$/FIGURE  \2 [run R on 19: not judged on engine $ENGINE]/"
+    else
+        cat
+    fi
+}
+
 # scn <what>: from the scenario's files
 scn() {
     python3 -B - "$SCN" "$REPO" "$@" <<'EOF'
@@ -215,9 +306,11 @@ if what == "capacity":
     print("%g" % sum(parse_cpu(h["cpu"]) for h in hosts),
           format_size(sum(parse_size(h["memory"]) for h in hosts)),
           format_size(sum(parse_size(h["disk"]) for h in hosts)))
-elif what == "images":
-    for n in s["nodes"]:
-        print(f"127.0.0.1:5000/dbagm/{n['brick']['id']}:{n['brick']['version']}")
+elif what == "images":          # each node's pin's image (an engine's suffixed tag)
+    from tools.gm.model import image_key, load_scenario
+    sc = load_scenario(scn)
+    for n in sc.nodes:
+        print(image_key(sc.bricks[n["name"]]))
 elif what == "aging":
     print(duration(s["aging"]["minimum"]), s["aging"]["handover_at"])
 elif what == "selection":      # the wanted instances still supported; "drop <id> <support>" for the others
@@ -255,7 +348,7 @@ scen_time() {   # scen_time <epoch>: its scenario time, HH:MM
 # --- preconditions -------------------------------------------------------------
 [ "$(docker info --format '{{.Swarm.LocalNodeState}} {{.Swarm.ControlAvailable}}')" = "active true" ] \
     || { echo "the local engine is not a swarm manager: docker swarm init" >&2; exit 2; }
-for image in $(scn images | sort -u); do
+for image in $(scn images 2>/dev/null | sort -u); do
     docker image inspect "$image" >/dev/null 2>&1 || { echo "image $image not built" >&2; exit 2; }
 done
 systemctl --user show --property=Version >/dev/null 2>&1 \
@@ -288,6 +381,7 @@ cleanup() {
         [ -z "$left" ] || echo "WARNING: objects of game $GAME left behind: $left"
     fi
     rm -rf "${tmp:?}"
+    [ -z "$CP" ] || rm -rf "${CP:?}"
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
@@ -467,7 +561,7 @@ tarnbeck-outdoor-shop)
         info "M1 at the read ($(tail -n 1 "$tmp/m1-read.out")); the game's span $SPAN scenario time"
         rc=0
         out=$(python3 "$FA/m1_compare.py" "$R_M1" "$tmp/m1-read" --start "$tmp/m1-t0" --profile "$R_M3" --span "$SPAN" 2>&1) || rc=$?
-        verdicts "$out"
+        verdicts "$(printf '%s\n' "$out" | not_judged)"
         [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ] || [ "$rc" -eq 77 ] || fail "m1_compare.py: exit $rc"
     else
         cat "$tmp/m1-read.out"; fail "M1 at the read"
@@ -588,12 +682,15 @@ nodes=
 for n in $DB_NODES; do nodes="$nodes --node $n"; done
 rc=0
 ref=
-if [ "$SID" = tarnbeck-outdoor-shop ]; then
+# On another engine the copy is not the shop tells' --reference knows, and
+# R's autovacuum runs are 19's: the tells take their rule without R.
+if [ "$SID" = tarnbeck-outdoor-shop ] && [ -z "$ENGINE" ]; then
     ref=--reference
     [ -f "$tmp/m1-t0/table_stats.csv" ] && ref="$ref --start $tmp/m1-t0"
 fi
 out=$(sh "$FA/tells.sh" "$SCN" --playground "$PG" $nodes $ref 2>&1) || rc=$?
 verdicts "$out"
+
 [ "$rc" -le 1 ] || fail "tells.sh: exit $rc"
 
 # --- the shop: M3 and f8's step; the campaign: f1 at the seam ------------------------------
@@ -602,7 +699,7 @@ tarnbeck-outdoor-shop)
     if python3 "$FA/m3_profile.py" dump "$SCN" --playground "$PG" --handover "$HANDOVER" --database shop "$tmp/m3.json" > "$tmp/m3.out" 2>&1; then
         rc=0
         out=$(python3 "$FA/m3_profile.py" compare "$R_M3" "$tmp/m3.json" 2>&1) || rc=$?
-        verdicts "$out"
+        verdicts "$(printf '%s\n' "$out" | not_judged)"
         [ "$rc" -eq 0 ] || [ "$rc" -eq 1 ] || [ "$rc" -eq 77 ] || fail "m3_profile.py compare: exit $rc"
     else
         cat "$tmp/m3.out"; fail "M3 dump"
@@ -667,6 +764,10 @@ EOF
 done
 for n in $DB_NODES; do
     f=$(scn files wal-rate.yaml "$n")
+    if [ -n "$ENGINE" ] && [ "${ENGINE%%.*}" -lt 14 ]; then
+        figure "WAL rate $n: no pg_stat_wal on engine $ENGINE (from 14), not read"
+        continue
+    fi
     w=$(sql "$n" postgres "SELECT wal_bytes || '|' || extract(epoch FROM now() - stats_reset) FROM pg_stat_wal") || w=
     python3 - "$w" "$f" "$n" <<'EOF'
 import sys, yaml

@@ -50,7 +50,10 @@ short fill) or `wal-<node>` (a WAL rate).
   between its falls (a sawtooth's period).
 - `wal`: `pg_stat_wal.wal_bytes` on the node now (`--mark` writes it to the
   playground's calibration mark file) and its rate since the mark
-  (`--from-mark`): `bytes_per_hour` for `wal-rate.yaml`.
+  (`--from-mark`): `bytes_per_hour` for `wal-rate.yaml`. Below 14, which
+  has no `pg_stat_wal` (v1.2 master spec 5.5), the WAL insert position in
+  bytes instead: its increase is the WAL written, segment switches' unused
+  tails included.
 - `fault`: the instance's planting as the playground's `state.yaml`
   records it, for the other subcommands' `--planted`.
 
@@ -369,12 +372,21 @@ def cmd_gauge(a, scenario, out):
 
 
 WAL_SQL = "SELECT wal_bytes, extract(epoch FROM now()) FROM pg_stat_wal"
+WAL_SQL_BELOW_14 = ("SELECT pg_wal_lsn_diff(pg_current_wal_insert_lsn(), '0/0'), "
+                    "extract(epoch FROM now())")
+
+
+def wal_script():
+    """The node's WAL figure and its instant, `<bytes> <epoch>`, by its
+    engine: pg_stat_wal from 14, the insert position below."""
+    return (f"v=$(psql -XAtq -c 'SHOW server_version_num')\n"
+            f"if [ \"$v\" -ge 140000 ]; then psql -XAtq -F ' ' -c {shlex.quote(WAL_SQL)}\n"
+            f"else psql -XAtq -F ' ' -c {shlex.quote(WAL_SQL_BELOW_14)}; fi\n")
 
 
 def cmd_wal(a, scenario, out):
     mark = scenario / "local" / a.playground / "calibration" / f"wal-{a.node}.mark"
-    text = gmctl_exec(scenario, a.playground, a.node, "postgres",
-                      f"psql -XAtq -F ' ' -c {shlex.quote(WAL_SQL)}\n").split()
+    text = gmctl_exec(scenario, a.playground, a.node, "postgres", wal_script()).split()
     wal, at = float(text[0]), float(text[1])
     if a.mark:
         mark.parent.mkdir(parents=True, exist_ok=True)
