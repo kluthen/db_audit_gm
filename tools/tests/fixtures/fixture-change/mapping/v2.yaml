@@ -1,11 +1,15 @@
-# Mapping source v2 of fixture-change (v1.2 master spec 8.3): v1 with the
-# total kept in cents.
+# Mapping source v2 of fixture-change (v1.2 master spec 8.3; capture W3
+# §16.1): v1 with the total kept in cents. player/scheduled/mapping-v2.md
+# is its handout, written by `gmctl mapping render`.
+databases: {from: shop, to: shop}
 tables:
   orders:
     new_table: sales.orders
+    key: [order_id]
     rows:
       - {old_field: id, old_type: integer, new_field: order_id, new_type: bigint, notes: ""}
       - {old_field: placed, old_type: text, new_field: placed_at, new_type: timestamptz,
-         notes: "dd/mm/yyyy hh:mi, customer time"}
+         notes: "dd/mm/yyyy hh:mi, customer time",
+         sql: "to_timestamp(placed, 'DD/MM/YYYY HH24:MI')::timestamp AT TIME ZONE 'Europe/Paris'"}
       - {old_field: total, old_type: numeric, new_field: total_cents, new_type: bigint,
-         notes: "times 100"}
+         notes: "times 100", sql: "round(total * 100)::bigint"}

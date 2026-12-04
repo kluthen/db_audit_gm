@@ -32,6 +32,8 @@ Python 3, standard library plus PyYAML. Modules:
                scenario folder, at design time (v0.5).
 - `catalogue`  `catalogue`, the engine catalogue `bricks/CATALOGUE.md`, generated
                from the catalog's bricks and faults (v1.2).
+- `mapping`    `mapping render` and `mapping reference`, a schema mission's
+               handouts and expected figures (v1.2).
 
 Every subcommand prints a readable result and exits non-zero on failure.
 """
@@ -73,6 +75,15 @@ def _cmd_catalogue(args):
     result = catalogue.catalogue(check=args.check)
     print(result.text())
     return 1 if args.check and result.stale else 0
+
+
+def _cmd_mapping(args):
+    from . import mapping
+    if args.action == "render":
+        print(mapping.render(args.scenario_dir).text())
+        return 0
+    print(mapping.reference(args.scenario_dir, args.playground, changes=args.change).text())
+    return 0
 
 
 def _cmd_fit(args):
@@ -308,6 +319,24 @@ def build_parser():
     p.add_argument("--check", action="store_true",
                    help="write nothing; exit 1 when bricks/CATALOGUE.md is stale")
     p.set_defaults(func=_cmd_catalogue)
+
+    p = sub.add_parser("mapping", help="a schema mission's mapping: its players' handouts and "
+                                       "the reference migration's expected figures")
+    actions = p.add_subparsers(dest="action", metavar="<action>")
+    actions.required = True
+    a = actions.add_parser("render", help="write each mapping/v<n>.yaml's Markdown handout and "
+                                          "print what each revision changed, at design time "
+                                          "(no playground)")
+    a.add_argument("scenario_dir", metavar="<scenario-dir>",
+                   help="the scenario folder (holds scenario.yaml)")
+    a = actions.add_parser("reference", help="run the reference migration of the last mapping "
+                                             "in the scratch database gm_reference on the "
+                                             "change's from node, its figures appended to "
+                                             "reference-<change>.yaml (from stage data-loaded)")
+    _scenario_args(a)
+    a.add_argument("--change", action="append", default=[], metavar="<id>",
+                   help="this schema-mapping change only (repeatable; default every one)")
+    p.set_defaults(func=_cmd_mapping)
 
     p = sub.add_parser("fit", help="check a scenario against a declared playground and "
                                    "write its local implementation")
