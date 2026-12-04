@@ -1431,3 +1431,19 @@ owner's word, with wave 2's merge.
   brought up to date in the changed cells (older drift possible);
   `fixture-fogbank`'s short README.
 - **Figures** (chunk 13): 2 agents, 204 tool calls, 38.1M tokens in / 105k out, max context 309k, $11.71 at API prices.
+
+### Owner rulings recorded; chunk 18 inserted; release test drafted (spec-writer, e4948a7d, plan v16)
+
+- D820: O369 → chunk 18, the `gm-pg-basebackup` player wrapper, before
+  14. G8 is done and chunk 14 is unblocked.
+- D821: chunk 18's peek (§18): brick option `standby_build`, no package
+  (no G3 preflight).
+- D822: O365 → the spoiler words stay (G7 done).
+- D823: one joint release test with at most 8 h of real aging.
+- D824: master spec 5.6 puts the engine on Applications (chunk 13's
+  deviation; no regeneration).
+- D825: G2 is folded into the joint test.
+- Order: 13 (merged), 15, 16, 18, 14.
+- Release test DRAFT in v1.2's "## Release gate". To the owner:
+  O370 (approve; two games, A for v1.1 and B for v1.2 on 13 → 19;
+  2 h plays; short replays) and O371 (if one half fails; tags).
