@@ -1136,13 +1136,17 @@ class TestRenderAndFit(PanelTest):
     def test_the_release_folders_mounted_on_their_node(self):
         configs = [c for c in self.impl["nodes"]["producer"]["configs"] if c["kind"] == "release"]
         self.assertEqual([(c["file"], c["path"], c["mode"], c["uid"], c["gid"]) for c in configs],
-                         [("releases/legacy/producer/queries.yaml",
+                         [("releases/legacy/producer/builders/revenue.py",
+                           "/opt/gm/releases/legacy/builders/revenue.py", "0400", 0, 0),
+                          ("releases/legacy/producer/queries.yaml",
                            "/opt/gm/releases/legacy/queries.yaml", "0400", 0, 0),
+                          ("releases/v2/producer/builders/revenue.py",
+                           "/opt/gm/releases/v2/builders/revenue.py", "0400", 0, 0),
                           ("releases/v2/producer/queries.yaml",
                            "/opt/gm/releases/v2/queries.yaml", "0400", 0, 0)])
         import hashlib
         digest = hashlib.sha256(b"v2/queries.yaml").hexdigest()[:10]
-        self.assertEqual(configs[1]["name"], f"{self.gid}_producer_rel-{digest}")
+        self.assertEqual(configs[3]["name"], f"{self.gid}_producer_rel-{digest}")
         self.assertFalse([c for n in ("bastion", "db") for c in self.impl["nodes"][n]["configs"]
                           if c["kind"] == "release"])
         parts = [p for p, _ in localimpl._derived_lengths(
