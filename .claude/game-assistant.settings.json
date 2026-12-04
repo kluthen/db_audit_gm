@@ -16,7 +16,8 @@
       "Bash(psql:*)", "Bash(docker:*)", "Bash(tools/gmctl:*)",
       "Bash(*fogbank resize*)", "Bash(*fogbank reboot*)",
       "Bash(*fogbank set-param*)", "Bash(*fogbank enable-extension*)",
-      "Bash(*fogbank logs*--download*)", "Bash(*gm-fogbank-request*)"
+      "Bash(*fogbank logs*--download*)", "Bash(*gm-fogbank-request*)",
+      "Bash(*panel press*)", "Bash(*gm-panel-press*)"
     ]
   }
 }

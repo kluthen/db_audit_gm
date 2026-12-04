@@ -3,7 +3,9 @@
 they give drops every line carrying a credential (6.4), and the settings
 file turns the GM's skills off, the automatic memory off, and denies the
 three speed-bump commands. v1.1 (master spec 8.6, item 8): both dialects
-let it run the `fogbank` CLI's read verbs and deny its write verbs."""
+let it run the `fogbank` CLI's read verbs and deny its write verbs. v1.2
+(master spec 11, spec D816): both let it read the panel (`panel state`,
+`panel history`) and deny a press (`panel press`, `gm-panel-press`)."""
 
 import fnmatch
 import json
@@ -29,7 +31,13 @@ GM_SKILLS = ("game-master-setup", "game-master-restart", "game-master-evaluation
 FOGBANK_DENIED = ("*fogbank resize*", "*fogbank reboot*", "*fogbank set-param*",
                   "*fogbank enable-extension*", "*fogbank logs*--download*",
                   "*gm-fogbank-request*")
+# The panel's press and its request command, denied in both dialects (v1.2
+# master spec 11): the buttons are the players' to press.
+PANEL_DENIED = ("*panel press*", "*gm-panel-press*")
 SSH = "ssh -p 2222 player@10.0.0.5 '{}'"
+PANEL_READS = ["panel state", "panel history", "cat /run/panel/state.json"]
+PANEL_WRITES = ["panel press cutover-stop", "panel press run-report 2026-03",
+                "sudo -n /usr/local/sbin/gm-panel-press"]
 FOGBANK_READS = ["fogbank servers", "fogbank show db1", "fogbank types",
                  "fogbank events", "fogbank events db1", "fogbank budget",
                  "fogbank params db1", "fogbank logs db1"]
@@ -100,10 +108,10 @@ class DefinitionsTest(unittest.TestCase):
         # Last match wins: the catch-all comes first.
         edit = lines[lines.index("  edit:") + 1:lines.index("  edit:") + 3]
         self.assertEqual(edit, ['    "*": ask', '    "play/**": allow'])
-        bash = lines[lines.index("  bash:") + 1:lines.index("  bash:") + 11]
+        bash = lines[lines.index("  bash:") + 1:lines.index("  bash:") + 13]
         self.assertEqual(bash, ['    "*": allow', '    "psql*": deny',
                                 '    "docker*": deny', '    "*gmctl*": deny']
-                         + [f'    "{p}": deny' for p in FOGBANK_DENIED])
+                         + [f'    "{p}": deny' for p in FOGBANK_DENIED + PANEL_DENIED])
 
     def test_opencode_fogbank_verbs(self):
         """OpenCode's last matching rule decides; `*` matches any text."""
@@ -120,9 +128,9 @@ class DefinitionsTest(unittest.TestCase):
         def action(command):
             return [a for p, a in rules if fnmatch.fnmatchcase(command, p)][-1]
 
-        for verb in FOGBANK_READS:
+        for verb in FOGBANK_READS + PANEL_READS:
             self.assertEqual(action(SSH.format(verb)), "allow", verb)
-        for verb in FOGBANK_WRITES:
+        for verb in FOGBANK_WRITES + PANEL_WRITES:
             self.assertEqual(action(SSH.format(verb)), "deny", verb)
 
 
@@ -151,17 +159,17 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings["permissions"],
                          {"deny": ["Bash(psql:*)", "Bash(docker:*)",
                                    "Bash(tools/gmctl:*)"]
-                          + [f"Bash({p})" for p in FOGBANK_DENIED]})
+                          + [f"Bash({p})" for p in FOGBANK_DENIED + PANEL_DENIED]})
 
     def test_settings_fogbank_verbs(self):
         """Claude Code's `*` in a Bash rule matches any text: a read verb
         meets no deny, a write verb meets one."""
         deny = json.loads(SETTINGS.read_text())["permissions"]["deny"]
-        globs = [r[len("Bash("):-1] for r in deny if "fogbank" in r]
-        for verb in FOGBANK_READS:
+        globs = [r[len("Bash("):-1] for r in deny if "fogbank" in r or "panel" in r]
+        for verb in FOGBANK_READS + PANEL_READS:
             self.assertFalse(any(fnmatch.fnmatchcase(SSH.format(verb), g)
                                  for g in globs), verb)
-        for verb in FOGBANK_WRITES:
+        for verb in FOGBANK_WRITES + PANEL_WRITES:
             self.assertTrue(any(fnmatch.fnmatchcase(SSH.format(verb), g)
                                 for g in globs), verb)
 

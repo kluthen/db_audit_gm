@@ -140,6 +140,70 @@ players should not be watching it.
   the first host, the manager, and `fit` refuses it on a host declared
   `shared` (master spec 13.3). Measure its window for this scenario as
   the fault's `gm.md` says before it is played.
+- **Engines** (v1.2 master spec 5): a `postgres` node pins an engine,
+  `brick: {id: postgres, version: 0.7.0, engine: "13"}`; without one it
+  gets the brick's default (19). Choose from the engine catalogue,
+  `bricks/CATALOGUE.md` (`tools/gmctl catalogue` writes it, never by
+  hand): each engine's status, its upstream end of life, whether it is
+  built, and the faults that apply to it by their engine ranges. A
+  fault or a domain whose range leaves the node's engine out is refused
+  on it. An in-place upgrade's node pins a pair, `engine: "13", pair:
+  "19"`, which serves `engine` at the hand-over; a pair node is no
+  standby and has none. The players see the engine as the customer's
+  server version, never as a game term.
+- **The control panel** (`panel:`, v1.2 master spec 6; the format
+  skill's "The control panel"): the customer's teams and the buttons
+  the players press to ask them for things, drawn from the action
+  catalogue; you decide the buttons, never the initiator. **Every
+  scenario with scheduler jobs gets the routine panel by default**
+  (6.9), which you declare (nothing adds it for you): a "Run a job now"
+  button whose choice is computed `jobs`, and a
+  "Run a report now" button with a period choice where the scenario
+  has periodic reports, so that a panel is never a hint by itself.
+  Remove it or add to it as the story needs; a scenario written before
+  v1.2 gains it when it is next revised. A change mission's switch-over
+  uses the `cutover` template. Each button's GM side (`valid_when`,
+  `expected`, `judged`) goes in the answer key's `panel:`. Then
+  generate the players' page, `player/panel.md`, with the
+  **control-panel skill** (Setup step 2), mapped as the bastion's
+  `panel.md` seed file.
+- **A change mission** (`changes:` in the answer key, v1.2 master spec
+  7, 8): an issue expecting `change` (or `propose`, a plan only), its
+  `from` and `to` nodes and engines, the methods accepted, the
+  constraints (window, downtime budget and best, producers, optionally
+  consumers and `degraded_p99_ms`), the end-state checks and the
+  deliverables. Prepare (7.5): the source loaded and aged as any
+  database node; the target an empty node of the topology at the target
+  engine, sized for the data ("the new server has been racked"; the
+  players never spawn a node), or the pair image for an in-place
+  upgrade; the cutover point (a `pgbouncer` the players repoint, or the
+  applications' connections, which the panel's `cutover` switches); the
+  traps, fault instances you pick among the catalog faults that apply
+  to the engines in play (`bricks/CATALOGUE.md`'s Faults column);
+  and what depends on the database (the standby, the reports, the
+  monitoring, the backups, the register, the overview), so that
+  forgetting one shows. Copy the standard end-state checks you use from
+  `checks/change/` into `gm/checks/` (their limits are in the format
+  skill's "Changes"). A schema mission adds its mapping sources,
+  `mapping/v<n>.yaml`, and **renders their handouts at design**:
+
+  ```sh
+  tools/gmctl mapping render <dir>
+  ```
+
+  It writes `player/mapping-v1.md` and each later
+  `player/scheduled/mapping-v<n>.md`, and prints what each revision
+  changed; run it again after any change to a source (the loader refuses
+  a stale handout). The schemas the players get,
+  `player/legacy-schema.sql` and `player/target-schema.sql`, are yours
+  to write.
+- **Scheduled handouts and releases** (`scheduled:`, v1.2 master spec
+  7.5): files delivered on the bastion at `handover+<N>m` and announced
+  on the home page (a revised mapping), and application releases
+  deployed on scheduler nodes at a scenario time, each from its folder
+  `releases/<release>/<node>/`. The panel's loop delivers both, with or
+  without buttons; a release is held on a frozen node until it is
+  unfrozen.
 
 Then generate `README.md` with the scenario-document skill, and set it
 up.
@@ -220,7 +284,12 @@ wish for a quick or an extended game taken into account.
    regenerate with the network-overview skill"), after the register,
    which it digests: the true overview `gm/network-overview.yaml`, the
    handout `player/network-overview.md` and each overview fault's
-   `overview_diff:`. The order is format, register, overview, document.
+   `overview_diff:`. For a scenario with `panel:` (v1.2), before the
+   document: check the players' panel page `player/panel.md` is current
+   and generate or regenerate it with the **control-panel skill** when
+   it is missing or stale (its digests are not its inputs'; the loader
+   refuses it: "stale page: regenerate with the control-panel skill").
+   The order is format, register, overview, panel page, document.
    Then check that
    `README.md` exists and matches the authoritative files; if not,
    regenerate it with the scenario-document skill, which reads the
@@ -379,7 +448,15 @@ wish for a quick or an extended game taken into account.
    **Build** line of the pinned brick's `docs/gm.md` (section
    "Placement"), `docker build -t <image> bricks/<id>`, run from the
    repository root against the target engine (`docker -H <endpoint>
-   build ...` for an SSH endpoint). The images are large (Grafana's is
+   build ...` for an SSH endpoint). **One image per engine** (v1.2
+   master spec 5.3; capture W1 §2): a `postgres` node pinning an engine
+   other than the default needs `<repository>:<version>-<suffix>`
+   (`…/postgres:0.7.0-pg13`), a pair node
+   `<repository>:<version>-<suffix>-<pair>` (`…-pg13-19`), each built on
+   demand with the engine's build arguments; never type them: `fit`
+   refuses a missing image with its exact build command, which you run
+   as printed, then `fit` again. A legacy engine's image is built when a
+   game first pins it. The images are large (Grafana's is
    about 0.9G) and count against the declared disk. On several hosts you
    build on the manager only: `deploy` copies each other host the images
    of its nodes.
@@ -581,6 +658,32 @@ wish for a quick or an extended game taken into account.
     fault, never told to the players. The unit is the game's: `gmctl
     provider stop` stops it and leaves it installed (`systemctl --user
     start <unit>` starts it again); `teardown` stops and removes it.
+
+    **A game with a control panel or scheduled deliveries** (v1.2,
+    `panel:` or `scheduled:`; capture W2 §10.1, spec D771). Last,
+    `deploy` installs, enables and starts **the panel's unit**,
+    `dbagm-<game>_panel`, which runs `gmctl panel run`: the loop that
+    claims the players' presses, runs their actions on the nodes and
+    delivers the scheduled handouts and releases. It refuses every press
+    before the hand-over, and delivers nothing before it: a delivery is
+    due at the first hand-over plus its `at`. Read it with:
+
+    ```sh
+    tools/gmctl panel status <dir> --playground <pg>
+    ```
+
+    the loop (and a line when it ran no round within 60 s), the state,
+    the busy teams, the running presses and the last ones. It is the
+    GM's view: **you never press**, and nothing in `gmctl` presses for
+    you. `gmctl panel stop` stops the unit, left installed; `teardown`
+    removes it; a game restart replaces it and starts a new press log.
+    **A known limit** (chunk 5; capture W2 §10.4): a pressed
+    `deploy-release` that fails on some apps and succeeds on others is
+    logged as one `failed` action; the rebuild at a loop's start then
+    counts the release on none of them, and a later `run-report`'s
+    `on=` may read the previous release's `jobs.yaml` on a node that has
+    the new one. Note it in your notes when it happens, and read the
+    nodes themselves before judging.
 
     In a **fake game** the monitoring's nodes are deployed at zero and
     left out of the health wait, and once the nodes are healthy the
@@ -1066,7 +1169,28 @@ not counted). Before giving the players anything, in this order:
 2. **The outages**, a game that ages: with more than thirty minutes lost
    in all, make the judgement of [The aging](#the-aging) now: hand over
    with the gap told as an incident, or set the game up again.
-3. **The hand-over snapshot**:
+3. **The reference migration**, a game with a `schema-mapping` change
+   (v1.2 master spec 8.3; capture W3 §16.4, spec D807), after the
+   hand-over check and before the snapshot; nothing in `gmctl` runs it
+   at setup, so it is its own step:
+
+   ```sh
+   tools/gmctl mapping reference <dir> --playground <pg>
+   ```
+
+   On each such change's `from.node`, as `postgres`, it migrates the
+   legacy data into a scratch database `gm_reference` (dropped after,
+   failure included) by the last mapping source's `sql` expressions,
+   and appends the run (`phase: setup`, its time, per table the rows
+   read, written and rejected, the checksums and the rejects) to
+   `reference-<change id>.yaml` in the local implementation: the
+   expected figures, and how long a clean migration of this data takes.
+   Read its lines: the rejects must be the ones the design expects (the
+   mapping's traps); an unexpected one is a design error to fix before
+   handing over. `--change <id>` runs one change. It needs the data loaded; it
+   writes nothing in the game's databases. `gmctl check` runs it again
+   at the final answer, on the legacy data as it then stands.
+4. **The hand-over snapshot**:
 
    ```sh
    tools/gmctl snapshot <dir> --playground <pg>

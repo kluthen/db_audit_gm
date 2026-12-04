@@ -215,11 +215,20 @@ changes:                            # optional: a change mission (v1.2 master sp
     constraints:                    # optional: absent, no window, no downtime budget
       window: {start: <handover+30m>, end: <handover+150m>}   # optional: in-play times
       downtime: {budget: <5m>, best: <20s>, producers: [<shop-orders>]}   # optional: seconds
-                                    # (300, or 5m, 20s); producers the scheduler nodes measured
+                                    # (300, or 5m, 20s); producers the scheduler nodes whose
+                                    # writes are measured, the budget judging the largest's
+                                    # (v1.2 capture W3 §15.3; spec D797, D812). Two optional keys:
+                                    # consumers: [<shop-reports>], scheduler nodes whose reads
+                                    # are measured (absent: not measured); degraded_p99_ms:
+                                    # <800>, a minute with a producer's p99 above it is degraded
+                                    # (absent: the minutes listed for the GM, not judged)
       data_loss: none               # optional: none, the only value
       keep: [<the standby streams>] # optional: what must still work after; may be []
     end_state:                      # the change checks, sealed check entries as an instance's,
-                                    # each script a file under gm/; may be [] on a plan-only change
+                                    # each script a file under gm/; may be [] on a plan-only change.
+                                    # The standard ones are copied from checks/change/ at the
+                                    # repository's root (capture W3 §15.2, spec D812); on: defaults
+                                    # to to.node, and old-node-no-writes.sh needs on: <from.node>
       - script: <checks/target-engine.sh>
         at_handover: <1>            # the exit code at the hand-over (1: not done)
     panel_path: [<cutover-freeze>, <cutover-stop>]   # optional: the expected presses, declared

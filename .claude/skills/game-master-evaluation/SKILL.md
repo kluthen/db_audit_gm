@@ -87,6 +87,28 @@ the play. The players' changes and test runs move them (spec D764).
    and when: read it rather than their account of it. `tools/gmctl
    provider status <dir> --playground <pg>` gives each server's type now
    and the bill (monthly, spend, forecast, the budget's verdict).
+
+   **In a game with a control panel or a change** (v1.2; master spec
+   6.7, 7), also the answer key's `panel:` (each button's `valid_when`,
+   `expected`, `judged`) and `changes:` (each change's `from`, `to`,
+   `methods_accepted`, `constraints`, `end_state`, `panel_path`,
+   `deliverables`, `acceptable`), the scenario document's "Changes" and
+   "Control panel" sections, and **the press log**,
+   `local/<pg>/panel-events.yaml` (capture W2 §13): every press the
+   players made (`request`, then `outcome`, `done` or `refused` with its
+   text), each accepted press's `press` event (the team, the state it
+   was pressed from, the choice, the `valid_when` checks' exits), its
+   `action` events (`started`, then `done` or `failed`, the nodes, the
+   `outage` marks `start` and `end`), its `state` and `complete`
+   events, and the scheduled deliveries (`handout`, `release`, with
+   `held` on a frozen node). It is the record of what the players asked
+   the customer's teams for, and when: read it rather than their account
+   of it. A game restart rotates it (`panel-events-<stamp>.yaml`): read
+   both. `tools/gmctl panel status <dir> --playground <pg>` shows the
+   loop, the state and the last presses. **A known limit** (capture W2
+   §10.4): a `deploy-release` press that failed on some apps and
+   succeeded on others is logged as one `failed` action; read each
+   node's deployed release on the node before judging it.
 2. **The official validator run:**
    `tools/gmctl validate <dir> --playground <pg>`. Exit 0 every node
    green, 1 a node red, 2 a validator errored or the run was refused.
@@ -96,7 +118,42 @@ the play. The players' changes and test runs move them (spec D764).
    or errored), 2 any error or refused. A sealed check on a
    Grafana node judges **Grafana's live state through its API** (what
    Grafana runs, the players' changes in its UI included), not only its
-   provisioned files.
+   provisioned files. On a node below 14 (v1.2, spec D813), `check`
+   first grants the GM check role `gm_check` its reads there
+   (`pg_read_all_data` does not exist below 14), once per run, on every
+   database node that is no standby, and says so on standard error when
+   it cannot: a check that then reads `error` on that node is the
+   game's failure, not the players'.
+
+   **The changes** (v1.2; capture W3 §15). After the instances' lines,
+   each change that is not plan-only prints one line per `end_state`
+   check, in order, each a sealed check run as root on its `on` node
+   (the change's `to.node` by default):
+   `<change id> <script>: passed|failed|error — <first output line>`.
+   Then, for a change with a downtime budget, one line:
+   `<change id> downtime: within|over|unknown — write <N> s (budget <B> s,
+   best <b> s), planned <P> s, unplanned <U> s`. A `failed` or `over`
+   counts in the exit as a `present`, an `error` or `unknown` as an
+   error. `--change <id>` (repeatable) runs those changes only; with
+   `--instance`, both selections. Each run rewrites the figures,
+   `local/<pg>/downtime-<change id>.yaml`: the window of play (the
+   first hand-over to the check), the verdict, the write figure (the
+   largest producer's error seconds plus 60 for each minute with no
+   summary line), the read figure (the consumers', or `null`), the
+   planned outage (from the press log's first `outage: start` to the
+   next `outage: end`) and the unplanned seconds, the first and last
+   error minutes and whether they fall in the window, and per node its
+   error minutes with their p95 and p99, failed calls and jobs, and
+   degraded minutes (`null` without `degraded_p99_ms`: then read the
+   p99s yourself). Its `note` says the per-second count's limits: whole
+   seconds touched, so an outage reads from about 2 s below to about
+   1.5 s above its length, and further below for a producer calling
+   less than once a second; there is no tolerance at the budget. For a
+   `schema-mapping` change `check` first runs the reference migration
+   again on the legacy data as it now stands (a `phase: check` run
+   appended to `local/<pg>/reference-<change id>.yaml`); the change
+   checks compare the target with that last run's figures (rows,
+   checksums ordered by each table's `key`), never with the setup run.
 
    **The judged moment** (master spec 12.1). A check whose answer-key
    entry has `judges: runs` or `triggers` judges a job's runs (or a
@@ -262,7 +319,7 @@ the play. The players' changes and test runs move them (spec D764).
      not penalised by itself, and the feedback notes it as a colleague
      would. A **false alarm about the bill** ("it went up, find out why",
      a busy, correctly sized server behind it) is judged as false alarms
-     are (step 5).
+     are (step 6).
    - **undetermined**: a *fix* whose check still reads too soon is
      neither acceptable nor not: judge the diagnosis and what they did on
      the report, and never count the missing verdict against them.
@@ -291,7 +348,41 @@ the play. The players' changes and test runs move them (spec D764).
      real game, a report claiming a forged history gets the same
      customer side, and the teaching moment explains why the thing really
      looked as it did.
-5. **Judge each false alarm** (`false_alarms`, where the answer key
+5. **Judge each change** (`changes:`, v1.2 master spec 7; capture W3
+   §15). Read the deliverables in the report (the plan, the rollback,
+   the execution report, the open questions, as the change's
+   `deliverables` name them) against `acceptable`:
+   - **the end state**: every `end_state` line `passed` is the change
+     done; a `failed` line names what is not (the engine, the rows, the
+     sequences, the extensions, a standby, the applications still on the
+     old node, writes still on it); an `error` is unknown, as in step 9.
+     Any lost write (a row the source accepted before it stopped taking
+     writes missing on the target, or a write on the old node after the
+     cutover) means the change failed, whatever else holds.
+   - **the method**: one of `methods_accepted`, from the report and the
+     nodes; any method meeting the constraints is accepted.
+   - **the downtime** (master spec 7.4): `over` misses a constraint;
+     `within` is credited, the closer to `best` the better, said in the
+     feedback. Set the planned outage against the measured one:
+     unplanned seconds (a desync, a cutover outside the panel, a release
+     failing after the start) are findings. With a `window`, an error
+     outside it (`in_window: false`) misses it. The players may report
+     their own figure: compare it with `downtime-<id>.yaml`'s, never
+     replace yours with theirs. `unknown` (no producer's log readable)
+     is the game's failure: judge on the report.
+   - **the panel path**: join the change's `panel_path` to the press
+     log's `press` events, in order, with their times; a press out of
+     order, refused, failed, or never made, and a press whose
+     `valid_when` checks failed (recorded, never blocking), is judged
+     against the button's `expected` and `judged` in the answer key.
+     A cutover done outside the panel shows as unplanned seconds.
+   - **a plan-only change** (`propose`): judged on the report alone, no
+     end state and no downtime; its `acceptable.proposal` says what an
+     acceptable plan holds.
+   - **a button outside any change**: a press is the players' request
+     to the customer's team, never an overstep in itself; where the
+     answer key's `panel:` judges it, judge it so.
+6. **Judge each false alarm** (`false_alarms`, where the answer key
    lists any: an issue whose `covers` is `[]`, expecting *report*; spec
    D459). There is no fault behind the complaint: no instance, no sealed
    check, nothing counted in the difficulty. It is judged at the final
@@ -302,7 +393,7 @@ the play. The players' changes and test runs move them (spec D764).
    judged as any change is (what it did, whether it harmed), never as a
    resolution. Asked during play whether a complaint is real, you
    answer as for any reveal.
-6. **Judge each tooling expectation** (`tooling_expectations`, where the
+7. **Judge each tooling expectation** (`tooling_expectations`, where the
    answer key lists any). It is not a fault: it has no sealed check and is
    judged in the feedback only. Did the report address the `need`, say
    what the customer's monitoring covers and lacks against `expected`,
@@ -311,12 +402,12 @@ the play. The players' changes and test runs move them (spec D764).
    compute and disk of what it watches) are findings, whoever states
    them, never faults. The bastion and its tools are the players' kit,
    not the customer's tooling.
-7. **Validators.** A red validator is a finding to report, not a failure
+8. **Validators.** A red validator is a finding to report, not a failure
    of the players: credit them if they reported it (the answer key's
    `validators_left_red` lists those they cannot make green). A red the
    players caused (an envelope broken, the GM's line removed) is a point
    for "what could be done better".
-8. **Errors.** A `check` line `error`, or a validator `error`, means the
+9. **Errors.** A `check` line `error`, or a validator `error`, means the
    result is unknown. Read the reason, and the node's logs:
    `tools/gmctl logs <dir> --playground <pg> --node <node> --tail 50`
    (for a PostgreSQL node whose server log is in files, read them through

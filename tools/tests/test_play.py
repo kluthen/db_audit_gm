@@ -32,7 +32,8 @@ DEV_REFUSAL = ("tools/play: this checkout is on branch dev; a game is played "
 # The GM's own skills (capture W2 item 3): never set "off".
 GM_WORKFLOWS = {"game-master-setup", "game-master-restart",
                 "game-master-evaluation", "game-master-feedback"}
-GM_HELPERS = {"scenario-format", "scenario-document", "data-register", "network-overview"}
+GM_HELPERS = {"scenario-format", "scenario-document", "data-register", "network-overview",
+              "control-panel"}
 GM_OWN = GM_WORKFLOWS | GM_HELPERS
 
 
