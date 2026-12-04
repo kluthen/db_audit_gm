@@ -1539,3 +1539,31 @@ owner's word, with wave 2's merge.
 ### Chunk 14 dispatched (2026-12-04)
 
 - A coding-leader on `v1.2-c14-replication-mission`, last of wave 4.
+
+### Chunk 14 merged (2026-12-04)
+
+- cc716d57, merge 5c1b3c3a: `scenarios/kilnworth-playhouse-standby/`
+  (19 `db` → empty 19 `db-standby` with `standby_build`; change
+  `standby-for-db`, `pg-basebackup-streaming`, budget 30 s; checks
+  `standby-streams.sh` on db plus scenario `standby-slot.sh`,
+  `standby-follows.sh`; traps f1 `pg-abandoned-replication-slot`, f2
+  `pg-hba-trust-remote`; difficulty 5; `max_connections` 150 vs 100 a
+  teaching point, not a fault).
+- Done when: loads; deploy to hand-over 1413 s (setup 83 s, the rest the
+  anchor wait); change checks failed at hand-over, passed after the
+  player's build; both traps read present, then fixed, live. First build
+  exits 1 on `max_connections` (61 s, the wrapper's wait), then 1 s.
+- Checks: full suite 2274 OK (13 skipped); Docker change-check test 24
+  OK; `sh -n`, YAML clean.
+- Outside Files: `faults/pg-abandoned-replication-slot` and
+  `pg-hba-trust-remote` given `aging.fake` (supported, `plant_in: any`)
+  and `history: none`, versions unchanged (v0.6 9.5); slot fault's
+  exporter series would be flat (unmeasured, no exporter here).
+  `checks/change/standby-streams.sh` names the node it runs on.
+- To spec-writer: 8.1's "monitoring" judged in the report, no check.
+- For the gate: `brackwater-cycles-upgrade`'s seeds may lack
+  `logging_collector`, while its answer key points players to
+  `/var/log/postgresql/*.log`; f1's `acceptable.fix` mentions monitoring
+  with no monitoring node (minor). Downtime line prints "planned ? s"
+  with no panel outage.
+- **Figures** (chunk 14): 2 agents, 164 tool calls, 25.0M tokens in / 97k out, max context 228k, $8.57 at API prices.

@@ -1291,7 +1291,7 @@ Docker: none
 
 ### Chunk 14 — Mission: setting up replication
 
-Status: in progress
+Status: merged (w4, 5c1b3c3a)
 Wave: 4
 Depends on: 13 (capture W4); waves 1–3; chunk 18 (the players'
 standby build, [panel-interfaces.md](panel-interfaces.md) §18; G8
@@ -1326,6 +1326,11 @@ Docker: heavy
   `gm-pg-basebackup` as `player`.
 - Verification: chunk checks; G5's play at the gate.
 - Split rule: none expected.
+
+Record: cc716d57, merge 5c1b3c3a (`scenarios/kilnworth-playhouse-standby/`).
+Reported to the wave log; outside Files: two faults assessed for fake
+aging, `standby-streams.sh` names the node it runs on; sent to
+spec-writer: 8.1's monitoring judged in the report only.
 
 ### Chunk 15 — Mission: an upgrade from 13 to 19 with the panel's cutover
 
