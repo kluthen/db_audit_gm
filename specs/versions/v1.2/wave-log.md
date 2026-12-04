@@ -1233,3 +1233,28 @@ even with their output sent to a file. Splitting 5 into two owners kept
 - A second gate fix (`tells.sh`, `tools/fake_aging/README.md`, the
   smoke's comments) went to a coding-executor, with one rerun of the
   13 fake-aging smoke. G3 post-change is running in parallel.
+
+### G3 post-change at wave 3 (security-advisor, .tech 1980ea51): CLEAR
+
+- Pair image `0.7.0-pg13-19` (157 packages) meets every preflight
+  condition: 13.23-2.pgdg13+2; 19's server half identical to the 19
+  image's; `libpq5` 19; `libllvm19` unpinned (JIT for 13 only); only
+  majors 13 and 19; no pgCluu. Nothing new on NVD or OSV. The pair has
+  no `.tech` entry of its own (it is noted on the engine entries).
+- OpenSSL DSA-6682-1 (3.5.10-1~deb13u1) came out today.
+  - The rebuilt 19 image has it.
+  - The 13 image, the pair and `bastion` 0.10.0 still have 3.5.9:
+    the gate's builds reused cached layers, not `--no-cache`.
+  - New CVE-2026-120666 (AES-SIV) is unreachable and fixed in 3.5.10.
+  - The OpenSSL acceptance's review is now due (its trigger was the
+    first trixie openssl DSA). For the owner.
+- Owner, proposed:
+  - rebuild every brick `--no-cache --pull`, with `LIBSSL_FLOOR`
+    raised to 3.5.10-1~deb13u1 in the `postgres` and `health-check`
+    Dockerfiles;
+  - keep the acceptance for the two still-open CVEs only
+    (CVE-2026-121481, CVE-2026-95690), review 2027-02-01;
+  - before wave 3's merge or at the next rebuild: the owner's call,
+    not a blocker;
+  - optional, still open: D648 for an end-of-life 13.
+- `cve-watch check` counts are identical to wave 2's gate.
