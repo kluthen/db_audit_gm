@@ -1374,3 +1374,31 @@ owner's word, with wave 2's merge.
   verdicts, carrying in the open items. It also places `postgres`'
   `LIBSSL_FLOOR` raise (owner, OpenSSL) and states how G5's plays run
   with an agent in the players' seat.
+
+### Wave 4 preflight (spec-writer, 3aaadbf6, plan v15)
+
+- W4 capture: panel-interfaces.md §17 (D815). The scenario document
+  gains `## Changes` and `## Control panel`, from a `SKILL.md` snippet.
+- Verdicts:
+  - 13: go with corrections (D816). The GM agent lacks the
+    `control-panel` skill in both dialects, `tools/play`'s `gm_skills`
+    and `GM_HELPERS`. The "No load control" stance is rewritten. The
+    live 13 assistant check moves to G5. If O365 is unruled, the
+    spoiler words stay and a later ruling becomes a gate fix.
+  - 14: **halt**, blocked on new gate G8 (O369): players have no way to
+    build a streaming standby. Two corrections are in for when it runs.
+  - 15: go with corrections (D819): fill and setup on 13 under 30 min;
+    no forgotten-standby trap while G8 is open; standard checks and
+    `repoint-apps` shown live on 13 → 19.
+  - 16: go with corrections (D819, chunk 12's risks).
+- D818: `postgres`' `LIBSSL_FLOOR` raised to 3.5.10-1~deb13u1 as wave
+  4's gate's first item, then 19, 13 and the pair rebuilt `--no-cache
+  --pull` and stack-tested. Release gate item 4 gets the `.tech`
+  renewal.
+- D817: G5 is played by a separate, isolated player agent, with the GM
+  agent evaluating. A play whose player read the repository is void.
+- Order now 13, 15, 16, then 14 if G8 clears.
+- To the owner: O369 (default: a new chunk 18, a player wrapper for
+  `pg_basebackup`, before 14; or drop the mission, or the GM builds the
+  standby); O365 (G7); the missions ship on `main` through
+  `scenarios/`, as approved.

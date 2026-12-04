@@ -1279,7 +1279,7 @@ Docker: none
 
 ### Chunk 14 — Mission: setting up replication
 
-Status: planned
+Status: blocked (on G8, O369: how players build a standby)
 Wave: 4
 Depends on: 13 (capture W4); waves 1–3; G8 (O369: the players' way to
 build a standby; with its default, chunk 18 first). Run last in wave 4
