@@ -1407,3 +1407,27 @@ owner's word, with wave 2's merge.
 
 - A coding-leader on `v1.2-c13-gm-skills` (13a skills and specs, 13b
   the agents). O365 unruled, so the spoiler words stay in place.
+
+### Chunk 13 merged (ceb13aef 13a, 4ec6d0dd 13b, merge 351d64e2)
+
+- 13a: the six GM skills (new keys, steps; `gmctl mapping reference`
+  after the hand-over check, before the snapshot; D813's line),
+  `templates/mapping.yaml`, `gm-stance.md` (6.10), `formats.md`,
+  `concept.md`, `bricks-and-faults.md`. 41 READMEs brought to date
+  (pins, engine cells); fixture-change and fixture-panel regenerated
+  in full with §17's sections.
+- 13b: `control-panel` for the GM in both dialects, `tools/play`,
+  `GM_HELPERS`; the assistant denies `panel press` /
+  `gm-panel-press` and declines a press (headless, one turn).
+- Done when: met. Checks: the touched suites (103 tests) pass on the
+  final tree. A full-suite run during the 13b edits had 3 transient
+  failures; the full suite on the final tree goes to the gate. Lints
+  and `publish.py --check-only` clean.
+- Deviation to spec-writer: master spec 5.6 puts the engine on the
+  overview's System line, but the overviews as built carry it on
+  Applications. It is documented as Applications.
+- Outside Files: `test_game_master.py`'s helpers list.
+- Left for the gate: the full suite; the other 39 READMEs were only
+  brought up to date in the changed cells (older drift possible);
+  `fixture-fogbank`'s short README.
+- **Figures** (chunk 13): 2 agents, 204 tool calls, 38.1M tokens in / 105k out, max context 309k, $11.71 at API prices.

@@ -1183,7 +1183,10 @@ Docker: light
 
 ### Chunk 13 — The GM's skills, the specs and the game assistant
 
-Status: in progress
+Status: merged (w4, 351d64e2)
+Record: ceb13aef (13a), 4ec6d0dd (13b), merge 351d64e2. Reported to the
+wave log, sent to spec-writer: master spec 5.6's System line (the
+overviews as built carry the engine on the Applications line).
 Wave: 4
 Depends on: wave 3
 Architecture capture: W4,
