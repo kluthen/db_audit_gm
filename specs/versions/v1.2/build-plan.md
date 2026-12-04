@@ -1374,7 +1374,7 @@ f1 and f3 checks, live.
 
 ### Chunk 16 — Mission: schema to schema with a revised mapping
 
-Status: in progress
+Status: merged (w4, 6cef976e)
 Wave: 4
 Depends on: 13 (capture W4); waves 1–3, chunk 17 (the bastion's seed
 files) among them
@@ -1414,6 +1414,10 @@ Docker: heavy
   of the reference passes its checks.
 - Verification: chunk checks; G5's play at the gate.
 - Split rule: none expected.
+
+Record: 42c988aa, merge 6cef976e (`scenarios/wrayholme-allotments-migration/`).
+Reported to the wave log; sent to spec-writer: 8.3's release folder left
+out (no cutover). Left to the gate: f2's corrected check, live.
 
 ### Chunk 17 — `bastion` 0.10.0: the schema mission's handouts
 
@@ -1489,7 +1493,7 @@ Docker: heavy
 
 ### Chunk 18 — `postgres` 0.7.0: the players' standby build
 
-Status: planned
+Status: in progress
 Wave: 4
 Depends on: wave 3 (`postgres` 0.7.0 as chunks 4 and 10 left it);
 chunk 13 (its `scenario-format` `SKILL.md`). Inserted after wave 4's
