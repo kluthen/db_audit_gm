@@ -360,6 +360,30 @@ class TestPlan(FilledGame):
         self.assertIn("SELECT pid,", " ".join(s for s in fill.EXPORTER_SQL
                                               if "pg_stat_replication" in s))
 
+    def test_the_scrape_on_13_reads_its_views(self):
+        """v1.2 master spec 5.5: 13 has no pg_stat_wal, no
+        pg_stat_checkpointer, and its slots have none of 17's columns;
+        what it lacks is left out, never invented."""
+        self.impl["nodes"]["db"]["brick"]["engine"] = "13"
+        (visit,) = self.plan().visits
+        joined = "\n".join(visit["sql"])
+        for view in ("pg_stat_wal", "pg_stat_checkpointer", "conflicting", "inactive_since",
+                     "failover", "synced"):
+            self.assertNotIn(view, joined)
+        self.assertIn("SELECT slot_name, slot_type, active, safe_wal_size, wal_status "
+                      "FROM pg_catalog.pg_replication_slots", visit["sql"])
+        self.assertIn("SELECT * FROM pg_catalog.pg_stat_bgwriter", visit["sql"])
+        self.assertEqual(len(visit["sql"]), len(fill.EXPORTER_SQL) - 2 + 1)
+        self.assertEqual(visit["sql"][-1], fill.STAT_STATEMENTS_SQL)
+
+    def test_the_scrape_by_major(self):
+        self.assertEqual(fill.exporter_sql(None), list(fill.EXPORTER_SQL))
+        self.assertEqual(fill.exporter_sql(19), list(fill.EXPORTER_SQL))
+        self.assertEqual(fill.exporter_sql(17), list(fill.EXPORTER_SQL))
+        sixteen = fill.exporter_sql(16)
+        self.assertIn("SELECT * FROM pg_catalog.pg_stat_wal", sixteen)
+        self.assertNotIn("SELECT * FROM pg_catalog.pg_stat_checkpointer", sixteen)
+
     def test_a_planted_instance_is_no_pause(self):
         localimpl.update_state(self.ldir, lambda st: st["plantings"]["f8"].update(
             planted_at="2026-11-16T10:00:00Z"))

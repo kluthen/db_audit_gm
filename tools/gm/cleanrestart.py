@@ -19,7 +19,10 @@ order, the contract `history` (chunk 10) and the tells (chunk 12) read:
 3. the statement statistics (`pg_stat_statements_reset()`) and the shared
    ones (`pg_stat_reset_shared(NULL)`: the archiver, bgwriter,
    checkpointer, IO, recovery prefetch, SLRU and WAL statistics) reset;
-   never the table and index statistics (9.9);
+   never the table and index statistics (9.9). Below 17 the shared ones
+   are named, NULL resetting nothing before it (strict on 13), and the
+   SLRU's reset by pg_stat_reset_slru(NULL) (shared_reset_sql, v1.2 master
+   spec 5.5);
 4. the hold's and the fill's left-off items restored for the next start
    (their `ALTER SYSTEM`, sent before the stop since it needs the server
    and takes effect at the start; the cron daemon's comes back with the
@@ -176,11 +179,28 @@ SELECT pg_switch_wal() \\g /dev/null
 SELECT json_build_object(
   'padded_bytes', pg_wal_lsn_diff(pg_current_wal_insert_lsn(), current_setting('gm.pad_start')::pg_lsn)::bigint,
   'pg_wal_bytes', (SELECT sum(size) FROM pg_ls_waldir())::bigint,
-  'seconds', round(extract(epoch FROM clock_timestamp() - current_setting('gm.pad_t')::timestamptz), 1));
+  'seconds', round(extract(epoch FROM clock_timestamp() - current_setting('gm.pad_t')::timestamptz)::numeric, 1));
 """
 
 
 SHARED_RESET_SQL = "SELECT pg_catalog.pg_stat_reset_shared(NULL) \\g /dev/null\n"
+# Below 17, the targets pg_stat_reset_shared knows, by their first major
+# (13 has the first two; NULL resets them all from 17 only).
+SHARED_TARGETS = (("archiver", 13), ("bgwriter", 13), ("wal", 14), ("recovery_prefetch", 15),
+                  ("io", 16))
+SHARED_NULL_FROM = 17
+
+
+def shared_reset_sql(major):
+    """The shared statistics' reset on an engine of `major` (None: the
+    newest): SHARED_RESET_SQL from 17; below it each target the engine
+    knows named, and the SLRU's reset (pg_stat_reset_slru(NULL), from 13)."""
+    if major is None or major >= SHARED_NULL_FROM:
+        return SHARED_RESET_SQL
+    calls = [f"pg_catalog.pg_stat_reset_shared('{target}')"
+             for target, first in SHARED_TARGETS if major >= first]
+    calls.append("pg_catalog.pg_stat_reset_slru(NULL)")
+    return f"SELECT {', '.join(calls)} \\g /dev/null\n"
 # The extension created while its library is not loaded (a managed server's
 # shared_preload_libraries pending a reboot, fault managed-pending-reboot):
 # the reset refuses with object_not_in_prerequisite_state, and nothing has
@@ -395,12 +415,13 @@ class CleanRestart:
         # `postgres` last, its statement reset and the shared one in one
         # session: every stats_reset the same instant to the millisecond
         for node in self.primaries():
+            shared = shared_reset_sql(fill.engine_major(self.scenario, self.impl, node))
             databases = [d for d in inject._databases(self.ldir, node, self.docker)
                          if d != "postgres"]
             for database in databases + ["postgres"]:
                 last = database == "postgres"
                 r = self.nodes.run(node, "postgres", stdin=fill.UNSEEN_SQL + STATEMENTS_RESET_SQL
-                                   + (SHARED_RESET_SQL if last else ""),
+                                   + (shared if last else ""),
                                    argv=fill.psql_argv(database))
                 if not r.ok:
                     what = "the statement and shared statistics" if last else "the statement statistics"

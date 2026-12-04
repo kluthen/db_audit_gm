@@ -9,6 +9,13 @@
 # lacks (the shop's orders, deliveries, order statuses and ledger) writes no
 # file; the schema filters read every non-system schema, not `public` only.
 #
+# Engine-aware (v1.2 master spec 5.5): a view or column the node's engine
+# lacks is left out, never invented: below 14 no `pg_stat_wal` row, no
+# `pg_stat_statements_info`, no `sessions` or `session_time`; below 17 the
+# checkpointer's row from `pg_stat_bgwriter`'s older columns
+# (checkpoints_timed, checkpoints_req, buffers_checkpoint), the same
+# counters 17 moved to `pg_stat_checkpointer`.
+#
 # Usage:
 #   sh tools/fake_aging/m1_dump.sh <scenario-dir> --playground <pg> --node <db node>
 #       --database <db> <out-dir>
@@ -62,6 +69,7 @@ q() {   # q <name> <db> [<table>...] : the SQL on stdin; skipped when a table is
     echo "### $name"
     psql -X --csv -d "$d" -v ON_ERROR_STOP=1 -f - 2>&1 || echo "ERROR"
 }
+V=$(psql -X -At -d postgres -c "SHOW server_version_num")
 q meta postgres <<'SQL'
 SELECT now() AS read_at, pg_postmaster_start_time() AS postmaster_start, version();
 SQL
@@ -144,17 +152,27 @@ SELECT (SELECT max(placed_at) FROM orders) AS orders_placed, (SELECT max(updated
        (SELECT max(received_at) FROM delivery_events) AS events_received,
        (SELECT max(last_order_at) FROM customers) AS customers_last_order;
 SQL
-q database_stats postgres <<'SQL'
+sessions=" sessions, session_time,"
+[ "$V" -ge 140000 ] || sessions=
+q database_stats postgres <<SQL
 SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, tup_inserted, tup_updated,
-       tup_deleted, temp_files, temp_bytes, deadlocks, sessions, session_time, stats_reset
+       tup_deleted, temp_files, temp_bytes, deadlocks,$sessions stats_reset
   FROM pg_stat_database WHERE datname IS NOT NULL ORDER BY 1;
 SQL
-q shared_stats postgres <<'SQL'
-SELECT 'checkpointer' AS view, num_timed::text AS a, num_requested::text AS b, buffers_written::text AS c,
-       stats_reset FROM pg_stat_checkpointer
+if [ "$V" -ge 170000 ]; then
+    ckpt="SELECT 'checkpointer' AS view, num_timed::text AS a, num_requested::text AS b, buffers_written::text AS c,
+       stats_reset FROM pg_stat_checkpointer"
+else
+    ckpt="SELECT 'checkpointer' AS view, checkpoints_timed::text AS a, checkpoints_req::text AS b,
+       buffers_checkpoint::text AS c, stats_reset FROM pg_stat_bgwriter"
+fi
+wal="
+UNION ALL SELECT 'wal', wal_records::text, wal_fpi::text, wal_bytes::text, stats_reset FROM pg_stat_wal"
+[ "$V" -ge 140000 ] || wal=
+q shared_stats postgres <<SQL
+$ckpt
 UNION ALL SELECT 'bgwriter', buffers_clean::text, maxwritten_clean::text, buffers_alloc::text, stats_reset
-  FROM pg_stat_bgwriter
-UNION ALL SELECT 'wal', wal_records::text, wal_fpi::text, wal_bytes::text, stats_reset FROM pg_stat_wal
+  FROM pg_stat_bgwriter$wal
 UNION ALL SELECT 'archiver', archived_count::text, failed_count::text, last_archived_wal, stats_reset
   FROM pg_stat_archiver;
 SQL
@@ -175,9 +193,11 @@ SELECT d.datname, s.queryid, r.rolname, s.calls, round(s.total_exec_time::numeri
   LEFT JOIN pg_database d ON d.oid = s.dbid
  ORDER BY s.calls DESC LIMIT 60;
 SQL
-    q statements_info "$1" <<SQL
+    if [ "$V" -ge 140000 ]; then
+        q statements_info "$1" <<SQL
 SELECT * FROM $2.pg_stat_statements_info;
 SQL
+    fi
 fi
 q log_files postgres <<'SQL'
 SELECT name, size, modification FROM pg_ls_logdir() ORDER BY name;
