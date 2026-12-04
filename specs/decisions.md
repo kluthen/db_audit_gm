@@ -1035,3 +1035,23 @@ Take the next number from `doc-ids`; no ID is reused.
   backup a gate timing rule, not a fix in v1.2. Now in:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#144-the-wrappers) §14.4,
   [build plan](versions/v1.2/build-plan.md#workflow-deltas) workflow deltas, chunk 10.
+- **D805 (2026-12-04, chunk 12 merged): the mapping's seed file is
+  chunk 17's, in wave 3.** `bastion` 0.10.0 lacks W3 §16.2's
+  `mapping-v1.md`; no later chunk touches the bastion, and wave 3's gate
+  then tests it before chunk 16 deploys on it. It keeps 0.10.0
+  (unreleased, no re-pin); run last, after 11 and 9, with a peek. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-17--bastion-0100-the-schema-missions-handouts) chunk 17, waves.
+- **D806 (2026-12-04, chunk 12 merged): the schema handouts with it.**
+  Master spec 8.3 hands the players `legacy-schema.sql` and
+  `target-schema.sql` on the bastion; nothing built them either. Chunk 17
+  makes them optional seed files, home only. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-17--bastion-0100-the-schema-missions-handouts) chunk 17, chunk 16.
+- **D807 (2026-12-04, chunk 12 merged): the reference at setup is the
+  GM's step.** `game-master-setup` runs `gmctl mapping reference` after
+  the hand-over check, before the snapshot, as it runs the snapshot;
+  `gmctl check` reruns it (O366's default). `scenario-format` gains a
+  mapping template. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunks 13a, 16.
+- **D808 (2026-12-04, chunk 12 merged): `test_aging.py` accepted.** Its
+  verb list had to name `mapping`. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-12--the-mapping-and-the-reference-migration) chunk 12.

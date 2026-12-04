@@ -1,6 +1,14 @@
 # v1.2 — Build plan
 
-Status: v9 (2026-12-04): chunks 8 and 10's deviations recorded (spec
+Status: v10 (2026-12-04): chunk 12's gap and notes (spec D805–D808):
+chunk 17 inserted in wave 3, after 11 and 9, giving `bastion` 0.10.0
+the seed files `mapping-v1.md` (served at `/docs/mapping-v1`),
+`legacy-schema.sql` and `target-schema.sql`, and fixture-change its
+seed line; chunk 16 waits for it; chunk 13a puts the reference at
+setup in `game-master-setup` before the snapshot and the mapping's GM
+keys in `scenario-format`'s templates; chunk 12's Files brought to
+what it touched.
+v9 (2026-12-04): chunks 8 and 10's deviations recorded (spec
 D802–D804): chunk 8's and chunk 10's Files brought to what they
 touched; `gm-pg-upgrade` as built and `pg_stat_statements` created on
 a temporary server in W3 §14.4; chunk 13a told the format template's
@@ -155,7 +163,7 @@ included).
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2 (waived for the start, owner 2026-12-03) | merged (0ff8ed96) |
 | 2 | 4, 6, 7, 5 | wave 1; G3 for 4 | merged (2026-12-03, `dev` 635394be) |
-| 3 | 8, 10, 12, 11, 9 | wave 2; G3 for 10 | planned |
+| 3 | 8, 10, 12, 11, 9, 17 | wave 2; G3 for 10; a peek for 17 (inserted after the preflight, spec D805) | planned |
 | 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | planned |
 
 ```
@@ -167,9 +175,10 @@ wave 1 ──> wave 2: 4 (postgres 0.7.0: engines, 13; G3); 5 (the panel's loop)
                    run in the order 4, 6, 7, 5 (6 ──> 5, 7 ──> 5)
 wave 2 ──> wave 3: 8 (faults and domains per engine) ──> 9 (fake aging on 13);
                    10 (the pair image; G3) ──> 12 (the mapping, the reference) ──> 11 (change checks, downtime)
+                                               12 ──> 17 (bastion 0.10.0: the schema mission's handouts)
                    [capture W3: the pair (§14), the change checks and downtime (§15), the mapping and figures (§16)]
-                   run in the order 8, 10, 12, 11, 9
-wave 3 ──> wave 4: 13 (skills, specs, the assistant) ──> 14 (replication), 15 (upgrade), 16 (schema)
+                   run in the order 8, 10, 12, 11, 9, 17
+wave 3 ──> wave 4: 13 (skills, specs, the assistant) ──> 14 (replication), 15 (upgrade), 16 (schema; after 17)
                    [capture W4: the scenario document's Changes and Control panel sections]
                    run in the order 13, 14, 15, 16
 wave 4 gate (G5) ──> release gate
@@ -194,7 +203,10 @@ wave 4 gate (G5) ──> release gate
     three on `model.py` and `test_model.py` (10 the pair, 12 the
     mapping's checks, 11 the downtime keys) and on the figures: 11's
     check reruns 12's reference (W3 §16.4) and reads its file. Capture
-    W3 fixes where they meet.
+    W3 fixes where they meet. 12 → 17 (spec D805), on `mapping.py`'s
+    loader check, `test_mapping.py` and fixture-change; W3 §16.2 fixes
+    the seed file's name and path, and 12 is merged. 17 has no edge
+    with 11 or 9: 11 calls `mapping.py` and never edits it.
   - In wave 4, 13 → 14, 13 → 15 and 13 → 16 are chains of two, fixed
     by capture W4.
 - **No shared source file** between chunks with no path between them:
@@ -216,7 +228,9 @@ wave 4 gate (G5) ──> release gate
     `pg_paths`, then (the chain) 12 `mapping.py`, `model.py`'s mapping
     checks, the `mapping` verb, `fixture-change`'s mapping, then 11
     `changes.py`, `downtime.py`, `checks.py`, `model.py`'s downtime
-    keys, `check`'s options, `checks/change/`;
+    keys, `check`'s options, `checks/change/`; 17, after 12,
+    `bricks/bastion/`, `mapping.py`'s `check`, `test_mapping.py`,
+    fixture-change's `scenario.yaml` and schema handouts;
   - wave 4: 13 the skills, `specs/` and the assistant; 14, 15, 16
     each its own scenario folder.
 
@@ -1048,13 +1062,14 @@ Docker: light
   `gm_reference` (per table row counts, per column checksums with
   §16.3's SQL, rejected rows), callable by chunk 11's check;
   `fixture-change`'s mapping sources given the GM keys and its
-  handouts rendered (v1 a bastion seed file).
+  handouts rendered (v1's bastion seed line: chunk 17, spec D805).
 - Files: `tools/gm/mapping.py` (new), `tools/gm/model.py`,
   `tools/gm/__init__.py` (the `mapping` verb);
   `tools/tests/fixtures/fixture-change/` (`mapping/v1.yaml`,
   `v2.yaml`, `player/mapping-v1.md` new,
-  `player/scheduled/mapping-v2.md` rendered, `scenario.yaml`'s seed
-  line); `tools/tests/test_mapping.py` (new), `test_model.py`.
+  `player/scheduled/mapping-v2.md` rendered, `scenario.yaml`'s
+  comment); `tools/tests/test_mapping.py` (new), `test_model.py`,
+  `test_aging.py` (the verb list, spec D808).
 - Spec sections: [master spec](master-spec.md#83-schema-to-schema-migration-with-a-mapping)
   8.3; item 8.
 - Atoms: none.
@@ -1089,10 +1104,18 @@ Docker: none
     with capture W3's keys (§14.2's `pair_path`: chunk 10 already put
     its line in `scenario-format`'s `templates/brick.yaml`, so 13a
     states it in the skill's text and leaves the template's line; §15.3's downtime
-    keys, §16.1's mapping keys) and steps (`gmctl mapping render` and
-    `reference` at setup; `check`'s change lines and
+    keys, §16.1's mapping keys) and steps (`gmctl mapping render` at
+    design; `gmctl mapping reference`, in a game with a
+    `schema-mapping` change, as its own step of `game-master-setup`'s
+    "Before the hand-over", after the hand-over check and before the
+    snapshot, W3 §16.4, nothing in `gmctl` running it at setup (spec
+    D807); `check`'s change lines and
     `downtime-<id>.yaml`, `reference-<id>.yaml` at the evaluation;
     chunk 5's partial-deploy limit, W2 §10.4, in the GM's notes);
+    `scenario-format`'s templates: `templates/mapping.yaml` (new), a
+    mapping source with §16.1's keys, the GM-only ones marked so, and
+    `templates/scenario.yaml`'s bastion seed lines `mapping-v1.md`,
+    `legacy-schema.sql` and `target-schema.sql` (chunk 17; spec D807);
     if O365 is ruled so (G7), the spoiler words moved to
     `tools/gm/spoiler-words` (out of `game-mode/`), read there by
     `panelpage.py`'s lint and `game-mode/publish.py`, with
@@ -1118,7 +1141,8 @@ Docker: none
   12, [11](master-spec.md#11-the-game-assistant),
   [6.10](master-spec.md#610-the-stance-reviewed-in-context); items 10, 11.
 - Atoms: none.
-- Done when: the skills name every new key and step; the assistant
+- Done when: the skills name every new key and step, the reference
+  at setup before the snapshot among them; the assistant
   loads in both tools, reads a 13 node's version and declines a press
   (a headless check).
 - Verification: chunk checks.
@@ -1175,22 +1199,89 @@ Docker: heavy
 
 Status: planned
 Wave: 4
-Depends on: 13 (capture W4); waves 1–3
+Depends on: 13 (capture W4); waves 1–3, chunk 17 (the bastion's seed
+files) among them
 Architecture capture: none.
 Docker: heavy
 
 - Goal: a short schema mission on 19: the legacy and target nodes, the
   mapping v1 at hand-over and v2 delivered during play, the reference
   migration, traps from catalogue 2.
-- Scope: in: the scenario folder, its mapping sources and handouts, its
-  answer key; one short deploy and a check of the delivery by the chunk.
+- Scope: in: the scenario folder, its mapping sources and handouts, the
+  schema handouts `legacy-schema.sql` and `target-schema.sql`, the
+  bastion's seed lines for the three (chunk 17), its answer key; one
+  short deploy, with the reference run before the snapshot as
+  `game-master-setup` says (spec D807), and a check of the delivery by
+  the chunk.
 - Files: `scenarios/<the mission>/` (new).
 - Spec sections: [master spec](master-spec.md#83-schema-to-schema-migration-with-a-mapping)
   8.3; item 8.
 - Atoms: none.
-- Done when: it loads, deploys under 30 minutes, delivers v2 at its
-  time, and a scripted load of the reference passes its checks.
+- Done when: it loads, deploys under 30 minutes with the reference's
+  setup run recorded in `reference-<id>.yaml`, the players find
+  `~/mapping-v1.md` (also at `/docs/mapping-v1`) and the two schema
+  files at hand-over, it delivers v2 at its time, and a scripted load
+  of the reference passes its checks.
 - Verification: chunk checks; G5's play at the gate.
+- Split rule: none expected.
+
+### Chunk 17 — `bastion` 0.10.0: the schema mission's handouts
+
+Status: planned
+Wave: 3
+Depends on: wave 2 (chunk 6); chunk 12 (the handout, `mapping.py`);
+capture W3 §16.2; a peek before it starts (inserted after wave 3's
+preflight, spec D805)
+Architecture capture: none: W3 §16.2 and master spec 8.3 fix the
+file names and where the players find them.
+Docker: heavy
+
+- Goal: a schema mission's players find the mapping v1 in their home
+  and under `/docs/`, and the legacy and target schemas in their home,
+  at hand-over.
+- Scope: in:
+  - `bastion` 0.10.0 keeps its version, unreleased (spec D805; no
+    re-pin, no package, so no G3 preflight): three optional seed files,
+    `mapping-v1.md`, `legacy-schema.sql` and `target-schema.sql`
+    (spec D806), in `brick.yaml`'s `seed.files`, `optional` and
+    `paths` (`/home/player/<name>`) and the entrypoint's
+    `STARTER_OPTIONAL`;
+  - `mapping-v1.md` rendered at each start to `/docs/mapping-v1`, in
+    the documentation list after Network overview, and known to
+    `html-ids` as a starter file; the two `.sql` files in the home
+    only, never rendered;
+  - the loader's check, in `mapping.py`'s `check`: a scenario with
+    mapping sources maps `mapping-v1.md: player/mapping-v1.md` on its
+    bastion, as `panel.md` is checked (W2 §12.3);
+  - fixture-change's bastion seed line for `mapping-v1.md`, and its two
+    schema handouts with their seed lines;
+  - `docs/gm.md`'s seed table and `docs/player.md`.
+
+  Out: the mapping v2's delivery (a scheduled handout, already built);
+  the schema mission's own handouts (chunk 16); the skills' text
+  (chunk 13a).
+- Files:
+  - `bricks/bastion/brick.yaml`, `docs/gm.md`, `docs/player.md`;
+  - `rootfs/usr/local/sbin/gm-entrypoint`,
+    `rootfs/usr/local/lib/gm/html-ids`;
+  - `tests/run-stack-test.sh`, `tests/fixtures/` (the three seed
+    files);
+  - `tools/gm/mapping.py` (`check`), `tools/tests/test_mapping.py`;
+  - `tools/tests/fixtures/fixture-change/scenario.yaml`,
+    `player/legacy-schema.sql` (new), `player/target-schema.sql` (new).
+- Spec sections: [master spec](master-spec.md#83-schema-to-schema-migration-with-a-mapping)
+  8.3; item 8.
+- Atoms: none.
+- Done when:
+  - fixture-change loads with its seed lines, and a scenario with
+    mapping sources and no `mapping-v1.md` line is refused, naming the
+    line;
+  - the stack test finds the three files in the home, `/docs/mapping-v1`
+    rendered with the home's link to it, no page for the `.sql` files,
+    and, in a game without them, nothing of the three;
+  - the bastion's other starter pages, the panel's and v1.1's tests
+    pass unchanged (`request-stack-test.sh`).
+- Verification: chunk checks; `request-stack-test.sh`.
 - Split rule: none expected.
 
 ## Release gate
