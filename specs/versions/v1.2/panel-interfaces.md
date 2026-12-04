@@ -1,6 +1,10 @@
 # v1.2 — Interfaces (captures W1, W2 and W3)
 
-Status: v8 (2026-12-04): chunk 10 as built recorded in §14.4:
+Status: v9 (2026-12-04): chunk 11's notes (spec D809–D812): §16.4's
+tables and §15.2's `CHANGE_EXPECTED` carry each table's `key`;
+the per-second count's bound stated both ways in §6.4 and §15.3; the
+standard checks' limits a scenario designs around listed in §15.2.
+v8 (2026-12-04): chunk 10 as built recorded in §14.4:
 `gm-pg-upgrade`'s environment, ports, sockets and output, `discard`'s
 exit 1, `pg_stat_statements` created on a temporary server (spec
 D803, D804). v7 (2026-12-03): capture W3 recorded in §14 to §16, at wave
@@ -471,8 +475,10 @@ fill (fake aging) has no live state.
   by the real mode's. It counts every second touched, partial seconds at
   both ends included, so an outage reads up to about 1.5 s above its
   length (measured: a 10.9 s maintenance read 12, a 50.7 s one 52), and
-  it counts only seconds in which a call ended: a producer calling less
-  than once a second reads short (spec D786, O363).
+  it counts only seconds in which a call ended, so it also reads short:
+  by about 2 s in a live game (a 65 s cutover read 63, a ~10.2 s stop
+  read 9: the maintenance acts before its `done` mark), more for a
+  producer calling less than once a second (spec D786, D810; O363).
 
 ### 6.5 The catalogue's actions on these operations
 
@@ -1173,7 +1179,7 @@ Every `end_state` script gets, besides the sealed checks' variables:
 |---|---|
 | `CHANGE_ID`, `CHANGE_KIND` | the change's |
 | `CHANGE_FROM_NODE`, `CHANGE_FROM_ENGINE`, `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE` | the change's `from` and `to` |
-| `CHANGE_EXPECTED` | a `schema-mapping` change: the expected figures' last run (§16.4), one-line JSON, `{"tables": [{"target", "rows", "checksums": {"<column>": "<md5>"}}]}`; else empty |
+| `CHANGE_EXPECTED` | a `schema-mapping` change: the expected figures' last run (§16.4), one-line JSON, `{"tables": [{"target", "rows", "key": ["<column>", ...], "checksums": {"<column>": "<md5>"}}]}`, `key` the columns the reference ordered its checksums by (spec D809); else empty |
 | `CHANGE_STOPPED_AT` | the planned outage's start (§15.3) as `YYYY-MM-DDTHH:MM:SSZ`, else empty |
 
 Figures, never the GM files' lines (v1.1's provider checks' rule). The
@@ -1186,6 +1192,22 @@ checksum a script computes on the target is §16.3's SQL.
   `old-node-no-writes.sh`); a scenario copies the ones it uses into
   its `gm/checks/`, as the loader reads `end_state` paths under `gm/`.
   The budget is no script: §15.3 judges it.
+- **Their limits**, which a scenario designs around (spec D812; each
+  script's header says more):
+  - `rows-match.sh` orders each table's checksums by
+    `CHANGE_EXPECTED`'s `key` (spec D809);
+  - `old-node-no-writes.sh` runs only with `on: <the change's
+    from.node>` in its `end_state` entry, and refuses anywhere else;
+  - it counts any write on the old node, a replication back into it
+    (a rollback path) included: a scenario that keeps one writes its
+    own check;
+  - `apps-on-target.sh` counts the network sessions, other than the
+    check role's, whose `application_name` is set and is not a client
+    tool's: a scenario's applications set one (a scheduler does);
+  - `extensions.sh`, `sequences-ahead.sh` and `old-node-no-writes.sh`
+    read every database taking connections on the node, and
+    `rows-match.sh` the one holding every target table: a database the
+    change leaves alone counts too.
 
 ### 15.3 The downtime measure
 
@@ -1198,10 +1220,11 @@ from the first hand-over to the check.
 - **Write unavailability** per producer: the sum of `error_seconds`
   over its `summary` lines in the window, plus 60 for each minute of
   the window with no `summary` (an outage minute); the headline figure
-  is the largest producer's. Taken as is (spec D786): whole seconds
-  touched, up to about 1.5 s above an outage's length, short for a
-  producer calling less than once a second; the figures say so in
-  `note` (O363 for a tolerance at the budget).
+  is the largest producer's. Taken as is (spec D786, D810): whole
+  seconds touched, from about 1.5 s above an outage's length to about
+  2 s below it, and further below for a producer calling less than once
+  a second (§6.4); the figures say so in `note` (O363 for a tolerance at
+  the budget).
 - **Read unavailability**: the same over `consumers`; absent, `null`.
 - **Degraded time**: the minutes in which any of a producer's `key`
   lines has a p99 above `constraints.downtime.degraded_p99_ms` (optional, new, spec
@@ -1249,7 +1272,7 @@ nodes:
     failed_calls: <int>
     failed_jobs: [{job, at}]
     degraded_minutes: <int> | null
-note: <the per-second count's limits, D786>
+note: <the per-second count's limits, both ways, D786, D810>
 ```
 
 ## 16. The mapping and the expected figures (chunk 12)
@@ -1335,6 +1358,7 @@ runs:                                  # oldest first
     tables:
       - legacy: <table> | null         # null: an added table
         target: <schema.table>
+        key: [<column>, ...]           # the checksums' order as resolved (spec D809)
         read: <int>
         written: <int>
         rejected: <int>

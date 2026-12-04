@@ -1,6 +1,14 @@
 # v1.2 — Build plan
 
-Status: v10 (2026-12-04): chunk 12's gap and notes (spec D805–D808):
+Status: v11 (2026-12-04): chunk 11's notes (spec D809–D812): a fix
+at wave 3's gate, before its runs, by a coding-executor on the wave
+branch: `CHANGE_EXPECTED` and the reference file carry each table's
+`key` (W3 §15.2, §16.4), the downtime's `note` states D786's bound
+both ways (D810), fixture-panel's and fixture-change's producer and
+fixture-panel's releases made to work (D811); chunk 13a writes the
+two downtime keys and the standard checks' limits (W3 §15.2) into
+`scenario-format` (D812); chunk 11's bound restated.
+v10 (2026-12-04): chunk 12's gap and notes (spec D805–D808):
 chunk 17 inserted in wave 3, after 11 and 9, giving `bastion` 0.10.0
 the seed files `mapping-v1.md` (served at `/docs/mapping-v1`),
 `legacy-schema.sql` and `target-schema.sql`, and fixture-change its
@@ -300,6 +308,17 @@ wave 4 gate (G5) ──> release gate
     moved one and the vault count reads one too many (seen on 19 at
     chunk 10; spec D804). The same holds for a chunk's and the release
     gate's runs;
+  - at wave 3, before its runs, one fix by a coding-executor on the
+    wave branch, after every chunk of the wave has merged (spec
+    D809–D811): `mapping.py` writes each table's resolved `key` into
+    `reference-<id>.yaml` (W3 §16.4), `changes.py` copies it into
+    `CHANGE_EXPECTED` (§15.2), `rows-match.sh` orders by it;
+    `downtime.py`'s `note` and docstring state the bound both ways
+    (§15.3); fixture-panel's and fixture-change's `data/db.sql` create
+    the producer's roles and give `orders.id` a default, and
+    fixture-panel's two releases carry `builders/revenue.py`; the
+    tests to match, and a cutover-start on a throwaway copy of
+    fixture-panel;
   - at wave 4, G5.
 
 ## Measurements and hand checks
@@ -1023,10 +1042,12 @@ Docker: light
   `downtime.consumers` and `degraded_p99_ms` in the loader; the
   standard set `checks/change/` (W3 §15.2). The write unavailability is the
   `error_seconds` of the producers' minute lines taken as is: whole
-  seconds touched, up to about 1.5 s above the outage's length, and
-  short for a producer calling less than once a second; the figures
-  handed to the evaluation say so (spec D786; O363 for a tolerance at
-  the budget).
+  seconds touched, from about 1.5 s above the outage's length to about
+  2 s below it, further below for a producer calling less than once a
+  second; the figures handed to the evaluation say so (spec D786, D810;
+  O363 for a tolerance at the budget). The `key` in the expected
+  figures, the `note`'s bound both ways: the fix at wave 3's gate
+  (spec D809, D810).
 - Files: `tools/gm/changes.py` (new), `tools/gm/downtime.py` (new),
   `tools/gm/checks.py`, `tools/gm/model.py` (the two downtime keys),
   `tools/gm/__init__.py` (`check`'s `--change`); `checks/change/`
@@ -1037,7 +1058,7 @@ Docker: light
 - Atoms: none.
 - Done when: each standard check passes and fails on a throwaway pair
   of nodes; the measure reads a known outage from a recorded log to
-  the second (within D786's bound) and splits planned from unplanned
+  the second (within D786's bound, as D810 states it) and splits planned from unplanned
   by the minute; `downtime-<id>.yaml` holds W3 §15.4's keys.
 - Verification: chunk checks; one run of the checks on a throwaway
   game, under the lock.
@@ -1109,7 +1130,10 @@ Docker: none
     with capture W3's keys (§14.2's `pair_path`: chunk 10 already put
     its line in `scenario-format`'s `templates/brick.yaml`, so 13a
     states it in the skill's text and leaves the template's line; §15.3's downtime
-    keys, §16.1's mapping keys) and steps (`gmctl mapping render` at
+    keys, `constraints.downtime.consumers` and `degraded_p99_ms`, in
+    `templates/answer-key.yaml` and `SKILL.md` (spec D812); §16.1's
+    mapping keys; §15.2's standard checks and their limits, in
+    `SKILL.md`: `old-node-no-writes.sh`'s `on: <from.node>` first) and steps (`gmctl mapping render` at
     design; `gmctl mapping reference`, in a game with a
     `schema-mapping` change, as its own step of `game-master-setup`'s
     "Before the hand-over", after the hand-over check and before the

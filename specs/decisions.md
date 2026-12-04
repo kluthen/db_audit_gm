@@ -1055,3 +1055,27 @@ Take the next number from `doc-ids`; no ID is reused.
 - **D808 (2026-12-04, chunk 12 merged): `test_aging.py` accepted.** Its
   verb list had to name `mapping`. Now in:
   [build plan](versions/v1.2/build-plan.md#chunk-12--the-mapping-and-the-reference-migration) chunk 12.
+- **D809 (2026-12-04, chunk 11 merged): the expected figures carry
+  each table's `key`.** A mapping `key` other than the primary key (a
+  natural key over a generated one) is kept, so `rows-match.sh` must
+  order as the reference did; built at wave 3's gate. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#152-a-change-checks-inputs) §15.2, §16.4;
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate.
+- **D810 (2026-12-04, chunk 11 merged): D786's bound, both ways.** Live,
+  a 65 s cutover read 63 s and a ~10.2 s stop 9 s: the maintenance acts
+  before its `done` mark and only seconds a call ended in count. The
+  count reads from about 1.5 s above to about 2 s below. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4, §15.3;
+  [build plan](versions/v1.2/build-plan.md#chunk-11--change-checks-and-the-downtime-measure) chunk 11; O363.
+- **D811 (2026-12-04, chunk 11 merged): fixture-panel fixed at wave 3's
+  gate.** Its releases lack `builders/revenue.py`, and its `data/db.sql`
+  (fixture-change's too) creates no producer role and no `orders.id`
+  default. A coding-executor on the wave branch, before the gate's runs;
+  no later chunk owns the fixtures. Now in:
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate.
+- **D812 (2026-12-04, chunk 11 merged): the standard checks' limits are
+  interface.** A scenario's answer key must set `on:` for the old-node
+  check and design around the rest; chunk 13a writes them and the two
+  downtime keys into `scenario-format`. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#152-a-change-checks-inputs) §15.2;
+  [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunk 13a.

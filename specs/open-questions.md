@@ -553,9 +553,10 @@ written, until v1.1 is archived.
   or name it as a trap. Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4.
 - **O363** (v1.2, raised 2026-12-03 after chunk 3, D786) — The measured
-  downtime counts whole seconds touched, up to about 1.5 s above the
-  outage's length. Judged against a budget with no tolerance, a play a
-  second under the budget can read over it. Default (proposed): no
+  downtime counts whole seconds touched, from about 1.5 s above the
+  outage's length to about 2 s below it live (D810). Judged against a
+  budget with no tolerance, a play a second under the budget can read
+  over it, and one a second over can read within. Default (proposed): no
   tolerance; budgets and best figures are stated in this count, the
   best figures measured with it (chunk 12, G5), and the feedback says
   the figure is whole seconds touched. Refs:
