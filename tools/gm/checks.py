@@ -58,6 +58,18 @@ the game's stage.
   only, both together both selections. The exit counts a `failed` or `over`
   as a `present`, an `error` or `unknown` as an error.
 
+- v1.2, `gm_check`'s read rights below 14 (spec D813, master spec 5.5):
+  once per run, after the refusals and before the first instance or change
+  check, every database node of the game that is no standby and whose
+  engine is below 14 (no `pg_read_all_data`) runs its `check-psql`'s
+  `SELECT 1` as root (inject's grant, spec D799: only what is missing), so
+  that a check reading it over the network (a scheduler's `check-sql`,
+  `check-psql --node`) finds what a local one does. One site serves
+  `gmctl check`, its `--early-check` and its `--handover-check`. A node
+  where it fails (stopped, refused) gets one line on standard error, and
+  the run goes on, its lines and exit code as before; nothing on 14 and
+  later.
+
 - v1.1, a provider fault's check (capture W3 §10, spec D714 to D716): for
   an instance whose fault has `injection.kind: provider`, `check` reads on
   the GM side the server's `fogbank.type` label and the current
@@ -80,6 +92,7 @@ import json
 import math
 import re
 import shlex
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -87,8 +100,9 @@ from . import aging, changes as change_checks, fogbank, governance, localimpl, m
     render, requests, state
 from .docker import for_local_dir
 from .execnode import exec_node
-from .inject import DEFAULT_RUN_AS, INJECT_STAGE, fault_env, fault_instances, node_of, \
-    output_lines
+from .inject import CHECK_ROLE, DATABASE_ROLE, DEFAULT_RUN_AS, INJECT_STAGE, \
+    READ_ALL_DATA_ENGINE, engine_below, fault_env, fault_instances, give_node_read_rights, \
+    node_of, output_lines, psql_error_line
 from .model import GmError
 
 GREEN, RED, ERROR = 0, 1, 2
@@ -480,8 +494,34 @@ def read_check(iid, fault_id, returncode, lines, since=None):
     return CheckLine(iid, fault_id, verdict, reason, returncode)
 
 
+def read_rights_nodes(scenario, impl):
+    """The nodes whose `gm_check` gets its read rights at a check (spec
+    D813): every database node of the game, no standby, engine below 14,
+    topology order."""
+    return [n["name"] for n in scenario.nodes
+            if n.get("role") == DATABASE_ROLE and not localimpl.standby_of(n)
+            and n["name"] in impl["nodes"]
+            and engine_below(scenario, impl, n["name"], READ_ALL_DATA_ENGINE)]
+
+
+def give_read_rights(ldir, scenario, impl, docker, err=None):
+    """`read_rights_nodes`' grants, one by one; a node where it fails gets
+    one line on `err` (standard error), the others still run."""
+    err = err or (lambda line: print(line, file=sys.stderr))
+    for node in read_rights_nodes(scenario, impl):
+        try:
+            result = give_node_read_rights(ldir, node, docker)
+        except GmError as exc:
+            err(f"{node}: {CHECK_ROLE}'s read rights (below {READ_ALL_DATA_ENGINE}) not given: "
+                f"{exc}")
+            continue
+        if not result.ok:
+            err(f"{node}: {CHECK_ROLE}'s read rights (below {READ_ALL_DATA_ENGINE}) not given: "
+                f"check-psql exit {result.returncode}: {psql_error_line(result)}")
+
+
 def check(scenario_dir, playground, docker=None, instances=None, since=None, now=None,
-          changes=None, reference=None, read_log=None):
+          changes=None, reference=None, read_log=None, err=None):
     """`gmctl check`; returns a CheckResult (its `exit_code` is the
     command's). `instances`: the instance ids to run (in `fault_instances`
     order whatever their order here), `changes`: the change ids
@@ -489,7 +529,8 @@ def check(scenario_dir, playground, docker=None, instances=None, since=None, now
     selection alone; with both, both. `since`: `--since`, a UTC instant
     raising the judged moment of the checks judging runs or triggers
     (master spec 12.1); refused in the future. `reference` and `read_log`:
-    `changes.run`'s, for the tests. Raises GmError on a refusal (nothing
+    `changes.run`'s, for the tests; `err`, where a failed read-rights grant
+    is told (default standard error). Raises GmError on a refusal (nothing
     run)."""
     ldir, impl = _deployed_game(scenario_dir, playground, CHECK_STAGES, "check")
     run_instances = instances is not None or changes is None
@@ -510,6 +551,7 @@ def check(scenario_dir, playground, docker=None, instances=None, since=None, now
     plan = check_plan(scenario, impl, instances, st, since) if run_instances else []
     planned = change_checks.plan(scenario, impl, changes) if run_changes else []
     docker = docker or for_local_dir(ldir)
+    give_read_rights(ldir, scenario, impl, docker, err)
     result = CheckResult(impl["game_id"])
     insts = {inst["id"]: inst for inst, _ in fault_instances(scenario, impl)}
     for iid, fault, node, run_as, env, text in plan:

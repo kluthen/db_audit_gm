@@ -1969,7 +1969,13 @@ docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg13 \
   derivation, history and coherence query reading a database on a 13
   node (as `gm_check`, through `postgres_fdw`), it runs a `SELECT 1`
   through `check-psql` as root on that node (spec D799); nothing on 14
-  and later.
+  and later. `gmctl check` (its `--early-check` and `--handover-check`
+  too) does the same once per run, after its refusals and before the
+  first instance or change check, on every non-standby database node
+  below 14 (spec D813), so that a check reading 13 over the network (a
+  scheduler's `check-sql`, `check-psql --node`) finds what a local one
+  does; a node where it fails (stopped, refused) gets one line on
+  standard error, and the run goes on, its lines and exit code unchanged.
 - **What the wrappers read differently**: `pg_hba_file_rules` has no
   `file_name` before 16; `gm-reload-db` and `gm-restart-db` report the
   `hba_file` instead. 13's programs warn on stderr when they cannot enter

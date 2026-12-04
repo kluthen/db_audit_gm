@@ -2009,8 +2009,7 @@ def give_read_rights(ldir, run, below, docker, timeout=None, out=print):
     through the brick's check-psql, as root, a `SELECT 1` (check-psql's
     grants: only what is missing, in a session that logs nothing)."""
     for node in dict.fromkeys(s.node for s in run.sources if s.node in below):
-        result = exec_node(ldir, node, "root", timeout=timeout, docker=docker,
-                           argv=list(READ_RIGHTS_ARGV))
+        result = give_node_read_rights(ldir, node, docker, timeout=timeout)
         out(f"{node} {CHECK_ROLE}'s read rights (below {READ_ALL_DATA_ENGINE}, check-psql as "
             f"root): {'ok' if result.ok else f'exit {result.returncode}'}")
         for line in (result.stderr or "").splitlines():
@@ -2019,6 +2018,14 @@ def give_read_rights(ldir, run, below, docker, timeout=None, out=print):
         if not result.ok:
             raise GmError(f"giving {CHECK_ROLE} its read rights on {node}: check-psql exit "
                           f"{result.returncode}: {psql_error_line(result)}")
+
+
+def give_node_read_rights(ldir, node, docker, timeout=None):
+    """One node's grant of gm_check's read rights (spec D799, D813): its
+    check-psql's `SELECT 1` as root; the ExecResult (GmError when it could
+    not be started)."""
+    return exec_node(ldir, node, "root", timeout=timeout, docker=docker,
+                     argv=list(READ_RIGHTS_ARGV))
 
 
 def run_check(ldir, run, docker, timeout=None, out=print):
