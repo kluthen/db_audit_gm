@@ -857,3 +857,22 @@ even with their output sent to a file. Splitting 5 into two owners kept
   objects changed), `too-soon`/`error` accepted as smoke-scenario does.
 - Routed to spec-writer: both blockers (plan revision), then a fresh
   owner resumes.
+
+### Chunk 8's blockers settled (spec-writer, d715964e, plan v8)
+
+- D799: before every sourced run (`sourced_session`: derivations,
+  histories, coherence), a source node below 14 runs the brick's
+  `check-psql` as root on `SELECT 1`, which grants `gm_check` its
+  missing reads; nothing on 14+.
+- D800: a same-output speed-up of vet-core's key-function load (first
+  candidate: `core_request` recomputing `core_consultation`), proved by
+  row hashes of `l_c`, `l_s`, `l_r`, `l_e` before and after on both
+  engines; the runner split so each run stays under 30 minutes. No
+  domain range, no JIT change, no longer test; a run still over 30
+  minutes comes back blocked.
+- D801: the harness choices stay test detail, listed in each run's
+  log; `tools/tests/legacy-faults/` accepted.
+- Chunk 8 gains part 8c (the blockers, the 13 runs, 19's reruns).
+- Note for chunks 14–16: a 13 game on vet-core has a slow setup (~13
+  min of load at the pause); no setup budget in the spec.
+- A fresh owner resumes chunk 8 from the WIP.
