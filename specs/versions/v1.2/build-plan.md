@@ -1329,7 +1329,7 @@ Docker: heavy
 
 ### Chunk 15 — Mission: an upgrade from 13 to 19 with the panel's cutover
 
-Status: planned
+Status: in progress
 Wave: 4
 Depends on: 13 (capture W4); waves 1–3
 Architecture capture: none.

@@ -1447,3 +1447,7 @@ owner's word, with wave 2's merge.
 - Release test DRAFT in v1.2's "## Release gate". To the owner:
   O370 (approve; two games, A for v1.1 and B for v1.2 on 13 → 19;
   2 h plays; short replays) and O371 (if one half fails; tags).
+
+### Chunk 15 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c15-upgrade-mission`.
