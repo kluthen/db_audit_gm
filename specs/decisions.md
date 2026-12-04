@@ -1015,3 +1015,23 @@ Take the next number from `doc-ids`; no ID is reused.
   detail, each logged; `tools/tests/legacy-faults/` (dev-only) keeps the
   shipped `bookshop-new-server` free of legacy overlays. Now in:
   [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D802 (2026-12-04, chunk 8 merged): chunk 8's deviations accepted.**
+  13's `extract(epoch …)` returns double precision, so the `::numeric`
+  fix had to reach the vet-working-time purpose and its copies;
+  D799's tests sit with the sourced runs in `test_coherence.py`;
+  `reports` stays one game (1135 s on 13), D800's limit being 30
+  minutes, not a split. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D803 (2026-12-04, chunk 10 merged): `pg_stat_statements` created on
+  a temporary server.** Single-user mode gave it an OID below 16384 and
+  no array type, which `pg_dump` and `pg_upgrade` read as built in;
+  every engine. No repair of older clusters: no game outlives its image
+  and none before 0.7.0 is upgraded or dumped by a mission. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#144-the-wrappers) §14.4.
+- **D804 (2026-12-04, chunk 10 merged): `gm-pg-upgrade` as built.** Its
+  choices within §14.4 (output and scripts in the players' log
+  directory, sockets, ports, initdb's clean environment as a trap) are
+  interface; four files outside Files accepted; the 03:30 UTC base
+  backup a gate timing rule, not a fix in v1.2. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#144-the-wrappers) §14.4,
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) workflow deltas, chunk 10.

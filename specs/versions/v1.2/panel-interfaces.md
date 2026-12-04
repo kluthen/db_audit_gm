@@ -1,6 +1,9 @@
 # v1.2 — Interfaces (captures W1, W2 and W3)
 
-Status: v7 (2026-12-03): capture W3 recorded in §14 to §16, at wave
+Status: v8 (2026-12-04): chunk 10 as built recorded in §14.4:
+`gm-pg-upgrade`'s environment, ports, sockets and output, `discard`'s
+exit 1, `pg_stat_statements` created on a temporary server (spec
+D803, D804). v7 (2026-12-03): capture W3 recorded in §14 to §16, at wave
 3's preflight, before any code (spec D795–D797; O366 open); §1.2,
 §2.2 and §7 point to it. v6 (2026-12-03): chunk 5 as built recorded, no behaviour
 changed: §9.1's stage-change write, §10.4's nodes and the partial
@@ -1087,7 +1090,7 @@ image both refuse, exit 2: `this node carries one engine (<m>)`.
 | `gm-pg-switch <m>` | `<m>` one of the two, its `data` initialised (`PG_VERSION`), else refused; stops the service, writes `pg-active` and the container environment's `PG_MAJOR`, starts the service and waits 60 s for `pg_isready` | 0 serving, 1 not serving (the server log names why), 2 refused |
 | `gm-pg-upgrade initdb [options]` | as `postgres`, `/usr/lib/postgresql/<pair>/bin/initdb -D /var/lib/postgresql/<pair>/data [options]`; refused unless that directory is empty | initdb's, 2 refused |
 | `gm-pg-upgrade pg_upgrade [options]` | as `postgres`, from `/var/lib/postgresql`, `pg_upgrade` of the pair with `-b`, `-B`, `-d`, `-D` fixed to the engine's and the pair's binaries and data, the shared configuration given to both; then copies the run's `pg_upgrade_output.d` to `/var/log/postgresql/pg_upgrade/<UTC yyyymmddThhmmssZ>/` (`postgres:pgconf`, readable by the players' group) and prints its path | pg_upgrade's, 2 refused |
-| `gm-pg-upgrade discard` | empties `<pair>/data` while the active cluster is the engine's and the service is not running it; refused otherwise | 0, 2 refused |
+| `gm-pg-upgrade discard` | empties `<pair>/data` while the active cluster is the engine's and the service is not running it; refused otherwise | 0, 1 not emptied, 2 refused |
 
 - **Options** are allow-listed, the refusal naming the allowed ones and
   the fixed directories (access model 7). `initdb`: the cluster's shape
@@ -1099,6 +1102,37 @@ image both refuse, exit 2: `this node carries one engine (<m>)`.
   `--retain`; never `-b`, `-B`, `-d`, `-D`, `-o`, `-O`, `-p`, `-P`,
   `-s`, `-U`. `pg_upgrade` judges whether the servers are stopped.
 - The players get no general `sudo -u postgres`.
+- **As built (chunk 10; spec D804)**, what the players and the GM see:
+  - both wrappers run as `postgres` with a clean environment
+    (`env -i`), so `initdb` gets no `LANG`: its defaults are the C
+    locale and, from 18, checksums on, while the engine's cluster is
+    `UTF8`, `C.UTF-8`, no checksums. Matching it is the players' part
+    (a trap, not a fault of the wrapper). `initdb`'s own
+    `postgresql.conf` and `pg_hba.conf` are removed after it, as at
+    the first start;
+  - `pg_upgrade` runs from `/var/lib/postgresql` with `-o` and `-O`
+    both `-c config_file=/etc/postgresql/postgresql.conf -c
+    hba_file=/etc/postgresql/pg_hba.conf` (how §14.2's shared
+    configuration reaches both servers), `-s /run/postgresql`, the old
+    server's port 5432 when the engine is active and running (so
+    `--check` works against the live server), 50432 otherwise, the new
+    one's 50433;
+  - it always passes `--retain` itself; after the run it copies
+    `pg_upgrade_output.d` and the scripts the run wrote in
+    `/var/lib/postgresql` (`update_extensions.sql`,
+    `delete_old_cluster.sh`) to
+    `/var/log/postgresql/pg_upgrade/<UTC yyyymmddThhmmssZ>/`
+    (`postgres:pgconf` 2750, files group-readable), prints that path,
+    then removes the output from the new cluster unless the players
+    asked for `--retain`.
+- **Extensions survive `pg_upgrade` and `pg_dump`** (spec D803): on
+  every engine `gm-entrypoint` creates `pg_stat_statements` on a
+  temporary socket-only server started for it alone, not in
+  single-user mode (which gave the extension an OID below 16384 and no
+  array type, so `pg_dump` skipped it while dumping its grants and
+  `pg_upgrade --link` failed). Clusters created by an image before
+  chunk 10's merge (`e97145c5`) keep the flaw; none is upgraded or
+  dumped by a v1.2 mission.
 
 ### 14.5 The snapshot and the restore
 

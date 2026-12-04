@@ -1,6 +1,11 @@
 # v1.2 — Build plan
 
-Status: v8 (2026-12-04): chunk 8's two engine-13 blockers (spec
+Status: v9 (2026-12-04): chunks 8 and 10's deviations recorded (spec
+D802–D804): chunk 8's and chunk 10's Files brought to what they
+touched; `gm-pg-upgrade` as built and `pg_stat_statements` created on
+a temporary server in W3 §14.4; chunk 13a told the format template's
+`pair_path` line is in; the `postgres` stack test kept off 03:30 UTC.
+v8 (2026-12-04): chunk 8's two engine-13 blockers (spec
 D799–D801): load-data's sourced runs give `gm_check` its read rights on
 a source below 14 through `check-psql`; vet-core's load sped up with
 the same rows, the runner's runs split to stay under 30 minutes, a run
@@ -276,6 +281,11 @@ wave 4 gate (G5) ──> release gate
     `request-stack-test.sh`) from wave 2, as the request front changes;
   - from wave 2, the panel's stack test (chunk 5) on a throwaway game;
   - the post-change dependency check (G3) at waves 2 and 3;
+  - the `postgres` stack test, on any engine, never spans 03:30 UTC:
+    rec's seeded nightly base-backup job fires then beside the test's
+    moved one and the vault count reads one too many (seen on 19 at
+    chunk 10; spec D804). The same holds for a chunk's and the release
+    gate's runs;
   - at wave 4, G5.
 
 ## Measurements and hand checks
@@ -767,11 +777,10 @@ Docker: none
 
 Status: merged (w3, 030578a7)
 Record: 3d487ecd (8a), d46fb616 (8b), bf0447be (8c), merge 030578a7.
-Reported to the wave log, for spec-writer: the `::numeric` fix on
-`extract()` also touched the vet-working-time purpose and its copies
-(aldermoor-centre, fixture-reports); D799's tests are in
-`test_coherence.py`, not `test_inject.py`; `reports` stays one game
-(under 30 minutes on 13).
+Its deviations accepted (spec D802), Files below brought to them: the
+`::numeric` fix on `extract()` also in the vet-working-time purpose and
+its copies (aldermoor-centre, fixture-reports); D799's tests in
+`test_coherence.py`; `reports` one game (1135 s on 13).
 Wave: 3
 Depends on: wave 2 (chunk 4)
 Architecture capture: none.
@@ -845,7 +854,13 @@ Docker: heavy
     `scenarios/aldermoor-centre/nodes/pms/queries.yaml`, the fixtures'
     copies (`fixture-bookings`, `-core`, `-housing`, `-imaging`,
     `-orders`: `nodes/pms/queries.yaml`);
-  - `tools/gm/inject.py`, `tools/tests/test_inject.py`;
+  - `purposes/vet-working-time/material/history.sql` and
+    `material/runner/queries.yaml`, their copies
+    `scenarios/aldermoor-centre/{compose,nodes}/backoffice/queries.yaml`,
+    `tools/tests/fixtures/fixture-reports/{compose,nodes}/backoffice/queries.yaml`
+    and `fixture-reports/planted/purpose-herd-use-dropped/compose/backoffice/queries.yaml`
+    (spec D802);
+  - `tools/gm/inject.py`, `tools/tests/test_coherence.py`;
   - `tools/tests/fault-engines-test.sh` (new), `tools/tests/legacy-faults/`
     (new), `tools/tests/test_model.py`, `tools/tests/test_catalogue.py`.
 - Spec sections: [master spec](master-spec.md#54-faults-and-engines)
@@ -917,12 +932,10 @@ Docker: heavy
 ### Chunk 10 — The pair image and `pg_upgrade`
 
 Status: merged (w3, e97145c5)
-Record: 0dd8babf, merge e97145c5. Reported to the wave log, sent to
-spec-writer: `gm-entrypoint` now creates `pg_stat_statements` on a
-temporary server, not in single-user mode (`pg_upgrade --link` and
-`pg_dump` lost it); `gm-pg-upgrade`'s own choices within W3 §14.4; four
-files outside Files (`stack.test.yml`, fixture-engines' `brick.yaml`,
-the format's brick template, aldermoor-centre's overview digest).
+Record: 0dd8babf, merge e97145c5. Recorded (spec D803, D804):
+`gm-entrypoint` creates `pg_stat_statements` on a temporary server,
+every engine; `gm-pg-upgrade` as built, in W3 §14.4; four files
+outside Files accepted, added below; `fit.py` needed no change.
 Wave: 3
 Depends on: wave 2 (chunk 4); G3
 Architecture capture: W3 §14 (spec D795, D796): the pair pin's
@@ -943,11 +956,14 @@ Docker: heavy
   `rootfs/usr/local/sbin/gm-pg-switch`, `gm-pg-upgrade` (new),
   `gm-snapshot-db`, `gm-entrypoint`, `rootfs/etc/sudoers.d/gm-player`,
   `rootfs/etc/motd`, `docs/player.md`, `docs/gm.md`,
-  `tests/run-stack-test.sh`; `tools/gm/model.py`
+  `tests/run-stack-test.sh`, `tests/stack.test.yml`; `tools/gm/model.py`
   (`image_build_args`, `_check_engine_pin`'s `pair_path`, the brick
   check, `_check_standbys`), `tools/gm/localimpl.py` (`pg_paths`),
   `tools/gm/fit.py`; `tools/tests/test_model.py`, `test_localimpl.py`,
-  `test_fit.py`. The s6 run script reads the active major through the
+  `test_fit.py`, `tools/tests/fixtures/fixture-engines/bricks/postgres/brick.yaml`
+  (`pair_path`); `.claude/skills/scenario-format/templates/brick.yaml`
+  (`pair_path`); `scenarios/aldermoor-centre/gm/network-overview.yaml`
+  (the brick's digest). The s6 run script reads the active major through the
   container's environment and needs no change (W3 §14.3).
 - Spec sections: [master spec](master-spec.md#82-postgresql-major-upgrade-13-to-19)
   8.2, [5.3](master-spec.md#53-pins-and-images);
@@ -1066,7 +1082,9 @@ Docker: none
     `gm-stance.md` (6.10's wording), `formats.md` (every v1.2 key,
     left as v1.1's by chunk 1: capture W1 §1, §3 to §5, spec D779),
     `concept.md`'s glossary, `bricks-and-faults.md`'s Versions family,
-    with capture W3's keys (§14.2's `pair_path`, §15.3's downtime
+    with capture W3's keys (§14.2's `pair_path`: chunk 10 already put
+    its line in `scenario-format`'s `templates/brick.yaml`, so 13a
+    states it in the skill's text and leaves the template's line; §15.3's downtime
     keys, §16.1's mapping keys) and steps (`gmctl mapping render` and
     `reference` at setup; `check`'s change lines and
     `downtime-<id>.yaml`, `reference-<id>.yaml` at the evaluation;
