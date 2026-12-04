@@ -1143,3 +1143,24 @@ even with their output sent to a file. Splitting 5 into two owners kept
   met there.
 - Chunk 8's runner left as is. Optional, for the owner: a
   scheduler-fault group on 13 (one game, about 20 min).
+
+### Chunk 17 merged (eca973ca, merge aa2dc092): every chunk of wave 3 merged
+
+- `bastion` 0.10.0 (unreleased, D805): `mapping-v1.md`,
+  `legacy-schema.sql`, `target-schema.sql` optional seed files in the
+  home; `/docs/mapping-v1` rendered after Network overview; `.sql` never
+  rendered. `mapping.check_seed` refuses a scenario with mapping sources
+  whose bastions lack `mapping-v1.md: player/mapping-v1.md` (or that has
+  no bastion); `.sql` lines optional (D806 default). fixture-change has
+  the three seed lines and the two schema handouts.
+- Done when: met. Unit 2263 OK (12 skipped); bastion build ok; bastion
+  stack test 355/0 (a first run left three configs behind, fixed in
+  `CONFIGS`, rerun tore down clean); `request-stack-test.sh` all passed;
+  `publish.py --check-only` clean.
+- Left for the gate fix: `legacy-schema.sql` aligned after D811's
+  `db.sql`; `orders.placed` (text) vs `placed_at` (timestamptz), now
+  visible to players too (`mapping-v1.md` against `legacy-schema.sql`);
+  `target-schema.sql`'s `total_cents` nullable.
+- **Figures** (chunk 17): 1 agent, 75 tool calls, 7.7M tokens in / 31k
+  out, max context 142k, $2.76.
+- Next: the gate fix (D809–D811, D813), then the wave gate.

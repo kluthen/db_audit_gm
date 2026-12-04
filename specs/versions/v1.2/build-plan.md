@@ -1290,7 +1290,10 @@ Docker: heavy
 
 ### Chunk 17 — `bastion` 0.10.0: the schema mission's handouts
 
-Status: in progress
+Status: merged (w3, aa2dc092)
+Record: eca973ca, merge aa2dc092. Reported to the wave log; left to the
+gate fix: `legacy-schema.sql` mirrors today's `db.sql`, `orders.placed`
+/ `placed_at`, `target-schema.sql`'s `total_cents` nullable.
 Wave: 3
 Depends on: wave 2 (chunk 6); chunk 12 (the handout, `mapping.py`);
 capture W3 §16.2; a peek before it starts (inserted after wave 3's
