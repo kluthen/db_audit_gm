@@ -186,7 +186,7 @@ included).
 |---|---|---|---|
 | 1 | 1, 2, 3 | G1, G2 (waived for the start, owner 2026-12-03) | merged (0ff8ed96) |
 | 2 | 4, 6, 7, 5 | wave 1; G3 for 4 | merged (2026-12-03, `dev` 635394be) |
-| 3 | 8, 10, 12, 11, 9, 17 | wave 2; G3 for 10; a peek for 17 (inserted after the preflight, spec D805) | merged (2026-12-04) |
+| 3 | 8, 10, 12, 11, 9, 17 | wave 2; G3 for 10; a peek for 17 (inserted after the preflight, spec D805) | merged (2026-12-04, `dev` 434b88b0) |
 | 4 | 13, 14, 15, 16 | wave 3. Its gate is the three short plays (G5) | planned |
 
 ```

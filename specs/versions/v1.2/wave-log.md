@@ -1358,3 +1358,8 @@ read in full before the practical note was added to briefs) and chunk
 - G2 is folded into the joint release test (owner, 2026-12-04).
   spec-writer records that with the release-test plan.
 - The scheduler's unit tests use Docker: run them under the lock.
+
+### Wave 3 merged into `dev` (434b88b0, 2026-12-04) and pushed
+
+The wave 3 worktree and branch are removed. `dev` is pushed on the
+owner's word, with wave 2's merge.
