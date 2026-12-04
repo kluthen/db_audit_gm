@@ -9464,7 +9464,7 @@ def _check_v12(data, nodes, bricks, answer_key, sdir, out):
     if "panel" in answer_key:
         answer_key["panel"] = _check_answer_panel(answer_key["panel"], panel, buttons, sdir, out,
                                                   _list(answer_key.get("changes")), by_name)
-    _check_mappings(answer_key, sdir, out)
+    _check_mappings(answer_key, nodes, sdir, out)
 
 
 PANEL_SEED = "panel.md"
@@ -9882,11 +9882,12 @@ def _check_release(item, p, by_name, sdir, panelspec, out):
                 out.append(f"{p}.release: {problem}")
 
 
-def _check_mappings(answer_key, sdir, out):
+def _check_mappings(answer_key, nodes, sdir, out):
     """A schema mission's mapping sources (master spec 8.3): mapping/v<n>.yaml,
     numbered from v1 without a gap, each a YAML map; a schema-mapping
     change needs mapping/v1.yaml. Then (tools/gm/mapping.py, capture W3
-    §16) each source's GM keys and each handout's digest."""
+    §16) each source's GM keys, each handout's digest and the bastions'
+    mapping-v1.md seed line."""
     from . import mapping                # mapping reads model; imported here, not at the top
     folder = Path(sdir) / MAPPING_DIR
     versions = []
@@ -9910,4 +9911,4 @@ def _check_mappings(answer_key, sdir, out):
                 and 1 not in versions:
             out.append(f"{MAPPING_DIR}/v1.yaml: missing file (change {change.get('id')} is a "
                        "schema-mapping mission, master spec 8.3)")
-    mapping.check(sdir, out)
+    mapping.check(sdir, nodes, out)

@@ -16,7 +16,10 @@
 # scheduled handouts delivered on the home; /docs/panel (docs/panel.md) and,
 # from the optional seed file panel.md, /docs/panel-game under Tools. A game
 # with neither initial state gets 0.9.0's bastion; `panel` joins the routes
-# the front keeps for itself.
+# the front keeps for itself. A schema mission's handouts (v1.2 chunk 17;
+# master spec 8.3, W3 §16.2, spec D805, D806): the optional seed files
+# mapping-v1.md, rendered at /docs/mapping-v1 after Network overview, and
+# legacy-schema.sql and target-schema.sql, in the home only.
 # 0.9.0 (v1.1 chunk 6; master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
 # capture W2 §2, §4, §5 and §8 of specs/versions/v1.1/fogbank-interfaces.md):
 # 0.8.0 plus the Fogbank console's read side. In a game with Fogbank
@@ -222,7 +225,13 @@ seed:                               # the starter pack: copied once into /home/p
                                     # network overview (v0.6)
     - panel.md                      # panel.md: player/panel.md, with a control panel (0.10.0,
                                     # v1.2 W2 §12.3): the game's page, /docs/panel-game
-  optional: [data-policy.md, partners.md, data-register.md, network-overview.md, panel.md]   # each mapped
+    - mapping-v1.md                 # mapping-v1.md: player/mapping-v1.md, with mapping sources
+                                    # (0.10.0, v1.2 master spec 8.3, W3 §16.2): /docs/mapping-v1
+    - legacy-schema.sql             # legacy-schema.sql: player/legacy-schema.sql and
+    - target-schema.sql             # target-schema.sql: player/target-schema.sql, a schema
+                                    # mission's schemas (spec D806): in the home, never rendered
+  optional: [data-policy.md, partners.md, data-register.md, network-overview.md, panel.md,
+             mapping-v1.md, legacy-schema.sql, target-schema.sql]   # each mapped
                                     # only when the scenario has it (master spec 7.3)
   paths:                            # seed file -> its live in-container path
     README.md: /home/player/README.md
@@ -233,6 +242,9 @@ seed:                               # the starter pack: copied once into /home/p
     data-register.md: /home/player/data-register.md
     network-overview.md: /home/player/network-overview.md
     panel.md: /home/player/panel.md
+    mapping-v1.md: /home/player/mapping-v1.md
+    legacy-schema.sql: /home/player/legacy-schema.sql
+    target-schema.sql: /home/player/target-schema.sql
 protected_configs: []
 volumes:
   - name: home

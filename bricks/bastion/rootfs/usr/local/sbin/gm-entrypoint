@@ -34,7 +34,8 @@
 #   5. copies the starter pack from /opt/gm/starter into the player's home,
 #      once, never over an existing file; an optional file the scenario
 #      does not provide (data-policy.md, partners.md, data-register.md,
-#      network-overview.md) is skipped; creates ~/reports/, served by the
+#      network-overview.md, panel.md, mapping-v1.md, legacy-schema.sql,
+#      target-schema.sql) is skipped; creates ~/reports/, served by the
 #      front (v0.6 master spec 7.5);
 #   6. writes the player's ~/.ssh/id_ed25519 and ~/.pgpass from the secrets
 #      (v1.1: with the master user's secret, one `admin` line per managed-db
@@ -75,7 +76,8 @@ set -eu
 SECRETS_DIR=/opt/gm/secrets
 STARTER_DIR=/opt/gm/starter
 STARTER_FILES="README.md story.md issues.md"   # seed.files: required
-STARTER_OPTIONAL="data-policy.md partners.md data-register.md network-overview.md panel.md"   # seed.optional: each absent
+STARTER_OPTIONAL="data-policy.md partners.md data-register.md network-overview.md panel.md
+mapping-v1.md legacy-schema.sql target-schema.sql"   # seed.optional: each absent
                                                 # unless the scenario has it
 RESOLVED_DIR=/run/gm/starter        # starter files with their placeholders replaced
 HOSTKEY_DIR=/var/lib/gm-sshd-keys
@@ -446,14 +448,16 @@ printf 'No web interface at this path; see /\n' | put_page "$WEB_DIR/www/not-fou
 # credentials written in), never the players' copies in their home,
 # rendered at each start, one page per file present at /docs/<id>, in the
 # home's order, one line each: <id> <file> <title>. An absent file leaves
-# nothing: no page, no link to it.
+# nothing: no page, no link to it. A schema mission's mapping-v1.md (v1.2
+# master spec 8.3, W3 §16.2) is one of them; its two .sql handouts are not.
 DOCUMENTS='readme README.md README
 story story.md Story
 issues issues.md Issues
 data-policy data-policy.md Data policy
 partners partners.md Partners
 data-register data-register.md Data register
-network-overview network-overview.md Network overview'
+network-overview network-overview.md Network overview
+mapping-v1 mapping-v1.md Mapping v1'
 # The partners' status pages (master spec 7.6; capture W2 items 1 and 2):
 # with the status file (root's alone), each partner's page is linked from
 # the home's Sites by its name, and from its section of the partners' page

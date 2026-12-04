@@ -128,6 +128,10 @@ site. Your own audit report stays yours: write it where you like
   `network-overview.md` (the company's nodes and what you may do on
   each). Start with `README.md`.
   The same files are on the web site, as handed over.
+- **A migration's handouts**, when your game asks you to move data into
+  a new schema: `mapping-v1.md` (how each old table and field maps to the
+  new ones, also on the web site as "Mapping v1"), `legacy-schema.sql`
+  (the old schema) and `target-schema.sql` (the new one), in your home.
 - **`~/reports/`**: the reports you want to read in your browser (see
   "Reports").
 - **`~/report.md`**: write your findings there. The game master can read
