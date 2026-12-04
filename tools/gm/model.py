@@ -9865,7 +9865,9 @@ def _check_release(item, p, by_name, sdir, panelspec, out):
 def _check_mappings(answer_key, sdir, out):
     """A schema mission's mapping sources (master spec 8.3): mapping/v<n>.yaml,
     numbered from v1 without a gap, each a YAML map; a schema-mapping
-    change needs mapping/v1.yaml. Their handouts' digest is chunk 12's."""
+    change needs mapping/v1.yaml. Then (tools/gm/mapping.py, capture W3
+    §16) each source's GM keys and each handout's digest."""
+    from . import mapping                # mapping reads model; imported here, not at the top
     folder = Path(sdir) / MAPPING_DIR
     versions = []
     if folder.is_dir():
@@ -9888,3 +9890,4 @@ def _check_mappings(answer_key, sdir, out):
                 and 1 not in versions:
             out.append(f"{MAPPING_DIR}/v1.yaml: missing file (change {change.get('id')} is a "
                        "schema-mapping mission, master spec 8.3)")
+    mapping.check(sdir, out)

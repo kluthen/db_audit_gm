@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from tools.gm import coherence, fit, fogbank, localimpl, model, render
+from tools.gm import coherence, fit, fogbank, localimpl, mapping, model, render
 from tools.tests import REPO_ROOT, FIXTURES, FIXTURE_SCENARIO, ScenarioCopyTest
 from tools.tests.test_compose import OwnersAloneCase
 
@@ -7378,6 +7378,63 @@ class TestMappingRefusals(ChangeCopyTest):
     def test_source_is_a_map(self):
         (self.scenario / "mapping" / "v2.yaml").write_text("- a list\n")
         self.assertRefused("mapping/v2.yaml: not a map")
+
+    # chunk 12 (capture W3 §16.1, §16.2): the GM keys and the handouts' digest
+
+    def test_a_stale_handout_refuses_the_scenario(self):
+        path = self.scenario / "mapping" / "v2.yaml"
+        path.write_text(path.read_text().replace("times 100", "times one hundred"))
+        missing = self.assertRefused(
+            "player/scheduled/mapping-v2.md: stale: its digest line is not mapping/v2.yaml's "
+            "(never edit the handout by hand; run gmctl mapping render <scenario>)")
+        self.assertFalse(any("mapping-v1.md" in m for m in missing))
+        mapping.render(self.scenario)
+        self.load()
+
+    def test_a_handout_edited_by_hand_or_missing(self):
+        handout = self.scenario / "player" / "mapping-v1.md"
+        handout.write_text(handout.read_text().replace("customer time", "local time"))
+        self.load()                          # the digest is the source's, not the handout's
+        lines = handout.read_text().splitlines()
+        handout.write_text("\n".join(lines[:-1]) + "\n")
+        self.assertRefused("player/mapping-v1.md: stale")
+        handout.unlink()
+        self.assertRefused("player/mapping-v1.md: missing file (the handout of "
+                           "mapping/v1.yaml; run gmctl mapping render <scenario>)")
+
+    def test_the_gm_keys(self):
+        def edit(d):
+            del d["databases"]["to"]
+            d["extra"] = 1
+            orders = d["tables"]["orders"]
+            orders["key"] = "order_id"
+            orders["rows"][0]["sql"] = ""
+            orders["rows"][1]["new_field"] = "placed at"
+            orders["rows"].append({"old_field": None, "old_type": None, "new_field": None,
+                                   "new_type": None, "notes": ""})
+            orders["rows"].append({"old_field": "id", "old_type": "integer",
+                                   "new_field": "order_id", "new_type": "bigint"})
+            d["tables"]["audit"] = {"rows": []}
+            d["added_tables"] = {"currencies": {"rows": [
+                {"old_field": "code", "old_type": "text", "new_field": "code",
+                 "new_type": "text", "notes": ""}]}}
+        self.edit_yaml("mapping/v1.yaml", edit)
+        self.assertRefused(
+            "mapping/v1.yaml: extra: not a mapping source's key",
+            "mapping/v1.yaml: databases: missing or not {from: <legacy database>, to: <target "
+            "database>}",
+            "mapping/v1.yaml: tables.orders.key: not a list of new columns",
+            "mapping/v1.yaml: tables.orders.rows[0].sql: not an expression",
+            "mapping/v1.yaml: tables.orders.rows[1].new_field: not a column name",
+            "mapping/v1.yaml: tables.orders.rows[2]: neither old_field nor new_field",
+            "mapping/v1.yaml: tables.orders.rows[3].notes: missing",
+            "mapping/v1.yaml: tables.orders.rows[3]: order_id: a second row of that identity",
+            "mapping/v1.yaml: tables.audit.new_table: missing (<schema.table>, or null: "
+            "dropped)",
+            "mapping/v1.yaml: added_tables.currencies: not <schema.table>",
+            "mapping/v1.yaml: added_tables.currencies.rows[0].old_field: an added table's row "
+            "has no old field",
+            "mapping/v1.yaml: added_tables.currencies.rows[0].sql: missing")
 
 
 class TestScheduledRefusals(ChangeCopyTest):
