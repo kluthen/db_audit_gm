@@ -1258,3 +1258,103 @@ even with their output sent to a file. Splitting 5 into two owners kept
     not a blocker;
   - optional, still open: D648 for an end-of-life 13.
 - `cve-watch check` counts are identical to wave 2's gate.
+
+### Wave 3 gated (2026-12-04): the 13 rerun passes
+
+- D814's fix 717c0fbe. Rerun of `smoke-fake-aging.sh --engine 13`
+  (13:31–13:59 UTC): 39 passed, 0 failed. `products`: 137 runs, at
+  most 256 (the old ceiling 129). f3 present at the early check (102
+  duplicate rows). Wall 1690 s, fill 683 s, setup 722 s (the 600 s
+  bound is a FIGURE), clean-restart 29 s, history 1985 series, 7.50M
+  samples. `m3_profile.py`'s own line 4/1 is a FIGURE on 13, never
+  judged (backends corr 0.53, max tx duration 137 s against R's
+  44.7 s).
+- `doc-ids compare dev v1.2-w3`: 0 collisions.
+- Owner, 2026-12-04 ~13:40 UTC: "ok commit merge cleanup push when the
+  test is done". Wave 3 merges into `dev` and `dev` is pushed (wave 2
+  with it).
+- Owner, ~14:00 UTC:
+  - a joint v1.1 + v1.2 release test later this weekend, after v1.2,
+    with at most 8 h of real aging, played by an agent;
+  - wave 4 goes ahead now;
+  - OpenSSL agreed: the release test's from-scratch rebuild is the
+    fix; `postgres`' `LIBSSL_FLOOR` goes to 3.5.10-1~deb13u1 in
+    wave 4; health-check's waits for its next version; the acceptance
+    is renewed for CVE-2026-121481 and -95690 only, review 2027-02-01.
+
+#### Wave 3 figures
+
+### v1.2 wave 3
+
+- Time: 2026-12-03 22:20 → 2026-12-04 14:59 (16h38)
+- Agents: 20 · tool calls: 1,531 · model turns: 1,550
+- Tokens in: 227.5M (fresh 3k, cache write 6.1M, cache read 221.4M) · out: 1.0M
+- Max context: 348k (coding-leader: v1.2 chunk 10: pair image)
+- Cost: $96.18 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: a413199b, a8d5c5f5
+
+### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 7 | 914 | 165.4M | 618k | $63.67 | 66% | 348k |
+| spec-writer | 8 | 281 | 24.1M | 191k | $12.49 | 13% | 204k |
+| coding-executor | 3 | 225 | 21.6M | 93k | $10.37 | 11% | 183k |
+| driver (top level) | 1 | 78 | 14.0M | 86k | $8.30 | 9% | 202k |
+| security-advisor | 1 | 33 | 2.3M | 18k | $1.36 | 1% | 110k |
+
+### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 3 | 412 | 77.0M | 227k | $28.99 | 30% | 314k |
+| 9 | 1 | 112 | 17.7M | 62k | $10.23 | 11% | 223k |
+| 10 | 1 | 156 | 35.7M | 134k | $11.41 | 12% | 348k |
+| 11 | 1 | 129 | 22.5M | 112k | $7.99 | 8% | 279k |
+| 12 | 1 | 62 | 7.2M | 73k | $3.63 | 4% | 170k |
+| 17 | 1 | 75 | 7.7M | 31k | $2.76 | 3% | 142k |
+| outside chunks |  |  |  |  | $31.17 | 32% |  |
+
+### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 18 | 1% |  | 19k |
+| doc-get | 30 | 2% |  | 108k |
+| plan | 117 | 8% | 28 | 321k |
+| spec | 57 | 4% | 2 | 176k |
+| other docs | 140 | 9% | 27 | 305k |
+| source | 482 | 31% | 63 | 1.2M |
+| git | 83 | 5% |  | 147k |
+| shell other | 570 | 37% | 69 | 895k |
+| skills | 4 | 0% |  | 144 |
+| other files | 10 | 1% | 2 | 39k |
+| other tools | 20 | 1% |  | 4k |
+
+### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.2 chunk 10: pair image | 156 | 348k | $11.41 |
+| ! coding-leader | v1.2 chunk 8: faults per engine | 221 | 314k | $19.56 |
+| coding-leader | v1.2 chunk 11: change checks | 129 | 279k | $7.99 |
+| coding-leader | v1.2 chunk 8 resume (8c) | 159 | 248k | $8.09 |
+| coding-leader | v1.2 chunk 9: fake aging on 13 | 112 | 223k | $10.23 |
+(! = over 300k tokens of context)
+
+Over 300k: chunk 10 (348k: long stack-test output on three images
+read in full before the practical note was added to briefs) and chunk
+8's first owner (314k: paused on the two 13 blockers, resumed fresh).
+
+#### For wave 4's driver
+
+- Rulings D795–D814; next free after D814 / O366.
+- Open, defaults in force: O356–O366, O365 (G7, blocks 13a); D648
+  for an end-of-life 13 (optional); the Roll back retry; the loader
+  requiring the `.sql` seed lines (optional, D806 default); a
+  scheduler-fault group on 13 in chunk 8's runner (optional).
+- Into wave 4's briefs:
+  - chunk 12's risks go to chunk 16;
+  - chunk 13a gets D812's downtime keys and standard checks;
+  - D814's ceiling;
+  - `postgres`' `LIBSSL_FLOOR` raised (owner, OpenSSL).
+- G2 is folded into the joint release test (owner, 2026-12-04).
+  spec-writer records that with the release-test plan.
+- The scheduler's unit tests use Docker: run them under the lock.
