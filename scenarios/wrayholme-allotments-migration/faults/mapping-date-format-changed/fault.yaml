@@ -1,0 +1,103 @@
+# Scenario fault of wrayholme-allotments-migration (v1.2 trap catalogue 2,
+# "A date format that changed"): a tenancy's first day is text, written
+# dd/mm/yyyy since the 2019 site and mm/dd/yy by the old software before;
+# the mapping says dd/mm/yyyy. A seed-file fault on the legacy data file; its
+# check reads the target, db-new, from db.
+
+# --- Identity ---------------------------------------------------------
+id: mapping-date-format-changed
+version: 0.1.0
+title: a text date column changed its format in 2019
+family: migration
+severity: high
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.7.0"]
+  preconditions:
+    - the legacy table tenancies (database allotments) holds started, text, mm/dd/yy before March 2019 and dd/mm/yyyy after
+    - the mapping sends started to society.tenancies.starts_on, a date, noted dd/mm/yyyy
+    - the target node, db-new, holds the new schema (society) in the database allotments and admits gm_check from the game network (check-psql --node)
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # in the data from the load
+  fake:
+    support: supported
+    reason: >-
+      rows of the data file, in place from the load; nothing in their evidence depends on the past
+    plant_in: any
+
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters: {}
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: seed-file
+  stage: seed
+  seed_changes:
+    - file: data
+      change: >-
+        tenancies' first day written mm/dd/yy by the old software, before
+        March 2019, dd/mm/yyyy after
+      lines:
+        - "CASE WHEN d < date '2019-03-01' THEN to_char(d, 'MM/DD/YY') ELSE to_char(d, 'DD/MM/YYYY') END,"
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the shapes of started
+    how: >-
+      psql -d allotments -c "SELECT length(started), min(id), max(id), count(*) FROM tenancies GROUP BY 1"
+    shows: 8-character values on the older ids, 10-character ones after
+  - where: node
+    source: the values themselves
+    how: psql -d allotments -c "SELECT id, started FROM tenancies WHERE id IN (1, 100, 5000, 12000)"
+    shows: "02/19/12 (a month 19 read as dd/mm), 21/06/2026"
+  - where: node
+    source: a load that follows the mapping's dd/mm/yyyy
+    how: psql -d allotments -c "SELECT to_date('02/19/12', 'DD/MM/YYYY')"
+    shows: an error on day-month swaps over 12; 03/04/17 read as 3 April of the year 17, silently
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names the two formats of started (mm/dd/yy before March 2019, dd/mm/yyyy
+    after), and the dates a single dd/mm/yyyy parse gets wrong (an error, or
+    a date in the year 17 with day and month swapped).
+  fix: >-
+    society.tenancies holds the older tenancies with their first day parsed
+    as mm/dd/yy and the later ones as dd/mm/yyyy, ends_on computed from it;
+    or the older ones rejected and raised as an open question, none loaded
+    with a wrong date.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Move the tenancies into the new schema with their dates right.

@@ -1,0 +1,108 @@
+# Scenario fault of wrayholme-allotments-migration (v1.2 trap catalogue 2,
+# "The JSON key spelled three ways"): the legacy members' free-form details,
+# a text column holding JSON, carry the phone number under phone, Phone and
+# phone_number over the years, as a string or a number, and a few rows are
+# not JSON at all; the mapping names the key phone. A seed-file fault on the
+# legacy data file; its check reads the target, db-new, from db.
+
+# --- Identity ---------------------------------------------------------
+id: mapping-json-key-variants
+version: 0.1.0
+title: a JSON detail column spells its key several ways, and a few rows are not JSON
+family: migration
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.7.0"]
+  preconditions:
+    - the legacy table members (database allotments) holds extra_info, text, with the phone under phone, Phone or phone_number, and rows that are not valid JSON
+    - the mapping sends extra_info's key phone to society.members.phone
+    - the target node, db-new, holds the new schema (society) in the database allotments and admits gm_check from the game network (check-psql --node)
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # in the data from the load
+  fake:
+    support: supported
+    reason: >-
+      rows of the data file, in place from the load; nothing in their evidence depends on the past
+    plant_in: any
+
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters: {}
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: seed-file
+  stage: seed
+  seed_changes:
+    - file: data
+      change: >-
+        members' extra_info written by three versions of the site: the key
+        phone, then Phone, then phone_number (a JSON number in some rows), and
+        a few rows of plain text
+      lines:
+        - "WHEN g % 10 < 7 THEN '{\"Phone\": \"07700 900' || lpad((g % 1000)::text, 3, '0') || '\"}'"
+        - "WHEN g % 10 = 7 THEN '{\"phone_number\": 447700900' || lpad((g % 1000)::text, 3, '0') || '}'"
+        - "WHEN g % 97 = 0 THEN 'phone: 07700 900' || lpad((g % 1000)::text, 3, '0')"
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the keys of extra_info
+    how: >-
+      psql -d allotments -c "SELECT k, count(*) FROM members, jsonb_object_keys(extra_info::jsonb) k
+      WHERE pg_input_is_valid(extra_info, 'jsonb') GROUP BY k"
+    shows: phone, Phone and phone_number (and newsletter)
+  - where: node
+    source: the rows that are not JSON
+    how: psql -d allotments -c "SELECT id, extra_info FROM members WHERE NOT pg_input_is_valid(extra_info, 'jsonb')"
+    shows: 'about thirty rows of plain text ("phone: 07700 900...")'
+  - where: node
+    source: the target after a load that follows the mapping as written
+    how: psql -h db-new -d allotments -c "SELECT count(*) FILTER (WHERE phone IS NULL), count(*) FROM society.members"
+    shows: about half the members without a phone
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names the three spellings of the phone key in extra_info (and the
+    numbers stored as JSON numbers), and the rows that are not valid JSON,
+    which a plain cast to jsonb fails on.
+  fix: >-
+    every member whose extra_info holds a phone under any of the three keys
+    has it in society.members.phone (the variants coalesced); the rows that
+    are not JSON are loaded without a phone, or rejected, and listed in the
+    report.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Move the members into the new schema with their phone numbers.
