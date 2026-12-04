@@ -1,6 +1,13 @@
 # v1.2 — Build plan
 
-Status: v7 (2026-12-03): wave 3's preflight, capture W3 recorded in
+Status: v8 (2026-12-04): chunk 8's two engine-13 blockers (spec
+D799–D801): load-data's sourced runs give `gm_check` its read rights on
+a source below 14 through `check-psql`; vet-core's load sped up with
+the same rows, the runner's runs split to stay under 30 minutes, a run
+still over it stopping the chunk; the harness steps ratified; chunk 8's
+Files brought to what 8a and 8b touched, `tools/gm/inject.py` and
+`tools/tests/legacy-faults/` added, split rule 8c.
+v7 (2026-12-03): wave 3's preflight, capture W3 recorded in
 [panel-interfaces.md](panel-interfaces.md) §14 to §16 (spec
 D795–D798; O366 open): wave 3 runs 8, 10, 12, 11, 9 with the edges
 8 → 9, 10 → 12 and 12 → 11; chunk 8's runner scoped to the 18
@@ -280,6 +287,7 @@ wave 4 gate (G5) ──> release gate
 | `maintenance-on hold`: calls wait up to the timeout, then fail; none lost on `maintenance-off` | chunk 3's stack test | pass or fail, the timeout used |
 | A press's time from the form to its acknowledgement (one claim round, 5 s, plus the exec) | chunk 5's stack test | the median of ten presses |
 | `pg_upgrade --link` from 13 to 19 on the pair image at the stack test's data, and the pair image's size and layers shared with the 13 image | chunk 10's stack test | the time, the node serving 19 after; sizes and shared layers, in the wave log |
+| vet-core's load on 13 against 19 (measured 785 s against 283 s at chunk 8's pause, JIT off), before and after the same-output speed-up (spec D800) | chunk 8c | the times, and each runner run's time per engine, in the wave log |
 | The fill and clean restart of a fake-aged game on 13 | chunk 9 (`tarnbeck-outdoor-shop`'s copy) | times against the shop on 19 |
 | The reference migration's time at setup on the schema fixture | chunk 12 | the time; under 5 minutes or the chunk reports it |
 | Each mission's play under 30 minutes; the measured downtime against its budget and best figure; the panel's planned outage against the measured one | G5 | per play, in the wave log |
@@ -786,24 +794,76 @@ Docker: heavy
     `domains/shop/data/schema.sql` line 277 grants `MAINTAIN`);
   - two legacy-only faults from 5.4's list (`public` writable before
     15, MD5 by default on 13), each with `gm.md` and its sealed check,
-    pinned to `postgres` 0.7.0.
+    pinned to `postgres` 0.7.0; their planted overlays of
+    `bookshop-new-server` in `tools/tests/legacy-faults/` (dev-only),
+    not in the scenario players get;
+  - the 19-only SQL the 13 loads met (`width_bucket`'s operand,
+    `split_part`'s `-1`) rewritten in vet-core and in the copies of its
+    producer queries, and `shop`'s refresh made engine-aware in
+    `tarnbeck-outdoor-campaign` and `fixture-campaign` as in the domain;
+  - load-data reading a source below 14 (spec D799): before each
+    sourced run (a derivation, a history, a coherence check), every
+    source node whose engine is below 14 gives `gm_check` its read
+    rights by the brick's own `check-psql` (as root, a `SELECT 1`
+    through it: its `grant_read_rights`, only what is missing, logging
+    nothing), so the foreign reads as `gm_check` see what 19's
+    `pg_read_all_data` shows; no grant on 14 and later; the module's
+    doc and the brick's "The read rights" say so;
+  - vet-core's load on 13 (spec D800): a same-output speed-up of its
+    key functions' computation, the first candidate the second
+    computation of each consultation (`core_request` calls
+    `core_consultation` once a request, 17 000 calls after `l_c`'s
+    25 000); the eighteen `core_*` functions keep their signatures and
+    rows (the parts call them); 13's JIT left as it is;
+  - the runner's runs split so each stays under 30 minutes on 13 as on
+    19 (spec D800): `reports` one overlay a game where the three at
+    once pass, the grouping in the header measured on both engines;
+  - the runner's harness steps as built (spec D801): a setting the
+    engine does not know commented out of a copy's seed confs,
+    `scram-sha-256` written where a conf leaves `password_encryption`
+    out, a gigabyte more disk a host, the one host-hygiene step a WARN,
+    `too-soon` and `error` read as `smoke-scenario.sh` reads them; each
+    listed in the run's log.
 - Files:
   - `faults/purpose-heavy-job-on-database-node/`,
     `faults/security-crontab-superuser/`, the five provider faults'
-    `fault.yaml`, two new fault folders;
-  - `domains/shop/domain.yaml` (or `data/schema.sql`);
-  - `tools/tests/fault-engines-test.sh` (new), `tools/tests/test_model.py`.
+    `fault.yaml`, two new fault folders, `bricks/CATALOGUE.md`,
+    `bricks/postgres/docs/gm.md`;
+  - `domains/shop/domain.yaml` (or `data/schema.sql`),
+    `domains/shop/docs/gm.md`,
+    `scenarios/tarnbeck-outdoor-campaign/data/db.sql`,
+    `tools/tests/fixtures/fixture-campaign/data/db.sql`;
+  - `domains/vet-core/data/keys.sql`, `domains/vet-core/data/load.sql`,
+    `domains/vet-core/docs/gm.md` ("Core keys", if a helper is added),
+    `domains/vet-core/producers/pms/queries.yaml`,
+    `scenarios/aldermoor-centre/nodes/pms/queries.yaml`, the fixtures'
+    copies (`fixture-bookings`, `-core`, `-housing`, `-imaging`,
+    `-orders`: `nodes/pms/queries.yaml`);
+  - `tools/gm/inject.py`, `tools/tests/test_inject.py`;
+  - `tools/tests/fault-engines-test.sh` (new), `tools/tests/legacy-faults/`
+    (new), `tools/tests/test_model.py`, `tools/tests/test_catalogue.py`.
 - Spec sections: [master spec](master-spec.md#54-faults-and-engines)
   5.4; items 3.
 - Atoms: none.
 - Done when: the per-engine runner passes every claimed range on 19
-  and 13 for the 18 faults; the provider faults load ranged; the two
+  and 13 for the 18 faults, every run under 30 minutes, each run's
+  time in the wave log; the provider faults load ranged; the two
   legacy faults plant and check on 13 and are refused on 19 by the
-  loader (chunk 1's range check).
+  loader (chunk 1's range check); vet-portal's `derive.sql` loads on
+  13, and a unit test holds that a sourced run grants on a source
+  below 14 and not on 19; vet-core's key-function rows (`l_c`, `l_s`,
+  `l_r`, `l_e` at a fixed `load_epoch` and offset, hashed in id order)
+  are the same before and after the speed-up on 19 and on 13, and
+  13's hash against 19's is recorded (a difference reported, with its
+  cause); vet-core's load time on 13 and 19, before and after, in the
+  wave log.
 - Verification: chunk checks; the per-engine runner (under 30 minutes
-  each run, split by engine or by group).
+  each run, split by engine or by group). A run still over 30 minutes
+  after the speed-up and the split stops the chunk: it comes back
+  blocked, never with a longer test or a domain range (spec D800).
 - Split rule: 8a the runner, the ranges and `shop`; 8b the two legacy
-  faults.
+  faults; 8c the two engine-13 blockers (spec D799, D800), then the
+  runner's 13 runs and 19's `reports`, `archive` and `scope` reruns.
 
 ### Chunk 9 — Fake aging on PostgreSQL 13
 

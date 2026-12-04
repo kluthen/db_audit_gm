@@ -829,3 +829,50 @@ even with their output sent to a file. Splitting 5 into two owners kept
   `/etc/postgresql`, no standby on a pair node in v1.2); D798's
   provider ranges; chunk 9 before v1.1's release, G2 as a re-check;
   the layer finding.
+
+### Chunk 8 paused (2026-12-04, WIP on `v1.2-c8-fault-engines`)
+
+- Commits 3d487ecd (8a, WIP) and d46fb616 (8b, complete); not merged;
+  worktree kept. Paused at ~214 tool calls, context ~308k (**over
+  300k**: long runner cycles).
+- Built: the runner `tools/tests/fault-engines-test.sh` (7 groups +
+  `legacy`), the provider faults `>=17`, `shop` engine-aware (a
+  `shop_mv` owner role before 17), heavy-job's evidence for 13, vet-core
+  fixes for 13 (`width_bucket`, `split_part`), the two legacy faults
+  (`pg-public-schema-create` `<15`, `pg-password-md5` `<14`). Unit
+  2180 OK.
+- Runner: 19 passes core, monitor, campaign, reports, lab, legacy
+  (archive and scope to rerun); 13 passes core, monitor, campaign, lab,
+  legacy.
+- **Blockers on 13:**
+  1. load-data's fdw derive step reads as `gm_check`, which on 13 gets
+     its read grants only from `check-psql` (no `pg_read_all_data`):
+     vet-portal's derive fails ("permission denied for table
+     animals"). Fix in `tools/gm/inject.py`, outside the Files line.
+  2. vet-core's load is ~2.8× slower on 13 (785 s against 283 s, JIT
+     off); the 13 `reports` run passed the 30-minute limit.
+- Harness choices for review: unknown settings commented out of the
+  copied confs, `scram-sha-256` written in where unset, +1G disk per
+  host, host-hygiene-only failures as WARN (another project's Docker
+  objects changed), `too-soon`/`error` accepted as smoke-scenario does.
+- Routed to spec-writer: both blockers (plan revision), then a fresh
+  owner resumes.
+
+### Chunk 8's blockers settled (spec-writer, d715964e, plan v8)
+
+- D799: before every sourced run (`sourced_session`: derivations,
+  histories, coherence), a source node below 14 runs the brick's
+  `check-psql` as root on `SELECT 1`, which grants `gm_check` its
+  missing reads; nothing on 14+.
+- D800: a same-output speed-up of vet-core's key-function load (first
+  candidate: `core_request` recomputing `core_consultation`), proved by
+  row hashes of `l_c`, `l_s`, `l_r`, `l_e` before and after on both
+  engines; the runner split so each run stays under 30 minutes. No
+  domain range, no JIT change, no longer test; a run still over 30
+  minutes comes back blocked.
+- D801: the harness choices stay test detail, listed in each run's
+  log; `tools/tests/legacy-faults/` accepted.
+- Chunk 8 gains part 8c (the blockers, the 13 runs, 19's reruns).
+- Note for chunks 14–16: a 13 game on vet-core has a slow setup (~13
+  min of load at the pause); no setup budget in the spec.
+- A fresh owner resumes chunk 8 from the WIP.
