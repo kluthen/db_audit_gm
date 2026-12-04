@@ -1183,7 +1183,7 @@ Docker: light
 
 ### Chunk 13 — The GM's skills, the specs and the game assistant
 
-Status: planned
+Status: in progress
 Wave: 4
 Depends on: wave 3
 Architecture capture: W4,

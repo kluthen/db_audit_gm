@@ -1402,3 +1402,8 @@ owner's word, with wave 2's merge.
   `pg_basebackup`, before 14; or drop the mission, or the GM builds the
   standby); O365 (G7); the missions ship on `main` through
   `scenarios/`, as approved.
+
+### Chunk 13 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c13-gm-skills` (13a skills and specs, 13b
+  the agents). O365 unruled, so the spoiler words stay in place.
