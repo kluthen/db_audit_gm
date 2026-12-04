@@ -916,7 +916,7 @@ Docker: heavy
 
 ### Chunk 10 — The pair image and `pg_upgrade`
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: wave 2 (chunk 4); G3
 Architecture capture: W3 §14 (spec D795, D796): the pair pin's
