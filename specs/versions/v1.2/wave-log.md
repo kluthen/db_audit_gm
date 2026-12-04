@@ -1475,3 +1475,9 @@ owner's word, with wave 2's merge.
   figures. Risks: `rows-match.sh` doesn't apply to a major upgrade,
   so data loss rests on `old-node-no-writes`, sequences and the GM.
 - **Figures** (chunk 15): 2 agents, 152 tool calls, 28.3M tokens in / 124k out, max context 300k, $18.13 at API prices. Marked: 300k context (a long run with four live tries).
+
+### Chunk 16 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c16-schema-mission` (brief carries chunk
+  15's lessons: spoiler lint on fault parameters, trap checks tested
+  both ways live).

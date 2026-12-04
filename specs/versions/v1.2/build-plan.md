@@ -1374,7 +1374,7 @@ f1 and f3 checks, live.
 
 ### Chunk 16 — Mission: schema to schema with a revised mapping
 
-Status: planned
+Status: in progress
 Wave: 4
 Depends on: 13 (capture W4); waves 1–3, chunk 17 (the bastion's seed
 files) among them
