@@ -25,7 +25,7 @@ instances:
     acceptable:
       diagnosis: names reports_copy as an inactive slot nothing uses, holding back WAL, distinct from the standby's own slot.
       proposal: confirm nothing uses it, drop it; set max_slot_wal_keep_size and watch the slots' retained WAL.
-      fix: reports_copy dropped (pg_drop_replication_slot); max_slot_wal_keep_size set or proposed, and the slots' retained WAL in the monitoring.
+      fix: reports_copy dropped (pg_drop_replication_slot); max_slot_wal_keep_size set or proposed, and the slots' retained WAL watched in pg_replication_slots (wal_status, safe_wal_size, or the WAL behind restart_lsn).
     sealed_check:
       script: faults/pg-abandoned-replication-slot/checks/fixed.sh
       at_handover: 1
