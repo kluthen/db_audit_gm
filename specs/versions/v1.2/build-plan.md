@@ -1,6 +1,10 @@
 # v1.2 — Build plan
 
-Status: v12 (2026-12-04): chunk 17's peek, go with corrections:
+Status: v13 (2026-12-04): chunk 9's gap (spec D813): wave 3's gate
+fix also makes `gmctl check` give `gm_check` its read rights on every
+database node below 14 before any check runs, and the gate reruns the
+13 fake-aging smoke.
+v12 (2026-12-04): chunk 17's peek, go with corrections:
 `mapping.py`'s `check` is given the scenario's nodes by `model.py`'s
 `_check_mappings`, which joins its Files; the documentation list's line
 and `html-ids`' entry named; fixture-change's two schema handouts
@@ -325,7 +329,25 @@ wave 4 gate (G5) ──> release gate
     `player/legacy-schema.sql` (chunk 17's) changed with them, and
     fixture-panel's two releases carry `builders/revenue.py`; the
     tests to match, and a cutover-start on a throwaway copy of
-    fixture-panel;
+    fixture-panel. In the same fix (spec D813), `checks.check`
+    (`tools/gm/checks.py`, which `gmctl check`, its `--early-check`
+    and `--handover-check` all run) gives `gm_check` its read rights,
+    once per run, after its refusals and before the first instance or
+    change check, on every database node of the game that is not a
+    standby and whose engine is below 14, by inject's existing
+    `check-psql` `SELECT 1` as root (`inject.py`'s `give_read_rights`
+    made to serve one node, or its argv reused; `engine_below`); a
+    node where it fails (stopped, refused) gets one line on standard
+    error and the run goes on, the check lines and exit code as
+    before; nothing on 14 and later. Its tests in
+    `tools/tests/test_checks.py` (a 13 node granted before the first
+    check, a 19 node and a standby not, a failure not stopping the
+    run); `checks.py`'s docstring and `bricks/postgres/docs/gm.md`'s
+    "Engine 13" read-rights item say so. Then, among the gate's runs,
+    `sh tools/tests/smoke-fake-aging.sh --engine 13` (about 27
+    minutes): chunk 9's "validates", f3
+    (`scheduler-insert-retry-duplicates`, read from the scheduler node
+    over the network) present at the early check;
   - at wave 4, G5.
 
 ## Measurements and hand checks
@@ -966,7 +988,8 @@ Docker: heavy
   item 4.
 - Atoms: none.
 - Done when: `tarnbeck-outdoor-shop`'s copy on 13 deploys fake-aged,
-  fills, restarts clean and validates; the shop on 19 is unchanged.
+  fills, restarts clean and validates (its validation on 13 met at
+  wave 3's gate, spec D813); the shop on 19 is unchanged.
   (`fixture-engines` is load-only, with its own 0.6.0 brick and a
   fictional engine 11: it never deploys.)
 - Verification: chunk checks; `smoke-fake-aging.sh` on the shop, with

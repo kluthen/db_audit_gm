@@ -1079,3 +1079,13 @@ Take the next number from `doc-ids`; no ID is reused.
   downtime keys into `scenario-format`. Now in:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#152-a-change-checks-inputs) §15.2;
   [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunk 13a.
+- **D813 (2026-12-04, chunk 9's gap): `gmctl check` gives `gm_check`
+  its read rights below 14.** Once per run, before any check, on every
+  non-standby database node below 14, through D799's `check-psql` call,
+  so a check reading 13 over the network (a scheduler's `check-sql`,
+  `check-psql --node`) finds what a local one does; one site covers the
+  early and hand-over checks. Placed in wave 3's gate fix, not a new
+  chunk: one call site, the 13 smoke already its gate rerun. Rejected:
+  granting in `check-sql` (a scheduler node has no root on the database).
+  Now in: [master spec](versions/v1.2/master-spec.md#55-postgresql-13) 5.5;
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate, chunk 9.
