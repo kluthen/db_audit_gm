@@ -3,7 +3,8 @@
 # fixture-v06-refusals' bastion, db and producer, with an issue expecting
 # change (I2) and the answer key's change entry naming it, a
 # schema-mapping mission on db (mapping/v1.yaml, mapping/v2.yaml, their
-# handouts rendered by `gmctl mapping render`, v1.2 chunk 12), and a
+# handouts rendered by `gmctl mapping render`, v1.2 chunk 12, the first
+# and the two schemas on the bastion, chunk 17), and a
 # scheduled handout, the revised mapping, delivered at handover+40m. Its
 # difficulty counts its three fault instances and the change's three.
 # Loaded by tools/tests/test_model.py, the base its refusal tests change.
@@ -77,6 +78,9 @@ nodes:
       story.md: player/story.md
       issues.md: player/issues.md
       partners.md: player/partners.md
+      mapping-v1.md: player/mapping-v1.md
+      legacy-schema.sql: player/legacy-schema.sql
+      target-schema.sql: player/target-schema.sql
     knobs: []
 
   - name: db

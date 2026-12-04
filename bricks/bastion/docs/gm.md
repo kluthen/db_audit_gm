@@ -10,7 +10,11 @@ spec D769, D770, D789): the panel's page at `/panel/` (the s6 service
 `/docs/panel` and `/docs/panel-game`, the scheduled handouts announced on
 the home, and v1.1's request front made to serve both kinds; see "The
 control panel" under "Web front". A game without the panel's initial
-state gets 0.9.0's bastion, the second sudoers line aside. 0.9.0 was
+state gets 0.9.0's bastion, the second sudoers line aside. 0.10.0 also
+takes a schema mission's handouts (v1.2 master spec 8.3; W3 §16.2; spec
+D806): the optional seed files `mapping-v1.md`, in the home and at
+`/docs/mapping-v1`, and `legacy-schema.sql` and `target-schema.sql`, in
+the home only. 0.9.0 was
 0.8.0 plus the
 Fogbank console's read side (v1.1 master spec 7.2, 7.6, 8.1 to 8.4, 9.4;
 capture W2 §2, §4, §5 and §8): the console at `/console/`, the `fogbank`
@@ -207,7 +211,7 @@ published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
 
 | What | Path | Notes |
 |---|---|---|
-| Starter pack | `/opt/gm/starter/` | configs `README.md`, `story.md`, `issues.md` and, when mapped, `data-policy.md`, `partners.md`, `data-register.md`, `network-overview.md`, read-only |
+| Starter pack | `/opt/gm/starter/` | configs `README.md`, `story.md`, `issues.md` and, when mapped, `data-policy.md`, `partners.md`, `data-register.md`, `network-overview.md`, `panel.md`, and (0.10.0, a schema mission's handouts, W3 §16.2) `mapping-v1.md`, `legacy-schema.sql`, `target-schema.sql`, read-only; a scenario with mapping sources maps `mapping-v1.md: player/mapping-v1.md` on its bastion (the loader refuses it otherwise), the two schemas being optional (spec D806). Each copied into `/home/player` once; `mapping-v1.md` rendered at `/docs/mapping-v1`, the `.sql` files never |
 | Resolved starter files | `/run/gm/starter/partners.md` | root, `0700` dir: `partners.md` with its credentials written in, the source of the home's copy and of `/docs/partners` |
 | Brick pages | `/opt/gm/docs/bricks/<brick-id>.md` | v0.6: configs `<game_id>_bastion_doc-<brick-id>`, each brick's `docs/player.md`, one per brick of a node the players may reach, written by `gmctl fit` (capture W2 item 1); root, `0444` |
 | Player home | `/home/player` | volume `home`; `player`, `0751` (v0.6: the front's account passes through to `~/reports/` alone) |
@@ -507,7 +511,9 @@ Master spec 7.6; access model 5 ("Bastion and web front"), 6 and 7.
   **Reports**, `/reports/`, always) and **Documents** (`<section
   id="documents">`: one link `/docs/<id>` per starter file present, in
   this order: `readme`, `story`, `issues`, `data-policy`, `partners`,
-  `data-register`, `network-overview`; then **Tools**, one link
+  `data-register`, `network-overview`, `mapping-v1` (0.10.0, "Mapping
+  v1", a schema mission's mapping; its `.sql` handouts have no page);
+  then **Tools**, one link
   `/docs/bricks/<brick-id>` per brick page delivered, by its first
   heading, by brick id, and, 0.9.0 with Fogbank servers, `/docs/fogbank`
   last). An absent element leaves nothing: no link, no page, no Access

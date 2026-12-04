@@ -19,9 +19,10 @@ from pathlib import Path
 
 import yaml
 
-from tools.gm import mapping
+from tools.gm import mapping, model
 from tools.gm.model import GmError
 from tools.tests import FIXTURES, run_gmctl
+from tools.tests.test_model import ChangeCopyTest
 
 FIXTURE_CHANGE = FIXTURES / "fixture-change"
 
@@ -97,6 +98,57 @@ class TestHandouts(unittest.TestCase):
                 mapping.render(sdir)
             self.assertIn("mapping/v2.yaml: databases: missing", str(cm.exception))
             self.assertIn("mapping/v2.yaml: tables.orders.new_table: missing", str(cm.exception))
+
+
+class TestSeed(ChangeCopyTest):
+    """The bastion's handouts (v1.2 chunk 17; master spec 8.3, W3 §16.2,
+    spec D806): a scenario with mapping sources maps mapping-v1.md on each
+    of its bastions; the two schemas are optional."""
+
+    def bastion(self, d, name="bastion"):
+        return next(n for n in d["nodes"] if n["name"] == name)
+
+    def test_fixture_change_maps_the_three_handouts(self):
+        sc = self.load()
+        seeds = next(n for n in sc.data["nodes"] if n["name"] == "bastion")["seed_files"]
+        self.assertEqual(seeds["mapping-v1.md"], mapping.FIRST_HANDOUT)
+        self.assertEqual(seeds["legacy-schema.sql"], "player/legacy-schema.sql")
+        self.assertEqual(seeds["target-schema.sql"], "player/target-schema.sql")
+
+    def test_no_mapping_v1_line_refused(self):
+        self.edit_yaml("scenario.yaml", lambda d: self.bastion(d)["seed_files"].pop("mapping-v1.md"))
+        self.assertRefused("scenario.yaml: nodes[bastion].seed_files.mapping-v1.md: a scenario "
+                           "with mapping sources maps mapping-v1.md: player/mapping-v1.md")
+
+    def test_another_file_refused(self):
+        (self.scenario / "player" / "other.md").write_text("# Other\n")
+        self.edit_yaml("scenario.yaml",
+                       lambda d: self.bastion(d)["seed_files"].update({"mapping-v1.md": "player/other.md"}))
+        self.assertRefused("scenario.yaml: nodes[bastion].seed_files.mapping-v1.md: a scenario "
+                           "with mapping sources maps mapping-v1.md: player/mapping-v1.md")
+
+    def test_the_schemas_are_optional(self):
+        def drop(d):
+            for name in ("legacy-schema.sql", "target-schema.sql"):
+                self.bastion(d)["seed_files"].pop(name)
+        self.edit_yaml("scenario.yaml", drop)
+        self.load()
+
+    def test_check_seed(self):
+        bastion = {"name": "b", "role": "bastion", "seed_files": {}}
+        out = []
+        mapping.check_seed(self.scenario, [bastion, {"name": "db", "role": "database"}], out)
+        self.assertEqual(out, ["scenario.yaml: nodes[b].seed_files.mapping-v1.md: a scenario with "
+                               "mapping sources maps mapping-v1.md: player/mapping-v1.md, the "
+                               "players' mapping (master spec 8.3)"])
+        out = []
+        mapping.check_seed(self.scenario, [], out)
+        self.assertEqual(out, ["scenario.yaml: mapping/: no bastion node (the mapping's handout, "
+                               "mapping-v1.md, is on it)"])
+        shutil.rmtree(self.scenario / "mapping")
+        out = []
+        mapping.check_seed(self.scenario, [bastion], out)
+        self.assertEqual(out, [])
 
 
 class TestRevision(unittest.TestCase):

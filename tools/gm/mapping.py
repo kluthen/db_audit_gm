@@ -11,7 +11,9 @@ spec D797).
   `player/scheduled/mapping-v<n>.md` (a scheduled handout). Pure
   formatting, never edited by hand; its last line is the digest of the
   source's bytes, and `check_handouts` (the loader) refuses a handout
-  whose digest is not its source's.
+  whose digest is not its source's. `check_seed` (the loader) refuses a
+  scenario with sources whose bastion does not map `mapping-v1.md:
+  player/mapping-v1.md` (spec D806).
 - **The revision's summary**: `revision(a, b)`, per table the rows added,
   removed and changed (a row's identity: its `new_field`, else its
   `old_field`; changed: one of the players' columns differs), and the
@@ -57,6 +59,7 @@ from .model import GmError
 MAPPING_DIR = "mapping"
 SOURCE_RE = re.compile(r"^v([1-9][0-9]*)\.yaml$")
 FIRST_HANDOUT = "player/mapping-v1.md"           # the bastion's seed file mapping-v1.md
+FIRST_SEED = "mapping-v1.md"
 SCHEDULED_HANDOUT = "player/scheduled/mapping-v{n}.md"
 
 NONE = "—"
@@ -267,9 +270,27 @@ def check_handouts(sdir, out):
                        f"the handout by hand; run {RENDER} <scenario>)")
 
 
-def check(sdir, out):
-    """Every source's GM keys and every handout's digest (the loader,
-    after its own naming checks)."""
+def check_seed(sdir, nodes, out):
+    """A scenario with mapping sources maps the first handout on each of
+    its bastions, `mapping-v1.md: player/mapping-v1.md` (master spec 8.3,
+    capture W3 §16.2, spec D806), as a panel maps `panel.md`."""
+    if not source_versions(sdir):
+        return
+    bastions = [n for n in nodes if isinstance(n, dict) and n.get("role") == "bastion"]
+    if not bastions:
+        out.append(f"scenario.yaml: {MAPPING_DIR}/: no bastion node (the mapping's handout, "
+                   f"{FIRST_SEED}, is on it)")
+    for node in bastions:
+        seeds = node.get("seed_files")
+        if not isinstance(seeds, dict) or seeds.get(FIRST_SEED) != FIRST_HANDOUT:
+            out.append(f"scenario.yaml: nodes[{node.get('name')}].seed_files.{FIRST_SEED}: a "
+                       f"scenario with mapping sources maps {FIRST_SEED}: {FIRST_HANDOUT}, "
+                       "the players' mapping (master spec 8.3)")
+
+
+def check(sdir, nodes, out):
+    """Every source's GM keys, every handout's digest and the bastions'
+    seed line (the loader, after its own naming checks)."""
     for n, path in source_versions(sdir).items():
         try:
             data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -278,6 +299,7 @@ def check(sdir, out):
         if isinstance(data, dict):
             check_source(data, source_rel(n), out)
     check_handouts(sdir, out)
+    check_seed(sdir, nodes, out)
 
 
 # --- The handout --------------------------------------------------------------------
