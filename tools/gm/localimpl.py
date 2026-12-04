@@ -811,9 +811,16 @@ def node_volume_path(impl, node, volume):
 def pg_paths(impl, node, scenario=None):
     """`(bin, data)` of a PostgreSQL node: its engine's binaries, the major
     read from the pin, never the image, and its data volume's path
-    (capture W1 §2.3)."""
-    return (f"/usr/lib/postgresql/{node_engine(impl, node, scenario)}/bin",
-            node_volume_path(impl, node, PG_DATA_VOLUME))
+    (capture W1 §2.3). On a pair node (its pin has `pair`) the volume holds
+    both clusters, and the data is the engine's, `<volume>/<engine>/data`:
+    before the hand-over the active cluster is always the engine's (capture
+    W3 §14.2)."""
+    engine = node_engine(impl, node, scenario)
+    data = node_volume_path(impl, node, PG_DATA_VOLUME)
+    pin = impl["nodes"][node].get("brick")
+    if isinstance(pin, dict) and pin.get("pair") is not None:
+        data = f"{data.rstrip('/')}/{engine}/data"
+    return f"/usr/lib/postgresql/{engine}/bin", data
 
 
 # --- Names -----------------------------------------------------------------

@@ -217,6 +217,9 @@ volumes:                            # named volumes; may be [] for a stateless b
   - name: <name>                    # volume name becomes <game-id>_<node>_<name>
     path: <in-container path>       # may hold {engine}, the node's engine
                                     #   (/var/lib/postgresql/{engine}/data; v1.2 capture W1 §2.3)
+    # pair_path: <in-container path>  # where a pair node mounts it instead, without {engine};
+                                    #   required on an {engine} volume when an engine has a
+                                    #   pair_with (/var/lib/postgresql; v1.2 capture W3 §14.2)
 processes:                          # s6-overlay service names
   - <sshd>
 snapshot:                           # optional: how each volume is copied at hand-over (v0.3 master

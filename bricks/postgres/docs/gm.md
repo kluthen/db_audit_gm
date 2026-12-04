@@ -162,7 +162,7 @@ for the default footprint; a scenario may tighten them, never widen them.
 | Account files | `/run/gm-accounts/{passwd,group,shadow,gshadow,sudoers-gm-player}` | written at each start from `/usr/local/lib/gm/accounts/`; `/etc/passwd`, `/etc/group`, `/etc/shadow`, `/etc/gshadow` and `/etc/sudoers.d/gm-player` link to them (see "`no-access`") |
 | Envelope file | `/opt/gm/protected/envelopes.conf` | protected config `envelopes`, root, `0444` |
 | Validator | `/opt/gm/validator/validate.sh` | |
-| Wrappers | `/usr/local/sbin/gm-reload-db`, `gm-restart-db`, `gm-validate`, `gm-crontab` | |
+| Wrappers | `/usr/local/sbin/gm-reload-db`, `gm-restart-db`, `gm-validate`, `gm-crontab`, `gm-pg-switch`, `gm-pg-upgrade` | the last two act on the pair image only (see "The pair image") |
 | Entrypoint | `/usr/local/sbin/gm-entrypoint` | |
 | Snapshot helper | `/usr/local/sbin/gm-snapshot-db` | root `0700`, not a `sudo` wrapper (see "Snapshot") |
 | Health check | `/usr/local/lib/gm/healthcheck` | |
@@ -214,8 +214,14 @@ for the default footprint; a scenario may tighten them, never widen them.
    default since 18), then, in single-user mode, creates the role `dba`
    (`LOGIN SUPERUSER`, password from its secret), with the option
    `monitoring` the role `monitoring` (`LOGIN`, member of `pg_monitor`,
-   password from `monitoring_password`), and the extension
-   `pg_stat_statements` in the database `postgres`; then removes initdb's
+   password from `monitoring_password`); then the extension
+   `pg_stat_statements` in the database `postgres`, through a server
+   started for it alone (no TCP, its socket in `/run/gm-initdb`, which
+   only `postgres` enters, nothing preloaded, then stopped): single-user
+   mode gives a relation no array type and an extension an OID below
+   16384, which `pg_dump` reads as built in, so `pg_upgrade` failed on
+   it and a dump lost it (v1.2 chunk 10; a cluster initialised before
+   keeps that flaw); then removes initdb's
    own `postgresql.conf` and `pg_hba.conf` from PGDATA, so the live files
    are only in `/etc/postgresql`. `pg_ident.conf` stays in PGDATA. The
    single-user session runs on initdb's configuration, before the seed's
@@ -1137,9 +1143,11 @@ daemon").
   the reserve"); its password is readable by root only.
 - `pgbouncer_lookup`: PgBouncer's lookup role, with a pooler node only
   (see "The PgBouncer lookup role").
-- `sudo`: `player` may run the four wrappers as root
+- `sudo`: `player` may run the six wrappers as root
   (`/etc/sudoers.d/gm-player`), the first three with no arguments,
-  `gm-crontab` with any (it checks its own: see "Wrappers"):
+  `gm-crontab`, `gm-pg-switch` and `gm-pg-upgrade` with any (each checks
+  its own: see "Wrappers" and "The pair image"; the last two refuse
+  everything on a single-engine image):
   `env_reset`, fixed `secure_path`, no syslog, log in `/run/gm/sudo.log`.
 - The crontab roles (`crontab_roles`): customer roles a crontab entry
   connects as, through the password file only `postgres` reads; their
@@ -1268,6 +1276,9 @@ policies").
   daemon (its scenario seeds no crontab); nothing installed`); exit 2 for
   any other arguments (none, two, `-e`, `-r`, `-u ...`, a lone `-`: the
   sudoers line allows any, so the wrapper checks them).
+- `gm-pg-switch` and `gm-pg-upgrade`: the pair image's (see "The pair
+  image"); on a single-engine image both exit 2, `this node carries one
+  engine (<major>)`.
 
 ### Capabilities
 
@@ -1419,7 +1430,8 @@ master spec 6.4 and 7.3, capture W1 item 6):
   helper `/usr/local/sbin/gm-snapshot-db` (no arguments, run as root
   through the exec verb: `gmctl exec --node <node> --user root`, a script
   running `/usr/local/sbin/gm-snapshot-db`); the server keeps running and
-  the load goes on.
+  the load goes on. On the pair image the stream is rooted at the volume
+  instead (see "The pair image").
   - **Standard output**: a tar stream of the data directory, rooted at
     it (`PG_VERSION`, `backup_label`, `base/`, ...), holding the WAL the
     backup needs under `pg_wal/`. Restored as a `copy` is, by extracting
@@ -1695,7 +1707,14 @@ where they differ (the reserve, the read rights, `gm_check`'s
 memberships, pgCluu absent, the `password_encryption` default); the
 seeds as the engine reads them (a 19-only setting commented out, SCRAM
 set where the engine defaults to MD5); no `mdb` where the engine has no
-managed mode, whose refusal it checks instead.
+managed mode, whose refusal it checks instead. On a single-engine image
+it checks that `gm-pg-switch` and `gm-pg-upgrade` refuse.
+`GMTEST_ENGINE=13 GMTEST_PAIR=19` runs it on the pair image (see "The
+pair image"): every check on 13's cluster, the data volumes at their
+`pair_path`, the snapshot rooted at the volume and restored to 13's
+cluster, then the players' upgrade of `db` through the wrappers, the
+outage measured (`MEASURE pair-upgrade` lines), the node serving 19 with
+its data, and still 19 in a new container.
 
 `sh bricks/postgres/tests/run-stack-test.sh` deploys the brick as a
 two-service stack (`tests/stack.test.yml`, test fixtures in
@@ -1971,6 +1990,101 @@ docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg13 \
 - **Exposure** (master spec 10): past its end of support, 13 receives no
   fixes; it is internal game content, on the overlay, no published port
   and no web route reaching it.
+
+### The pair image
+
+13 pairs with 19 (`pair_with: ["19"]`; v1.2 master spec 5.3, 8.2;
+capture W3 §14): a node pinning `{engine: "13", pair: "19"}` runs
+`127.0.0.1:5000/dbagm/postgres:0.7.0-pg13-19`, which serves 13 at the
+hand-over and carries 19 beside it, so the players can upgrade it in
+place with `pg_upgrade`. It is built only when a scenario pins it, with
+the command `gmctl fit` prints: 13's arguments, then `PAIR=19`,
+`PAIR_SOURCE` and 19's packages as `PAIR_<NAME>` (the loader refuses a
+package argument named `PAIR`, `PAIR_SOURCE` or `PAIR_*`).
+
+- **The image**: 13's install layer, shared with the 13 image, then one
+  step installing 19's server, client, `pg_cron` and pgaudit at their
+  pins (G3; both majors' extension builds are there for `pg_upgrade
+  --check`), no pgCluu and no JIT package; the build asserts both
+  majors and no third, and `libpq5` at 19. `PG_MAJOR=13`, `PG_PAIR=19`,
+  the `PATH` 13's. The motd adds the pair and the two wrappers.
+- **The volume**: `pgdata` is mounted at its `pair_path`,
+  `/var/lib/postgresql` (postgres's home, `postgres:postgres` `0755`),
+  with `13/data` and `19/data` (`0700`) under it, made by
+  `gm-entrypoint` when absent; anything else in their place (a symlink
+  `postgres` left) is removed, never followed. `implementation.yaml`
+  records the path; `localimpl.pg_paths` reads 13's binaries and
+  `/var/lib/postgresql/13/data` (the fill, the clean restart, the
+  managed check). At the hand-over 13's cluster is there and `19/data`
+  is empty.
+- **The active cluster**: `/var/lib/gm-state/pg-active` (volume
+  `gmstate`, root-owned), one line, the major; absent means 13.
+  `gm-entrypoint` reads it at every start and exports it as `PG_MAJOR`
+  before `/init`, so s6-overlay's copy of the environment names it to
+  the run script, `gm-reload-db`, `gm-restart-db`, `check-psql`, the
+  snapshot and the profile, which follow it unchanged. A `docker exec`'s
+  own `PG_MAJOR` stays 13: after the hand-over read the active major
+  from the node (`cat /var/lib/gm-state/pg-active`, or
+  `server_version_num`), never from the pin. The health check needs no
+  change: once the server has accepted connections, its being down is
+  the game's business.
+- **The configuration** is one directory, `/etc/postgresql`, for both
+  majors (spec D796): a setting 19 refuses (`settings_removed_after`) is
+  the players' to remove before 19 starts.
+- **`gm-pg-switch`** (sudo, any arguments, checked): no argument prints
+  `active=<m> engines=13,19 service=up|down`; `off` stops the service
+  (`s6-svc -wD -d`, 60 s; not recorded, a container restart starts the
+  active cluster); `<major>`, one of the two whose `data` holds
+  `PG_VERSION`, stops the service, writes `pg-active` and the container
+  environment's `PG_MAJOR`, starts it and waits 60 s for `pg_isready`.
+  Exit 0 done, 1 not done (the server log says why), 2 refused.
+- **`gm-pg-upgrade`** (sudo, any arguments, checked; everything as
+  `postgres` with a clean environment, the players having no
+  `postgres` shell):
+  - `initdb [options]`: 19's `initdb -D /var/lib/postgresql/19/data`,
+    refused unless that directory is empty; the cluster's shape only
+    (`-k`, `--data-checksums`, `--no-data-checksums`, `-E`/`--encoding`,
+    the locale options and providers, `-A`/`--auth*`, `-U`/`--username`,
+    `--wal-segsize`, `-g`, `-N`); never a path, `-c` or a password file.
+    No `LANG` is passed: initdb's defaults are the C locale and, from
+    18, checksums on, so matching 13's cluster (UTF8, `C.UTF-8`, no
+    checksums) is the players' part. initdb's own `postgresql.conf` and
+    `pg_hba.conf` are removed, as at the first start.
+  - `pg_upgrade [options]`: 19's `pg_upgrade` from
+    `/var/lib/postgresql`, `-b`, `-B`, `-d`, `-D` fixed to 13's and 19's
+    binaries and data, `-o` and `-O` naming `/etc/postgresql`'s
+    `postgresql.conf` and `pg_hba.conf`, the sockets in
+    `/run/postgresql`, the old server on 5432 when it runs (so
+    `--check` works against the live server) and on 50432 otherwise,
+    the new on 50433. Allowed: `--check`, `--link`, `--copy`,
+    `--clone`, `--copy-file-range`, `--swap`, `--jobs`, `--verbose`,
+    `--retain`. The wrapper always retains `pg_upgrade_output.d`,
+    copies it and the scripts the run wrote into `/var/lib/postgresql`
+    (`update_extensions.sql`, `delete_old_cluster.sh`) to
+    `/var/log/postgresql/pg_upgrade/<UTC yyyymmddThhmmssZ>/`
+    (`postgres:pgconf` `2750`, files group-readable), prints the path,
+    then removes the output from the new cluster unless the players
+    asked for `--retain`. `pg_upgrade` judges whether the servers are
+    stopped.
+  - `discard`: empties `19/data` while 13 is the active cluster and no
+    server runs there.
+  - A refusal (exit 2) names the allowed options and the fixed
+    directories (access model 7).
+- **The snapshot** (`gm-snapshot-db`) is rooted at the volume: the
+  active cluster's base backup under `./<active>/data/` (13's before the
+  hand-over), the other's `./<major>/data/` empty, `postgres` `0700`,
+  nothing else of the home; built as a plain backup into a scratch
+  directory `/var/lib/postgresql/.gm-snapshot.*`, then one tar, the slot
+  held until the tar is written (a scratch directory a SIGKILL left is
+  removed at the next run). `snapshot.py` and the restore are unchanged:
+  the restore extracts the stream at the volume's root, and the
+  `gmstate` copy carries `pg-active`.
+- **No standby**: a pair node is no standby and has none in v1.2 (spec
+  D796); the loader refuses both. The sourced coherence checks (spec
+  D799) treat it by its pin, 13, below 14: `check-psql` as root gives
+  `gm_check` its read rights before the hand-over, and after an upgrade
+  to 19 the same call is a plain `SELECT 1` as `gm_check`.
+- **Exposure**: as 13's, no web route reaches a pair node.
 
 ## `pg_cron`
 

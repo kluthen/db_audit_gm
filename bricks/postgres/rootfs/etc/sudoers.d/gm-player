@@ -1,9 +1,11 @@
 # sudo rules of the db_audit_gm PostgreSQL node (master spec 9.1).
-# DO NOT TAMPER. `player` may run exactly these four wrappers, as root:
+# DO NOT TAMPER. `player` may run exactly these six wrappers, as root:
 # the first three with no arguments; gm-crontab with any, since sudo's
 # argument wildcards match spaces too: the wrapper itself accepts exactly
-# `-l` or one file and refuses anything else (capture W1 item 8). Nothing
-# else. Installed by the image at /usr/local/lib/gm/accounts/sudoers-gm-player;
+# `-l` or one file and refuses anything else (capture W1 item 8); the pair
+# image's gm-pg-switch and gm-pg-upgrade with any, each checking its own
+# against its allow-list (v1.2 capture W3 §14.4), and refusing everything
+# on a single-engine image. Nothing else. Installed by the image at /usr/local/lib/gm/accounts/sudoers-gm-player;
 # /etc/sudoers.d/gm-player links to the copy gm-entrypoint writes into
 # /run/gm-accounts at each start, except on a `no-access` node (v0.5 master
 # spec 10.2) and in the managed mode (v1.1 master spec 7.2), which have no
@@ -15,4 +17,4 @@ Defaults logfile=/run/gm/sudo.log
 Defaults lecture=never
 Defaults !mail_badpass
 
-player ALL=(root) NOPASSWD: /usr/local/sbin/gm-reload-db "", /usr/local/sbin/gm-restart-db "", /usr/local/sbin/gm-validate "", /usr/local/sbin/gm-crontab
+player ALL=(root) NOPASSWD: /usr/local/sbin/gm-reload-db "", /usr/local/sbin/gm-restart-db "", /usr/local/sbin/gm-validate "", /usr/local/sbin/gm-crontab, /usr/local/sbin/gm-pg-switch, /usr/local/sbin/gm-pg-upgrade

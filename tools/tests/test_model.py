@@ -6930,6 +6930,28 @@ class TestEnginePinRefusals(EnginesCopyTest):
         self.assertEqual(model.brick_pin(db),
                          {"id": "postgres", "version": "0.6.0", "engine": "13", "pair": "19"})
 
+    def test_pair_pin_mounts_the_volume_at_its_pair_path(self):
+        self.pin(pair="19")
+        paths = {v["name"]: v["path"] for v in self.load().bricks["db"].data["volumes"]}
+        self.assertEqual(paths["pgdata"], "/var/lib/postgresql")        # capture W3 §14.2
+        self.assertEqual(paths["pgconf"], "/etc/postgresql")
+        self.pin(pair=None)
+        paths = {v["name"]: v["path"] for v in self.load().bricks["db"].data["volumes"]}
+        self.assertEqual(paths["pgdata"], "/var/lib/postgresql/13/data")
+
+    def test_pair_node_is_no_standby_and_has_none(self):
+        def add_standby(d, standby_of):
+            extra = dict(self.node(d, "db"), name="sb", standby_of=standby_of)
+            extra["brick"] = dict(extra["brick"])
+            extra.pop("data", None)
+            d["nodes"].append(extra)
+        self.pin(pair="19")
+        self.edit_yaml(self.S, lambda d: add_standby(d, "db"))
+        self.assertRefused("nodes[sb].standby_of: node sb is on a pair image (pair 19): a pair "
+                           "node is no standby (spec D796)",
+                           "nodes[sb].standby_of: db is on a pair image (pair 19): a pair node "
+                           "has no standby (spec D796)")
+
     def test_pair_outside_pair_with(self):
         self.pin(engine="19", pair="13", )                     # 19's pair_with is []
         self.assertRefused("nodes[db].brick.pair: 13 is not in engine 19's pair_with (none)")
@@ -7012,6 +7034,36 @@ class TestBrickEngineRefusals(EnginesCopyTest):
             "engines[13].pair_with: 13 is the engine itself",
             "engines[13].pair_with: '15' is not an engine of the brick",
             "bricks/postgres/Dockerfile.pg13: missing file (engines[13].build.dockerfile)")
+
+    def test_pair_path_required_where_an_engine_pairs(self):
+        def drop(d):
+            next(v for v in d["volumes"] if v["name"] == "pgdata").pop("pair_path")
+        self.edit_yaml(self.BRICK, drop)
+        self.assertBrickRefused("volumes[pgdata].pair_path: missing (the path holds {engine} and "
+                                "an engine has a pair_with")
+        self.engine_entry("13", pair_with=[])
+        self.assertEqual(self.brick_missing(), [])
+
+    def test_pair_path_shape(self):
+        def set_path(value):
+            def edit(d):
+                next(v for v in d["volumes"] if v["name"] == "pgdata")["pair_path"] = value
+            self.edit_yaml(self.BRICK, edit)
+        set_path("/var/lib/postgresql/{engine}")
+        self.assertBrickRefused("volumes[pgdata].pair_path: /var/lib/postgresql/{engine} holds "
+                                "{engine}")
+        set_path("var/lib/postgresql")
+        self.assertBrickRefused("volumes[pgdata].pair_path: 'var/lib/postgresql' is not an "
+                                "absolute path")
+
+    def test_pair_build_arguments_are_reserved(self):
+        self.engine_entry("13", source={"kind": "pgdg", "packages": {
+            "PAIR": "1", "PAIR_SOURCE": "pgdg", "PAIR_PG_CRON_PACKAGE": "1", "PAIRS": "1"}})
+        missing = "\n".join(self.brick_missing())
+        for arg in ("PAIR", "PAIR_SOURCE", "PAIR_PG_CRON_PACKAGE"):
+            self.assertIn(f"engines[13].source.packages.{arg}: PAIR, PAIR_SOURCE and PAIR_* are "
+                          "the pair build's own", missing)
+        self.assertNotIn("packages.PAIRS:", missing)
 
     def test_build_overlay_present(self):
         (self.scenario / "bricks" / "postgres" / "Dockerfile.pg13").write_text("FROM scratch\n")
