@@ -915,3 +915,45 @@ even with their output sent to a file. Splitting 5 into two owners kept
   / 227k out, max context 314k (**over 300k**, the first owner's runner
   cycles), $28.99.
 - Next: chunk 10.
+
+### Chunk 10 merged (e97145c5)
+
+- 0dd8babf. The pair image `0.7.0-pg13-19` builds with every G3
+  condition asserted (two majors, no 19-jit, no pgCluu, `libpq5` 19.x,
+  13.23-2.pgdg13+2, both majors' extensions).
+- **Stack tests:** pair 374/0 (454 s); 13 334/0 (454 s); 19 405/0
+  (474 s, second run). The first 19 run failed one item ("base
+  backups in the vault: 2"): it spanned 03:30 UTC, when rec's seeded
+  nightly base-backup job fired beside the moved one. A pre-existing
+  wall-clock flake; the gate should avoid that minute.
+- **Upgrade** (pgdata 72 MB): `--check` 1.88 s, `gm-pg-switch off`
+  0.17 s, `pg_upgrade --link` 3.88 s, `gm-pg-switch 19` 1.18 s; write
+  outage 5.23 s (earlier 4.66, 4.72, 4.98 s). After a container
+  restart the node still serves 19.
+- **Images:** pair 463 MB, 13 435 MB, 19 266 MB. The pair shares 5 of
+  10 layers with 13 (base, s6 ×2, 13's install, the empty pair step):
+  19's install adds 28.3 MB plus the usual small per-pin layers. The
+  layer default (accept as built) holds.
+- D799 holds on a pair node without change (`engine_below()` reads the
+  pin's 13; `check-psql` follows the active major).
+- **Deviation, for spec-writer:** `gm-entrypoint` created
+  `pg_stat_statements` in single-user mode, giving it an OID below
+  16384 and no array type, so `pg_dump` skipped it (while dumping its
+  grants) and `pg_upgrade --link` failed. It is now created on a
+  temporary socket-only server. Every engine; clusters created before
+  keep the flaw (games already played).
+- `gm-pg-upgrade` choices within §14.4: always `--retain`, outputs
+  copied to the players' log directory, sockets in `/run/postgresql`,
+  ports 5432/50432 old and 50433 new, initdb without `LANG` (the
+  players' trap), initdb's confs removed.
+- Outside Files: `stack.test.yml`, fixture-engines' `brick.yaml`
+  (`pair_path`), the format's brick template, aldermoor-centre's
+  overview digest.
+- Risks: `gm-pg-switch off` relies on the healthcheck's grace after a
+  first start; a restart mid-`--link` leaves 13 unstartable (the
+  players' recovery, as in real life).
+- Left for the gate: G3 post-change on the pair image, `.tech`.
+- **Figures** (chunk 10): 1 agent, 156 tool calls, 35.7M tokens in /
+  134k out, max context 348k (**over 300k**, stack-test cycles on
+  three images), $11.41.
+- Next: spec-writer notes chunks 8 and 10's deviations; then chunk 12.

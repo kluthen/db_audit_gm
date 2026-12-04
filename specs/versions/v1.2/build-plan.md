@@ -916,7 +916,13 @@ Docker: heavy
 
 ### Chunk 10 — The pair image and `pg_upgrade`
 
-Status: in progress
+Status: merged (w3, e97145c5)
+Record: 0dd8babf, merge e97145c5. Reported to the wave log, sent to
+spec-writer: `gm-entrypoint` now creates `pg_stat_statements` on a
+temporary server, not in single-user mode (`pg_upgrade --link` and
+`pg_dump` lost it); `gm-pg-upgrade`'s own choices within W3 §14.4; four
+files outside Files (`stack.test.yml`, fixture-engines' `brick.yaml`,
+the format's brick template, aldermoor-centre's overview digest).
 Wave: 3
 Depends on: wave 2 (chunk 4); G3
 Architecture capture: W3 §14 (spec D795, D796): the pair pin's
