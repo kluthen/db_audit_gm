@@ -3270,6 +3270,14 @@ class TestOptionRefusals(V05CopyTest):
                            f"{self.S}: nodes[db].options: pgcluu is not an option of brick "
                            "postgres 0.7.0 (it declares monitoring")
 
+    def test_standby_build_loads(self):
+        """postgres 0.7.0's option standby_build (v1.2 capture §18.1): chosen as
+        any option, beside monitoring; the loader adds no rule for it."""
+        self.on_node("db", lambda n: n.update(options=["monitoring", "standby_build"]))
+        sc = model.load_scenario(self.scenario)
+        self.assertEqual(sc.node("db")["options"], ["monitoring", "standby_build"])
+        self.assertEqual(model.brick_options(sc.bricks["db"].data), ["monitoring", "standby_build"])
+
     def test_no_access_only_on_a_brick_declaring_it(self):
         self.on_node("exporter", lambda n: n.update(write_policy="no-access"))
         self.assertRefused(f"{self.S}: nodes[exporter].write_policy: no-access is not supported "

@@ -12,6 +12,9 @@
 # storage (vault: tests/fixtures/vault-standin.pl, run by the image's perl);
 # standby, rec's standby (GM_STANDBY_OF), cloned by the test as load-data does;
 # every postgres node mounts replication_password.
+# v1.2 (chunk 18): db2 and standby choose the option standby_build (the players'
+# standby build, gm-pg-basebackup): db2 is rebuilt from db by the test, standby is
+# the GM's standby on which the wrapper refuses; db, without the option, refuses too.
 # v1.1 (chunk 3): mdb, a node in the managed mode (GM_PROVIDER_KIND=managed-db), a
 # Fogbank Cloud managed-db server, with db's seed files and every secret render mounts
 # on a postgres node today (the player's key and dba_password included, which the
@@ -71,7 +74,7 @@ services:
     image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
     hostname: db2
     read_only: true
-    environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: ""}
+    environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: standby_build}
     cap_drop: [ALL]
     cap_add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SETGID, SETUID, SYS_CHROOT]
     healthcheck:
@@ -152,7 +155,7 @@ services:
     image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
     hostname: standby
     read_only: true
-    environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: monitoring,
+    environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: "monitoring standby_build",
                   GM_STANDBY_OF: rec}
     cap_drop: [ALL]
     cap_add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SETGID, SETUID, SYS_CHROOT]

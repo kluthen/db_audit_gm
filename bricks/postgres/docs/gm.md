@@ -162,7 +162,7 @@ for the default footprint; a scenario may tighten them, never widen them.
 | Account files | `/run/gm-accounts/{passwd,group,shadow,gshadow,sudoers-gm-player}` | written at each start from `/usr/local/lib/gm/accounts/`; `/etc/passwd`, `/etc/group`, `/etc/shadow`, `/etc/gshadow` and `/etc/sudoers.d/gm-player` link to them (see "`no-access`") |
 | Envelope file | `/opt/gm/protected/envelopes.conf` | protected config `envelopes`, root, `0444` |
 | Validator | `/opt/gm/validator/validate.sh` | |
-| Wrappers | `/usr/local/sbin/gm-reload-db`, `gm-restart-db`, `gm-validate`, `gm-crontab`, `gm-pg-switch`, `gm-pg-upgrade` | the last two act on the pair image only (see "The pair image") |
+| Wrappers | `/usr/local/sbin/gm-reload-db`, `gm-restart-db`, `gm-validate`, `gm-crontab`, `gm-pg-switch`, `gm-pg-upgrade`, `gm-pg-basebackup` | `gm-pg-switch` and `gm-pg-upgrade` act on the pair image only (see "The pair image"); `gm-pg-basebackup` on a node choosing `standby_build` only (see "Option `standby_build`") |
 | Entrypoint | `/usr/local/sbin/gm-entrypoint` | |
 | Snapshot helper | `/usr/local/sbin/gm-snapshot-db` | root `0700`, not a `sudo` wrapper (see "Snapshot") |
 | Health check | `/usr/local/lib/gm/healthcheck` | |
@@ -533,7 +533,7 @@ build asserting its version and `/usr/lib/postgresql/19/lib/pgaudit.so`.
 
 ### Option `monitoring`
 
-The brick's one option (v0.5 master spec 7.1, "Options"), declared in
+The brick's first option (v0.5 master spec 7.1, "Options"), declared in
 `brick.yaml`'s `options:`: it brings the secret `monitoring_password`
 (its entry under `secrets:` unchanged) and the role `monitoring`, a
 member of `pg_monitor`, created at initdb. A scenario chooses it per node
@@ -561,6 +561,65 @@ option is on.
 - **Changed later**: choosing the option on a node whose `pgdata` already
   exists creates nothing; the role exists only on a cluster initialised
   with it.
+
+### Option `standby_build`
+
+The node the players may turn into a copy of another server, a streaming
+standby when they ask for one (v1.2 master spec 8.1; access model 6,
+`marked-node`; capture §18, spec D820, D821). Declared in `brick.yaml`'s
+`options:` from 0.7.0, it brings nothing (no secret, no role): a scenario
+chooses it per node with `options: [standby_build]`, `gmctl render`
+passes it in `GM_OPTIONS` as any option, and `gm-entrypoint` knows it and
+changes nothing at start. The loader adds no rule for it; where the
+wrapper refuses is the GM's design to respect:
+
+- **The wrapper** `sudo gm-pg-basebackup [options]` refuses (exit 2,
+  nothing stopped, the reason named) unless the node chooses
+  `standby_build`, carries one engine (no `PG_PAIR`: a pair node's
+  clusters are `gm-pg-switch`'s and `gm-pg-upgrade`'s) and is no standby
+  the GM built (`standby_of:` empty: that one is `clone-standby`'s). A
+  `no-access` node and the managed mode have no `player`, so no wrapper
+  at all. Choose it on a fixable, single-engine node with no
+  `standby_of:`.
+- **What it does**, in order: every argument checked (a refusal stops
+  nothing); PostgreSQL stopped through s6 (fast shutdown, 60 s; the
+  sessions on it end); the node's own data directory,
+  `/var/lib/postgresql/<major>/data`, emptied as `postgres`;
+  `pg_basebackup -D <data> -F p <options>` as `postgres`, with a clean
+  environment, the terminal kept so `-W` prompts; on its success,
+  PostgreSQL started through s6 and waited for (60 s), the wrapper
+  printing whether it is in recovery.
+- **Options**, allow-listed: `-h`/`--host`, `-p`/`--port`,
+  `-U`/`--username`, `-d`/`--dbname` (keyword=value pairs among `host`,
+  `hostaddr`, `port`, `user`, `password`, `application_name`, `sslmode`,
+  `connect_timeout`; any other keyword, `passfile`, `service`, `dbname`
+  and the TLS file paths included, and a URI refused), `-w`, `-W`,
+  `-S`/`--slot`, `-C`/`--create-slot`, `--no-slot`,
+  `-R`/`--write-recovery-conf`, `-X`/`--wal-method` (`stream`, `fetch`,
+  `none`), `-c`/`--checkpoint` (`fast`, `spread`), `-l`/`--label`,
+  `-r`/`--max-rate`, `-s`/`--status-interval`, `-k`, `-P`, `-v`, each
+  short option alone (`-Pv` refused). `-D` and `-F p` are fixed;
+  everything else is refused (`-D`, `-F`, `-T`, `--waldir`, `-t`, `-z`,
+  `-Z`, `--incremental`, the manifest options among them), the refusal
+  naming the allowed options and the fixed directory.
+- **Exit**: 0 started (accepting connections, or running and not yet
+  accepting them after 60 s: still starting, or a standby with
+  `hot_standby` off); 1 not done: `pg_basebackup` failed (the node left
+  down with an empty or partial data directory; running the wrapper again
+  is the way back) or the server did not start (its log under
+  `/var/log/postgresql` says why); 2 refused.
+- **A password** given with `-W` or in `-d` is written by `-R` into
+  `postgresql.auto.conf`'s `primary_conninfo`, as `pg_basebackup` does:
+  the players' choice, open to judgement.
+- **The primary** gets nothing: the players make its replication role,
+  its `pg_hba.conf` line and the slot (or `-C`) with `dba` and the
+  writable `/etc/postgresql`.
+- **Around it, unchanged**: the healthcheck stays healthy (PostgreSQL was
+  ready once); at a later start `gm-entrypoint` sees `standby.signal` and
+  leaves the roles to the primary, as for a GM standby; `gmctl restart`
+  restores the hand-over copy, the node as it was before the players
+  built it. The copied `gm_check` is the primary's, and `check-psql`
+  works on the built standby (the stack test checks it).
 
 ### The monitoring role
 
@@ -1143,11 +1202,13 @@ daemon").
   the reserve"); its password is readable by root only.
 - `pgbouncer_lookup`: PgBouncer's lookup role, with a pooler node only
   (see "The PgBouncer lookup role").
-- `sudo`: `player` may run the six wrappers as root
+- `sudo`: `player` may run the seven wrappers as root
   (`/etc/sudoers.d/gm-player`), the first three with no arguments,
-  `gm-crontab`, `gm-pg-switch` and `gm-pg-upgrade` with any (each checks
-  its own: see "Wrappers" and "The pair image"; the last two refuse
-  everything on a single-engine image):
+  `gm-crontab`, `gm-pg-switch`, `gm-pg-upgrade` and `gm-pg-basebackup`
+  with any (each checks its own: see "Wrappers", "The pair image" and
+  "Option `standby_build`"; `gm-pg-switch` and `gm-pg-upgrade` refuse
+  everything on a single-engine image, `gm-pg-basebackup` on a node
+  without `standby_build`):
   `env_reset`, fixed `secure_path`, no syslog, log in `/run/gm/sudo.log`.
 - The crontab roles (`crontab_roles`): customer roles a crontab entry
   connects as, through the password file only `postgres` reads; their
@@ -1279,6 +1340,9 @@ policies").
 - `gm-pg-switch` and `gm-pg-upgrade`: the pair image's (see "The pair
   image"); on a single-engine image both exit 2, `this node carries one
   engine (<major>)`.
+- `gm-pg-basebackup`: the players' standby build, on a node choosing
+  `standby_build` (see "Option `standby_build`"); elsewhere exit 2,
+  nothing stopped.
 
 ### Capabilities
 
@@ -1708,7 +1772,15 @@ memberships, pgCluu absent, the `password_encryption` default); the
 seeds as the engine reads them (a 19-only setting commented out, SCRAM
 set where the engine defaults to MD5); no `mdb` where the engine has no
 managed mode, whose refusal it checks instead. On a single-engine image
-it checks that `gm-pg-switch` and `gm-pg-upgrade` refuse.
+it checks that `gm-pg-switch` and `gm-pg-upgrade` refuse. From chunk 18
+(`db2` choosing `standby_build`, `standby` too): `gm-pg-basebackup`
+refusing with nothing stopped on `db` (no option), on the GM's
+`standby`, on the pair image, and for each refused option and
+connection keyword; then, on a single-engine image, `db2` rebuilt by
+`player` from `db` with `-X stream -C -S <slot> -R` (a replication role
+and its `pg_hba.conf` line made as `dba` and `player`), in recovery,
+streaming, the slot active on `db`, healthy, `check-psql` working; a
+wrong host leaving it down, a rerun bringing it back.
 `GMTEST_ENGINE=13 GMTEST_PAIR=19` runs it on the pair image (see "The
 pair image"): every check on 13's cluster, the data volumes at their
 `pair_path`, the snapshot rooted at the volume and restored to 13's

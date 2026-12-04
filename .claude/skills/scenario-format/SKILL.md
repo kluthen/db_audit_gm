@@ -1018,7 +1018,9 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
   where their path, owner and mode stay, mounted only on a node choosing
   it; `roles`, created at initdb only there) and its `docs`, a section
   `docs/gm.md#option-<name>`, the level-3 heading "Option `<name>`" under
-  Configuration. `postgres` 0.5.0 declares one, `monitoring`.
+  Configuration. `postgres` 0.5.0 declares one, `monitoring`; 0.7.0 adds
+  `standby_build` beside it, the node the players may rebuild as a copy
+  of another server through `gm-pg-basebackup` (brings nothing).
 - **`no-access`** (v0.5 master spec 6.5, 10.2): listed in
   `write_policies` by every brick that may serve a third party (`api`,
   `scheduler`, `postgres`); its entrypoint then creates no `player`
