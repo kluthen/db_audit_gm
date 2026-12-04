@@ -1267,7 +1267,7 @@ Docker: heavy
 
 ### Chunk 17 — `bastion` 0.10.0: the schema mission's handouts
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: wave 2 (chunk 6); chunk 12 (the handout, `mapping.py`);
 capture W3 §16.2; a peek before it starts (inserted after wave 3's

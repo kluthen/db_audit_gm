@@ -1121,3 +1121,11 @@ even with their output sent to a file. Splitting 5 into two owners kept
   still a re-check after v1.1's release gate (D798).
 - **Figures** (chunk 9): 1 agent, 112 tool calls, 17.7M tokens in /
   62k out, max context 223k, $10.23.
+
+### Chunk 17 dispatched; chunk 9's gap to spec-writer (2026-12-04)
+
+- Chunk 17 to a coding-leader on `v1.2-c17-schema-handouts` (last of
+  the wave). Its brief leaves D809, D811 and the `orders.placed` /
+  `placed_at` mismatch to the gate fix.
+- spec-writer, in parallel (docs only): place chunk 9's gap (sealed
+  checks from a scheduler node on 13).
