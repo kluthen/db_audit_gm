@@ -969,3 +969,133 @@ Take the next number from `doc-ids`; no ID is reused.
   still reads the expanded panel alone. Built by chunk 5. Now in:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#32-the-expanded-panel) §3.2;
   [control-panel-player.md](versions/v1.2/control-panel-player.md#part-3--example-of-a-generated-game-page) Part 3.
+- **D795 (2026-12-03, capture W3): the pair node.** Build arguments
+  `PAIR`, `PAIR_SOURCE`, `PAIR_<NAME>`; one volume at `pair_path`
+  `/var/lib/postgresql`; the active major in `gmstate`'s `pg-active`,
+  exported as `PG_MAJOR` before s6 so every script follows it; the
+  wrappers' verbs and allow-lists; the snapshot rooted at the volume.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#14-the-pair-image-chunk-10) §14.
+- **D796 (2026-12-03, capture W3, under D679's delegation): one
+  configuration for both majors, and no pair standby in v1.2.** Per-major
+  configuration directories would touch every script reading
+  `/etc/postgresql`; no v1.2 mission uses the pair (chunk 15 upgrades
+  by logical replication), so a pair with a standby is refused until a
+  mission needs it. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#142-the-volume) §14.2.
+- **D797 (2026-12-03, capture W3): change checks, downtime, mapping.**
+  `check` runs `end_state` with `CHANGE_*` figures; downtime read per
+  minute, planned by overlap with the outage marks, handed over in
+  `downtime-<id>.yaml`; new optional `downtime.consumers` and
+  `degraded_p99_ms`; mapping GM keys (`databases`, `key`, `sql`,
+  `added_tables`), the digest line, one checksum SQL, `reference-<id>.yaml`.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#15-change-checks-and-the-downtime-chunk-11) §15, §16.
+- **D798 (2026-12-03, wave 3's preflight): wave 3's order and scopes.**
+  Runs 8, 10, 12, 11, 9 (edges 8 → 9, 10 → 12 → 11); chunk 9 built on
+  `dev` now, v1.1's known fill fixes being in, G2 a re-check; its 13
+  run on a shop copy (`fixture-engines` never deploys); the five
+  provider faults ranged `">=17"`; chunk 5's partial-deploy risk left
+  a documented limit (no wave 3 chunk touches `panel.py`). Now in:
+  [build plan](versions/v1.2/build-plan.md#waves) waves, chunks 8 to 13.
+- **D799 (2026-12-04, chunk 8's pause): load-data's sourced runs on a
+  source below 14.** Before each derivation, history or coherence check,
+  a source node below 14 gives `gm_check` its read rights through the
+  brick's `check-psql` (one definition of 13's read rights, already
+  unseen and incremental); nothing on 14 and later. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D800 (2026-12-04, chunk 8's pause): vet-core on 13 and the 30-minute
+  runs.** A same-output speed-up of vet-core's key-function load
+  (proved by hashed rows) and the runner's runs split; no domain range
+  (it would move six faults), no JIT change (measured no gain), no
+  longer test: a run still over 30 minutes stops the chunk for the
+  owner. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D801 (2026-12-04, chunk 8's pause): the runner's harness steps.**
+  Commented unknown settings, `scram-sha-256` written in, +1G disk, the
+  host-hygiene WARN, `too-soon`/`error` as `smoke-scenario.sh`: test
+  detail, each logged; `tools/tests/legacy-faults/` (dev-only) keeps the
+  shipped `bookshop-new-server` free of legacy overlays. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D802 (2026-12-04, chunk 8 merged): chunk 8's deviations accepted.**
+  13's `extract(epoch …)` returns double precision, so the `::numeric`
+  fix had to reach the vet-working-time purpose and its copies;
+  D799's tests sit with the sourced runs in `test_coherence.py`;
+  `reports` stays one game (1135 s on 13), D800's limit being 30
+  minutes, not a split. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-8--faults-and-domains-per-engine) chunk 8.
+- **D803 (2026-12-04, chunk 10 merged): `pg_stat_statements` created on
+  a temporary server.** Single-user mode gave it an OID below 16384 and
+  no array type, which `pg_dump` and `pg_upgrade` read as built in;
+  every engine. No repair of older clusters: no game outlives its image
+  and none before 0.7.0 is upgraded or dumped by a mission. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#144-the-wrappers) §14.4.
+- **D804 (2026-12-04, chunk 10 merged): `gm-pg-upgrade` as built.** Its
+  choices within §14.4 (output and scripts in the players' log
+  directory, sockets, ports, initdb's clean environment as a trap) are
+  interface; four files outside Files accepted; the 03:30 UTC base
+  backup a gate timing rule, not a fix in v1.2. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#144-the-wrappers) §14.4,
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) workflow deltas, chunk 10.
+- **D805 (2026-12-04, chunk 12 merged): the mapping's seed file is
+  chunk 17's, in wave 3.** `bastion` 0.10.0 lacks W3 §16.2's
+  `mapping-v1.md`; no later chunk touches the bastion, and wave 3's gate
+  then tests it before chunk 16 deploys on it. It keeps 0.10.0
+  (unreleased, no re-pin); run last, after 11 and 9, with a peek. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-17--bastion-0100-the-schema-missions-handouts) chunk 17, waves.
+- **D806 (2026-12-04, chunk 12 merged): the schema handouts with it.**
+  Master spec 8.3 hands the players `legacy-schema.sql` and
+  `target-schema.sql` on the bastion; nothing built them either. Chunk 17
+  makes them optional seed files, home only. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-17--bastion-0100-the-schema-missions-handouts) chunk 17, chunk 16.
+- **D807 (2026-12-04, chunk 12 merged): the reference at setup is the
+  GM's step.** `game-master-setup` runs `gmctl mapping reference` after
+  the hand-over check, before the snapshot, as it runs the snapshot;
+  `gmctl check` reruns it (O366's default). `scenario-format` gains a
+  mapping template. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunks 13a, 16.
+- **D808 (2026-12-04, chunk 12 merged): `test_aging.py` accepted.** Its
+  verb list had to name `mapping`. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-12--the-mapping-and-the-reference-migration) chunk 12.
+- **D809 (2026-12-04, chunk 11 merged): the expected figures carry
+  each table's `key`.** A mapping `key` other than the primary key (a
+  natural key over a generated one) is kept, so `rows-match.sh` must
+  order as the reference did; built at wave 3's gate. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#152-a-change-checks-inputs) §15.2, §16.4;
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate.
+- **D810 (2026-12-04, chunk 11 merged): D786's bound, both ways.** Live,
+  a 65 s cutover read 63 s and a ~10.2 s stop 9 s: the maintenance acts
+  before its `done` mark and only seconds a call ended in count. The
+  count reads from about 1.5 s above to about 2 s below. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4, §15.3;
+  [build plan](versions/v1.2/build-plan.md#chunk-11--change-checks-and-the-downtime-measure) chunk 11; O363.
+- **D811 (2026-12-04, chunk 11 merged): fixture-panel fixed at wave 3's
+  gate.** Its releases lack `builders/revenue.py`, and its `data/db.sql`
+  (fixture-change's too) creates no producer role and no `orders.id`
+  default. A coding-executor on the wave branch, before the gate's runs;
+  no later chunk owns the fixtures. Now in:
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate.
+- **D812 (2026-12-04, chunk 11 merged): the standard checks' limits are
+  interface.** A scenario's answer key must set `on:` for the old-node
+  check and design around the rest; chunk 13a writes them and the two
+  downtime keys into `scenario-format`. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#152-a-change-checks-inputs) §15.2;
+  [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunk 13a.
+- **D813 (2026-12-04, chunk 9's gap): `gmctl check` gives `gm_check`
+  its read rights below 14.** Once per run, before any check, on every
+  non-standby database node below 14, through D799's `check-psql` call,
+  so a check reading 13 over the network (a scheduler's `check-sql`,
+  `check-psql --node`) finds what a local one does; one site covers the
+  early and hand-over checks. Placed in wave 3's gate fix, not a new
+  chunk: one call site, the 13 smoke already its gate rerun. Rejected:
+  granting in `check-sql` (a scheduler node has no root on the database).
+  Now in: [master spec](versions/v1.2/master-spec.md#55-postgresql-13) 5.5;
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate, chunk 9.
+- **D814 (2026-12-04, wave 3's gate, the 13 smoke's one FAIL): the
+  autovacuum tell without run R allows twice a table's dirtied rows
+  over its threshold, plus one;** the ×1 ceiling (v0.6's implementer's
+  choice) is no bound a real server keeps: R made 216 runs on
+  `products` against about 206, the 13 copy 129 and 143 against 128
+  and 129 while its per-update rate matched R's (×1.06, ×1.16). ×2 is
+  the rule with R's own tolerance. Rejected: R's rate on 13 (chunk 9
+  keeps R's comparisons unjudged there); the ceiling a FIGURE on 13
+  (it would lose the over-eager-fill check). Technical, not the owner's.
+  Now in: [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate, chunk 9.

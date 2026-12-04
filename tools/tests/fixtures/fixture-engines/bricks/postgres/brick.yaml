@@ -4,7 +4,8 @@
 # by the unit tests, never built: its Dockerfile is a stub. Engines: 19,
 # current, managed, pairing with 13; 13, legacy, without the managed mode;
 # 11, retired. The pgdata volume's path holds the {engine} token
-# (capture W1 §2.3).
+# (capture W1 §2.3), and its pair_path is where a pair node mounts it
+# (capture W3 §14.2).
 
 # --- Identity ---------------------------------------------------------
 id: postgres
@@ -279,6 +280,7 @@ protected_configs:
 volumes:
   - name: pgdata
     path: /var/lib/postgresql/{engine}/data
+    pair_path: /var/lib/postgresql
   - name: pgconf
     path: /etc/postgresql
   - name: home

@@ -553,6 +553,8 @@ ENGINE_ID_RE = re.compile(r"^\d+(\.\d+)*$")
 ENGINE_COMPARISON_RE = re.compile(r"^\s*(>=|<=|==|>|<)\s*(\d+(?:\.\d+)*)\s*$")
 ENGINE_BUILD_ARG_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 ENGINE_RESERVED_BUILD_ARGS = ("ENGINE", "ENGINE_SOURCE")   # the build's own (capture W1 §2.2)
+PAIR_BUILD_ARG = "PAIR"             # a pair's build arguments: PAIR, PAIR_SOURCE, PAIR_<NAME>
+                                    #   (capture W3 §14.1)
 IMAGE_SUFFIX_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
 ENGINE_TOKEN = "{engine}"           # a volume path's token for the node's engine (capture W1 §2.3)
 
@@ -704,15 +706,24 @@ def image_tags(definition):
 def image_build_args(definition):
     """`[(name, value)]`, the pin's build arguments (capture W1 §2.2):
     ENGINE, ENGINE_SOURCE, then the entry's source.packages in key order;
-    none for a brick without engines:, which builds as before. A pair's own
-    arguments are capture W3's (chunk 10)."""
+    none for a brick without engines:, which builds as before. A pair adds
+    PAIR, PAIR_SOURCE and the pair entry's source.packages as PAIR_<NAME>,
+    in key order (capture W3 §14.1)."""
     entry = definition.engine_entry
     if entry is None:
         return []
     source = _dict(entry.get("source"))
     packages = _dict(source.get("packages"))
-    return ([("ENGINE", definition.engine), ("ENGINE_SOURCE", str(source.get("kind")))]
+    args = ([("ENGINE", definition.engine), ("ENGINE_SOURCE", str(source.get("kind")))]
             + [(name, str(packages[name])) for name in sorted(packages)])
+    if definition.pair is None:
+        return args
+    pair_source = _dict(_dict(brick_engines(definition.data).get(definition.pair)).get("source"))
+    pair_packages = _dict(pair_source.get("packages"))
+    return (args + [(PAIR_BUILD_ARG, definition.pair),
+                    (f"{PAIR_BUILD_ARG}_SOURCE", str(pair_source.get("kind")))]
+            + [(f"{PAIR_BUILD_ARG}_{name}", str(pair_packages[name]))
+               for name in sorted(pair_packages)])
 
 
 def image_dockerfile(definition):
@@ -1685,10 +1696,14 @@ def _check_engine_pin(ref, brick, p, out):
                        f"pair_with ({', '.join(e for e in pair_with if e) or 'none'})")
         else:
             brick.pair = pid
+    # On a pair node, a volume's pair_path replaces its path (capture W3 §14.2).
     for volume in brick.data.get("volumes") or [] \
             if isinstance(brick.data.get("volumes"), list) else []:
-        if isinstance(volume, dict) and isinstance(volume.get("path"), str) \
-                and brick.engine is not None:
+        if not isinstance(volume, dict):
+            continue
+        if brick.pair is not None and isinstance(volume.get("pair_path"), str):
+            volume["path"] = volume["pair_path"]
+        if isinstance(volume.get("path"), str) and brick.engine is not None:
             volume["path"] = volume["path"].replace(ENGINE_TOKEN, brick.engine)
 
 
@@ -1790,6 +1805,7 @@ def _check_brick_engines(data, brick_dir, base, label, out):
             elif not path.is_file():
                 out.append(f"{_rel(brick_dir / dockerfile, base)}: missing file "
                            f"({p}.build.dockerfile)")
+    _check_pair_paths(data, entries, label, out)
     if len(current) != 1:
         out.append(f"{label}: engines: {len(current)} entries of status current; exactly one, "
                    "the default engine (master spec 5.2)")
@@ -1799,6 +1815,30 @@ def _check_brick_engines(data, brick_dir, base, label, out):
     if default is not None and default not in engines:
         out.append(f"{label}: technology.default_engine: {default} is not an engine of the "
                    "brick (engines:)")
+
+
+def _check_pair_paths(data, entries, label, out):
+    """`pair_path` (capture W3 §14.2): where a pair node mounts the volume, an
+    absolute path without the {engine} token; required on every {engine}
+    volume of a brick one of whose engines pairs (a non-empty pair_with)."""
+    pairs = any(isinstance(e, dict) and isinstance(e.get("pair_with"), list) and e["pair_with"]
+                for e in entries)
+    for i, volume in enumerate(data.get("volumes") or []
+                               if isinstance(data.get("volumes"), list) else []):
+        if not isinstance(volume, dict):
+            continue
+        p = f"volumes[{_item_label(volume, i)}].pair_path"
+        pair_path = volume.get("pair_path")
+        if "pair_path" in volume:
+            problem = _path_problem(pair_path)
+            if problem:
+                out.append(f"{label}: {p}: {problem}")
+            elif ENGINE_TOKEN in pair_path:
+                out.append(f"{label}: {p}: {pair_path} holds {ENGINE_TOKEN}: both engines' "
+                           "clusters live under it (capture W3 §14.2)")
+        elif pairs and ENGINE_TOKEN in str(volume.get("path", "")):
+            out.append(f"{label}: {p}: missing (the path holds {ENGINE_TOKEN} and an engine has "
+                       "a pair_with: where a pair node mounts the volume; capture W3 §14.2)")
 
 
 def _check_engine_source(source, p, label, out):
@@ -1823,6 +1863,9 @@ def _check_engine_source(source, p, label, out):
         elif arg in ENGINE_RESERVED_BUILD_ARGS:
             out.append(f"{label}: {p}.source.packages.{arg}: reserved for the build itself "
                        f"({', '.join(ENGINE_RESERVED_BUILD_ARGS)})")
+        elif arg == PAIR_BUILD_ARG or arg.startswith(f"{PAIR_BUILD_ARG}_"):
+            out.append(f"{label}: {p}.source.packages.{arg}: PAIR, PAIR_SOURCE and PAIR_* are "
+                       "the pair build's own (capture W3 §14.1)")
         if not isinstance(version, str):
             out.append(f"{label}: {p}.source.packages.{arg}: {version!r} is not a quoted package "
                        "version")
@@ -5570,6 +5613,12 @@ def _check_standbys(nodes, bricks, sdir, out):
         brick = bricks.get(name)
         if brick is not None and brick.id != POSTGRES_BRICK:
             out.append(f"{p}: node {name} runs {brick.id}: only a postgres node is a standby")
+        if brick is not None and brick.pair is not None:
+            out.append(f"{p}: node {name} is on a pair image (pair {brick.pair}): a pair node is "
+                       "no standby (spec D796)")
+        if bricks.get(primary) is not None and bricks[primary].pair is not None:
+            out.append(f"{p}: {primary} is on a pair image (pair {bricks[primary].pair}): a pair "
+                       "node has no standby (spec D796)")
         if primary == name:
             out.append(f"{p}: names the node itself")
         elif primary not in by_name:
@@ -9345,6 +9394,8 @@ CHANGE_DELIVERABLES = ("plan", "rollback", "execution-report", "open-questions")
 CHANGE_ENTRY_KEYS = ("id", "issue", "kind", "from", "to", "methods_accepted", "constraints",
                "end_state", "panel_path", "deliverables", "acceptable")
 CONSTRAINT_KEYS = ("window", "downtime", "data_loss", "keep")
+DOWNTIME_KEYS = ("budget", "best", "producers")
+DOWNTIME_OPTIONAL_KEYS = ("consumers", "degraded_p99_ms")     # capture W3 §15.3, spec D797
 DATA_LOSS = "none"
 ANSWER_PANEL_KEYS = ("valid_when", "expected", "judged")
 IN_PLAY_RE = re.compile(r"^handover\+([0-9]+)m$")     # spec D778
@@ -9413,7 +9464,7 @@ def _check_v12(data, nodes, bricks, answer_key, sdir, out):
     if "panel" in answer_key:
         answer_key["panel"] = _check_answer_panel(answer_key["panel"], panel, buttons, sdir, out,
                                                   _list(answer_key.get("changes")), by_name)
-    _check_mappings(answer_key, sdir, out)
+    _check_mappings(answer_key, nodes, sdir, out)
 
 
 PANEL_SEED = "panel.md"
@@ -9596,8 +9647,10 @@ def _check_constraints(value, by_name, p, out):
             result["window"] = {"start": window["start"], "end": window["end"]}
     downtime = value.get("downtime")
     if downtime is not None:
-        if not (isinstance(downtime, dict) and set(downtime) == {"budget", "best", "producers"}):
-            out.append(f"{p}.constraints.downtime: not {{budget, best, producers}}")
+        if not (isinstance(downtime, dict) and set(DOWNTIME_KEYS) <= set(downtime)
+                and set(downtime) <= set(DOWNTIME_KEYS + DOWNTIME_OPTIONAL_KEYS)):
+            out.append(f"{p}.constraints.downtime: not {{budget, best, producers}}, with "
+                       "consumers and degraded_p99_ms optional")
         else:
             figures = {}
             for key in ("budget", "best"):
@@ -9614,7 +9667,23 @@ def _check_constraints(value, by_name, p, out):
                 if not is_scheduler_node(by_name.get(node)):
                     out.append(f"{p}.constraints.downtime.producers: {node} is not a scheduler "
                                "node (the downtime is read in the producers' logs)")
-            result["downtime"] = {**figures, "producers": list(producers)}
+            consumers = downtime.get("consumers", [])
+            if "consumers" in downtime and not (isinstance(consumers, list) and consumers):
+                out.append(f"{p}.constraints.downtime.consumers: not a non-empty list of "
+                           "scheduler nodes")
+                consumers = []
+            for node in consumers:
+                if not is_scheduler_node(by_name.get(node)):
+                    out.append(f"{p}.constraints.downtime.consumers: {node} is not a scheduler "
+                               "node (the read unavailability is read in the consumers' logs)")
+            degraded = downtime.get("degraded_p99_ms")
+            if degraded is not None and not (isinstance(degraded, (int, float))
+                                             and not isinstance(degraded, bool) and degraded > 0):
+                out.append(f"{p}.constraints.downtime.degraded_p99_ms: {degraded!r} is not a "
+                           "positive number of milliseconds")
+                degraded = None
+            result["downtime"] = {**figures, "producers": list(producers),
+                                  "consumers": list(consumers), "degraded_p99_ms": degraded}
     if "data_loss" in value and value["data_loss"] != DATA_LOSS:
         out.append(f"{p}.constraints.data_loss: {value['data_loss']!r}; only {DATA_LOSS}")
     keep = value.get("keep", [])
@@ -9813,10 +9882,13 @@ def _check_release(item, p, by_name, sdir, panelspec, out):
                 out.append(f"{p}.release: {problem}")
 
 
-def _check_mappings(answer_key, sdir, out):
+def _check_mappings(answer_key, nodes, sdir, out):
     """A schema mission's mapping sources (master spec 8.3): mapping/v<n>.yaml,
     numbered from v1 without a gap, each a YAML map; a schema-mapping
-    change needs mapping/v1.yaml. Their handouts' digest is chunk 12's."""
+    change needs mapping/v1.yaml. Then (tools/gm/mapping.py, capture W3
+    §16) each source's GM keys, each handout's digest and the bastions'
+    mapping-v1.md seed line."""
+    from . import mapping                # mapping reads model; imported here, not at the top
     folder = Path(sdir) / MAPPING_DIR
     versions = []
     if folder.is_dir():
@@ -9839,3 +9911,4 @@ def _check_mappings(answer_key, sdir, out):
                 and 1 not in versions:
             out.append(f"{MAPPING_DIR}/v1.yaml: missing file (change {change.get('id')} is a "
                        "schema-mapping mission, master spec 8.3)")
+    mapping.check(sdir, nodes, out)

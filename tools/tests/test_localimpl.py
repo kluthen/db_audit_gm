@@ -3,7 +3,12 @@
 engine filled in; render's fit check compares it with the loaded pin and
 reads a record written before v1.2, without engine, as the default."""
 
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
+
+import yaml
 
 from tools.gm import localimpl, model, render
 from tools.gm.model import GmError
@@ -40,6 +45,31 @@ class TestEnginePinRecord(unittest.TestCase):
         sc.bricks["db"].pair = "19"
         self.assertEqual(implementation(sc)["nodes"]["db"]["brick"],
                          {"id": "postgres", "version": "0.6.0", "engine": "13", "pair": "19"})
+
+
+class TestPgPaths(unittest.TestCase):
+    """localimpl.pg_paths (capture W1 §2.3; on a pair node W3 §14.2)."""
+
+    def test_engine_node(self):
+        impl = implementation(model.load_scenario(FIXTURE_ENGINES))
+        self.assertEqual(localimpl.pg_paths(impl, "db"),
+                         ("/usr/lib/postgresql/13/bin", "/var/lib/postgresql/13/data"))
+
+    def test_pair_node_reads_the_engine_s_cluster_under_the_volume(self):
+        tmp = Path(tempfile.mkdtemp(prefix="gmtest-pg-paths."))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        shutil.copytree(FIXTURE_ENGINES, tmp / "fixture-engines")
+        path = tmp / "fixture-engines" / "scenario.yaml"
+        data = yaml.safe_load(path.read_text())
+        next(n for n in data["nodes"] if n["name"] == "db")["brick"]["pair"] = "19"
+        path.write_text(yaml.safe_dump(data, sort_keys=False))
+        impl = implementation(model.load_scenario(tmp / "fixture-engines"))
+        db = impl["nodes"]["db"]
+        self.assertEqual(db["brick"], {"id": "postgres", "version": "0.6.0", "engine": "13",
+                                       "pair": "19"})
+        self.assertIn({"name": "g1_db_pgdata", "path": "/var/lib/postgresql"}, db["volumes"])
+        self.assertEqual(localimpl.pg_paths(impl, "db"),
+                         ("/usr/lib/postgresql/13/bin", "/var/lib/postgresql/13/data"))
 
 
 class TestFitCheckEngine(unittest.TestCase):

@@ -44,6 +44,13 @@
 # parameter set /etc/fogbank/params.conf (step 4); at initdb, the group
 # role fogbank_admin and the master user admin instead of `dba` (step 6).
 # The marker /run/gm/managed-db tells gm-reload-db and gm-restart-db.
+#
+# The pair image (capture W3 §14.2, §14.3; PG_PAIR set): the data volume
+# is postgres's home /var/lib/postgresql, holding the engine's cluster and
+# the pair's, <major>/data each, made here when absent; the active cluster
+# is the major in /var/lib/gm-state/pg-active (gm-pg-switch), the engine's
+# when absent, exported as PG_MAJOR before /init, so s6-overlay's copy of
+# the environment names it to every script after this one.
 set -eu
 
 # The engine's major: the image's PG_MAJOR (v1.2 capture W1 §2.3); the
@@ -54,6 +61,26 @@ case $PG_MAJOR in
 esac
 [ -x "/usr/lib/postgresql/$PG_MAJOR/bin/postgres" ] \
     || { printf 'gm-entrypoint: fatal: PG_MAJOR %s: no such engine in the image\n' "$PG_MAJOR" >&2; exit 1; }
+PG_ENGINE=$PG_MAJOR
+PG_PAIR=${PG_PAIR:-}
+PG_HOME=/var/lib/postgresql
+if [ -n "$PG_PAIR" ]; then
+    case $PG_PAIR in
+        *[!0-9]*) printf 'gm-entrypoint: fatal: PG_PAIR %s is not an engine major\n' "$PG_PAIR" >&2; exit 1 ;;
+    esac
+    [ -x "/usr/lib/postgresql/$PG_PAIR/bin/postgres" ] \
+        || { printf 'gm-entrypoint: fatal: PG_PAIR %s: no such engine in the image\n' "$PG_PAIR" >&2; exit 1; }
+    active=$(head -n 1 /var/lib/gm-state/pg-active 2>/dev/null) || active=
+    case $active in
+        '') active=$PG_ENGINE ;;
+        "$PG_ENGINE"|"$PG_PAIR") ;;
+        *) printf 'gm-entrypoint: fatal: /var/lib/gm-state/pg-active names %s, neither %s nor %s\n' \
+               "$active" "$PG_ENGINE" "$PG_PAIR" >&2; exit 1 ;;
+    esac
+    PG_MAJOR=$active
+    export PG_MAJOR
+    unset active
+fi
 PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
 PGDATA=/var/lib/postgresql/$PG_MAJOR/data
 # What the engine has (v1.2 master spec 5.5; docs/gm.md, "Engines"): the
@@ -414,6 +441,26 @@ chown postgres:pgconf "$CRON_LOG_DIR"
 chmod_setgid "$CRON_LOG_DIR" pgconf 2750
 
 # --- 6. PGDATA ----------------------------------------------------------
+# A pair node's volume (capture W3 §14.2): postgres's home 0755, both
+# majors' <major>/data 0700. postgres owns the volume, so anything but a
+# directory in a cluster's place (a symlink) is removed, never followed.
+if [ -n "$PG_PAIR" ]; then
+    chown postgres:postgres "$PG_HOME"
+    chmod 0755 "$PG_HOME"
+    for m in "$PG_ENGINE" "$PG_PAIR"; do
+        for p in "$PG_HOME/$m" "$PG_HOME/$m/data"; do
+            if [ -L "$p" ] || { [ -e "$p" ] && [ ! -d "$p" ]; }; then
+                log "removing $p: not a directory"
+                rm -f "$p"
+            fi
+            [ -d "$p" ] || mkdir "$p"
+        done
+        chown postgres:postgres "$PG_HOME/$m" "$PG_HOME/$m/data"
+        chmod 0755 "$PG_HOME/$m"
+        chmod 0700 "$PG_HOME/$m/data"
+    done
+    log "pair image: engines $PG_ENGINE and $PG_PAIR under $PG_HOME, the active cluster $PG_MAJOR"
+fi
 chown postgres:postgres "$PGDATA"
 chmod 0700 "$PGDATA"
 fresh_cluster=
@@ -429,9 +476,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     # statements, passwords included, into the file log the players' group
     # reads; G5), no statement logged, even on an error. The players'
     # superuser role; with the option, the monitoring role the
-    # postgres-exporter brick connects with; pg_stat_statements' view in
-    # the database `postgres` (querying it still needs the library
-    # preloaded by the seed postgresql.conf).
+    # postgres-exporter brick connects with.
     #   The managed mode (master spec 7.3): no `dba`; the group role
     # fogbank_admin, its predefined roles with admin option and SET on the
     # allowlist, and the master user admin in it. Nobody is granted ALTER
@@ -454,11 +499,31 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
             printf "CREATE ROLE monitoring LOGIN PASSWORD '%s';\n" "$mon_sql"
             printf "GRANT pg_monitor TO monitoring;\n"
         fi
-        printf "CREATE EXTENSION pg_stat_statements;\n"
     } | runuser -u postgres -- "$PGBIN/postgres" --single -D "$PGDATA" \
             -c shared_preload_libraries= -c log_statement=none -c log_min_error_statement=panic \
             -c password_encryption=scram-sha-256 \
             postgres >/dev/null
+    # pg_stat_statements' view in the database `postgres` (querying it
+    # still needs the library preloaded by the seed postgresql.conf),
+    # created by a server started for it alone, no TCP, its socket in a
+    # directory only postgres enters, initdb's configuration, nothing
+    # preloaded: single-user mode gives a relation no array type and an
+    # extension an OID below 16384, which pg_dump reads as built in, so
+    # pg_upgrade (the pair image) and a dump would lose the extension.
+    INIT_SOCK=/run/gm-initdb
+    rm -rf "$INIT_SOCK"
+    install -d -o postgres -g postgres -m 0700 "$INIT_SOCK"
+    runuser -u postgres -- "$PGBIN/pg_ctl" -D "$PGDATA" -w -s -l "$INIT_SOCK/server.log" \
+        -o "-c listen_addresses= -c unix_socket_directories=$INIT_SOCK -c shared_preload_libraries= -c logging_collector=off -c log_statement=none -c archive_mode=off" \
+        start >&2 \
+        || { sed 's/^/gm-entrypoint:   /' "$INIT_SOCK/server.log" >&2; die "could not start the server to create pg_stat_statements"; }
+    ext_ok=yes
+    runuser -u postgres -- "$PGBIN/psql" -X -q -h "$INIT_SOCK" -d postgres -v ON_ERROR_STOP=1 \
+        -c 'CREATE EXTENSION pg_stat_statements' >&2 || ext_ok=
+    runuser -u postgres -- "$PGBIN/pg_ctl" -D "$PGDATA" -w -s -m fast stop >&2 \
+        || die "could not stop the server that created pg_stat_statements"
+    rm -rf "$INIT_SOCK"
+    [ -n "$ext_ok" ] || die "could not create the extension pg_stat_statements"
     # The live configuration is in /etc/postgresql; remove initdb's copies
     # so there is only one place to look.
     rm -f "$PGDATA/postgresql.conf" "$PGDATA/pg_hba.conf"

@@ -1,6 +1,15 @@
-# v1.2 — Interfaces (captures W1 and W2)
+# v1.2 — Interfaces (captures W1, W2 and W3)
 
-Status: v6 (2026-12-03): chunk 5 as built recorded, no behaviour
+Status: v9 (2026-12-04): chunk 11's notes (spec D809–D812): §16.4's
+tables and §15.2's `CHANGE_EXPECTED` carry each table's `key`;
+the per-second count's bound stated both ways in §6.4 and §15.3; the
+standard checks' limits a scenario designs around listed in §15.2.
+v8 (2026-12-04): chunk 10 as built recorded in §14.4:
+`gm-pg-upgrade`'s environment, ports, sockets and output, `discard`'s
+exit 1, `pg_stat_statements` created on a temporary server (spec
+D803, D804). v7 (2026-12-03): capture W3 recorded in §14 to §16, at wave
+3's preflight, before any code (spec D795–D797; O366 open); §1.2,
+§2.2 and §7 point to it. v6 (2026-12-03): chunk 5 as built recorded, no behaviour
 changed: §9.1's stage-change write, §10.4's nodes and the partial
 deploy's risk, §10.5's retries, §12.1's bastion refusal at the loader,
 §13.2's key order. v5 (2026-12-03): §3.2's `holds` (spec D794). v4 (2026-12-03): capture W2 recorded in §8 to §13, at wave 2's
@@ -12,8 +21,8 @@ points settled in the code recorded
 (spec D779–D782; O359–O361 open). v1 (2026-12-03), settled: capture W1
 of the [build plan](build-plan.md), recorded at wave 1's preflight,
 before any code (spec D774–D778). Chunks 1, 2 and 3 build to it; chunks 4, 5,
-6, 7, 8, 10 and 11 read it in later waves. Captures W3 and W4 are added
-here when their waves start.
+6, 7, 8, 10 and 11 read it in later waves. Capture W4 is added here
+when its wave starts.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys,
@@ -78,7 +87,7 @@ brick: {id: postgres, version: 0.7.0, engine: "13", pair: "19"}  # a pair image
   refuses it unless both engines exist and `pair` is in `engine`'s
   `pair_with`. `engine` is the engine the node serves at the hand-over:
   fault and domain ranges, the managed check and the overview read it.
-  The pair's volume and environment are capture W3's (chunk 10).
+  The pair's volume and environment are capture W3's, §14 (chunk 10).
 - A `retired` engine is refused in a pin.
 
 **What the loader returns.** `Scenario.bricks[<node>]` stays one
@@ -152,7 +161,7 @@ docker build -t <key> [-t <repository>:<version>-<image_suffix>] [-f <brick fold
 - A brick without `engines:` builds as today: `docker build -t <image>
   bricks/<id>`, no argument, so wave 1's `postgres` 0.6.0 image has the
   same layers as before.
-- A pair's build arguments are capture W3's (chunk 10).
+- A pair's build arguments are capture W3's, §14.1 (chunk 10).
 
 ### 2.3 The major on the node
 
@@ -466,8 +475,10 @@ fill (fake aging) has no live state.
   by the real mode's. It counts every second touched, partial seconds at
   both ends included, so an outage reads up to about 1.5 s above its
   length (measured: a 10.9 s maintenance read 12, a 50.7 s one 52), and
-  it counts only seconds in which a call ended: a producer calling less
-  than once a second reads short (spec D786, O363).
+  it counts only seconds in which a call ended, so it also reads short:
+  by about 2 s in a live game (a 65 s cutover read 63, a ~10.2 s stop
+  read 9: the maintenance acts before its `done` mark), more for a
+  producer calling less than once a second (spec D786, D810; O363).
 
 ### 6.5 The catalogue's actions on these operations
 
@@ -503,6 +514,9 @@ it is the missions' (chunks 14 to 16).
 | §8.1, §8.2, §9, §10 to §13 | chunk 5 | 6, 11, 13 |
 | §8.3 to §8.5 | chunk 6 (the bastion), 5 (`fit`, `render`) | 5's stack test, 13 |
 | §4's `valid_when` as amended (§11) | chunk 5 (the loader, after 7) | 11, 13 |
+| §14 | chunk 10 | 13, the upgrade missions of later versions |
+| §16 | chunk 12 (before 11) | 11, 13, 16 |
+| §15 | chunk 11 | 13 (the evaluation), 15, 16 |
 
 ## 8. The `panel` kind and a press (chunks 5, 6)
 
@@ -984,4 +998,370 @@ carries no meaning: the log as built writes each event's keys in
 - {"seq": 19, "at": "2026-12-02T14:03:05+00:00", "event": "state", "request": "20261202T140201Z-0c41aa", "button": "cutover-stop", "from": "frozen", "state": "stopped"}
 - {"seq": 20, "at": "2026-12-02T14:03:05+00:00", "event": "complete", "request": "20261202T140201Z-0c41aa", "button": "cutover-stop", "status": "done", "message": "Application stopped at 14:03"}
 - {"seq": 31, "at": "2026-12-02T15:10:50+00:00", "event": "outcome", "request": "20261202T151049Z-7be210", "verb": "press", "origin": "cli", "button": "cutover-close", "outcome": "refused", "message": "not available: not valid in the state \"Application stopped\""}
+```
+
+## 14. The pair image (chunk 10)
+
+**Capture W3 (wave 3), §14 to §16.** Recorded at wave 3's preflight,
+before any code, against `dev` `4dc2d6e9` (wave 2 merged):
+`bricks/postgres/` 0.7.0 (the `Dockerfile`, `brick.yaml`'s `engines:`
+and `volumes`, `gm-entrypoint`, the s6 run script, `gm-snapshot-db`,
+`check-psql`, `clone-standby`, the profile, `sudoers.d/gm-player`,
+the health check), `tools/gm/model.py` (`_check_engine_pin`,
+`image_key`, `image_build_args`, `_check_standbys`, the `changes:`
+loader), `localimpl.py` (`pg_paths`), `snapshot.py`, `restart.py`
+(`restore_args`), `fit.py` (`build_command`), `panel.py` and
+`requests.py` (the press log), `checks.py`, the scheduler's log
+(`bricks/scheduler/docs/gm.md`) and `tools/tests/fixtures/fixture-change/`.
+W1 §1.2 and §2.2 point here for the pair's volume, environment and
+build arguments (spec D795, D796).
+
+### 14.1 The pin and the build
+
+- **`pair_with`**: chunk 10 sets the 13 entry's `pair_with: ["19"]`;
+  19's stays `[]`. A pair always upgrades from `engine` to `pair`.
+- **Build arguments** (`model.image_build_args` for a pair): the
+  engine's as W1 §2.2 (`ENGINE`, `ENGINE_SOURCE`, its packages in key
+  order), then `PAIR=<pair>`, `PAIR_SOURCE=<the pair's source.kind>`,
+  then each of the pair's `source.packages` as `PAIR_<NAME>`, in key
+  order. The tag is W1 §2.1's key (`…/postgres:0.7.0-pg13-19`), alone;
+  the engine's `build.dockerfile`, when set, serves the pair too. The
+  loader refuses a `packages` key named `PAIR`, `PAIR_SOURCE` or
+  starting `PAIR_`.
+- **The Dockerfile**: `ARG PAIR=` (empty) and its `PAIR_*` arguments
+  are declared after the engine's install, followed by one `RUN`
+  installing the pair's server, client and extensions at their pins
+  (no-op on a single-engine image), asserting both majors' servers
+  present and no third. The engine's install layer is therefore shared
+  by the engine's image and its pair; the layers after it rebuild per
+  pin, as they already do per engine (wave 2's gate: four small
+  layers, about 114 kB). `install -d` makes `/var/lib/postgresql/<m>/data`
+  for both majors.
+- **The image's environment**: `PG_MAJOR=<engine>` as today, and
+  `PG_PAIR=<pair>` (empty on a single-engine image). `PATH` names the
+  engine's binaries.
+
+### 14.2 The volume
+
+- `brick.yaml`'s `pgdata` gains **`pair_path: /var/lib/postgresql`**,
+  no token. On a pair node the loader sets the volume's `path` to
+  `pair_path` (W1 §2.3's `{engine}` resolution applies to the rest);
+  `implementation.yaml` records it. The brick check requires
+  `pair_path` on every `{engine}` volume of a brick one of whose
+  engines has a non-empty `pair_with`.
+- **Layout**: `/var/lib/postgresql` `postgres:postgres` 0755 (postgres's
+  home); `13/data` and `19/data` `postgres:postgres` 0700, made by the
+  entrypoint when absent. At the hand-over `<engine>/data` holds the
+  cluster and `<pair>/data` is empty.
+- **The tools' paths**: `localimpl.pg_paths` on a pair node (its pin
+  has `pair`) returns `(/usr/lib/postgresql/<engine>/bin,
+  <volume path>/<engine>/data)`. Before the hand-over the active cluster
+  is always the engine's, so the fill, the clean restart and the
+  managed check read the right one.
+- **The configuration** stays one directory, `/etc/postgresql` (the
+  `pgconf` volume), for both majors (spec D796): the server is started
+  with it whichever cluster is active, and `gm-pg-upgrade` hands it to
+  both servers `pg_upgrade` starts (how: chunk 10's, proved by its stack
+  test). A setting 19 refuses is the players' to remove (the removed
+  settings trap).
+- **No pair node is a standby or has one** in v1.2 (spec D796): the
+  loader refuses `standby_of` on a pair node and naming a pair node.
+
+### 14.3 The active cluster
+
+- **Where**: `/var/lib/gm-state/pg-active` (the root-owned `gmstate`
+  volume), one line, the major; absent means the engine.
+- **The entrypoint** reads it on a pair image, checks it is
+  `PG_MAJOR` or `PG_PAIR`, and exports `PG_MAJOR=<active>` before
+  `exec /init`, so s6-overlay's `/run/s6/container_environment/PG_MAJOR`
+  names the active major and every script reading it (the s6 run
+  script, the reload and restart wrappers, `check-psql`, the snapshot,
+  the clone, the profile) follows it unchanged. A `docker exec`'s
+  `PG_MAJOR` stays the image's: no script reads it.
+- **The health check** needs no change: it asks the socket.
+- **After the hand-over** the GM reads the active major from the node
+  (`gmctl exec` on `pg-active`, or the server's `server_version_num`),
+  never from the pin.
+
+### 14.4 The wrappers
+
+Both in every image, root-owned 0755, run by `player` through sudo
+(`sudoers.d/gm-player` gains both, with arguments); on a single-engine
+image both refuse, exit 2: `this node carries one engine (<m>)`.
+
+| Command | Does | Exit |
+|---|---|---|
+| `gm-pg-switch` | prints `active=<m> engines=<engine>,<pair> service=up|down` | 0 |
+| `gm-pg-switch off` | stops the service (`s6-svc -wD -d`, 60 s), the node serving nothing; not recorded, a container restart starts the active cluster | 0, 1 not stopped |
+| `gm-pg-switch <m>` | `<m>` one of the two, its `data` initialised (`PG_VERSION`), else refused; stops the service, writes `pg-active` and the container environment's `PG_MAJOR`, starts the service and waits 60 s for `pg_isready` | 0 serving, 1 not serving (the server log names why), 2 refused |
+| `gm-pg-upgrade initdb [options]` | as `postgres`, `/usr/lib/postgresql/<pair>/bin/initdb -D /var/lib/postgresql/<pair>/data [options]`; refused unless that directory is empty | initdb's, 2 refused |
+| `gm-pg-upgrade pg_upgrade [options]` | as `postgres`, from `/var/lib/postgresql`, `pg_upgrade` of the pair with `-b`, `-B`, `-d`, `-D` fixed to the engine's and the pair's binaries and data, the shared configuration given to both; then copies the run's `pg_upgrade_output.d` to `/var/log/postgresql/pg_upgrade/<UTC yyyymmddThhmmssZ>/` (`postgres:pgconf`, readable by the players' group) and prints its path | pg_upgrade's, 2 refused |
+| `gm-pg-upgrade discard` | empties `<pair>/data` while the active cluster is the engine's and the service is not running it; refused otherwise | 0, 1 not emptied, 2 refused |
+
+- **Options** are allow-listed, the refusal naming the allowed ones and
+  the fixed directories (access model 7). `initdb`: the cluster's shape
+  only (checksums on or off, encoding, locale and its providers,
+  authentication methods, the superuser's name, WAL segment size,
+  group access, `--no-sync`); never a path (`-D`, `-X`, `-L`), `-c`
+  or a password file. `pg_upgrade`: `--check`, `--link`, `--copy`,
+  `--clone`, `--copy-file-range`, `--swap`, `--jobs`, `--verbose`,
+  `--retain`; never `-b`, `-B`, `-d`, `-D`, `-o`, `-O`, `-p`, `-P`,
+  `-s`, `-U`. `pg_upgrade` judges whether the servers are stopped.
+- The players get no general `sudo -u postgres`.
+- **As built (chunk 10; spec D804)**, what the players and the GM see:
+  - both wrappers run as `postgres` with a clean environment
+    (`env -i`), so `initdb` gets no `LANG`: its defaults are the C
+    locale and, from 18, checksums on, while the engine's cluster is
+    `UTF8`, `C.UTF-8`, no checksums. Matching it is the players' part
+    (a trap, not a fault of the wrapper). `initdb`'s own
+    `postgresql.conf` and `pg_hba.conf` are removed after it, as at
+    the first start;
+  - `pg_upgrade` runs from `/var/lib/postgresql` with `-o` and `-O`
+    both `-c config_file=/etc/postgresql/postgresql.conf -c
+    hba_file=/etc/postgresql/pg_hba.conf` (how §14.2's shared
+    configuration reaches both servers), `-s /run/postgresql`, the old
+    server's port 5432 when the engine is active and running (so
+    `--check` works against the live server), 50432 otherwise, the new
+    one's 50433;
+  - it always passes `--retain` itself; after the run it copies
+    `pg_upgrade_output.d` and the scripts the run wrote in
+    `/var/lib/postgresql` (`update_extensions.sql`,
+    `delete_old_cluster.sh`) to
+    `/var/log/postgresql/pg_upgrade/<UTC yyyymmddThhmmssZ>/`
+    (`postgres:pgconf` 2750, files group-readable), prints that path,
+    then removes the output from the new cluster unless the players
+    asked for `--retain`.
+- **Extensions survive `pg_upgrade` and `pg_dump`** (spec D803): on
+  every engine `gm-entrypoint` creates `pg_stat_statements` on a
+  temporary socket-only server started for it alone, not in
+  single-user mode (which gave the extension an OID below 16384 and no
+  array type, so `pg_dump` skipped it while dumping its grants and
+  `pg_upgrade --link` failed). Clusters created by an image before
+  chunk 10's merge (`e97145c5`) keep the flaw; none is upgraded or
+  dumped by a v1.2 mission.
+
+### 14.5 The snapshot and the restore
+
+- On a pair node `gm-snapshot-db`'s stream is **rooted at the volume**:
+  the base backup under `./<engine>/data/` (the active cluster, which
+  before the hand-over is always the engine's) and `./<pair>/data/`
+  empty, `postgres` 0700; nothing else of the home. How it builds the
+  stream is chunk 10's (a plain backup into a scratch directory on the
+  volume, then one tar, is enough at these sizes).
+- `snapshot.py` and `restart.py`'s `restore_args` are unchanged: the
+  restore extracts the stream at the volume's root. The `gmstate` copy
+  carries `pg-active`.
+
+## 15. Change checks and the downtime (chunk 11)
+
+### 15.1 What `gmctl check` runs
+
+- After the fault instances' lines, each change of the answer key that
+  is not plan-only runs its `end_state` entries in order, each as a
+  sealed check (W1 §4: `script` under `gm/`, `at_handover`, `on`
+  defaulting to the change's `to.node`, as root), one line each:
+  `<change id> <script>: passed|failed|error — <first output line>`
+  (exit 0 passed, 1 failed, anything else error). `--change <id>`
+  (repeatable) runs those changes only; `--instance` and `--change`
+  together run both selections.
+- Then, for a change with `constraints.downtime`, one line:
+  `<change id> downtime: within|over|unknown — write <N> s (budget
+  <B> s, best <b> s), planned <P> s, unplanned <U> s`, and the figures
+  file (§15.4). `unknown` when no producer's log could be read.
+- `check`'s exit counts a `failed` or `over` as a `present`, an
+  `error` or `unknown` as an error.
+
+### 15.2 A change check's inputs
+
+Every `end_state` script gets, besides the sealed checks' variables:
+
+| Variable | Value |
+|---|---|
+| `CHANGE_ID`, `CHANGE_KIND` | the change's |
+| `CHANGE_FROM_NODE`, `CHANGE_FROM_ENGINE`, `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE` | the change's `from` and `to` |
+| `CHANGE_EXPECTED` | a `schema-mapping` change: the expected figures' last run (§16.4), one-line JSON, `{"tables": [{"target", "rows", "key": ["<column>", ...], "checksums": {"<column>": "<md5>"}}]}`, `key` the columns the reference ordered its checksums by (spec D809); else empty |
+| `CHANGE_STOPPED_AT` | the planned outage's start (§15.3) as `YYYY-MM-DDTHH:MM:SSZ`, else empty |
+
+Figures, never the GM files' lines (v1.1's provider checks' rule). The
+checksum a script computes on the target is §16.3's SQL.
+
+- **The standard set**: `checks/change/` (new, at the repository's
+  root) holds the typical checks of master spec 7.2 as scripts reading
+  these variables (`engine.sh`, `rows-match.sh`, `sequences-ahead.sh`,
+  `extensions.sh`, `standby-streams.sh`, `apps-on-target.sh`,
+  `old-node-no-writes.sh`); a scenario copies the ones it uses into
+  its `gm/checks/`, as the loader reads `end_state` paths under `gm/`.
+  The budget is no script: §15.3 judges it.
+- **Their limits**, which a scenario designs around (spec D812; each
+  script's header says more):
+  - `rows-match.sh` orders each table's checksums by
+    `CHANGE_EXPECTED`'s `key` (spec D809);
+  - `old-node-no-writes.sh` runs only with `on: <the change's
+    from.node>` in its `end_state` entry, and refuses anywhere else;
+  - it counts any write on the old node, a replication back into it
+    (a rollback path) included: a scenario that keeps one writes its
+    own check;
+  - `apps-on-target.sh` counts the network sessions, other than the
+    check role's, whose `application_name` is set and is not a client
+    tool's: a scenario's applications set one (a scheduler does);
+  - `extensions.sh`, `sequences-ahead.sh` and `old-node-no-writes.sh`
+    read every database taking connections on the node, and
+    `rows-match.sh` the one holding every target table: a database the
+    change leaves alone counts too.
+
+### 15.3 The downtime measure
+
+Read on the GM side from each node of `constraints.downtime.producers`
+(writes) and `consumers` (reads; optional, new, spec D797), their
+`/var/log/scheduler/scheduler.log` through the exec path, and from the
+press log `panel-events.yaml` (W2 §13), over **the window of play**:
+from the first hand-over to the check.
+
+- **Write unavailability** per producer: the sum of `error_seconds`
+  over its `summary` lines in the window, plus 60 for each minute of
+  the window with no `summary` (an outage minute); the headline figure
+  is the largest producer's. Taken as is (spec D786, D810): whole
+  seconds touched, from about 1.5 s above an outage's length to about
+  2 s below it, and further below for a producer calling less than once
+  a second (§6.4); the figures say so in `note` (O363 for a tolerance at
+  the budget).
+- **Read unavailability**: the same over `consumers`; absent, `null`.
+- **Degraded time**: the minutes in which any of a producer's `key`
+  lines has a p99 above `constraints.downtime.degraded_p99_ms` (optional, new, spec
+  D797), counted per producer; absent, `null` and the minutes' p95 and
+  p99 listed for the GM.
+- **Failed calls and jobs**: the `errors` of the `summary` lines; the
+  `run … phase=end status=error` lines of the producers and consumers.
+- **Planned and unplanned**: the planned outage runs from the first
+  `outage: start` mark to the next `outage: end` (W2 §10.4; absent
+  end: to the check), each mark's `at` read as an instant. A minute
+  overlapping it is planned; every other error second is unplanned. A
+  minute is the finest grain: an unplanned error in a minute the
+  planned outage touches counts as planned, and the figures say so.
+- **The window**: the first and last minute with errors against
+  `constraints.window` (`handover+<N>m` from the first hand-over).
+- **Judging** (master spec 7.4): `over` when the write figure exceeds
+  `budget`, else `within`; lost writes are the change checks'.
+
+### 15.4 The figures handed to the evaluation
+
+`downtime-<change id>.yaml` in the local implementation, rewritten at
+each `check`, read by `game-master-evaluation` (chunk 13):
+
+```yaml
+format: 1
+change: <id>
+computed_at: <UTC …Z>
+window: {start: <UTC …Z>, end: <UTC …Z>}        # the first hand-over to the check
+budget: <s>
+best: <s>
+verdict: within | over | unknown
+write_seconds: <int> | null                    # the headline: the largest producer's
+read_seconds: <int> | null
+planned: {start: <UTC …Z> | null, end: <UTC …Z> | null, seconds: <int> | null}
+unplanned_seconds: <int> | null
+first_error: <UTC minute> | null
+last_error: <UTC minute> | null
+in_window: true | false | null                 # constraints.window, null without one
+nodes:
+  - node: <name>
+    role: producer | consumer
+    error_seconds: <int>
+    outage_minutes: [<UTC minute>, ...]
+    error_minutes: [{minute, error_seconds, errors, p95_ms, p99_ms, planned}]
+    failed_calls: <int>
+    failed_jobs: [{job, at}]
+    degraded_minutes: <int> | null
+note: <the per-second count's limits, both ways, D786, D810>
+```
+
+## 16. The mapping and the expected figures (chunk 12)
+
+### 16.1 The mapping source
+
+`mapping/v<n>.yaml` (W1 §4), the players' columns plus GM-only keys
+(spec D797), never rendered:
+
+```yaml
+databases: {from: <legacy database>, to: <target database>}   # GM-only
+tables:
+  <legacy table>:
+    new_table: <schema.table> | null          # null: dropped
+    key: [<new column>, ...]                  # GM-only: the checksums' order; default the target's primary key
+    rows:
+      - {old_field: <name> | null, old_type: <type> | null,
+         new_field: <name> | null, new_type: <type> | null, notes: <text>,
+         sql: <expression over the legacy row>}   # GM-only; default <old_field>::<new_type>
+added_tables:
+  <schema.table>:
+    key: [...]
+    rows: [{old_field: null, ..., sql: <expression>}]
+```
+
+### 16.2 The handout
+
+- `gmctl mapping render <scenario>` writes each source's Markdown:
+  v1 to `player/mapping-v1.md` (a bastion seed file, `mapping-v1.md`),
+  each later one to `player/scheduled/mapping-v<n>.md` (a scheduled
+  handout, W1 §5.1). One section per legacy table, `## <legacy> →
+  <new table>` (`→ (dropped)`), then the added tables, `## (new) →
+  <table>`; each a table: Old field, Old type, New field, New type,
+  Notes, one row per mapping row, `—` for a null.
+- Its last line: `<!-- mapping v<n> sha256:<hex of the source file's
+  bytes> -->`. The loader refuses a scenario whose handout's digest is
+  not its source's, naming `gmctl mapping render`.
+- **The revision's summary**: `mapping.revision(a, b)` returns per
+  table the rows added, removed and changed (a row's identity: its
+  `new_field`, else its `old_field`) and the tables added and dropped;
+  `gmctl mapping render` prints it; the scenario document shows it
+  (capture W4).
+
+### 16.3 The checksum
+
+Per column, on a session with `TimeZone 'UTC'`, `DateStyle 'ISO,
+YMD'`, `IntervalStyle 'postgres'`, `extra_float_digits 1`,
+`bytea_output 'hex'`:
+
+```sql
+SELECT md5(coalesce(string_agg(coalesce(<column>::text, '\N'), E'\n'
+                                ORDER BY <key columns>), ''))
+FROM <table>;
+```
+
+The same text in `mapping.py` and in the shell of the standard
+`rows-match.sh`.
+
+### 16.4 The reference migration and its file
+
+- `gmctl mapping reference <scenario> [--change <id>]`, at any deployed
+  stage from the data load: on the change's `from.node`, as `postgres`
+  through the exec path, a scratch database `gm_reference` (dropped
+  after, failure included) holding the target's schema as `to.node`
+  holds it, filled from the legacy database by the last mapping
+  source's `sql` expressions, row by row: a row whose expression or
+  insert fails is rejected with its SQLSTATE's message. At setup it
+  runs before the snapshot; the measure is its time.
+- **Rerun at the check** (O366's default): `gmctl check` runs it again
+  on the legacy data as it stands, so the figures are those of the
+  source when it stopped taking writes; the check uses the last run.
+- **The file**, `reference-<change id>.yaml` in the local
+  implementation:
+
+```yaml
+format: 1
+change: <id>
+mapping: v<n>
+runs:                                  # oldest first
+  - phase: setup | check
+    at: <UTC …Z>
+    seconds: <float>
+    tables:
+      - legacy: <table> | null         # null: an added table
+        target: <schema.table>
+        key: [<column>, ...]           # the checksums' order as resolved (spec D809)
+        read: <int>
+        written: <int>
+        rejected: <int>
+        checksums: {<column>: <md5>}
+        rejects: [{key: {<legacy key column>: <value>}, column: <name> | null, reason: <text>}]
 ```

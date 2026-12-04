@@ -553,9 +553,10 @@ written, until v1.1 is archived.
   or name it as a trap. Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4.
 - **O363** (v1.2, raised 2026-12-03 after chunk 3, D786) — The measured
-  downtime counts whole seconds touched, up to about 1.5 s above the
-  outage's length. Judged against a budget with no tolerance, a play a
-  second under the budget can read over it. Default (proposed): no
+  downtime counts whole seconds touched, from about 1.5 s above the
+  outage's length to about 2 s below it live (D810). Judged against a
+  budget with no tolerance, a play a second under the budget can read
+  over it, and one a second over can read within. Default (proposed): no
   tolerance; budgets and best figures are stated in this count, the
   best figures measured with it (chunk 12, G5), and the feedback says
   the figure is whole seconds touched. Refs:
@@ -648,3 +649,12 @@ the question concerns.
   self-sufficient scenario folder (D23). Pin by address and checksum and
   cache locally? Refs:
   [versions/README.md](versions/README.md#deferred-from-v05-d233-d237).
+- **O366** (v1.2, raised 2026-12-03 at wave 3's preflight, capture W3)
+  — Master spec 8.3 takes the expected figures from the reference
+  migration "at setup", 7.2 compares with the source "as it stood when
+  it stopped taking writes"; producers writing the legacy tables during
+  play make the two differ. Default (proposed, built by chunk 11): the
+  reference runs at setup and again at `gmctl check`, the check using
+  the last run. Alternative: setup only, the missions' legacy tables
+  kept static. Owner's call. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#164-the-reference-migration-and-its-file) §16.4.

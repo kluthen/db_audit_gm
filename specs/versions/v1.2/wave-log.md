@@ -787,3 +787,574 @@ even with their output sent to a file. Splitting 5 into two owners kept
   regenerated in 13a; the `DeprecationWarning` at `model.py:5602`.
 - If v1.1's release gate lands on `dev`, merge `dev` into `v1.2-w3`
   before its gate.
+
+## Wave 3
+
+### Start (2026-12-03 ~20:05)
+
+- `v1.2-w3` cut from `dev` 4dc2d6e9 (worktree
+  `~/work/db_audit_gm-wt/v1.2-w3`), on the owner's "proceed onward".
+- Chunks 8, 9, 10, 11, 12, one owner at a time. Chunk 9 depends on G2
+  (v1.1's fixes to `fill.py`), and v1.1's release gate hasn't run, so
+  chunk 9 is planned last; the preflight says whether it can be built
+  on `dev` as it is.
+- Preflight: spec-writer dispatched for capture W3 (chunks 10, 11, 12)
+  and one verdict per chunk.
+
+### Preflight (spec-writer, 321bc303, plan v7)
+
+- Capture W3 in `panel-interfaces.md` (v7):
+  - §14, the pair image (chunk 10): `PAIR` build arguments, `PG_PAIR`,
+    one volume through `pair_path`, the active cluster in
+    `/var/lib/gm-state/pg-active`, `gm-pg-switch` and `gm-pg-upgrade`;
+  - §15, the change checks and downtime (chunk 11);
+  - §16, the mapping and the expected figures (chunk 12).
+- Rulings D795–D798; O366 open (expected figures at setup or rerun at
+  `gmctl check`; default: rerun at check, chunk 11).
+- Verdicts: every chunk go, with plan corrections applied:
+  - 8: a new per-engine runner for 18 faults; the five provider faults
+    ranged `">=17"` (D798);
+  - 9: can be built on `dev` as it is (D753/D754 already there), G2
+    becomes a re-check after v1.1's gate; it runs `smoke-fake-aging.sh
+    --engine 13` on a throwaway copy of `tarnbeck-outdoor-shop`; adds
+    the `pg_stat_reset_shared(NULL)` fix below 14; depends on 8;
+  - 10: 13's `pair_with: ["19"]`, `model.py` and `localimpl.py` added;
+    the pair doesn't change the layer question;
+  - 11: depends on 12; 12: depends on 10, fixture-change's mapping
+    files added.
+- **Order: 8, 10, 12, 11, 9** (D798).
+- Chunk 5's partial-deploy risk: no wave 3 chunk takes it; chunk 13
+  documents it.
+- For the owner, defaults in force: O366; D796 (shared
+  `/etc/postgresql`, no standby on a pair node in v1.2); D798's
+  provider ranges; chunk 9 before v1.1's release, G2 as a re-check;
+  the layer finding.
+
+### Chunk 8 paused (2026-12-04, WIP on `v1.2-c8-fault-engines`)
+
+- Commits 3d487ecd (8a, WIP) and d46fb616 (8b, complete); not merged;
+  worktree kept. Paused at ~214 tool calls, context ~308k (**over
+  300k**: long runner cycles).
+- Built: the runner `tools/tests/fault-engines-test.sh` (7 groups +
+  `legacy`), the provider faults `>=17`, `shop` engine-aware (a
+  `shop_mv` owner role before 17), heavy-job's evidence for 13, vet-core
+  fixes for 13 (`width_bucket`, `split_part`), the two legacy faults
+  (`pg-public-schema-create` `<15`, `pg-password-md5` `<14`). Unit
+  2180 OK.
+- Runner: 19 passes core, monitor, campaign, reports, lab, legacy
+  (archive and scope to rerun); 13 passes core, monitor, campaign, lab,
+  legacy.
+- **Blockers on 13:**
+  1. load-data's fdw derive step reads as `gm_check`, which on 13 gets
+     its read grants only from `check-psql` (no `pg_read_all_data`):
+     vet-portal's derive fails ("permission denied for table
+     animals"). Fix in `tools/gm/inject.py`, outside the Files line.
+  2. vet-core's load is ~2.8× slower on 13 (785 s against 283 s, JIT
+     off); the 13 `reports` run passed the 30-minute limit.
+- Harness choices for review: unknown settings commented out of the
+  copied confs, `scram-sha-256` written in where unset, +1G disk per
+  host, host-hygiene-only failures as WARN (another project's Docker
+  objects changed), `too-soon`/`error` accepted as smoke-scenario does.
+- Routed to spec-writer: both blockers (plan revision), then a fresh
+  owner resumes.
+
+### Chunk 8's blockers settled (spec-writer, d715964e, plan v8)
+
+- D799: before every sourced run (`sourced_session`: derivations,
+  histories, coherence), a source node below 14 runs the brick's
+  `check-psql` as root on `SELECT 1`, which grants `gm_check` its
+  missing reads; nothing on 14+.
+- D800: a same-output speed-up of vet-core's key-function load (first
+  candidate: `core_request` recomputing `core_consultation`), proved by
+  row hashes of `l_c`, `l_s`, `l_r`, `l_e` before and after on both
+  engines; the runner split so each run stays under 30 minutes. No
+  domain range, no JIT change, no longer test; a run still over 30
+  minutes comes back blocked.
+- D801: the harness choices stay test detail, listed in each run's
+  log; `tools/tests/legacy-faults/` accepted.
+- Chunk 8 gains part 8c (the blockers, the 13 runs, 19's reruns).
+- Note for chunks 14–16: a 13 game on vet-core has a slow setup (~13
+  min of load at the pause); no setup budget in the spec.
+- A fresh owner resumes chunk 8 from the WIP.
+
+### Chunk 8 merged (030578a7)
+
+- 8c bf0447be: D799 in `inject.py` (`give_read_rights()` before every
+  sourced run on a source below 14; 3 tests in `test_coherence.py`);
+  D800 in vet-core's `keys.sql` (15 `vc_*` helpers as PL/pgSQL,
+  `vc_shape` constants); `extract(epoch …)::numeric` in the
+  vet-working-time purpose and its copies (13 returns double
+  precision).
+- **Runner times** (all checks passing; archive and scope end on the
+  WARN rule, another project's Docker objects changed):
+
+  | Run | 13 | 19 |
+  |---|---|---|
+  | core | 51 s | 25 s |
+  | monitor | 36 s | 33 s |
+  | campaign | 400 s | 287 s |
+  | lab | 21 s | 21 s |
+  | reports (s3 too-soon, s7, s8 present) | 1135 s | 788 s |
+  | archive + scope | 867 s | 673 s |
+  | legacy | pass | refused by `fit` (as designed) |
+
+- **vet-core rows** (load_epoch 2026-12-04T08:00Z, offset 6), the same
+  before and after, on 13 and 19: `l_c` 24178
+  `e3c1610ce59dd44cdf82fb7681ce7094`, `l_s` 2439
+  `a8fd0a33e50d9404cd22dd02369fc653`, `l_r` 16351
+  `726f85db742e97e3ee0ec5b09bc69a8d`, `l_e` 673
+  `dd10cae04ed7fc3d94f27fba7632168b`.
+- **vet-core load, bare container:** 13 367 s → 122 s; 19 115 s → 88 s.
+- Ranges for chunk 9: the 18 non-provider faults unranged, the five
+  provider faults `>=17`, the legacy faults `<15` and `<14`.
+- Unit 2183 OK. Deviations (for spec-writer, at the next revision):
+  the purpose files outside Files; D799's tests in `test_coherence.py`;
+  `reports` not split.
+- Risk: a database without PL/pgSQL would refuse `keys.sql`.
+- **Figures** (chunk 8, three agents): 412 tool calls, 77.0M tokens in
+  / 227k out, max context 314k (**over 300k**, the first owner's runner
+  cycles), $28.99.
+- Next: chunk 10.
+
+### Chunk 10 merged (e97145c5)
+
+- 0dd8babf. The pair image `0.7.0-pg13-19` builds with every G3
+  condition asserted (two majors, no 19-jit, no pgCluu, `libpq5` 19.x,
+  13.23-2.pgdg13+2, both majors' extensions).
+- **Stack tests:** pair 374/0 (454 s); 13 334/0 (454 s); 19 405/0
+  (474 s, second run). The first 19 run failed one item ("base
+  backups in the vault: 2"): it spanned 03:30 UTC, when rec's seeded
+  nightly base-backup job fired beside the moved one. A pre-existing
+  wall-clock flake; the gate should avoid that minute.
+- **Upgrade** (pgdata 72 MB): `--check` 1.88 s, `gm-pg-switch off`
+  0.17 s, `pg_upgrade --link` 3.88 s, `gm-pg-switch 19` 1.18 s; write
+  outage 5.23 s (earlier 4.66, 4.72, 4.98 s). After a container
+  restart the node still serves 19.
+- **Images:** pair 463 MB, 13 435 MB, 19 266 MB. The pair shares 5 of
+  10 layers with 13 (base, s6 ×2, 13's install, the empty pair step):
+  19's install adds 28.3 MB plus the usual small per-pin layers. The
+  layer default (accept as built) holds.
+- D799 holds on a pair node without change (`engine_below()` reads the
+  pin's 13; `check-psql` follows the active major).
+- **Deviation, for spec-writer:** `gm-entrypoint` created
+  `pg_stat_statements` in single-user mode, giving it an OID below
+  16384 and no array type, so `pg_dump` skipped it (while dumping its
+  grants) and `pg_upgrade --link` failed. It is now created on a
+  temporary socket-only server. Every engine; clusters created before
+  keep the flaw (games already played).
+- `gm-pg-upgrade` choices within §14.4: always `--retain`, outputs
+  copied to the players' log directory, sockets in `/run/postgresql`,
+  ports 5432/50432 old and 50433 new, initdb without `LANG` (the
+  players' trap), initdb's confs removed.
+- Outside Files: `stack.test.yml`, fixture-engines' `brick.yaml`
+  (`pair_path`), the format's brick template, aldermoor-centre's
+  overview digest.
+- Risks: `gm-pg-switch off` relies on the healthcheck's grace after a
+  first start; a restart mid-`--link` leaves 13 unstartable (the
+  players' recovery, as in real life).
+- Left for the gate: G3 post-change on the pair image, `.tech`.
+- **Figures** (chunk 10): 1 agent, 156 tool calls, 35.7M tokens in /
+  134k out, max context 348k (**over 300k**, stack-test cycles on
+  three images), $11.41.
+- Next: spec-writer notes chunks 8 and 10's deviations; then chunk 12.
+
+### Chunks 8 and 10's deviations recorded (spec-writer, 8ad334cc, plan v9)
+
+- D802 (chunk 8's deviations accepted, Files brought up to date); D803
+  (`pg_stat_statements` on a temporary server, every engine; older
+  clusters not repaired, no v1.2 mission needs them); D804
+  (`gm-pg-upgrade` as built, in W3 §14.4).
+- The wave gate's deltas: the `postgres` stack test never spans 03:30
+  UTC.
+- For the owner, not blocking: an issue to make the stack test
+  independent of the time of day; 0.7.0 images built before e97145c5
+  carry the old entrypoint (rebuilt here); any `brick.yaml` change
+  stales the scenario overview digests.
+- Chunk 12 dispatched (v1.2-c12-mapping).
+
+### Chunk 12 merged (8157bd01)
+
+- 3dea56a1: `tools/gm/mapping.py` (`gmctl mapping render|reference`,
+  `check_source`, `check_handouts`, `revision`, `CHECKSUM_SQL`,
+  `reference_run`, `expected_figures` for chunk 11), the loader's
+  checks, fixture-change's GM keys and rendered handouts.
+- Done when: a stale, digest-less or missing handout refuses; the
+  revision lists added, removed and changed rows ("orders: rows added
+  total_cents"); the reference reproducible on `v12test-ref` (19, two
+  runs, the same checksums; orders 20000 read, 19997 written, 3
+  rejected with their columns).
+- **Reference time** (under the lock): 0.95 s and 0.93 s for 20 000
+  orders and 500 customers.
+- Unit 2213, one failure fixed (`test_aging`'s verb list lacked
+  `mapping`; outside Files); the full suite not rerun after it.
+- **Gap, to spec-writer:** W3 §16.2 and master spec 8.3 make v1 a
+  bastion seed file `mapping-v1.md`; bastion 0.10.0 has no such seed
+  file (brick.yaml, the entrypoint's optional starters, `/docs/`
+  serving). The fixture's seed line is left out. Needs a ruling and a
+  chunk (a bastion change) before the schema mission is played.
+- Also: the reference isn't called at setup yet (§16.4: before the
+  snapshot); the format skill's templates don't describe the GM keys.
+- Risks: legacy enum/domain columns fail the copy loudly; the
+  per-table copies aren't one snapshot while apps write; `COPY FROM
+  PROGRAM` not yet run in a live game; one subtransaction per row is
+  slow on millions of rows.
+- **Figures** (chunk 12): 1 agent, 62 tool calls, 7.2M tokens in / 73k
+  out, max context 170k, $3.63.
+
+### Chunk 12's gap placed (spec-writer, 99d506c2, plan v10)
+
+- D805: new **chunk 17**, "`bastion` 0.10.0: the schema mission's
+  handouts", in wave 3 (no re-pin, no package); order now 8, 10, 12,
+  11, 9, 17; it needs a peek before it starts (inserted after the
+  preflight).
+- D806: the players' `legacy-schema.sql` and `target-schema.sql`
+  (master spec 8.3) are optional bastion seed files in chunk 17 too.
+- D807: the reference at setup is a `game-master-setup` step (chunk
+  13a), with `templates/mapping.yaml` and the three bastion seed lines.
+- D808: chunk 12's Files brought up to date.
+- Chunk 12's risks (enum/domain columns, per-table copies, `COPY FROM
+  PROGRAM` untried live, per-row subtransactions) stay unowned:
+  chunk 16 will meet them; carry them into its brief.
+- Chunk 11 dispatched (v1.2-c11-change-checks).
+
+### Chunk 11 merged (a6319c6e)
+
+- 7ffca2a9 (11a, the change checks: `changes.py`, 7 scripts in
+  `checks/change/`, `check --change`), 54adae79 (11b, `downtime.py`,
+  the two answer-key keys).
+- Done when: the 7 standard checks pass and fail on
+  `v12test-chg-old/new/standby` (7/7, 16 s); a synthetic 86.3 s
+  outage reads 87 s, planned split from unplanned per minute;
+  `downtime-<id>.yaml` key order asserted.
+- **Throwaway game** (copy of fixture-panel, `v12test-chg`): run 2
+  ~8.5 min; the reference reran live (first live `COPY FROM PROGRAM`),
+  `rows-match` passed; downtime "within — write 130 s (budget 300 s,
+  best 30 s), planned 65 s, unplanned 67 s". A 65 s cutover read 63 s
+  (2 s short: the maintenance acts before its `done` mark, and only
+  seconds in which a call ended count); a ~10.2 s stop read 9 s.
+- **For spec-writer:**
+  - `CHANGE_EXPECTED` (W3 §15.2) has no `key`: a mapping `key` other
+    than the primary key would give `rows-match.sh` a false mismatch;
+    no fixture uses one;
+  - D786's bound is stated "up to about 1.5 s above"; live readings
+    can be a few seconds short;
+  - the format skill's answer-key template lacks `consumers` and
+    `degraded_p99_ms` (chunk 13a?);
+  - fixture-panel: `releases/v2` refused (`builders/revenue.py`
+    missing), so cutover-start fails; `orders.insert` fails always,
+    noise in the unplanned figure. The panel stack test (26/26)
+    doesn't reach either.
+- Check limits in the scripts' headers: `old-node-no-writes.sh` runs
+  `on: <from.node>`; replication back counts as writes;
+  `apps-on-target.sh` counts network sessions with a non-tool
+  `application_name`; the checks read every database on the node.
+- Risks: the old-node check's 15 s sample vs statistics flush delay;
+  the window starts at the hand-over minute.
+- **Figures** (chunk 11): 1 agent, 129 tool calls, 22.5M tokens in /
+  112k out, max context 279k, $7.99.
+- G2 still open (`dev` unchanged at 4dc2d6e9): chunk 9 dispatched on
+  `dev` as is (D798), G2 a re-check later. spec-writer dispatched for
+  chunk 11's notes in parallel (docs only).
+
+### Chunk 11's notes recorded (spec-writer, 83b203a2, plan v11)
+
+- D809: a mapping `key` other than the primary key stays; the
+  reference file stores each table's resolved `key`,
+  `CHANGE_EXPECTED` carries it, `rows-match.sh` orders by it.
+- D810: D786's bound restated both ways (about 1.5 s above to about
+  2 s below; further below for a producer calling less than once a
+  second); O363's text updated.
+- D811: fixture-panel fixed at wave 3's gate (the release builders;
+  the producer's roles, identity and grants; the same `db.sql` in
+  fixture-change).
+- D812: the check limits are interface (W3 §15.2); chunk 13a gets the
+  two downtime keys and the standard checks in the format skill.
+- The wave gate gains one coding-executor fix before its runs: D809's
+  key, D810's note in `downtime.py`, D811's fixture.
+
+### Chunk 17's peek (spec-writer, 75250cfd, plan v12): go with corrections
+
+- `model.py` (one call: `_check_mappings` passes the nodes to
+  `mapping.check`) added to Files; the `/docs/` line `mapping-v1
+  mapping-v1.md Mapping v1` and `html-ids`' `%docs` entry spelled out;
+  fixture-change's two `.sql` handouts stated.
+- No collision with the gate fix (D809 in `mapping.py`'s reference
+  writing, D811 in `data/db.sql`); the gate fix also aligns
+  `player/legacy-schema.sql`.
+- Found: fixture-change's `mapping/v1.yaml` maps `orders.placed`
+  (text) where `data/db.sql` has `placed_at` (timestamptz); a reference
+  run on it would fail. The gate fix meets it.
+- Open, optional (owner): whether the loader also requires the two
+  `.sql` seed lines (D806 keeps them optional).
+
+### Chunk 9 merged (5fa16340, merge ff6fd266), one gap
+
+- Engine-aware: `fill.py` (`exporter_sql(major)`: no
+  `pg_stat_checkpointer` or newer slot columns below 17, no
+  `pg_stat_wal` below 14), `cleanrestart.py` (`shared_reset_sql(major)`:
+  named targets below 17 plus `pg_stat_reset_slru(NULL)`; the padding
+  figure cast to `numeric`), `m1_dump.sh`, `tells.sh`, `calibrate.py`;
+  `history.py` comment and tests only. `smoke-fake-aging.sh --engine <e>`
+  on the copy `v12test-fake<e>`.
+- Done when: the 13 copy deploys fake-aged, fills (623 s for 945
+  virtual minutes), restarts clean (29 s), seam 0 findings, tells 10/0;
+  **validates: no** (f3, `scheduler-insert-retry-duplicates`: `check-sql:
+  42501 permission denied for table delivery_events`); the shop on 19
+  unchanged, 54/0.
+- The gap (outside chunk 9's Files): the scheduler brick's `check-sql`
+  reads a 13 database over the network as `gm_check`; 13 has no
+  `pg_read_all_data`, and D799's grants come only from `check-psql`,
+  which `inject.give_read_rights` calls on sourced runs. Any sealed
+  check from a scheduler node on 13 is denied, fake-aged or not.
+  Chunk 8's runner covers postgres faults only. Sent to spec-writer to
+  place (the owner proposes the existing grant called on each below-14
+  database node before sealed checks, in `gmctl check` and the early
+  check).
+- Smoke figures (2026-12-04, armenelos): 19 wall 1703 s, fill 634 s,
+  setup 667 s, history 152 s (2072 series, 7.83M samples, promtool
+  peak 1086 MiB), WAL rate ratio 1.09, 54/0; 13 wall 1636 s, fill
+  623 s, setup 661 s, history 86 s (1987 series, 7.50M samples, peak
+  1091 MiB), 37/2 (both f3), m3 FIGURE ratios 0.986–1.01.
+- Risk: setup 661–667 s on both engines, above `SETUP_MAX` (600 s, a
+  FIGURE, measured 2026-11-20); the start window still held.
+- Left for the gate: the gap's fix and a rerun of the 13 smoke. G2
+  still a re-check after v1.1's release gate (D798).
+- **Figures** (chunk 9): 1 agent, 112 tool calls, 17.7M tokens in /
+  62k out, max context 223k, $10.23.
+
+### Chunk 17 dispatched; chunk 9's gap to spec-writer (2026-12-04)
+
+- Chunk 17 to a coding-leader on `v1.2-c17-schema-handouts` (last of
+  the wave). Its brief leaves D809, D811 and the `orders.placed` /
+  `placed_at` mismatch to the gate fix.
+- spec-writer, in parallel (docs only): place chunk 9's gap (sealed
+  checks from a scheduler node on 13).
+
+### Chunk 9's gap placed (spec-writer, 6d5df935, plan v13)
+
+- D813: `gmctl check` (`checks.check`, so the early and hand-over
+  checks too) gives `gm_check` its read rights once per run, before the
+  first check, on each non-standby database node below 14, through
+  D799's `check-psql`; a node that fails gives one stderr line, the run
+  goes on. Placed in the wave 3 gate fix (`checks.py`, maybe
+  `inject.py`, `test_checks.py`, the postgres brick's `docs/gm.md`).
+- The gate gains `smoke-fake-aging.sh --engine 13` (about 27 min); f3
+  must read present at the early check. Chunk 9's validation on 13 is
+  met there.
+- Chunk 8's runner left as is. Optional, for the owner: a
+  scheduler-fault group on 13 (one game, about 20 min).
+
+### Chunk 17 merged (eca973ca, merge aa2dc092): every chunk of wave 3 merged
+
+- `bastion` 0.10.0 (unreleased, D805): `mapping-v1.md`,
+  `legacy-schema.sql`, `target-schema.sql` optional seed files in the
+  home; `/docs/mapping-v1` rendered after Network overview; `.sql` never
+  rendered. `mapping.check_seed` refuses a scenario with mapping sources
+  whose bastions lack `mapping-v1.md: player/mapping-v1.md` (or that has
+  no bastion); `.sql` lines optional (D806 default). fixture-change has
+  the three seed lines and the two schema handouts.
+- Done when: met. Unit 2263 OK (12 skipped); bastion build ok; bastion
+  stack test 355/0 (a first run left three configs behind, fixed in
+  `CONFIGS`, rerun tore down clean); `request-stack-test.sh` all passed;
+  `publish.py --check-only` clean.
+- Left for the gate fix: `legacy-schema.sql` aligned after D811's
+  `db.sql`; `orders.placed` (text) vs `placed_at` (timestamptz), now
+  visible to players too (`mapping-v1.md` against `legacy-schema.sql`);
+  `target-schema.sql`'s `total_cents` nullable.
+- **Figures** (chunk 17): 1 agent, 75 tool calls, 7.7M tokens in / 31k
+  out, max context 142k, $2.76.
+- Next: the gate fix (D809–D811, D813), then the wave gate.
+
+### Wave 3 gate fix (coding-executor: 7d7ee4f6, e615f680, c353fc5f)
+
+- D809: `key` in the reference run and `CHANGE_EXPECTED`;
+  `rows-match.sh` orders by it (an old run without one falls back to
+  the primary key). D810: `downtime.py` states the bound both ways.
+- D813: `checks.check` grants `gm_check` read rights below 14
+  (`checks.read_rights_nodes`, `inject.give_node_read_rights`).
+- D811: fixture-panel's cause confirmed (`role "shop_app" does not
+  exist`; then `23502 null value in column "id"`); roles, identity
+  restarted at 20001, grants, the releases' `builders/revenue.py`.
+  `panel-stack-test.sh` no longer patches the roles itself.
+- Item 6 (`orders.placed` / `placed_at`): the legacy column made
+  `placed text` (master spec 8.3's "a date stored as text"; the mapping
+  sources, handouts and W3 §16 all describe it); fixture-change's
+  `db.sql` also creates the empty target `sales.orders`; handouts
+  unchanged.
+- Checks: unit 2273 OK (13 skipped, 820 s); panel stack 26/0, press
+  latency median 4313 ms; cutover on a fixture-panel copy deployed v2
+  (`reload status=ok`), 4 `orders.insert` errors, all inside the
+  outage; fixture-change's reference 1.83 s (20 000 rows, 0 rejected);
+  change/reference Docker tests 10 OK; `publish.py --check-only` clean.
+- Left: fixture-change's README still says `placed_at`;
+  `bricks/scheduler/docs/gm.md` states D786's bound one way only. Both
+  go to the gate.
+
+### Wave 3 gate (coding-executor, armenelos, 2026-12-04 10:00–12:59 UTC, at 3d058e55): one item fails
+
+- Pass:
+  - unit 2273 OK (13 skipped); scheduler unit 136 OK;
+  - `sh -n` 401 files, `perl -c` 23, `py_compile` 520, all clean;
+  - postgres stack 19 405/0 (563 s), 13 334/0 (563 s), pair 374/0
+    (636 s); bastion 355/0 (489 s);
+  - GM smoke 19/19 (GM verdict PASS, $0.37);
+  - provider 37/0, request 28/0;
+  - panel 26/0, press latency median 4802 ms;
+  - `fault-engines-test.sh 13` on core, monitor, campaign and lab:
+    13/13 in 379 s (the whole runner is about 2500 s, over the bound).
+- Images: `0.7.0`/`-pg19` 274 MB, `-pg13` 435 MB, `-pg13-19` 463 MB,
+  `bastion:0.10.0` 190 MB.
+- `smoke-fake-aging.sh --engine 13`, twice: 38/1 both times.
+  - f3 now present at the early check (122 and 112 duplicate rows),
+    so D813 works.
+  - The FAIL is the autovacuum tell on `products`. Without
+    `--reference` it is judged by the fallback ceiling (dirtied ÷
+    threshold + 1): 129 against 128, then 143 against 129.
+  - Systematic: run R itself would break this ceiling. On 19 the
+    reference rule (×0.5–×2) judges it. Chunk 9's run passed close to
+    the line.
+  - Changing the rule is stated behaviour (D596's lineage): sent to
+    spec-writer.
+  - Figures: wall 1687/1696 s, fill 630/678 s, setup 668/717 s,
+    clean-restart 27/29 s, history 1995 series, 7.53M samples.
+- Commit 3d058e55: fixture-change's README; `bricks/scheduler/docs/gm.md`
+  states D786's bound both ways (D810).
+- Slip: the scheduler unit tests (one build, one container) ran
+  outside the lock beside the pg13 stack test. No collision.
+
+### The 13 autovacuum tell settled (spec-writer, 924c1cfa, plan v14)
+
+- D814 (technical, not the owner's): without run R, a table's
+  autovacuum ceiling is twice its dirtied rows over its threshold, plus
+  one. The ×1 was an implementer's choice at v0.6 that R itself breaks.
+  The floor, the rule with R (D596) and `--reference` are unchanged.
+  `products` on 13 gets about 255. Chunk 9's text now says R was
+  recorded on 18.
+- A second gate fix (`tells.sh`, `tools/fake_aging/README.md`, the
+  smoke's comments) went to a coding-executor, with one rerun of the
+  13 fake-aging smoke. G3 post-change is running in parallel.
+
+### G3 post-change at wave 3 (security-advisor, .tech 1980ea51): CLEAR
+
+- Pair image `0.7.0-pg13-19` (157 packages) meets every preflight
+  condition: 13.23-2.pgdg13+2; 19's server half identical to the 19
+  image's; `libpq5` 19; `libllvm19` unpinned (JIT for 13 only); only
+  majors 13 and 19; no pgCluu. Nothing new on NVD or OSV. The pair has
+  no `.tech` entry of its own (it is noted on the engine entries).
+- OpenSSL DSA-6682-1 (3.5.10-1~deb13u1) came out today.
+  - The rebuilt 19 image has it.
+  - The 13 image, the pair and `bastion` 0.10.0 still have 3.5.9:
+    the gate's builds reused cached layers, not `--no-cache`.
+  - New CVE-2026-120666 (AES-SIV) is unreachable and fixed in 3.5.10.
+  - The OpenSSL acceptance's review is now due (its trigger was the
+    first trixie openssl DSA). For the owner.
+- Owner, proposed:
+  - rebuild every brick `--no-cache --pull`, with `LIBSSL_FLOOR`
+    raised to 3.5.10-1~deb13u1 in the `postgres` and `health-check`
+    Dockerfiles;
+  - keep the acceptance for the two still-open CVEs only
+    (CVE-2026-121481, CVE-2026-95690), review 2027-02-01;
+  - before wave 3's merge or at the next rebuild: the owner's call,
+    not a blocker;
+  - optional, still open: D648 for an end-of-life 13.
+- `cve-watch check` counts are identical to wave 2's gate.
+
+### Wave 3 gated (2026-12-04): the 13 rerun passes
+
+- D814's fix 717c0fbe. Rerun of `smoke-fake-aging.sh --engine 13`
+  (13:31–13:59 UTC): 39 passed, 0 failed. `products`: 137 runs, at
+  most 256 (the old ceiling 129). f3 present at the early check (102
+  duplicate rows). Wall 1690 s, fill 683 s, setup 722 s (the 600 s
+  bound is a FIGURE), clean-restart 29 s, history 1985 series, 7.50M
+  samples. `m3_profile.py`'s own line 4/1 is a FIGURE on 13, never
+  judged (backends corr 0.53, max tx duration 137 s against R's
+  44.7 s).
+- `doc-ids compare dev v1.2-w3`: 0 collisions.
+- Owner, 2026-12-04 ~13:40 UTC: "ok commit merge cleanup push when the
+  test is done". Wave 3 merges into `dev` and `dev` is pushed (wave 2
+  with it).
+- Owner, ~14:00 UTC:
+  - a joint v1.1 + v1.2 release test later this weekend, after v1.2,
+    with at most 8 h of real aging, played by an agent;
+  - wave 4 goes ahead now;
+  - OpenSSL agreed: the release test's from-scratch rebuild is the
+    fix; `postgres`' `LIBSSL_FLOOR` goes to 3.5.10-1~deb13u1 in
+    wave 4; health-check's waits for its next version; the acceptance
+    is renewed for CVE-2026-121481 and -95690 only, review 2027-02-01.
+
+#### Wave 3 figures
+
+### v1.2 wave 3
+
+- Time: 2026-12-03 22:20 → 2026-12-04 14:59 (16h38)
+- Agents: 20 · tool calls: 1,531 · model turns: 1,550
+- Tokens in: 227.5M (fresh 3k, cache write 6.1M, cache read 221.4M) · out: 1.0M
+- Max context: 348k (coding-leader: v1.2 chunk 10: pair image)
+- Cost: $96.18 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: a413199b, a8d5c5f5
+
+### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 7 | 914 | 165.4M | 618k | $63.67 | 66% | 348k |
+| spec-writer | 8 | 281 | 24.1M | 191k | $12.49 | 13% | 204k |
+| coding-executor | 3 | 225 | 21.6M | 93k | $10.37 | 11% | 183k |
+| driver (top level) | 1 | 78 | 14.0M | 86k | $8.30 | 9% | 202k |
+| security-advisor | 1 | 33 | 2.3M | 18k | $1.36 | 1% | 110k |
+
+### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 3 | 412 | 77.0M | 227k | $28.99 | 30% | 314k |
+| 9 | 1 | 112 | 17.7M | 62k | $10.23 | 11% | 223k |
+| 10 | 1 | 156 | 35.7M | 134k | $11.41 | 12% | 348k |
+| 11 | 1 | 129 | 22.5M | 112k | $7.99 | 8% | 279k |
+| 12 | 1 | 62 | 7.2M | 73k | $3.63 | 4% | 170k |
+| 17 | 1 | 75 | 7.7M | 31k | $2.76 | 3% | 142k |
+| outside chunks |  |  |  |  | $31.17 | 32% |  |
+
+### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 18 | 1% |  | 19k |
+| doc-get | 30 | 2% |  | 108k |
+| plan | 117 | 8% | 28 | 321k |
+| spec | 57 | 4% | 2 | 176k |
+| other docs | 140 | 9% | 27 | 305k |
+| source | 482 | 31% | 63 | 1.2M |
+| git | 83 | 5% |  | 147k |
+| shell other | 570 | 37% | 69 | 895k |
+| skills | 4 | 0% |  | 144 |
+| other files | 10 | 1% | 2 | 39k |
+| other tools | 20 | 1% |  | 4k |
+
+### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.2 chunk 10: pair image | 156 | 348k | $11.41 |
+| ! coding-leader | v1.2 chunk 8: faults per engine | 221 | 314k | $19.56 |
+| coding-leader | v1.2 chunk 11: change checks | 129 | 279k | $7.99 |
+| coding-leader | v1.2 chunk 8 resume (8c) | 159 | 248k | $8.09 |
+| coding-leader | v1.2 chunk 9: fake aging on 13 | 112 | 223k | $10.23 |
+(! = over 300k tokens of context)
+
+Over 300k: chunk 10 (348k: long stack-test output on three images
+read in full before the practical note was added to briefs) and chunk
+8's first owner (314k: paused on the two 13 blockers, resumed fresh).
+
+#### For wave 4's driver
+
+- Rulings D795–D814; next free after D814 / O366.
+- Open, defaults in force: O356–O366, O365 (G7, blocks 13a); D648
+  for an end-of-life 13 (optional); the Roll back retry; the loader
+  requiring the `.sql` seed lines (optional, D806 default); a
+  scheduler-fault group on 13 in chunk 8's runner (optional).
+- Into wave 4's briefs:
+  - chunk 12's risks go to chunk 16;
+  - chunk 13a gets D812's downtime keys and standard checks;
+  - D814's ceiling;
+  - `postgres`' `LIBSSL_FLOOR` raised (owner, OpenSSL).
+- G2 is folded into the joint release test (owner, 2026-12-04).
+  spec-writer records that with the release-test plan.
+- The scheduler's unit tests use Docker: run them under the lock.

@@ -12,6 +12,9 @@
 #         -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 --build-arg ENGINE=19 \
 #         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
 #   (--pull: the base's security updates, v1.1 G4)
+#   for a pair (capture W3 §14.1), the engine's arguments, then PAIR,
+#   PAIR_SOURCE and the pair entry's packages as PAIR_<NAME>, tagged
+#   <version>-<suffix>-<pair> alone (127.0.0.1:5000/dbagm/postgres:0.7.0-pg13-19).
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -171,6 +174,62 @@ RUN set -eux; \
     # brick.yaml mounts the secret monitoring_password with postgres' gid
     test "$(id -u postgres):$(id -g postgres)" = "100:102"
 
+# The pair (capture W3 §14.1; master spec 5.3, 8.2): PAIR, the second
+# engine, its source and packages (brick.yaml's pair entry), declared after
+# the engine's install so the engine's layer is shared by its image and its
+# pair; empty on a single-engine image, where this step does nothing. The
+# pair's server, client and extensions at their pins, so pg_upgrade --check
+# finds both majors' builds (G3, v1.2 wave 3); pgCluu stays out of the pair
+# image (G3: PAIR_PG_CLUU_PACKAGE is not installed), as does the pair's JIT
+# (--no-install-recommends). Both majors' servers present, no third major.
+ARG PAIR=
+ARG PAIR_SOURCE=
+ARG PAIR_PG_PACKAGE=
+ARG PAIR_PG_CRON_PACKAGE=
+ARG PAIR_PG_AUDIT_PACKAGE=
+ARG PAIR_PG_CLUU_PACKAGE=
+RUN set -eux; \
+    if [ -z "${PAIR}" ]; then exit 0; fi; \
+    case "${PAIR}" in *[!0-9]*) echo "PAIR ${PAIR}: not a major" >&2; exit 1 ;; esac; \
+    if [ "${PAIR}" = "${ENGINE}" ]; then echo "PAIR ${PAIR}: the engine itself" >&2; exit 1; fi; \
+    case "${PAIR_SOURCE}" in pgdg) ;; *) echo "PAIR_SOURCE ${PAIR_SOURCE}: only pgdg is built" >&2; exit 1 ;; esac; \
+    export DEBIAN_FRONTEND=noninteractive; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        "postgresql-${PAIR}${PAIR_PG_PACKAGE:+=${PAIR_PG_PACKAGE}}" "postgresql-client-${PAIR}${PAIR_PG_PACKAGE:+=${PAIR_PG_PACKAGE}}" \
+        "postgresql-${PAIR}-cron=${PAIR_PG_CRON_PACKAGE}" \
+        "postgresql-${PAIR}-pgaudit=${PAIR_PG_AUDIT_PACKAGE}"; \
+    rm -rf /var/lib/apt/lists/*; \
+    for m in "${ENGINE}" "${PAIR}"; do \
+        test -x "/usr/lib/postgresql/$m/bin/postgres"; \
+        test -x "/usr/lib/postgresql/$m/bin/initdb"; \
+        test -f "/usr/lib/postgresql/$m/lib/pg_stat_statements.so"; \
+        test -f "/usr/lib/postgresql/$m/lib/pg_cron.so"; \
+        test -f "/usr/lib/postgresql/$m/lib/pgaudit.so"; \
+        case "$(dpkg-query -W -f '${Version}' "postgresql-$m")" in "$m".*) ;; *) exit 1 ;; esac; \
+        case "$(dpkg-query -W -f '${Version}' "postgresql-client-$m")" in "$m".*) ;; *) exit 1 ;; esac; \
+    done; \
+    test -x "/usr/lib/postgresql/${PAIR}/bin/pg_upgrade"; \
+    if [ -n "${PAIR_PG_PACKAGE}" ]; then \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-${PAIR}")" = "${PAIR_PG_PACKAGE}"; \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-client-${PAIR}")" = "${PAIR_PG_PACKAGE}"; \
+    fi; \
+    if [ -n "${PG_PACKAGE}" ]; then \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-${ENGINE}")" = "${PG_PACKAGE}"; \
+    fi; \
+    test "$(dpkg-query -W -f '${Version}' "postgresql-${PAIR}-cron")" = "${PAIR_PG_CRON_PACKAGE}"; \
+    test "$(dpkg-query -W -f '${Version}' "postgresql-${PAIR}-pgaudit")" = "${PAIR_PG_AUDIT_PACKAGE}"; \
+    case "$(dpkg-query -W -f '${Version}' libpq5)" in "${LIBPQ_MAJOR}".*) ;; *) exit 1 ;; esac; \
+    others=$(dpkg-query -W -f '${Package} ${Status}\n' 'postgresql-[0-9]*' 'postgresql-client-[0-9]*' 2>/dev/null \
+        | awk -v a="${ENGINE}" -v b="${PAIR}" '/ok installed$/ { ok = 0; \
+            for (i = 1; i <= 2; i++) { m = (i == 1) ? a : b; \
+                if ($1 == "postgresql-" m || $1 == "postgresql-client-" m || index($1, "postgresql-" m "-") == 1) ok = 1 } \
+            if (!ok) print $1 }'); \
+    if [ -n "$others" ]; then echo "a third major's packages: $others" >&2; exit 1; fi; \
+    if dpkg-query -W -f '${Status}' "postgresql-${PAIR}-jit" 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+    if dpkg-query -W -f '${Status}' pgcluu 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+    test "$(ls /usr/lib/postgresql | sort -n | tr '\n' ' ')" = "$(printf '%s\n' "${ENGINE}" "${PAIR}" | sort -n | tr '\n' ' ')"
+
 # Accounts: `player` (SSH by key only, member of `pgconf`, which owns the
 # configuration with `postgres`); `postgres` comes from the package.
 RUN set -eux; \
@@ -191,8 +250,8 @@ RUN set -eux; \
     # log directory (volume `pglog`): files readable by the players' group
     rm -rf /var/log/postgresql; \
     install -d -o postgres -g pgconf -m 2750 /var/log/postgresql; \
-    # PGDATA (volume `pgdata`)
-    install -d -o postgres -g postgres -m 0700 "/var/lib/postgresql/${ENGINE}/data"; \
+    # PGDATA (volume `pgdata`); on a pair image both majors' (capture W3 §14.2)
+    for m in "${ENGINE}" ${PAIR}; do install -d -o postgres -g postgres -m 0700 "/var/lib/postgresql/$m/data"; done; \
     # fixed in-container paths for seeds, secrets, protected configs, validator
     install -d -m 0755 /opt/gm /opt/gm/seed /opt/gm/secrets /opt/gm/protected /opt/gm/validator /usr/local/lib/gm; \
     # read-only root: temporary files live under /run (see gm-entrypoint)
@@ -209,6 +268,7 @@ RUN set -eux; \
         /etc/ssh/sshd_config /etc/sudoers.d/gm-player /etc/motd /etc/profile.d/gm-postgres.sh; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-db /usr/local/sbin/gm-restart-db \
         /usr/local/sbin/gm-validate /usr/local/sbin/gm-crontab /usr/local/lib/gm/healthcheck \
+        /usr/local/sbin/gm-pg-switch /usr/local/sbin/gm-pg-upgrade \
         /opt/gm/validator/validate.sh /usr/local/bin/vault-post \
         /etc/s6-overlay/s6-rc.d/postgres/run /etc/s6-overlay/s6-rc.d/sshd/run /etc/s6-overlay/s6-rc.d/cron/run; \
     # root only: the GM check role's psql (its secret is root's alone), the
@@ -216,9 +276,16 @@ RUN set -eux; \
     chmod 0700 /usr/local/lib/gm/check-psql /usr/local/sbin/gm-snapshot-db /usr/local/lib/gm/clone-standby; \
     perl -c /usr/local/bin/vault-post; \
     chmod 0644 /etc/ssh/sshd_config /etc/motd /etc/profile.d/gm-postgres.sh; \
-    # the motd names the image's engine
-    sed -i "s/@PG_MAJOR@/${ENGINE}/" /etc/motd; \
+    # the motd names the image's engine; on a pair image its pair and the
+    # upgrade's wrappers, which a single-engine image's motd leaves out
+    sed -i "s/@PG_MAJOR@/${ENGINE}/g" /etc/motd; \
+    if [ -n "${PAIR}" ]; then \
+        sed -i -e "s/@PG_PAIR@/${PAIR}/g" -e 's/^@PAIR@//' /etc/motd; \
+    else \
+        sed -i '/^@PAIR@/d' /etc/motd; \
+    fi; \
     grep -q "PostgreSQL ${ENGINE} database node" /etc/motd; \
+    if grep -q '@P' /etc/motd; then exit 1; fi; \
     chmod 0440 /etc/sudoers.d/gm-player; \
     visudo -c
 
@@ -248,6 +315,7 @@ RUN set -eux; \
     ln -s /run/gm-accounts/sudoers-gm-player /etc/sudoers.d/gm-player
 
 ENV PG_MAJOR=${ENGINE} \
+    PG_PAIR=${PAIR} \
     S6_READ_ONLY_ROOT=1 \
     S6_BEHAVIOUR_IF_STAGE2_FAILS=2 \
     S6_SERVICES_GRACETIME=8000 \

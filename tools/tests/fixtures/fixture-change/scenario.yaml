@@ -2,7 +2,9 @@
 # 8.3; capture W1 §4, §5). Not a game, never deployed:
 # fixture-v06-refusals' bastion, db and producer, with an issue expecting
 # change (I2) and the answer key's change entry naming it, a
-# schema-mapping mission on db (mapping/v1.yaml, mapping/v2.yaml), and a
+# schema-mapping mission on db (mapping/v1.yaml, mapping/v2.yaml, their
+# handouts rendered by `gmctl mapping render`, v1.2 chunk 12, the first
+# and the two schemas on the bastion, chunk 17), and a
 # scheduled handout, the revised mapping, delivered at handover+40m. Its
 # difficulty counts its three fault instances and the change's three.
 # Loaded by tools/tests/test_model.py, the base its refusal tests change.
@@ -76,6 +78,9 @@ nodes:
       story.md: player/story.md
       issues.md: player/issues.md
       partners.md: player/partners.md
+      mapping-v1.md: player/mapping-v1.md
+      legacy-schema.sql: player/legacy-schema.sql
+      target-schema.sql: player/target-schema.sql
     knobs: []
 
   - name: db
@@ -128,8 +133,14 @@ nodes:
               description: 500 customers (id, name); primary key on id.
             - name: orders
               description: >-
-                20 000 orders (id, customer_id, placed_at, total); primary key
-                on id, index orders_customer_id_idx on customer_id.
+                20 000 orders (id, customer_id, placed, total), placed the
+                order's time as text, dd/mm/yyyy hh:mi in the customer's time;
+                primary key on id, an identity, index orders_customer_id_idx on
+                customer_id.
+            - name: sales.orders
+              description: >-
+                the target schema's orders (order_id, placed_at, total_cents),
+                installed and empty; primary key on order_id.
 
   - name: producer
     brick:

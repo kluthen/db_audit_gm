@@ -142,7 +142,8 @@ would run it.
 
 ## Applying changes
 
-You may run exactly four commands with `sudo`; the first three take no
+You may run exactly four commands with `sudo`, six on a node with two
+PostgreSQL versions (see "Upgrading in place"); the first three take no
 arguments:
 
 | Command | Does |
@@ -151,6 +152,30 @@ arguments:
 | `sudo gm-restart-db` | Checks that the configuration loads, then restarts PostgreSQL. It refuses to restart if the files do not load, so a typo does not take the server down. Your SSH session stays open. |
 | `sudo gm-validate` | Runs the public validator. |
 | `sudo gm-crontab -l`, `sudo gm-crontab <file>` | Lists or replaces the node's crontab (see "The cron daemon"). |
+
+## Upgrading in place
+
+Some nodes carry two PostgreSQL major versions: the one serving, and a
+newer one installed beside it, so that you can upgrade with
+`pg_upgrade`. The login message says so. Both clusters live under
+`/var/lib/postgresql`, `<major>/data` each; the newer one's directory is
+empty until you initialise it. Both use the same configuration,
+`/etc/postgresql`. You get no `postgres` shell: two commands run the
+steps as `postgres` for you, within those two directories.
+
+| Command | Does |
+|---|---|
+| `sudo gm-pg-switch` | Prints the active cluster, the two versions and whether the server runs. |
+| `sudo gm-pg-switch off` | Stops the server: the node serves nothing until you switch again (or the container restarts, which starts the active cluster). |
+| `sudo gm-pg-switch <major>` | Makes `<major>`'s cluster the active one and starts it; its directory must hold a cluster. Exit 1 if it does not accept connections within a minute (its log says why). |
+| `sudo gm-pg-upgrade initdb [options]` | Runs the newer version's `initdb` into its empty directory. Options: the cluster's shape only (checksums, encoding, locale and providers, authentication methods, the superuser's name, WAL segment size, group access, `--no-sync`). |
+| `sudo gm-pg-upgrade pg_upgrade [options]` | Runs the newer version's `pg_upgrade` from the older cluster to the newer, the binaries and directories set for you. Options: `--check`, `--link`, `--copy`, `--clone`, `--copy-file-range`, `--swap`, `--jobs`, `--verbose`, `--retain`. Its output and the scripts it writes are copied to `/var/log/postgresql/pg_upgrade/<time>/`, which you can read. |
+| `sudo gm-pg-upgrade discard` | Empties the newer version's directory, while the older cluster is the active one. |
+
+An option outside these lists, or a path, is refused, and the refusal
+lists what is allowed. `pg_upgrade` itself tells you which servers must
+be stopped. `psql` and the other client tools are the newest version's
+and talk to both.
 
 ## The validator
 

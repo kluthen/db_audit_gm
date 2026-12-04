@@ -75,7 +75,9 @@ The story as the players read it: `player/story.md`.
   8080).
 - **Seed files**: `README.md` → `player/README.md`; `story.md` →
   `player/story.md`; `issues.md` → `player/issues.md`; `partners.md` →
-  `player/partners.md`.
+  `player/partners.md`; `mapping-v1.md` → `player/mapping-v1.md`;
+  `legacy-schema.sql` → `player/legacy-schema.sql`; `target-schema.sql`
+  → `player/target-schema.sql`.
 
 Resources (absolute, never recomputed per playground):
 
@@ -124,7 +126,8 @@ Data, restored from `data/db.sql`:
   | Table | Holds |
   |---|---|
   | `customers` | 500 customers (id, name); primary key on id. |
-  | `orders` | 20 000 orders (id, customer_id, placed_at, total); primary key on id, index orders_customer_id_idx on customer_id. |
+  | `orders` | 20 000 orders (id, customer_id, placed, total), placed as text (dd/mm/yyyy hh:mi, Europe/Paris); primary key on id, index orders_customer_id_idx on customer_id. |
+  | `sales.orders` | Empty: the target table (order_id, placed_at, total_cents), installed by the application team; primary key on order_id. |
 
 #### Node `producer`
 
@@ -308,7 +311,9 @@ None.
 
 - **Starter pack**, shipped to the bastion: `player/README.md` (topology,
   node names, rules, DO NOT TAMPER list, how to run the validator),
-  `player/story.md`, `player/issues.md`, the partners `player/partners.md`.
+  `player/story.md`, `player/issues.md`, the partners `player/partners.md`,
+  the mapping `player/mapping-v1.md` and the schemas
+  `player/legacy-schema.sql` and `player/target-schema.sql`.
   It does not carry this document's warning, and nothing in it names a
   hidden fault or an answer.
 - **Node files**, delivered as Swarm configs:

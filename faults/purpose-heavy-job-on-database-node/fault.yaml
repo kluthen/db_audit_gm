@@ -127,7 +127,11 @@ evidence:
     source: the statistics' reset times
     how: >-
       psql -d postgres -c 'SELECT stats_reset FROM pg_stat_statements_info'
-      -c 'SELECT stats_reset FROM pg_stat_checkpointer' -c 'SELECT pg_postmaster_start_time()'
+      -c 'SELECT stats_reset FROM pg_stat_checkpointer' -c 'SELECT pg_postmaster_start_time()';
+      before PostgreSQL 17 the checkpoint counters' reset is pg_stat_bgwriter's
+      stats_reset, and on 13, which has no pg_stat_statements_info, the
+      database statistics' (SELECT stats_reset FROM pg_stat_database WHERE
+      datname IS NULL)
     shows: >-
       the query and checkpoint statistics reset at the incident's second,
       while the postmaster's start time is the node's first start

@@ -124,6 +124,14 @@
 #     handout announced at the home's top, and a route named panel refused;
 #     before the panel, no Control panel on the home, /panel/ and
 #     /docs/panel 404, the panel service down.
+#   - 0.10.0, a schema mission's handouts (v1.2 master spec 8.3; W3 §16.2;
+#     spec D806): in the games above, no mapping-v1.md, legacy-schema.sql
+#     or target-schema.sql, no /docs/mapping-v1; with the panel, the three
+#     optional seed files mounted (tests/fixtures/mapping-v1.md,
+#     legacy-schema.sql, target-schema.sql) and the starter marker removed:
+#     the three in the home, /docs/mapping-v1 rendered (its link to
+#     mapping-v1.md rewritten) and linked under Documents after the issues,
+#     no page for the .sql files.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), both images built locally:
@@ -150,7 +158,7 @@ PORT=${GMTEST_BASTION_PORT:-22222}
 WPORT=${GMTEST_BASTION_WEB_PORT:-28080}
 export GMTEST_BASTION_PORT=$PORT GMTEST_BASTION_WEB_PORT=$WPORT
 LABEL=dbagm.test=chunk3-bastion
-CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream fogbank_state panel_state starter_panel"
+CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream fogbank_state panel_state starter_panel starter_mapping starter_legacy starter_target"
 SECRETS="player_ssh_key player_ssh_pubkey dba_password tools_password monitoring_password http_demo_customer fogbank_admin_password"
 FOGBANK_STATE=$HERE/fixtures/fogbank-state.json
 PANEL_STATE=$HERE/fixtures/panel-state.json
@@ -248,6 +256,9 @@ docker config create -l "$LABEL" "${STACK}_stub_upstream" "$HERE/fixtures/stub-u
 docker config create -l "$LABEL" "${STACK}_fogbank_state" "$FOGBANK_STATE" >/dev/null
 docker config create -l "$LABEL" "${STACK}_panel_state" "$PANEL_STATE" >/dev/null
 docker config create -l "$LABEL" "${STACK}_starter_panel" "$HERE/fixtures/panel.md" >/dev/null
+docker config create -l "$LABEL" "${STACK}_starter_mapping" "$HERE/fixtures/mapping-v1.md" >/dev/null
+docker config create -l "$LABEL" "${STACK}_starter_legacy" "$HERE/fixtures/legacy-schema.sql" >/dev/null
+docker config create -l "$LABEL" "${STACK}_starter_target" "$HERE/fixtures/target-schema.sql" >/dev/null
 
 docker secret create -l "$LABEL" "${STACK}_player_ssh_key" "$tmp/id" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_player_ssh_pubkey" "$tmp/id.pub" >/dev/null
@@ -847,7 +858,8 @@ if B4=$(wait_healthy "$BASTION" "$B"); then
 else
     fail "bastion without a data policy, partners or register did not become healthy"
 fi
-for f in data-policy.md partners.md data-register.md network-overview.md; do
+for f in data-policy.md partners.md data-register.md network-overview.md \
+         mapping-v1.md legacy-schema.sql target-schema.sql; do
     check "no $f in the starter pack" sh -c "! docker exec $B test -e /opt/gm/starter/$f"
     check "no ~/$f in the home" sh -c "! docker exec $B test -e /home/player/$f"
 done
@@ -871,7 +883,8 @@ done
 [ -z "$dead" ] && pass "no dead link on that home (each answers 200; /other/ is the down route)" \
     || fail "dead links:$dead"
 bad=
-for p in /docs/data-policy /docs/partners /docs/data-register /docs/network-overview; do
+for p in /docs/data-policy /docs/partners /docs/data-register /docs/network-overview \
+         /docs/mapping-v1 /docs/legacy-schema /docs/target-schema; do
     code=$(web "$URL$p")
     [ "$code" = 404 ] || bad="$bad $p:$code"
 done
@@ -1488,10 +1501,16 @@ fi
 # server, render's initial state mounted in place of Fogbank's. No loop
 # here (chunk 5's): the presses stay in the spool, and the state is written
 # by hand as the loop would write it (W2 §9.1: whole, through a rename).
+# With it, a schema mission's three seed files (W3 §16.2), the starter
+# marker removed so this start copies them.
 info "a game with a control panel and no Fogbank server: the panel's initial state mounted"
+gm rm -f /home/player/.gm-starter-copied
 docker service update --detach --config-rm "${STACK}_fogbank_state" \
     --config-add "source=${STACK}_panel_state,target=/opt/gm/panel/initial-state.json,uid=0,gid=0,mode=0444" \
     --config-add "source=${STACK}_starter_panel,target=/opt/gm/starter/panel.md,uid=0,gid=0,mode=0444" \
+    --config-add "source=${STACK}_starter_mapping,target=/opt/gm/starter/mapping-v1.md,uid=0,gid=0,mode=0444" \
+    --config-add "source=${STACK}_starter_legacy,target=/opt/gm/starter/legacy-schema.sql,uid=0,gid=0,mode=0444" \
+    --config-add "source=${STACK}_starter_target,target=/opt/gm/starter/target-schema.sql,uid=0,gid=0,mode=0444" \
     "$BASTION" >/dev/null 2>&1
 if B9=$(wait_healthy "$BASTION" "$B"); then
     pass "bastion with a control panel healthy ($B9)"
@@ -1811,6 +1830,32 @@ code=$(web "$URL/docs/panel")
     && grep -qF 'How buttons behave' "$tmp/b" && grep -qF 'What the panel does not do' "$tmp/b" \
     && pass "/docs/panel (the generic page) and /docs/panel-game (the seed file) served" \
     || fail "/docs/panel $code, /docs/panel-game $c2"
+# A schema mission's handouts (v1.2 master spec 8.3; W3 §16.2; spec D806).
+ok=1
+for f in mapping-v1.md legacy-schema.sql target-schema.sql; do
+    [ "$(pb cat "$f" 2>&1)" = "$(cat "$HERE/fixtures/$f")" ] || ok=0
+done
+[ "$ok" = 1 ] && pass "mapping-v1.md, legacy-schema.sql and target-schema.sql copied into the home" \
+    || fail "the schema mission's handouts in the home"
+web "$URL/" >/dev/null
+w=$(homelinks "$tmp/b")
+section "$tmp/b" documents | grep -qF '<a href="/docs/mapping-v1">Mapping v1</a>' \
+    && printf '%s\n' "$w" | grep -qF '/docs/issues /docs/mapping-v1 /docs/bricks/' \
+    && ! printf '%s\n' "$w" | grep -q 'schema' \
+    && pass "the home: Mapping v1 under Documents, after the issues, nothing for the .sql files ($w)" \
+    || fail "the home with the schema handouts: $w"
+code=$(web "$URL/docs/mapping-v1")
+[ "$code" = 200 ] && grep -qF '<h1 id="mapping-v1">Mapping v1</h1>' "$tmp/b" \
+    && grep -qF '<a href="/docs/mapping-v1">this page</a>' "$tmp/b" \
+    && grep -qF '<td>placed_at</td>' "$tmp/b" \
+    && pass "/docs/mapping-v1 rendered from the seed file, its table, its link to mapping-v1.md rewritten" \
+    || fail "/docs/mapping-v1: $code $(grep -e '<h1' -e 'href' "$tmp/b" | head -5)"
+bad=
+for p in /docs/legacy-schema /docs/target-schema /docs/legacy-schema.sql /docs/target-schema.sql; do
+    code=$(web "$URL$p")
+    [ "$code" = 404 ] || bad="$bad $p:$code"
+done
+[ -z "$bad" ] && pass "no page for the .sql handouts (404)" || fail "the .sql handouts' pages:$bad"
 # A loop's write (W2 §9.1: whole, through a rename): the page and the
 # home follow within seconds.
 docker exec -i "$B" sh -c 'cat > /run/panel/.state.json.tmp && chmod 0444 /run/panel/.state.json.tmp \

@@ -656,7 +656,7 @@ class TestComposedSteps(unittest.TestCase):
             stdin = stdin.read()
         if isinstance(stdin, bytes):
             stdin = stdin.decode()
-        run = {"node": node, "user": user, "stdin": stdin, "argv": list(argv or ())}
+        run = {"node": node, "user": user, "stdin": stdin or "", "argv": list(argv or ())}
         self.runs.append(run)
         code, out, err = self.answer(run)
         return execnode.ExecResult(node, user, f"{node}.ctr", code, out, err)
@@ -821,6 +821,53 @@ class TestComposedSteps(unittest.TestCase):
         self.assertIn("ALTER ROLE gm_check SET log_temp_files = '-1';", on_records)
         self.assertIn('GRANT CONNECT ON DATABASE "clinic" TO gm_check;', on_records)
         self.assertTrue(on_records.startswith(inject.UNSEEN_SQL))
+
+    def test_a_source_below_14_gives_gm_check_its_read_rights_before_each_sourced_run(self):
+        """Spec D799: before every derivation, history and check reading a
+        source below 14, check-psql as root on that node; none on 19."""
+        self.impl["nodes"]["records"]["brick"] = {"id": "postgres", "version": "0.7.0",
+                                                  "engine": "13"}
+        self.impl["nodes"]["partners-db"]["brick"] = {"id": "postgres", "version": "0.7.0",
+                                                      "engine": "19"}
+        self.load()
+        grants = [i for i, r in enumerate(self.runs) if r["argv"][:1] == [inject.CHECK_PSQL]]
+        sourced = [i for i, r in enumerate(self.runs) if "CREATE SERVER" in r["stdin"]]
+        on_records = [i for i in sourced if any(f"dbname '{db}'" in self.runs[i]["stdin"]
+                                                for db in ("clinic", "docs"))]
+        self.assertTrue(on_records)
+        self.assertEqual({(self.runs[i]["node"], self.runs[i]["user"]) for i in grants},
+                         {("records", "root")})
+        self.assertEqual(self.runs[grants[0]]["argv"], list(inject.READ_RIGHTS_ARGV))
+        self.assertEqual(self.runs[grants[0]]["argv"][-2:], ["-c", "SELECT 1"])
+        self.assertEqual(len(grants), len(on_records))
+        for i in on_records:            # a grant since the sourced run before it
+            before = max([j for j in sourced if j < i], default=-1)
+            self.assertTrue(any(before < g < i for g in grants), self.runs[i]["stdin"][:300])
+        self.assertTrue(any("read rights (below 14" in line for line in self.printed))
+
+    def test_no_read_rights_step_on_19_nor_on_a_brick_without_engines(self):
+        self.load()
+        self.assertFalse(any(r["argv"][:1] == [inject.CHECK_PSQL] for r in self.runs))
+        self.runs = []
+        for node in self.impl["nodes"].values():
+            node["brick"] = {"id": "postgres", "version": "0.7.0", "engine": "19"}
+        self.load()
+        self.assertFalse(any(r["argv"][:1] == [inject.CHECK_PSQL] for r in self.runs))
+
+    def test_a_failed_read_rights_step_stops_the_load(self):
+        self.impl["nodes"]["records"]["brick"] = {"id": "postgres", "version": "0.7.0",
+                                                  "engine": "13"}
+
+        def answer(run):
+            if run["argv"][:1] == [inject.CHECK_PSQL]:
+                return 2, "", "check-psql: secret /opt/gm/secrets/gm_check_password is missing\n"
+            return answer_for(run)
+        self.answer = answer
+        with self.assertRaises(GmError) as cm:
+            self.load()
+        self.assertIn("giving gm_check its read rights on records: check-psql exit 2",
+                      str(cm.exception))
+        self.assertFalse(any("CREATE SERVER" in r["stdin"] for r in self.runs))
 
     def test_the_record_in_the_composition_and_the_state(self):
         self.load()

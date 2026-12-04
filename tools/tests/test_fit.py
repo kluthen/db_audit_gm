@@ -253,6 +253,35 @@ class TestEngineImages(unittest.TestCase):
         self.assertEqual(model.image_key(self.pin("13", pair="19")),
                          f"{self.REPO}:0.6.0-pg13-19")
 
+    def test_a_pair_builds_with_its_second_engine_s_arguments(self):
+        # capture W3 §14.1: the engine's arguments, then PAIR, PAIR_SOURCE and
+        # the pair's packages as PAIR_<NAME>, in key order; the key alone
+        db = self.pin("13", pair="19")
+        db.data = {**db.data, "engines": [
+            dict(e, source={"kind": "pgdg", "packages": {"PG_CRON_PACKAGE": "1.6.8-1.pgdg13+3",
+                                                         "PG_AUDIT_PACKAGE": "19.0-1.pgdg13+1"}})
+            if e["engine"] == "19" else e for e in db.data["engines"]]}
+        self.assertEqual(model.image_tags(db), [f"{self.REPO}:0.6.0-pg13-19"])
+        self.assertEqual(self.command(db),
+                         f"docker build -t {self.REPO}:0.6.0-pg13-19 --build-arg ENGINE=13 "
+                         "--build-arg ENGINE_SOURCE=pgdg-archive "
+                         "--build-arg PG_CRON_PACKAGE=1.6.4-1.pgdg13+1 --build-arg PAIR=19 "
+                         "--build-arg PAIR_SOURCE=pgdg "
+                         "--build-arg PAIR_PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 "
+                         f"--build-arg PAIR_PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 {self.folder}")
+
+    def test_the_catalog_13_pair_builds(self):
+        # the catalog's postgres: 13 pairs with 19 (chunk 10)
+        import dataclasses
+        db = dataclasses.replace(self.audit.bricks["db"], engine="13", pair="19")
+        args = dict(model.image_build_args(db))
+        self.assertEqual(model.image_key(db), POSTGRES.rsplit(":", 1)[0] + ":0.7.0-pg13-19")
+        self.assertEqual((args["ENGINE"], args["PAIR"], args["PAIR_SOURCE"],
+                          args["PG_PACKAGE"]), ("13", "19", "pgdg", "13.23-2.pgdg13+2"))
+        self.assertEqual(sorted(k for k in args if k.startswith("PAIR_")),
+                         ["PAIR_PG_AUDIT_PACKAGE", "PAIR_PG_CLUU_PACKAGE",
+                          "PAIR_PG_CRON_PACKAGE", "PAIR_SOURCE"])
+
     def test_an_engine_overlay_is_the_build_file(self):
         db = self.pin("13")
         db.data = {**db.data, "engines": [dict(e, build={"dockerfile": "Dockerfile.13"})

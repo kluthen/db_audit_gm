@@ -118,12 +118,6 @@ scheduled:
       name: mapping-v2.md
       announce: "The analysts sent a revised mapping: ~/mapping-v2.md"
 EOF
-# the producer's login roles, which the fixture (never deployed) leaves out
-sed -i 's/^CREATE ROLE shop NOLOGIN;$/&\nCREATE ROLE shop_app LOGIN;\nCREATE ROLE shop_reports LOGIN;/' \
-    "$SCN/data/db.sql"
-printf 'GRANT SELECT, INSERT ON customers, orders TO shop_app, shop_reports;\n' >> "$SCN/data/db.sql"
-grep -q '^CREATE ROLE shop_reports LOGIN;$' "$SCN/data/db.sql" \
-    || { echo "the copy's db.sql did not get the producer's roles" >&2; exit 1; }
 # cutover-stop's check answers "not yet": an early press (master spec 6.6)
 printf '#!/bin/sh\necho "not ready: the target is $PANEL_FROM, pressed $PANEL_BUTTON"\nexit 1\n' \
     > "$SCN/gm/checks/ready.sh"

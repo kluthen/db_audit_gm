@@ -96,6 +96,19 @@
 #     superuser slots check-psql connects into (as postgres, role
 #     gm_check), the read rights as grants, pgCluu absent, and no mdb
 #     (the managed mode is 19's).
+#   - v1.2 (chunk 10): on a single-engine image, gm-pg-switch and
+#     gm-pg-upgrade refusing (exit 2, "this node carries one engine"). With
+#     GMTEST_PAIR, the pair image (13 with 19 beside it, capture W3 §14):
+#     every check above on the engine's cluster, the data volumes at their
+#     pair_path, the hand-over snapshot rooted at the volume (the engine's
+#     cluster under 13/data, 19/data empty) restoring to the engine's
+#     cluster; then on db the players' upgrade through the wrappers: the
+#     status, the layout, the refusals naming the fixed directories, initdb,
+#     pg_upgrade --check on the live server, its output readable by player,
+#     the switch off, pg_upgrade --link, the switch to 19 (the outage
+#     measured, MEASURE lines), the node serving 19 with its data, the GM's
+#     reserve and gm_check, discard refused, then still 19 in a new
+#     container.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the engine's image built
@@ -104,8 +117,12 @@
 #         -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 --build-arg ENGINE=19 \
 #         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
 #   13: the same with the 13 entry's arguments, tagged 0.7.0-pg13
-# Usage: [GMTEST_ENGINE=13] sh bricks/postgres/tests/run-stack-test.sh
+#   the pair: 13's arguments, then PAIR=19, PAIR_SOURCE and 19's packages as
+#     PAIR_<NAME>, tagged 0.7.0-pg13-19 alone (capture W3 §14.1)
+# Usage: [GMTEST_ENGINE=13 [GMTEST_PAIR=19]] sh bricks/postgres/tests/run-stack-test.sh
 #   GMTEST_ENGINE=<major> the engine, the brick's default by default.
+#   GMTEST_PAIR=<major> the pair image of the engine and that major (one of
+#   the engine's pair_with).
 #   GMTEST_STACK=<name> names the stack, gmtest-pg by default (the restore
 #   stack is <name>r, the client container <name>-client).
 set -eu
@@ -116,7 +133,7 @@ GMTEST_STACK=$STACK                 # read by stack.test.yml's external names
 export GMTEST_STACK
 REPO=$(cd "$HERE/../../.." && pwd)
 # The engine and its image (capture W1 §2.1), as the loader reads brick.yaml.
-eval "$(cd "$REPO" && python3 - "${GMTEST_ENGINE:-}" <<'PY'
+eval "$(cd "$REPO" && python3 - "${GMTEST_ENGINE:-}" "${GMTEST_PAIR:-}" <<'PY'
 import shlex, sys
 import yaml
 from tools.gm import model
@@ -126,9 +143,16 @@ engine = model.engine_id(sys.argv[1]) if sys.argv[1] else model.default_engine(d
 entry = model.brick_engines(data).get(engine)
 if entry is None:
     sys.exit(f"GMTEST_ENGINE {sys.argv[1]}: not an engine of the postgres brick")
+pair = model.engine_id(sys.argv[2]) if sys.argv[2] else None
+if sys.argv[2] and pair not in [model.engine_id(e) for e in entry.get("pair_with") or []]:
+    sys.exit(f"GMTEST_PAIR {sys.argv[2]}: not in engine {engine}'s pair_with")
 brick = model.Definition("brick", data["id"], str(data["version"]), folder, data, "catalog",
-                         engine=engine)
+                         engine=engine, pair=pair)
+pgdata = next(v for v in data["volumes"] if v["name"] == "pgdata")
+target = pgdata["pair_path"] if pair else pgdata["path"].replace(model.ENGINE_TOKEN, engine)
 print(f"ENGINE={shlex.quote(engine)}")
+print(f"PAIR={shlex.quote(pair or '')}")
+print(f"GMTEST_PGDATA_TARGET={shlex.quote(target)}")
 print(f"IMAGE={shlex.quote(model.image_key(brick))}")
 print(f"MANAGED={'yes' if entry.get('managed') is True else 'no'}")
 packages = (entry.get("source") or {}).get("packages") or {}
@@ -139,13 +163,12 @@ print(f"PW_DEFAULT={shlex.quote(str(knob))}")
 PY
 )" || { echo "cannot read the engine's image from brick.yaml" >&2; exit 2; }
 GMTEST_IMAGE=$IMAGE
-GMTEST_PG_MAJOR=$ENGINE
 V11_REPLICAS=${V11_REPLICAS:-1}
 [ "$MANAGED" = yes ] || V11_REPLICAS=0
-export GMTEST_IMAGE GMTEST_PG_MAJOR V11_REPLICAS
+export GMTEST_IMAGE GMTEST_PGDATA_TARGET V11_REPLICAS
 PGDATA_PATH=/var/lib/postgresql/$ENGINE/data
 info() { printf '....  %s\n' "$*"; }
-info "engine $ENGINE, image $IMAGE${MANAGED:+, managed mode $MANAGED}"
+info "engine $ENGINE${PAIR:+, pair $PAIR}, image $IMAGE, data volume at $GMTEST_PGDATA_TARGET${MANAGED:+, managed mode $MANAGED}"
 SERVICE=${STACK}_db
 NET=${STACK}_net
 CLIENT=${STACK}-client
@@ -395,8 +418,13 @@ w=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE"
 [ "$w" = "PG_MAJOR=$ENGINE" ] && pass "the image's environment names its engine ($w)" || fail "the image's PG_MAJOR: $w"
 w=$(gm cat /run/s6/container_environment/PG_MAJOR 2>&1)
 [ "$w" = "$ENGINE" ] && pass "s6-overlay keeps PG_MAJOR $w for the scripts after the entrypoint" || fail "s6's PG_MAJOR: $w"
+w=$(docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" | grep '^PG_PAIR=')
+[ "$w" = "PG_PAIR=$PAIR" ] && pass "the image's PG_PAIR names its pair, if any ($w)" || fail "the image's PG_PAIR: $w"
+w=$(gm ls /usr/lib/postgresql | tr '\n' ' ')
+[ "$w" = "$(printf '%s\n' "$ENGINE" $PAIR | sort -n | tr '\n' ' ')" ] && pass "the image's majors: $w" || fail "the image's majors: $w"
 w=$(gm grep -lE '(/|-)1[0-9]([^0-9.]|$)|PostgreSQL 1[0-9]' /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-db \
     /usr/local/sbin/gm-restart-db /usr/local/sbin/gm-snapshot-db /usr/local/sbin/gm-validate /usr/local/sbin/gm-crontab \
+    /usr/local/sbin/gm-pg-switch /usr/local/sbin/gm-pg-upgrade \
     /usr/local/lib/gm/clone-standby /usr/local/lib/gm/check-psql /usr/local/lib/gm/healthcheck \
     /etc/s6-overlay/s6-rc.d/postgres/run /etc/profile.d/gm-postgres.sh /opt/gm/validator/validate.sh 2>&1)
 [ -z "$w" ] && pass "no literal major in the brick's scripts" || fail "a literal major in: $w"
@@ -412,9 +440,17 @@ w=$(pssh "psql -XAtc 'select current_user'" 2>&1 || true)
 [ "$w" = dba ] && pass "player's psql connects as dba through ~/.pgpass" || fail "player psql: $w"
 
 allowed=$(pssh sudo -n -l 2>&1 | sed -n '/may run the following commands/,$p' | sed 1d | tr -s ' \t' ' ' | sed 's/^ //')
-expected='(root) NOPASSWD: /usr/local/sbin/gm-reload-db "", /usr/local/sbin/gm-restart-db "", /usr/local/sbin/gm-validate "", /usr/local/sbin/gm-crontab'
-[ "$allowed" = "$expected" ] && pass "sudo -l lists exactly the four wrappers, three with no arguments, gm-crontab with its own checks" \
+expected='(root) NOPASSWD: /usr/local/sbin/gm-reload-db "", /usr/local/sbin/gm-restart-db "", /usr/local/sbin/gm-validate "", /usr/local/sbin/gm-crontab, /usr/local/sbin/gm-pg-switch, /usr/local/sbin/gm-pg-upgrade'
+[ "$allowed" = "$expected" ] && pass "sudo -l lists exactly the six wrappers, three with no arguments, gm-crontab, gm-pg-switch and gm-pg-upgrade with their own checks" \
     || fail "sudo -l: got [$allowed]"
+if [ -z "$PAIR" ]; then
+    # v1.2 (chunk 10): the pair's wrappers refuse on a single-engine image
+    for cmd in "gm-pg-switch" "gm-pg-switch $ENGINE" "gm-pg-upgrade initdb" "gm-pg-upgrade pg_upgrade --check" "gm-pg-upgrade discard"; do
+        out=$(pssh "sudo -n $cmd" 2>&1); rc=$?
+        [ "$rc" -eq 2 ] && [ "$out" = "${cmd%% *}: this node carries one engine ($ENGINE)" ] \
+            && pass "sudo $cmd refused on a single-engine image (exit 2: $out)" || fail "sudo $cmd on one engine: exit $rc: $out"
+    done
+fi
 check "sudo refuses /bin/sh" sh -c "! docker exec $CLIENT ssh $SSH_OPTS player@db sudo -n /bin/sh -c true"
 check "sudo refuses /usr/bin/id" sh -c "! docker exec $CLIENT ssh $SSH_OPTS player@db sudo -n /usr/bin/id"
 check "sudo refuses a wrapper with arguments" sh -c "! docker exec $CLIENT ssh $SSH_OPTS player@db sudo -n /usr/local/sbin/gm-validate /etc/passwd"
@@ -857,11 +893,22 @@ grep -q 'temporary replication slot gm_snapshot reserving WAL from ' "$tmp/snaps
     && pass "the snapshot reserved WAL with a temporary slot ($(grep -o 'from .*' "$tmp/snapshot.err"))" \
     || fail "no slot line: $(cat "$tmp/snapshot.err")"
 list=$(tar -tf "$tmp/pgdata.tar" 2>&1)
-if printf '%s\n' "$list" | grep -qx 'PG_VERSION' && printf '%s\n' "$list" | grep -qx 'backup_label' \
-   && printf '%s\n' "$list" | grep -Eq '^pg_wal/[0-9A-F]{24}$' && ! printf '%s\n' "$list" | grep -q '^\.\./\|^/'; then
-    pass "the tar is rooted at the data directory and holds backup_label and its WAL ($(printf '%s\n' "$list" | grep -Ec '^pg_wal/[0-9A-F]{24}$') segment(s))"
+SNAP=                               # the cluster's directory in the tar: its root, or on
+[ -z "$PAIR" ] || SNAP="./$ENGINE/data/"   # the pair image ./<engine>/data/ (W3 §14.5)
+if printf '%s\n' "$list" | grep -qx "${SNAP}PG_VERSION" && printf '%s\n' "$list" | grep -qx "${SNAP}backup_label" \
+   && printf '%s\n' "$list" | grep -Eq "^${SNAP}pg_wal/[0-9A-F]{24}\$" && ! printf '%s\n' "$list" | grep -q '^\.\./\|^/'; then
+    pass "the tar is rooted at the ${PAIR:+volume, the }data directory${PAIR:+ ${SNAP}} and holds backup_label and its WAL ($(printf '%s\n' "$list" | grep -Ec "^${SNAP}pg_wal/[0-9A-F]{24}\$") segment(s))"
 else
     fail "tar contents: $(printf '%s\n' "$list" | head -n 5)"
+fi
+if [ -n "$PAIR" ]; then
+    w=$(printf '%s\n' "$list" | grep -v -e '^\./$' -e "^\./$ENGINE/" -e "^\./$PAIR/data/\$" -e "^\./$PAIR/\$" | head -n 3)
+    v=$(tar -tvf "$tmp/pgdata.tar" --numeric-owner 2>&1 | awk -v p="./$PAIR/data/" '$NF == p { print $1, $2 }')
+    [ -z "$w" ] && [ "$v" = "drwx------ 100/102" ] \
+        && pass "the pair's tar holds nothing but ./$ENGINE/ and ./$PAIR/data/, empty, postgres 0700 ($v)" \
+        || fail "the pair's tar: other entries [$w], ./$PAIR/data/ [$v]"
+    w=$(gm sh -c 'ls -A /var/lib/postgresql | grep -c "^\.gm-snapshot" || true')
+    [ "$w" = 0 ] && pass "gm-snapshot-db leaves no scratch directory on the volume" || fail "scratch directories left: $w"
 fi
 w=$(pg_q "select count(*) from pg_replication_slots" 2>&1)
 [ "$w" = 0 ] && pass "no replication slot left after the snapshot" || fail "slots after the snapshot: $w"
@@ -894,7 +941,7 @@ w=$(pg_q "select count(*) from pg_replication_slots" 2>&1)
 [ "$w" = 0 ] && pass "the slot is dropped when gm-snapshot-db is killed with SIGKILL (in ${i}s)" || fail "slots after a SIGKILL: $w"
 i=0
 while [ "$i" -lt 40 ] && gm pgrep -f pg_basebackup >/dev/null 2>&1; do sleep 1; i=$((i + 1)); done
-gm sh -c 'rm -rf /run/gm/snapshot-db.*'    # a SIGKILL leaves its work directory
+gm sh -c 'rm -rf /run/gm/snapshot-db.* /var/lib/postgresql/.gm-snapshot.*'    # a SIGKILL leaves its work directory
 
 info "restoring the snapshot into a fresh container (stack $RSTACK)"
 for v in pgconf home gmstate pglog cronspool; do
@@ -925,6 +972,13 @@ if R=$(wait_healthy "" "$RSERVICE"); then
     [ "$w" = gm_check ] && pass "gm_check connects through check-psql in the restored cluster" || fail "gm_check restored: $w"
     w=$(docker exec "$R" grep -c '^work_mem = 8MB   # stack test edit' /etc/postgresql/postgresql.conf 2>&1)
     [ "$w" = 1 ] && pass "the restored configuration is the copied one, not re-seeded" || fail "restored configuration: $w"
+    if [ -n "$PAIR" ]; then
+        w=$(rq "select current_setting('server_version_num')::int / 10000" 2>&1)
+        v=$(docker exec "$R" sh -c "stat -c '%a %U:%G' /var/lib/postgresql /var/lib/postgresql/$ENGINE/data /var/lib/postgresql/$PAIR/data | tr '\n' ' '; ls -A /var/lib/postgresql/$PAIR/data | wc -l" 2>&1)
+        [ "$w" = "$ENGINE" ] && [ "$v" = "755 postgres:postgres 700 postgres:postgres 700 postgres:postgres 0" ] \
+            && pass "the pair's snapshot restores to the engine's cluster: PostgreSQL $w, $PAIR/data empty ($v)" \
+            || fail "the pair's restore: [$w] [$v]"
+    fi
 else
     fail "a fresh container on the restored volumes did not become healthy"
     docker service logs --tail 40 "$RSERVICE" 2>&1 || true
@@ -1859,6 +1913,119 @@ mnt=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/run"}}{{.Type}}
 info "footprint at rest: db $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$C"); db2 (cron, pg_cron) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$J")"
 info "footprint at rest (v0.5): rec (TLS, pgaudit, the option) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$REC"); pdb (no-access) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$PDB"); standby $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$SB"); rec's pgdata $(rec du -sh $PGDATA_PATH | cut -f1) (pg_wal $(rec du -sh $PGDATA_PATH/pg_wal | cut -f1)), its log $(rec du -sh /var/log/postgresql | cut -f1); standby's pgdata $(sb du -sh $PGDATA_PATH | cut -f1)"
 [ -n "$MDB" ] && info "footprint at rest (v1.1): mdb (the managed mode, pg_cron preloaded) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$MDB")"
+
+# --- v1.2: the pair image, the players' upgrade in place (chunk 10) ----------------
+if [ -n "$PAIR" ]; then
+    info "the pair image: upgrading db from $ENGINE to $PAIR through the wrappers"
+    up() {  # up <command>: player's sudo; output in $out, status in $rc
+        out=$(pssh "sudo -n $1" 2>&1); rc=$?
+    }
+    up gm-pg-switch
+    [ "$rc" -eq 0 ] && [ "$out" = "active=$ENGINE engines=$ENGINE,$PAIR service=up" ] \
+        && pass "gm-pg-switch: $out" || fail "gm-pg-switch status: exit $rc: $out"
+    w=$(gm sh -c "stat -c '%a %U:%G' /var/lib/postgresql /var/lib/postgresql/$ENGINE/data /var/lib/postgresql/$PAIR/data | tr '\n' ' '; ls -A /var/lib/postgresql/$PAIR/data | wc -l; test -e /var/lib/gm-state/pg-active && echo pg-active" 2>&1)
+    [ "$w" = "755 postgres:postgres 700 postgres:postgres 700 postgres:postgres 0" ] \
+        && pass "the volume's layout at hand-over: home, $ENGINE/data, $PAIR/data empty, no pg-active ($w)" || fail "the pair's layout: $w"
+    # Outside the pair's directories, refused with their names (access model 7)
+    for cmd in "gm-pg-upgrade initdb -D /tmp/x" "gm-pg-upgrade initdb -X /tmp/w" "gm-pg-upgrade initdb -c fsync=off" \
+               "gm-pg-upgrade pg_upgrade -d /tmp/x" "gm-pg-upgrade pg_upgrade -o -cfoo=1" "gm-pg-upgrade pg_upgrade --socketdir=/tmp" \
+               "gm-pg-upgrade rm -rf /" "gm-pg-switch /tmp" "gm-pg-switch 15"; do
+        up "$cmd"
+        case $rc:$out in
+            2:*"/var/lib/postgresql/$ENGINE/data"*"/var/lib/postgresql/$PAIR/data"*|2:"gm-pg-switch: "*"not one of this node's engines: off, $ENGINE or $PAIR")
+                pass "sudo $cmd refused, naming the allowed (exit 2)" ;;
+            *) fail "sudo $cmd: exit $rc: $out" ;;
+        esac
+    done
+    up "gm-pg-switch $PAIR"
+    [ "$rc" -eq 2 ] && pass "gm-pg-switch $PAIR refused while $PAIR/data holds no cluster ($out)" || fail "switch to an empty cluster: exit $rc: $out"
+    check "the players have no sudo -u postgres" sh -c "! docker exec $CLIENT ssh $SSH_OPTS player@db sudo -n -u postgres /usr/local/sbin/gm-pg-upgrade discard"
+    # The checksum trap: 19's initdb turns checksums on, 13's cluster has none
+    up "gm-pg-upgrade initdb"
+    [ "$rc" -eq 0 ] && pass "gm-pg-upgrade initdb with initdb's defaults (exit 0)" || fail "initdb: exit $rc: $out"
+    up "gm-pg-upgrade initdb"
+    [ "$rc" -eq 2 ] && pass "a second initdb refused: $PAIR/data is not empty" || fail "second initdb: exit $rc: $out"
+    up "gm-pg-upgrade pg_upgrade --check"
+    case $rc:$out in
+        1:*checksum*|1:*encoding*|1:*locale*)
+            pass "pg_upgrade --check fails on the new cluster's shape (exit 1: $(printf '%s\n' "$out" | grep -i -m 1 -e checksum -e encoding -e locale))" ;;
+        *) fail "pg_upgrade --check with checksums on: exit $rc: $(printf '%s' "$out" | tail -n 5)" ;;
+    esac
+    up "gm-pg-upgrade discard"
+    w=$(gm sh -c "ls -A /var/lib/postgresql/$PAIR/data | wc -l" 2>&1)
+    [ "$rc" -eq 0 ] && [ "$w" = 0 ] && pass "gm-pg-upgrade discard empties $PAIR/data ($out)" || fail "discard: exit $rc: $out [$w]"
+    up "gm-pg-upgrade initdb --no-data-checksums --encoding=UTF8 --locale=C.UTF-8"
+    [ "$rc" -eq 0 ] && pass "gm-pg-upgrade initdb matching the old cluster (no checksums, UTF8, C.UTF-8)" || fail "initdb: exit $rc: $out"
+    w=$(gm sh -c "ls /var/lib/postgresql/$PAIR/data/postgresql.conf /var/lib/postgresql/$PAIR/data/pg_hba.conf 2>/dev/null | wc -l; stat -c '%U' /var/lib/postgresql/$PAIR/data/PG_VERSION; cat /var/lib/postgresql/$PAIR/data/PG_VERSION" | tr '\n' ' ')
+    [ "$w" = "0 postgres $PAIR " ] && pass "the new cluster is postgres's, PostgreSQL $PAIR, without initdb's configuration files ($w)" || fail "the new cluster: $w"
+    t0=$(date +%s%N)
+    up "gm-pg-upgrade pg_upgrade --check"
+    t1=$(date +%s%N)
+    logdir=$(printf '%s\n' "$out" | sed -n 's/^gm-pg-upgrade: pg_upgrade exit 0; its output: //p')
+    case $out in
+        *"Clusters are compatible"*) [ "$rc" -eq 0 ] && [ -n "$logdir" ] \
+            && pass "pg_upgrade --check against the live $ENGINE server: compatible ($logdir)" || fail "pg_upgrade --check: exit $rc: $out" ;;
+        *) fail "pg_upgrade --check: exit $rc: $(printf '%s' "$out" | tail -n 8)" ;;
+    esac
+    echo "MEASURE pair-upgrade check_seconds=$(( (t1 - t0) / 1000000 ))e-3"
+    w=$(pssh "find '$logdir' -type f | head -n 20 | xargs cat | wc -c" 2>&1)
+    v=$(gm stat -c '%a %U:%G' /var/log/postgresql/pg_upgrade "$logdir" 2>&1 | tr '\n' ' ')
+    [ "${w:-0}" -gt 0 ] 2>/dev/null && [ "$v" = "2750 postgres:pgconf 2750 postgres:pgconf " ] \
+        && pass "pg_upgrade's output kept for the players' group, readable by player ($w bytes; $v)" || fail "pg_upgrade's output: [$w] [$v]"
+    check "pg_upgrade_output.d not left in the new cluster (no --retain)" gm test ! -e "/var/lib/postgresql/$PAIR/data/pg_upgrade_output.d"
+    # The outage: off, pg_upgrade --link, the switch to the pair
+    info "pgdata before the upgrade: $(gm du -sh /var/lib/postgresql/$ENGINE/data | cut -f1)"
+    t0=$(date +%s%N)
+    up "gm-pg-switch off"
+    t1=$(date +%s%N)
+    [ "$rc" -eq 0 ] && pass "gm-pg-switch off: the service down ($(printf '%s' "$out" | tail -n 1))" || fail "switch off: exit $rc: $out"
+    up "gm-pg-upgrade pg_upgrade --link --jobs 2"
+    t2=$(date +%s%N)
+    logdir=$(printf '%s\n' "$out" | sed -n 's/^gm-pg-upgrade: pg_upgrade exit [0-9]*; its output: //p')
+    if [ "$rc" -eq 0 ] && [ -n "$logdir" ]; then
+        pass "pg_upgrade --link through the wrapper (exit 0; $logdir)"
+    else
+        fail "pg_upgrade --link: exit $rc: $(printf '%s' "$out" | tail -n 8)"
+        [ -z "$logdir" ] || gm sh -c "for f in \$(find '$logdir' -name '*.log'); do echo \"== \$f\"; tail -n 15 \"\$f\"; done" 2>&1 | cut -c1-300
+    fi
+    up "gm-pg-switch $PAIR"
+    t3=$(date +%s%N)
+    [ "$rc" -eq 0 ] && pass "gm-pg-switch $PAIR: serving ($(printf '%s' "$out" | tail -n 1))" || fail "switch to $PAIR: exit $rc: $out"
+    echo "MEASURE pair-upgrade stop_seconds=$(( (t1 - t0) / 1000000 ))e-3 link_seconds=$(( (t2 - t1) / 1000000 ))e-3 start_seconds=$(( (t3 - t2) / 1000000 ))e-3 outage_seconds=$(( (t3 - t0) / 1000000 ))e-3"
+    pair_checks() {  # pair_checks <when>: the node serves the pair, with its data
+        v=$(docker exec -e PGPASSWORD="$DBA_PASSWORD" "$CLIENT" psql -h db -U dba -d postgres -XAtc 'show server_version' 2>&1)
+        case $v in "$PAIR".*) pass "$1: serves PostgreSQL $PAIR over TCP as dba ($v)" ;; *) fail "$1: server_version $v" ;; esac
+        w=$(pssh "psql -XAtc 'select i from stack_test union all select i from snap_test'" 2>&1 | tr '\n' ' ')
+        [ "$w" = "42 7 " ] && pass "$1: the data written on $ENGINE is there ($w)" || fail "$1: data: $w"
+        w=$(gm sh -c 'echo $(cat /var/lib/gm-state/pg-active) $(cat /run/s6/container_environment/PG_MAJOR)' 2>&1)
+        [ "$w" = "$PAIR $PAIR" ] && pass "$1: pg-active and s6's PG_MAJOR name $PAIR" || fail "$1: active cluster: $w"
+        w=$(pssh "sh -lc 'command -v pg_ctl'" 2>&1)
+        [ "$w" = "/usr/lib/postgresql/$PAIR/bin/pg_ctl" ] && pass "$1: player's PATH names $PAIR's tools" || fail "$1: player's PATH: $w"
+        out=$(pssh sudo -n gm-validate 2>&1); rc=$?
+        [ "$rc" -eq 0 ] && pass "$1: gm-validate green" || fail "$1: gm-validate: exit $rc: $out"
+    }
+    pair_checks "after the upgrade"
+    up "gm-pg-upgrade discard"
+    [ "$rc" -eq 2 ] && pass "discard refused while $PAIR is the active cluster" || fail "discard on the active cluster: exit $rc: $out"
+    up "gm-pg-upgrade initdb"
+    [ "$rc" -eq 2 ] && pass "initdb refused on the active, upgraded cluster" || fail "initdb on the upgraded cluster: exit $rc: $out"
+    info "forcing a new container after the upgrade"
+    docker service update --force --detach "$SERVICE" >/dev/null 2>&1
+    if C2=$(wait_healthy "$C"); then
+        pass "new container healthy after the upgrade ($C2)"
+        C=$C2
+    else
+        fail "new container after the upgrade did not become healthy"
+    fi
+    pair_checks "in a new container"
+    check "the new container's start names the active cluster $PAIR" sh -c "docker logs $C 2>&1 | grep -q 'pair image: engines $ENGINE and $PAIR under /var/lib/postgresql, the active cluster $PAIR'"
+    w=$(gm_psql -d postgres -XAtc 'select current_user' 2>&1)
+    [ "$w" = gm_check ] && pass "gm_check connects through check-psql on $PAIR" || fail "gm_check on $PAIR: $w"
+    w=$(pg_q "select string_agg(b.rolname, ',' order by b.rolname) from pg_auth_members m join pg_roles b on b.oid = m.roleid join pg_roles r on r.oid = m.member where r.rolname = 'gm_check'" 2>&1)
+    [ "$w" = "pg_monitor,pg_read_all_data,pg_use_reserved_connections" ] && pass "gm_check's memberships are $PAIR's ($w)" || fail "gm_check on $PAIR: $w"
+    w=$(pg_q "show reserved_connections" 2>&1)
+    [ "$w" = 2 ] && pass "the GM's reserve on $PAIR: reserved_connections 2" || fail "reserved_connections on $PAIR: $w"
+fi
 
 echo
 if [ "$failures" -eq 0 ]; then

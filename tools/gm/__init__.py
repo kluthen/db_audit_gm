@@ -32,6 +32,8 @@ Python 3, standard library plus PyYAML. Modules:
                scenario folder, at design time (v0.5).
 - `catalogue`  `catalogue`, the engine catalogue `bricks/CATALOGUE.md`, generated
                from the catalog's bricks and faults (v1.2).
+- `mapping`    `mapping render` and `mapping reference`, a schema mission's
+               handouts and expected figures (v1.2).
 
 Every subcommand prints a readable result and exits non-zero on failure.
 """
@@ -73,6 +75,15 @@ def _cmd_catalogue(args):
     result = catalogue.catalogue(check=args.check)
     print(result.text())
     return 1 if args.check and result.stale else 0
+
+
+def _cmd_mapping(args):
+    from . import mapping
+    if args.action == "render":
+        print(mapping.render(args.scenario_dir).text())
+        return 0
+    print(mapping.reference(args.scenario_dir, args.playground, changes=args.change).text())
+    return 0
 
 
 def _cmd_fit(args):
@@ -212,12 +223,13 @@ def _cmd_check(args):
     from . import checks
     if not (args.early_check or args.handover_check):
         return _evaluation(args, lambda d, pg: checks.check(
-            d, pg, instances=args.instance or None, since=args.since))
+            d, pg, instances=args.instance or None, since=args.since,
+            changes=args.change or None))
     from . import aging
     kind = aging.EARLY_CHECK if args.early_check else aging.HANDOVER_CHECK
-    if args.since is not None or args.instance:
-        print(f"gmctl check: --since and --instance are not for --{kind}: it checks every "
-              "planted fault from its planting (master spec 12.1)", file=sys.stderr)
+    if args.since is not None or args.instance or args.change:
+        print(f"gmctl check: --since, --instance and --change are not for --{kind}: it checks "
+              "every planted fault from its planting (master spec 12.1)", file=sys.stderr)
         return checks.ERROR
     try:
         return _evaluation(args, lambda d, pg: aging.run_check(d, pg, kind))
@@ -308,6 +320,24 @@ def build_parser():
     p.add_argument("--check", action="store_true",
                    help="write nothing; exit 1 when bricks/CATALOGUE.md is stale")
     p.set_defaults(func=_cmd_catalogue)
+
+    p = sub.add_parser("mapping", help="a schema mission's mapping: its players' handouts and "
+                                       "the reference migration's expected figures")
+    actions = p.add_subparsers(dest="action", metavar="<action>")
+    actions.required = True
+    a = actions.add_parser("render", help="write each mapping/v<n>.yaml's Markdown handout and "
+                                          "print what each revision changed, at design time "
+                                          "(no playground)")
+    a.add_argument("scenario_dir", metavar="<scenario-dir>",
+                   help="the scenario folder (holds scenario.yaml)")
+    a = actions.add_parser("reference", help="run the reference migration of the last mapping "
+                                             "in the scratch database gm_reference on the "
+                                             "change's from node, its figures appended to "
+                                             "reference-<change>.yaml (from stage data-loaded)")
+    _scenario_args(a)
+    a.add_argument("--change", action="append", default=[], metavar="<id>",
+                   help="this schema-mapping change only (repeatable; default every one)")
+    p.set_defaults(func=_cmd_mapping)
 
     p = sub.add_parser("fit", help="check a scenario against a declared playground and "
                                    "write its local implementation")
@@ -422,9 +452,11 @@ def build_parser():
     _scenario_args(p)
     p.set_defaults(func=_cmd_validate)
 
-    p = sub.add_parser("check", help="run every sealed check, one line per fault instance; "
-                                     "exit 0 all fixed, 1 any present, 3 any too soon, "
-                                     "2 any error. --early-check, --handover-check: the "
+    p = sub.add_parser("check", help="run every sealed check, one line per fault instance, "
+                                     "then each change's checks and downtime; exit 0 all "
+                                     "fixed or passed, 1 any present, failed or over, 3 any "
+                                     "too soon, 2 any error or unknown. --early-check, "
+                                     "--handover-check: the "
                                      "aging's checks, recorded; exit 0 passed, 1 failed, "
                                      "3 failed only on too-soon readings, 2 refused")
     _scenario_args(p)
@@ -440,6 +472,9 @@ def build_parser():
                         "report dates outside the runner (master spec 12.1)")
     p.add_argument("--instance", action="append", default=[], metavar="<id>",
                    help="run this fault instance's check only (repeatable)")
+    p.add_argument("--change", action="append", default=[], metavar="<id>",
+                   help="run this change's checks and downtime only (repeatable); with "
+                        "--instance, both selections")
     p.set_defaults(func=_cmd_check)
 
     p = sub.add_parser("snapshot", help="take the hand-over snapshot: every volume copied by its "

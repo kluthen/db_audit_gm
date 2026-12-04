@@ -47,6 +47,29 @@ the game's stage.
   `governance:` it is refused before anything runs. Every other check is
   sent as written.
 
+- v1.2, a change's checks (capture W3 §15 of specs/versions/v1.2/
+  panel-interfaces.md, spec D797; `changes.py`, `downtime.py`): after the
+  fault instances' lines, each change not plan-only runs its `end_state`
+  checks, `<change id> <script>: passed|failed|error — <first output
+  line>`, then, with `constraints.downtime`, its downtime line, `<change id>
+  downtime: within|over|unknown — ...`, and `downtime-<id>.yaml`. A
+  schema-mapping change reruns its reference migration first. `--change
+  <id>` (repeatable) runs those changes only, `--instance` those instances
+  only, both together both selections. The exit counts a `failed` or `over`
+  as a `present`, an `error` or `unknown` as an error.
+
+- v1.2, `gm_check`'s read rights below 14 (spec D813, master spec 5.5):
+  once per run, after the refusals and before the first instance or change
+  check, every database node of the game that is no standby and whose
+  engine is below 14 (no `pg_read_all_data`) runs its `check-psql`'s
+  `SELECT 1` as root (inject's grant, spec D799: only what is missing), so
+  that a check reading it over the network (a scheduler's `check-sql`,
+  `check-psql --node`) finds what a local one does. One site serves
+  `gmctl check`, its `--early-check` and its `--handover-check`. A node
+  where it fails (stopped, refused) gets one line on standard error, and
+  the run goes on, its lines and exit code as before; nothing on 14 and
+  later.
+
 - v1.1, a provider fault's check (capture W3 §10, spec D714 to D716): for
   an instance whose fault has `injection.kind: provider`, `check` reads on
   the GM side the server's `fogbank.type` label and the current
@@ -69,18 +92,23 @@ import json
 import math
 import re
 import shlex
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import aging, fogbank, governance, localimpl, model, provider, render, requests, state
+from . import aging, changes as change_checks, fogbank, governance, localimpl, model, provider, \
+    render, requests, state
 from .docker import for_local_dir
 from .execnode import exec_node
-from .inject import DEFAULT_RUN_AS, INJECT_STAGE, fault_env, fault_instances, node_of, \
-    output_lines
+from .inject import CHECK_ROLE, DATABASE_ROLE, DEFAULT_RUN_AS, INJECT_STAGE, \
+    READ_ALL_DATA_ENGINE, engine_below, fault_env, fault_instances, give_node_read_rights, \
+    node_of, output_lines, psql_error_line
 from .model import GmError
 
 GREEN, RED, ERROR = 0, 1, 2
 FIXED, PRESENT, TOO_SOON = 0, 1, 3
+AS_PRESENT = ("present", "failed", "over")       # a change's failed check, a downtime over
+AS_ERROR = ("error", "unknown")                  # budget; an unknown downtime (W3 §15.1)
 _REMAINING_RE = re.compile(r"^remaining=([0-9]+)(?: (.*))?$")
 CHECK_STAGES = state.DEPLOYED_STAGES[state.DEPLOYED_STAGES.index(INJECT_STAGE):]
 
@@ -207,15 +235,15 @@ class CheckResult:
         is too soon, else 0 (W2 item 9: a definite answer outranks an
         undetermined one)."""
         verdicts = [line.verdict for line in self.lines]
-        if "error" in verdicts:
+        if any(v in AS_ERROR for v in verdicts):
             return ERROR
-        if "present" in verdicts:
+        if any(v in AS_PRESENT for v in verdicts):
             return RED
         return TOO_SOON if "too-soon" in verdicts else GREEN
 
     def text(self):
         if not self.lines:
-            return f"Game {self.game_id}: no fault instance to check."
+            return f"Game {self.game_id}: no fault instance or change to check."
         return "\n".join(line.text() for line in self.lines)
 
 
@@ -466,14 +494,50 @@ def read_check(iid, fault_id, returncode, lines, since=None):
     return CheckLine(iid, fault_id, verdict, reason, returncode)
 
 
-def check(scenario_dir, playground, docker=None, instances=None, since=None, now=None):
+def read_rights_nodes(scenario, impl):
+    """The nodes whose `gm_check` gets its read rights at a check (spec
+    D813): every database node of the game, no standby, engine below 14,
+    topology order."""
+    return [n["name"] for n in scenario.nodes
+            if n.get("role") == DATABASE_ROLE and not localimpl.standby_of(n)
+            and n["name"] in impl["nodes"]
+            and engine_below(scenario, impl, n["name"], READ_ALL_DATA_ENGINE)]
+
+
+def give_read_rights(ldir, scenario, impl, docker, err=None):
+    """`read_rights_nodes`' grants, one by one; a node where it fails gets
+    one line on `err` (standard error), the others still run."""
+    err = err or (lambda line: print(line, file=sys.stderr))
+    for node in read_rights_nodes(scenario, impl):
+        try:
+            result = give_node_read_rights(ldir, node, docker)
+        except GmError as exc:
+            err(f"{node}: {CHECK_ROLE}'s read rights (below {READ_ALL_DATA_ENGINE}) not given: "
+                f"{exc}")
+            continue
+        if not result.ok:
+            err(f"{node}: {CHECK_ROLE}'s read rights (below {READ_ALL_DATA_ENGINE}) not given: "
+                f"check-psql exit {result.returncode}: {psql_error_line(result)}")
+
+
+def check(scenario_dir, playground, docker=None, instances=None, since=None, now=None,
+          changes=None, reference=None, read_log=None, err=None):
     """`gmctl check`; returns a CheckResult (its `exit_code` is the
     command's). `instances`: the instance ids to run (in `fault_instances`
-    order whatever their order here), None for all. `since`: `--since`, a
-    UTC instant raising the judged moment of the checks judging runs or
-    triggers (master spec 12.1); refused in the future. Raises GmError on a
-    refusal (nothing run)."""
+    order whatever their order here), `changes`: the change ids
+    (`--change`); with neither, every instance and change; with one, that
+    selection alone; with both, both. `since`: `--since`, a UTC instant
+    raising the judged moment of the checks judging runs or triggers
+    (master spec 12.1); refused in the future. `reference` and `read_log`:
+    `changes.run`'s, for the tests; `err`, where a failed read-rights grant
+    is told (default standard error). Raises GmError on a refusal (nothing
+    run)."""
     ldir, impl = _deployed_game(scenario_dir, playground, CHECK_STAGES, "check")
+    run_instances = instances is not None or changes is None
+    run_changes = changes is not None or instances is None
+    if since is not None and not run_instances:
+        raise GmError("--since raises the judged moment of fault instances' checks; "
+                      "--change alone runs none")
     if since is not None:
         try:
             since = aging.parse_instant(since)
@@ -483,8 +547,11 @@ def check(scenario_dir, playground, docker=None, instances=None, since=None, now
             raise GmError(f"--since {aging.iso(since)} is in the future: give the time the "
                           "players' report dates their fix at")
     scenario = localimpl.load_game_scenario(scenario_dir, ldir)
-    plan = check_plan(scenario, impl, instances, localimpl.read_state(ldir), since)
+    st = localimpl.read_state(ldir)
+    plan = check_plan(scenario, impl, instances, st, since) if run_instances else []
+    planned = change_checks.plan(scenario, impl, changes) if run_changes else []
     docker = docker or for_local_dir(ldir)
+    give_read_rights(ldir, scenario, impl, docker, err)
     result = CheckResult(impl["game_id"])
     insts = {inst["id"]: inst for inst, _ in fault_instances(scenario, impl)}
     for iid, fault, node, run_as, env, text in plan:
@@ -503,4 +570,8 @@ def check(scenario_dir, playground, docker=None, instances=None, since=None, now
             continue
         result.lines.append(read_check(iid, fault.id, run.returncode, output_lines(run),
                                        env.get("CHECK_SINCE")))
+    if planned:
+        result.lines += change_checks.run(scenario_dir, playground, scenario, impl, ldir, st,
+                                          docker, planned, now or aging.now_utc(),
+                                          reference=reference, read_log=read_log)
     return result

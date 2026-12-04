@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from tools.gm import coherence, fit, fogbank, localimpl, model, render
+from tools.gm import coherence, fit, fogbank, localimpl, mapping, model, render
 from tools.tests import REPO_ROOT, FIXTURES, FIXTURE_SCENARIO, ScenarioCopyTest
 from tools.tests.test_compose import OwnersAloneCase
 
@@ -6930,6 +6930,28 @@ class TestEnginePinRefusals(EnginesCopyTest):
         self.assertEqual(model.brick_pin(db),
                          {"id": "postgres", "version": "0.6.0", "engine": "13", "pair": "19"})
 
+    def test_pair_pin_mounts_the_volume_at_its_pair_path(self):
+        self.pin(pair="19")
+        paths = {v["name"]: v["path"] for v in self.load().bricks["db"].data["volumes"]}
+        self.assertEqual(paths["pgdata"], "/var/lib/postgresql")        # capture W3 §14.2
+        self.assertEqual(paths["pgconf"], "/etc/postgresql")
+        self.pin(pair=None)
+        paths = {v["name"]: v["path"] for v in self.load().bricks["db"].data["volumes"]}
+        self.assertEqual(paths["pgdata"], "/var/lib/postgresql/13/data")
+
+    def test_pair_node_is_no_standby_and_has_none(self):
+        def add_standby(d, standby_of):
+            extra = dict(self.node(d, "db"), name="sb", standby_of=standby_of)
+            extra["brick"] = dict(extra["brick"])
+            extra.pop("data", None)
+            d["nodes"].append(extra)
+        self.pin(pair="19")
+        self.edit_yaml(self.S, lambda d: add_standby(d, "db"))
+        self.assertRefused("nodes[sb].standby_of: node sb is on a pair image (pair 19): a pair "
+                           "node is no standby (spec D796)",
+                           "nodes[sb].standby_of: db is on a pair image (pair 19): a pair node "
+                           "has no standby (spec D796)")
+
     def test_pair_outside_pair_with(self):
         self.pin(engine="19", pair="13", )                     # 19's pair_with is []
         self.assertRefused("nodes[db].brick.pair: 13 is not in engine 19's pair_with (none)")
@@ -7012,6 +7034,36 @@ class TestBrickEngineRefusals(EnginesCopyTest):
             "engines[13].pair_with: 13 is the engine itself",
             "engines[13].pair_with: '15' is not an engine of the brick",
             "bricks/postgres/Dockerfile.pg13: missing file (engines[13].build.dockerfile)")
+
+    def test_pair_path_required_where_an_engine_pairs(self):
+        def drop(d):
+            next(v for v in d["volumes"] if v["name"] == "pgdata").pop("pair_path")
+        self.edit_yaml(self.BRICK, drop)
+        self.assertBrickRefused("volumes[pgdata].pair_path: missing (the path holds {engine} and "
+                                "an engine has a pair_with")
+        self.engine_entry("13", pair_with=[])
+        self.assertEqual(self.brick_missing(), [])
+
+    def test_pair_path_shape(self):
+        def set_path(value):
+            def edit(d):
+                next(v for v in d["volumes"] if v["name"] == "pgdata")["pair_path"] = value
+            self.edit_yaml(self.BRICK, edit)
+        set_path("/var/lib/postgresql/{engine}")
+        self.assertBrickRefused("volumes[pgdata].pair_path: /var/lib/postgresql/{engine} holds "
+                                "{engine}")
+        set_path("var/lib/postgresql")
+        self.assertBrickRefused("volumes[pgdata].pair_path: 'var/lib/postgresql' is not an "
+                                "absolute path")
+
+    def test_pair_build_arguments_are_reserved(self):
+        self.engine_entry("13", source={"kind": "pgdg", "packages": {
+            "PAIR": "1", "PAIR_SOURCE": "pgdg", "PAIR_PG_CRON_PACKAGE": "1", "PAIRS": "1"}})
+        missing = "\n".join(self.brick_missing())
+        for arg in ("PAIR", "PAIR_SOURCE", "PAIR_PG_CRON_PACKAGE"):
+            self.assertIn(f"engines[13].source.packages.{arg}: PAIR, PAIR_SOURCE and PAIR_* are "
+                          "the pair build's own", missing)
+        self.assertNotIn("packages.PAIRS:", missing)
 
     def test_build_overlay_present(self):
         (self.scenario / "bricks" / "postgres" / "Dockerfile.pg13").write_text("FROM scratch\n")
@@ -7163,7 +7215,8 @@ class TestChangeFixture(unittest.TestCase):
                          ({"node": "db", "engine": "19"}, {"node": "db", "engine": "19"}))
         self.assertEqual(change["constraints"], {
             "window": {"start": "handover+10m", "end": "handover+50m"},
-            "downtime": {"budget": 300, "best": 30, "producers": ["producer"]},
+            "downtime": {"budget": 300, "best": 30, "producers": ["producer"],
+                         "consumers": [], "degraded_p99_ms": None},
             "data_loss": "none", "keep": ["the weekly revenue report"]})
         self.assertEqual(change["panel_path"], [])
         self.assertEqual(sc.data["difficulty"]["score"], 6)
@@ -7284,6 +7337,31 @@ class TestChangeRefusals(ChangeCopyTest):
         self.change(constraints={"window": {"start": "14:00", "end": "handover+10m"}})
         self.assertRefused("constraints.window.start: '14:00' is not handover+<N>m")
 
+    def test_downtime_consumers_and_degraded_p99(self):
+        # capture W3 §15.3 (spec D797): both optional
+        self.change(constraints={"downtime": {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": ["db"],
+            "degraded_p99_ms": 0, "tolerance": 5}})
+        self.assertRefused("constraints.downtime: not {budget, best, producers}, with consumers "
+                           "and degraded_p99_ms optional")
+        self.change(constraints={"downtime": {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": ["db"],
+            "degraded_p99_ms": 0}})
+        self.assertRefused("constraints.downtime.consumers: db is not a scheduler node",
+                           "constraints.downtime.degraded_p99_ms: 0 is not a positive number")
+        self.change(constraints={"downtime": {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": [],
+            "degraded_p99_ms": True}})
+        self.assertRefused("constraints.downtime.consumers: not a non-empty list",
+                           "constraints.downtime.degraded_p99_ms: True is not a positive number")
+        self.change(constraints={"downtime": {
+            "budget": "1m", "best": 10, "producers": ["producer"], "consumers": ["producer"],
+            "degraded_p99_ms": 250.5}})
+        change, = self.load().answer_key["changes"]
+        self.assertEqual(change["constraints"]["downtime"], {
+            "budget": 60, "best": 10, "producers": ["producer"], "consumers": ["producer"],
+            "degraded_p99_ms": 250.5})
+
     def test_checks_exist_under_gm(self):
         self.change(end_state=[{"script": "checks/absent.sh", "at_handover": "one"},
                                {"script": "checks/rows-match.sh", "at_handover": 1,
@@ -7326,6 +7404,63 @@ class TestMappingRefusals(ChangeCopyTest):
     def test_source_is_a_map(self):
         (self.scenario / "mapping" / "v2.yaml").write_text("- a list\n")
         self.assertRefused("mapping/v2.yaml: not a map")
+
+    # chunk 12 (capture W3 §16.1, §16.2): the GM keys and the handouts' digest
+
+    def test_a_stale_handout_refuses_the_scenario(self):
+        path = self.scenario / "mapping" / "v2.yaml"
+        path.write_text(path.read_text().replace("times 100", "times one hundred"))
+        missing = self.assertRefused(
+            "player/scheduled/mapping-v2.md: stale: its digest line is not mapping/v2.yaml's "
+            "(never edit the handout by hand; run gmctl mapping render <scenario>)")
+        self.assertFalse(any("mapping-v1.md" in m for m in missing))
+        mapping.render(self.scenario)
+        self.load()
+
+    def test_a_handout_edited_by_hand_or_missing(self):
+        handout = self.scenario / "player" / "mapping-v1.md"
+        handout.write_text(handout.read_text().replace("customer time", "local time"))
+        self.load()                          # the digest is the source's, not the handout's
+        lines = handout.read_text().splitlines()
+        handout.write_text("\n".join(lines[:-1]) + "\n")
+        self.assertRefused("player/mapping-v1.md: stale")
+        handout.unlink()
+        self.assertRefused("player/mapping-v1.md: missing file (the handout of "
+                           "mapping/v1.yaml; run gmctl mapping render <scenario>)")
+
+    def test_the_gm_keys(self):
+        def edit(d):
+            del d["databases"]["to"]
+            d["extra"] = 1
+            orders = d["tables"]["orders"]
+            orders["key"] = "order_id"
+            orders["rows"][0]["sql"] = ""
+            orders["rows"][1]["new_field"] = "placed at"
+            orders["rows"].append({"old_field": None, "old_type": None, "new_field": None,
+                                   "new_type": None, "notes": ""})
+            orders["rows"].append({"old_field": "id", "old_type": "integer",
+                                   "new_field": "order_id", "new_type": "bigint"})
+            d["tables"]["audit"] = {"rows": []}
+            d["added_tables"] = {"currencies": {"rows": [
+                {"old_field": "code", "old_type": "text", "new_field": "code",
+                 "new_type": "text", "notes": ""}]}}
+        self.edit_yaml("mapping/v1.yaml", edit)
+        self.assertRefused(
+            "mapping/v1.yaml: extra: not a mapping source's key",
+            "mapping/v1.yaml: databases: missing or not {from: <legacy database>, to: <target "
+            "database>}",
+            "mapping/v1.yaml: tables.orders.key: not a list of new columns",
+            "mapping/v1.yaml: tables.orders.rows[0].sql: not an expression",
+            "mapping/v1.yaml: tables.orders.rows[1].new_field: not a column name",
+            "mapping/v1.yaml: tables.orders.rows[2]: neither old_field nor new_field",
+            "mapping/v1.yaml: tables.orders.rows[3].notes: missing",
+            "mapping/v1.yaml: tables.orders.rows[3]: order_id: a second row of that identity",
+            "mapping/v1.yaml: tables.audit.new_table: missing (<schema.table>, or null: "
+            "dropped)",
+            "mapping/v1.yaml: added_tables.currencies: not <schema.table>",
+            "mapping/v1.yaml: added_tables.currencies.rows[0].old_field: an added table's row "
+            "has no old field",
+            "mapping/v1.yaml: added_tables.currencies.rows[0].sql: missing")
 
 
 class TestScheduledRefusals(ChangeCopyTest):
@@ -7430,3 +7565,137 @@ class TestPanelPlayerSide(RefusalAsserts, ScenarioCopyTest):
         self.edit_yaml("scenario.yaml", lambda d: self.node(d, "bastion")["seed_files"].pop(
             "panel.md"))
         self.load()
+
+
+# --- v1.2: faults and domains per engine (chunk 8; master spec 5.4, 15 item 3) ---
+
+PROVIDER_FAULTS = ("capacity-undersized-server", "cost-idle-server", "cost-oversized-server",
+                   "cost-storage-over-allocated", "managed-pending-reboot")
+
+
+def _postgres_ranges(fault_data):
+    return [b.get("engines") for b in fault_data["applies_to"]["bricks"] if b.get("id") == "postgres"]
+
+
+class TestFaultEngines(unittest.TestCase):
+    """The ranges of the catalog's postgres faults and the per-engine
+    runner's groups (tools/tests/fault-engines-test.sh)."""
+
+    def faults(self):
+        out = {}
+        for path in sorted((REPO_ROOT / "faults").glob("*/fault.yaml")):
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if _postgres_ranges(data):
+                out[data["id"]] = data
+        return out
+
+    def groups(self):
+        import subprocess
+        listed = subprocess.run(["sh", str(REPO_ROOT / "tools/tests/fault-engines-test.sh"),
+                                 "--list"], check=True, capture_output=True, text=True).stdout
+        return [line.split() for line in listed.splitlines() if line.strip()]
+
+    def test_provider_faults_are_ranged_from_17(self):
+        faults = self.faults()
+        provider = sorted(f for f, d in faults.items() if d["injection"]["kind"] == "provider")
+        self.assertEqual(provider, sorted(PROVIDER_FAULTS))
+        for fid in PROVIDER_FAULTS:
+            with self.subTest(fault=fid):
+                self.assertEqual(_postgres_ranges(faults[fid]), [">=17"])
+                self.assertTrue(model.engine_in_range("19", ">=17"))
+                self.assertFalse(model.engine_in_range("13", ">=17"))
+
+    def test_the_runner_covers_every_other_postgres_fault_once(self):
+        faults = self.faults()
+        others = sorted(f for f, d in faults.items() if d["injection"]["kind"] != "provider")
+        listed = [f for row in self.groups() for f in row[3:]]
+        self.assertEqual(sorted(listed), others)
+        self.assertEqual(len(listed), len(set(listed)))
+
+    def test_each_group_holds_its_faults(self):
+        for group, src, overlays, *listed in self.groups():
+            with self.subTest(group=group):
+                source = REPO_ROOT / src
+                sc = yaml.safe_load((source / "scenario.yaml").read_text(encoding="utf-8"))
+                held = {f["fault"]["id"] for f in sc.get("fault_instances") or []}
+                if overlays != "-":
+                    tool, _, ids = overlays.partition(":")
+                    tool, _, base = tool.partition("@")
+                    self.assertIn(tool, ("planted.py", "merge.py"))
+                    for fid in ids.split(","):
+                        fragment = ((REPO_ROOT / base) if base else (source / "planted")) \
+                            / fid / "scenario.yaml"
+                        data = yaml.safe_load(fragment.read_text(encoding="utf-8")) or {}
+                        held |= {f["fault"]["id"] for f in data.get("fault_instances") or []}
+                self.assertLessEqual(set(listed), held)
+                self.assertTrue(any(n["brick"]["id"] == "postgres" for n in sc["nodes"]))
+
+    def test_a_group_never_mixes_ranges(self):
+        faults = self.faults()
+        for group, _src, _overlays, *listed in self.groups():
+            for engine in ("13", "19"):
+                with self.subTest(group=group, engine=engine):
+                    inside = {any(model.engine_in_range(engine, r)
+                                  for r in _postgres_ranges(faults[f])) for f in listed}
+                    self.assertEqual(len(inside), 1, "a group's faults all in or all out")
+
+
+class TestShopEngineAware(unittest.TestCase):
+    """The shop domain grants MAINTAIN only from 17 (spec D772), and the
+    campaign's data file stays its schema then its load."""
+
+    def test_maintain_only_behind_the_version_test(self):
+        schema = (REPO_ROOT / "domains/shop/data/schema.sql").read_text(encoding="utf-8")
+        self.assertNotIn("\nGRANT MAINTAIN", schema)
+        self.assertIn("IF current_setting('server_version_num')::int >= 170000 THEN\n"
+                      "        EXECUTE 'GRANT MAINTAIN ON popular_products TO shop_refresh';",
+                      schema)
+        self.assertIn("ALTER MATERIALIZED VIEW popular_products OWNER TO shop_mv;", schema)
+        domain = yaml.safe_load((REPO_ROOT / "domains/shop/domain.yaml").read_text(encoding="utf-8"))
+        self.assertNotIn("engines", domain)       # engine-aware, so every engine
+
+    def test_campaign_data_file_is_the_domain_s(self):
+        shop = REPO_ROOT / "domains/shop/data"
+        self.assertEqual(
+            (REPO_ROOT / "scenarios/tarnbeck-outdoor-campaign/data/db.sql").read_text(encoding="utf-8"),
+            (shop / "schema.sql").read_text(encoding="utf-8") + (shop / "load.sql").read_text(encoding="utf-8"))
+
+
+class TestLegacyFaults(RefusalAsserts, ScenarioCopyTest):
+    """The two legacy-only faults (chunk 8b; master spec 5.4), planted on a
+    copy of bookshop-new-server from tools/tests/legacy-faults/, as the
+    per-engine runner plants them: they load with db
+    pinned to 13 and are refused at 19."""
+
+    LEGACY = {"pg-public-schema-create": "<15", "pg-password-md5": "<14"}
+
+    def setUp(self):
+        super().setUp()
+        from tools.tests import planted
+        self.scenario = self.tmp / "bookshop-new-server"
+        shutil.copytree(REPO_ROOT / "scenarios/bookshop-new-server", self.scenario)
+        for fid in self.LEGACY:
+            planted.merge(self.scenario, REPO_ROOT / "tools/tests/legacy-faults" / fid)
+
+    def pin(self, engine):
+        self.edit_yaml("scenario.yaml",
+                       lambda d: self.node(d, "db")["brick"].update(engine=engine))
+
+    def test_ranges_and_pins(self):
+        for fid, span in self.LEGACY.items():
+            with self.subTest(fault=fid):
+                data = yaml.safe_load((REPO_ROOT / "faults" / fid / "fault.yaml").read_text())
+                self.assertEqual(data["applies_to"]["bricks"],
+                                 [{"id": "postgres", "versions": ["0.7.0"], "engines": span}])
+
+    def test_loads_on_13(self):
+        self.pin("13")
+        sc = self.load()
+        self.assertEqual(sc.bricks["db"].engine, "13")
+
+    def test_refused_on_19(self):
+        self.pin("19")
+        for fid, span in self.LEGACY.items():
+            self.assertRefused(f"outside fault {fid}'s engines ({span}")
+        self.edit_yaml("scenario.yaml", lambda d: self.node(d, "db")["brick"].pop("engine"))
+        self.assertRefused("outside fault pg-public-schema-create's engines")

@@ -11,7 +11,7 @@ from unittest import mock
 import yaml
 
 import tools.gm as gm
-from tools.gm import checks, localimpl, model, provider
+from tools.gm import checks, inject, localimpl, model, provider
 from tools.gm.execnode import ExecResult
 from tools.gm.model import GmError
 from tools.tests import REPO_ROOT, run_gmctl
@@ -252,6 +252,93 @@ class TestCheck(DeployedGame):
         self.assertEqual(self.fake.runs, [])
 
 
+class TestReadRightsAtTheCheck(DeployedGame):
+    """Spec D813: `gm_check`'s read rights given once per run, before the
+    first check, on each non-standby database node below 14."""
+
+    def setUp(self):
+        super().setUp()
+        for stage in ("data-loaded", "injected"):
+            localimpl.set_stage(self.ldir, stage)
+        self.errors = []
+
+    def pin(self, engine):
+        impl = localimpl.read_implementation(self.ldir)
+        impl["nodes"]["db"]["brick"] = {"id": "postgres", "version": "0.7.0", "engine": engine}
+        localimpl.write_implementation(self.ldir, impl)
+
+    def check(self, **kwargs):
+        return checks.check(self.scenario, "laptop", docker=self.fake,
+                            err=self.errors.append, **kwargs)
+
+    def grants(self):
+        return [r for r in self.fake.runs if r["argv"][:1] == [inject.CHECK_PSQL]]
+
+    def test_a_13_node_granted_once_before_the_first_check(self):
+        self.pin("13")
+        result = self.check()
+        first = self.fake.runs[0]
+        self.assertEqual((first["argv"], first["user"], first["container"]),
+                         (list(inject.READ_RIGHTS_ARGV), "root", f"{self.gid}_db.1.ctr"))
+        self.assertEqual(len(self.grants()), 1)
+        self.assertEqual([script_name(r) for r in self.fake.runs[1:]], ["f1-check", "f2-check"])
+        self.assertEqual((result.exit_code, self.errors), (0, []))
+
+    def test_none_on_19(self):
+        self.pin("19")
+        self.check()
+        self.assertEqual(self.grants(), [])
+
+    def test_refusals_come_first(self):
+        self.pin("13")
+        with self.assertRaises(GmError):
+            self.check(instances=["f9"])
+        self.assertEqual(self.fake.runs, [])
+
+    def test_a_failure_is_one_line_and_the_run_goes_on(self):
+        self.pin("13")
+        self.replies[FRAGMENTS["f1-check"]] = (1, "random_page_cost is still 4.\n", "")
+        reply = self.fake.reply
+
+        def refuse(run):
+            if run["argv"][:1] == [inject.CHECK_PSQL]:
+                return 2, "", "psql: error: connection refused\n"
+            return reply(run)
+        self.fake.reply = refuse
+        result = self.check()
+        self.assertEqual(result.text().splitlines()[0],
+                         "f1 fixture-random-page-cost: present — random_page_cost is still 4.")
+        self.assertEqual(len(result.lines), 2)
+        self.assertEqual(result.exit_code, 1)
+        self.assertEqual(self.errors, [
+            "db: gm_check's read rights (below 14) not given: check-psql exit 2: psql: error: "
+            "connection refused"])
+
+    def test_a_node_that_cannot_be_reached_is_one_line_too(self):
+        self.pin("13")
+        self.fake.fail[("exec", "-u", "root")] = "container is not running"
+        self.check()
+        self.assertEqual(len(self.errors), 1)
+        self.assertTrue(self.errors[0].startswith("db: gm_check's read rights (below 14) not "
+                                                  "given: "), self.errors[0])
+
+
+class TestReadRightsNodes(unittest.TestCase):
+
+    def test_database_nodes_below_14_no_standby(self):
+        pin = {"id": "postgres", "version": "0.7.0"}
+        scenario = mock.Mock(nodes=[
+            {"name": "old", "role": "database"}, {"name": "new", "role": "database"},
+            {"name": "replica", "role": "database", "standby_of": "old"},
+            {"name": "jobs", "role": "scheduler"}, {"name": "gone", "role": "database"}],
+            bricks={})
+        impl = {"nodes": {"old": {"brick": dict(pin, engine="13")},
+                          "new": {"brick": dict(pin, engine="19")},
+                          "replica": {"brick": dict(pin, engine="13")},
+                          "jobs": {"brick": dict(pin, engine="13")}}}
+        self.assertEqual(checks.read_rights_nodes(scenario, impl), ["old"])
+
+
 PLANTED = "2026-10-30T08:00:00Z"
 HANDED_OVER = "2026-10-30T12:00:00Z"
 NOW = datetime.datetime(2026, 10, 30, 15, 0, tzinfo=datetime.timezone.utc)
@@ -389,6 +476,18 @@ class TestReadCheck(unittest.TestCase):
         self.assertEqual(result("too-soon", "present"), 1)
         self.assertEqual(result("present", "too-soon", "error"), 2)
 
+    def test_exit_order_with_changes(self):
+        # capture W3 §15.1: failed and over count as present, unknown as an error
+        def result(*verdicts):
+            return checks.CheckResult("g", [checks.CheckLine(f"f{i}", "x", v, "r")
+                                            for i, v in enumerate(verdicts)]).exit_code
+        self.assertEqual(result("fixed", "passed", "within"), 0)
+        self.assertEqual(result("too-soon", "passed"), 3)
+        self.assertEqual(result("too-soon", "failed"), 1)
+        self.assertEqual(result("fixed", "over"), 1)
+        self.assertEqual(result("failed", "unknown"), 2)
+        self.assertEqual(result("passed", "error"), 2)
+
 
 class TestEvaluationExit(unittest.TestCase):
 
@@ -418,17 +517,25 @@ class TestCheckOptions(unittest.TestCase):
                                         "--instance", "f6")
         self.assertEqual(code, 0)
         check.assert_called_once_with("s", "p", instances=["f5", "f6"],
-                                      since="2026-10-30T13:30:00Z")
+                                      since="2026-10-30T13:30:00Z", changes=None)
         code, check, _ = self.run_check()
-        check.assert_called_once_with("s", "p", instances=None, since=None)
+        check.assert_called_once_with("s", "p", instances=None, since=None, changes=None)
+
+    def test_change_reaches_check(self):
+        code, check, _ = self.run_check("--change", "orders-new-schema", "--change", "b",
+                                        "--instance", "f1")
+        self.assertEqual(code, 0)
+        check.assert_called_once_with("s", "p", instances=["f1"], since=None,
+                                      changes=["orders-new-schema", "b"])
 
     def test_not_with_the_agings_checks(self):
         for argv in (("--early-check", "--since", "2026-10-30T13:30:00Z"),
-                     ("--handover-check", "--instance", "f5")):
+                     ("--handover-check", "--instance", "f5"),
+                     ("--handover-check", "--change", "c1")):
             with self.subTest(argv=argv):
                 code, check, err = self.run_check(*argv)
                 self.assertEqual(code, 2)
-                self.assertIn("--since and --instance are not for", err)
+                self.assertIn("--since, --instance and --change are not for", err)
                 check.assert_not_called()
 
 
