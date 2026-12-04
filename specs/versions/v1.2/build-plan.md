@@ -1026,7 +1026,11 @@ Docker: light
 
 ### Chunk 12 — The mapping and the reference migration
 
-Status: in progress
+Status: merged (w3, 8157bd01)
+Record: 3dea56a1, merge 8157bd01. Reported to the wave log, sent to
+spec-writer: fixture-change's bastion seed line for `mapping-v1.md` left
+out (bastion 0.10.0 has no such seed file); the reference not yet called
+at setup; `test_aging.py`'s verb list touched.
 Wave: 3
 Depends on: wave 2; chunk 10 (`model.py`); capture W3
 Architecture capture: W3 §16 (spec D797): the mapping's GM keys, the

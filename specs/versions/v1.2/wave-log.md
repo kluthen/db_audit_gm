@@ -971,3 +971,32 @@ even with their output sent to a file. Splitting 5 into two owners kept
   carry the old entrypoint (rebuilt here); any `brick.yaml` change
   stales the scenario overview digests.
 - Chunk 12 dispatched (v1.2-c12-mapping).
+
+### Chunk 12 merged (8157bd01)
+
+- 3dea56a1: `tools/gm/mapping.py` (`gmctl mapping render|reference`,
+  `check_source`, `check_handouts`, `revision`, `CHECKSUM_SQL`,
+  `reference_run`, `expected_figures` for chunk 11), the loader's
+  checks, fixture-change's GM keys and rendered handouts.
+- Done when: a stale, digest-less or missing handout refuses; the
+  revision lists added, removed and changed rows ("orders: rows added
+  total_cents"); the reference reproducible on `v12test-ref` (19, two
+  runs, the same checksums; orders 20000 read, 19997 written, 3
+  rejected with their columns).
+- **Reference time** (under the lock): 0.95 s and 0.93 s for 20 000
+  orders and 500 customers.
+- Unit 2213, one failure fixed (`test_aging`'s verb list lacked
+  `mapping`; outside Files); the full suite not rerun after it.
+- **Gap, to spec-writer:** W3 §16.2 and master spec 8.3 make v1 a
+  bastion seed file `mapping-v1.md`; bastion 0.10.0 has no such seed
+  file (brick.yaml, the entrypoint's optional starters, `/docs/`
+  serving). The fixture's seed line is left out. Needs a ruling and a
+  chunk (a bastion change) before the schema mission is played.
+- Also: the reference isn't called at setup yet (§16.4: before the
+  snapshot); the format skill's templates don't describe the GM keys.
+- Risks: legacy enum/domain columns fail the copy loudly; the
+  per-table copies aren't one snapshot while apps write; `COPY FROM
+  PROGRAM` not yet run in a live game; one subtransaction per row is
+  slow on millions of rows.
+- **Figures** (chunk 12): 1 agent, 62 tool calls, 7.2M tokens in / 73k
+  out, max context 170k, $3.63.
