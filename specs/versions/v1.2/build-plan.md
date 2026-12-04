@@ -1026,7 +1026,7 @@ Docker: light
 
 ### Chunk 12 — The mapping and the reference migration
 
-Status: planned
+Status: in progress
 Wave: 3
 Depends on: wave 2; chunk 10 (`model.py`); capture W3
 Architecture capture: W3 §16 (spec D797): the mapping's GM keys, the

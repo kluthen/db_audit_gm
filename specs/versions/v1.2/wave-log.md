@@ -957,3 +957,17 @@ even with their output sent to a file. Splitting 5 into two owners kept
   134k out, max context 348k (**over 300k**, stack-test cycles on
   three images), $11.41.
 - Next: spec-writer notes chunks 8 and 10's deviations; then chunk 12.
+
+### Chunks 8 and 10's deviations recorded (spec-writer, 8ad334cc, plan v9)
+
+- D802 (chunk 8's deviations accepted, Files brought up to date); D803
+  (`pg_stat_statements` on a temporary server, every engine; older
+  clusters not repaired, no v1.2 mission needs them); D804
+  (`gm-pg-upgrade` as built, in W3 §14.4).
+- The wave gate's deltas: the `postgres` stack test never spans 03:30
+  UTC.
+- For the owner, not blocking: an issue to make the stack test
+  independent of the time of day; 0.7.0 images built before e97145c5
+  carry the old entrypoint (rebuilt here); any `brick.yaml` change
+  stales the scenario overview digests.
+- Chunk 12 dispatched (v1.2-c12-mapping).
