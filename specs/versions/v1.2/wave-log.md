@@ -1363,3 +1363,14 @@ read in full before the practical note was added to briefs) and chunk
 
 The wave 3 worktree and branch are removed. `dev` is pushed on the
 owner's word, with wave 2's merge.
+
+## Wave 4 (started 2026-12-04, about 14:15 UTC)
+
+- `v1.2-w4` cut from `dev` 165ced75 (worktree
+  `~/work/db_audit_gm-wt/v1.2-w4`), on the owner's "run the next wave
+  when you're ready". Chunks 13, 14, 15, 16, in that order (κ = 1).
+- spec-writer is dispatched for the W4 capture (the scenario
+  document's Changes and Control panel sections) and per-chunk
+  verdicts, carrying in the open items. It also places `postgres`'
+  `LIBSSL_FLOOR` raise (owner, OpenSSL) and states how G5's plays run
+  with an agent in the players' seat.
