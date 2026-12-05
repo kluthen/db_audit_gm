@@ -6,8 +6,15 @@ over ("keep the settings our contractor tuned"), holds
 (removed in 16), set by the contractor's template (trap catalogue 1, "A
 removed setting"). Planted in the source's seed `postgresql.conf`.
 
-**Why it matters.** The new server refuses to start with a setting it does
-not know: copy the file as is and restart, and the target is down. With
+**Why it matters.** The new server does not start with a setting it does
+not know. Copy the file as is and `sudo gm-restart-db` refuses
+("postgresql.conf does not load; PostgreSQL was NOT restarted", naming the
+settings): the target keeps running on its old configuration, the file
+in place waiting for the next start. At the next start of db-new's
+container (a host reboot, a redeploy), PostgreSQL does not start on that
+file: s6 retries it in a loop, the node stays reachable over ssh, the
+database is down, and the error goes to the container's output, not to
+`/var/log/postgresql`. With
 logical replication that costs nothing to the hire site (the source still
 serves) unless it happens after the switch.
 

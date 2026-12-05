@@ -299,7 +299,7 @@ the expected answer): none.
 ### `f2`: `upgrade-removed-settings` on `db`, known
 
 - **What is wrong**: db's postgresql.conf, whose tuning the owner wants kept, holds stats_temp_directory (removed in 15) and vacuum_defer_cleanup_age (removed in 16).
-- **Why it matters**: the file copied as is to db-new stops its server at the next start.
+- **Why it matters**: the file copied as is to db-new is refused by gm-restart-db, the target running on in its old configuration; at db-new's next container start PostgreSQL does not start on that file, and the target is down.
 
 Evidence, as the `player` user (and `dba` in psql):
 
