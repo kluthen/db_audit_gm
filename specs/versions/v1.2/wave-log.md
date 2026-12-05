@@ -1800,3 +1800,36 @@ transcript checked: no repository read. All three valid.
   before T0.
 - Noted: the headless `claude` login expires 2026-12-08..11 (owner:
   `claude auth login` before then).
+
+### Release test step 3: design (2026-12-05 12:25–13:00 UTC)
+
+- Unit suite rerun at c39aaf3f: 2274 OK, 1 error only from the GM's
+  half-written untracked `scenarios/v12test-brackwater-inplace` loading
+  mid-run (not a code fault; rerun once the game's folders are gone).
+- GM agent (headless `game-master`, session fc17271f) designed both
+  games; `fit` accepted both on declared shares, but both bastions need
+  host port 8080 (ISS-014, 0b93e7af): the plan's fallback taken, game B
+  ages for real tonight, game A is the original `skerrow-ferries-cloud`
+  played fake-aged on Sunday after B (as at v1.1's G5). The GM's 8-hour
+  copy of skerrow is discarded (a fake 8 h game needs an 8 h tail, which
+  render refuses).
+- Game B: `scenarios/v12test-brackwater-inplace/` (untracked, removed
+  after the test), adapted from brackwater: `db` on the pair image,
+  upgraded in place 13 → 19 through the panel's `cutover` (source =
+  target), budget 5 min, window hand-over +30..+90 min (07:30–08:30
+  UTC); faults f1 `upgrade-removed-settings` and f2
+  `cutover-job-not-held` (reworked for in-place, 0.2.0 in the folder),
+  f3 `pg-public-schema-create`; unplanted traps: data checksums at
+  initdb, `pg_trgm` and `pg_stat_statements` left at 13's versions. No
+  forgotten standby (a pair node has none, D796).
+- GM dry run (`v12test-bwdry-dkn880`, unaged, torn down): f1, f2, f4
+  read present; `pg_upgrade --check` refuses naming
+  `stats_temp_directory` and `vacuum_defer_cleanup_age`; a by-hand
+  upgrade 4 s down; f1 then fixed; f2's reworked check right on made-up
+  logs.
+- Defect: `pg-password-md5` never plants: `inject.password_sql` always
+  writes a SCRAM verifier, and the check reads the setting alone (why
+  `fault-engines-test.sh 13` passed). Dropped from game B; fix
+  dispatched on `v1.2-rg` (coding-executor).
+- Tonight: render `--handover 2026-12-06T07:00Z` and deploy ~22:15 UTC,
+  `start-load` at 23:00 UTC.
