@@ -290,7 +290,9 @@ password or key. The GM's reads, one per tool, are in its definition's
   security (policy gm_check_read)` for each, `0` included. Then one per
   database node, `<node> passwords of <roles> (psql as postgres)`: each
   role gets its password from its secret (`role_<role>_password`) once
-  the data has created it, sent as a SCRAM verifier with statement
+  the data has created it, sent as a SCRAM verifier, or as an MD5 hash
+  where the server's `password_encryption` in effect is `md5` (13's
+  default; fault `pg-password-md5`), with statement
   logging off, so no log holds it: every role a schedule names, on the
   database node its connection targets (through a pooler, every database
   node whose data file creates the target database, or every database

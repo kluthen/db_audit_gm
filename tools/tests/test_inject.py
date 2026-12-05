@@ -565,6 +565,36 @@ class TestScramVerifier(unittest.TestCase):
         self.assertNotEqual(inject.scram_verifier("x"), inject.scram_verifier("x"))
 
 
+class TestPasswordSqlEncryption(unittest.TestCase):
+    """v1.2 (fault pg-password-md5, master spec 5.4): a role's password is
+    hashed as the server's password_encryption in effect says, both forms
+    computed client-side, the password itself never sent."""
+
+    def test_md5_verifier_is_postgres_form(self):
+        # PostgreSQL's md5 form: 'md5' || md5(password || rolname).
+        self.assertEqual(inject.md5_verifier("pencil", "shop_app"),
+                         "md5" + hashlib.md5(b"pencilshop_app").hexdigest())
+        self.assertEqual(inject.md5_verifier("", ""), "md5d41d8cd98f00b204e9800998ecf8427e")
+
+    def test_md5_where_the_setting_is_md5_else_scram(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sdir = Path(tmp) / "secrets"
+            sdir.mkdir()
+            (sdir / "role_shop_app_password").write_text("s3cret-value\n")
+            sql = inject.password_sql(Path(tmp), [("shop_app", "role_shop_app_password")])
+        line = sql.splitlines()[5]
+        md5 = inject.md5_verifier("s3cret-value", "shop_app")
+        m = re.fullmatch(
+            r"DO \$gm\$BEGIN IF pg_catalog\.current_setting\('password_encryption'\) = 'md5' "
+            r"THEN ALTER ROLE \"shop_app\" PASSWORD '(md5[0-9a-f]{32})'; "
+            r"ELSE (ALTER ROLE \"shop_app\" PASSWORD 'SCRAM-SHA-256\$[^']+'); "
+            r"END IF; END\$gm\$;", line)
+        self.assertIsNotNone(m, line)
+        self.assertEqual(m.group(1), md5)
+        self.assertTrue(matches(VERIFIER_RE.search(m.group(2)), "s3cret-value"))
+        self.assertNotIn("s3cret-value", sql)
+
+
 def matches(verifier_match, password):
     """Whether a verifier (VERIFIER_RE's groups) is `password`'s."""
     salt, stored = base64.b64decode(verifier_match.group(1)), verifier_match.group(2)
@@ -617,7 +647,8 @@ class TestLoadDataPasswords(V03DeployedGame):
                                      "SET pgaudit.log = 'none';"])
         sdir = self.ldir / "secrets"
         for line, role in zip(lines[5:], ("shop_app", "shop_reports")):
-            self.assertTrue(line.startswith(f'ALTER ROLE "{role}" PASSWORD '), line)
+            self.assertTrue(line.startswith("DO $gm$"), line)
+            self.assertIn(f'ALTER ROLE "{role}" PASSWORD ', line)
             secret = (sdir / f"role_{role}_password").read_text()
             self.assertEqual(len(secret), deploy.DBA_PASSWORD_LENGTH)
             self.assertNotIn(secret, passwords["stdin"])       # only its verifier
@@ -869,7 +900,7 @@ class TestLoadDataInstances(InstancesDeployedGame):
         run = next(r for r in self.fake.runs if step(r) == "passwords")
         self.assertEqual(self.node_of(run), "db")
         line = run["stdin"].splitlines()[5]
-        self.assertTrue(line.startswith('ALTER ROLE "shop_etl" PASSWORD '), line)
+        self.assertIn('ALTER ROLE "shop_etl" PASSWORD ', line)
         self.assertTrue(matches(VERIFIER_RE.search(line), self.secret("shop_etl")))
         self.assertNotIn(self.secret("shop_etl"), run["stdin"])
 
@@ -1237,7 +1268,7 @@ class TestLoadDataUnscheduledRemoteRole(InstancesDeployedGame):
         run = next(r for r in self.fake.runs if step(r) == "passwords")
         self.assertEqual(self.node_of(run), "db")
         line = run["stdin"].splitlines()[6]
-        self.assertTrue(line.startswith('ALTER ROLE "shop_reports" PASSWORD '), line)
+        self.assertIn('ALTER ROLE "shop_reports" PASSWORD ', line)
         self.assertTrue(matches(VERIFIER_RE.search(line), self.secret("shop_reports")))
         self.assertNotIn(self.secret("shop_reports"), run["stdin"])
 

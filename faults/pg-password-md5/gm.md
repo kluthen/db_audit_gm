@@ -32,4 +32,6 @@ are the customer's applications', which the players do not hold.
 **Sealed check.** Reads `password_encryption` in effect and counts the
 login roles whose `rolpassword` starts with `md5`, as `postgres` over the
 local socket (only a superuser reads `pg_authid`). It reads *fixed* only
-when both are clean.
+when both are clean, and an error when the setting is `md5` but no login
+role holds an MD5 hash: the fault is not planted (load-data hashes each
+scenario role's password as the setting in effect says).
