@@ -1833,3 +1833,10 @@ transcript checked: no repository read. All three valid.
   dispatched on `v1.2-rg` (coding-executor).
 - Tonight: render `--handover 2026-12-06T07:00Z` and deploy ~22:15 UTC,
   `start-load` at 23:00 UTC.
+- Fix 82c90d4b: `password_sql` writes, per role, a DO block choosing an
+  MD5 or SCRAM verifier (both client-side) by `password_encryption` in
+  effect; `pg-password-md5`'s check reads error (2) when the setting is
+  md5 but no login role holds an MD5 hash. Fault stays 0.1.0 (unreleased,
+  D61). Unit 2277 OK (14 skipped); `fault-engines-test.sh 13 legacy` 2/2
+  with shop_app's MD5 hash stored; publish check clean. Game B keeps its
+  dry-run-tested fault set (the fault not put back).
