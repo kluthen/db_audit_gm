@@ -1,6 +1,10 @@
 # v1.2 — Interfaces (captures W1 to W4)
 
-Status: v11 (2026-12-04): chunk 18's peek recorded in §18, before
+Status: v12 (2026-12-05): wave 4's chunks as built: §3.5 states what
+the `cutover` template's delays bound (spec D826; O372 open); §18.1's
+`brings` and §18.2's readings as chunk 18 built them, and a standby's
+`max_*` settings (spec D828).
+v11 (2026-12-04): chunk 18's peek recorded in §18, before
 any code (spec D820, D821): the players' standby build, its marker
 and its wrapper.
 v10 (2026-12-04): capture W4 recorded in §17, at wave 4's
@@ -302,6 +306,25 @@ Stop"; Stop being once, it is reachable once.
   `stopped` and `running-on-target` then go.
 - `releases` values are a release name or its folder,
   `releases/<name>/`.
+
+**What the delays bound** (spec D826; O372 open). A delay is slept
+after its button's last action (§10.3): it holds the button's
+completion and its `moves_to`, never its actions.
+
+- The outage the template imposes runs from Stop's `maintenance-on`, a
+  few seconds after the press, to Start's or Roll back's
+  `maintenance-off`.
+- Its floor is Stop's delay, since Start and Roll back are valid only
+  once Stop has moved to `stopped`, plus the time the players take to
+  press Start and Start's actions before `maintenance-off`.
+- Start's and Roll back's delays run after the maintenance is lifted:
+  the application serves while their ack still reads in progress, and
+  they hold only the team's next press.
+- With the defaults, chunk 15 measured the maintenance on 3 s after
+  Stop's press and a write outage of 73 s. A scenario's `best` through
+  the template is therefore at least Stop's delay, and measured
+  (`brackwater-cycles-upgrade`: 60 s). A scenario wanting a shorter
+  floor overrides Stop's `delay`.
 
 **The player-visible texts** (O359, open): the button descriptions are
 [control-panel-player.md](control-panel-player.md) Part 2's, with
@@ -1546,7 +1569,9 @@ owner's ruling on O369 (spec D820). Chunk 14's scenario builds on it.
 ### 18.1 The marker
 
 - `postgres` 0.7.0's `options:` gains **`standby_build`**, with
-  `brings: {}` and `docs: docs/gm.md#option-standby_build`. A node
+  `brings: {secrets: [], roles: []}` (the format's template requires
+  both keys and the loader refuses `{}`; spec D828) and `docs:
+  docs/gm.md#option-standby_build`. A node
   chooses it as any option (`options: [standby_build]`); render's
   `GM_OPTIONS` names it, unchanged; `gm-entrypoint`'s `OPTIONS_KNOWN`
   gains it, and it changes nothing at start.
@@ -1573,7 +1598,8 @@ owner's ruling on O369 (spec D820). Chunk 14's scenario builds on it.
   `-d`/`--dbname` (a connection string whose keywords are among `host`,
   `hostaddr`, `port`, `user`, `password`, `application_name`,
   `sslmode`, `connect_timeout`; any other, `passfile`, `service` and
-  the TLS file paths included, refused), `-w`/`--no-password`,
+  the TLS file paths included, refused; a URI, `postgresql://…`, is
+  refused, spec D828), `-w`/`--no-password`,
   `-W`/`--password`, `-S`/`--slot`, `-C`/`--create-slot`, `--no-slot`,
   `-R`/`--write-recovery-conf`, `-X`/`--wal-method` (`stream`, `fetch`,
   `none`), `-c`/`--checkpoint` (`fast`, `spread`), `-l`/`--label`,
@@ -1582,6 +1608,9 @@ owner's ruling on O369 (spec D820). Chunk 14's scenario builds on it.
   directory (`/var/lib/postgresql/<PG_MAJOR>/data`) and `-F p`.
   Everything else is refused, `-D`, `-F`, `-T`, `--waldir`, `-t`,
   `-z`, `-Z`, `--incremental` and the manifest options among them.
+  Short options are given one per argument: a bundle such as `-Pv` is
+  refused, while a value attached to its option (`-Xstream`) is
+  accepted (spec D828).
 - **In order**: every argument checked (a refusal stops nothing);
   PostgreSQL stopped through s6 and waited for, bounded (the
   sessions on it end); the data directory emptied as `postgres`;
@@ -1593,7 +1622,11 @@ owner's ruling on O369 (spec D820). Chunk 14's scenario builds on it.
 - **Exit**: 0 started; 1 not done: `pg_basebackup` failed (the node is
   left down with an empty or partial data directory, and running the
   wrapper again is the way back) or the server did not start (its log
-  under `/var/log/postgresql` names why); 2 refused.
+  under `/var/log/postgresql` names why); 2 refused. When the server
+  runs but still refuses connections after the 60 s, the wrapper exits
+  0 and says so (spec D828). A standby whose `max_*` settings are below
+  its primary's does not start (master spec 8.1): exit 1 after the
+  wait, the log naming the setting.
 - A password given with `-W` or in `-d` is written by `-R` into
   `postgresql.auto.conf`'s `primary_conninfo`, as `pg_basebackup` does:
   the players' choice, left to them and open to judgement.

@@ -895,6 +895,17 @@ The players build the standby with the wrapper `gm-pg-basebackup`, on
 the node the scenario marks for it (access model 6, `marked-node`;
 spec D820).
 
+- **The monitoring** is a change check when the scenario has a
+  monitoring node watching the primary; without one it is judged in the
+  report: how the players will watch the standby's lag and the slot
+  (spec D829).
+- **A standby's `max_connections`, `max_worker_processes`,
+  `max_wal_senders`, `max_prepared_transactions` and
+  `max_locks_per_transaction`** must be at least its primary's, or it
+  does not start (PostgreSQL's rule). A mission may seed the empty node
+  below its primary as a teaching point, the first build then failing
+  to start; it is no fault and no finding (spec D829).
+
 ### 8.2 PostgreSQL major upgrade (13 to 19)
 
 | | In place: `pg_upgrade` | Dump and restore | Logical replication | Blue/green through the pooler |
@@ -957,8 +968,9 @@ Both sides run PostgreSQL 19.
     Markdown.
 - **The topology**: the legacy node, loaded and aged; the target node,
   the new schema installed and empty (the application team installed
-  it); the application on the legacy schema; its new release ready, as
-  a release folder.
+  it); the application on the legacy schema; and, when the mission has
+  a cutover through the panel, its new release ready as a release
+  folder (spec D827).
 - **The work**:
   - The mapping's rows cover renamed columns, type changes (a date
     stored as text in a local format, a validity rule whose format

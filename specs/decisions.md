@@ -1174,3 +1174,31 @@ Take the next number from `doc-ids`; no ID is reused.
   there, and chunk 9's re-check against v1.1's gate is its 13 smoke.
   Now in: [build plan](versions/v1.2/build-plan.md#release-gate) release gate, G2;
   [v1.1's build plan](versions/v1.1/build-plan.md#release-gate).
+- **D826 (2026-12-05, chunk 15's finding): the `cutover` template's
+  delays bound the outage at Stop's delay only,** as master spec 6.5
+  and W2 §10.3 already have it (a delay is slept after the actions);
+  Start's and Roll back's run after the maintenance is lifted. Stated,
+  no behaviour changed; whether the defaults should change is O372.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **D827 (2026-12-05, chunk 16's finding): 8.3's release folder is in
+  the topology only when the mission has a cutover through the panel,**
+  which 8.3 makes optional; `wrayholme-allotments-migration` has none.
+  Now in: [master spec](versions/v1.2/master-spec.md#83-schema-to-schema-migration-with-a-mapping) 8.3.
+- **D828 (2026-12-05, chunk 18 as built): `standby_build` brings
+  `{secrets: [], roles: []}`; `-d` refuses a URI, short options go one
+  per argument (values attached accepted), and the wrapper exits 0 and
+  says so when the server runs but refuses connections after 60 s.**
+  Readings the peek left open, kept. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#18-the-players-standby-build-chunk-18) §18.1, §18.2.
+- **D829 (2026-12-05, chunk 14's findings): 8.1's monitoring is a
+  change check only with a monitoring node, else judged in the report;
+  a standby seeded below its primary's `max_*` settings is a teaching
+  point, not a fault,** as `kilnworth-playhouse-standby` has both.
+  Now in: [master spec](versions/v1.2/master-spec.md#81-setting-up-replication) 8.1.
+- **D830 (2026-12-05, chunk 14 outside its Files): the fake-aging
+  assessments of `pg-abandoned-replication-slot` and
+  `pg-hba-trust-remote` kept** (`supported`, `plant_in: any`, history
+  `none`, versions unchanged), as v0.6 9.5 requires of a fault a fake
+  game uses. The slot's exporter series would be flat where real
+  retained WAL grows: a scenario pairing it with an exporter on its
+  node reassesses it first. Now in: the two `fault.yaml` files.

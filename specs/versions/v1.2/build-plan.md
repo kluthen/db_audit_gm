@@ -1,6 +1,14 @@
 # v1.2 — Build plan
 
-Status: v16 (2026-12-04): the owner's rulings of the day (spec
+Status: v17 (2026-12-05): wave 4's chunks as built (spec
+D826–D830): the `cutover` template's delays bound the outage at Stop's
+delay only ([panel-interfaces.md](panel-interfaces.md) §3.5; O372
+open, nothing to rebuild); master spec 8.1's monitoring judged in the
+report without a monitoring node, a standby's `max_*` settings a
+teaching point; 8.3's release folder only with a cutover; §18 as chunk
+18 built it; chunk 14's two fault assessments kept. Wave 4's gate
+fixes need no plan change.
+v16 (2026-12-04): the owner's rulings of the day (spec
 D820–D825): chunk 18, the players' standby build, inserted in wave 4
 before chunk 14, its peek recorded in
 [panel-interfaces.md](panel-interfaces.md) §18, G8 cleared, wave 4 run
@@ -419,7 +427,7 @@ wave 4 gate (G5) ──> release gate
 | vet-core's load on 13 against 19 (measured 785 s against 283 s at chunk 8's pause, JIT off), before and after the same-output speed-up (spec D800) | chunk 8c | the times, and each runner run's time per engine, in the wave log |
 | The fill and clean restart of a fake-aged game on 13 | chunk 9 (`tarnbeck-outdoor-shop`'s copy) | times against the shop on 19 |
 | The reference migration's time at setup on the schema fixture | chunk 12 | the time; under 5 minutes or the chunk reports it |
-| Each mission's play under 30 minutes; the measured downtime against its budget and best figure; the panel's planned outage against the measured one | G5 | per play, in the wave log |
+| Each mission's play under 30 minutes; the measured downtime against its budget and best figure (through the `cutover` template, at least Stop's delay, W2 §3.5); the panel's planned outage against the measured one | G5 | per play, in the wave log |
 
 ## Chunks
 

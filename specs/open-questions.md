@@ -587,6 +587,19 @@ written, until v1.1 is archived.
   both `v1.1` and `v1.2` on the one `main` commit (default) or `v1.2`
   only. Owner's call. Refs:
   [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
+- **O372** (v1.2, raised 2026-12-05 with D826, chunk 15) — The
+  `cutover` template's default delays: Stop's minute is a floor on any
+  cutover through the panel (measured 73 s), while master spec 8.2 gives
+  logical replication's outage as "seconds"; Start's two minutes and
+  Roll back's minute run after the maintenance is lifted, so the
+  application serves while the team still reads "in progress".
+  Default (proposed): keep as built; 8.2's "seconds" is the database's
+  switch, a mission's `best` is measured through the template, and a
+  scenario wanting less overrides Stop's `delay`. Alternatives: a
+  shorter Stop default (such as 10 s), or Start's delay slept before
+  its `maintenance-off` so the start counts in the outage. Owner's
+  call; G5 plays with the defaults either way. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
 
 ## v1.2: closed, kept until v1.2 is archived
 
