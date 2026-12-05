@@ -1716,3 +1716,19 @@ transcript checked: no repository read. All three valid.
   '{{.DockerRootDir}}'`, then `df -h`), not `/`. Suite 2275 OK (14
   skipped); `publish.py --check-only` clean. The wave branch is ready
   to merge on the owner's word.
+
+### Wave 4 merged (2026-12-05, dev 1d04b8f9)
+
+- Merged on the owner's word ("ok merge, cleanup"); not pushed. Wave
+  worktree and branch removed.
+- The owner's answers, the same message (to spec-writer to record):
+  - O370: the joint release test draft approved.
+  - O371: both versions ship as one release, each tagged on its own
+    (v1.1 and v1.2).
+  - O372: the cutover delays kept as built (D826's default).
+  - OpenSSL: the owner expects the release test's rebuild of every
+    brick to fix the remaining CVEs (it does: release gate step 1).
+  - PostgreSQL 13's end of life: the risk inherent in an EOL engine is
+    accepted, and the same holds for any older version of any tool the
+    game uses on purpose: a real case DBAs meet (security-advisor to
+    record in `.tech`; spec-writer as a ruling).
