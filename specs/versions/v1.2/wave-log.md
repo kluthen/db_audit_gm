@@ -1632,3 +1632,82 @@ transcript checked: no repository read. All three valid.
   (play 2).
 - Costs: GM $9.07, player $3.88, assistant $0.50. Records in the
   session scratchpad `g5/`.
+
+### G5 fixes and wave 4 gated (2026-12-05)
+
+- D831 (spec-writer, c4c18e29, plan v18): the assistant's definition
+  stands (no node access, v0.7 6.3); item 10, the G5 row and the
+  release gate now say it takes a 13 node's version from the handouts
+  or asks the players; G5's check passed (declined the press, asked the
+  players for the version). Optional later: a definition line to read
+  `issues.md`/`story.md` first (it missed them).
+- Fixes (a coding-executor): 7cd5029a `sequences-ahead.sh` reads the
+  sequence's own `last_value`/`is_called` (standard and both copies;
+  Docker test 9/9 on 19, manual on 13); 2d67f6a0 kilnworth's seed dated
+  from `:'load_epoch'`; ae34fdec wrayholme's player README: the `.sql`
+  handouts are in the home directory only (the brick serves only
+  `mapping-v1.md`, per 8.3 / W3 §16.2); 8bcd551a wrayholme f1's
+  answer key judges filled plain-text phones. Full suite OK (14
+  skipped), `publish.py --check-only` clean.
+- Snapshot disk: copies are Docker volumes under `/var/lib/docker`
+  (`/var`, 108 G free); the GMs declared `capacity.disk` 8G from `/`.
+  An 8-hour game of these scenarios needs about 11 G. GM guidance fix
+  (read the Docker root's filesystem) dispatched to a coding-executor.
+- `doc-ids compare dev v1.2-w4`: 0 collisions.
+
+#### Wave 4 figures
+
+- Time: 2026-12-04 15:01 → 2026-12-05 08:03 (17h02)
+- Agents: 18 · tool calls: 1,364 · model turns: 1,382
+- Tokens in: 199.8M (fresh 3k, cache write 6.8M, cache read 193.0M) · out: 855k
+- Max context: 309k (coding-leader: v1.2 chunk 13: GM skills, specs, assistant)
+- Cost: $91.98 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: 03c123fa, a9932a36, 07ca243c, 31776622, 743c9237, c224261e, f696f438
+
+### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 5 | 686 | 125.2M | 443k | $47.83 | 52% | 309k |
+| coding-executor | 6 | 288 | 28.1M | 150k | $12.58 | 14% | 201k |
+| general-purpose | 1 | 94 | 10.2M | 45k | $10.84 | 12% | 149k |
+| driver (top level) | 1 | 75 | 14.0M | 68k | $10.31 | 11% | 220k |
+| spec-writer | 4 | 193 | 20.7M | 136k | $9.46 | 10% | 199k |
+| security-advisor | 1 | 28 | 1.6M | 13k | $0.96 | 1% | 77k |
+
+### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 13 | 2 | 235 | 42.6M | 143k | $13.62 | 15% | 309k |
+| 14 | 2 | 164 | 25.0M | 97k | $8.57 | 9% | 228k |
+| 15 | 2 | 152 | 28.3M | 124k | $18.13 | 20% | 300k |
+| 16 | 1 | 127 | 22.9M | 101k | $7.76 | 8% | 258k |
+| 18 | 1 | 117 | 18.0M | 69k | $5.95 | 6% | 216k |
+| outside chunks |  |  |  |  | $37.94 | 41% |  |
+
+### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 19 | 1% |  | 17k |
+| doc-get | 24 | 2% |  | 71k |
+| plan | 103 | 8% | 18 | 305k |
+| spec | 100 | 7% | 9 | 326k |
+| other docs | 363 | 27% | 70 | 1.2M |
+| source | 164 | 12% | 25 | 346k |
+| checks | 1 | 0% |  | 112 |
+| git | 68 | 5% |  | 91k |
+| shell other | 459 | 34% | 54 | 834k |
+| skills | 6 | 0% |  | 209 |
+| other files | 15 | 1% | 3 | 124k |
+| other tools | 42 | 3% |  | 8k |
+
+### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.2 chunk 13: GM skills, specs, assistant | 175 | 309k | $10.41 |
+| ! coding-leader | v1.2 chunk 15: upgrade mission | 128 | 300k | $16.64 |
+| coding-leader | v1.2 chunk 16: schema mission | 127 | 258k | $7.76 |
+| coding-leader | v1.2 chunk 14: replication mission | 139 | 228k | $7.07 |
+| driver (top level) | driver session 64bf122d | 75 | 220k | $10.31 |
+(! = over 300k tokens of context)
+- Marked: chunk 13's coding-leader at 309k context (the GM's skills, specs and assistant in one chunk); chunk 15's at 300k (four live runs). G5's headless GM, player and assistant sessions ($13.45) are outside these figures.
