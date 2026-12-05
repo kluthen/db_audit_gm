@@ -92,9 +92,9 @@ The story as the players read it: `player/story.md`.
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
 | `db` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
-| `prometheus` | `prometheus` 0.2.2 | monitoring | yes | backend | fixable |
-| `exporter` | `postgres-exporter` 0.2.1 | monitoring | yes | backend | fixable |
-| `grafana` | `grafana` 0.4.0 | monitoring | yes | backend | fixable |
+| `prometheus` | `prometheus` 0.2.3 | monitoring | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.2.2 | monitoring | yes | backend | fixable |
+| `grafana` | `grafana` 0.4.1 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
 
@@ -173,7 +173,7 @@ Data, restored from `data/db.sql`:
 
 #### Node `prometheus`
 
-- **Brick**: `prometheus`, version 0.2.2 (pinned).
+- **Brick**: `prometheus`, version 0.2.3 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -204,7 +204,7 @@ No knobs.
 
 #### Node `exporter`
 
-- **Brick**: `postgres-exporter`, version 0.2.1 (pinned).
+- **Brick**: `postgres-exporter`, version 0.2.2 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -223,7 +223,7 @@ No knobs.
 
 #### Node `grafana`
 
-- **Brick**: `grafana`, version 0.4.0 (pinned).
+- **Brick**: `grafana`, version 0.4.1 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
