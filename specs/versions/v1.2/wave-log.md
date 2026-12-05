@@ -1711,3 +1711,8 @@ transcript checked: no repository read. All three valid.
 | driver (top level) | driver session 64bf122d | 75 | 220k | $10.31 |
 (! = over 300k tokens of context)
 - Marked: chunk 13's coding-leader at 309k context (the GM's skills, specs and assistant in one chunk); chunk 15's at 300k (four live runs). G5's headless GM, player and assistant sessions ($13.45) are outside these figures.
+- cf4ab8f4: `game-master-setup` Setup step 1 reads disk from the filesystem
+  holding Docker's data root (`docker info --format
+  '{{.DockerRootDir}}'`, then `df -h`), not `/`. Suite 2275 OK (14
+  skipped); `publish.py --check-only` clean. The wave branch is ready
+  to merge on the owner's word.
