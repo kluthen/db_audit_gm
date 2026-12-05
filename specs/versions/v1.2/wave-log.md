@@ -1732,3 +1732,13 @@ transcript checked: no repository read. All three valid.
     accepted, and the same holds for any older version of any tool the
     game uses on purpose: a real case DBAs meet (security-advisor to
     record in `.tech`; spec-writer as a ruling).
+
+### Release test started (2026-12-05 ~08:00 UTC)
+
+- The owner's word: "you may work on the release gate". Branch `v1.2-rg`
+  (worktree `~/work/db_audit_gm-wt/v1.2-rg`) cut from dev 4feeb9a4.
+- Host armenelos: no game, no `dbagm` stack. Another project's
+  `ignition-lab` (9 containers, ~1.5 GB) and `ollama` are up and are
+  left alone; they count against `fit` at step 3.
+- Step 1 (rebuild from scratch + OpenSSL readings) dispatched to a
+  coding-executor; security-advisor's post-change check follows.
