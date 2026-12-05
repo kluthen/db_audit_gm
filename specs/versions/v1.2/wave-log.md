@@ -1567,3 +1567,36 @@ owner's word, with wave 2's merge.
   with no monitoring node (minor). Downtime line prints "planned ? s"
   with no panel outage.
 - **Figures** (chunk 14): 2 agents, 164 tool calls, 25.0M tokens in / 97k out, max context 228k, $8.57 at API prices.
+
+### Wave 4 gate runs (2026-12-04 23:03 – 2026-12-05 00:06 UTC, armenelos)
+
+- D818 first: `LIBSSL_FLOOR` 3.5.10-1~deb13u1 (32e9bc46); 19, 13 and the
+  pair rebuilt `--no-cache --pull`, libssl3t64 3.5.10-1~deb13u1 in all
+  three; 274 MB, 443 MB, 472 MB.
+- postgres stack test: 19 447/0 (520 s), 13 376/0 (465 s), pair 377/1
+  then 378/0 after ce01ce1d (vault-post usage checks order-independent,
+  a v0.5 race), 520 s; all before 23:50 UTC.
+- Unit suite 2274 OK (13 skipped); scheduler 136 OK; `sh -n` 420,
+  `perl -c` 23, `py_compile` 520 files, 0 failures; GM smoke 19/19;
+  provider 37; request 28; panel 26/26, press latency median 4982 ms;
+  `publish.py --check-only` clean.
+- Staleness over 47 scenarios and fixtures: panel pages and digests
+  current; READMEs (partial comparison script) stale: kilnworth (after
+  its f1 fix, f01eb454) and fixture-fogbank's stub (regenerated,
+  d7ce965f).
+- Gate fixes: brackwater's seeds log to `/var/log/postgresql`
+  (3c5b4362); kilnworth f1 names `pg_replication_slots` (f01eb454);
+  brackwater f2's evidence is `gm-restart-db`'s refusal, not the server
+  log (c0109e50, a coding-executor; GM notes follow-up in flight).
+- G3 post-change (security-advisor, `.tech` 2cc9c2f9): CLEAR; only the
+  OpenSSL packages moved; the owner's renewal of CVE-2026-121481 and
+  -95690 (review 2027-02-01) recorded. To the owner: released images
+  keep the 12 DSA-6682-1 CVEs until the release gate's rebuild;
+  PostgreSQL 13 EOL vs D648 still open.
+- spec-writer (17882f88, plan v17, panel-interfaces v12): D826 (the
+  cutover delays as built; O372 to the owner), D827 (8.3 release folder
+  only with a cutover), D828 (§18.1/§18.2 as built), D829 (8.1
+  monitoring, `max_*` teaching point), D830 (chunk 14's fault
+  assessments kept, slot series limit).
+- G5 dispatched: a relay agent runs the three plays (kilnworth,
+  wrayholme, brackwater), records in scratchpad g5/.
