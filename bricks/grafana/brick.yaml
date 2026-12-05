@@ -1,7 +1,9 @@
 # brick.yaml: Grafana node, the game's dashboards and alerting (v0.2 master
 # spec 7 and 7.4).
 #
-# Version 0.4.0 (unreleased until the v0.6 release gate, D100): 0.3.0,
+# Version 0.4.1 (v1.2's release gate, spec D835): 0.4.0, released with
+# v0.6, plus libssl3t64 named in the install at or above 3.5.10-1~deb13u1,
+# DSA-6682-1's fix (no other change). 0.4.0: 0.3.0,
 # released with v0.5, plus `base:` (v0.6 master spec 6.4 and 6.8; capture
 # W1 item 1 of specs/versions/v0.6/wave-log.md) and 6.8's other change, Node
 # health's `node` variable (v0.6 chunk 5). Roles, growth
@@ -15,13 +17,13 @@
 
 # --- Identity ---------------------------------------------------------
 id: grafana
-version: 0.4.0
+version: 0.4.1
 roles:
   - monitoring                      # v0.3 master spec 6.4's closed list
 technology:
   name: grafana
   version: "13.3.1"
-image: 127.0.0.1:5000/dbagm/grafana:0.4.0
+image: 127.0.0.1:5000/dbagm/grafana:0.4.1
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 

@@ -62,9 +62,9 @@
 # names its build command):
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.7.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
-#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
-#   docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.0 bricks/grafana
+#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.3 bricks/prometheus
+#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2 bricks/postgres-exporter
+#   docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.1 bricks/grafana
 #   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
 # Host ports 2222 and 8080 must be free (the bastion's published ports).

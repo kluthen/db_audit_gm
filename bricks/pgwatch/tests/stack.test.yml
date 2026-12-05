@@ -9,7 +9,7 @@ version: "3.8"
 
 services:
   pgwatch:
-    image: 127.0.0.1:5000/dbagm/pgwatch:0.1.1
+    image: 127.0.0.1:5000/dbagm/pgwatch:0.1.2
     hostname: pgwatch
     read_only: true
     cap_drop: [ALL]

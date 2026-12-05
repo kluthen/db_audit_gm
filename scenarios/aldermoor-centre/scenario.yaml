@@ -930,7 +930,7 @@ nodes:
 - name: prometheus
   brick:
     id: prometheus
-    version: 0.2.2
+    version: 0.2.3
   role: monitoring
   description: Prometheus, which collects the metrics.
   stateful: true
@@ -979,7 +979,7 @@ nodes:
 - name: grafana
   brick:
     id: grafana
-    version: 0.4.0
+    version: 0.4.1
   role: monitoring
   description: Grafana, the dashboards and the alert rules.
   site: the off-site room, at Lowmoor
@@ -1008,7 +1008,7 @@ nodes:
 - name: exporter-records
   brick:
     id: postgres-exporter
-    version: 0.2.1
+    version: 0.2.2
   role: monitoring
   description: The PostgreSQL exporter for records.
   stateful: true
@@ -1031,7 +1031,7 @@ nodes:
 - name: exporter-standby
   brick:
     id: postgres-exporter
-    version: 0.2.1
+    version: 0.2.2
   role: monitoring
   description: The PostgreSQL exporter for the standby.
   stateful: true
@@ -1054,7 +1054,7 @@ nodes:
 - name: exporter-lab
   brick:
     id: postgres-exporter
-    version: 0.2.1
+    version: 0.2.2
   role: monitoring
   description: The PostgreSQL exporter for lab.
   stateful: true
@@ -1077,7 +1077,7 @@ nodes:
 - name: exporter-machines
   brick:
     id: postgres-exporter
-    version: 0.2.1
+    version: 0.2.2
   role: monitoring
   description: The PostgreSQL exporter for machines.
   stateful: true
@@ -1100,7 +1100,7 @@ nodes:
 - name: pgwatch
   brick:
     id: pgwatch
-    version: 0.1.1
+    version: 0.1.2
   role: monitoring
   description: pgwatch, a second collector of PostgreSQL metrics.
   stateful: true
