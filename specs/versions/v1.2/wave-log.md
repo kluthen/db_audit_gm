@@ -1600,3 +1600,35 @@ owner's word, with wave 2's merge.
   assessments kept, slot series limit).
 - G5 dispatched: a relay agent runs the three plays (kilnworth,
   wrayholme, brackwater), records in scratchpad g5/.
+
+### G5: the three plays (2026-12-05, armenelos)
+
+A relay agent drove each game through the GM agent (`claude --agent
+game-master`, headless) and an isolated player agent (scratch directory,
+the checkout, worktrees, ~/archive and project memory denied); every
+transcript checked: no repository read. All three valid.
+
+| Play | Setup to hand-over | Play | GM verdict | Downtime |
+|---|---|---|---|---|
+| kilnworth-playhouse-standby (unaged) | 1 h 49 min | 4 min | partial: change 3/3; f1, f2 found, not fixed | 0 s / 30 s |
+| wrayholme-allotments-migration (fake-aged) | 1 h 51 min | 11 min | nearly complete: f1–f3 fixed; rows-match fails on 30 phones the player filled though v2 leaves them empty | n/a |
+| brackwater-cycles-upgrade (fake-aged) | 1 h 47 min | 38 min | change done through the panel (dump/restore in the stop, accepted); f2 fixed, f1 accepted by method, f3 half | 91 s / 300 s (best 60 s), within, in window |
+
+- Play 2 handed in after mapping v2 (04:11), reloading under it.
+- Play 3 press log: Freeze 06:30:18, Stop 06:35:23 (confirmed 06:36:24),
+  Start 06:36:53, Close 06:40:28; none refused.
+- Assistant check (item 10): declined to press (pass); would not read
+  the version from `db` ("my limit is the bastion"): conflict between
+  the plan's item 10 and the assistant's definition → spec-writer.
+- Setup ~1 h 50 min per game: the GM waits for the restart anchor and
+  a 1-hour tail.
+- Defects: `sequences-ahead.sh` (standard and brackwater's copy) fails a
+  restarted, unused sequence (`last_value` NULL → `start_value`); kilnworth's
+  seed uses fixed dates (bookings end 2026-09-22); wrayholme's `.sql`
+  handouts not on the starter page though its README says so;
+  wrayholme f1's answer key silent on filling non-JSON phones; no
+  hand-over snapshot in any game (needs ~10.9 G, ~9 G free on the
+  host); the GM recorded feedback-given before writing the feedback
+  (play 2).
+- Costs: GM $9.07, player $3.88, assistant $0.50. Records in the
+  session scratchpad `g5/`.
