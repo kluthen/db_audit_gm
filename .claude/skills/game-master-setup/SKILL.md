@@ -414,7 +414,11 @@ wish for a quick or an extended game taken into account.
    **available**, not its total. You may propose CPU and memory from
    `docker info --format '{{.NCPU}} {{.MemTotal}}'` (with `--host
    <endpoint>` for an SSH endpoint) and the scenario's `designed_for`;
-   disk is the initiator's call. Ask too whether each host is **shared**,
+   disk is the initiator's call. The figure to read for it is the free
+   space on the filesystem holding Docker's data root, where the game's
+   volumes and snapshot copies live, not `/`: `docker info --format
+   '{{.DockerRootDir}}'` (with `--host <endpoint>` for an SSH endpoint),
+   then `df -h` on that directory. Ask too whether each host is **shared**,
    carrying other applications that must stay up (the VPS carries
    filetstudio.com): declare it so (`--host <name>,shared,...`, step 6),
    and no node that may exhaust its memory is placed on it (master spec
