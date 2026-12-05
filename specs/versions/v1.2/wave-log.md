@@ -1767,3 +1767,36 @@ transcript checked: no repository read. All three valid.
   (v1.1 item 9), `fault-engines-test.sh` on 13 and 19 (v1.2 item 3),
   `managed-stack-test.sh` (v1.1 items 4, 5). Note: brackwater's G5 play
   ran 38 min, over the bound; game B covers it.
+
+### Release test step 1: security post-change and triage (2026-12-05)
+
+- security-advisor post-change: CLEAR (`.tech` 1c8f2f6a). All 12 images
+  at libssl3t64 3.5.10-1~deb13u1; DSA-6682-1's CVEs and CVE-2026-120666
+  gone; only CVE-2026-121481 and -95690 left, accepted to 2027-02-01.
+  nginx deb13u12 (CVE-2026-132779, unreachable before too). PG 13 entry
+  cites D836. cve-watch 22 exposed / 19 below / 105 accepted / 8
+  internal, nothing new.
+- Triage of five older untriaged items: none holds the release.
+  Proposals to the owner: accept CVE-2026-6100, -4786, -2297 (Debian
+  false positives on Python 3.13.5) and GO-2026-6278 (pgwatch's
+  websocket server never starts); watch GHSA-637h-v79h-mvqf (openfga in
+  Grafana 13.3.1: Zanzana off, one admin account; no Grafana release
+  carries the fix yet) and name it in the release notes.
+
+### Release test step 2: the checks (2026-12-05 08:24–12:15 UTC)
+
+- All pass, each under 30 min: `sh -n` 420, `perl -c` 23,
+  `py_compile` 520; scheduler unit 136; stack tests api 89/0, bastion
+  355/0, health-check 97/0, pgbouncer 121/0, scheduler 226/0, postgres
+  19 447/0, 13 376/0, pair 378/0 (standby build included); provider
+  37/0, request 28/0, managed 61/0, panel 26/0 (press median 4669 ms);
+  `fault-engines-test.sh` on 13 and 19, every group (13 archive/scope
+  after the fix below); `provider-faults-test.sh` 28/0; GM smoke
+  `bookshop-new-server` 19/19; `smoke-fake-aging.sh --engine 13` 39/0
+  (started 08:31).
+- Fix c39aaf3f: `domains/vet-lab/data/load.sql` could time an analyte
+  at or after T0 when its test fell in T0's last seconds (load-data
+  refused; run-time dependent, latent in every vet-lab game); capped 1 ms
+  before T0.
+- Noted: the headless `claude` login expires 2026-12-08..11 (owner:
+  `claude auth login` before then).
