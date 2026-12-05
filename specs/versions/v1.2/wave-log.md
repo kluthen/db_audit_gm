@@ -1840,3 +1840,13 @@ transcript checked: no repository read. All three valid.
   D61). Unit 2277 OK (14 skipped); `fault-engines-test.sh 13 legacy` 2/2
   with shop_app's MD5 hash stored; publish check clean. Game B keeps its
   dry-run-tested fault set (the fault not put back).
+
+### Release test step 3: game B aging (2026-12-05 22:10 UTC)
+
+- Deployed 22:10:49 UTC to `injected` (fit re-run, fits; ~20 s
+  deploy+load+inject; SSH 2223, web 8080). Check after inject: f1, f2,
+  f3 present; `engine.sh` fails (13), `extensions.sh` passes, downtime
+  unknown, as expected.
+- `start-load` 23:00:12 UTC = T0; earliest hand-over 2026-12-06
+  07:00:12Z; early check timer 03:00:12Z; scheduler `shop` running, the
+  site's two `fleet_web` sessions on `db`.
