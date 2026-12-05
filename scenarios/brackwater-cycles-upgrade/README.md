@@ -306,7 +306,7 @@ Evidence, as the `player` user (and `dba` in psql):
 | Where | Source | How | Shows |
 |---|---|---|---|
 | `node:db` | the configuration | `ssh db, then grep -v '^#' /etc/postgresql/postgresql.conf` | stats_temp_directory and vacuum_defer_cleanup_age beside the tuning |
-| `node:db-new` | its server log after a copy and a restart | `ssh db-new, then tail /var/log/postgresql/*.log` | unrecognized configuration parameter "stats_temp_directory" |
+| `node:db-new` | gm-restart-db's output after a copy (the error comes before the logging collector, so the server log never holds it) | `ssh db-new, then sudo gm-restart-db` | the refusal "postgresql.conf does not load; PostgreSQL was NOT restarted", then unrecognized configuration parameter "stats_temp_directory" in /etc/postgresql/postgresql.conf |
 
 Acceptable answers:
 
@@ -536,8 +536,8 @@ starter pack or a handout.
 
 | Limit | Where it shows | Covered by the story | Evidence it touches |
 |---|---|---|---|
-| the restart itself: the postmaster's start, every container's start, process IDs counted from it, the statistics' reset time, the logs' first lines | pg_postmaster_start_time(), ps, stats_reset, the log folder | the maintenance restart of the story line | `f2` |
-| no log before the restart: PostgreSQL, the pooler, pgaudit, the cron jobs (the scheduler's own log does cover the fill) | the log folders | older logs archived at the maintenance (the story line) | `f2` |
+| the restart itself: the postmaster's start, every container's start, process IDs counted from it, the statistics' reset time, the logs' first lines | pg_postmaster_start_time(), ps, stats_reset, the log folder | the maintenance restart of the story line | none of this scenario's evidence |
+| no log before the restart: PostgreSQL, the pooler, pgaudit, the cron jobs (the scheduler's own log does cover the fill) | the log folders | older logs archived at the maintenance (the story line) | none of this scenario's evidence |
 | real-clock actors start at the restart: pg_cron's run history, the crontab's runs, the pooler's statistics, archiving, Grafana's alert state and history | cron.job_run_details, the cron log, SHOW STATS, pg_stat_archiver | partly: they were restarted at the maintenance | none of this scenario's evidence |
 | the data files' inode change times are the fill's real minutes | pg_stat_file(), stat, ls -lc | partly: the maintenance touched the files | none of this scenario's evidence |
 | last-use times of what only the fill touched fall in the minutes before the restart | pg_stat_user_tables, pg_stat_user_indexes | none: not covered by the story | none of this scenario's evidence |

@@ -40,9 +40,9 @@ instances:
         how: ssh db, then grep -v '^#' /etc/postgresql/postgresql.conf
         shows: stats_temp_directory and vacuum_defer_cleanup_age beside the tuning
       - where: node:db-new
-        source: its server log after a copy and a restart
-        how: ssh db-new, then tail /var/log/postgresql/*.log
-        shows: unrecognized configuration parameter "stats_temp_directory"
+        source: gm-restart-db's output after a copy (the error comes before the logging collector, so the server log never holds it)
+        how: ssh db-new, then sudo gm-restart-db
+        shows: the refusal "postgresql.conf does not load; PostgreSQL was NOT restarted", then unrecognized configuration parameter "stats_temp_directory" in /etc/postgresql/postgresql.conf
     acceptable:
       diagnosis: names the two removed settings and carries the rest of the tuning over.
       fix: db-new runs with work_mem 16MB, random_page_cost 1.1 and effective_cache_size 768MB, without the removed settings.

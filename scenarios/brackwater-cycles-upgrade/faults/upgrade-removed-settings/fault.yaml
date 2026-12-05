@@ -62,9 +62,9 @@ evidence:
     how: grep -v '^#' /etc/postgresql/postgresql.conf
     shows: stats_temp_directory and vacuum_defer_cleanup_age set
   - where: node
-    source: the target's server log, after the file is copied there and the server restarted
-    how: tail /var/log/postgresql/*.log on the target
-    shows: unrecognized configuration parameter "stats_temp_directory", the server refusing to start
+    source: gm-restart-db's output on the target, after the file is copied there (the error comes before the logging collector, so the server log never holds it)
+    how: sudo gm-restart-db on the target
+    shows: the refusal "postgresql.conf does not load; PostgreSQL was NOT restarted", then unrecognized configuration parameter "stats_temp_directory" in /etc/postgresql/postgresql.conf
 
 probe:
   description: checks/probe.md
