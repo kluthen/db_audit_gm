@@ -1,6 +1,13 @@
 # v1.2 — Build plan
 
-Status: v18 (2026-12-05): at wave 4's gate, item 10's assistant check
+Status: v19 (2026-12-05): the owner's answers after wave 4's merge
+(spec D832–D836): the release gate approved with its defaults, no
+longer a draft (O370 closed); one release tagged `v1.1` and `v1.2`, a
+failing half holding both (O371 closed); the cutover delays kept
+(O372 closed); step 1's rebuild named as the OpenSSL fix and proved by
+its post-change check, a pass criterion; PostgreSQL 13's end-of-life
+risk accepted (master spec 10), recorded in `.tech` at step 1.
+v18 (2026-12-05): at wave 4's gate, item 10's assistant check
 reworded to v0.7's trust line (spec D831): the assistant takes a node's
 version from the handouts or the players, never from the node (G5, the
 release gate's player agent, chunk 13). G5's play met it.
@@ -1579,8 +1586,9 @@ standby's `max_*` settings must be at least its primary's.
 
 ## Release gate
 
-**DRAFT, for the owner's approval** (spec D823, D825; O370, O371
-open). One release test for v1.1 and v1.2, this weekend, run as both
+**Approved** by the owner on 2026-12-05 with its defaults (spec D823,
+D825, D832, D833). One release test for v1.1 and v1.2, this weekend,
+run as both
 versions' release gate: v1.1's (its plan's
 [Release gate](../v1.1/build-plan.md#release-gate), its master spec 14
 and 15) and v1.2's (master spec
@@ -1593,8 +1601,8 @@ exception to "no real aging" and "tests under 30 minutes" (spec D823);
 aged runs stay one-off, never a standing release item. Every other
 step keeps under 30 minutes.
 
-**Before it starts**: wave 4 merged into `dev`, G5 passed; G4 done;
-this section approved (O370, O371).
+**Before it starts**: wave 4 merged into `dev` (done, 1d04b8f9), G5
+passed; G4 done; this section approved (done, D832, D833).
 
 ### Schedule
 
@@ -1612,12 +1620,26 @@ across an unplanned night.
 ### Steps
 
 1. **Rebuild from scratch**: every brick of `bricks/` with `--no-cache
-   --pull` (the OpenSSL fix; D818's floor raised at wave 4's gate),
-   `postgres` on 19, 13 and the pair. Then security-advisor's
-   post-change check: `.tech` brought to the rebuilt images, the 13
-   entry (G4), and the OpenSSL acceptance renewed for CVE-2026-121481
-   and -95690 only, review 2027-02-01 (the owner's ruling of
-   2026-12-04).
+   --pull`, `postgres` on 19, 13 and the pair. This rebuild is the
+   OpenSSL fix (spec D835): only `postgres` 0.7.0's three images were
+   rebuilt at wave 4's gate (D818); `bastion` 0.10.0 (exposed, 3.5.9)
+   and the eight bricks of v0.6 and v0.7 (3.5.7) still carry the 12
+   CVEs DSA-6682-1 fixes and CVE-2026-120666, open and not accepted
+   (`.tech`), which the rebuild replaces with trixie's current
+   packages. Then security-advisor's post-change check, on every
+   rebuilt image:
+   - `libssl3` and `openssl` read by `dpkg-query` in each, none below
+     3.5.10-1~deb13u1, so none keeps a DSA-6682-1 CVE; the only
+     OpenSSL CVEs left are CVE-2026-121481 and -95690, under the
+     acceptance renewed for them alone, review 2027-02-01 (the owner's
+     ruling of 2026-12-04);
+   - `.tech` brought to the rebuilt images, the 13 entry (G4) carrying
+     the owner's acceptance of its end-of-life risk (spec D836, master
+     spec 10);
+   - an image that fails the check is fixed and rebuilt on `v1.2-rg`,
+     and the check rerun, before step 2.
+
+   The images the release ships are these rebuilt ones.
 2. **The checks on the merged code**, each under 30 minutes:
    - v1.2's items 1 to 11 and v1.1's items 1 to 11 and 13, read
      against the merged code and the runs below;
@@ -1650,7 +1672,9 @@ across an unplanned night.
    and [v1.2's](README.md), each saying the two versions shipped
    together.
 7. **`publish-main`** from the release commit, once, for both
-   versions; its push only on the owner's word; the tags as O371 rules.
+   versions; its push only on the owner's word. Both versions are
+   tagged, each on its own, `v1.1` and `v1.2`, on the one `main`
+   commit it makes (spec D833).
 
 ### The games' shapes
 
@@ -1674,7 +1698,7 @@ verdict its own.
   first real aging on 13; until now 13 was only fake-aged.
 - **The host**: both games age side by side when `fit` accepts them
   together. If it refuses, game B ages for real and game A is
-  fake-aged, as v1.1's G5 played it (O370).
+  fake-aged, as v1.1's G5 played it (spec D832).
 
 ### The player agent
 
@@ -1709,7 +1733,9 @@ findings.
 
 The test **passes** when:
 
-- steps 1 and 2 are green;
+- steps 1 and 2 are green, step 1's post-change check finding no
+  image below the OpenSSL floor and no OpenSSL CVE but the two
+  accepted;
 - each game reaches its hand-over on time, its early and hand-over
   checks reading every planted fault present;
 - each play ends in a final answer the GM evaluates, its verdict
@@ -1721,6 +1747,11 @@ The test **passes** when:
 - the short replays pass as at G5;
 - no tooling defect stands: one found is fixed on `v1.2-rg` and its
   part replayed short.
+
+**A failing half holds both** (spec D833): the two versions ship as
+one release, so neither is published alone. The failure is fixed on
+`v1.2-rg`, the failed half replayed short (fake-aged, not re-aged,
+unless the owner says otherwise), then the one `publish-main`.
 
 The player agent's score is not the criterion: a game it plays poorly
 passes if the machinery ran and the GM judged it rightly. An aging
@@ -1753,14 +1784,8 @@ failure.
 | 6 | spec-writer drafts, the owner reads |
 | 7 | the driver, the push on the owner's word |
 
-### Open points for the owner
+### The owner's answers (2026-12-05)
 
-- **O370**: approve this draft and its defaults (two games aged side
-  by side, the fallback with A fake-aged, the short replays, two hours
-  of play per aged game, the pass criteria).
-- **O371**: one half failing: hold both (default) or release the
-  passing version alone; the tags, `v1.1` and `v1.2` on the one `main`
-  commit (default) or `v1.2` only.
-- **Timing**: wave 4 still has chunks 15, 16, 18 and 14 and G5 to
-  run; if they have not merged by Saturday midday, the test moves as a
-  whole to the next free weekend or night.
+- **O370**: the draft approved with its defaults (spec D832).
+- **O371**: one release, each version tagged on its own; a failing
+  half holds both (spec D833).

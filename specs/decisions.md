@@ -1211,3 +1211,32 @@ Take the next number from `doc-ids`; no ID is reused.
   players. G5's play met the check. Owner may overturn. Now in:
   [master spec](versions/v1.2/master-spec.md#11-the-game-assistant) 2, 5.6, 11, 15 item 10;
   [build plan](versions/v1.2/build-plan.md) v18, G5, chunk 13, release gate.
+- **D832 (2026-12-05, the owner's ruling on O370, "approved release
+  test draft"): the joint v1.1 + v1.2 release test approved with its
+  defaults;** no longer a draft. Closes O370. Now in:
+  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
+- **D833 (2026-12-05, the owner's ruling on O371, "we ship both
+  version as one (although both will be tagged independently)"): one
+  release, tagged `v1.1` and `v1.2` on the one `main` commit;** being
+  one release, a failing half holds both: fix, replay that half short,
+  one `publish-main`. Closes O371. Now in:
+  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
+- **D834 (2026-12-05, the owner's ruling on O372, "ok for O372"): the
+  `cutover` template's delays kept as built** (D826's default). Closes
+  O372. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **D835 (2026-12-05, the owner: "I had expected that the openssl cve
+  would be fixed when building for the test"): the release gate's
+  `--no-cache --pull` rebuild is the fix for the DSA-6682-1 CVEs still
+  in images not rebuilt since,** and its post-change check proves it
+  in every rebuilt image before step 2. Now in:
+  [build plan](versions/v1.2/build-plan.md#release-gate) step 1, pass.
+- **D836 (2026-12-05, the owner: "Postgresql is at the end of its life,
+  true, so we will endure the security risk inherent to it (this should
+  carry on with any older version of any tool we may use)"): an engine
+  or tool the game runs old or end-of-life on purpose carries its
+  inherent risk, accepted,** as a real case DBAs meet; PostgreSQL 13
+  first. Answers security-advisor's question of wave 2's G3 (does D648
+  cover a deliberate EOL engine): yes, within D648's internal class;
+  its limits are spec-writer's reading. Now in:
+  [master spec](versions/v1.2/master-spec.md#10-security) 10.

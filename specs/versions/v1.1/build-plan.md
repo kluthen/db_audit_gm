@@ -1,6 +1,9 @@
 # v1.1 — Build plan
 
-Status: v16 (2026-12-04): the release gate folded into one release
+Status: v17 (2026-12-05): the joint release test approved with its
+defaults (spec D832); one release, tagged `v1.1` and `v1.2`, a failing
+half holding both (spec D833).
+v16 (2026-12-04): the release gate folded into one release
 test with v1.2's (spec D823, D825), drafted in
 [v1.2's plan](../v1.2/build-plan.md#release-gate), awaiting the
 owner's approval (O370, O371); the list below is what it keeps or
@@ -1511,7 +1514,7 @@ test, under the lock)
 ## Release gate
 
 **Folded into the joint release test of v1.1 and v1.2** (spec D823,
-D825; a draft for the owner, O370, O371): it runs in
+D825; approved, D832, D833): it runs in
 [v1.2's plan's release gate](../v1.2/build-plan.md#release-gate), on
 `v1.2-rg`, with one `publish-main` for both. Its "From the earlier
 release gates" table says which of the items below it keeps and which

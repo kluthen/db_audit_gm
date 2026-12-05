@@ -34,6 +34,10 @@ Amended on 2026-12-05, at wave 4's gate (spec D831): the assistant
 learns a node's version from the handouts or the players, never from
 the node, as v0.7's trust line has it (2, 5.6, 11, 15 item 10).
 
+Amended on 2026-12-05, after wave 4's merge (spec D836): an engine or
+tool run old or end-of-life on purpose carries its inherent risk,
+accepted by the owner, within limits (10).
+
 The document was consolidated on 2026-11-24 on the owner's word
 ("agreed to your recomendations. I'll you have the spec writer crunch
 this and prepare a proper v1.2"), from the research record
@@ -1103,6 +1107,29 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
   likely affected by 2026's code-execution and pgcrypto issues. It is
   internal game content, reachable only by trusted players on the
   overlay.
+- **Old and end-of-life versions on purpose** (spec D836): an engine or
+  tool the game runs at an old or end-of-life version on purpose
+  carries the security risk inherent in that version, accepted by the
+  owner, because it is a real case DBAs meet. PostgreSQL 13 is the
+  first; the same holds for any older version of any tool later. Its
+  limits:
+  - **On purpose only**: a version the game chose, such as an engine
+    in a brick's `engines:` with its end of life in the engine
+    catalogue. A package left behind by an image not rebuilt is not
+    covered: rebuilding fixes it.
+  - **The old component only**: the rest of its image stays current
+    and is rebuilt like every other image.
+  - **Internal only**: on a node that publishes no port and that no
+    web route reaches. Nothing exposed (the bastion, what its front
+    serves or proxies, the hosts) runs an old version under this
+    ruling; the bastion's client tools stay current.
+  - **Out when exposed**: if such a component is ever reached by a web
+    route, gets a published port or becomes a `managed` server, the
+    acceptance lapses for it and the owner decides again.
+  - **A vulnerability reaching the host** is still flagged, whatever
+    the version.
+  - **Recorded in `.tech`** by the security-advisor, one acceptance
+    per component, with its reason and its review.
 
 ## 11. The game assistant
 

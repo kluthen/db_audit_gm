@@ -1,7 +1,9 @@
 # v1.2 — Interfaces (captures W1 to W4)
 
-Status: v12 (2026-12-05): wave 4's chunks as built: §3.5 states what
-the `cutover` template's delays bound (spec D826; O372 open); §18.1's
+Status: v13 (2026-12-05): §3.5's delays kept as built, the owner's
+ruling on O372 (spec D834).
+v12 (2026-12-05): wave 4's chunks as built: §3.5 states what
+the `cutover` template's delays bound (spec D826; O372 then open); §18.1's
 `brings` and §18.2's readings as chunk 18 built them, and a standby's
 `max_*` settings (spec D828).
 v11 (2026-12-04): chunk 18's peek recorded in §18, before
@@ -307,7 +309,7 @@ Stop"; Stop being once, it is reachable once.
 - `releases` values are a release name or its folder,
   `releases/<name>/`.
 
-**What the delays bound** (spec D826; O372 open). A delay is slept
+**What the delays bound** (spec D826; the defaults kept, D834). A delay is slept
 after its button's last action (§10.3): it holds the button's
 completion and its `moves_to`, never its actions.
 
@@ -324,7 +326,9 @@ completion and its `moves_to`, never its actions.
   Stop's press and a write outage of 73 s. A scenario's `best` through
   the template is therefore at least Stop's delay, and measured
   (`brackwater-cycles-upgrade`: 60 s). A scenario wanting a shorter
-  floor overrides Stop's `delay`.
+  floor overrides Stop's `delay`. The defaults stay as built (spec
+  D834): master spec 8.2's "seconds" is the database's switch, and a
+  mission's `best` through the template is measured with them.
 
 **The player-visible texts** (O359, open): the button descriptions are
 [control-panel-player.md](control-panel-player.md) Part 2's, with

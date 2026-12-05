@@ -570,36 +570,6 @@ written, until v1.1 is archived.
   meet the release. Alternative: skipped for good, as a held job's runs
   are (O356). Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#105-scheduled-handouts-and-releases) §10.5.
-- **O370** (v1.1 and v1.2, raised 2026-12-04 with D823) — The joint
-  release test's draft: approve it, with its defaults (proposed): two
-  games aged overnight side by side, a v1.1 game (Fogbank, a managed
-  database, requests) and a v1.2 game (a 13 source upgraded to 19
-  through the panel), each with an `aging.minimum` of at most 8 hours;
-  when `fit` refuses both on the host, the v1.2 game ages for real and
-  the v1.1 game fake; the replication and schema missions replayed
-  short the next day; the pass criteria and the steps' owners as
-  drafted. Owner's call. Refs:
-  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
-- **O371** (v1.1 and v1.2, raised 2026-12-04 with D823) — When one
-  half of the joint release test fails and the other passes: hold both
-  (default, proposed: fix, replay the failed half short, one
-  `publish-main`), or release the passing version alone. And the tags:
-  both `v1.1` and `v1.2` on the one `main` commit (default) or `v1.2`
-  only. Owner's call. Refs:
-  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
-- **O372** (v1.2, raised 2026-12-05 with D826, chunk 15) — The
-  `cutover` template's default delays: Stop's minute is a floor on any
-  cutover through the panel (measured 73 s), while master spec 8.2 gives
-  logical replication's outage as "seconds"; Start's two minutes and
-  Roll back's minute run after the maintenance is lifted, so the
-  application serves while the team still reads "in progress".
-  Default (proposed): keep as built; 8.2's "seconds" is the database's
-  switch, a mission's `best` is measured through the template, and a
-  scenario wanting less overrides Stop's `delay`. Alternatives: a
-  shorter Stop default (such as 10 s), or Start's delay slept before
-  its `maintenance-off` so the start counts in the outage. Owner's
-  call; G5 plays with the defaults either way. Refs:
-  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
 
 ## v1.2: closed, kept until v1.2 is archived
 

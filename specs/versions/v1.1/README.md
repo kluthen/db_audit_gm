@@ -56,7 +56,7 @@ The research is on branch `research/fake-cloud`.
 |---|---|---|
 | [master-spec.md](master-spec.md) | The consolidated specification | approved (D678), amended in waves 1 to 4 |
 | [access-model.md](access-model.md) | Who may do what with Fogbank: a delta on the access model in force at v1.0's release | approved (D678), amended in wave 1 and after wave 3 (D727) |
-| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v16: its release gate folded into v1.2's joint release test, a draft (D823, D825; O370, O371) |
+| [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v16: its release gate folded into v1.2's joint release test (D823, D825); v17: that test approved, one release tagged `v1.1` and `v1.2` (D832, D833) |
 | [wave-log.md](wave-log.md) | The build's execution record | the driver's |
 | [fogbank-interfaces.md](fogbank-interfaces.md) | Capture W2: the labels, `implementation.yaml`'s provider block, the state file, events, requests and `requests.py`, the action registry, the secret's condition, which chunks 4 to 8 build to; capture W3 (§10): what a provider fault's sealed check receives, which chunk 9 builds to; §11, a server's swap; capture W4 (§12): the scenario document's Fogbank Cloud section, which chunks 10 and 11 build to; §13, the request limits' names, which chunk 13 builds | settled v8 (D699–D702, D704, D707, D712, D714–D717, D723, D724, D727, D729, D733) |
 | [fogbank-cloud.md](fogbank-cloud.md), [fogbank-managed-db.md](fogbank-managed-db.md), [fogbank-console.md](fogbank-console.md), [fogbank-formats.md](fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; the working record until v1.1 is archived |
