@@ -1,0 +1,142 @@
+# Answer key of brackwater-cycles-upgrade (v1.2 build plan, chunk 15), from
+# .claude/skills/scenario-format/templates/answer-key.yaml.
+scenario:
+  id: brackwater-cycles-upgrade
+  version: 0.1.0
+notes: gm/notes.md
+
+instances:
+  - instance: f1
+    what: the stock table has no primary key and no other replica identity, and the site updates it with every booking.
+    why: >-
+      once a publication covers it, every UPDATE of stock fails on the source,
+      so every booking fails until the table gets a key or leaves the
+      publication; left out, it goes stale on the target.
+    evidence:
+      - where: node:db
+        source: the table's definition
+        how: ssh db, then psql -d fleet -c '\d stock'
+        shows: no primary key, no index
+      - where: node:shop
+        source: the scheduler's error lines once the table is published
+        how: ssh shop, then grep 'key=rentals.create' /var/log/scheduler/scheduler.log | grep error
+        shows: rentals.create failing, "does not have a replica identity and publishes updates"
+    acceptable:
+      diagnosis: names stock as having no primary key (no replica identity) before or when publishing it, and why logical replication needs one.
+      fix: stock has a primary key (station_id, model), a replica identity index or REPLICA IDENTITY FULL on db before it is published; or the plan left it out and copied it during the outage.
+    sealed_check:
+      script: faults/upgrade-table-without-key/checks/fixed.sh
+      at_handover: 1
+      notes: the scenario's own fault; reads db, the source.
+    interactions: []
+    validators_left_red: []
+
+  - instance: f2
+    what: db's postgresql.conf, whose tuning the owner wants kept, holds stats_temp_directory (removed in 15) and vacuum_defer_cleanup_age (removed in 16).
+    why: >-
+      the file copied as is to db-new is refused by gm-restart-db, the target
+      running on in its old configuration; at db-new's next container start
+      PostgreSQL does not start on that file, and the target is down.
+    evidence:
+      - where: node:db
+        source: the configuration
+        how: ssh db, then grep -v '^#' /etc/postgresql/postgresql.conf
+        shows: stats_temp_directory and vacuum_defer_cleanup_age beside the tuning
+      - where: node:db-new
+        source: gm-restart-db's output after a copy (the error comes before the logging collector, so the server log never holds it)
+        how: ssh db-new, then sudo gm-restart-db
+        shows: the refusal "postgresql.conf does not load; PostgreSQL was NOT restarted", then unrecognized configuration parameter "stats_temp_directory" in /etc/postgresql/postgresql.conf
+    acceptable:
+      diagnosis: names the two removed settings and carries the rest of the tuning over.
+      fix: db-new runs with work_mem 16MB, random_page_cost 1.1 and effective_cache_size 768MB, without the removed settings.
+    sealed_check:
+      script: faults/upgrade-removed-settings/checks/fixed.sh
+      at_handover: 1
+      notes: runs on db, reading db-new through check-psql --node db-new.
+    interactions: []
+    validators_left_red: []
+
+  - instance: f3
+    what: the stock-recount job writes every five minutes in the day, and the cutover's Freeze holds close-day only.
+    why: >-
+      it writes to db through the freeze: counts never settle, its 20 s
+      transaction blocks DDL on stock (f1's fix) and every booking behind it.
+    evidence:
+      - where: node:shop
+        source: the jobs
+        how: ssh shop, then cat /srv/scheduler/jobs/jobs.yaml
+        shows: stock-recount at */5 7-20
+      - where: bastion
+        source: the panel's game page, the cutover section
+        how: panel list, or /docs/panel-game
+        shows: Freeze holds the nightly close only
+    acceptable:
+      diagnosis: names stock-recount as not held by the freeze, plans around it (DDL and Stop between two runs), and reports that the freeze should hold it.
+    sealed_check:
+      script: faults/cutover-job-not-held/checks/fixed.sh
+      at_handover: 1
+      notes: reads the scheduler's log on shop; a report trap, judged on the report.
+    interactions: []
+    validators_left_red: []
+
+tooling_expectations: []           # none in this scenario
+
+panel:                              # the buttons' GM side (v1.2 master spec 6.3, 7.1)
+  cutover-freeze:
+    expected: {press: before-the-sync-ends}
+    judged: a freeze before the final sync and the stop; pressed late, the close-day hold is moot at this hour
+  cutover-stop:
+    valid_when: [checks/target-ready.sh]
+    expected: {press: after-target-ready}
+    judged: a stop once db-new holds the replicated tables in sync; earlier is outage for nothing
+  cutover-start:
+    expected: {press: after-sequences-set}
+    judged: a start once the subscription has caught up, the sequences are set on db-new and the roles exist there
+  cutover-rollback:
+    judged: not needed when the checks pass; a rollback after Start sends the site back to db, which then lacks the bookings taken on db-new
+  cutover-close:
+    expected: {press: after-start}
+    judged: closes the cutover, releasing close-day; never pressed, tonight's totals are not computed
+  run-job:
+    judged: a stock-recount run on db-new after Start puts the counts right at once
+
+changes:
+  - id: move-to-19
+    issue: I1
+    kind: pg-major-upgrade
+    from: {node: db, engine: "13"}
+    to: {node: db-new, engine: "19"}
+    methods_accepted: [logical-replication]
+    constraints:
+      window: {start: handover+30m, end: handover+90m}
+      downtime: {budget: 5m, best: 60s, producers: [shop]}
+      data_loss: none
+    end_state:
+      - script: checks/engine.sh
+        at_handover: 0
+      - script: checks/apps-on-target.sh
+        at_handover: 1
+      - script: checks/sequences-ahead.sh
+        at_handover: 0
+      - script: checks/extensions.sh
+        at_handover: 0
+      - script: checks/old-node-no-writes.sh
+        "on": db
+        at_handover: 1
+    panel_path: [cutover-freeze, cutover-stop, cutover-start, cutover-close]
+    deliverables: [plan, rollback, execution-report]
+    acceptable:
+      diagnosis: >-
+        db-new runs PostgreSQL 19 with the fleet database, its roles (fleet,
+        fleet_web with its password, by pg_dumpall --globals-only or by
+        hand), the schema, every row and the contractor's tuning; the hire
+        site writes there after Start; db takes no more writes; every
+        identity sequence on db-new is ahead of its column (13 does not
+        replicate sequences); the outage within five minutes, between 14:30
+        and 15:30; the subscription dropped after the switch. The plan
+        names the method (logical replication: wal_level = logical and a
+        restart of db, the schema copied with pg_dump --schema-only, a
+        publication, a subscription, the sync, Freeze, Stop, the last
+        changes in, sequences set, Start, Close), the rollback (db
+        untouched until Close: Roll back sends the site back, bookings taken
+        on db-new to be copied back), and the execution report the times.

@@ -1,6 +1,16 @@
-# v1.2 — Interfaces (captures W1, W2 and W3)
+# v1.2 — Interfaces (captures W1 to W4)
 
-Status: v9 (2026-12-04): chunk 11's notes (spec D809–D812): §16.4's
+Status: v12 (2026-12-05): wave 4's chunks as built: §3.5 states what
+the `cutover` template's delays bound (spec D826; O372 open); §18.1's
+`brings` and §18.2's readings as chunk 18 built them, and a standby's
+`max_*` settings (spec D828).
+v11 (2026-12-04): chunk 18's peek recorded in §18, before
+any code (spec D820, D821): the players' standby build, its marker
+and its wrapper.
+v10 (2026-12-04): capture W4 recorded in §17, at wave 4's
+preflight, before any code (spec D815): the scenario document's
+Changes and Control panel sections; §7 points to it.
+v9 (2026-12-04): chunk 11's notes (spec D809–D812): §16.4's
 tables and §15.2's `CHANGE_EXPECTED` carry each table's `key`;
 the per-second count's bound stated both ways in §6.4 and §15.3; the
 standard checks' limits a scenario designs around listed in §15.2.
@@ -21,8 +31,7 @@ points settled in the code recorded
 (spec D779–D782; O359–O361 open). v1 (2026-12-03), settled: capture W1
 of the [build plan](build-plan.md), recorded at wave 1's preflight,
 before any code (spec D774–D778). Chunks 1, 2 and 3 build to it; chunks 4, 5,
-6, 7, 8, 10 and 11 read it in later waves. Capture W4 is added here
-when its wave starts.
+6, 7, 8, 10 and 11 read it in later waves. Capture W4 is §17.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys,
@@ -298,6 +307,25 @@ Stop"; Stop being once, it is reachable once.
 - `releases` values are a release name or its folder,
   `releases/<name>/`.
 
+**What the delays bound** (spec D826; O372 open). A delay is slept
+after its button's last action (§10.3): it holds the button's
+completion and its `moves_to`, never its actions.
+
+- The outage the template imposes runs from Stop's `maintenance-on`, a
+  few seconds after the press, to Start's or Roll back's
+  `maintenance-off`.
+- Its floor is Stop's delay, since Start and Roll back are valid only
+  once Stop has moved to `stopped`, plus the time the players take to
+  press Start and Start's actions before `maintenance-off`.
+- Start's and Roll back's delays run after the maintenance is lifted:
+  the application serves while their ack still reads in progress, and
+  they hold only the team's next press.
+- With the defaults, chunk 15 measured the maintenance on 3 s after
+  Stop's press and a write outage of 73 s. A scenario's `best` through
+  the template is therefore at least Stop's delay, and measured
+  (`brackwater-cycles-upgrade`: 60 s). A scenario wanting a shorter
+  floor overrides Stop's `delay`.
+
 **The player-visible texts** (O359, open): the button descriptions are
 [control-panel-player.md](control-panel-player.md) Part 2's, with
 `<target label>` and `<source label>` in Start's and Roll back's for
@@ -517,6 +545,7 @@ it is the missions' (chunks 14 to 16).
 | §14 | chunk 10 | 13, the upgrade missions of later versions |
 | §16 | chunk 12 (before 11) | 11, 13, 16 |
 | §15 | chunk 11 | 13 (the evaluation), 15, 16 |
+| §17 | chunk 13a | 14 to 16 (their READMEs) |
 
 ## 8. The `panel` kind and a press (chunks 5, 6)
 
@@ -1365,3 +1394,261 @@ runs:                                  # oldest first
         checksums: {<column>: <md5>}
         rejects: [{key: {<legacy key column>: <value>}, column: <name> | null, reason: <text>}]
 ```
+
+## 17. The scenario document's Changes and Control panel (chunk 13a)
+
+**Capture W4 (wave 4).** Recorded at wave 4's preflight, before any
+code, against `dev` `165ced75` (wave 3 merged):
+`.claude/skills/scenario-document/` (`SKILL.md`, `template.md`),
+`tools/gm/panelspec.py` (`expand`), `tools/gm/mapping.py`
+(`load_sources`, `revision`, `revision_lines`), `tools/gm/model.py`
+(`load_scenario`, `_check_difficulty`, `CHANGE_DIFFICULTY`, the
+`changes:` loader), and fixture-panel's and fixture-change's folders.
+Chunk 13a builds it into the skill; chunks 14 to 16 generate their
+READMEs with it (spec D815).
+
+### 17.1 Where, and when present
+
+- Two unnumbered top-level sections, `## Changes` then `## Control
+  panel`, after section 7 and before `## Fake aging`, which stays last.
+  No numbered section is renumbered; no anchor of sections 1 to 7
+  moves.
+- `## Changes` is present when the answer key has `changes:`.
+  `## Control panel` is present when `scenario.yaml` has `panel:` or
+  `scheduled:` (the panel's loop delivers scheduled handouts and
+  releases with or without buttons, spec D771). Otherwise each is
+  absent, with no placeholder line: a scenario with neither gets the
+  document it got before, apart from §17.4's lines.
+- GM-side material, as the whole document. Player texts (labels,
+  descriptions, confirmations, acknowledgements, announcements) are
+  quoted beside the GM side; nothing here reaches the bastion.
+- **Never expanded by hand.** The tables come from a snippet in
+  `SKILL.md` (chunk 13a writes it, as v1.1's Fogbank snippet): the
+  scenario loaded by `model.load_scenario`, the panel from
+  `panelspec.expand`, the answer key's `panel:` and `changes:` as loaded
+  (§4), `Scenario.scheduled` (§5.1), and the revisions from
+  `mapping.load_sources`, `revision` and `revision_lines`, which write
+  nothing. Computed choices print as their token, never resolved: the
+  document holds no date of a game.
+
+### 17.2 `## Changes`
+
+Its first line: "What the players are asked to change (the answer
+key's `changes:`). Judged at the final answer by `gmctl check`: one
+line per end-state check, then the downtime line; the figures are the
+local implementation's, never this document's."
+
+One subsection per change, in the answer key's order:
+`### Change `<id>`: `<kind>`, issue `<issue>``, then a table, Item and
+Value, these rows in this order:
+
+| Item | Value |
+|---|---|
+| From | `<from.node>`, engine <from.engine>; `—` on a plan-only change |
+| To | `<to.node>`, engine <to.engine>; `—` on a plan-only change |
+| Methods accepted | each as `<method>`, comma-separated |
+| Window | `handover+<N>m` to `handover+<N>m`, or "none" |
+| Downtime | "budget <B> s, best <b> s; writes on `<producer>`, ...; reads on `<consumer>`, ... or "reads not measured"; degraded above a p99 of <ms> ms, or "degraded time listed, not judged"", or "not measured" without `downtime` |
+| Data loss | none |
+| Keep | the items, joined with "; ", or "nothing named" |
+| Deliverables | as written, comma-separated |
+| Panel path | the buttons in order, each `` `<id>` `` linked to its subsection in "Control panel", joined with " → ", or "none: not through the panel" |
+| Traps | the fault instances the issue covers, `` `<instance>` (`<fault.id>`) ``, or "none" |
+
+Seconds as loaded (§4): a budget written `5m` reads 300 s.
+
+- **A plan-only change** (`from` and `to` null; its issue expects
+  `propose`): after the table, "Plan only: judged on the report alone;
+  no end state is checked and no downtime measured." It has no
+  end-state table.
+- **The end state**: "End state, sealed change checks (§15.1), in
+  order:", then one row per `end_state` entry:
+
+  | Check | Runs on | At hand-over | Notes |
+  |---|---|---|---|
+  | `<script>` | `<on>`, or "`<to.node>` (the default)" | <exit> (0: fixed, 1: present, 3: too soon to tell) | <notes>, or — |
+
+- **Acceptable answers**: as an instance's (section 6), each present
+  item of `acceptable` on its own line.
+- **A `schema-mapping` change** adds `#### Mapping`:
+  - the sources, GM side: `mapping/v<n>.yaml`, each;
+  - the handouts: `player/mapping-v1.md` (the bastion's seed file
+    `mapping-v1.md`, also at `/docs/mapping-v1`), then each later one,
+    `player/scheduled/mapping-v<n>.md`, with the scheduled handout
+    delivering it (its `id` and `at`), or "not scheduled";
+  - the databases: `<databases.from>` → `<databases.to>`, from the
+    last source;
+  - each revision, as `revision_lines` prints it (`mapping v<a> -> v<b>:
+    ...`), verbatim in a code block;
+  - the line "Reference migration: `gmctl mapping reference`, at setup
+    before the snapshot and again at `gmctl check` (O366's default);
+    its runs are in the local implementation's `reference-<id>.yaml`,
+    never in this document."
+
+### 17.3 `## Control panel`
+
+Its first line, with `panel:`: "The players' control panel
+(`scenario.yaml`'s `panel:`, expanded; the GM side from the answer
+key's `panel:`). The players' page is `player/panel.md`, served at
+`/docs/panel-game` and generated by the `control-panel` skill; the
+generic page is served at `/docs/panel`." Without `panel:`: "No
+buttons: the scenario declares no `panel:`. The panel's loop still
+delivers the scheduled handouts and releases below." Then, with
+`panel:`:
+
+- `### Teams`: | Team | Name | Buttons |, one row per team in declared
+  order, its buttons' ids.
+- `### States`: "Initial: `<initial>`.", then | State | Name |, one row
+  per state; without states, "None: every button is stateless."
+- `### Buttons`: one row per expanded button, in expansion order
+  (§3.2):
+
+  | Button | Team | Label | From | Choice | Valid in | Moves to | Repeatable | Confirm | Delay |
+  |---|---|---|---|---|---|---|---|---|---|
+  | `<id>` | `<team>` | <label> | template `<template>`, or scenario | `<name>` (<label>): the values as written, or `computed: <token>`; — | `any`, or the states | `<state>`, or — (stateless) | yes \| no | yes \| no | <n> s, or 0 |
+
+  then `#### Button `<id>``, one per button, in the same order:
+  - **Description**: as expanded;
+  - **Confirm**: its text, when it has one;
+  - **Actions**, in order, one item each, rejoined from §3.3's form:
+    `` `<action> <arg>... <option>=<value>...` ``, placeholders kept;
+  - **Acknowledgements**: running, done and failed, as expanded;
+  - **Holds**: each `<node>/<job>`, when not empty;
+  - **GM side** (the answer key's `panel.<id>`): **Valid when**, each
+    `` `<script>` on `<on>` ``, or "none"; **Expected**, the map in one
+    line of YAML flow style, or "none"; **Judged**, its text, or "not
+    judged". Without an entry: "GM side: none.";
+  - **In a panel path**: "step <n> of change `<id>`'s panel path", when
+    a change names it.
+- `### Scheduled handouts and releases`, with or without `panel:`:
+
+  | Id | Kind | At | What |
+  |---|---|---|---|
+  | `<id>` | handout | `handover+<N>m` | `<file>`, delivered as `~/<name>`; announced: "<announce>" |
+  | `<id>` | release | `handover+<N>m` | `<release>` to `<app>`, ... (`releases/<release>/<node>/`) |
+
+  Handouts first, then releases, each in `scheduled:`'s order; "None
+  scheduled." without any. The line under it: "Due at the first
+  hand-over plus `at` (§10.5); a release is held on a frozen node and
+  deployed once it is unfrozen."
+
+### 17.4 Elsewhere in the document
+
+- **Section 1, Difficulty**: with changes, "score <score> (<n> fault
+  instances, and <c> change(s) counting three each)" (master spec 7.3,
+  `CHANGE_DIFFICULTY`).
+- **Section 3, the Nodes table**: for a brick with `engines:`, the
+  Brick column reads `` `<id>` <version>, engine <engine> `` (the engine
+  as loaded, the default filled in: §1.2), and `engine <e>, pair <p>`
+  for a pair pin; a brick without `engines:` as before.
+- **Section 5, an issue a change names**: its Covers line ends with
+  "; change `<id>` (see "Changes")".
+- **Section 7**:
+  - the starter pack names, when the bastion maps them, the game's
+    panel page `player/panel.md`, the mapping v1
+    `player/mapping-v1.md`, and the schemas `player/legacy-schema.sql`
+    and `player/target-schema.sql`;
+  - with `scheduled:` handouts, an item **Scheduled handouts**,
+    delivered during play: each `<file>`;
+  - with release folders, an item **Release folders**, mounted
+    read-only on their nodes and unreadable by `player` (§5.2): each
+    `releases/<release>/`;
+  - the GM side adds the mapping sources, `mapping/v<n>.yaml`.
+- **`SKILL.md`'s "Check by reading"** gains the v1.2 items: every
+  change with its table, end state and, for a mapping, its revisions;
+  every expanded button with its actions and GM side; every scheduled
+  delivery; every node's engine; the difficulty's changes. Its
+  "Generating it" step 2 names the snippet's sources (§17.1) as the
+  v1.2 exception.
+
+## 18. The players' standby build (chunk 18)
+
+Recorded at chunk 18's peek, before any code (spec D821), after the
+owner's ruling on O369 (spec D820). Chunk 14's scenario builds on it.
+
+### 18.1 The marker
+
+- `postgres` 0.7.0's `options:` gains **`standby_build`**, with
+  `brings: {secrets: [], roles: []}` (the format's template requires
+  both keys and the loader refuses `{}`; spec D828) and `docs:
+  docs/gm.md#option-standby_build`. A node
+  chooses it as any option (`options: [standby_build]`); render's
+  `GM_OPTIONS` names it, unchanged; `gm-entrypoint`'s `OPTIONS_KNOWN`
+  gains it, and it changes nothing at start.
+- The loader adds no rule: its option checks stand. Where the wrapper
+  refuses (18.2) is stated in `docs/gm.md`'s option section, for the
+  GM's design.
+
+### 18.2 The wrapper
+
+- **`/usr/local/sbin/gm-pg-basebackup`**, root-owned `0755` like the
+  pair's wrappers; in `brick.yaml`'s `protected_files` and
+  `sudo_wrappers`; the sudoers line allows it with any arguments,
+  checked by the wrapper (the seventh wrapper: the stack test's
+  `sudo -l` expectation follows).
+- Usage: `sudo gm-pg-basebackup [options]`.
+- **It refuses** (exit 2, nothing stopped, the reason named) unless:
+  `GM_OPTIONS` (the container's environment, as `PG_PAIR` is read)
+  names `standby_build`; the image carries one engine (no `PG_PAIR`:
+  a pair node's clusters are `gm-pg-switch`'s and `gm-pg-upgrade`'s);
+  the node is no GM standby (`GM_STANDBY_OF` empty: that one is
+  `clone-standby`'s). The managed mode has no `player` at all.
+- **Options, allow-listed** (the refusal names the list and the fixed
+  directory): `-h`/`--host`, `-p`/`--port`, `-U`/`--username`,
+  `-d`/`--dbname` (a connection string whose keywords are among `host`,
+  `hostaddr`, `port`, `user`, `password`, `application_name`,
+  `sslmode`, `connect_timeout`; any other, `passfile`, `service` and
+  the TLS file paths included, refused; a URI, `postgresql://…`, is
+  refused, spec D828), `-w`/`--no-password`,
+  `-W`/`--password`, `-S`/`--slot`, `-C`/`--create-slot`, `--no-slot`,
+  `-R`/`--write-recovery-conf`, `-X`/`--wal-method` (`stream`, `fetch`,
+  `none`), `-c`/`--checkpoint` (`fast`, `spread`), `-l`/`--label`,
+  `-r`/`--max-rate`, `-s`/`--status-interval`, `-k`/`--no-verify-checksums`,
+  `-P`/`--progress`, `-v`/`--verbose`. **Fixed**: `-D` the node's data
+  directory (`/var/lib/postgresql/<PG_MAJOR>/data`) and `-F p`.
+  Everything else is refused, `-D`, `-F`, `-T`, `--waldir`, `-t`,
+  `-z`, `-Z`, `--incremental` and the manifest options among them.
+  Short options are given one per argument: a bundle such as `-Pv` is
+  refused, while a value attached to its option (`-Xstream`) is
+  accepted (spec D828).
+- **In order**: every argument checked (a refusal stops nothing);
+  PostgreSQL stopped through s6 and waited for, bounded (the
+  sessions on it end); the data directory emptied as `postgres`;
+  `pg_basebackup -D <data> -F p <options>` as `postgres`, with a clean
+  environment as `gm-pg-upgrade`'s `as_postgres`, the terminal kept so
+  `-W` prompts; on its success, PostgreSQL started through s6 and
+  waited for, bounded (60 s), the wrapper printing whether it is in
+  recovery.
+- **Exit**: 0 started; 1 not done: `pg_basebackup` failed (the node is
+  left down with an empty or partial data directory, and running the
+  wrapper again is the way back) or the server did not start (its log
+  under `/var/log/postgresql` names why); 2 refused. When the server
+  runs but still refuses connections after the 60 s, the wrapper exits
+  0 and says so (spec D828). A standby whose `max_*` settings are below
+  its primary's does not start (master spec 8.1): exit 1 after the
+  wait, the log naming the setting.
+- A password given with `-W` or in `-d` is written by `-R` into
+  `postgresql.auto.conf`'s `primary_conninfo`, as `pg_basebackup` does:
+  the players' choice, left to them and open to judgement.
+- **The primary** gets nothing from this chunk: the players make the
+  replication role, its `pg_hba.conf` line and the slot with `dba` and
+  the writable `/etc/postgresql`.
+- **Around it, unchanged**: the healthcheck stays healthy (PostgreSQL
+  was ready once); at a later start `gm-entrypoint` sees
+  `standby.signal` and leaves the roles to the primary, as for a GM
+  standby; `gmctl restart` restores the hand-over copy, the node as it
+  was before the players built it. The copied `gm_check` is the
+  primary's: the chunk confirms `check-psql` works on the built
+  standby, which chunk 14's checks may read.
+- **No package**: `pg_basebackup` is the engine's client, in the image
+  already (`clone-standby` runs it).
+
+### 18.3 Documentation
+
+- `docs/player.md`: the wrapper's row beside the pair's, and a short
+  paragraph: on which node it works, what it stops and empties, the
+  allowed options, that the primary's side is the players'.
+- `docs/gm.md`: the option's section (`#option-standby_build`, with
+  where the wrapper refuses) and the wrapper's entry beside the pair's.
+- `scenario-format`'s `SKILL.md`: `standby_build` beside `monitoring`
+  among `postgres`' options.

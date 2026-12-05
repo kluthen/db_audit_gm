@@ -396,6 +396,15 @@ nodes:                              # one entry per node (one service, one conta
                                     # when the scenario has a network overview (master spec 6.1;
                                     # the true overview is gm/network-overview.yaml, generated,
                                     # no overview section here).
+                                    # From v1.2 (bastion 0.10.0), four more optional seed files:
+                                    # panel.md: player/panel.md exactly when the scenario has
+                                    # panel: (the game's panel page, from the control-panel
+                                    # skill); mapping-v1.md: player/mapping-v1.md exactly when
+                                    # it has mapping sources (mapping/v<n>.yaml; written by gmctl
+                                    # mapping render, spec D806); and a schema mission's
+                                    # legacy-schema.sql: player/legacy-schema.sql and
+                                    # target-schema.sql: player/target-schema.sql, the two
+                                    # schemas, in the players' home only (spec D807).
                                     # An api node (api 0.1.0): api.yaml, and the directory
                                     # entries routes/ and db/, written by gmctl compose into
                                     # nodes/<node>/ (v0.5 capture W1 items 5 and 7).

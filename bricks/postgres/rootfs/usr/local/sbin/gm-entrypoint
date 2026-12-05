@@ -106,7 +106,8 @@ LOOKUP_SECRET=$SECRETS_DIR/pgbouncer_lookup_password
 ACCOUNTS_SRC=/usr/local/lib/gm/accounts  # the image's account files (Dockerfile)
 ACCOUNTS_DIR=/run/gm-accounts            # what /etc/passwd, group, shadow, gshadow and
                                          # /etc/sudoers.d/gm-player link to
-OPTIONS_KNOWN="monitoring"               # brick.yaml's options:
+OPTIONS_KNOWN="monitoring standby_build" # brick.yaml's options: standby_build
+                                         # changes nothing here (gm-pg-basebackup reads it)
 FOGBANK_DIR=$STATE_DIR/fogbank           # the provider's directory; /etc/fogbank links here
                                          # (Dockerfile): on the root-owned volume gmstate
 FOGBANK_PARAMS=/etc/fogbank/params.conf  # the parameter set (master spec 7.4)

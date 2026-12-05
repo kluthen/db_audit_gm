@@ -78,10 +78,16 @@ holds ([scenario-lifecycle.md](scenario-lifecycle.md), "Hand-over").
   their final answer (D13).
 - **Stop only.** On the players' request, the GM takes no action other than
   stopping the game and turning off the containers. Anyone in the session
-  may ask for that (D6, D13).
+  may ask for that (D6, D13). From v1.2, in a game with a control panel,
+  the GM never presses a button, never runs a panel action and never
+  answers through the panel: the panel's loop does all of it, from the
+  scenario's declarations (v1.2 master spec 6.10).
 - **The report is the only interaction.** In v0.1, apart from asking to
   stop, the players' only interaction with the GM is handing in their
-  report (D18). The GM does not converse with them mid-game.
+  report (D18). The GM does not converse with them mid-game. A press of
+  the control panel (v1.2) goes to one of the customer's teams, and
+  only the button's fixed acknowledgements come back: it is no
+  interaction with the GM.
 - **No hints, no node resets, no extra time** for now (D19).
 - **No game restarts** in v0.2: a request to restart or reset is refused,
   as in v0.1. From v0.3 the GM may restart a game, on the players'
@@ -129,7 +135,16 @@ holds ([scenario-lifecycle.md](scenario-lifecycle.md), "Hand-over").
   random events and never touches the load; producers and consumers
   follow their schedules. Nobody, GM or player, pauses, speeds up or
   triggers the load during a game, not even for the final checks
-  (D131).
+  (D131). From v1.2 (master spec 6.10), the rule reads, for every
+  scenario with a control panel:
+
+  > In a scenario with a control panel, the actions its buttons run when
+  > players press them, and the scenario's scheduled releases and
+  > handouts, are part of the schedule. They are declared at design
+  > time, drawn from the game's action catalogue, and run by the game's
+  > machinery. Nobody else, GM or player, triggers, pauses or speeds up
+  > the load, and the GM agent's only action during play stays stopping
+  > the game.
 
 ## Sessions and restarts
 

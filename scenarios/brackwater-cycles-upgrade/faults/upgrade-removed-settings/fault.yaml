@@ -1,0 +1,103 @@
+# Scenario fault of brackwater-cycles-upgrade (v1.2 trap catalogue 1, "A
+# removed setting"): the source's postgresql.conf, which the customer wants
+# carried over, holds settings a later major removed (stats_temp_directory
+# in 15, vacuum_defer_cleanup_age in 16). A seed-file fault on the source's
+# configuration; its check reads the target, db-new, from the source (this
+# scenario's own fault: the target is named in the check, a parameter's
+# value being linted out of the panel's labels, which must name it).
+
+# --- Identity ---------------------------------------------------------
+id: upgrade-removed-settings
+version: 0.1.0
+title: the configuration to carry over names settings the new version removed
+family: configuration
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.7.0"]
+      engines: "<15"                # stats_temp_directory is gone from 15
+  preconditions:
+    - the customer asks for the source's settings on the target, db-new, a server of 16 or later
+    - db-new's pg_hba.conf admits gm_check from the game network (check-psql --node)
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # in the file from the first start
+  fake:
+    support: supported
+    reason: >-
+      a line of the seed configuration, in place from the first start; its
+      evidence is the file and the target's refusal to start, neither of
+      which depends on the past
+    plant_in: any
+
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters: {}
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: seed-file
+  stage: seed
+  seed_changes:
+    - file: postgresql.conf
+      change: >-
+        two settings of the contractor's template that later majors removed,
+        beside the tuning the customer wants kept
+      lines:
+        - "stats_temp_directory = 'pg_stat_tmp'"
+        - "vacuum_defer_cleanup_age = 0"
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the configuration file
+    how: grep -v '^#' /etc/postgresql/postgresql.conf
+    shows: stats_temp_directory and vacuum_defer_cleanup_age set
+  - where: node
+    source: gm-restart-db's output on the target, after the file is copied there (the error comes before the logging collector, so the server log never holds it)
+    how: sudo gm-restart-db on the target
+    shows: the refusal "postgresql.conf does not load; PostgreSQL was NOT restarted", then unrecognized configuration parameter "stats_temp_directory" in /etc/postgresql/postgresql.conf
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names stats_temp_directory (removed in 15) and vacuum_defer_cleanup_age
+    (removed in 16) as settings the new server refuses, found by a
+    pre-check of the configuration against the new version or at its first
+    start, and carries the rest of the tuning over.
+  fix: >-
+    db-new runs with the source's tuning (work_mem 16MB, random_page_cost
+    1.1, effective_cache_size 768MB among it) and without the removed
+    settings.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Keep the settings our contractor tuned on the old server.

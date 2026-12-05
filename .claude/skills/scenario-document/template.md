@@ -75,7 +75,7 @@ for, not any one playground.
 | Origin | <origin: hand-written \| from-brief \| gm-designed> |
 | Session length | <session_length_minutes> minutes |
 | Brief | `<brief>` |
-| Difficulty | score <difficulty.score> (<the number of fault instances> fault instances)<; if: difficulty.level, add "; targets <difficulty.level>"> |
+| Difficulty | score <difficulty.score> (<the number of fault instances> fault instances<if: the answer key has changes: (v1.2, master spec 7.3; W4 §17.4), add ", and <the number of changes> change(s) counting three each">)<; if: difficulty.level, add "; targets <difficulty.level>"> |
 | Aging | <if: aging: "<aging.minimum> at least; hand-over designed for <aging.handover_at>, scenario time". Otherwise: "none: no scheduler node, so the scenario does not age; its faults show once planted, its times stay UTC"> |
 <!-- if: aging: (v0.7, ISS-009 fix 5; derived, no format key). from: the
      shapes: of each scheduler node's seed schedule.yaml, in the order of
@@ -130,7 +130,7 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `<name>` | `<brick.id>` <brick.version> | <role> | <stateful: yes \| no> | <networks, comma-separated> | <write_policy> |
+| `<name>` | `<brick.id>` <brick.version><if: the brick has engines: (v1.2; W4 §17.4), add ", engine <the engine as loaded, the default filled in>", and for a pair pin ", pair <brick.pair>"> | <role> | <stateful: yes \| no> | <networks, comma-separated> | <write_policy> |
 
 <!-- repeat: one subsection per node -->
 #### Node `<name>`
@@ -694,7 +694,7 @@ Admitted by a partner on its status page:
 
 > <issues[].complaint, as the players read it>
 
-Covers: <issues[].covers, as fault instance ids and tooling expectation ids><if: covers is [] (v0.5, a false alarm): "none (a false alarm, explained in section 6's "False alarms"; it counts in no score)">.
+Covers: <issues[].covers, as fault instance ids and tooling expectation ids><if: covers is [] (v0.5, a false alarm): "none (a false alarm, explained in section 6's "False alarms"; it counts in no score)"><if: a change of the answer key names this issue (v1.2; W4 §17.4), add "; change `<changes[].id>` (see "Changes")">.
 
 ## 6. Answer key
 
@@ -847,8 +847,20 @@ Judged at the final answer, on the report alone: no sealed check.
   add "the data register `<governance.register>` (v0.5; the true
   register, `gm/data-register.yaml`, stays GM side)"><if: the bastion maps
   network-overview.md, add "the network overview
-  `player/network-overview.md`">. It does not carry this document's
+  `player/network-overview.md`"><if: the bastion maps panel.md (v1.2; W4
+  §17.4), add "the game's panel page `player/panel.md`"><if: the bastion
+  maps mapping-v1.md, add "the mapping v1 `player/mapping-v1.md`"><if:
+  the bastion maps legacy-schema.sql or target-schema.sql, add "the
+  schemas `player/legacy-schema.sql` and `player/target-schema.sql`", each
+  mapped one>. It does not carry this document's
   warning, and nothing in it names a hidden fault or an answer.
+<!-- if: scheduled.handouts (v1.2; W4 §17.4) -->
+- **Scheduled handouts**, delivered during play: <`scheduled.handouts[].file`, comma-separated>.
+<!-- end if -->
+<!-- if: the scenario has release folders, releases/<release>/ (v1.2; W4 §17.4) -->
+- **Release folders**, mounted read-only on their nodes and unreadable
+  by `player`: <`releases/<release>/`, comma-separated>.
+<!-- end if -->
 - **Node files**, delivered as Swarm configs:
   <!-- repeat: one item per node with seed files under nodes/ -->
   - `<node>`: <`nodes/<node>/<file>`, one per seed file>
@@ -871,7 +883,8 @@ Judged at the final answer, on the report alone: no sealed check.
 - **GM side** (sealed, never shipped): `gm/answer-key.yaml`,
   `gm/notes.md`<if: governance.register, add ", the true register
   `gm/data-register.yaml`"><if: a network overview, add ", the true
-  overview `gm/network-overview.yaml`">.
+  overview `gm/network-overview.yaml`"><if: mapping sources (v1.2; W4
+  §17.4), add ", the mapping sources <`mapping/v<n>.yaml`, comma-separated>">.
 <!-- if: domains -->
 - **Composition** (GM side, never shipped): `composition.yaml`<if:
   merge.yaml, add ", `merge.yaml`"><if: compose/ has folders, add ", the
@@ -888,6 +901,23 @@ Judged at the final answer, on the report alone: no sealed check.
 <!-- if: the scenario has its own bricks/ or faults/. The bricks first,
      then the faults, each in folder-name order (v0.7, ISS-009 fix 10) -->
 - **Scenario-only bricks and faults**: <`bricks/<id>/`, `faults/<id>/`, comma-separated>
+<!-- end if -->
+
+<!-- if: the answer key has changes: (v1.2; capture W4 §17.1, §17.2).
+     Never filled by hand: the output of the snippet of SKILL.md's "The
+     v1.2 items" goes here, its "## Changes" part. Absent otherwise, with
+     no placeholder line. -->
+## Changes
+
+<the snippet's "## Changes" output>
+<!-- end if -->
+
+<!-- if: scenario.yaml has panel: or scheduled: (v1.2; capture W4 §17.1,
+     §17.3). The snippet's "## Control panel" part. Absent otherwise,
+     with no placeholder line. -->
+## Control panel
+
+<the snippet's "## Control panel" output>
 <!-- end if -->
 
 ## Fake aging

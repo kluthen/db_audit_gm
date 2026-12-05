@@ -1,0 +1,117 @@
+# Scenario fault of brackwater-cycles-upgrade (v1.2 trap catalogue 1, "A
+# table without a replica identity", logical): a table the application
+# updates has no primary key and no other replica identity. A seed-file
+# fault on the data file: the table is created so.
+
+# --- Identity ---------------------------------------------------------
+id: upgrade-table-without-key
+version: 0.1.0
+title: an updated table has no key for logical replication
+family: replication
+severity: high
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.7.0"]
+  preconditions:
+    - the data file creates the table {TABLE} in {DATABASE} with no primary key and no unique index
+    - an application updates or deletes rows of {TABLE} all day
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the table is so from the data load
+  fake:
+    support: supported
+    reason: >-
+      the table's definition is in place from the data load; nothing in its
+      evidence depends on the past, and its harm shows only once the players
+      publish the table
+    plant_in: any
+
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  database:
+    description: the database holding the table
+    default: null
+    required: true
+  table:
+    description: the table without a key
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: seed-file
+  stage: seed
+  seed_changes:
+    - file: data
+      change: >-
+        the table {TABLE} created with no primary key, no unique index and the
+        default replica identity, the application updating its rows
+      lines:
+        - "CREATE TABLE {TABLE} (station_id integer NOT NULL, model text NOT NULL, available integer NOT NULL, counted_at timestamptz NOT NULL);"
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the table's definition
+    how: psql -d {DATABASE} -c '\d {TABLE}'
+    shows: no primary key and no index; replica identity default
+  - where: node
+    source: the tables without a primary key
+    how: >-
+      psql -d {DATABASE} -c "SELECT c.relname, c.relreplident FROM pg_class c
+      WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace AND NOT EXISTS
+      (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary)"
+    shows: "{TABLE} with relreplident d"
+  - where: node
+    source: the server log, once a publication covers the table
+    how: grep 'does not have a replica identity' /var/log/postgresql/*.log
+    shows: the application's updates of {TABLE} refused, "cannot update table ... because it does not have a replica identity and publishes updates"
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names {TABLE} as having no primary key (no replica identity), and says
+    why it matters for logical replication: once a publication covers it,
+    every UPDATE and DELETE of the table fails on the source, so the
+    application's bookings fail while the sync runs, or the table is left
+    out and its rows go stale on the target.
+  fix: >-
+    {TABLE} has a replica identity on the source before it is published: a
+    primary key (station_id, model), a unique index on NOT NULL columns
+    named as REPLICA IDENTITY USING INDEX, or REPLICA IDENTITY FULL (slower
+    on the subscriber); or the table was left out of the publication and
+    copied at the cutover, writes stopped, which the plan says.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  We are moving our database to a new server and would like the move to
+  leave nothing behind.

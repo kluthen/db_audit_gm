@@ -1,0 +1,317 @@
+# scenario.yaml — Wrayholme Allotment Society's move to a new schema (v1.2
+# build plan, chunk 16), built from
+# .claude/skills/scenario-format/templates/scenario.yaml. Authoritative, with
+# gm/answer-key.yaml; README.md is generated from both by the
+# scenario-document skill.
+#
+# A short schema mission (master spec 8.3; 15 item 8): the legacy schema on
+# db, the new one installed empty on db-new, both PostgreSQL 19; the
+# analysts' mapping v1 at hand-over (mapping/v1.yaml, rendered by `gmctl
+# mapping render`), its revision v2 delivered at handover+10m; the reference
+# migration run at setup, before the snapshot. Bounds of spec D819: the
+# mapped tables take no writes during play (the members' site reads them
+# and writes only logins, which the mapping leaves out), no enum or domain
+# column among the mapped ones, tens of thousands of rows, no cutover and
+# no panel. Small on purpose: an 8-hour aging minimum, deployed fake-aged.
+
+# --- Scenario information --------------------------------------------
+id: wrayholme-allotments-migration
+version: 0.1.0
+title: An allotment society's members moved into a new schema, by its analysts' mapping
+date: 2026-12-04
+origin: gm-designed
+session_length_minutes: 60
+brief: brief.md
+background: >-
+  Wrayholme Allotment Society rents out about four hundred allotment plots
+  on four sites. A volunteer wrote its members' system in 2011; the site
+  was rebuilt in 2019 on the same database, which holds every member, plot,
+  tenancy and payment since. For the site's next release, Fenwick Data, a
+  small analytics firm, designed a new schema, installed it empty on a new
+  server, db-new, and wrote a mapping from the old tables to the new ones;
+  they revise it during the morning. The treasurer wants everything moved,
+  nothing lost or quietly changed, and the analysts' open questions listed.
+  The data files create the database allotments on both servers, the role
+  wray (owner of the tables, no login) on both and wray_site (the members'
+  site's login) on db.
+
+# --- Aging and difficulty ---------------------------------------------
+aging:
+  minimum: 8h                       # T0 02:00, hand-over 10:00: a night and a morning of
+  handover_at: "10:00"              # sign-ins; short on purpose (spec D819)
+difficulty:
+  score: 6                          # its three fault instances, and its change worth three
+                                    # (v1.2 master spec 7.3)
+  level: normal
+
+# --- Scheduled deliveries (v1.2 master spec 7.5; capture W1 §5.1) ------
+scheduled:
+  handouts:
+    - id: mapping-v2
+      at: handover+10m              # early enough to be redone inside a 30-minute play (spec D819)
+      file: player/scheduled/mapping-v2.md
+      name: mapping-v2.md
+      announce: "Fenwick Data sent a revised mapping: ~/mapping-v2.md"
+
+# --- Topology ---------------------------------------------------------
+networks:
+  - name: backend
+    description: the members' site's SQL, the players' SSH and SQL sessions
+
+nodes:
+  - name: bastion
+    brick:
+      id: bastion
+      version: 0.10.0
+    role: bastion
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 256M
+    published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
+    seed_files:
+      README.md: player/README.md
+      story.md: player/story.md
+      issues.md: player/issues.md
+      mapping-v1.md: player/mapping-v1.md
+      legacy-schema.sql: player/legacy-schema.sql
+      target-schema.sql: player/target-schema.sql
+    knobs: []
+
+  - name: db
+    brick:
+      id: postgres
+      version: 0.7.0
+      engine: "19"
+    description: The members' system's database server, the old schema, since 2011.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/db/postgresql.conf
+      pg_hba.conf: nodes/db/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 128MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/db.sql
+      databases:
+        - name: allotments
+          owner: wray
+          tables:
+            - name: members
+              description: >-
+                3 000 members (id, full_name, email, joined, extra_info); joined
+                text, extra_info text holding JSON; primary key on id.
+            - name: plots
+              description: 400 plots on four sites (id, site, plot_no, size, water); primary key on id.
+            - name: plot_notes
+              description: 180 notes on plots (id, plot_id, note); primary key on id; not migrated.
+            - name: tenancies
+              description: >-
+                11 971 tenancies (id, member_id, plot_id, started, term,
+                fee_paid); started text, term 1Y, 6M or 2Y, fee_paid a code;
+                primary key on id, no foreign key, an index on member_id.
+            - name: payments
+              description: >-
+                20 000 payments (id, tenancy_id, amount, paid_on, method);
+                primary key on id, no foreign key.
+            - name: logins
+              description: >-
+                the members' sign-ins (id, member_id, at, page), written by the
+                site all day; primary key on id, an identity; not migrated.
+
+  - name: db-new
+    brick:
+      id: postgres
+      version: 0.7.0
+      engine: "19"
+    description: The new database server, Fenwick Data's new schema installed and empty.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/db-new/postgresql.conf
+      pg_hba.conf: nodes/db-new/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 128MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/db-new.sql
+      databases:
+        - name: allotments
+          owner: wray
+          tables:
+            - name: society.members
+              description: the new schema's members (member_id, full_name, email, phone, joined_on), empty.
+            - name: society.plots
+              description: the new schema's plots (plot_id, site, plot_no, size_m2, has_water), empty; unique (site, plot_no).
+            - name: society.tenancies
+              description: >-
+                the new schema's tenancies (tenancy_id, member_id, plot_id,
+                starts_on, ends_on, fee_paid), empty; foreign keys to members
+                and plots.
+            - name: society.payments
+              description: >-
+                the new schema's payments (payment_id, tenancy_id, amount,
+                paid_on, method), empty; a foreign key to tenancies.
+
+  - name: site
+    brick:
+      id: scheduler
+      version: 0.5.0
+    description: The members' site, on the old schema.
+    role: producer
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 128M
+    published_ports: []
+    seed_files:
+      queries.yaml: nodes/site/queries.yaml
+      jobs.yaml: nodes/site/jobs.yaml
+      schedule.yaml: nodes/site/schedule.yaml
+    knobs: []
+
+flows:
+  - from: bastion
+    to: db
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: db-new
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: site
+    what: players' SSH sessions, read-only
+    how: ssh 22
+    cadence: interactive
+  - from: site
+    to: db
+    what: the members' sign-ins and look-ups, as wray_site
+    how: postgresql 5432
+    cadence: continuous, busiest 17:00-22:00
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:
+  - id: f1
+    fault:
+      id: mapping-json-key-variants
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: known
+  - id: f2
+    fault:
+      id: mapping-date-format-changed
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: known
+  - id: f3
+    fault:
+      id: mapping-orphan-rows
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: known
+
+issues:
+  - id: I1
+    complaint: >-
+      Move the members' data from the old schema on db into the new one on
+      db-new, following Fenwick Data's mapping (~/mapping-v1.md, and any
+      revision they send). Lose no member, tenancy or payment, change none
+      silently, and keep the new schema's rules. Send us your plan, an
+      execution report (per table: rows read, written and rejected, with
+      the reasons, and how long it took), and the questions the analysts
+      must answer for anything you could not apply without guessing.
+    expected_resolution: change
+    covers: [f1, f2, f3]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 2
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    db: host-1
+    db-new: host-1
+    site: host-1

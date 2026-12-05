@@ -26,11 +26,11 @@ for, not any one playground.
 | Id | `fixture-change` |
 | Version | `0.1.0` |
 | Title | Change fixture, a schema mapping and a scheduled handout |
-| Date | 2026-11-16 |
+| Date | 2026-12-03 |
 | Origin | hand-written |
 | Session length | 60 minutes |
 | Brief | `brief.md` |
-| Difficulty | score 3 (3 fault instances); targets easy |
+| Difficulty | score 6 (3 fault instances, and 1 change counting three each); targets easy |
 | Aging | 16h at least; hand-over designed for 14:00, scenario time |
 
 ### Initiator's inputs, as given
@@ -61,7 +61,7 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
-| `db` | `postgres` 0.7.0 | database | yes | backend | fixable |
+| `db` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
 | `producer` | `scheduler` 0.5.0 | producer | yes | backend | report-only |
 
 #### Node `bastion`
@@ -126,8 +126,8 @@ Data, restored from `data/db.sql`:
   | Table | Holds |
   |---|---|
   | `customers` | 500 customers (id, name); primary key on id. |
-  | `orders` | 20 000 orders (id, customer_id, placed, total), placed as text (dd/mm/yyyy hh:mi, Europe/Paris); primary key on id, index orders_customer_id_idx on customer_id. |
-  | `sales.orders` | Empty: the target table (order_id, placed_at, total_cents), installed by the application team; primary key on order_id. |
+  | `orders` | 20 000 orders (id, customer_id, placed, total), placed the order's time as text, dd/mm/yyyy hh:mi in the customer's time; primary key on id, an identity, index orders_customer_id_idx on customer_id. |
+  | `sales.orders` | the target schema's orders (order_id, placed_at, total_cents), installed and empty; primary key on order_id. |
 
 #### Node `producer`
 
@@ -224,6 +224,13 @@ Admitted by a partner on its status page:
 
 Covers: `f3`.
 
+#### Issue `I2`: expected resolution change
+
+> Move the orders into the new schema, following the analysts' mapping,
+> without losing an order.
+
+Covers: none; change `orders-new-schema` (see "Changes").
+
 ## 6. Answer key
 
 Longer explanations for feedback: `gm/notes.md`.
@@ -312,10 +319,12 @@ None.
 - **Starter pack**, shipped to the bastion: `player/README.md` (topology,
   node names, rules, DO NOT TAMPER list, how to run the validator),
   `player/story.md`, `player/issues.md`, the partners `player/partners.md`,
-  the mapping `player/mapping-v1.md` and the schemas
-  `player/legacy-schema.sql` and `player/target-schema.sql`.
-  It does not carry this document's warning, and nothing in it names a
-  hidden fault or an answer.
+  the mapping v1 `player/mapping-v1.md`, and the schemas
+  `player/legacy-schema.sql` and `player/target-schema.sql`. It does not
+  carry this document's warning, and nothing in it names a hidden fault
+  or an answer.
+- **Scheduled handouts**, delivered during play:
+  `player/scheduled/mapping-v2.md`.
 - **Node files**, delivered as Swarm configs:
   - `db`: `nodes/db/postgresql.conf`, `nodes/db/pg_hba.conf`
   - `producer`: `nodes/producer/queries.yaml`, `nodes/producer/builders/`,
@@ -323,9 +332,64 @@ None.
 - **Restored-backup data**, streamed in after deployment:
   - `db`: `data/db.sql`
 - **GM side** (sealed, never shipped): `gm/answer-key.yaml`,
-  `gm/notes.md`.
-- **Scenario-only bricks and faults**: `faults/fixture-random-page-cost/`,
-  `faults/fixture-dropped-index/`, `faults/fixture-job-timezone/`
+  `gm/notes.md`, the mapping sources `mapping/v1.yaml`, `mapping/v2.yaml`.
+- **Scenario-only bricks and faults**: `faults/fixture-dropped-index/`,
+  `faults/fixture-job-timezone/`, `faults/fixture-random-page-cost/`
+
+## Changes
+
+What the players are asked to change (the answer key's `changes:`). Judged at the final answer by `gmctl check`: one line per end-state check, then the downtime line; the figures are the local implementation's, never this document's.
+
+### Change `orders-new-schema`: `schema-mapping`, issue `I2`
+
+| Item | Value |
+|---|---|
+| From | `db`, engine 19 |
+| To | `db`, engine 19 |
+| Methods accepted | `staging-schema`, `postgres-fdw` |
+| Window | `handover+10m` to `handover+50m` |
+| Downtime | budget 300 s, best 30 s; writes on `producer`; reads not measured; degraded time listed, not judged |
+| Data loss | none |
+| Keep | the weekly revenue report |
+| Deliverables | plan, execution-report, open-questions |
+| Panel path | none: not through the panel |
+| Traps | none |
+
+End state, sealed change checks (§15.1), in order:
+
+| Check | Runs on | At hand-over | Notes |
+|---|---|---|---|
+| `checks/rows-match.sh` | `db` (the default) | 1 (0: fixed, 1: present, 3: too soon to tell) | — |
+
+Acceptable answers:
+
+- **Diagnosis**: every legacy order in the new schema, rejected rows listed with their reason, the target's constraints kept
+
+#### Mapping
+
+- Sources, GM side: `mapping/v1.yaml`, `mapping/v2.yaml`.
+- Handouts: `player/mapping-v1.md` (the bastion's seed file `mapping-v1.md`, also at `/docs/mapping-v1`); `player/scheduled/mapping-v2.md`, delivered by the scheduled handout `mapping-v2` at `handover+40m`.
+- Databases: `shop` → `shop`, from the last source.
+- Revisions:
+
+  ```
+  mapping v1 -> v2: tables added: —; tables dropped: —
+    orders: rows added total_cents; removed —; changed —
+  ```
+
+- Reference migration: `gmctl mapping reference`, at setup before the snapshot and again at `gmctl check` (O366's default); its runs are in the local implementation's `reference-orders-new-schema.yaml`, never in this document.
+
+## Control panel
+
+No buttons: the scenario declares no `panel:`. The panel's loop still delivers the scheduled handouts and releases below.
+
+### Scheduled handouts and releases
+
+| Id | Kind | At | What |
+|---|---|---|---|
+| `mapping-v2` | handout | `handover+40m` | `player/scheduled/mapping-v2.md`, delivered as `~/mapping-v2.md`; announced: "The analysts sent a revised mapping: ~/mapping-v2.md" |
+
+Due at the first hand-over plus `at` (§10.5); a release is held on a frozen node and deployed once it is unfrozen.
 
 ## Fake aging
 

@@ -109,6 +109,15 @@
 #     measured, MEASURE lines), the node serving 19 with its data, the GM's
 #     reserve and gm_check, discard refused, then still 19 in a new
 #     container.
+#   - v1.2 (chunk 18; capture §18.2): sudo -l lists the seven wrappers;
+#     gm-pg-basebackup refusing (exit 2) with nothing stopped on db (no
+#     option standby_build), on the GM's standby and on the pair image, and
+#     on db2 (the option) for each refused option and connection keyword;
+#     on a single-engine image, db2 rebuilt by player from db with
+#     -X stream -C -S db2_c18 -R (the replication role made as dba, its
+#     pg_hba.conf line by player), in recovery, streaming, the slot active
+#     on db, healthy, check-psql working (MEASURE standby-build); a wrong
+#     host leaving it down and empty, a rerun on the slot bringing it back.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the engine's image built
@@ -424,7 +433,7 @@ w=$(gm ls /usr/lib/postgresql | tr '\n' ' ')
 [ "$w" = "$(printf '%s\n' "$ENGINE" $PAIR | sort -n | tr '\n' ' ')" ] && pass "the image's majors: $w" || fail "the image's majors: $w"
 w=$(gm grep -lE '(/|-)1[0-9]([^0-9.]|$)|PostgreSQL 1[0-9]' /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-db \
     /usr/local/sbin/gm-restart-db /usr/local/sbin/gm-snapshot-db /usr/local/sbin/gm-validate /usr/local/sbin/gm-crontab \
-    /usr/local/sbin/gm-pg-switch /usr/local/sbin/gm-pg-upgrade \
+    /usr/local/sbin/gm-pg-switch /usr/local/sbin/gm-pg-upgrade /usr/local/sbin/gm-pg-basebackup \
     /usr/local/lib/gm/clone-standby /usr/local/lib/gm/check-psql /usr/local/lib/gm/healthcheck \
     /etc/s6-overlay/s6-rc.d/postgres/run /etc/profile.d/gm-postgres.sh /opt/gm/validator/validate.sh 2>&1)
 [ -z "$w" ] && pass "no literal major in the brick's scripts" || fail "a literal major in: $w"
@@ -440,8 +449,8 @@ w=$(pssh "psql -XAtc 'select current_user'" 2>&1 || true)
 [ "$w" = dba ] && pass "player's psql connects as dba through ~/.pgpass" || fail "player psql: $w"
 
 allowed=$(pssh sudo -n -l 2>&1 | sed -n '/may run the following commands/,$p' | sed 1d | tr -s ' \t' ' ' | sed 's/^ //')
-expected='(root) NOPASSWD: /usr/local/sbin/gm-reload-db "", /usr/local/sbin/gm-restart-db "", /usr/local/sbin/gm-validate "", /usr/local/sbin/gm-crontab, /usr/local/sbin/gm-pg-switch, /usr/local/sbin/gm-pg-upgrade'
-[ "$allowed" = "$expected" ] && pass "sudo -l lists exactly the six wrappers, three with no arguments, gm-crontab, gm-pg-switch and gm-pg-upgrade with their own checks" \
+expected='(root) NOPASSWD: /usr/local/sbin/gm-reload-db "", /usr/local/sbin/gm-restart-db "", /usr/local/sbin/gm-validate "", /usr/local/sbin/gm-crontab, /usr/local/sbin/gm-pg-switch, /usr/local/sbin/gm-pg-upgrade, /usr/local/sbin/gm-pg-basebackup'
+[ "$allowed" = "$expected" ] && pass "sudo -l lists exactly the seven wrappers, three with no arguments, gm-crontab, gm-pg-switch, gm-pg-upgrade and gm-pg-basebackup with their own checks" \
     || fail "sudo -l: got [$allowed]"
 if [ -z "$PAIR" ]; then
     # v1.2 (chunk 10): the pair's wrappers refuse on a single-engine image
@@ -1317,8 +1326,8 @@ n=$(rec_log | grep -c 'SCRAM-SHA-256\$')
 w=$(rec_tls "$MON_PASSWORD" monitoring "select pg_has_role(current_user, 'pg_monitor', 'member')" 2>&1)
 [ "$w" = t ] && pass "rec (option on): monitoring logs in over TLS with its secret, holds pg_monitor" || fail "rec's monitoring: $w"
 w=$(docker exec -u postgres "$J" psql -XAtc "select count(*) from pg_roles where rolname = 'monitoring'" 2>&1)
-[ "$w" = 0 ] && pass "db2 (no option): no role monitoring" || fail "db2's monitoring role: $w"
-check "db2 (no option): no monitoring_password mounted" docker exec "$J" test ! -e /opt/gm/secrets/monitoring_password
+[ "$w" = 0 ] && pass "db2 (no option monitoring): no role monitoring" || fail "db2's monitoring role: $w"
+check "db2 (no option monitoring): no monitoring_password mounted" docker exec "$J" test ! -e /opt/gm/secrets/monitoring_password
 w=$(docker service logs "$SERVICE2" 2>&1 | grep -c 'roles dba (option monitoring off)')
 [ "$w" -ge 1 ] && pass "db2's start-up log: roles dba (option monitoring off)" || fail "db2's initdb line: $w"
 w=$(docker run --rm --read-only --tmpfs /run --network none -e GM_OPTIONS="monitoring pgcluu" "$IMAGE" 2>&1); rc=$?
@@ -1865,9 +1874,11 @@ case $(archiver) in "$SEG "*) pass "still not archived after the short receipt" 
 vault sh -c 'echo accept > /srv/vault/mode'
 wait_archived "$SEG2" 150 && pass "the archiver retries and ships $SEG2 once the vault accepts ($(archiver))" || fail "$SEG2 not shipped on the retry: $(archiver)"
 w=$(docker exec -u postgres "$J" sh -c 'vault-post wal x /etc/hostname; echo "rc=$?"' 2>&1 | tr '\n' ' ')
-case $w in *"no vault configured"*"rc=1 ") pass "vault-post with no vault: exit 1, no vault configured" ;; *) fail "vault-post on db2: $w" ;; esac
+# docker exec relays stdout and stderr apart: the message and "rc=" come in
+# either order
+case $w in *"no vault configured"*"rc=1 "*|*"rc=1 "*"no vault configured"*) pass "vault-post with no vault: exit 1, no vault configured" ;; *) fail "vault-post on db2: $w" ;; esac
 w=$(docker exec -u postgres "$REC" sh -c 'vault-post nightly x; echo "rc=$?"' 2>&1 | tr '\n' ' ')
-case $w in *"rc=2 ") pass "vault-post refuses a bad usage (exit 2)" ;; *) fail "vault-post usage: $w" ;; esac
+case $w in *"rc=2 "*) pass "vault-post refuses a bad usage (exit 2)" ;; *) fail "vault-post usage: $w" ;; esac
 m=$(rec stat -c '%a %U:%G' /usr/local/bin/vault-post)
 [ "$m" = "755 root:root" ] && pass "vault-post root-owned 0755, on PATH ($m)" || fail "vault-post mode: $m"
 
@@ -1913,6 +1924,111 @@ mnt=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/run"}}{{.Type}}
 info "footprint at rest: db $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$C"); db2 (cron, pg_cron) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$J")"
 info "footprint at rest (v0.5): rec (TLS, pgaudit, the option) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$REC"); pdb (no-access) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$PDB"); standby $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$SB"); rec's pgdata $(rec du -sh $PGDATA_PATH | cut -f1) (pg_wal $(rec du -sh $PGDATA_PATH/pg_wal | cut -f1)), its log $(rec du -sh /var/log/postgresql | cut -f1); standby's pgdata $(sb du -sh $PGDATA_PATH | cut -f1)"
 [ -n "$MDB" ] && info "footprint at rest (v1.1): mdb (the managed mode, pg_cron preloaded) $(docker stats --no-stream --format '{{.MemUsage}}, CPU {{.CPUPerc}}' "$MDB")"
+
+# --- v1.2: the players' standby build, gm-pg-basebackup (chunk 18) -----------------
+# capture §18.2: refusals stop nothing; on a single-engine image, db2 (the option
+# standby_build) rebuilt by player from db, a streaming standby with its slot.
+pid_of() { docker exec "$1" head -n 1 "$PGDATA_PATH/postmaster.pid" 2>/dev/null; }
+bb() {  # bb <host> <arguments>: player's sudo gm-pg-basebackup there; $out, $rc
+    out=$(docker exec -i "$CLIENT" timeout 300 ssh $SSH_OPTS "player@$1" "sudo -n gm-pg-basebackup $2" 2>&1); rc=$?
+}
+bb_refused() {  # bb_refused <description> <host> <container> <arguments> <fragment>
+    before=$(pid_of "$3")
+    bb "$2" "$4"
+    after=$(pid_of "$3")
+    case $rc:$out in
+        2:*"$5"*)
+            if [ -n "$before" ] && [ "$before" = "$after" ] && docker exec "$3" pg_isready -q -h /run/postgresql -p 5432; then
+                pass "$1: exit 2, nothing stopped ($(printf '%s' "$out" | cut -c1-110))"
+            else
+                fail "$1: refused, but the server changed (postmaster $before, then $after)"
+            fi ;;
+        *) fail "$1: exit $rc: $out" ;;
+    esac
+}
+m=$(gm stat -c '%a %U:%G' /usr/local/sbin/gm-pg-basebackup 2>&1)
+[ "$m" = "755 root:root" ] && pass "gm-pg-basebackup root-owned, read-only ($m)" || fail "gm-pg-basebackup's mode: $m"
+bb_refused "db, without the option standby_build" db "$C" "-h db2 -X stream -R" \
+    "not one the scenario marks for a standby build (option standby_build)"
+if [ -n "$PAIR" ]; then
+    bb_refused "db2 on the pair image" db2 "$J" "-h db -X stream -R" "carries two engines ($PAIR beside its engine)"
+    bb_refused "the GM's standby on the pair image" standby "$SB" "-h rec -X stream -R" "carries two engines"
+else
+    bb_refused "the GM's standby (GM_STANDBY_OF)" standby "$SB" "-h rec -X stream -R" "the game master's standby of rec"
+    for a in "-D /tmp/x" "-F t" "-T /a=/b" "--waldir=/tmp/w" "-t server:/tmp/b" "-z" "-Z 5" "--incremental=/tmp/m" \
+             "--no-manifest" "--manifest-checksums=none" "--manifest-force-encode" "-Pv" "-X tar" "-c slow" "-r 5G" "-h"; do
+        bb_refused "db2: $a refused" db2 "$J" "-h db $a" "-D $PGDATA_PATH -F p. Allowed options:"
+    done
+    for kw in passfile=/tmp/p service=x sslrootcert=/tmp/r sslcert=/tmp/c sslkey=/tmp/k sslcrl=/tmp/l \
+              dbname=postgres options=-cfsync=off krbsrvname=x; do
+        bb_refused "db2: -d with $kw refused" db2 "$J" "-d 'host=db $kw'" "the keyword ${kw%%=*} is not allowed"
+    done
+    bb_refused "db2: -d with a URI refused" db2 "$J" "-d 'postgresql://db/postgres?passfile=/tmp/p'" "a URI is not allowed"
+    # The primary's side, the players': a replication role made as dba, its
+    # pg_hba.conf line in the writable /etc/postgresql, a reload.
+    REPL18_PW="R18$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    w=$(pssh "psql -X -q -v ON_ERROR_STOP=1 -c \"create role repl18 login replication password '$REPL18_PW'\" && printf 'host replication repl18 all scram-sha-256\n' >> /etc/postgresql/pg_hba.conf && sudo -n gm-reload-db" 2>&1) \
+        && pass "db: the replication role repl18 made as dba, its pg_hba.conf line, a reload" || fail "db's replication role: $w"
+    pg_q 'create table c18_probe (i int); insert into c18_probe values (1)' >/dev/null 2>&1 || fail "c18_probe on db"
+    # A standby's max_* settings at least its primary's, or recovery stops at
+    # start (the wrapper's exit 1): the players' part, done as player on db2.
+    w=$(pg_q "select string_agg(name || ' = ' || setting, E'\n' order by name) from pg_settings where name in ('max_connections', 'max_worker_processes', 'max_wal_senders', 'max_prepared_transactions', 'max_locks_per_transaction')" 2>&1)
+    printf '# stack test (chunk 18): as on db, the primary\n%s\n' "$w" | pssh2 "cat >> /etc/postgresql/postgresql.conf" \
+        && pass "player: db2's max_* settings set to db's ($(printf '%s' "$w" | tr '\n' ';'))" || fail "db2's settings: $w"
+    J0=$J
+    jpid=$(pid_of "$J")
+    CONN18="-d 'host=db user=repl18 password=$REPL18_PW application_name=db2'"
+    t0=$(date +%s)
+    bb db2 "$CONN18 -X stream -C -S db2_c18 -R -c fast -w"
+    info "MEASURE standby-build ${ENGINE}: $(( $(date +%s) - t0 ))s from the wrapper's start to the standby answering"
+    case $rc:$out in
+        0:*"started from the copy, in recovery (a standby)"*) pass "player: sudo gm-pg-basebackup -X stream -C -S db2_c18 -R, exit 0, in recovery" ;;
+        *) fail "the standby build: exit $rc: $out" ;;
+    esac
+    [ "$(pid_of "$J")" != "$jpid" ] && [ "$(db_container "$SERVICE2")" = "$J0" ] \
+        && pass "db2: a new postmaster in the same container" || fail "db2 after the build: postmaster $(pid_of "$J"), container $(db_container "$SERVICE2")"
+    stream18() {  # db's sender to db2 from the slot db2_c18, and a row read on db2
+        k=0
+        while [ "$k" -lt 60 ] && [ "$(pg_q "select count(*) from pg_stat_replication r join pg_replication_slots s on s.active_pid = r.pid where s.slot_name = 'db2_c18' and r.state = 'streaming'" 2>/dev/null)" != 1 ]; do sleep 1; k=$((k + 1)); done
+        pg_q "insert into c18_probe values ($1)" >/dev/null 2>&1
+        k=0
+        while [ "$k" -lt 30 ] && [ "$(jsql "select count(*) from c18_probe where i = $1" 2>/dev/null)" != 1 ]; do sleep 1; k=$((k + 1)); done
+        printf '%s %s %s' "$(pg_q "select r.application_name || '/' || r.state || '/' || s.slot_name || '/' || s.active from pg_stat_replication r join pg_replication_slots s on s.active_pid = r.pid where s.slot_name = 'db2_c18'" 2>&1)" \
+            "$(jsql "select pg_is_in_recovery()" 2>&1)" "$(jsql "select count(*) from c18_probe where i = $1" 2>&1)"
+    }
+    w=$(stream18 2)
+    [ "$w" = "db2/streaming/db2_c18/true t 1" ] && pass "db2 in recovery, db's sender streaming from the active slot db2_c18, a row written on db read on db2 ($w)" \
+        || fail "db2 streaming: $w"
+    w=$(j sh -c "test -e $PGDATA_PATH/standby.signal && grep -c '^primary_conninfo' $PGDATA_PATH/postgresql.auto.conf; stat -c '%a %U' $PGDATA_PATH" 2>&1 | tr '\n' ' ')
+    [ "$w" = "1 700 postgres " ] && pass "db2: standby.signal and primary_conninfo written by -R, the data directory postgres 0700" || fail "db2's data directory: $w"
+    w=$(docker exec -i "$J" /usr/local/lib/gm/check-psql -d postgres -XAtc 'select current_user' 2>&1)
+    [ "$w" = gm_check ] && pass "db2, the built standby: gm_check through check-psql (db's role)" || fail "check-psql on the built standby: $w"
+    w=$(docker inspect -f '{{.State.Health.Status}}' "$J" 2>&1)
+    [ "$w" = healthy ] && pass "db2 healthy after the build" || fail "db2's health after the build: $w"
+    # A failed copy leaves the node down; a good rerun brings it back.
+    bb db2 "-h nosuchhost -U repl18 -w -X stream -S db2_c18 -R"
+    w=$(j sh -c "ls -A $PGDATA_PATH | wc -l" 2>&1)
+    case $rc:$out in
+        1:*"pg_basebackup failed"*"left down"*)
+            if ! docker exec "$J" pg_isready -q -h /run/postgresql -p 5432 && [ "$w" = 0 ]; then
+                pass "a wrong host: exit 1, db2 left down with an empty data directory"
+            else
+                fail "a wrong host: db2 not down and empty ($w entries)"
+            fi ;;
+        *) fail "a wrong host: exit $rc: $out" ;;
+    esac
+    w=$(docker inspect -f '{{.State.Health.Status}}' "$J" 2>&1)
+    [ "$w" = healthy ] && [ "$(db_container "$SERVICE2")" = "$J0" ] && pass "db2 down: the container stays, healthy (PostgreSQL was ready once)" || fail "db2 down: health $w"
+    bb db2 "$CONN18 -X stream -S db2_c18 -R"
+    case $rc:$out in
+        0:*"in recovery (a standby)"*) pass "the rerun on the existing slot: exit 0, in recovery" ;;
+        *) fail "the rerun: exit $rc: $out" ;;
+    esac
+    w=$(stream18 3)
+    [ "$w" = "db2/streaming/db2_c18/true t 1" ] && pass "after the rerun: streaming from db2_c18 again, a new row read on db2 ($w)" || fail "after the rerun: $w"
+    w=$(docker exec -i "$J" /usr/local/lib/gm/check-psql -d postgres -XAtc 'select current_user' 2>&1)
+    [ "$w" = gm_check ] && pass "after the rerun: check-psql works on db2" || fail "check-psql after the rerun: $w"
+fi
 
 # --- v1.2: the pair image, the players' upgrade in place (chunk 10) ----------------
 if [ -n "$PAIR" ]; then

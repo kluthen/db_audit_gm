@@ -410,6 +410,24 @@ class TestStandardChecksOnNodes(unittest.TestCase):
         finally:
             psql(NEW, "SELECT setval('sales.orders_order_id_seq', 1, false);", "shop_new")
 
+    def test_sequences_ahead_restarted_unused(self):
+        # G5 play 3: restarted and not used since, pg_sequences.last_value reads NULL; the
+        # sequence's own last_value (is_called false) is its next value
+        psql(NEW, "ALTER SEQUENCE sales.orders_order_id_seq RESTART WITH 201;", "shop_new")
+        try:
+            self.assertEqual(psql(NEW, "SELECT last_value, is_called FROM "
+                                       "sales.orders_order_id_seq;", "shop_new").strip(),
+                             "201|f")
+            code, line = self.run_check("sequences-ahead.sh")
+            self.assertEqual(code, 0, line)
+            psql(NEW, "ALTER SEQUENCE sales.orders_order_id_seq RESTART WITH 150;", "shop_new")
+            code, line = self.run_check("sequences-ahead.sh")
+            self.assertEqual(code, 1)
+            self.assertIn("sales.orders_order_id_seq (sales.orders.order_id) next 150, "
+                          "column max 200", line)
+        finally:
+            psql(NEW, "SELECT setval('sales.orders_order_id_seq', 1, false);", "shop_new")
+
     def test_extensions(self):
         code, line = self.run_check("extensions.sh")
         self.assertEqual(code, 1)

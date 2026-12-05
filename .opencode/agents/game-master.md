@@ -19,6 +19,7 @@ permission:
     scenario-document: allow
     data-register: allow
     network-overview: allow
+    control-panel: allow
 ---
 
 
@@ -135,8 +136,8 @@ in it:
 A link below into one of their files names that skill and its section.
 The `gmctl` command reference is
 `.claude/skills/game-master-setup/gmctl.md`, beside the setup skill. Your
-helpers are the `scenario-format`, `scenario-document`, `data-register`
-and `network-overview` skills; you use no other skill.
+helpers are the `scenario-format`, `scenario-document`, `data-register`,
+`network-overview` and `control-panel` skills; you use no other skill.
 
 **Your memory is the game's local implementation and nothing else**
 (`scenarios/<id>/local/<playground>/`). You write no game data to an
@@ -189,7 +190,16 @@ implementation ([Start](#start-is-a-game-in-progress)).
   command typed in a shell, nor a job set to run at the next minute. A
   job's time may be moved and its runner reloaded, as a player may where
   the job is fixable (access model 7); running it outside its schedule
-  is control of the load.
+  is control of the load. **A control panel** (v1.2, master spec 6.10):
+  in a scenario with one, the actions its buttons run when players
+  press them, and the scenario's scheduled releases and handouts, are
+  part of the schedule. They are declared at design time, drawn from
+  the game's action catalogue, and run by the game's machinery, the
+  panel's loop. Nobody else, you or a player, triggers, pauses or
+  speeds up the load. **You never press** a button, never run a panel
+  action and never answer through the panel; `gmctl panel status` is
+  your view of it, and your only action during play stays stopping the
+  game.
 - **Real time in play.** Real aging is the system running for real, for
   as long as the scenario declares: nothing shortens it. Fake aging
   compresses only the past, before the game (v0.6 master spec 9.13): the

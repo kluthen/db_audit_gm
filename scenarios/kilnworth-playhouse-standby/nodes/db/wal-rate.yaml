@@ -1,0 +1,9 @@
+# The WAL rate of node db (v0.6 master spec 9.9 fix 4; capture W2 item 11):
+# gmctl clean-restart pads a fake game's WAL to a day's worth, 24 times
+# bytes_per_hour. Beside the node's seed files, never mapped into it.
+source: >-
+  estimated from brackwater-cycles-upgrade's db (v1.2 chunk 15's measure,
+  3 350 000 bytes an hour for 12 bookings a minute and a five-minute
+  recount), scaled to this box office's 10 bookings a minute and no
+  recount; to be measured in a longer run
+bytes_per_hour: 2500000

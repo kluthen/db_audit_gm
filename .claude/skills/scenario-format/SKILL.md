@@ -62,6 +62,7 @@ capture W1, chunk 1 of `specs/versions/v1.1/build-plan.md`.
 | [templates/composition.yaml](templates/composition.yaml) | `scenarios/<id>/composition.yaml` | the composition record (from v0.5) |
 | [templates/merge.yaml](templates/merge.yaml) | `scenarios/<id>/merge.yaml` | the merge's resolutions (from v0.5) |
 | [templates/api.yaml](templates/api.yaml) | `scenarios/<id>/nodes/<node>/api.yaml`, and a domain's fragment `domains/<id>/producers/api/<node>/api.yaml` | an `api` node's endpoints and connections (from v0.5) |
+| [templates/mapping.yaml](templates/mapping.yaml) | `scenarios/<id>/mapping/v<n>.yaml` | a schema mission's mapping source, one per version (from v1.2) |
 | [templates/brick-gm.md](templates/brick-gm.md) | `bricks/<id>/docs/gm.md` | a brick's GM documentation (D56): the nine required sections |
 | [templates/layouts.md](templates/layouts.md) | — | the scenario, brick, fault, purpose and domain folders, and the script contracts |
 
@@ -88,7 +89,12 @@ Markers used in every template:
    seed files, data files, the classification with `governance:`,
    `inject/`, `checks/`, `material/`, docs; from v0.5 `composition.yaml`
    with `domains:`, `player/partners.md` with `third_parties:`, and the
-   data register's two files, generated).
+   data register's two files, generated; from v1.2 `player/panel.md`
+   with `panel:` (the `control-panel` skill), the files `scheduled:`
+   delivers and its release folders, and in a schema mission the
+   mapping sources `mapping/v<n>.yaml` with their handouts, written by
+   `gmctl mapping render <scenario>`, and the change checks it copies
+   from `checks/change/` into `gm/checks/`).
 4. **Check completeness** against the checklists below, by reading. The
    scripts check too: whenever a `gmctl` command loads a scenario, it
    checks the scenario, and every brick and fault it uses, against these
@@ -809,6 +815,59 @@ the loader too but the network overview's, which come with its checks:
   change needs `mapping/v1.yaml`; the mapping sources are
   `mapping/v<n>.yaml`, numbered from 1 without a gap, each a map, from
   which the players' Markdown handouts are rendered (master spec 8.3).
+  - **The downtime's two optional keys** (capture W3 §15.3, spec D797,
+    D812): `constraints.downtime.consumers`, a non-empty list of
+    scheduler nodes whose reads are measured (absent: the read figure is
+    not measured), and `degraded_p99_ms`, a positive number of
+    milliseconds above which a minute of a producer's calls counts as
+    degraded (absent: the degraded minutes are listed for the GM, not
+    judged). The budget judges the write figure alone, the largest
+    producer's.
+  - **The standard change checks** (capture W3 §15.2, spec D812):
+    `checks/change/` at the repository's root holds `engine.sh`,
+    `rows-match.sh`, `sequences-ahead.sh`, `extensions.sh`,
+    `standby-streams.sh`, `apps-on-target.sh` and
+    `old-node-no-writes.sh`, reading the change's variables
+    (`CHANGE_ID`, `CHANGE_KIND`, `CHANGE_FROM_NODE`,
+    `CHANGE_FROM_ENGINE`, `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE`,
+    `CHANGE_EXPECTED`, `CHANGE_STOPPED_AT`); a scenario copies the ones
+    it uses into its `gm/checks/`, as `end_state` paths are under `gm/`.
+    The budget is no script. Their limits, which a scenario designs
+    around (each script's header says more):
+    - `old-node-no-writes.sh` runs only with `on: <the change's
+      from.node>` in its `end_state` entry, and refuses anywhere else;
+      it counts any write on the old node, a replication back into it
+      (a rollback path) included: a scenario that keeps one writes its
+      own check;
+    - `rows-match.sh` orders each table's checksums by
+      `CHANGE_EXPECTED`'s `key` (spec D809), the reference migration's;
+    - `apps-on-target.sh` counts the network sessions, other than the
+      check role's, whose `application_name` is set and is not a client
+      tool's: the scenario's applications set one (a scheduler does);
+    - `extensions.sh`, `sequences-ahead.sh` and `old-node-no-writes.sh`
+      read every database taking connections on the node, and
+      `rows-match.sh` the one holding every target table: a database the
+      change leaves alone counts too.
+  - **The mapping source** (capture W3 §16.1, spec D797), from
+    [templates/mapping.yaml](templates/mapping.yaml): the players'
+    columns of each row (`old_field`, `old_type`, `new_field`,
+    `new_type`, `notes`) under `tables.<legacy table>.rows`, with the
+    table's `new_table` (`<schema.table>`, or `null` when dropped), plus
+    the GM-only keys, never rendered: `databases` (`{from, to}`, the
+    legacy and target databases), a table's `key` (the checksums'
+    order, default the target's primary key), a row's `sql` (its
+    expression over the legacy row, default `<old_field>::<new_type>`)
+    and `added_tables` (a target table with no legacy one, its `key` and
+    rows, each with its `sql`). `gmctl mapping render <scenario>` writes
+    each source's handout at design, v1 to `player/mapping-v1.md`, each
+    later one to `player/scheduled/mapping-v<n>.md`, delivered by a
+    scheduled handout; never edited by hand, each ends with its source's
+    digest, and the loader refuses a stale one. A scenario with mapping
+    sources maps `mapping-v1.md: player/mapping-v1.md` in its bastion's
+    `seed_files` (spec D806); the schemas, `legacy-schema.sql:
+    player/legacy-schema.sql` and `target-schema.sql:
+    player/target-schema.sql`, are optional seed files of `bastion`
+    0.10.0, in the players' home only.
 - **Scheduled deliveries** (v1.2, optional; master spec 7.5; capture W1
   §5): `scheduled:` holds `handouts` (`id`, `at`, `file` in the scenario
   folder outside `gm/`, `name` delivered as `~player/<name>` and no
@@ -941,7 +1000,11 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
   one entry is `current`, built, and it is the default; the others are
   `supported`, `legacy` or `retired`. Engine ids are quoted dotted
   numbers, unique, as are the suffixes. A volume path may hold
-  `{engine}`, replaced by the node's engine. A brick without `engines:`
+  `{engine}`, replaced by the node's engine; such a volume also
+  declares `pair_path` (capture W3 §14.2) when one of the brick's
+  engines has a non-empty `pair_with`: a path without `{engine}`
+  (`postgres` 0.7.0: `/var/lib/postgresql`) where a pair node mounts it
+  instead, each engine's cluster in its `<engine>/data`. A brick without `engines:`
   keeps `technology.version`, its one implicit engine. One brick
   version covers all its engines: adding one bumps the brick.
 - **Roles**: each one of the closed list `bastion`, `producer`, `queue`,
@@ -955,7 +1018,9 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
   where their path, owner and mode stay, mounted only on a node choosing
   it; `roles`, created at initdb only there) and its `docs`, a section
   `docs/gm.md#option-<name>`, the level-3 heading "Option `<name>`" under
-  Configuration. `postgres` 0.5.0 declares one, `monitoring`.
+  Configuration. `postgres` 0.5.0 declares one, `monitoring`; 0.7.0 adds
+  `standby_build` beside it, the node the players may rebuild as a copy
+  of another server through `gm-pg-basebackup` (brings nothing).
 - **`no-access`** (v0.5 master spec 6.5, 10.2): listed in
   `write_policies` by every brick that may serve a third party (`api`,
   `scheduler`, `postgres`); its entrypoint then creates no `player`

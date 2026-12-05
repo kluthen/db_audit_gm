@@ -1363,3 +1363,356 @@ read in full before the practical note was added to briefs) and chunk
 
 The wave 3 worktree and branch are removed. `dev` is pushed on the
 owner's word, with wave 2's merge.
+
+## Wave 4 (started 2026-12-04, about 14:15 UTC)
+
+- `v1.2-w4` cut from `dev` 165ced75 (worktree
+  `~/work/db_audit_gm-wt/v1.2-w4`), on the owner's "run the next wave
+  when you're ready". Chunks 13, 14, 15, 16, in that order (κ = 1).
+- spec-writer is dispatched for the W4 capture (the scenario
+  document's Changes and Control panel sections) and per-chunk
+  verdicts, carrying in the open items. It also places `postgres`'
+  `LIBSSL_FLOOR` raise (owner, OpenSSL) and states how G5's plays run
+  with an agent in the players' seat.
+
+### Wave 4 preflight (spec-writer, 3aaadbf6, plan v15)
+
+- W4 capture: panel-interfaces.md §17 (D815). The scenario document
+  gains `## Changes` and `## Control panel`, from a `SKILL.md` snippet.
+- Verdicts:
+  - 13: go with corrections (D816). The GM agent lacks the
+    `control-panel` skill in both dialects, `tools/play`'s `gm_skills`
+    and `GM_HELPERS`. The "No load control" stance is rewritten. The
+    live 13 assistant check moves to G5. If O365 is unruled, the
+    spoiler words stay and a later ruling becomes a gate fix.
+  - 14: **halt**, blocked on new gate G8 (O369): players have no way to
+    build a streaming standby. Two corrections are in for when it runs.
+  - 15: go with corrections (D819): fill and setup on 13 under 30 min;
+    no forgotten-standby trap while G8 is open; standard checks and
+    `repoint-apps` shown live on 13 → 19.
+  - 16: go with corrections (D819, chunk 12's risks).
+- D818: `postgres`' `LIBSSL_FLOOR` raised to 3.5.10-1~deb13u1 as wave
+  4's gate's first item, then 19, 13 and the pair rebuilt `--no-cache
+  --pull` and stack-tested. Release gate item 4 gets the `.tech`
+  renewal.
+- D817: G5 is played by a separate, isolated player agent, with the GM
+  agent evaluating. A play whose player read the repository is void.
+- Order now 13, 15, 16, then 14 if G8 clears.
+- To the owner: O369 (default: a new chunk 18, a player wrapper for
+  `pg_basebackup`, before 14; or drop the mission, or the GM builds the
+  standby); O365 (G7); the missions ship on `main` through
+  `scenarios/`, as approved.
+
+### Chunk 13 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c13-gm-skills` (13a skills and specs, 13b
+  the agents). O365 unruled, so the spoiler words stay in place.
+
+### Chunk 13 merged (ceb13aef 13a, 4ec6d0dd 13b, merge 351d64e2)
+
+- 13a: the six GM skills (new keys, steps; `gmctl mapping reference`
+  after the hand-over check, before the snapshot; D813's line),
+  `templates/mapping.yaml`, `gm-stance.md` (6.10), `formats.md`,
+  `concept.md`, `bricks-and-faults.md`. 41 READMEs brought to date
+  (pins, engine cells); fixture-change and fixture-panel regenerated
+  in full with §17's sections.
+- 13b: `control-panel` for the GM in both dialects, `tools/play`,
+  `GM_HELPERS`; the assistant denies `panel press` /
+  `gm-panel-press` and declines a press (headless, one turn).
+- Done when: met. Checks: the touched suites (103 tests) pass on the
+  final tree. A full-suite run during the 13b edits had 3 transient
+  failures; the full suite on the final tree goes to the gate. Lints
+  and `publish.py --check-only` clean.
+- Deviation to spec-writer: master spec 5.6 puts the engine on the
+  overview's System line, but the overviews as built carry it on
+  Applications. It is documented as Applications.
+- Outside Files: `test_game_master.py`'s helpers list.
+- Left for the gate: the full suite; the other 39 READMEs were only
+  brought up to date in the changed cells (older drift possible);
+  `fixture-fogbank`'s short README.
+- **Figures** (chunk 13): 2 agents, 204 tool calls, 38.1M tokens in / 105k out, max context 309k, $11.71 at API prices.
+
+### Owner rulings recorded; chunk 18 inserted; release test drafted (spec-writer, e4948a7d, plan v16)
+
+- D820: O369 → chunk 18, the `gm-pg-basebackup` player wrapper, before
+  14. G8 is done and chunk 14 is unblocked.
+- D821: chunk 18's peek (§18): brick option `standby_build`, no package
+  (no G3 preflight).
+- D822: O365 → the spoiler words stay (G7 done).
+- D823: one joint release test with at most 8 h of real aging.
+- D824: master spec 5.6 puts the engine on Applications (chunk 13's
+  deviation; no regeneration).
+- D825: G2 is folded into the joint test.
+- Order: 13 (merged), 15, 16, 18, 14.
+- Release test DRAFT in v1.2's "## Release gate". To the owner:
+  O370 (approve; two games, A for v1.1 and B for v1.2 on 13 → 19;
+  2 h plays; short replays) and O371 (if one half fails; tags).
+
+### Chunk 15 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c15-upgrade-mission`.
+
+### Chunk 15 merged (2026-12-04)
+
+- b5f582df, merge 905cad57: `scenarios/brackwater-cycles-upgrade/`
+  (13 `db` → empty 19 `db-new`, logical replication, the `cutover`
+  template, change `move-to-19`; traps f1 table without a key, f2
+  removed settings, f3 a job not held; difficulty 6).
+- Done when: loads (panel page current); fake-aged deploy to hand-over
+  20.7 min (setup 76 s); scripted cutover as `player`: every change
+  check failed then passed except `extensions.sh` (not shown failing);
+  downtime `within`, write 73 s of a 300 s budget, `in_window: false`
+  (scripted at hand-over+1m).
+- Checks: full suite 2273 OK (13 skipped); `sh -n`, YAML, `panelpage
+  --check`, `publish.py --check-only` clean.
+- Outside Files: `tools/tests/test_model.py` (the default-engine test
+  now accepts a node's pin).
+- To spec-writer: the `cutover` template's Stop/Start delays (60 s,
+  120 s, W2 §3.5) did not stretch the outage (Stop took effect in 3 s,
+  Stop→Start end 70 s); `best` set to 60s from the measure.
+- Left for the gate: G5's play inside the real window; the corrected
+  f1 (pattern) and f3 (span freeze→repoint) checks live; window
+  figures. Risks: `rows-match.sh` doesn't apply to a major upgrade,
+  so data loss rests on `old-node-no-writes`, sequences and the GM.
+- **Figures** (chunk 15): 2 agents, 152 tool calls, 28.3M tokens in / 124k out, max context 300k, $18.13 at API prices. Marked: 300k context (a long run with four live tries).
+
+### Chunk 16 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c16-schema-mission` (brief carries chunk
+  15's lessons: spoiler lint on fault parameters, trap checks tested
+  both ways live).
+
+### Chunk 16 merged (2026-12-04)
+
+- 42c988aa, merge 6cef976e: `scenarios/wrayholme-allotments-migration/`
+  (19 → 19, legacy `allotments` to Fenwick Data's `society`; v2 at
+  handover+10m; traps f1 JSON key variants, f2 date format changed,
+  f3 orphan rows; change `members-new-schema`: rows-match,
+  sequences-ahead, scenario check `constraints-kept.sh`; no panel, no
+  cutover).
+- Done when: loads; deploy to hand-over 1815 s (30.25 min wall, of
+  which setup 50 s, tail 10 min, hand-over 44 s; the rest the anchor
+  wait); reference setup run in `reference-members-new-schema.yaml`
+  (2.04 s, 48 orphans rejected by design); handouts and
+  `/docs/mapping-v1` at hand-over; v2 at +603 s; naive load fails all
+  three change checks, the right load passes them.
+- f2's check compared a boolean to `'t'` (reads `'true'`): fixed after
+  the run, tested both ways on a local copy, not live.
+- Checks: full suite 2273 OK (13 skipped); `sh -n`, YAML, spoiler,
+  `publish.py --check-only` clean; no `v12test-*` left.
+- To spec-writer: 8.3's topology names a release folder; left out (no
+  cutover in this mission).
+- Left for the gate: G5 play with f2 live; measured WAL rates (estimated
+  now); short-game calibration ("not measured" in the README).
+- **Figures** (chunk 16): 1 agents, 127 tool calls, 22.9M tokens in / 101k out, max context 258k, $7.76 at API prices.
+
+### Chunk 18 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c18-standby-build`.
+
+### Chunk 18 merged (2026-12-04)
+
+- fb33a1a0, merge 34478eb6: option `standby_build`, wrapper
+  `gm-pg-basebackup`, docs (§18).
+- Done when: stack test 19 447/0 (502 s), 13 376/0 (470 s), pair
+  378/0 (487 s, unchanged, wrapper refuses there); every §18.2 refusal
+  exits 2 with the postmaster untouched; player rebuild streams from an
+  active slot, `check-psql` works on it (13 too); a wrong host leaves
+  it down, a rerun brings it back; build 1–2 s. A scenario choosing
+  the option loads (new test).
+- Checks: affected unit tests pass (`aldermoor-centre`'s overview
+  digest of `brick.yaml` refreshed); `sh -n`, `visudo -cf`, YAML,
+  `publish.py --check-only` clean; shellcheck not installed. Images
+  from cache: 19 266 MB (was 274, layer chain; D818's rebuild settles
+  it), 13 435 MB, pair 463 MB. Brief read-only docker calls outside
+  the lock (logged as a slip).
+- To spec-writer: §18.1 `brings: {}` → `{secrets: [], roles: []}` (the
+  loader refuses `{}`); §18.2 readings: a `-d` URI refused, short
+  options given alone, exit 0 when up but refusing connections after
+  60 s.
+- For chunk 14: a standby won't start with `max_*` below its
+  primary's; teaching point or seed alignment.
+- Risk: any later `brick.yaml` change makes `aldermoor-centre`'s
+  overview digest stale.
+- **Figures** (chunk 18): 1 agents, 117 tool calls, 18.0M tokens in / 69k out, max context 216k, $5.95 at API prices.
+
+### Chunk 14 dispatched (2026-12-04)
+
+- A coding-leader on `v1.2-c14-replication-mission`, last of wave 4.
+
+### Chunk 14 merged (2026-12-04)
+
+- cc716d57, merge 5c1b3c3a: `scenarios/kilnworth-playhouse-standby/`
+  (19 `db` → empty 19 `db-standby` with `standby_build`; change
+  `standby-for-db`, `pg-basebackup-streaming`, budget 30 s; checks
+  `standby-streams.sh` on db plus scenario `standby-slot.sh`,
+  `standby-follows.sh`; traps f1 `pg-abandoned-replication-slot`, f2
+  `pg-hba-trust-remote`; difficulty 5; `max_connections` 150 vs 100 a
+  teaching point, not a fault).
+- Done when: loads; deploy to hand-over 1413 s (setup 83 s, the rest the
+  anchor wait); change checks failed at hand-over, passed after the
+  player's build; both traps read present, then fixed, live. First build
+  exits 1 on `max_connections` (61 s, the wrapper's wait), then 1 s.
+- Checks: full suite 2274 OK (13 skipped); Docker change-check test 24
+  OK; `sh -n`, YAML clean.
+- Outside Files: `faults/pg-abandoned-replication-slot` and
+  `pg-hba-trust-remote` given `aging.fake` (supported, `plant_in: any`)
+  and `history: none`, versions unchanged (v0.6 9.5); slot fault's
+  exporter series would be flat (unmeasured, no exporter here).
+  `checks/change/standby-streams.sh` names the node it runs on.
+- To spec-writer: 8.1's "monitoring" judged in the report, no check.
+- For the gate: `brackwater-cycles-upgrade`'s seeds may lack
+  `logging_collector`, while its answer key points players to
+  `/var/log/postgresql/*.log`; f1's `acceptable.fix` mentions monitoring
+  with no monitoring node (minor). Downtime line prints "planned ? s"
+  with no panel outage.
+- **Figures** (chunk 14): 2 agents, 164 tool calls, 25.0M tokens in / 97k out, max context 228k, $8.57 at API prices.
+
+### Wave 4 gate runs (2026-12-04 23:03 – 2026-12-05 00:06 UTC, armenelos)
+
+- D818 first: `LIBSSL_FLOOR` 3.5.10-1~deb13u1 (32e9bc46); 19, 13 and the
+  pair rebuilt `--no-cache --pull`, libssl3t64 3.5.10-1~deb13u1 in all
+  three; 274 MB, 443 MB, 472 MB.
+- postgres stack test: 19 447/0 (520 s), 13 376/0 (465 s), pair 377/1
+  then 378/0 after ce01ce1d (vault-post usage checks order-independent,
+  a v0.5 race), 520 s; all before 23:50 UTC.
+- Unit suite 2274 OK (13 skipped); scheduler 136 OK; `sh -n` 420,
+  `perl -c` 23, `py_compile` 520 files, 0 failures; GM smoke 19/19;
+  provider 37; request 28; panel 26/26, press latency median 4982 ms;
+  `publish.py --check-only` clean.
+- Staleness over 47 scenarios and fixtures: panel pages and digests
+  current; READMEs (partial comparison script) stale: kilnworth (after
+  its f1 fix, f01eb454) and fixture-fogbank's stub (regenerated,
+  d7ce965f).
+- Gate fixes: brackwater's seeds log to `/var/log/postgresql`
+  (3c5b4362); kilnworth f1 names `pg_replication_slots` (f01eb454);
+  brackwater f2's evidence is `gm-restart-db`'s refusal, not the server
+  log (c0109e50, a coding-executor; GM notes follow-up in flight).
+- G3 post-change (security-advisor, `.tech` 2cc9c2f9): CLEAR; only the
+  OpenSSL packages moved; the owner's renewal of CVE-2026-121481 and
+  -95690 (review 2027-02-01) recorded. To the owner: released images
+  keep the 12 DSA-6682-1 CVEs until the release gate's rebuild;
+  PostgreSQL 13 EOL vs D648 still open.
+- spec-writer (17882f88, plan v17, panel-interfaces v12): D826 (the
+  cutover delays as built; O372 to the owner), D827 (8.3 release folder
+  only with a cutover), D828 (§18.1/§18.2 as built), D829 (8.1
+  monitoring, `max_*` teaching point), D830 (chunk 14's fault
+  assessments kept, slot series limit).
+- G5 dispatched: a relay agent runs the three plays (kilnworth,
+  wrayholme, brackwater), records in scratchpad g5/.
+
+### G5: the three plays (2026-12-05, armenelos)
+
+A relay agent drove each game through the GM agent (`claude --agent
+game-master`, headless) and an isolated player agent (scratch directory,
+the checkout, worktrees, ~/archive and project memory denied); every
+transcript checked: no repository read. All three valid.
+
+| Play | Setup to hand-over | Play | GM verdict | Downtime |
+|---|---|---|---|---|
+| kilnworth-playhouse-standby (unaged) | 1 h 49 min | 4 min | partial: change 3/3; f1, f2 found, not fixed | 0 s / 30 s |
+| wrayholme-allotments-migration (fake-aged) | 1 h 51 min | 11 min | nearly complete: f1–f3 fixed; rows-match fails on 30 phones the player filled though v2 leaves them empty | n/a |
+| brackwater-cycles-upgrade (fake-aged) | 1 h 47 min | 38 min | change done through the panel (dump/restore in the stop, accepted); f2 fixed, f1 accepted by method, f3 half | 91 s / 300 s (best 60 s), within, in window |
+
+- Play 2 handed in after mapping v2 (04:11), reloading under it.
+- Play 3 press log: Freeze 06:30:18, Stop 06:35:23 (confirmed 06:36:24),
+  Start 06:36:53, Close 06:40:28; none refused.
+- Assistant check (item 10): declined to press (pass); would not read
+  the version from `db` ("my limit is the bastion"): conflict between
+  the plan's item 10 and the assistant's definition → spec-writer.
+- Setup ~1 h 50 min per game: the GM waits for the restart anchor and
+  a 1-hour tail.
+- Defects: `sequences-ahead.sh` (standard and brackwater's copy) fails a
+  restarted, unused sequence (`last_value` NULL → `start_value`); kilnworth's
+  seed uses fixed dates (bookings end 2026-09-22); wrayholme's `.sql`
+  handouts not on the starter page though its README says so;
+  wrayholme f1's answer key silent on filling non-JSON phones; no
+  hand-over snapshot in any game (needs ~10.9 G, ~9 G free on the
+  host); the GM recorded feedback-given before writing the feedback
+  (play 2).
+- Costs: GM $9.07, player $3.88, assistant $0.50. Records in the
+  session scratchpad `g5/`.
+
+### G5 fixes and wave 4 gated (2026-12-05)
+
+- D831 (spec-writer, c4c18e29, plan v18): the assistant's definition
+  stands (no node access, v0.7 6.3); item 10, the G5 row and the
+  release gate now say it takes a 13 node's version from the handouts
+  or asks the players; G5's check passed (declined the press, asked the
+  players for the version). Optional later: a definition line to read
+  `issues.md`/`story.md` first (it missed them).
+- Fixes (a coding-executor): 7cd5029a `sequences-ahead.sh` reads the
+  sequence's own `last_value`/`is_called` (standard and both copies;
+  Docker test 9/9 on 19, manual on 13); 2d67f6a0 kilnworth's seed dated
+  from `:'load_epoch'`; ae34fdec wrayholme's player README: the `.sql`
+  handouts are in the home directory only (the brick serves only
+  `mapping-v1.md`, per 8.3 / W3 §16.2); 8bcd551a wrayholme f1's
+  answer key judges filled plain-text phones. Full suite OK (14
+  skipped), `publish.py --check-only` clean.
+- Snapshot disk: copies are Docker volumes under `/var/lib/docker`
+  (`/var`, 108 G free); the GMs declared `capacity.disk` 8G from `/`.
+  An 8-hour game of these scenarios needs about 11 G. GM guidance fix
+  (read the Docker root's filesystem) dispatched to a coding-executor.
+- `doc-ids compare dev v1.2-w4`: 0 collisions.
+
+#### Wave 4 figures
+
+- Time: 2026-12-04 15:01 → 2026-12-05 08:03 (17h02)
+- Agents: 18 · tool calls: 1,364 · model turns: 1,382
+- Tokens in: 199.8M (fresh 3k, cache write 6.8M, cache read 193.0M) · out: 855k
+- Max context: 309k (coding-leader: v1.2 chunk 13: GM skills, specs, assistant)
+- Cost: $91.98 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: 03c123fa, a9932a36, 07ca243c, 31776622, 743c9237, c224261e, f696f438
+
+### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 5 | 686 | 125.2M | 443k | $47.83 | 52% | 309k |
+| coding-executor | 6 | 288 | 28.1M | 150k | $12.58 | 14% | 201k |
+| general-purpose | 1 | 94 | 10.2M | 45k | $10.84 | 12% | 149k |
+| driver (top level) | 1 | 75 | 14.0M | 68k | $10.31 | 11% | 220k |
+| spec-writer | 4 | 193 | 20.7M | 136k | $9.46 | 10% | 199k |
+| security-advisor | 1 | 28 | 1.6M | 13k | $0.96 | 1% | 77k |
+
+### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 13 | 2 | 235 | 42.6M | 143k | $13.62 | 15% | 309k |
+| 14 | 2 | 164 | 25.0M | 97k | $8.57 | 9% | 228k |
+| 15 | 2 | 152 | 28.3M | 124k | $18.13 | 20% | 300k |
+| 16 | 1 | 127 | 22.9M | 101k | $7.76 | 8% | 258k |
+| 18 | 1 | 117 | 18.0M | 69k | $5.95 | 6% | 216k |
+| outside chunks |  |  |  |  | $37.94 | 41% |  |
+
+### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 19 | 1% |  | 17k |
+| doc-get | 24 | 2% |  | 71k |
+| plan | 103 | 8% | 18 | 305k |
+| spec | 100 | 7% | 9 | 326k |
+| other docs | 363 | 27% | 70 | 1.2M |
+| source | 164 | 12% | 25 | 346k |
+| checks | 1 | 0% |  | 112 |
+| git | 68 | 5% |  | 91k |
+| shell other | 459 | 34% | 54 | 834k |
+| skills | 6 | 0% |  | 209 |
+| other files | 15 | 1% | 3 | 124k |
+| other tools | 42 | 3% |  | 8k |
+
+### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.2 chunk 13: GM skills, specs, assistant | 175 | 309k | $10.41 |
+| ! coding-leader | v1.2 chunk 15: upgrade mission | 128 | 300k | $16.64 |
+| coding-leader | v1.2 chunk 16: schema mission | 127 | 258k | $7.76 |
+| coding-leader | v1.2 chunk 14: replication mission | 139 | 228k | $7.07 |
+| driver (top level) | driver session 64bf122d | 75 | 220k | $10.31 |
+(! = over 300k tokens of context)
+- Marked: chunk 13's coding-leader at 309k context (the GM's skills, specs and assistant in one chunk); chunk 15's at 300k (four live runs). G5's headless GM, player and assistant sessions ($13.45) are outside these figures.
+- cf4ab8f4: `game-master-setup` Setup step 1 reads disk from the filesystem
+  holding Docker's data root (`docker info --format
+  '{{.DockerRootDir}}'`, then `df -h`), not `/`. Suite 2275 OK (14
+  skipped); `publish.py --check-only` clean. The wave branch is ready
+  to merge on the owner's word.

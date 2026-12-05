@@ -1099,3 +1099,115 @@ Take the next number from `doc-ids`; no ID is reused.
   keeps R's comparisons unjudged there); the ceiling a FIGURE on 13
   (it would lose the over-eager-fill check). Technical, not the owner's.
   Now in: [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate, chunk 9.
+- **D815 (2026-12-04, wave 4's preflight): capture W4, the scenario
+  document's `## Changes` and `## Control panel`,** unnumbered, after
+  section 7 and before "Fake aging", each present only when the
+  scenario has changes, or a panel or scheduled deliveries; filled by a
+  snippet from the loader, `panelspec.expand` and `mapping.revision`;
+  the node table shows the engine. Unnumbered so no anchor of sections
+  1 to 7 moves. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#17-the-scenario-documents-changes-and-control-panel-chunk-13a) §17.
+- **D816 (2026-12-04, wave 4's preflight): chunk 13b also brings the
+  GM agent to v1.2:** `control-panel` among its helpers in both
+  dialects and in `tools/play` (a game session switched it off, though
+  setup runs it), and its "No load control" bullet in 6.10's wording.
+  The assistant's live 13 reading moves to G5 (chunk 13 has no
+  Docker). G7 unruled at 13a's start: the words stay, a later "move"
+  is a gate fix. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-13--the-gms-skills-the-specs-and-the-game-assistant) chunk 13, G5, G7.
+- **D817 (2026-12-04, the owner may not have time to play): G5's
+  plays have a player agent in the players' seat,** a fresh session
+  outside the repository, denied its paths, given only the GM's
+  hand-over; the GM agent sets up and evaluates; the driver relays
+  verbatim. Not the game assistant: it never presses and never acts on
+  the system (master spec 11). Now in:
+  [build plan](versions/v1.2/build-plan.md#gates) G5.
+- **D818 (2026-12-04, the owner's OpenSSL ruling of the day):
+  `postgres`' `LIBSSL_FLOOR` to 3.5.10-1~deb13u1 as wave 4's gate's
+  first item,** no bump (0.7.0 unreleased), then 19, 13 and the pair
+  rebuilt `--no-cache --pull` and stack-tested before G5. No wave 4
+  chunk rebuilds the brick. Now in:
+  [build plan](versions/v1.2/build-plan.md#workflow-deltas) wave gate,
+  release gate item 4.
+- **D819 (2026-12-04, wave 4's preflight): wave 4 runs 13, 15, 16,
+  then 14, which waits for O369 (G8);** no wrapper lets the players
+  turn an empty node into a standby, and the player docs forbid
+  `COPY ... TO PROGRAM`. 15 bounded by chunks 8, 9 and 11's figures,
+  16 by chunk 12's risks (no writes to the mapped tables in play, no
+  enum or domain columns, small tables); 14's `standby-streams.sh` on
+  the primary. Now in:
+  [build plan](versions/v1.2/build-plan.md#chunk-14--mission-setting-up-replication) chunks 14 to 16, waves.
+- **D820 (2026-12-04, the owner's ruling on O369, G8): the players
+  build a standby through a wrapper,** chunk 18, inserted in wave 4
+  before chunk 14, in `postgres` 0.7.0 with no bump: on a node the
+  scenario marks, it stops the server, empties the data directory, runs
+  `pg_basebackup` as `postgres` with allow-listed options and starts it.
+  Closes O369. Now in: [access model](versions/v1.2/access-model.md) 4 to 7;
+  [build plan](versions/v1.2/build-plan.md#chunk-18--postgres-070-the-players-standby-build) chunk 18, G8, waves.
+- **D821 (2026-12-04, chunk 18's peek): the marker is the brick option
+  `standby_build`, the wrapper `gm-pg-basebackup`,** refusing on a pair
+  image and a GM standby; the options and the order of its steps fixed
+  before any code. No package: `pg_basebackup` is in the image already
+  (`clone-standby`'s), so no G3 preflight. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#18-the-players-standby-build-chunk-18) §18.
+- **D822 (2026-12-04, the owner's ruling on O365, G7): the spoiler
+  words stay in `game-mode/spoiler-words`;** on `main` the page's lint
+  keeps its fault-instance half. Closes O365. Now in:
+  [build plan](versions/v1.2/build-plan.md#gates) G7, chunk 13, wave gate.
+- **D823 (2026-12-04, the owner's ruling): v1.1 and v1.2 share one
+  release test, this weekend, after wave 4 merges,** from a
+  `--no-cache --pull` rebuild of every brick, played by D817's player
+  agent, the GM agent setting up and evaluating. Real aging of at most
+  8 hours on an idle host is allowed for this one test, an exception
+  to both plans' "no real aging" and "tests under 30 minutes"; aged runs
+  stay one-off, never a standing release item. Now in:
+  [build plan](versions/v1.2/build-plan.md#release-gate) release gate.
+- **D824 (2026-12-04, chunk 13's deviation): the engine is on the
+  network overview's Applications line** ("PostgreSQL 13", the pin's
+  major), not its System line, which stays the node's OS as every
+  overview has it; master spec 5.6 meant the version the players read,
+  and the minor is the node's (the assistant reads it). No overview
+  regenerated. Now in: [master spec](versions/v1.2/master-spec.md#56-what-players-and-agents-see) 5.6.
+- **D825 (2026-12-04, with D823): G2 folded into the joint release
+  test;** v1.1's release gate runs as part of v1.2's, on one branch,
+  with both release notes and one `publish-main`; v1.1's plan points
+  there, and chunk 9's re-check against v1.1's gate is its 13 smoke.
+  Now in: [build plan](versions/v1.2/build-plan.md#release-gate) release gate, G2;
+  [v1.1's build plan](versions/v1.1/build-plan.md#release-gate).
+- **D826 (2026-12-05, chunk 15's finding): the `cutover` template's
+  delays bound the outage at Stop's delay only,** as master spec 6.5
+  and W2 §10.3 already have it (a delay is slept after the actions);
+  Start's and Roll back's run after the maintenance is lifted. Stated,
+  no behaviour changed; whether the defaults should change is O372.
+  Now in: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **D827 (2026-12-05, chunk 16's finding): 8.3's release folder is in
+  the topology only when the mission has a cutover through the panel,**
+  which 8.3 makes optional; `wrayholme-allotments-migration` has none.
+  Now in: [master spec](versions/v1.2/master-spec.md#83-schema-to-schema-migration-with-a-mapping) 8.3.
+- **D828 (2026-12-05, chunk 18 as built): `standby_build` brings
+  `{secrets: [], roles: []}`; `-d` refuses a URI, short options go one
+  per argument (values attached accepted), and the wrapper exits 0 and
+  says so when the server runs but refuses connections after 60 s.**
+  Readings the peek left open, kept. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#18-the-players-standby-build-chunk-18) §18.1, §18.2.
+- **D829 (2026-12-05, chunk 14's findings): 8.1's monitoring is a
+  change check only with a monitoring node, else judged in the report;
+  a standby seeded below its primary's `max_*` settings is a teaching
+  point, not a fault,** as `kilnworth-playhouse-standby` has both.
+  Now in: [master spec](versions/v1.2/master-spec.md#81-setting-up-replication) 8.1.
+- **D830 (2026-12-05, chunk 14 outside its Files): the fake-aging
+  assessments of `pg-abandoned-replication-slot` and
+  `pg-hba-trust-remote` kept** (`supported`, `plant_in: any`, history
+  `none`, versions unchanged), as v0.6 9.5 requires of a fault a fake
+  game uses. The slot's exporter series would be flat where real
+  retained WAL grows: a scenario pairing it with an exporter on its
+  node reassesses it first. Now in: the two `fault.yaml` files.
+- **D831 (2026-12-05, wave 4's gate, G5's assistant check): the game
+  assistant learns a node's version from the handouts or the players,
+  never from the node;** item 10's check, G5 and the release gate's
+  player agent say so. v0.7's trust line (no `psql`, no `ssh` to a
+  node, v0.7 master spec 6.3) still holds and the definitions follow
+  it; master spec 11's "`SELECT version()`" was the query it gives the
+  players. G5's play met the check. Owner may overturn. Now in:
+  [master spec](versions/v1.2/master-spec.md#11-the-game-assistant) 2, 5.6, 11, 15 item 10;
+  [build plan](versions/v1.2/build-plan.md) v18, G5, chunk 13, release gate.
