@@ -1742,3 +1742,28 @@ transcript checked: no repository read. All three valid.
   left alone; they count against `fit` at step 3.
 - Step 1 (rebuild from scratch + OpenSSL readings) dispatched to a
   coding-executor; security-advisor's post-change check follows.
+
+### Release test step 1: rebuild (2026-12-05 07:58–08:25 UTC)
+
+- All 12 builds `--no-cache --pull` (base debian:13-slim@sha256:8aa5a7bf…,
+  libssl3t64 3.5.9): api 0.1.1, bastion 0.10.0, health-check 0.1.1,
+  pgbouncer 0.1.2, scheduler 0.5.0, postgres 0.7.0 on 19 (274 MB), 13
+  (443 MB) and the pair (472 MB) read libssl3t64 3.5.10-1~deb13u1.
+- Four below the floor at 3.5.9 (they install no `openssl`, so apt kept
+  the base's libssl): grafana 0.4.0, pgwatch 0.1.1, postgres-exporter
+  0.2.1, prometheus 0.2.2. Released versions, so the driver applied the
+  version rule (D57/D58): patch bumps grafana 0.4.1, pgwatch 0.1.2,
+  postgres-exporter 0.2.2, prometheus 0.2.3, each with `LIBSSL_FLOOR`
+  3.5.10-1~deb13u1, `libssl3t64` installed and checked (be965f49;
+  re-pins in 11 scenarios/fixtures, 4 faults' `applies_to`; regenerated
+  CATALOGUE, READMEs' pin lines, aldermoor digests 0b2e8e14). Rebuilt:
+  all four 3.5.10. Stack tests grafana 139/0, pgwatch 74/0,
+  postgres-exporter 112/0, prometheus 132/0; unit 2275 OK (14 skipped);
+  `publish.py --check-only` clean.
+- health-check keeps its 3.5.7 floor ARG (owner, 2026-12-04) though its
+  image reads 3.5.10.
+- Step 2's DoD read (reviewer): OKAY, every item met in code or by a
+  named run. It adds three runs to step 2: `provider-faults-test.sh`
+  (v1.1 item 9), `fault-engines-test.sh` on 13 and 19 (v1.2 item 3),
+  `managed-stack-test.sh` (v1.1 items 4, 5). Note: brackwater's G5 play
+  ran 38 min, over the bound; game B covers it.
