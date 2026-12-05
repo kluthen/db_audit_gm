@@ -1,7 +1,9 @@
 -- Restored-backup data of the Kilnworth Playhouse's db node (PostgreSQL 19).
 -- gmctl load-data streams this file into
 --   psql -X -q -v ON_ERROR_STOP=1 -d postgres
--- run as the postgres OS user; the file creates its own roles and database.
+-- run as the postgres OS user, with :'load_epoch' the load's one reference
+-- moment (never now()), so the restored history ends where the live box
+-- office starts; the file creates its own roles and database.
 -- tickets_web, the box office's login, gets its password from load-data.
 CREATE ROLE tickets NOLOGIN;
 CREATE ROLE tickets_web LOGIN;
@@ -51,7 +53,8 @@ INSERT INTO shows (id, title) VALUES
     (4, 'The Glass Orchard'), (5, 'Saturday Matinee for Children');
 
 INSERT INTO performances (id, show_id, starts_at, seats_left)
-SELECT g, 1 + g % 5, timestamptz '2026-03-01 19:30:00+00' + (g / 2) * interval '1 day'
+SELECT g, 1 + g % 5, date_trunc('day', :'load_epoch'::timestamptz - interval '205 days')
+                     + interval '19 hours 30 minutes' + (g / 2) * interval '1 day'
                      - (g % 2) * interval '5 hours', 220
   FROM generate_series(1, 600) AS g;
 
@@ -62,7 +65,7 @@ ALTER TABLE customers ALTER COLUMN id RESTART WITH 5001;
 
 INSERT INTO bookings (id, performance_id, customer_id, booked_at, seats, price)
 SELECT g, 1 + g % 600, 1 + (g * 7) % 5000,
-       timestamptz '2026-01-15 09:00:00+00' + g * interval '9 minutes',
+       :'load_epoch'::timestamptz - interval '250 days 9 minutes' + g * interval '9 minutes',
        1 + g % 4, (1 + g % 4) * 18.00
   FROM generate_series(1, 40000) AS g;
 ALTER TABLE bookings ALTER COLUMN id RESTART WITH 40001;
@@ -71,8 +74,11 @@ UPDATE performances p SET seats_left = greatest(220 - b.n, 0)
   FROM (SELECT performance_id, sum(seats) AS n FROM bookings GROUP BY 1) b
  WHERE b.performance_id = p.id;
 
+-- closed days only: the load's own day is closed by the box office's
+-- days.close, the night after
 INSERT INTO daily_takings (day, bookings, takings)
-SELECT booked_at::date, count(*), sum(price) FROM bookings GROUP BY 1;
+SELECT booked_at::date, count(*), sum(price) FROM bookings
+ WHERE booked_at::date < (:'load_epoch'::timestamptz)::date GROUP BY 1;
 
 GRANT SELECT ON shows, performances, customers, bookings, daily_takings TO tickets_web;
 GRANT INSERT ON customers, bookings, daily_takings TO tickets_web;
