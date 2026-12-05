@@ -30,6 +30,10 @@ request limits option covering the panel (6.6); the loop's lifecycle,
 and its scheduled deliveries (6.6, 7.5); a domain's engine range (5.4,
 9).
 
+Amended on 2026-12-05, at wave 4's gate (spec D831): the assistant
+learns a node's version from the handouts or the players, never from
+the node, as v0.7's trust line has it (2, 5.6, 11, 15 item 10).
+
 The document was consolidated on 2026-11-24 on the owner's word
 ("agreed to your recomendations. I'll you have the spec writer crunch
 this and prepare a proper v1.2"), from the research record
@@ -112,8 +116,9 @@ reducing downtime is the goal.
     revised mapping arriving during the game.
 - **Security** (section 10): the dependency checks of the new
   technologies, and the exposure class in `.tech`.
-- **The game assistant** (section 11), which reads the node's version,
-  learns the panel from the players' pages, and never presses a button.
+- **The game assistant** (section 11), which learns the node's version
+  from the handouts or the players, learns the panel from the players'
+  pages, and never presses a button.
 - **The specs and skills** (section 12):
   - `formats.md`;
   - the format, setup and scenario-document skills;
@@ -355,7 +360,8 @@ What the brick needs for it:
   node's OS (spec D824). Its skill reads the pin as well as the brick.
 - **The bastion's pages and the documentation site** name only the
   engines in play in the game. The catalogue is the GM's.
-- **The game assistant** reads the version from the node (section 11).
+- **The game assistant** learns a node's version from the overview,
+  the handouts or the players, never from the node itself (section 11).
 
 ### 5.7 The engine catalogue
 
@@ -1100,9 +1106,12 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
 
 ## 11. The game assistant
 
-- **It reads the node's version** (`SELECT version()`, the overview's
-  System line) and writes SQL for that version, no longer for
-  "PostgreSQL 19" alone.
+- **It learns the node's version** from what reaches it: the network
+  overview's Applications line (5.6), the handouts, or the players, whom
+  it asks for `SELECT version()` or the node's login message. It never
+  connects to the node itself: v0.7's trust line holds (no `psql`, no
+  `ssh` to a node, v0.7 master spec 6.3). It writes SQL for that
+  version, no longer for "PostgreSQL 19" alone.
 - **It learns the panel from the players' pages**, the generic one and
   the game's own, read as the player. It reads the panel's state, with
   `panel state` and `panel history` or the state file, to coach on
@@ -1238,7 +1247,9 @@ migration-tool prototype may run earlier, as research.
    - `.tech` carrying the PostgreSQL 13 entry and the exposure class,
      done by the security-advisor.
 10. **The game assistant's two definitions** updated together. A check
-    shows it reads a 13 node's version and declines to press a button.
+    shows that, asked a 13 node's version, it takes it from the handouts
+    or asks the players for it, never connecting to the node, and
+    writes for that version; and that it declines to press a button.
 11. **The specs, skills and `gm-stance.md`** updated (section 12).
 
 ## 16. Deferred, and settled

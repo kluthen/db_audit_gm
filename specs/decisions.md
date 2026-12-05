@@ -1202,3 +1202,12 @@ Take the next number from `doc-ids`; no ID is reused.
   game uses. The slot's exporter series would be flat where real
   retained WAL grows: a scenario pairing it with an exporter on its
   node reassesses it first. Now in: the two `fault.yaml` files.
+- **D831 (2026-12-05, wave 4's gate, G5's assistant check): the game
+  assistant learns a node's version from the handouts or the players,
+  never from the node;** item 10's check, G5 and the release gate's
+  player agent say so. v0.7's trust line (no `psql`, no `ssh` to a
+  node, v0.7 master spec 6.3) still holds and the definitions follow
+  it; master spec 11's "`SELECT version()`" was the query it gives the
+  players. G5's play met the check. Owner may overturn. Now in:
+  [master spec](versions/v1.2/master-spec.md#11-the-game-assistant) 2, 5.6, 11, 15 item 10;
+  [build plan](versions/v1.2/build-plan.md) v18, G5, chunk 13, release gate.

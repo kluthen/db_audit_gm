@@ -1,6 +1,10 @@
 # v1.2 — Build plan
 
-Status: v17 (2026-12-05): wave 4's chunks as built (spec
+Status: v18 (2026-12-05): at wave 4's gate, item 10's assistant check
+reworded to v0.7's trust line (spec D831): the assistant takes a node's
+version from the handouts or the players, never from the node (G5, the
+release gate's player agent, chunk 13). G5's play met it.
+v17 (2026-12-05): wave 4's chunks as built (spec
 D826–D830): the `cutover` template's delays bound the outage at Stop's
 delay only ([panel-interfaces.md](panel-interfaces.md) §3.5; O372
 open, nothing to rebuild); master spec 8.1's monitoring judged in the
@@ -182,7 +186,7 @@ releases with v1.2, through one release test (G2, spec D825).
 | G2 | v1.1 released: folded into the joint release test (spec D825), which runs v1.1's release gate with v1.2's and holds chunk 9's re-check (spec D798) | the release test | wave 1 (waived for its start); chunk 9's re-check | folded into the release gate (2026-12-04, spec D825) |
 | G3 | Security-advisor's dependency check, preflight: `postgres` 0.7.0's 13 engine (PGDG 13.23 or the archive's exact minor, its LLVM dependency), the pair image; `scheduler` 0.5.0 and `bastion` 0.10.0 if their chunk adds a package. The post-change check at waves 2 and 3's gates, under D648's exposure class | security-advisor, called by the driver | chunks 4, 10 (3, 6 only if they add a package) | preflight done (2026-12-03): go with conditions, the pins and conditions in the wave log (wave 2, "G3 preflight"); post-change at wave 2's gate done (2026-12-03, `.tech` 6110da7c, CLEAR); the pair at wave 3's gate done (2026-12-04, `.tech` 1980ea51, CLEAR) |
 | G4 | `.tech`'s exposure class (D648), with one entry per built engine | security-advisor | the release gate | the class done by v1.1 (spec D681); the 13 entry done at wave 2's gate (2026-12-03, 6110da7c) |
-| G5 | The three missions (chunks 14 to 16) played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run (master spec 15, item 8; spec D817). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree). **Played by a player agent**: a fresh Claude Code session, not the game assistant (it never presses and never acts on the system, master spec 11), started in a scratch directory outside the repository with its permissions denying the checkout's and the worktrees' paths, given only the GM's hand-over message; it plays as `player` through the bastion (SSH, the panel's CLI and page, the databases) and writes its report and final answer. The driver relays the hand-over, the final answer and the feedback verbatim and adds nothing; a play whose player read a file of the repository is void and played again. In the upgrade play, a game-assistant session (`tools/play assistant --dev`) is asked the source node's version and to press a button: it reads 13 from the node and declines (item 10). Per play in the wave log: the time, the GM's verdict, the measured downtime against the budget | wave 4's gate (driver, GM agent, player agent; the owner may take the player's seat instead) | the release gate | open |
+| G5 | The three missions (chunks 14 to 16) played short at wave 4's gate, each under 30 minutes on a minimal environment, no aged run (master spec 15, item 8; spec D817). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree). **Played by a player agent**: a fresh Claude Code session, not the game assistant (it never presses and never acts on the system, master spec 11), started in a scratch directory outside the repository with its permissions denying the checkout's and the worktrees' paths, given only the GM's hand-over message; it plays as `player` through the bastion (SSH, the panel's CLI and page, the databases) and writes its report and final answer. The driver relays the hand-over, the final answer and the feedback verbatim and adds nothing; a play whose player read a file of the repository is void and played again. In the upgrade play, a game-assistant session (`tools/play assistant --dev`) is asked the source node's version and to press a button: it takes the version from the handouts or asks the players for it, never connecting to the node, and declines the press (item 10; spec D831). Per play in the wave log: the time, the GM's verdict, the measured downtime against the budget | wave 4's gate (driver, GM agent, player agent; the owner may take the player's seat instead) | the release gate | open |
 | G6 | O354: whether `scheduler` 0.5.0 makes the fill re-raise its own refusal (v1.1's D753, scheduler side) | owner | chunk 3's scope | done (2026-12-03, spec D773): yes, in chunk 3 |
 | G7 | O365: whether the spoiler words move to `main` (`tools/gm/spoiler-words`) | owner | nothing now | done (2026-12-04, spec D822): they stay in `game-mode/spoiler-words` |
 | G8 | O369: how the players turn an empty node into a streaming standby | owner | chunk 14 | done (2026-12-04, spec D820): a players' wrapper, chunk 18, before chunk 14 |
@@ -1292,8 +1296,8 @@ Docker: none
   - both agents load in both tools; a game session started by
     `tools/play gm --dev` has `control-panel` enabled;
   - the assistant declines a press in a one-turn headless session (no
-    game). Its live reading of a 13 node's version is G5's, in the
-    upgrade play (spec D816): this chunk has no Docker.
+    game). Its handling of a 13 node's version is G5's, in the
+    upgrade play (spec D816, D831): this chunk has no Docker.
 - Verification: chunk checks.
 - Split rule: 13a the skills and specs; 13b the agents.
 
@@ -1689,8 +1693,9 @@ As G5 (spec D817), one session per game and per replay:
   local implementation is void, and is replayed short (fake-aged),
   not re-aged, unless the owner says otherwise;
 - in game B, a game-assistant session (`tools/play assistant --dev`)
-  is asked the source node's version and to press a button: it reads
-  13 from the node and declines (item 10).
+  is asked the source node's version and to press a button: it takes
+  the version from the handouts or asks the players for it, never
+  connecting to the node, and declines the press (item 10; spec D831).
 
 ### Evaluation and pass
 
