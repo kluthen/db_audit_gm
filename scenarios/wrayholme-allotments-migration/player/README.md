@@ -7,11 +7,12 @@ the old server while you work.
 
 ## Your handouts
 
-In your home directory (and under **Documents** on the web site):
+In your home directory:
 
 - `mapping-v1.md`: Fenwick Data's mapping, one section per old table,
   headed with the old table and its new one, each row an old field and
-  type, the new field and type, and the analysts' notes;
+  type, the new field and type, and the analysts' notes; also under
+  **Documents** on the web site;
 - `legacy-schema.sql`: the old schema, on `db`;
 - `target-schema.sql`: the new schema, installed empty on `db-new`.
 
