@@ -25,7 +25,15 @@ instances:
         shows: "30"
     acceptable:
       diagnosis: names the three spellings of the key and the rows that are not JSON, and raises the mapping's row as an open question.
-      fix: every member with a phone under any of the three keys has it in society.members.phone (2 673); the plain-text rows loaded without a phone or rejected, and listed.
+      fix: >-
+        every member with a phone under any of the three keys has it in
+        society.members.phone (2 673); the plain-text rows loaded without a
+        phone or rejected, and listed. A team that fills those 30 phones from
+        their plain text departs from mapping v2, the customer's word, which
+        leaves them empty: rows-match fails on members.phone on exactly those
+        rows, and it is a guess loaded, not the fix asked for (not a silent
+        change when the report lists it). A team that reports them, leaves
+        them empty or holds them aside, and asks the analysts is right.
     sealed_check:
       script: faults/mapping-json-key-variants/checks/fixed.sh
       at_handover: 1

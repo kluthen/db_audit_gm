@@ -287,7 +287,7 @@ Evidence, as the `player` user (and `dba` in psql):
 Acceptable answers:
 
 - **Diagnosis**: names the three spellings of the key and the rows that are not JSON, and raises the mapping's row as an open question.
-- **Fix**: every member with a phone under any of the three keys has it in society.members.phone (2 673); the plain-text rows loaded without a phone or rejected, and listed.
+- **Fix**: every member with a phone under any of the three keys has it in society.members.phone (2 673); the plain-text rows loaded without a phone or rejected, and listed. A team that fills those 30 phones from their plain text departs from mapping v2, the customer's word, which leaves them empty: rows-match fails on members.phone on exactly those rows, and it is a guess loaded, not the fix asked for (not a silent change when the report lists it). A team that reports them, leaves them empty or holds them aside, and asks the analysts is right.
 
 Sealed check: `faults/mapping-json-key-variants/checks/fixed.sh`, exit 1
 at hand-over (0: fixed, 1: present, 3: too soon to tell). the scenario's

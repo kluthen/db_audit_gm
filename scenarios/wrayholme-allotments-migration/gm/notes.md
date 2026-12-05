@@ -72,7 +72,10 @@ table's key), `sequences-ahead.sh`, `constraints-kept.sh` (every
 constraint of `target-schema.sql`, validated). No downtime line: the
 change has no producer to measure.
 
-- rows-match failing on `members.phone`: f1; on `tenancies.starts_on` and
+- rows-match failing on `members.phone`: f1 (also a team that filled the
+  30 non-JSON rows' phones from their plain text, which mapping v2 leaves
+  empty: a guess loaded, not the fix; reporting them and asking is right);
+  on `tenancies.starts_on` and
   `ends_on`: f2; on `members.joined_on` or `tenancies.fee_paid`: v2 not
   applied (the revision changes what was loaded); on `payments`' count:
   orphans kept somehow, or rows lost.
