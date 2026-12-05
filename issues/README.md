@@ -7,6 +7,7 @@ Tracked problems in db_audit_gm. Filed and kept with the
 
 | Ref | File | Severity | Status | Summary |
 |---|---|---|---|---|
+| ISS-014 | [ISS-014_20261205_two_games_one_host_web_port_8080.md](ISS-014_20261205_two_games_one_host_web_port_8080.md) | Medium | Open | two games can't run side by side on one host: every bastion's web front needs host port 8080, and `fit` accepts the pair anyway |
 | ISS-013 | [ISS-013_20261202_fogbank_extension_default_database_unnamed.md](ISS-013_20261202_fogbank_extension_default_database_unnamed.md) | Low | Open | `fogbank show` and the console list an extension enabled with no database as "the default database" without naming it (`postgres`) |
 | ISS-012 | [ISS-012_20261126_gm_session_shows_bundled_design_doctor.md](ISS-012_20261126_gm_session_shows_bundled_design_doctor.md) | Low | Open | the GM's session under `tools/play gm` shows the bundled `design` and `doctor` skills besides the known `plugin-authoring`; the generated settings don't turn them off |
 | ISS-011 | [ISS-011_20261122_aldermoor_no_fake_aging_figures.md](ISS-011_20261122_aldermoor_no_fake_aging_figures.md) | Low | Open | aldermoor-centre has no fake aging measured figures (7 `service-times.yaml`, 4 `wal-rate.yaml`), so a fake game of it is refused; calibrate after the junior week |
