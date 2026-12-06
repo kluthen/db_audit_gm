@@ -1885,3 +1885,38 @@ transcript checked: no repository read. All three valid.
   texts give it as clock times. Only `brackwater-cycles-upgrade` is
   affected. To the owner: (a) count it from the planned hand-over
   (recommended), (b) no clock times in player texts, (c) a tolerance.
+
+### Release test step 4: game A played (2026-12-06 07:45–09:36 UTC)
+
+- `skerrow-ferries-cloud`, fake-aged (render `--aging fake
+  --test-tail-floor 25m --test-hand-run f1`, as v1.1's G5), GM session
+  3319b342. Setup 07:45–09:20 (most of it the wait for the restart, then
+  the hand run); hand-over check 09:20:17 exit 0, f1–f5 present; handed
+  over 09:20:48 (earliest 09:00:31).
+- Play ~11 min in two parts. All requests through the CLI and carried
+  out by the provider: `download-log`, `enable-extension
+  pg_stat_statements`, `reboot bookings` (~13 s); none through the
+  console. No resize and no parameter change (the players proposed
+  both); both paths are proven by step 2's provider, request and managed
+  stack tests. Budget page read by the GM at 09:33: 850 € budget,
+  186.91 € spent, forecast 1 033.45 €, "over".
+- GM: all 3 issues acceptable, all 5 faults found; sealed checks f1 and
+  f5 fixed, f2–f4 present (judged on the report); validators green;
+  feedback given; torn down 09:35:24, nothing left. Valid: no repo or
+  GM-file access.
+- Harness defects (the driver's): the player's deny list (`*gm-*`,
+  `*/work*`) also blocked the game's `sudo gm-reload-scheduler` and the
+  player's own `work/` folder, so its first final answer (not relayed)
+  had a fix not yet live. Narrowed, `/tmp/v12test-game.*` added; the
+  play resumed with one harness note. The headless GM left a background
+  job holding the docker lock, so `claude -p` never returned (stopped at
+  09:17; it did not recur once the GM was asked not to). The GM's
+  hand-run script used bash's `10#` under dash, and the GM leaves the
+  hand run to the driver.
+- Product defects: the budget page's Hours column prints raw floats
+  (`134.556944444444`); fix dispatched. The bastion keeps no web access
+  log, so the GM can't tell which console pages the players opened
+  (noted, not a defect of a stated behaviour). The hand-over said 180
+  minutes, the scenario's own length.
+- Costs: GM $7.40 plus the stopped setup run; player $6.17.
+- Step 5 replays (kilnworth, wrayholme) started.
