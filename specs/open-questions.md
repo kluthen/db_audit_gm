@@ -571,6 +571,61 @@ written, until v1.1 is archived.
   are (O356). Refs:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#105-scheduled-handouts-and-releases) §10.5.
 
+## v1.1 + v1.2: the joint release test's findings
+
+Raised on 2026-12-06 from the joint release test (build plan
+[release gate](versions/v1.2/build-plan.md#release-gate)); each
+points to its entry in the
+[wave log](versions/v1.2/wave-log.md#release-test-started-2026-12-05-0800-utc).
+O373 is the owner's; O374 to O379 are for a later version, none
+holding the release.
+
+- **O373** (soon, owner's call; raised 2026-12-06 from game B) — A
+  change's window counts from the actual first hand-over (D778,
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#153-the-downtime-measure)
+  §15.3, §15.4), as the panel does, but brackwater's player texts give
+  it as clock times. Game B was handed over 1 min 47 s late, so an
+  outage the players kept to the story's 14:30 read `in_window: false`
+  (the GM did not penalise). Only `brackwater-cycles-upgrade` gives
+  clock times. Options: (a) count the window from the planned
+  hand-over (recommended by the release test); (b) no clock times in
+  player texts; (c) a tolerance. Refs: wave log, "Release test step 4:
+  game B played".
+- **O374** (later; raised 2026-12-06 from replay 1) —
+  `kilnworth-playhouse-standby`'s shop: `bookings.create` takes one seat
+  from a random other performance, and `days.close` totals the UTC day,
+  neither in the answer key (the player reported both). Default
+  (proposed): fix both in the scenario's domain code; the alternative is
+  to keep them as designed faults, in the answer key. Refs: wave log,
+  "Release test step 5: the short replays".
+- **O375** (later; raised 2026-12-06 from replay 2) —
+  `wrayholme-allotments-migration`'s mapping v2 phone rule is looser
+  than the GM's reference SQL: 30 free-text phones are arguable either
+  way, and `rows-match` failed on `members.phone`. Default (proposed):
+  align the mapping's wording and the reference SQL on one rule. Refs:
+  wave log, "Release test step 5: the short replays".
+- **O376** (later; raised 2026-12-06 from the replays) — Swarm's VIP and
+  load-balancer source addresses appear in what players read (logs,
+  `pg_stat_activity`) with nothing explaining them. Default (proposed):
+  a line in the players' generic documentation or the network overview
+  naming them. Refs: wave log, "Release test step 5: the short replays".
+- **O377** (later; raised 2026-12-06 from game A) — The bastion keeps
+  no web access log, so the GM can't tell which console pages the
+  players opened (no stated behaviour broken). Default (proposed): an
+  access log on the bastion's web front, readable by the GM only. Refs:
+  wave log, "Release test step 4: game A played".
+- **O378** (later; raised 2026-12-06 from game A's setup) — The
+  headless GM left a background job holding the docker lock, so its
+  `claude -p` run never returned; it did not recur once the GM was told
+  not to. Default (proposed): the GM's setup skill says no background
+  job outlives a step that holds the lock. Refs: wave log, "Release
+  test step 4: game A played".
+- **O379** (later; raised 2026-12-06 from game A) — The GM's temporary
+  copy of the scenario (`/tmp/v12test-game.*`, answer key inside, mode
+  700) was left on the host after teardown. Default (proposed): teardown
+  (or the GM's skill) removes any temporary copy it made. Refs: wave
+  log, "Release test step 5: the short replays".
+
 ## v1.2: closed, kept until v1.2 is archived
 
 Raised when v1.2 was consolidated (D656) and closed the same day; kept
