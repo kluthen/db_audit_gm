@@ -1920,3 +1920,32 @@ transcript checked: no repository read. All three valid.
   minutes, the scenario's own length.
 - Costs: GM $7.40 plus the stopped setup run; player $6.17.
 - Step 5 replays (kilnworth, wrayholme) started.
+- Fix 73a7821d: `fogbank.bill()` writes hours rounded to the cent like
+  the money (whole hours stay integers); console and CLI print it as
+  given. test_fogbank 48 OK; no image rebuild.
+
+### Release test step 5: the short replays (2026-12-06 09:37–13:15 UTC)
+
+- Replay 1, `kilnworth-playhouse-standby`: setup 84 min (fake + 1 h real
+  tail), hand-over 11:01:25 (f1, f2 present); play 4 min 22 s; standby
+  streaming, 3 change checks passed, 0 s downtime vs 30 s; f1, f2
+  reported not fixed; verdict agrees with the checks. Valid. (The player
+  raised `max_connections` first, so the designed build failure never
+  came.)
+- Replay 2, `wrayholme-allotments-migration`: setup 113 min, hand-over
+  13:01:12 (f1–f3 present); play 11 min, mapping v2 waited for unprompted;
+  f2, f3 fixed, f1 present, `rows-match` failed on `members.phone`;
+  verdict agrees. Valid.
+- Both pass as at G5. Costs $7.62 and $6.21.
+- Findings, not tooling defects: kilnworth's `bookings.create` takes one
+  seat from a random other performance and `days.close` totals the UTC
+  day (neither in the answer key; the player reported both); wrayholme's
+  mapping v2 phone rule is looser than the GM's SQL (30 free-text phones
+  arguable). Swarm's VIP and LB source addresses unexplained to players.
+  For spec-writer.
+- Harness: the player settings lacked Monitor (denied once, no effect).
+  The GM's temp copy of game A (`/tmp/v12test-game.*`, answer key
+  inside, mode 700) was left after teardown; moved to the scratchpad.
+- Tooling defect: 277 user units `dbagm-fixture-change-*_panel` left by
+  test runs of 2026-12-04/05, 230 restart-looping; fix and cleanup
+  dispatched.
