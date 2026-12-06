@@ -1878,3 +1878,10 @@ transcript checked: no repository read. All three valid.
   Costs: GM ~$18.79 over the whole of game B, player $2.13, assistant
   $0.19.
 - Game A (`skerrow-ferries-cloud`, fake-aged) relay started.
+- The window finding is a spec gap, not a code bug: D778 and
+  panel-interfaces §15.3/§15.4 count `constraints.window` from the
+  first (actual) hand-over (`downtime.py:243`,
+  `aging.handover_instant`), as the panel does; brackwater's player
+  texts give it as clock times. Only `brackwater-cycles-upgrade` is
+  affected. To the owner: (a) count it from the planned hand-over
+  (recommended), (b) no clock times in player texts, (c) a tolerance.
