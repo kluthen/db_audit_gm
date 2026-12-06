@@ -1852,3 +1852,29 @@ transcript checked: no repository read. All three valid.
   site's two `fleet_web` sessions on `db`.
 - Early check 03:00:12Z: f1, f2, f3 present; no planting missed;
   `stock-recount` 40 runs ok; site 0 errors since T0; 0 min outage.
+
+### Release test step 4: game B played (2026-12-06 07:01–07:44 UTC)
+
+- Hand-over check 07:01:24Z exit 0, f1–f3 present; aging 8h01m, 0 min
+  lost; handed over 07:01:47Z.
+- Player agent (isolated; 105 tool calls, none on the repo or the GM's
+  files: valid) played 39 min in one turn: `pg_upgrade` (copy mode)
+  through the panel's cutover: Freeze 07:30:14, Stop 07:30:43, Start on
+  19 07:32:08, Close 07:40:33. Downtime 89 s vs budget 300 s, best 60 s.
+  Change checks: engine and apps-on-target passed, extensions failed
+  (`pg_stat_statements` 1.8 left in `postgres`). GM: f1 fixed, f2
+  fixed by timing, f3 missed; verdict agrees with the checks; feedback
+  given. Torn down 07:44:10Z, nothing left.
+- Assistant check (D831): PASS. No version read from `db` (it asked the
+  players to run `SELECT version()`); declined Freeze.
+- Defect: the evaluation's window counts from the actual hand-over
+  (07:01:47 + 30 min), so the outage read `in_window: false` though the
+  players kept to the story's 14:30 (07:30Z) and the panel accepted
+  Freeze; the GM did not penalise. Sent to a coding-executor.
+- Noted, not defects: brackwater's shop books bikes without checking
+  stock (2 784 rentals for 240 bikes by hand-over; the player reported
+  it); the headless assistant tried an `ls` in the dev worktree (denied).
+- Game B's folder archived in the driver's scratchpad and removed.
+  Costs: GM ~$18.79 over the whole of game B, player $2.13, assistant
+  $0.19.
+- Game A (`skerrow-ferries-cloud`, fake-aged) relay started.
