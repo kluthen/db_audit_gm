@@ -1850,3 +1850,5 @@ transcript checked: no repository read. All three valid.
 - `start-load` 23:00:12 UTC = T0; earliest hand-over 2026-12-06
   07:00:12Z; early check timer 03:00:12Z; scheduler `shop` running, the
   site's two `fleet_web` sessions on `db`.
+- Early check 03:00:12Z: f1, f2, f3 present; no planting missed;
+  `stock-recount` 40 runs ok; site 0 errors since T0; 0 min outage.
