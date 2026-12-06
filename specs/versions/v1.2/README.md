@@ -465,9 +465,10 @@ Fogbank Cloud.
      holds an MD5 hash. It was not put back into game B;
    - `73a7821d`: Fogbank's hours, rounded to the cent (v1.1);
    - test runs left systemd user units (`dbagm-fixture-change-*_panel`)
-     behind, 277 of them, 230 restart-looping: the fix and the cleanup
-     were under way when these notes were drafted. **[Driver: confirm
-     the fix's commit before `publish-main`.]**
+     behind, 277 of them, 230 restart-looping: `test_changes`' twelve
+     deploys reached the user's real systemd manager. Fixed in f4ffad04
+     (every scenario-copy test gets a fake manager); the 277 units
+     removed; a full suite run leaves none.
 8. **Release notes**: these, and v1.1's.
 9. **`publish-main`**: one run for both versions, its push on the
    owner's word (step 7).

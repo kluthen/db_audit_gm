@@ -1949,3 +1949,19 @@ transcript checked: no repository read. All three valid.
 - Tooling defect: 277 user units `dbagm-fixture-change-*_panel` left by
   test runs of 2026-12-04/05, 230 restart-looping; fix and cleanup
   dispatched.
+- Fix f4ffad04: the leaked units came from the unit suite:
+  `test_changes`' `TestChangeChecks` (12 tests) deployed `fixture-change`
+  without a `systemd`, so `deploy` used the real user manager and
+  `panel.install_unit` enabled a unit that nothing tore down.
+  `ScenarioCopyTest.setUp` now patches `aging.Systemd` with a per-test
+  `FakeSystemd`. `gmctl teardown` already removes a game's panel unit
+  (D771, tested). 277 units removed; suite 2278 OK (14 skipped), 0
+  `dbagm-*` units before and after; publish check clean.
+
+### Release test step 6: release notes (2026-12-06)
+
+- spec-writer 8451b413: notes on v1.1's and v1.2's pages (one release,
+  two tags; date, `main` commit and tags filled at step 7); O373 (the
+  change window's anchor, the owner's) and O374–O379 (findings, later).
+  Marked for the owner: the security items' wording; v1.0's gating list
+  (D674) not run by this test.
