@@ -142,7 +142,11 @@ the play. The players' changes and test runs move them (spec D764).
    summary line), the read figure (the consumers', or `null`), the
    planned outage (from the press log's first `outage: start` to the
    next `outage: end`) and the unplanned seconds, the first and last
-   error minutes and whether they fall in the window, and per node its
+   error minutes and whether they fall in the change's window
+   (`in_window`), its `handover+<N>m` counted from `window_anchor`: the
+   planned hand-over fixed at render (`from: planned`), else, with none,
+   the first hand-over (`from: handover`); only the window counts from
+   it, everything else here from the first hand-over. Then per node its
    error minutes with their p95 and p99, failed calls and jobs, and
    degraded minutes (`null` without `degraded_p99_ms`: then read the
    p99s yourself). Its `note` says the per-second count's limits: whole

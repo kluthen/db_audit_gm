@@ -253,7 +253,8 @@ class TestDowntime(unittest.TestCase):
         self.assertEqual(list(data), ["format", "change", "computed_at", "window", "budget",
                                       "best", "verdict", "write_seconds", "read_seconds",
                                       "planned", "unplanned_seconds", "first_error",
-                                      "last_error", "in_window", "nodes", "note"])
+                                      "last_error", "in_window", "window_anchor", "nodes",
+                                      "note"])
         self.assertEqual(list(data["nodes"][0]), [
             "node", "role", "error_seconds", "outage_minutes", "error_minutes", "failed_calls",
             "failed_jobs", "degraded_minutes"])
@@ -285,6 +286,53 @@ class TestDowntime(unittest.TestCase):
         self.assertEqual(f["unplanned_seconds"], 67)
         self.assertEqual(f["verdict"], "within")
         self.assertEqual(minutes["2026-12-04T04:42Z"]["p99_ms"], 17.4)
+
+    def game_b(self, planned_handover):
+        """Game B's times (spec D839): planned hand-over 07:00:00, actual
+        07:01:47, the outage marked 07:30:43 to 07:32:08, brackwater's window
+        handover+30m to handover+90m."""
+        (self.ldir / "panel-events.yaml").write_text(
+            '- {"seq": 1, "at": "2030-12-09T07:30:43+00:00", "event": "action", "status": '
+            '"done", "action": "maintenance-on", "outage": "start", "message": ""}\n'
+            '- {"seq": 2, "at": "2030-12-09T07:32:08+00:00", "event": "action", "status": '
+            '"done", "action": "maintenance-off", "outage": "end", "message": ""}\n')
+        lost = {30: 17, 31: 60, 32: 8}
+        lines = []
+        for m in range(0, 45):
+            minute = f"2030-12-09T07:{m:02d}Z"
+            lines += minute_lines(minute, errors=lost.get(m, 0) * 2,
+                                  error_seconds=lost.get(m, 0))
+        self.logs["producer"] = "\n".join(lines) + "\n"
+        ch = change()
+        ch["constraints"]["window"] = {"start": "handover+30m", "end": "handover+90m"}
+        st = {"history": [{"stage": "handed-over", "at": "2030-12-09T07:01:47Z"}]}
+        return downtime.measure(ch, self.ldir, st, None,
+                                datetime.datetime(2030, 12, 9, 7, 45, tzinfo=UTC),
+                                read=self.read, planned_handover=planned_handover)
+
+    def test_the_window_counts_from_the_planned_hand_over(self):
+        f = self.game_b(datetime.datetime(2030, 12, 9, 7, 0, tzinfo=UTC))
+        self.assertEqual((f["first_error"], f["last_error"]),
+                         ("2030-12-09T07:30Z", "2030-12-09T07:32Z"))
+        self.assertIs(f["in_window"], True)
+        self.assertEqual(f["window_anchor"], {"at": "2030-12-09T07:00:00Z", "from": "planned"})
+        # only the window moves: the window of play and the planned outage keep
+        # the first hand-over
+        self.assertEqual(f["window"]["start"], "2030-12-09T07:01:47Z")
+        self.assertEqual(f["planned"], {"start": "2030-12-09T07:30:43Z",
+                                        "end": "2030-12-09T07:32:08Z", "seconds": 85})
+
+    def test_the_window_falls_back_on_the_first_hand_over(self):
+        f = self.game_b(None)
+        self.assertIs(f["in_window"], False)        # 07:30 is before 07:31:47
+        self.assertEqual(f["window_anchor"], {"at": "2030-12-09T07:01:47Z", "from": "handover"})
+
+    def test_no_window_no_anchor(self):
+        ch = change()
+        del ch["constraints"]["window"]
+        f = downtime.measure(ch, self.ldir, STATE, None, NOW, read=self.read,
+                             planned_handover=datetime.datetime(2030, 12, 2, 14, tzinfo=UTC))
+        self.assertEqual((f["in_window"], f["window_anchor"]), (None, None))
 
     def test_stopped_at(self):
         self.assertEqual(downtime.stopped_at(self.ldir, STATE, NOW), "2030-12-02T14:12:04Z")
