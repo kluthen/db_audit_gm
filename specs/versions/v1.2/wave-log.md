@@ -1965,3 +1965,16 @@ transcript checked: no repository read. All three valid.
   change window's anchor, the owner's) and O374–O379 (findings, later).
   Marked for the owner: the security items' wording; v1.0's gating list
   (D674) not run by this test.
+
+### Released (2026-12-07)
+
+- The owner: "ok merge, cleanup, tag and publish", then "you may push
+  afterward as well".
+- `v1.2-rg` merged into `dev` 5c698b7a (doc-ids 0 collisions; publish
+  check clean); worktree and branch removed.
+- `publish-main` from 5c698b7a: `main` 60bad1f8. Annotated tags `v1.1`
+  and `v1.2` on it (D833). Release notes' date, commit and tags filled.
+- Pushed: `dev`, `main`, tags `v1.1`, `v1.2`.
+- Still open for the owner: the security items (three Python CVEs and
+  GO-2026-6278 to accept, GHSA-637h-v79h-mvqf to watch), O373 (the
+  change window's anchor), v1.0's gating list (D674), O374–O379.

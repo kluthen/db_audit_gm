@@ -356,9 +356,8 @@ D678–D765, `fogbank-interfaces.md`, and the code.
 
 ## Release notes
 
-Drafted on 2026-12-06 for the owner to read, before `publish-main`:
-the release's date, its `main` commit and the tags are written in at
-the release test's step 7.
+**Released 2026-12-07** with v1.1: `main` 60bad1f8, published from
+`dev` 5c698b7a, tagged `v1.2` (and `v1.1`), pushed on the owner's word.
 
 **One release with v1.1** (spec D833). v1.1 and v1.2 ship together:
 one `publish-main` from one release commit, and the one `main` commit
@@ -470,8 +469,9 @@ Fogbank Cloud.
      (every scenario-copy test gets a fake manager); the 277 units
      removed; a full suite run leaves none.
 8. **Release notes**: these, and v1.1's.
-9. **`publish-main`**: one run for both versions, its push on the
-   owner's word (step 7).
+9. **`publish-main`**: one run for both versions, `main` 60bad1f8 from
+   `dev` 5c698b7a, tags `v1.1` and `v1.2`, pushed on the owner's word
+   (2026-12-07).
 
 Details are in the
 [wave log](wave-log.md#release-test-started-2026-12-05-0800-utc), from
@@ -513,5 +513,5 @@ Details are in the
     -2297 (Debian false positives on Python 3.13.5) and GO-2026-6278
     (pgwatch's websocket server never starts).
 
-  **[Owner to check: the owner has not ruled on these five; this
-  wording takes no side on accepting or watching them.]**
+  The owner had not ruled at release on accepting or watching these
+  five; this wording takes no side.

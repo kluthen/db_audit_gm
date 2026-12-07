@@ -72,9 +72,8 @@ The research is on branch `research/fake-cloud`.
 
 ## Release notes
 
-Drafted on 2026-12-06 for the owner to read, before `publish-main`:
-the release's date, its `main` commit and the tags are written in at
-the release test's step 7.
+**Released 2026-12-07** with v1.2: `main` 60bad1f8, published from
+`dev` 5c698b7a, tagged `v1.1` (and `v1.2`), pushed on the owner's word.
 
 **One release with v1.2** (spec D833). v1.1 and v1.2 ship together:
 one `publish-main` from one release commit, and the one `main` commit
@@ -154,8 +153,9 @@ checks and the fixes.
    writes hours rounded to the cent, as it does money, and whole hours
    stay integers. No image rebuild was needed.
 4. **Release notes** (item 12): these.
-5. **`publish-main`**: one run for both versions, its push on the
-   owner's word (step 7).
+5. **`publish-main`**: one run for both versions, `main` 60bad1f8 from
+   `dev` 5c698b7a, tags `v1.1` and `v1.2`, pushed on the owner's word
+   (2026-12-07).
 
 Details are in v1.2's
 [wave log](../v1.2/wave-log.md#release-test-started-2026-12-05-0800-utc),
@@ -180,7 +180,7 @@ from "Release test started".
   sessions, v0.4's rehearsal, the long-running tests and OpenCode's live
   rerun (O305). The junior week's questions (O306, O310 to O312) are
   still open. The test's one real aging was game B's 8 hours on 13
-  (v1.2's notes). **[Owner to check: these items are still owed; whether
-  they move to a later gate is the owner's call.]**
+  (v1.2's notes). These items are still owed; the owner had not ruled at
+  release whether they move to a later gate or are dropped.
 - **Security**: [v1.2's notes](../v1.2/README.md#known-limits), which
   cover the release as a whole.
