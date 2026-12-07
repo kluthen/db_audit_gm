@@ -10,8 +10,8 @@
 #
 # On a copy of tools/tests/fixtures/fixture-fill (bastion 0.10.0, db:
 # postgres 0.7.0 with pg_cron's job every minute, pooler: pgbouncer 0.1.2,
-# producer and consumer: scheduler 0.4.0, prometheus 0.2.2, exporter:
-# postgres-exporter 0.2.1):
+# producer and consumer: scheduler 0.4.0, prometheus 0.2.3, exporter:
+# postgres-exporter 0.2.2):
 #   gmctl fit (one host) -> render --aging fake --handover H
 #   --test-tail-floor <cap>, the anchor (H - cap) placed FILL_BUDGET minutes
 #   ahead, about when the fill ends, H a whole hour (never waited for but
@@ -61,8 +61,8 @@
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.7.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
-#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
+#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.3 bricks/prometheus
+#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2 bricks/postgres-exporter
 # Host ports 2222 and 8080 free. Run it under the host lock and the sleep
 # inhibitor (build plan, workflow deltas):
 #   flock /tmp/dbagm-docker.lock systemd-inhibit --what=sleep:idle:handle-lid-switch \
@@ -75,7 +75,7 @@ GMCTL="python3 $REPO/tools/gmctl"
 PG=fill-short
 IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/postgres:0.7.0"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 127.0.0.1:5000/dbagm/scheduler:0.5.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/prometheus:0.2.2 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/prometheus:0.2.3 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"

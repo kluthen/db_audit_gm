@@ -374,7 +374,7 @@ def bill(scenario, events, period, now):
             "kind": kind,
             "type": current.name,
             "storage": storage.get("size") if isinstance(storage, dict) else storage,
-            "hours": hours.numerator if hours.denominator == 1 else float(hours),
+            "hours": hours.numerator if hours.denominator == 1 else _cents(hours),
             "monthly": _cents(sum(monthly)),
             "spend": _cents(spend["compute"] + spend["storage"]),
             "forecast": _cents(forecast["compute"] + forecast["storage"]),

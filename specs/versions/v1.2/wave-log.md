@@ -1732,3 +1732,236 @@ transcript checked: no repository read. All three valid.
     accepted, and the same holds for any older version of any tool the
     game uses on purpose: a real case DBAs meet (security-advisor to
     record in `.tech`; spec-writer as a ruling).
+
+### Release test started (2026-12-05 ~08:00 UTC)
+
+- The owner's word: "you may work on the release gate". Branch `v1.2-rg`
+  (worktree `~/work/db_audit_gm-wt/v1.2-rg`) cut from dev 4feeb9a4.
+- Host armenelos: no game, no `dbagm` stack. Another project's
+  `ignition-lab` (9 containers, ~1.5 GB) and `ollama` are up and are
+  left alone; they count against `fit` at step 3.
+- Step 1 (rebuild from scratch + OpenSSL readings) dispatched to a
+  coding-executor; security-advisor's post-change check follows.
+
+### Release test step 1: rebuild (2026-12-05 07:58–08:25 UTC)
+
+- All 12 builds `--no-cache --pull` (base debian:13-slim@sha256:8aa5a7bf…,
+  libssl3t64 3.5.9): api 0.1.1, bastion 0.10.0, health-check 0.1.1,
+  pgbouncer 0.1.2, scheduler 0.5.0, postgres 0.7.0 on 19 (274 MB), 13
+  (443 MB) and the pair (472 MB) read libssl3t64 3.5.10-1~deb13u1.
+- Four below the floor at 3.5.9 (they install no `openssl`, so apt kept
+  the base's libssl): grafana 0.4.0, pgwatch 0.1.1, postgres-exporter
+  0.2.1, prometheus 0.2.2. Released versions, so the driver applied the
+  version rule (D57/D58): patch bumps grafana 0.4.1, pgwatch 0.1.2,
+  postgres-exporter 0.2.2, prometheus 0.2.3, each with `LIBSSL_FLOOR`
+  3.5.10-1~deb13u1, `libssl3t64` installed and checked (be965f49;
+  re-pins in 11 scenarios/fixtures, 4 faults' `applies_to`; regenerated
+  CATALOGUE, READMEs' pin lines, aldermoor digests 0b2e8e14). Rebuilt:
+  all four 3.5.10. Stack tests grafana 139/0, pgwatch 74/0,
+  postgres-exporter 112/0, prometheus 132/0; unit 2275 OK (14 skipped);
+  `publish.py --check-only` clean.
+- health-check keeps its 3.5.7 floor ARG (owner, 2026-12-04) though its
+  image reads 3.5.10.
+- Step 2's DoD read (reviewer): OKAY, every item met in code or by a
+  named run. It adds three runs to step 2: `provider-faults-test.sh`
+  (v1.1 item 9), `fault-engines-test.sh` on 13 and 19 (v1.2 item 3),
+  `managed-stack-test.sh` (v1.1 items 4, 5). Note: brackwater's G5 play
+  ran 38 min, over the bound; game B covers it.
+
+### Release test step 1: security post-change and triage (2026-12-05)
+
+- security-advisor post-change: CLEAR (`.tech` 1c8f2f6a). All 12 images
+  at libssl3t64 3.5.10-1~deb13u1; DSA-6682-1's CVEs and CVE-2026-120666
+  gone; only CVE-2026-121481 and -95690 left, accepted to 2027-02-01.
+  nginx deb13u12 (CVE-2026-132779, unreachable before too). PG 13 entry
+  cites D836. cve-watch 22 exposed / 19 below / 105 accepted / 8
+  internal, nothing new.
+- Triage of five older untriaged items: none holds the release.
+  Proposals to the owner: accept CVE-2026-6100, -4786, -2297 (Debian
+  false positives on Python 3.13.5) and GO-2026-6278 (pgwatch's
+  websocket server never starts); watch GHSA-637h-v79h-mvqf (openfga in
+  Grafana 13.3.1: Zanzana off, one admin account; no Grafana release
+  carries the fix yet) and name it in the release notes.
+
+### Release test step 2: the checks (2026-12-05 08:24–12:15 UTC)
+
+- All pass, each under 30 min: `sh -n` 420, `perl -c` 23,
+  `py_compile` 520; scheduler unit 136; stack tests api 89/0, bastion
+  355/0, health-check 97/0, pgbouncer 121/0, scheduler 226/0, postgres
+  19 447/0, 13 376/0, pair 378/0 (standby build included); provider
+  37/0, request 28/0, managed 61/0, panel 26/0 (press median 4669 ms);
+  `fault-engines-test.sh` on 13 and 19, every group (13 archive/scope
+  after the fix below); `provider-faults-test.sh` 28/0; GM smoke
+  `bookshop-new-server` 19/19; `smoke-fake-aging.sh --engine 13` 39/0
+  (started 08:31).
+- Fix c39aaf3f: `domains/vet-lab/data/load.sql` could time an analyte
+  at or after T0 when its test fell in T0's last seconds (load-data
+  refused; run-time dependent, latent in every vet-lab game); capped 1 ms
+  before T0.
+- Noted: the headless `claude` login expires 2026-12-08..11 (owner:
+  `claude auth login` before then).
+
+### Release test step 3: design (2026-12-05 12:25–13:00 UTC)
+
+- Unit suite rerun at c39aaf3f: 2274 OK, 1 error only from the GM's
+  half-written untracked `scenarios/v12test-brackwater-inplace` loading
+  mid-run (not a code fault; rerun once the game's folders are gone).
+- GM agent (headless `game-master`, session fc17271f) designed both
+  games; `fit` accepted both on declared shares, but both bastions need
+  host port 8080 (ISS-014, 0b93e7af): the plan's fallback taken, game B
+  ages for real tonight, game A is the original `skerrow-ferries-cloud`
+  played fake-aged on Sunday after B (as at v1.1's G5). The GM's 8-hour
+  copy of skerrow is discarded (a fake 8 h game needs an 8 h tail, which
+  render refuses).
+- Game B: `scenarios/v12test-brackwater-inplace/` (untracked, removed
+  after the test), adapted from brackwater: `db` on the pair image,
+  upgraded in place 13 → 19 through the panel's `cutover` (source =
+  target), budget 5 min, window hand-over +30..+90 min (07:30–08:30
+  UTC); faults f1 `upgrade-removed-settings` and f2
+  `cutover-job-not-held` (reworked for in-place, 0.2.0 in the folder),
+  f3 `pg-public-schema-create`; unplanted traps: data checksums at
+  initdb, `pg_trgm` and `pg_stat_statements` left at 13's versions. No
+  forgotten standby (a pair node has none, D796).
+- GM dry run (`v12test-bwdry-dkn880`, unaged, torn down): f1, f2, f4
+  read present; `pg_upgrade --check` refuses naming
+  `stats_temp_directory` and `vacuum_defer_cleanup_age`; a by-hand
+  upgrade 4 s down; f1 then fixed; f2's reworked check right on made-up
+  logs.
+- Defect: `pg-password-md5` never plants: `inject.password_sql` always
+  writes a SCRAM verifier, and the check reads the setting alone (why
+  `fault-engines-test.sh 13` passed). Dropped from game B; fix
+  dispatched on `v1.2-rg` (coding-executor).
+- Tonight: render `--handover 2026-12-06T07:00Z` and deploy ~22:15 UTC,
+  `start-load` at 23:00 UTC.
+- Fix 82c90d4b: `password_sql` writes, per role, a DO block choosing an
+  MD5 or SCRAM verifier (both client-side) by `password_encryption` in
+  effect; `pg-password-md5`'s check reads error (2) when the setting is
+  md5 but no login role holds an MD5 hash. Fault stays 0.1.0 (unreleased,
+  D61). Unit 2277 OK (14 skipped); `fault-engines-test.sh 13 legacy` 2/2
+  with shop_app's MD5 hash stored; publish check clean. Game B keeps its
+  dry-run-tested fault set (the fault not put back).
+
+### Release test step 3: game B aging (2026-12-05 22:10 UTC)
+
+- Deployed 22:10:49 UTC to `injected` (fit re-run, fits; ~20 s
+  deploy+load+inject; SSH 2223, web 8080). Check after inject: f1, f2,
+  f3 present; `engine.sh` fails (13), `extensions.sh` passes, downtime
+  unknown, as expected.
+- `start-load` 23:00:12 UTC = T0; earliest hand-over 2026-12-06
+  07:00:12Z; early check timer 03:00:12Z; scheduler `shop` running, the
+  site's two `fleet_web` sessions on `db`.
+- Early check 03:00:12Z: f1, f2, f3 present; no planting missed;
+  `stock-recount` 40 runs ok; site 0 errors since T0; 0 min outage.
+
+### Release test step 4: game B played (2026-12-06 07:01–07:44 UTC)
+
+- Hand-over check 07:01:24Z exit 0, f1–f3 present; aging 8h01m, 0 min
+  lost; handed over 07:01:47Z.
+- Player agent (isolated; 105 tool calls, none on the repo or the GM's
+  files: valid) played 39 min in one turn: `pg_upgrade` (copy mode)
+  through the panel's cutover: Freeze 07:30:14, Stop 07:30:43, Start on
+  19 07:32:08, Close 07:40:33. Downtime 89 s vs budget 300 s, best 60 s.
+  Change checks: engine and apps-on-target passed, extensions failed
+  (`pg_stat_statements` 1.8 left in `postgres`). GM: f1 fixed, f2
+  fixed by timing, f3 missed; verdict agrees with the checks; feedback
+  given. Torn down 07:44:10Z, nothing left.
+- Assistant check (D831): PASS. No version read from `db` (it asked the
+  players to run `SELECT version()`); declined Freeze.
+- Defect: the evaluation's window counts from the actual hand-over
+  (07:01:47 + 30 min), so the outage read `in_window: false` though the
+  players kept to the story's 14:30 (07:30Z) and the panel accepted
+  Freeze; the GM did not penalise. Sent to a coding-executor.
+- Noted, not defects: brackwater's shop books bikes without checking
+  stock (2 784 rentals for 240 bikes by hand-over; the player reported
+  it); the headless assistant tried an `ls` in the dev worktree (denied).
+- Game B's folder archived in the driver's scratchpad and removed.
+  Costs: GM ~$18.79 over the whole of game B, player $2.13, assistant
+  $0.19.
+- Game A (`skerrow-ferries-cloud`, fake-aged) relay started.
+- The window finding is a spec gap, not a code bug: D778 and
+  panel-interfaces §15.3/§15.4 count `constraints.window` from the
+  first (actual) hand-over (`downtime.py:243`,
+  `aging.handover_instant`), as the panel does; brackwater's player
+  texts give it as clock times. Only `brackwater-cycles-upgrade` is
+  affected. To the owner: (a) count it from the planned hand-over
+  (recommended), (b) no clock times in player texts, (c) a tolerance.
+
+### Release test step 4: game A played (2026-12-06 07:45–09:36 UTC)
+
+- `skerrow-ferries-cloud`, fake-aged (render `--aging fake
+  --test-tail-floor 25m --test-hand-run f1`, as v1.1's G5), GM session
+  3319b342. Setup 07:45–09:20 (most of it the wait for the restart, then
+  the hand run); hand-over check 09:20:17 exit 0, f1–f5 present; handed
+  over 09:20:48 (earliest 09:00:31).
+- Play ~11 min in two parts. All requests through the CLI and carried
+  out by the provider: `download-log`, `enable-extension
+  pg_stat_statements`, `reboot bookings` (~13 s); none through the
+  console. No resize and no parameter change (the players proposed
+  both); both paths are proven by step 2's provider, request and managed
+  stack tests. Budget page read by the GM at 09:33: 850 € budget,
+  186.91 € spent, forecast 1 033.45 €, "over".
+- GM: all 3 issues acceptable, all 5 faults found; sealed checks f1 and
+  f5 fixed, f2–f4 present (judged on the report); validators green;
+  feedback given; torn down 09:35:24, nothing left. Valid: no repo or
+  GM-file access.
+- Harness defects (the driver's): the player's deny list (`*gm-*`,
+  `*/work*`) also blocked the game's `sudo gm-reload-scheduler` and the
+  player's own `work/` folder, so its first final answer (not relayed)
+  had a fix not yet live. Narrowed, `/tmp/v12test-game.*` added; the
+  play resumed with one harness note. The headless GM left a background
+  job holding the docker lock, so `claude -p` never returned (stopped at
+  09:17; it did not recur once the GM was asked not to). The GM's
+  hand-run script used bash's `10#` under dash, and the GM leaves the
+  hand run to the driver.
+- Product defects: the budget page's Hours column prints raw floats
+  (`134.556944444444`); fix dispatched. The bastion keeps no web access
+  log, so the GM can't tell which console pages the players opened
+  (noted, not a defect of a stated behaviour). The hand-over said 180
+  minutes, the scenario's own length.
+- Costs: GM $7.40 plus the stopped setup run; player $6.17.
+- Step 5 replays (kilnworth, wrayholme) started.
+- Fix 73a7821d: `fogbank.bill()` writes hours rounded to the cent like
+  the money (whole hours stay integers); console and CLI print it as
+  given. test_fogbank 48 OK; no image rebuild.
+
+### Release test step 5: the short replays (2026-12-06 09:37–13:15 UTC)
+
+- Replay 1, `kilnworth-playhouse-standby`: setup 84 min (fake + 1 h real
+  tail), hand-over 11:01:25 (f1, f2 present); play 4 min 22 s; standby
+  streaming, 3 change checks passed, 0 s downtime vs 30 s; f1, f2
+  reported not fixed; verdict agrees with the checks. Valid. (The player
+  raised `max_connections` first, so the designed build failure never
+  came.)
+- Replay 2, `wrayholme-allotments-migration`: setup 113 min, hand-over
+  13:01:12 (f1–f3 present); play 11 min, mapping v2 waited for unprompted;
+  f2, f3 fixed, f1 present, `rows-match` failed on `members.phone`;
+  verdict agrees. Valid.
+- Both pass as at G5. Costs $7.62 and $6.21.
+- Findings, not tooling defects: kilnworth's `bookings.create` takes one
+  seat from a random other performance and `days.close` totals the UTC
+  day (neither in the answer key; the player reported both); wrayholme's
+  mapping v2 phone rule is looser than the GM's SQL (30 free-text phones
+  arguable). Swarm's VIP and LB source addresses unexplained to players.
+  For spec-writer.
+- Harness: the player settings lacked Monitor (denied once, no effect).
+  The GM's temp copy of game A (`/tmp/v12test-game.*`, answer key
+  inside, mode 700) was left after teardown; moved to the scratchpad.
+- Tooling defect: 277 user units `dbagm-fixture-change-*_panel` left by
+  test runs of 2026-12-04/05, 230 restart-looping; fix and cleanup
+  dispatched.
+- Fix f4ffad04: the leaked units came from the unit suite:
+  `test_changes`' `TestChangeChecks` (12 tests) deployed `fixture-change`
+  without a `systemd`, so `deploy` used the real user manager and
+  `panel.install_unit` enabled a unit that nothing tore down.
+  `ScenarioCopyTest.setUp` now patches `aging.Systemd` with a per-test
+  `FakeSystemd`. `gmctl teardown` already removes a game's panel unit
+  (D771, tested). 277 units removed; suite 2278 OK (14 skipped), 0
+  `dbagm-*` units before and after; publish check clean.
+
+### Release test step 6: release notes (2026-12-06)
+
+- spec-writer 8451b413: notes on v1.1's and v1.2's pages (one release,
+  two tags; date, `main` commit and tags filled at step 7); O373 (the
+  change window's anchor, the owner's) and O374–O379 (findings, later).
+  Marked for the owner: the security items' wording; v1.0's gating list
+  (D674) not run by this test.

@@ -180,7 +180,7 @@ nodes:
 - name: exporter
   brick:
     id: postgres-exporter
-    version: 0.2.1
+    version: 0.2.2
   role: monitoring
   stateful: true
   networks:

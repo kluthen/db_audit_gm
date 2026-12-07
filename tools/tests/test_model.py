@@ -328,9 +328,9 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.10.0", "catalog"),
             "db": ("postgres", "0.7.0", "catalog"),
-            "prometheus": ("prometheus", "0.2.2", "catalog"),
-            "exporter": ("postgres-exporter", "0.2.1", "catalog"),
-            "grafana": ("grafana", "0.4.0", "catalog")})
+            "prometheus": ("prometheus", "0.2.3", "catalog"),
+            "exporter": ("postgres-exporter", "0.2.2", "catalog"),
+            "grafana": ("grafana", "0.4.1", "catalog")})
         self.assertEqual(sc.node("prometheus")["parameters"]["node_health"],
                          {n: "default" for n in self.NODES})
         self.assertEqual(sc.node("bastion")["parameters"]["web_routes"],
@@ -398,9 +398,9 @@ class TestLoadFixture(ScenarioCopyTest):
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
             "producer": ("scheduler", "0.5.0", "catalog"),
             "consumer": ("scheduler", "0.5.0", "catalog"),
-            "prometheus": ("prometheus", "0.2.2", "catalog"),
-            "exporter": ("postgres-exporter", "0.2.1", "catalog"),
-            "grafana": ("grafana", "0.4.0", "catalog")})
+            "prometheus": ("prometheus", "0.2.3", "catalog"),
+            "exporter": ("postgres-exporter", "0.2.2", "catalog"),
+            "grafana": ("grafana", "0.4.1", "catalog")})
         self.assertTrue(model.has_scheduler_nodes(sc.data))
         self.assertEqual(sc.data["aging"], {"minimum": "8h", "handover_at": "14:00"})
         self.assertEqual([n["name"] for n in sc.nodes if n["write_policy"] == "report-only"],
@@ -1527,7 +1527,7 @@ class TestRetentionRefusals(RefusalAsserts, ScenarioCopyTest):
 
         def fault(d):
             d.update(id="fixture-short-retention", family="retention")
-            d["applies_to"]["bricks"] = [{"id": "prometheus", "versions": ["0.2.2"]}]
+            d["applies_to"]["bricks"] = [{"id": "prometheus", "versions": ["0.2.3"]}]
             d["injection"]["seed_changes"] = [{"file": "prometheus.yml",
                                                "change": "retention.time: 2h"}]
         self.edit_yaml("faults/fixture-short-retention/fault.yaml", fault)
@@ -3005,8 +3005,8 @@ class TestCampaignFixture(ScenarioCopyTest):
             "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.5.0"),
             "consumer": ("scheduler", "0.5.0"), "reporting": ("postgres", "0.7.0"),
             "bi": ("scheduler", "0.5.0"), "crm": ("scheduler", "0.5.0"),
-            "gateway": ("scheduler", "0.5.0"), "prometheus": ("prometheus", "0.2.2"),
-            "exporter": ("postgres-exporter", "0.2.1"), "grafana": ("grafana", "0.4.0")})
+            "gateway": ("scheduler", "0.5.0"), "prometheus": ("prometheus", "0.2.3"),
+            "exporter": ("postgres-exporter", "0.2.2"), "grafana": ("grafana", "0.4.1")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes
                           if n["brick"]["id"] == "scheduler"},
@@ -3262,7 +3262,7 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("exporter", lambda n: n.update(options=["monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: [] is not a non-empty list",
                            f"{self.S}: nodes[exporter].options: monitoring is not an option of "
-                           "brick postgres-exporter 0.2.1 (it declares none")
+                           "brick postgres-exporter 0.2.2 (it declares none")
 
     def test_unknown_and_twice(self):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))

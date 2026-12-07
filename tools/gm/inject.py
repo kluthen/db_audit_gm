@@ -778,13 +778,26 @@ def read_secret(ldir, secret):
     return password
 
 
+def md5_verifier(password, role):
+    """PostgreSQL's stored form of an MD5 password: `md5` and the hex MD5
+    of the password followed by the role's name, the name its only salt."""
+    return "md5" + hashlib.md5((password + role).encode("utf-8")).hexdigest()
+
+
 def password_sql(ldir, roles):
     """The SQL setting each role's password from its secret file in
-    `secrets/`, statement logging and pgaudit off for the session."""
+    `secrets/`, statement logging and pgaudit off for the session. Each
+    role's password is hashed as the server's `password_encryption` in
+    effect says (v1.2 master spec 5.4, fault pg-password-md5): both forms
+    computed here, never the password itself sent, an MD5 hash where the
+    setting is `md5` (13's default), else a SCRAM verifier."""
     lines = list(NO_LOG_SQL + NO_AUDIT_SQL)
     for role, secret in roles:
         password = read_secret(ldir, secret)
-        lines.append(f'ALTER ROLE "{role}" PASSWORD \'{scram_verifier(password)}\';')
+        lines.append(
+            "DO $gm$BEGIN IF pg_catalog.current_setting('password_encryption') = 'md5' THEN "
+            f'ALTER ROLE "{role}" PASSWORD \'{md5_verifier(password, role)}\'; ELSE '
+            f'ALTER ROLE "{role}" PASSWORD \'{scram_verifier(password)}\'; END IF; END$gm$;')
     return "\n".join(lines) + "\n"
 
 

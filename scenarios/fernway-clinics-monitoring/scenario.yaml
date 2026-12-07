@@ -140,7 +140,7 @@ nodes:
   - name: prometheus
     brick:
       id: prometheus
-      version: 0.2.2
+      version: 0.2.3
     role: monitoring
     stateful: true
     networks: [backend]
@@ -165,7 +165,7 @@ nodes:
   - name: exporter
     brick:
       id: postgres-exporter
-      version: 0.2.1
+      version: 0.2.2
     role: monitoring
     stateful: true
     networks: [backend]
@@ -188,7 +188,7 @@ nodes:
   - name: grafana
     brick:
       id: grafana
-      version: 0.4.0
+      version: 0.4.1
     role: monitoring
     stateful: true
     networks: [backend]

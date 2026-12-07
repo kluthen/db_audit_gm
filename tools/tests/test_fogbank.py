@@ -326,6 +326,16 @@ class TestAccrual(unittest.TestCase):
         self.assertEqual(server["hours"], 720)
         self.assertEqual(server["type"], "std.m")
 
+    def test_fractional_hours_show_to_two_decimals(self):
+        # 134 h 33 min 25 s is 134.556944... hours: the bill shows 134.56,
+        # and the spend still accrues on the exact seconds.
+        seconds = 134 * 3600 + 33 * 60 + 25
+        upto = NOVEMBER[0] + datetime.timedelta(seconds=seconds)
+        bill = fogbank.bill(one_server("std.s", storage="10G"), [], NOVEMBER, upto)
+        server = bill["servers"][0]
+        self.assertEqual(server["hours"], 134.56)
+        self.assertEqual(server["spend"], cents(Fraction((15 + 4) * seconds, 730 * 3600)))
+
     def test_the_resize_is_a_step_in_spend_by_day(self):
         resize = datetime.datetime(2026, 11, 15, 0, 0)
         events = [{"at": resize, "server": "app", "type": "std.l"}]
