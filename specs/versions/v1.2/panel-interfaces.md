@@ -1,6 +1,9 @@
 # v1.2 — Interfaces (captures W1 to W4)
 
-Status: v13 (2026-12-05): §3.5's delays kept as built, the owner's
+Status: v14 (2026-12-07, after the release): §15.3's window and
+§15.4's `window_anchor` count a change's window from the planned
+hand-over, the owner's ruling on O373 (spec D839); not yet built.
+v13 (2026-12-05): §3.5's delays kept as built, the owner's
 ruling on O372 (spec D834).
 v12 (2026-12-05): wave 4's chunks as built: §3.5 states what
 the `cutover` template's delays bound (spec D826; O372 then open); §18.1's
@@ -1271,8 +1274,13 @@ from the first hand-over to the check.
   overlapping it is planned; every other error second is unplanned. A
   minute is the finest grain: an unplanned error in a minute the
   planned outage touches counts as planned, and the figures say so.
-- **The window**: the first and last minute with errors against
-  `constraints.window` (`handover+<N>m` from the first hand-over).
+- **The window** (changed by spec D839): the first and last minute
+  with errors against `constraints.window`, its `handover+<N>m`
+  offsets counted from the planned hand-over fixed at render
+  (`timeline.planned_handover` in `implementation.yaml`), else, with
+  none, from the first hand-over. Only the window moves: the window of
+  play, the planned outage and §10.5's scheduled handouts and releases
+  keep the first hand-over.
 - **Judging** (master spec 7.4): `over` when the write figure exceeds
   `budget`, else `within`; lost writes are the change checks'.
 
@@ -1296,6 +1304,7 @@ unplanned_seconds: <int> | null
 first_error: <UTC minute> | null
 last_error: <UTC minute> | null
 in_window: true | false | null                 # constraints.window, null without one
+window_anchor: {at: <UTC …Z>, from: planned | handover} | null   # what the window counts from (§15.3, spec D839); null without one
 nodes:
   - node: <name>
     role: producer | consumer

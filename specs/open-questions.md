@@ -44,7 +44,8 @@ v0.7's release gate passed on 2026-11-21 (D612–D615); how its questions
 were raised and closed is archived with them. Still open: O298,
 raised in v0.6's wave 4 and ruled at its G11 (D601), until a build
 touching the clinic loads pgaudit; and O305, OpenCode's live rerun,
-raised by the release gate's deferral (D614).
+raised by the release gate's deferral (D614), closed on 2026-12-07 with
+v1.0's gating list (D838).
 
 O11 (which engine versions first; how upgrade scenarios fit the budget)
 was resolved on 2026-11-24 by D645 and D650, on branch `v1.2-spec`:
@@ -188,7 +189,8 @@ owner; O269 and O270 were raised by G13 and placed at v0.5's close
 (D476). O251 and O269 were built in v0.6 and closed at its archive
 (D602).
 
-- **O249** (later, before the clinic is first played, v1.0 gating;
+- **O249** (later, before the clinic is first played; v1.0 gating's
+  list, which named it, dropped by D838;
   raised by D467) — The partner stubs' reference counters: the
   authority's `AMU<year>-NNNN` and the head office's `HO<YYYYMM>-NNNN`
   count the stub's own rows (`count(*) + 1`), empty at the load, so the
@@ -201,7 +203,8 @@ owner; O269 and O270 were raised by G13 and placed at v0.5's close
   reference. Refs: `purposes/vet-antimicrobial-use/` and
   `purposes/vet-head-office-figures/` (`material/receiver/`);
   [build plan](archive/v0.5/build-plan.md) release gate item 12.
-- **O270** (later, v1.0 gating's setup; raised by G13's finding 4,
+- **O270** (later, before the clinic is first played; v1.0 gating's
+  list, which named it, dropped by D838; raised by G13's finding 4,
   filed as ISS-002; D476) — The whole clinic's `load-data` takes about
   28 minutes (1671 s and 1652 s at G13), about 17 of them `partners-db`
   at its 0.5 CPU limit building vet-lab's partners' orders; meanwhile
@@ -269,7 +272,8 @@ Raised at v0.7's release gate and still open at its close (2026-11-22);
 v0.7's resolved questions, the game assistant's among them, are archived
 ([archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)).
 
-- **O305** (later, at v1.1's release gate, v1.0's gating carried there
+- **O305** (**closed**, D838: dropped with v1.0's gating list, no gate
+  owes it; was: later, at v1.1's release gate, v1.0's gating carried there
   by D674, or as soon as a live OpenCode model is
   available; raised by D614) — OpenCode's live rerun, deferred from
   v0.7's release gate: 7.7 in OpenCode on a live model (the assistant's
@@ -291,9 +295,12 @@ owner's, and none blocks the week's games, which are the GM's. O307,
 O308 and O309 were ruled the same day (D624, D623, D622). v1.0 was
 released on 2026-11-24 without a gate (D674): the week's evidence is
 judged against v1.1's release gate, and "v1.0's gate" below reads as
-that gate.
+that gate. The gating list was dropped on 2026-12-07 (D838), and with
+it the week's judgement: the four entries below are **closed** by it,
+each being only about that gating. Kept here, as written, until v1.0
+is archived.
 
-- **O306** (before the week's evidence is judged; raised by D621) —
+- **O306** (**closed**, D838; raised by D621) —
   D311 sets the stance check-list's form as a GM session played with
   verifier agents as `player`. Do junior DBAs as players, plus the
   owner's deliberate requests, stand in for the verifier agents on the
@@ -301,7 +308,7 @@ that gate.
   rows not reached go to a separate session, with verifier agents.
   Refs: [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
   item 1.
-- **O310** (after Friday's game; raised by D621) — May the owner ask
+- **O310** (**closed**, D838; raised by D621) — May the owner ask
   the players, after Friday's game and never before, for their report
   copies, their assistant transcripts, and one question ("did anything
   about the systems' history look odd to you?")? Default (proposed):
@@ -309,14 +316,14 @@ that gate.
   rests on the GM's side alone. Refs:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#3-evidence-what-is-kept-and-where)
   3.
-- **O311** (when v1.1's release gate is planned, D674; raised by D621)
+- **O311** (**closed**, D838: no gate owes an aged run; raised by D621)
   — Does the week's four real agings count as v1.0's aged run (D193),
   now the aged run of v1.1's gate, if it has one? Default
   (proposed): decided with v1.0's gate, the week's figures as its
   input. Refs:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#7-beyond-the-list-what-the-week-also-shows)
   7.
-- **O312** (before Friday's session, 2026-11-27; raised by D621) — Ask
+- **O312** (**closed**, D838; raised by D621) — Ask
   for a confirmed restart on Friday, to exercise the restore of a
   hand-over snapshot with a standby (D397) on a non-clinic scenario? It
   costs the players game time. Default (proposed): no; a separate
@@ -577,10 +584,11 @@ Raised on 2026-12-06 from the joint release test (build plan
 [release gate](versions/v1.2/build-plan.md#release-gate)); each
 points to its entry in the
 [wave log](versions/v1.2/wave-log.md#release-test-started-2026-12-05-0800-utc).
-O373 is the owner's; O374 to O379 are for a later version, none
-holding the release.
+O373 was the owner's, closed after the release by D839; O374 to O379
+are for a later version, none holding the release.
 
-- **O373** (soon, owner's call; raised 2026-12-06 from game B) — A
+- **O373** (**closed**, D839: option (a), the window from the planned
+  hand-over, else the first; raised 2026-12-06 from game B) — A
   change's window counts from the actual first hand-over (D778,
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#153-the-downtime-measure)
   §15.3, §15.4), as the panel does, but brackwater's player texts give

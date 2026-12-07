@@ -38,6 +38,10 @@ Amended on 2026-12-05, after wave 4's merge (spec D836): an engine or
 tool run old or end-of-life on purpose carries its inherent risk,
 accepted by the owner, within limits (10).
 
+Amended on 2026-12-07, after the release (spec D839, the owner's
+ruling on O373): a change's window counts from the planned hand-over,
+else the first (7.4).
+
 The document was consolidated on 2026-11-24 on the owner's word
 ("agreed to your recomendations. I'll you have the spec writer crunch
 this and prepare a proper v1.2"), from the research record
@@ -849,7 +853,7 @@ the players' own figure.
 | **Failed queries and jobs** | the sum of errors; jobs' error runs |
 | **Read unavailability** | the consumers' logs |
 | **Lost writes** | the end state: every row the source accepted before it stopped taking writes is in the target, and no write succeeded on the old node after the cutover |
-| **The window** | the outage's first and last error against the window |
+| **The window** | the outage's first and last error against the window, which counts from the planned hand-over fixed at render, else the first hand-over (spec D839); scheduled handouts and releases keep the first hand-over |
 
 - **The scheduler's minute line gains a per-second error count**, so a
   ten-second cutover is told from a fifty-second one. The minute line

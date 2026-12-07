@@ -180,7 +180,9 @@ from "Release test started".
   sessions, v0.4's rehearsal, the long-running tests and OpenCode's live
   rerun (O305). The junior week's questions (O306, O310 to O312) are
   still open. The test's one real aging was game B's 8 hours on 13
-  (v1.2's notes). These items are still owed; the owner had not ruled at
-  release whether they move to a later gate or are dropped.
+  (v1.2's notes). At release the owner had not ruled whether they move
+  to a later gate or are dropped. *After the release, 2026-12-07:* the
+  owner dropped them (D838). No later gate owes them, and the junior
+  week's questions are closed.
 - **Security**: [v1.2's notes](../v1.2/README.md#known-limits), which
   cover the release as a whole.

@@ -485,7 +485,10 @@ Details are in the
 - **A change's window counts from the actual hand-over**, while
   brackwater's player texts give clock times (O373, the owner's call).
   Game B was handed over late, so an outage kept to the story's time
-  read `in_window: false`. The GM did not penalise it.
+  read `in_window: false`. The GM did not penalise it. *After the
+  release, 2026-12-07:* the owner ruled that the window counts from the
+  planned hand-over (D839, closing O373); the code follows, not in
+  this release.
 - **What game B did not play**: only the in-place `pg_upgrade` (copy
   mode) was played. The other upgrade methods were not played in this
   test, and there was no forgotten standby (a pair node has none,

@@ -47,7 +47,10 @@ with the next milestone, v1.0's, after the junior week. D625 to D643
 and D678, Fogbank Cloud: placed in v1.0, then made v1.1, its own
 version (D643), its rulings and its approval; D644 to D673 and D677,
 v1.2's rulings and approval, and D766 to D772, its re-reading against
-v1.1 as built; each kept live until its version's archive.
+v1.1 as built; each kept live until its version's archive. D837 was
+reserved at the joint release test's step 6 and never used. D838,
+v1.0's gating list dropped, goes with v1.0's archive; D839, a change's
+window, with v1.2's.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -1240,3 +1243,19 @@ Take the next number from `doc-ids`; no ID is reused.
   cover a deliberate EOL engine): yes, within D648's internal class;
   its limits are spec-writer's reading. Now in:
   [master spec](versions/v1.2/master-spec.md#10-security) 10.
+- **D838 (2026-12-07, the owner, "drop the v1.0 gating list"): v1.0's
+  gating list dropped; no later gate owes it.** The stance check-list,
+  the two-host sessions, v0.4's rehearsal, the long-running tests
+  (D311–D314, v0.6's and v0.7's additions) and OpenCode's live rerun,
+  carried to v1.1's release gate by D674 and not run there, with the
+  junior week's gating rows. Amends D674's carry. Closes O305, O306 and
+  O310–O312; O232, O249 and O270 stay open on their own triggers. Now
+  in: [roadmap](versions/README.md#v10-gating); [v1.1's notes](versions/v1.1/README.md#known-limits).
+- **D839 (2026-12-07, the owner, accepting the recommendation on O373):
+  a change's `constraints.window` counts from the planned hand-over
+  fixed at render (`timeline.planned_handover`), else the first
+  hand-over;** scheduled handouts and releases stay on the first
+  hand-over. Amends D778 for the window only, so a story's clock times
+  hold however late the hand-over. Closes O373. Now in:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#153-the-downtime-measure) §15.3, §15.4;
+  [master spec](versions/v1.2/master-spec.md#74-downtime-the-objective-measured) 7.4.

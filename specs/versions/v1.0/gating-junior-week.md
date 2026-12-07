@@ -1,5 +1,11 @@
 # v1.0 gating: the junior week (2026-11-23 to 27)
 
+**Dropped on 2026-12-07** (D838, the owner: "drop the v1.0 gating
+list"): v1.0's gating list, carried to v1.1's release gate, was not
+run there and no later gate owes it, so this plan is never judged.
+O306 and O310–O312 are closed with it. Kept as written below, as the
+record, until v1.0's archive.
+
 Status: draft v2. The owner ruled O307–O309 on 2026-11-22 (D622–D624);
 O306 and O310–O312 are open, their defaults tagged (proposed). v1.0 was
 released on 2026-11-24 without a gate (D674): the week runs to Friday
