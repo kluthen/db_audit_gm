@@ -30,7 +30,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import downtime, mapping
+from . import aging, downtime, localimpl, mapping
 from .execnode import exec_node
 from .inject import DEFAULT_RUN_AS, output_lines
 from .model import GmError
@@ -143,6 +143,8 @@ def run(scenario_dir, playground, scenario, impl, ldir, st, docker, planned, now
             return mapping.reference(scenario_dir, playground, changes=ids, phase="check",
                                      docker=docker)
     stopped = downtime.stopped_at(ldir, st, now)
+    planned_handover = aging.parse_instant(
+        (impl.get(localimpl.TIMELINE) or {}).get("planned_handover"))
     lines = []
     for change, entries in planned:
         cid = change["id"]
@@ -168,7 +170,8 @@ def run(scenario_dir, playground, scenario, impl, ldir, st, docker, planned, now
                 continue
             lines.append(read_line(cid, script, res.returncode, output_lines(res)))
         if (change.get("constraints") or {}).get("downtime"):
-            figures = downtime.measure(change, ldir, st, docker, now, read=read_log)
+            figures = downtime.measure(change, ldir, st, docker, now, read=read_log,
+                                       planned_handover=planned_handover)
             downtime.write_figures(ldir, figures)
             lines.append(DowntimeLine(figures))
     return lines

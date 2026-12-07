@@ -154,6 +154,14 @@ class TestChangeChecks(ChangeGame):
         run, = self.change_runs()
         self.assertEqual(run["env"]["CHANGE_STOPPED_AT"], "2030-12-02T14:12:04Z")
 
+    def test_the_downtime_window_counts_from_the_planned_hand_over(self):
+        # rendered with PLANNED, handed over at HANDOVER (spec D839)
+        self.check()
+        figures = localimpl.read_yaml(self.ldir / f"downtime-{CID}.yaml")
+        self.assertEqual(figures["window_anchor"],
+                         {"at": "2030-12-02T14:00:00Z", "from": "planned"})
+        self.assertEqual(figures["window"]["start"], HANDOVER)
+
     def test_selections(self):
         result = self.check(instances=["f1"])
         self.assertEqual([line.instance for line in result.lines], ["f1"])
