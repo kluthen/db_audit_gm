@@ -517,4 +517,7 @@ Details are in the
     (pgwatch's websocket server never starts).
 
   The owner had not ruled at release on accepting or watching these
-  five; this wording takes no side.
+  five; this wording takes no side. *After the release, 2026-12-07:*
+  the owner accepted the four in `.tech`, until 2027-05-01. The openfga
+  item stays watched: the Grafana brick is patched once a Grafana
+  release carries its fix.
