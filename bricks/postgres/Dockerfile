@@ -1,9 +1,20 @@
-# PostgreSQL 19 node for db_audit_gm (master spec 9.1).
+# PostgreSQL node for db_audit_gm (master spec 9.1), one image per engine
+# (v1.2 master spec 5.2, 5.5; capture W1 §2.2, §2.3): ENGINE is the major,
+# ENGINE_SOURCE its package source, the engine's source.packages in
+# brick.yaml the package build arguments below. ENV PG_MAJOR carries the
+# major into the image: every script of the brick reads it from there.
 #
 # Generic image: no scenario content. Seed files, the envelope file and the
 # secrets arrive at run time at the fixed paths declared in brick.yaml.
-# Build:  docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
-#         (--pull: the base's security updates, v1.1 G4)
+# Build: the command gmctl fit and deploy print for a pin (fit.build_command),
+#   for the current engine (19):
+#     docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0 \
+#         -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 --build-arg ENGINE=19 \
+#         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
+#   (--pull: the base's security updates, v1.1 G4)
+#   for a pair (capture W3 §14.1), the engine's arguments, then PAIR,
+#   PAIR_SOURCE and the pair entry's packages as PAIR_<NAME>, tagged
+#   <version>-<suffix>-<pair> alone (127.0.0.1:5000/dbagm/postgres:0.7.0-pg13-19).
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -19,8 +30,17 @@ RUN chmod -R u=rwX,go=rX /rootfs
 # --- the node ----------------------------------------------------------------
 FROM debian:13-slim
 
-# PostgreSQL 19 (v0.6 spec D587), PGDG's 19.0 at its release.
-ARG PG_MAJOR=19
+# The engine (capture W1 §2.3): its default the current engine, 19 (v0.6
+# spec D587, PGDG's 19.0 at its release).
+ARG ENGINE=19
+ARG ENGINE_SOURCE=pgdg
+# libpq5 is PGDG main's current major whatever the engine (G3, v1.2 wave 2):
+# never pinned to the engine's, asserted at this major.
+ARG LIBPQ_MAJOR=19
+# The server and client packages' exact version (G3: 13's
+# 13.23-2.pgdg13+2, brick.yaml's 13 entry); empty, PGDG main's current
+# release of the major, asserted at the major (19's, as before).
+ARG PG_PACKAGE=
 ARG S6_OVERLAY_VERSION=3.2.3.2
 # pg_cron, pinned exactly (G5, specs/versions/v0.4/wave-log.md; the
 # pgbouncer precedent, D177): 1.6.8 stops cron.unschedule matching a job's
@@ -37,10 +57,13 @@ ARG PG_AUDIT_PACKAGE=19.0-1.pgdg13+1
 # exercised by the stack test, v0.6 G9.2); a
 # report tool run on demand by the players, as pgBadger is (master spec
 # 7.4), never a daemon. Its CGI and Apache files are removed below.
+# Empty: no pgCluu, asserted absent (13: it collects from 17 only, v1.2
+# master spec 5.5).
 ARG PG_CLUU_PACKAGE=5.0-1.pgdg13+1
-# The OpenSSL floor PostgreSQL's TLS runs on (G5: DSA-6531-1, fixed only in
-# trixie-security); the libraries come with postgresql-common.
-ARG LIBSSL_FLOOR=3.5.7-1~deb13u3
+# The OpenSSL floor PostgreSQL's TLS runs on (G5: DSA-6531-1, raised for
+# DSA-6682-1, spec D818; fixed only in trixie-security); the libraries come
+# with postgresql-common.
+ARG LIBSSL_FLOOR=3.5.10-1~deb13u1
 # zlib1g, named in the install below (v0.6 spec D588): debian:13-slim ships
 # +b1, and DSA-6613-1's fix is in trixie-security
 # only, so naming it upgrades it; the build fails below this floor.
@@ -52,7 +75,7 @@ ADD --checksum=sha256:5379750ed30a84bbd2e2dd74847ba6b5bd29cd0b2e3ea2ec58049b57eb
 ADD --checksum=sha256:e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8aa2408 \
     https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-x86_64.tar.xz /tmp/
 
-# PostgreSQL ${PG_MAJOR} (server and client, pg_stat_statements included,
+# PostgreSQL ${ENGINE} (server and client, pg_stat_statements included,
 # built with OpenSSL), pg_cron, pgaudit, pgBadger and pgCluu from the PGDG repository, whose signing key Debian
 # ships in postgresql-common (packages verified by apt against it), and
 # Debian's cron daemon, unpinned as openssh-server and sudo are (master
@@ -62,6 +85,9 @@ ADD --checksum=sha256:e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8
 # `postgres`, so its 100:102 holds. No cluster is created at install time:
 # the entrypoint initialises PGDATA on first start.
 RUN set -eux; \
+    PG_MAJOR="${ENGINE}"; \
+    case "${PG_MAJOR}" in ''|*[!0-9]*) echo "ENGINE ${PG_MAJOR}: not a major" >&2; exit 1 ;; esac; \
+    case "${ENGINE_SOURCE}" in pgdg) ;; *) echo "ENGINE_SOURCE ${ENGINE_SOURCE}: only pgdg is built" >&2; exit 1 ;; esac; \
     export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates postgresql-common xz-utils; \
@@ -70,7 +96,8 @@ RUN set -eux; \
         > /etc/apt/sources.list.d/pgdg.list; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-        "postgresql-${PG_MAJOR}" "postgresql-client-${PG_MAJOR}" pgbadger "pgcluu=${PG_CLUU_PACKAGE}" \
+        "postgresql-${PG_MAJOR}${PG_PACKAGE:+=${PG_PACKAGE}}" "postgresql-client-${PG_MAJOR}${PG_PACKAGE:+=${PG_PACKAGE}}" \
+        pgbadger ${PG_CLUU_PACKAGE:+"pgcluu=${PG_CLUU_PACKAGE}"} \
         "postgresql-${PG_MAJOR}-cron=${PG_CRON_PACKAGE}" \
         "postgresql-${PG_MAJOR}-pgaudit=${PG_AUDIT_PACKAGE}" cron \
         openssh-server openssh-client sudo procps less nano vim-tiny zlib1g; \
@@ -83,24 +110,36 @@ RUN set -eux; \
     # host keys are generated per container start (gm-entrypoint), never baked
     rm -f /etc/ssh/ssh_host_*; \
     test -x "/usr/lib/postgresql/${PG_MAJOR}/bin/postgres"; \
-    # PostgreSQL 19 only (G9.2): the server and client at 19, no other
-    # major's server, client or libpq left
-    case "$(dpkg-query -W -f '${Version}' "postgresql-${PG_MAJOR}")" in 19.*) ;; *) exit 1 ;; esac; \
-    case "$(dpkg-query -W -f '${Version}' "postgresql-client-${PG_MAJOR}")" in 19.*) ;; *) exit 1 ;; esac; \
-    case "$(dpkg-query -W -f '${Version}' libpq5)" in 19.*) ;; *) exit 1 ;; esac; \
-    if dpkg-query -W -f '${Package} ${Status}\n' 'postgresql-1[0-8]*' 'postgresql-client-1[0-8]*' 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+    # The engine's major only (G9.2; G3, v1.2 wave 2): the server and client
+    # at it, libpq PGDG main's, no other major's server, client or extension
+    case "$(dpkg-query -W -f '${Version}' "postgresql-${PG_MAJOR}")" in "${PG_MAJOR}".*) ;; *) exit 1 ;; esac; \
+    case "$(dpkg-query -W -f '${Version}' "postgresql-client-${PG_MAJOR}")" in "${PG_MAJOR}".*) ;; *) exit 1 ;; esac; \
+    case "$(dpkg-query -W -f '${Version}' libpq5)" in "${LIBPQ_MAJOR}".*) ;; *) exit 1 ;; esac; \
+    others=$(dpkg-query -W -f '${Package} ${Status}\n' 'postgresql-[0-9]*' 'postgresql-client-[0-9]*' 2>/dev/null \
+        | awk -v m="${PG_MAJOR}" '/ok installed$/ && $1 != "postgresql-" m && $1 != "postgresql-client-" m && index($1, "postgresql-" m "-") != 1 { print $1 }'); \
+    if [ -n "$others" ]; then echo "another major's packages: $others" >&2; exit 1; fi; \
+    if [ -n "${PG_PACKAGE}" ]; then \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-${PG_MAJOR}")" = "${PG_PACKAGE}"; \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-client-${PG_MAJOR}")" = "${PG_PACKAGE}"; \
+    fi; \
     test -f "/usr/lib/postgresql/${PG_MAJOR}/lib/pg_stat_statements.so"; \
     pgbadger --version; \
     # pgCluu (G9): the pinned package; its report CGI and Apache
     # configuration deleted (no web server here, a report is read with scp);
-    # no sysstat (players pass --disable-sar)
-    test "$(dpkg-query -W -f '${Version}' pgcluu)" = "${PG_CLUU_PACKAGE}"; \
-    rm -f /usr/lib/cgi-bin/pgcluu.cgi /etc/apache2/conf-available/pgcluu.conf; \
-    rmdir --ignore-fail-on-non-empty /usr/lib/cgi-bin /etc/apache2/conf-available /etc/apache2 2>/dev/null || true; \
-    test ! -e /usr/lib/cgi-bin/pgcluu.cgi; \
-    test ! -e /etc/apache2/conf-available/pgcluu.conf; \
-    test -x /usr/bin/pgcluu; \
-    test -x /usr/bin/pgcluu_collectd; \
+    # no sysstat (players pass --disable-sar). Without a pin, none at all.
+    if [ -n "${PG_CLUU_PACKAGE}" ]; then \
+        test "$(dpkg-query -W -f '${Version}' pgcluu)" = "${PG_CLUU_PACKAGE}"; \
+        rm -f /usr/lib/cgi-bin/pgcluu.cgi /etc/apache2/conf-available/pgcluu.conf; \
+        rmdir --ignore-fail-on-non-empty /usr/lib/cgi-bin /etc/apache2/conf-available /etc/apache2 2>/dev/null || true; \
+        test ! -e /usr/lib/cgi-bin/pgcluu.cgi; \
+        test ! -e /etc/apache2/conf-available/pgcluu.conf; \
+        test -x /usr/bin/pgcluu; \
+        test -x /usr/bin/pgcluu_collectd; \
+    else \
+        if dpkg-query -W -f '${Status}' pgcluu 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+        test ! -e /usr/bin/pgcluu; \
+        test ! -e /usr/bin/pgcluu_collectd; \
+    fi; \
     if dpkg-query -W -f '${Status}' sysstat 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
     test "$(dpkg-query -W -f '${Version}' "postgresql-${PG_MAJOR}-cron")" = "${PG_CRON_PACKAGE}"; \
     test -f "/usr/lib/postgresql/${PG_MAJOR}/lib/pg_cron.so"; \
@@ -136,6 +175,62 @@ RUN set -eux; \
     # brick.yaml mounts the secret monitoring_password with postgres' gid
     test "$(id -u postgres):$(id -g postgres)" = "100:102"
 
+# The pair (capture W3 §14.1; master spec 5.3, 8.2): PAIR, the second
+# engine, its source and packages (brick.yaml's pair entry), declared after
+# the engine's install so the engine's layer is shared by its image and its
+# pair; empty on a single-engine image, where this step does nothing. The
+# pair's server, client and extensions at their pins, so pg_upgrade --check
+# finds both majors' builds (G3, v1.2 wave 3); pgCluu stays out of the pair
+# image (G3: PAIR_PG_CLUU_PACKAGE is not installed), as does the pair's JIT
+# (--no-install-recommends). Both majors' servers present, no third major.
+ARG PAIR=
+ARG PAIR_SOURCE=
+ARG PAIR_PG_PACKAGE=
+ARG PAIR_PG_CRON_PACKAGE=
+ARG PAIR_PG_AUDIT_PACKAGE=
+ARG PAIR_PG_CLUU_PACKAGE=
+RUN set -eux; \
+    if [ -z "${PAIR}" ]; then exit 0; fi; \
+    case "${PAIR}" in *[!0-9]*) echo "PAIR ${PAIR}: not a major" >&2; exit 1 ;; esac; \
+    if [ "${PAIR}" = "${ENGINE}" ]; then echo "PAIR ${PAIR}: the engine itself" >&2; exit 1; fi; \
+    case "${PAIR_SOURCE}" in pgdg) ;; *) echo "PAIR_SOURCE ${PAIR_SOURCE}: only pgdg is built" >&2; exit 1 ;; esac; \
+    export DEBIAN_FRONTEND=noninteractive; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        "postgresql-${PAIR}${PAIR_PG_PACKAGE:+=${PAIR_PG_PACKAGE}}" "postgresql-client-${PAIR}${PAIR_PG_PACKAGE:+=${PAIR_PG_PACKAGE}}" \
+        "postgresql-${PAIR}-cron=${PAIR_PG_CRON_PACKAGE}" \
+        "postgresql-${PAIR}-pgaudit=${PAIR_PG_AUDIT_PACKAGE}"; \
+    rm -rf /var/lib/apt/lists/*; \
+    for m in "${ENGINE}" "${PAIR}"; do \
+        test -x "/usr/lib/postgresql/$m/bin/postgres"; \
+        test -x "/usr/lib/postgresql/$m/bin/initdb"; \
+        test -f "/usr/lib/postgresql/$m/lib/pg_stat_statements.so"; \
+        test -f "/usr/lib/postgresql/$m/lib/pg_cron.so"; \
+        test -f "/usr/lib/postgresql/$m/lib/pgaudit.so"; \
+        case "$(dpkg-query -W -f '${Version}' "postgresql-$m")" in "$m".*) ;; *) exit 1 ;; esac; \
+        case "$(dpkg-query -W -f '${Version}' "postgresql-client-$m")" in "$m".*) ;; *) exit 1 ;; esac; \
+    done; \
+    test -x "/usr/lib/postgresql/${PAIR}/bin/pg_upgrade"; \
+    if [ -n "${PAIR_PG_PACKAGE}" ]; then \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-${PAIR}")" = "${PAIR_PG_PACKAGE}"; \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-client-${PAIR}")" = "${PAIR_PG_PACKAGE}"; \
+    fi; \
+    if [ -n "${PG_PACKAGE}" ]; then \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-${ENGINE}")" = "${PG_PACKAGE}"; \
+    fi; \
+    test "$(dpkg-query -W -f '${Version}' "postgresql-${PAIR}-cron")" = "${PAIR_PG_CRON_PACKAGE}"; \
+    test "$(dpkg-query -W -f '${Version}' "postgresql-${PAIR}-pgaudit")" = "${PAIR_PG_AUDIT_PACKAGE}"; \
+    case "$(dpkg-query -W -f '${Version}' libpq5)" in "${LIBPQ_MAJOR}".*) ;; *) exit 1 ;; esac; \
+    others=$(dpkg-query -W -f '${Package} ${Status}\n' 'postgresql-[0-9]*' 'postgresql-client-[0-9]*' 2>/dev/null \
+        | awk -v a="${ENGINE}" -v b="${PAIR}" '/ok installed$/ { ok = 0; \
+            for (i = 1; i <= 2; i++) { m = (i == 1) ? a : b; \
+                if ($1 == "postgresql-" m || $1 == "postgresql-client-" m || index($1, "postgresql-" m "-") == 1) ok = 1 } \
+            if (!ok) print $1 }'); \
+    if [ -n "$others" ]; then echo "a third major's packages: $others" >&2; exit 1; fi; \
+    if dpkg-query -W -f '${Status}' "postgresql-${PAIR}-jit" 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+    if dpkg-query -W -f '${Status}' pgcluu 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+    test "$(ls /usr/lib/postgresql | sort -n | tr '\n' ' ')" = "$(printf '%s\n' "${ENGINE}" "${PAIR}" | sort -n | tr '\n' ' ')"
+
 # Accounts: `player` (SSH by key only, member of `pgconf`, which owns the
 # configuration with `postgres`); `postgres` comes from the package.
 RUN set -eux; \
@@ -156,8 +251,8 @@ RUN set -eux; \
     # log directory (volume `pglog`): files readable by the players' group
     rm -rf /var/log/postgresql; \
     install -d -o postgres -g pgconf -m 2750 /var/log/postgresql; \
-    # PGDATA (volume `pgdata`)
-    install -d -o postgres -g postgres -m 0700 "/var/lib/postgresql/${PG_MAJOR}/data"; \
+    # PGDATA (volume `pgdata`); on a pair image both majors' (capture W3 §14.2)
+    for m in "${ENGINE}" ${PAIR}; do install -d -o postgres -g postgres -m 0700 "/var/lib/postgresql/$m/data"; done; \
     # fixed in-container paths for seeds, secrets, protected configs, validator
     install -d -m 0755 /opt/gm /opt/gm/seed /opt/gm/secrets /opt/gm/protected /opt/gm/validator /usr/local/lib/gm; \
     # read-only root: temporary files live under /run (see gm-entrypoint)
@@ -174,6 +269,7 @@ RUN set -eux; \
         /etc/ssh/sshd_config /etc/sudoers.d/gm-player /etc/motd /etc/profile.d/gm-postgres.sh; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-db /usr/local/sbin/gm-restart-db \
         /usr/local/sbin/gm-validate /usr/local/sbin/gm-crontab /usr/local/lib/gm/healthcheck \
+        /usr/local/sbin/gm-pg-switch /usr/local/sbin/gm-pg-upgrade /usr/local/sbin/gm-pg-basebackup \
         /opt/gm/validator/validate.sh /usr/local/bin/vault-post \
         /etc/s6-overlay/s6-rc.d/postgres/run /etc/s6-overlay/s6-rc.d/sshd/run /etc/s6-overlay/s6-rc.d/cron/run; \
     # root only: the GM check role's psql (its secret is root's alone), the
@@ -181,6 +277,16 @@ RUN set -eux; \
     chmod 0700 /usr/local/lib/gm/check-psql /usr/local/sbin/gm-snapshot-db /usr/local/lib/gm/clone-standby; \
     perl -c /usr/local/bin/vault-post; \
     chmod 0644 /etc/ssh/sshd_config /etc/motd /etc/profile.d/gm-postgres.sh; \
+    # the motd names the image's engine; on a pair image its pair and the
+    # upgrade's wrappers, which a single-engine image's motd leaves out
+    sed -i "s/@PG_MAJOR@/${ENGINE}/g" /etc/motd; \
+    if [ -n "${PAIR}" ]; then \
+        sed -i -e "s/@PG_PAIR@/${PAIR}/g" -e 's/^@PAIR@//' /etc/motd; \
+    else \
+        sed -i '/^@PAIR@/d' /etc/motd; \
+    fi; \
+    grep -q "PostgreSQL ${ENGINE} database node" /etc/motd; \
+    if grep -q '@P' /etc/motd; then exit 1; fi; \
     chmod 0440 /etc/sudoers.d/gm-player; \
     visudo -c
 
@@ -209,11 +315,13 @@ RUN set -eux; \
     done; \
     ln -s /run/gm-accounts/sudoers-gm-player /etc/sudoers.d/gm-player
 
-ENV S6_READ_ONLY_ROOT=1 \
+ENV PG_MAJOR=${ENGINE} \
+    PG_PAIR=${PAIR} \
+    S6_READ_ONLY_ROOT=1 \
     S6_BEHAVIOUR_IF_STAGE2_FAILS=2 \
     S6_SERVICES_GRACETIME=8000 \
     S6_KILL_GRACETIME=1000 \
-    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/19/bin
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/lib/postgresql/${ENGINE}/bin
 
 EXPOSE 5432 22
 

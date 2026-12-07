@@ -13,13 +13,23 @@ severity: critical
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.1.0", "0.1.1", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"]
+      versions: ["0.1.0", "0.1.1", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.7.0"]
   preconditions: []
 
 # --- How long its evidence takes -----------------------------------------
 aging:
   technique: real-time
   minimum: 0m                       # the evidence shows at once (a restored state, D160)
+  fake:                             # v0.6 master spec 6.3, 9.5; assessed for v1.2 chunk 14
+    support: supported
+    reason: >-
+      a line of the seed pg_hba.conf, in place from the start; nothing in
+      its evidence depends on the past
+    plant_in: any
+# The history signature (master spec 9.5): no Prometheus trail; no exporter
+# reads pg_hba.conf.
+history:
+  - kind: none
 
 # --- Parameters the scenario sets -------------------------------------
 parameters: {}

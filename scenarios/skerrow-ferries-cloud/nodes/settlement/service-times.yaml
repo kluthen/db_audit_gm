@@ -1,0 +1,18 @@
+# Service times of Skerrow Ferries' nightly settlement (v0.6 master spec 9.7;
+# capture W1 item 9, W3 item 10): the database's work for one call, in
+# seconds, lognormal (median, sigma of its logarithm), read by gmctl fill
+# from this folder, never a seed file, never on a node. Its keys are jobs,
+# one call a run: no spread measured within a minute, so sigma 0. Measured
+# at std.m: at std.s (f1) the script is killed inside the scheduler's own
+# process, which then logs no key line; a service time is the database's
+# work per call, the same at any type.
+source: >-
+  v1.1 wave 4's gate, run A (a short real run of skerrow-ferries-cloud on
+  armenelos, 2026-12-02 10:39 to 11:00 UTC; settlement resized to std.m by
+  gmctl provider apply at 10:55, then settle-payments and settlement-summary
+  moved to 10:57 and 10:58 UTC through gm-reload-scheduler, one run each),
+  tools/fake_aging/calibration/skerrow-ferries-cloud-keys-settlement-20261202T1100Z.txt
+  (the run: tools/fake_aging/calibration/skerrow-ferries-cloud-run-a-20261202T1039Z.txt)
+keys:
+  settlement.settle: {median: 6.5, sigma: 0}
+  settlement.summary: {median: 0.014, sigma: 0}

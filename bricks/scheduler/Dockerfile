@@ -4,7 +4,7 @@
 # Generic image: no scenario content. The schedule, the repository, the jobs
 # and the role passwords arrive at run time at the fixed paths declared in
 # brick.yaml.
-# Build:       docker build -t 127.0.0.1:5000/dbagm/scheduler:0.4.0 bricks/scheduler
+# Build:       docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
 # Unit tests:  sh bricks/scheduler/tests/run-unit-tests.sh (the `unit-test` stage)
 # Architecture: x86_64 only (the s6-overlay archive below).
 
@@ -146,6 +146,7 @@ RUN set -eux; \
     chown -R root:root /etc/s6-overlay /usr/local/sbin /usr/local/lib/gm /opt/gm/validator /etc/scheduler \
         /usr/local/lib/python3.13/dist-packages/gm_scheduler /etc/ssh/sshd_config /etc/sudoers.d/gm-player /etc/motd; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/sbin/gm-reload-scheduler /usr/local/sbin/gm-validate \
+        /usr/local/sbin/gm-scheduler-control \
         /usr/local/lib/gm/healthcheck /opt/gm/validator/validate.sh \
         /etc/s6-overlay/s6-rc.d/scheduler/run /etc/s6-overlay/s6-rc.d/scheduler/finish \
         /etc/s6-overlay/s6-rc.d/sshd/run; \

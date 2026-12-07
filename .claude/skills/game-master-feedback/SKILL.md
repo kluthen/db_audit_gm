@@ -92,7 +92,12 @@ the feedback is also written to a file stays open.
   selected fault's `aging.fake.reason` and its `gm.md`'s `**Fake
   aging.**` note;
 - the tells the report names, if any, and any suspicion of a forged
-  history it voices (the evaluation, step 4).
+  history it voices (the evaluation, step 4);
+- in a game with a change or a control panel (v1.2): each change's
+  judgement (the evaluation, step 5: its end-state lines, its method,
+  `downtime-<id>.yaml`'s figures and verdict, its panel path), and the
+  press log `local/<pg>/panel-events.yaml` with each press's time,
+  team, choice, `valid_when` exits and completion.
 
 ### Structure
 
@@ -137,6 +142,20 @@ had, in the customer's terms. For example:
      live state; a *propose* or *report*: the diagnosis and the
      proposal). Say what made it acceptable, or what was missing for it
      to be. Each kind's verdict follows [Judging each kind](#judging-each-kind).
+   - **an issue expecting a change** (v1.2; master spec 7): its block
+     says whether the change is done, in the customer's terms ("<!-- player -->the
+     orders now run on the new server, every row is there<!-- /player -->"), the
+     method, and **the downtime**, the customer's measure, never the
+     players' own: the write outage in seconds against the budget and
+     the best figure ("<!-- player -->the shop could not take orders for 42 seconds;
+     we allowed five minutes, and 20 seconds was possible<!-- /player -->"), the
+     planned window against what happened, and any unplanned outage.
+     **With press times**: each request to the customer's teams by its
+     button's label and its time ("<!-- player -->you asked the application team to
+     stop the shop at 14:02, and to start it on the new server at
+     14:03<!-- /player -->"), from the press log, with any refused or failed one. A
+     lost write fails the change, said plainly. A plan-only change
+     (*propose*) is judged on the plan.
 3. **The other faults present** (the hidden ones, and any known one the
    issues did not lead to): the faults found against those present,
    each found one credited and judged the same way; a missed one named,
@@ -312,6 +331,17 @@ the teaching moment.
   is not there, say what showed it is not, kindly: telling a customer
   "this is working as agreed", with the proof, is a finding too. A
   change they made for it is judged as any change, never as a fix;
+- **a change** (v1.2; master spec 7.4): done or not from the end-state
+  checks, the method among those accepted, and the downtime from
+  `downtime-<id>.yaml`: over budget misses a constraint; within it is
+  credited, the closer to the best figure the better, said so; any lost
+  write fails the change. The teaching moment walks through the
+  timeline with the press times (what was frozen, stopped, started,
+  and when), what made the outage longer than the best figure (a
+  pause held too long, a desync, a step outside the panel), and what
+  the plan, rollback and execution report needed. A press is the
+  players' request to a team, never an overstep; the game's machinery
+  ran it, never you.
 - **a partner's support**, which never answered during the game: credit
   the message they would have sent, where the answer key says so;
   a partner's internals were never theirs to reach;

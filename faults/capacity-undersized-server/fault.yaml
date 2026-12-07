@@ -2,12 +2,13 @@
 # whose runs are killed out of memory (v1.1 master spec 10.3, 10.5, 9.5).
 # A provider fault: the scenario's provider.type is the planted value
 # (stage seed). Fixed by a resize to one of the answer key's expected_types
-# or larger, judged by the job's next run completing (capture W3 §10.4,
-# spec D715, D716); its check runs on the scheduler that runs the job.
+# or larger, or by a change to the job that makes it fit the type, judged
+# by a run of the job completed since the hand-over (capture W3 §10.4,
+# spec D715, D716, D761); its check runs on the scheduler that runs the job.
 
 # --- Identity ---------------------------------------------------------
 id: capacity-undersized-server
-version: 0.1.0
+version: 0.2.0
 title: A server's type is too small for its job, killed out of memory every run
 family: capacity
 severity: medium
@@ -16,9 +17,10 @@ severity: medium
 applies_to:
   bricks:
     - id: scheduler
-      versions: ["0.4.0"]
+      versions: ["0.4.0", "0.5.0"]
     - id: postgres
-      versions: ["0.6.0"]
+      versions: ["0.6.0", "0.7.0"]
+      engines: ">=17"               # Fogbank's servers run the current engine; managed mode needs 17 (v1.2 spec D798)
   preconditions:
     - the job (FAULT_JOB, a jobs.yaml job of the runner) runs at 02:00 scenario time, once a day, and needs more memory than the planted type's at every run, less than the smallest expected type's (with page cache and the brick's own use; a server has no swap, so once each, on any host)
     - on a scheduler server the job is a script job of that server (runner is the server); on a postgres server, a job of a scheduler node whose query the server runs (runner is that scheduler)
@@ -33,9 +35,10 @@ aging:
   fake:                             # v1.1 master spec 10.5, 19
     support: tail-only
     reason: >-
-      its evidence is a run of the starved job killed out of memory, which
-      the fill runs with raised limits; a run is genuine only in the real
-      tail, so the tail must hold the job's time
+      its evidence is a run of the starved job killed out of memory; the
+      fill runs with raised limits, so it leaves the job out (its nights
+      hold no run of it, no row, no kill; spec D754), and a run is genuine
+      only in the real tail, so the tail must hold the job's time
     tail_covers: ["02:00"]
     plant_in: any
     fill:
@@ -109,9 +112,11 @@ acceptance:
     kills against the type at the job's time, the runs that never ended).
   fix: >-
     the server resized to one of the answer key's expected types or
-    larger, the job's next run completed without an out-of-memory kill (the
-    sealed check reads fixed), and the report states what the new type
-    costs per month (master spec 9.5).
+    larger, or the job changed so that it fits the type; either way its
+    next run completed without an out-of-memory kill and the night's work
+    done (the sealed check reads fixed). The report states what the new
+    type costs per month for a resize (master spec 9.5), no monthly cost
+    for a change to the job.
 
 # --- The sealed check ----------------------------------------------------
 sealed_check:

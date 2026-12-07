@@ -1,0 +1,5 @@
+# Fixed-time operations of Wrayholme Allotment Society's members' site, in
+# scenario time (master spec 7.1; template:
+# .claude/skills/scenario-format/templates/jobs.yaml): none, the site only
+# answers its members.
+jobs: []

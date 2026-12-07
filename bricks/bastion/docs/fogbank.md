@@ -108,6 +108,8 @@ outcome show under **Events**. Requests open at the hand-over.
   which shows "submitted" until the outcome replaces it.
 - Names are written in lowercase letters, digits, `.`, `_` and `-`; a
   value has at most 256 characters.
+- When Fogbank is busy, it may refuse a request and ask you to wait:
+  submit it again once some are done.
 
 ## The budget
 

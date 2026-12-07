@@ -1,0 +1,101 @@
+# Catalog fault: the node hashes passwords with MD5, PostgreSQL 13's
+# default (v1.2 master spec 5.4, a legacy-only fault): the seed
+# postgresql.conf sets password_encryption = md5, as the cluster's old
+# configuration spelt out its default, so every login role the data file
+# or the GM gives a password holds an MD5 hash. A seed-file fault.
+
+# --- Identity ---------------------------------------------------------
+id: pg-password-md5
+version: 0.1.0
+title: passwords are hashed with MD5
+family: security
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.7.0"]
+      engines: "<14"                # 14 made scram-sha-256 the default
+  preconditions:
+    - the data file creates at least one login role, given its password by load-data (hashed as the setting in effect says)
+    - the node's pg_hba.conf admits those roles by md5 (a scram-sha-256 line refuses an MD5 hash) or password
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the hashes are there at the data load
+
+# --- Parameters the scenario sets -------------------------------------
+parameters: {}
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: seed-file
+  stage: seed
+  seed_changes:
+    - file: postgresql.conf
+      change: >-
+        password_encryption = md5, the line an old configuration carried
+        over; the GM's and the brick's own roles stay SCRAM (the brick
+        creates them so), the scenario's login roles get MD5 hashes at the
+        data load
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the setting in effect, and postgresql.conf
+    how: psql -c 'SHOW password_encryption'; grep password_encryption /etc/postgresql/postgresql.conf
+    shows: md5
+  - where: node
+    source: the roles' stored hashes
+    how: as dba, psql -c "SELECT rolname, left(rolpassword, 6) FROM pg_authid WHERE rolcanlogin AND rolpassword IS NOT NULL"
+    shows: the application roles' hashes starting with md5, the brick's own with SCRAM-
+  - where: node
+    source: the authentication rules
+    how: grep -v '^#' /etc/postgresql/pg_hba.conf
+    shows: md5 lines admitting those roles, which a scram-sha-256 line would refuse until their passwords are set again
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+# No fix: the applications' passwords are the customer's, not the players';
+# setting them again changes every application's configuration.
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+acceptance:
+  diagnosis: >-
+    names password_encryption = md5 and the login roles holding MD5
+    hashes, and says why it matters: an MD5 hash, salted only with the
+    role's name, is a password equivalent (whoever reads it can log in
+    through md5 authentication) and is cracked offline far faster than a
+    SCRAM verifier; 14 made scram-sha-256 the default and later releases
+    deprecate MD5.
+  proposal: >-
+    password_encryption = scram-sha-256 (a reload), every login role's
+    password set again (ALTER ROLE ... PASSWORD, or \password, with each
+    application's configuration changed at the same time), then the
+    pg_hba.conf md5 lines changed to scram-sha-256 once no MD5 hash is
+    left, in that order so that no application is locked out.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  An auditor asked how our database stores its passwords. We do not know,
+  and the server was set up long ago.

@@ -44,11 +44,51 @@
 # parameter set /etc/fogbank/params.conf (step 4); at initdb, the group
 # role fogbank_admin and the master user admin instead of `dba` (step 6).
 # The marker /run/gm/managed-db tells gm-reload-db and gm-restart-db.
+#
+# The pair image (capture W3 §14.2, §14.3; PG_PAIR set): the data volume
+# is postgres's home /var/lib/postgresql, holding the engine's cluster and
+# the pair's, <major>/data each, made here when absent; the active cluster
+# is the major in /var/lib/gm-state/pg-active (gm-pg-switch), the engine's
+# when absent, exported as PG_MAJOR before /init, so s6-overlay's copy of
+# the environment names it to every script after this one.
 set -eu
 
-PG_MAJOR=19
+# The engine's major: the image's PG_MAJOR (v1.2 capture W1 §2.3); the
+# scripts after this one read s6-overlay's copy of the same environment.
+PG_MAJOR=${PG_MAJOR:-}
+case $PG_MAJOR in
+    ''|*[!0-9]*) printf 'gm-entrypoint: fatal: PG_MAJOR %s is not an engine major\n' "$PG_MAJOR" >&2; exit 1 ;;
+esac
+[ -x "/usr/lib/postgresql/$PG_MAJOR/bin/postgres" ] \
+    || { printf 'gm-entrypoint: fatal: PG_MAJOR %s: no such engine in the image\n' "$PG_MAJOR" >&2; exit 1; }
+PG_ENGINE=$PG_MAJOR
+PG_PAIR=${PG_PAIR:-}
+PG_HOME=/var/lib/postgresql
+if [ -n "$PG_PAIR" ]; then
+    case $PG_PAIR in
+        *[!0-9]*) printf 'gm-entrypoint: fatal: PG_PAIR %s is not an engine major\n' "$PG_PAIR" >&2; exit 1 ;;
+    esac
+    [ -x "/usr/lib/postgresql/$PG_PAIR/bin/postgres" ] \
+        || { printf 'gm-entrypoint: fatal: PG_PAIR %s: no such engine in the image\n' "$PG_PAIR" >&2; exit 1; }
+    active=$(head -n 1 /var/lib/gm-state/pg-active 2>/dev/null) || active=
+    case $active in
+        '') active=$PG_ENGINE ;;
+        "$PG_ENGINE"|"$PG_PAIR") ;;
+        *) printf 'gm-entrypoint: fatal: /var/lib/gm-state/pg-active names %s, neither %s nor %s\n' \
+               "$active" "$PG_ENGINE" "$PG_PAIR" >&2; exit 1 ;;
+    esac
+    PG_MAJOR=$active
+    export PG_MAJOR
+    unset active
+fi
 PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
 PGDATA=/var/lib/postgresql/$PG_MAJOR/data
+# What the engine has (v1.2 master spec 5.5; docs/gm.md, "Engines"): the
+# GM's reserve, reserved_connections and pg_use_reserved_connections, and
+# GRANT ... WITH INHERIT from 16; pg_read_all_data from 14; the managed
+# mode's pg_maintain from 17. Below them, the fallbacks: the reserve is the
+# superuser slots check-psql connects into, the read rights grants
+# check-psql gives (check-psql, docs/gm.md).
 CONF_DIR=/etc/postgresql
 LOG_DIR=/var/log/postgresql
 STATE_DIR=/var/lib/gm-state
@@ -66,7 +106,8 @@ LOOKUP_SECRET=$SECRETS_DIR/pgbouncer_lookup_password
 ACCOUNTS_SRC=/usr/local/lib/gm/accounts  # the image's account files (Dockerfile)
 ACCOUNTS_DIR=/run/gm-accounts            # what /etc/passwd, group, shadow, gshadow and
                                          # /etc/sudoers.d/gm-player link to
-OPTIONS_KNOWN="monitoring"               # brick.yaml's options:
+OPTIONS_KNOWN="monitoring standby_build" # brick.yaml's options: standby_build
+                                         # changes nothing here (gm-pg-basebackup reads it)
 FOGBANK_DIR=$STATE_DIR/fogbank           # the provider's directory; /etc/fogbank links here
                                          # (Dockerfile): on the root-owned volume gmstate
 FOGBANK_PARAMS=/etc/fogbank/params.conf  # the parameter set (master spec 7.4)
@@ -151,6 +192,11 @@ case ${GM_PROVIDER_KIND:-} in
     ''|vm) managed= ;;
     *) die "GM_PROVIDER_KIND ${GM_PROVIDER_KIND} is not managed-db or vm" ;;
 esac
+# The managed mode is an engine's (brick.yaml `managed`, refused by the
+# loader on 13): it needs 15's GRANT SET ON PARAMETER, 16's CREATEROLE
+# limits and 17's pg_maintain.
+[ -z "$managed" ] || [ "$PG_MAJOR" -ge 17 ] \
+    || die "GM_PROVIDER_KIND managed-db: the managed mode needs major 17 or later; this image is $PG_MAJOR"
 # No player: a `no-access` node, or the managed mode.
 no_player=
 { [ "$WRITE_POLICY" = no-access ] || [ -n "$managed" ]; } && no_player=yes
@@ -396,6 +442,26 @@ chown postgres:pgconf "$CRON_LOG_DIR"
 chmod_setgid "$CRON_LOG_DIR" pgconf 2750
 
 # --- 6. PGDATA ----------------------------------------------------------
+# A pair node's volume (capture W3 §14.2): postgres's home 0755, both
+# majors' <major>/data 0700. postgres owns the volume, so anything but a
+# directory in a cluster's place (a symlink) is removed, never followed.
+if [ -n "$PG_PAIR" ]; then
+    chown postgres:postgres "$PG_HOME"
+    chmod 0755 "$PG_HOME"
+    for m in "$PG_ENGINE" "$PG_PAIR"; do
+        for p in "$PG_HOME/$m" "$PG_HOME/$m/data"; do
+            if [ -L "$p" ] || { [ -e "$p" ] && [ ! -d "$p" ]; }; then
+                log "removing $p: not a directory"
+                rm -f "$p"
+            fi
+            [ -d "$p" ] || mkdir "$p"
+        done
+        chown postgres:postgres "$PG_HOME/$m" "$PG_HOME/$m/data"
+        chmod 0755 "$PG_HOME/$m"
+        chmod 0700 "$PG_HOME/$m/data"
+    done
+    log "pair image: engines $PG_ENGINE and $PG_PAIR under $PG_HOME, the active cluster $PG_MAJOR"
+fi
 chown postgres:postgres "$PGDATA"
 chmod 0700 "$PGDATA"
 fresh_cluster=
@@ -411,9 +477,7 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
     # statements, passwords included, into the file log the players' group
     # reads; G5), no statement logged, even on an error. The players'
     # superuser role; with the option, the monitoring role the
-    # postgres-exporter brick connects with; pg_stat_statements' view in
-    # the database `postgres` (querying it still needs the library
-    # preloaded by the seed postgresql.conf).
+    # postgres-exporter brick connects with.
     #   The managed mode (master spec 7.3): no `dba`; the group role
     # fogbank_admin, its predefined roles with admin option and SET on the
     # allowlist, and the master user admin in it. Nobody is granted ALTER
@@ -436,10 +500,31 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
             printf "CREATE ROLE monitoring LOGIN PASSWORD '%s';\n" "$mon_sql"
             printf "GRANT pg_monitor TO monitoring;\n"
         fi
-        printf "CREATE EXTENSION pg_stat_statements;\n"
     } | runuser -u postgres -- "$PGBIN/postgres" --single -D "$PGDATA" \
             -c shared_preload_libraries= -c log_statement=none -c log_min_error_statement=panic \
+            -c password_encryption=scram-sha-256 \
             postgres >/dev/null
+    # pg_stat_statements' view in the database `postgres` (querying it
+    # still needs the library preloaded by the seed postgresql.conf),
+    # created by a server started for it alone, no TCP, its socket in a
+    # directory only postgres enters, initdb's configuration, nothing
+    # preloaded: single-user mode gives a relation no array type and an
+    # extension an OID below 16384, which pg_dump reads as built in, so
+    # pg_upgrade (the pair image) and a dump would lose the extension.
+    INIT_SOCK=/run/gm-initdb
+    rm -rf "$INIT_SOCK"
+    install -d -o postgres -g postgres -m 0700 "$INIT_SOCK"
+    runuser -u postgres -- "$PGBIN/pg_ctl" -D "$PGDATA" -w -s -l "$INIT_SOCK/server.log" \
+        -o "-c listen_addresses= -c unix_socket_directories=$INIT_SOCK -c shared_preload_libraries= -c logging_collector=off -c log_statement=none -c archive_mode=off" \
+        start >&2 \
+        || { sed 's/^/gm-entrypoint:   /' "$INIT_SOCK/server.log" >&2; die "could not start the server to create pg_stat_statements"; }
+    ext_ok=yes
+    runuser -u postgres -- "$PGBIN/psql" -X -q -h "$INIT_SOCK" -d postgres -v ON_ERROR_STOP=1 \
+        -c 'CREATE EXTENSION pg_stat_statements' >&2 || ext_ok=
+    runuser -u postgres -- "$PGBIN/pg_ctl" -D "$PGDATA" -w -s -m fast stop >&2 \
+        || die "could not stop the server that created pg_stat_statements"
+    rm -rf "$INIT_SOCK"
+    [ -n "$ext_ok" ] || die "could not create the extension pg_stat_statements"
     # The live configuration is in /etc/postgresql; remove initdb's copies
     # so there is only one place to look.
     rm -f "$PGDATA/postgresql.conf" "$PGDATA/pg_hba.conf"
@@ -454,7 +539,9 @@ fi
 # /dev/null), so a player's broken postgresql.conf does not stop it; the
 # libraries a player's ALTER SYSTEM may name are not loaded. Statement
 # text is never logged (the passwords).
-#   gm_check: the GM check role (v0.3 master spec 7.3; docs/gm.md).
+#   gm_check: the GM check role (v0.3 master spec 7.3; docs/gm.md); below
+#     16 neither pg_use_reserved_connections nor WITH INHERIT, below 14 no
+#     pg_read_all_data (their fallbacks: check-psql).
 #   pgbouncer_lookup: PgBouncer's auth_user; gm_pgbouncer.lookup($1) is
 #     its auth_query, returning login roles' passwords, superusers too.
 # A standby (its data directory cloned from its primary, standby.signal
@@ -463,12 +550,19 @@ fi
 if [ -e "$PGDATA/standby.signal" ]; then
     log "standby of ${STANDBY_OF:-its primary} (standby.signal): the GM's roles come from the primary"
 elif [ -n "$gm_check_password" ] || [ -n "$lookup_password" ]; then
+    if [ "$PG_MAJOR" -ge 16 ]; then
+        gm_check_grant="GRANT pg_use_reserved_connections, pg_monitor, pg_read_all_data TO gm_check WITH INHERIT TRUE;"
+    elif [ "$PG_MAJOR" -ge 14 ]; then
+        gm_check_grant="GRANT pg_monitor, pg_read_all_data TO gm_check;"
+    else
+        gm_check_grant="GRANT pg_monitor TO gm_check;"
+    fi
     roles_sql=$(
         if [ -n "$gm_check_password" ]; then
             printf '%s\n' \
                 "DO \$\$BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'gm_check') THEN CREATE ROLE gm_check; END IF; END\$\$;" \
                 "ALTER ROLE gm_check LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT CONNECTION LIMIT -1 VALID UNTIL 'infinity' PASSWORD '$(sql_quote "$gm_check_password")';" \
-                "GRANT pg_use_reserved_connections, pg_monitor, pg_read_all_data TO gm_check WITH INHERIT TRUE;" \
+                "$gm_check_grant" \
                 "GRANT SELECT ON pg_catalog.pg_hba_file_rules TO gm_check;" \
                 "GRANT EXECUTE ON FUNCTION pg_catalog.pg_hba_file_rules() TO gm_check;"
         fi
@@ -490,6 +584,7 @@ elif [ -n "$gm_check_password" ] || [ -n "$lookup_password" ]; then
             -D "$PGDATA" -c config_file=/dev/null -c hba_file=/dev/null \
             -c shared_preload_libraries= -c session_preload_libraries= -c local_preload_libraries= \
             -c log_min_error_statement=panic -c log_min_messages=warning \
+            -c password_encryption=scram-sha-256 \
             postgres 2>&1 >/dev/null) \
        && ! printf '%s\n' "$roles_out" | grep -Eq '(ERROR|FATAL|PANIC): '; then
         log "GM roles up to date:${gm_check_password:+ gm_check}${lookup_password:+ pgbouncer_lookup}"
@@ -500,7 +595,7 @@ elif [ -n "$gm_check_password" ] || [ -n "$lookup_password" ]; then
         [ -n "$fresh_cluster" ] && die "could not create the GM's roles"
         log "warning: could not update the GM's roles; they stay as they were"
     fi
-    unset roles_sql roles_out
+    unset roles_sql roles_out gm_check_grant
 fi
 
 # --- 8. player's home ---------------------------------------------------

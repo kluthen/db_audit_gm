@@ -197,7 +197,8 @@ CREATE TABLE etl_runs (
 -- Each category's 24 best sellers over the last seven days, for the
 -- catalogue pages; refreshed every hour by the database node's crontab.
 -- Refreshing runs the query as the view's owner, so shop_refresh needs
--- MAINTAIN on the view and nothing on its inputs.
+-- MAINTAIN on the view and nothing on its inputs (PostgreSQL 17 and later;
+-- before 17, see the end of this file).
 CREATE MATERIALIZED VIEW popular_products AS
 SELECT category, rank, product_id, sku, name, price, units
   FROM (SELECT p.category,
@@ -273,10 +274,25 @@ GRANT INSERT ON customs_outbox, incidents, etl_runs TO shop_customs;
 GRANT SELECT ON customs_outbox TO customs_gw;
 GRANT INSERT ON customs_acks TO customs_gw;
 
--- The hourly refresh of the best sellers (PostgreSQL 17 and later).
-GRANT MAINTAIN ON popular_products TO shop_refresh;
-
 RESET ROLE;
+
+-- The hourly refresh of the best sellers, engine-aware (v1.2 master spec
+-- 5.4, spec D772): from PostgreSQL 17, MAINTAIN on the view and nothing on
+-- its inputs. Before 17 only the view's owner may refresh it, so the view
+-- belongs to shop_mv, a group role reading only the view's inputs, whose
+-- members are shop_refresh and shop (load.sql's first refresh).
+DO $engine$
+BEGIN
+    IF current_setting('server_version_num')::int >= 170000 THEN
+        EXECUTE 'GRANT MAINTAIN ON popular_products TO shop_refresh';
+    ELSE
+        CREATE ROLE shop_mv NOLOGIN;
+        GRANT SELECT ON order_lines, products TO shop_mv;
+        ALTER MATERIALIZED VIEW popular_products OWNER TO shop_mv;
+        GRANT shop_mv TO shop, shop_refresh;
+    END IF;
+END
+$engine$;
 -- The shop domain's history (master spec 6.8, 9): last night's backup of
 -- Tarnbeck Outdoor's database, at tarnbeck-outdoor-shop's sizes. Runs
 -- after schema.sql, in the same psql session, as the postgres OS user.

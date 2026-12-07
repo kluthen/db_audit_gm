@@ -903,7 +903,11 @@ class Fill:
         node.mark(due, "touch", (job.key,))
         node.counts["runs"] += 1
         node.write(due, "run", ("job", job.name), ("key", job.key), ("phase", "start"))
-        outcome = scripts.call(entry.fn, conns, entry.options, lambda text: node.write_script(due, job.name, text))
+        try:   # the fill's own refusal fails the fill, never a script-failure line (v1.2 spec D773, O354)
+            outcome = scripts.call(entry.fn, conns, entry.options,
+                                   lambda text: node.write_script(due, job.name, text), reraise=(FillError,))
+        except FillError as exc:
+            raise FillError(f"node {node.name}: job {job.name}: {exc}") from None
         latency = self.model.call(node.name, job.key, due, error=not outcome.ok)
         end = due + latency
         node.record(job.key, latency, not outcome.ok, end)

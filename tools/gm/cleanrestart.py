@@ -19,7 +19,10 @@ order, the contract `history` (chunk 10) and the tells (chunk 12) read:
 3. the statement statistics (`pg_stat_statements_reset()`) and the shared
    ones (`pg_stat_reset_shared(NULL)`: the archiver, bgwriter,
    checkpointer, IO, recovery prefetch, SLRU and WAL statistics) reset;
-   never the table and index statistics (9.9);
+   never the table and index statistics (9.9). Below 17 the shared ones
+   are named, NULL resetting nothing before it (strict on 13), and the
+   SLRU's reset by pg_stat_reset_slru(NULL) (shared_reset_sql, v1.2 master
+   spec 5.5);
 4. the hold's and the fill's left-off items restored for the next start
    (their `ALTER SYSTEM`, sent before the stop since it needs the server
    and takes effect at the start; the cron daemon's comes back with the
@@ -38,6 +41,9 @@ Progress in `state.yaml` `clean_restart` (W2 item 8); the stage stays
 v1.1 (master spec 6.9, 6.11): once it is ok, a game with Fogbank servers
 has its provider's unit restarted: the provider rebuilds its view, and its
 sampling, held during the fill, starts with the tail.
+
+v1.2 (capture W2 §10.1; spec D771): the panel's unit, when the game has
+one, is restarted the same way.
 """
 
 import json
@@ -63,7 +69,7 @@ POLL = 2
 
 POSTGRES_BRICK = "postgres"
 PGBOUNCER_BRICK = "pgbouncer"
-PG_DATA_VOLUME, PG_DATA_PATH = "pgdata", "/var/lib/postgresql/19/data"
+PG_DATA_VOLUME = localimpl.PG_DATA_VOLUME
 PG_LOG_VOLUME = "pglog"
 POOLER_LOG_VOLUME = "pgblog"
 HELPER_MOUNT = "/gm-clean"
@@ -173,18 +179,43 @@ SELECT pg_switch_wal() \\g /dev/null
 SELECT json_build_object(
   'padded_bytes', pg_wal_lsn_diff(pg_current_wal_insert_lsn(), current_setting('gm.pad_start')::pg_lsn)::bigint,
   'pg_wal_bytes', (SELECT sum(size) FROM pg_ls_waldir())::bigint,
-  'seconds', round(extract(epoch FROM clock_timestamp() - current_setting('gm.pad_t')::timestamptz), 1));
+  'seconds', round(extract(epoch FROM clock_timestamp() - current_setting('gm.pad_t')::timestamptz)::numeric, 1));
 """
 
 
 SHARED_RESET_SQL = "SELECT pg_catalog.pg_stat_reset_shared(NULL) \\g /dev/null\n"
+# Below 17, the targets pg_stat_reset_shared knows, by their first major
+# (13 has the first two; NULL resets them all from 17 only).
+SHARED_TARGETS = (("archiver", 13), ("bgwriter", 13), ("wal", 14), ("recovery_prefetch", 15),
+                  ("io", 16))
+SHARED_NULL_FROM = 17
+
+
+def shared_reset_sql(major):
+    """The shared statistics' reset on an engine of `major` (None: the
+    newest): SHARED_RESET_SQL from 17; below it each target the engine
+    knows named, and the SLRU's reset (pg_stat_reset_slru(NULL), from 13)."""
+    if major is None or major >= SHARED_NULL_FROM:
+        return SHARED_RESET_SQL
+    calls = [f"pg_catalog.pg_stat_reset_shared('{target}')"
+             for target, first in SHARED_TARGETS if major >= first]
+    calls.append("pg_catalog.pg_stat_reset_slru(NULL)")
+    return f"SELECT {', '.join(calls)} \\g /dev/null\n"
+# The extension created while its library is not loaded (a managed server's
+# shared_preload_libraries pending a reboot, fault managed-pending-reboot):
+# the reset refuses with object_not_in_prerequisite_state, and nothing has
+# been collected to reset, so it is skipped.
 STATEMENTS_RESET_SQL = """DO $gm_reset$
 DECLARE s name;
 BEGIN
   SELECT n.nspname INTO s FROM pg_catalog.pg_extension e
     JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_stat_statements';
   IF s IS NOT NULL THEN
-    EXECUTE pg_catalog.format('SELECT %I.pg_stat_statements_reset()', s);
+    BEGIN
+      EXECUTE pg_catalog.format('SELECT %I.pg_stat_statements_reset()', s);
+    EXCEPTION WHEN object_not_in_prerequisite_state THEN
+      NULL;
+    END;
   END IF;
 END $gm_reset$;
 """
@@ -196,14 +227,20 @@ find {HELPER_MOUNT} -path {HELPER_MOUNT}/pg_wal -prune -o -type f ! -name 'postm
 PG_LOGS_SCRIPT = f"""set -eu
 find {HELPER_MOUNT} -mindepth 1 -type f -print -delete | wc -l
 """
-# PostgreSQL stopped cleanly (fast: the shutdown checkpoint) before the
-# services are scaled to zero, never left to Swarm's ten-second SIGKILL (a
-# crash recovery at the start would write the files again); `-O`: s6 does
-# not start it again in this container.
-PG_STOP_SCRIPT = f"""set -eu
+
+
+def pg_stop_script(pg_bin, pg_data):
+    """PostgreSQL stopped cleanly (fast: the shutdown checkpoint) before the
+    services are scaled to zero, never left to Swarm's ten-second SIGKILL
+    (a crash recovery at the start would write the files again); `-O`: s6
+    does not start it again in this container. `pg_bin`, `pg_data`: the
+    node's, from its pin (localimpl.pg_paths, capture W1 §2.3)."""
+    return f"""set -eu
 /command/s6-svc -O /run/service/postgres
-runuser -u postgres -- /usr/lib/postgresql/19/bin/pg_ctl stop -D {PG_DATA_PATH} -m fast -w -t 300
+runuser -u postgres -- {pg_bin}/pg_ctl stop -D {pg_data} -m fast -w -t 300
 """
+
+
 POOLER_LOGS_SCRIPT = f"""set -eu
 n=0
 for f in $(find {HELPER_MOUNT} -mindepth 1 -type f); do : > "$f"; n=$((n+1)); done
@@ -291,6 +328,8 @@ class CleanRestartResult:
     reason: str = None
     provider_unit: str = None       # v1.1: the Fogbank provider's unit, restarted
     provider_note: str = None       # v1.1: why it was not
+    panel_unit: str = None          # v1.2: the panel's unit, restarted
+    panel_note: str = None          # v1.2: why it was not
 
     def text(self):
         out = [f"Game {self.game_id}: clean-restart."]
@@ -311,6 +350,10 @@ class CleanRestartResult:
                            "figures start at the tail's start")
             elif self.provider_note:
                 out.append(f"  Fogbank provider: {self.provider_note}")
+            if self.panel_unit:
+                out.append(f"  control panel: unit {self.panel_unit} restarted")
+            elif self.panel_note:
+                out.append(f"  control panel: {self.panel_note}")
             out.append("Next: gmctl start-load.")
         else:
             out.append(f"FAILED: {self.reason}")
@@ -372,12 +415,13 @@ class CleanRestart:
         # `postgres` last, its statement reset and the shared one in one
         # session: every stats_reset the same instant to the millisecond
         for node in self.primaries():
+            shared = shared_reset_sql(fill.engine_major(self.scenario, self.impl, node))
             databases = [d for d in inject._databases(self.ldir, node, self.docker)
                          if d != "postgres"]
             for database in databases + ["postgres"]:
                 last = database == "postgres"
                 r = self.nodes.run(node, "postgres", stdin=fill.UNSEEN_SQL + STATEMENTS_RESET_SQL
-                                   + (SHARED_RESET_SQL if last else ""),
+                                   + (shared if last else ""),
                                    argv=fill.psql_argv(database))
                 if not r.ok:
                     what = "the statement and shared statistics" if last else "the statement statistics"
@@ -392,7 +436,8 @@ class CleanRestart:
 
     def stop_postgres(self):
         for node in self.primaries():
-            r = self.nodes.run(node, "root", stdin=PG_STOP_SCRIPT, timeout=330)
+            script = pg_stop_script(*localimpl.pg_paths(self.impl, node, self.scenario))
+            r = self.nodes.run(node, "root", stdin=script, timeout=330)
             if not r.ok:
                 raise GmError(f"node {node}: stopping PostgreSQL: {_why(r)}")
 
@@ -530,6 +575,23 @@ def restart_provider(result, impl, systemd):
         result.provider_note = f"unit {unit} is not installed: nothing restarted"
 
 
+def restart_panel(result, scenario, impl, systemd):
+    """v1.2 (W2 §10.1): once the clean restart is ok, the game's panel
+    unit restarted, in a game that runs the loop. Not done, and said, when
+    the manager does not answer or the unit is not installed."""
+    from . import aging, panel
+    if not result.ok or not panel.needs_loop(scenario):
+        return
+    unit = panel.unit_name(impl["game_id"])
+    try:
+        result.panel_unit = panel.restart_unit(systemd or aging.Systemd(), impl["game_id"])
+    except GmError as exc:
+        result.panel_note = f"unit {unit} not restarted: {exc}"
+        return
+    if result.panel_unit is None:
+        result.panel_note = f"unit {unit} is not installed: nothing restarted"
+
+
 def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print, systemd=None):
     """`gmctl clean-restart <scenario-dir> --playground <name>`; returns a
     CleanRestartResult. GmError on a refusal (nothing done, nothing
@@ -548,4 +610,5 @@ def clean_restart(scenario_dir, playground, docker=None, nodes=None, out=print, 
     nodes = nodes or fill.Nodes(ldir, impl, docker)
     result = CleanRestart(scenario, ldir, impl, st, record, nodes, docker, out).run()
     restart_provider(result, impl, systemd)
+    restart_panel(result, scenario, impl, systemd)
     return result

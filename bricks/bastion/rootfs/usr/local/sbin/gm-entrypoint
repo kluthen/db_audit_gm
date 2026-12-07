@@ -12,7 +12,19 @@
 #      makes the request spool (/var/spool/fogbank, a link in the image to
 #      /run/spool/fogbank: requests/ and processing/, root 0700; W2 §6.2,
 #      spec D702) and the form handler's socket directory (/run/fcgiwrap,
-#      root:www-data 0750; spec D683);
+#      root:www-data 0750; spec D683); with GM_REQUEST_LIMITS=on (the
+#      game's request limits, master spec 8.7; interfaces §13.2), writes
+#      /run/fogbank/request-limits, root 0444, holding `on`, which the
+#      wrapper and the form handler read; v1.2 (0.10.0; master spec 6.6,
+#      capture W2 §8.4, §8.5 and §9; spec D769, D770), whenever the panel's
+#      initial state /opt/gm/panel/initial-state.json exists, copies it to
+#      /run/panel/state.json (root 0444) before s6 starts the panel's
+#      renderer, and, in a game with a panel (its `"panel": true`), makes
+#      the panel's spool (/var/spool/panel, a link to /run/spool/panel) and
+#      the form handler's socket directory; with GM_REQUEST_LIMITS=on,
+#      writes request-limits into /run/fogbank/ in a game with Fogbank
+#      servers and into /run/panel/ in a game with a panel, and stops the
+#      start in a game with neither;
 #   2. creates the sshd host key in the `hostkeys` volume, once;
 #   3. checks the secrets, and writes partners.md with the partners'
 #      credentials handed over in place of its {{credential:<name>}}
@@ -22,7 +34,8 @@
 #   5. copies the starter pack from /opt/gm/starter into the player's home,
 #      once, never over an existing file; an optional file the scenario
 #      does not provide (data-policy.md, partners.md, data-register.md,
-#      network-overview.md) is skipped; creates ~/reports/, served by the
+#      network-overview.md, panel.md, mapping-v1.md, legacy-schema.sql,
+#      target-schema.sql) is skipped; creates ~/reports/, served by the
 #      front (v0.6 master spec 7.5);
 #   6. writes the player's ~/.ssh/id_ed25519 and ~/.pgpass from the secrets
 #      (v1.1: with the master user's secret, one `admin` line per managed-db
@@ -45,13 +58,26 @@
 #      service `console`), listed in the home's Sites, and its player
 #      documentation at /docs/fogbank, listed under Tools; with the master
 #      user's secret, the managed databases' row on Access (master spec
-#      7.2). Without either, every page is as in 0.8.0.
+#      7.2). Without either, every page is as in 0.8.0. With the request
+#      limits, nginx's limit_req on POST /console/request (12 a minute, a
+#      burst of 6), its 429 page, and the headers the form handler's origin
+#      check reads. v1.2 (0.10.0; master spec 6.6, 6.8; W2 §8.4, §12.3),
+#      in a game with a panel: the control panel at /panel/ (its page
+#      written by the s6 service `panel`), listed in the home's Sites as
+#      "Control panel"; the form handler at /panel/request too, with the
+#      request limits its own limit_req zone and 429 page; under Tools, the
+#      panel's generic page at /docs/panel and, with the optional seed file
+#      panel.md, the game's page at /docs/panel-game. Whenever the panel's
+#      initial state exists, the home carries a marker where the s6 service
+#      `panel` announces the scheduled handouts delivered, and its copy
+#      /run/gm/home.html is what that service rewrites the home from.
 set -eu
 
 SECRETS_DIR=/opt/gm/secrets
 STARTER_DIR=/opt/gm/starter
 STARTER_FILES="README.md story.md issues.md"   # seed.files: required
-STARTER_OPTIONAL="data-policy.md partners.md data-register.md network-overview.md"   # seed.optional: each absent
+STARTER_OPTIONAL="data-policy.md partners.md data-register.md network-overview.md panel.md
+mapping-v1.md legacy-schema.sql target-schema.sql"   # seed.optional: each absent
                                                 # unless the scenario has it
 RESOLVED_DIR=/run/gm/starter        # starter files with their placeholders replaced
 HOSTKEY_DIR=/var/lib/gm-sshd-keys
@@ -72,6 +98,13 @@ SPOOL_RUN=/run/spool                # the kinds' request spools (W2 §6.2): /var
 FCGI_DIR=/run/fcgiwrap              # the form handler's unix socket (spec D683)
 FORM_HANDLER=/usr/local/lib/gm/fogbank-form   # the console's form handler, nginx's fixed
                                     # SCRIPT_FILENAME
+LIMITS_FILE=$FOGBANK_DIR/request-limits   # the game's request limits, when on (interfaces §13.2)
+PANEL_INITIAL=/opt/gm/panel/initial-state.json   # the panel's initial state, in a game with a
+                                    # panel or a scheduled handout (v1.2 capture W2 §12.1)
+PANEL_DIR=/run/panel                # the panel's state file's directory (W2 §9.1)
+PANEL_DOC=/usr/local/share/gm/panel.md   # /docs/panel, the panel's generic player page
+HOME_TEMPLATE=/run/gm/home.html     # the home as written here, which the s6 service `panel`
+                                    # rewrites the home from, its announcements in place
 
 . /usr/local/lib/gm/pages.sh
 log() { printf 'gm-entrypoint: %s\n' "$*" >&2; }
@@ -128,9 +161,61 @@ if [ -f "$FOGBANK_INITIAL" ]; then
         "$SPOOL_RUN/fogbank/processing"
     [ "$(readlink /var/spool/fogbank)" = "$SPOOL_RUN/fogbank" ] \
         || die "/var/spool/fogbank is not the image's link to $SPOOL_RUN/fogbank"
-    # The form handler's socket, made by spawn-fcgi (s6 service fcgiwrap),
-    # in a directory nginx (www-data) reaches and `player` does not.
+fi
+# The panel's state (v1.2, capture W2 §8.4 and §9.1): the initial state
+# copied whole, as root 0444, through a temporary file renamed into place,
+# whenever it exists; the panel's loop rewrites it. A game with a panel is
+# one whose initial state says `"panel": true`; `false` is a game with
+# scheduled handouts and no buttons: no spool, no form, no page.
+panel=
+if [ -f "$PANEL_INITIAL" ]; then
+    jq -e '.kind == "panel" and .format == 1 and (.panel | type == "boolean")
+           and (.buttons | type == "array") and (.handouts | type == "array")' \
+        "$PANEL_INITIAL" >/dev/null 2>&1 || die "$PANEL_INITIAL is not a panel state file"
+    install -d -o root -g root -m 0755 "$PANEL_DIR"
+    install -o root -g root -m 0444 "$PANEL_INITIAL" "$PANEL_DIR/.state.json.tmp"
+    mv -f "$PANEL_DIR/.state.json.tmp" "$PANEL_DIR/state.json"
+    log "panel state copied into $PANEL_DIR/state.json"
+    if jq -e '.panel == true' "$PANEL_INITIAL" >/dev/null 2>&1; then
+        panel=1
+        # The `panel` kind's spool (W2 §8.4): its only writer is the root
+        # wrapper gm-panel-press, its only claimer the panel's loop, through
+        # exec. A press left in it by a previous container is gone with /run.
+        install -d -o root -g root -m 0755 "$SPOOL_RUN"
+        install -d -o root -g root -m 0700 "$SPOOL_RUN/panel" "$SPOOL_RUN/panel/requests" \
+            "$SPOOL_RUN/panel/processing"
+        [ "$(readlink /var/spool/panel)" = "$SPOOL_RUN/panel" ] \
+            || die "/var/spool/panel is not the image's link to $SPOOL_RUN/panel"
+    fi
+fi
+# The form handler's socket, made by spawn-fcgi (s6 service fcgiwrap), in a
+# directory nginx (www-data) reaches and `player` does not: in a game with
+# Fogbank servers or a panel (spec D769).
+if [ -f "$FOGBANK_INITIAL" ] || [ -n "$panel" ]; then
     install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$FCGI_DIR"
+fi
+# The game's request limits (master spec 8.7; interfaces §13.2; v1.2 W2
+# §8.5): GM_REQUEST_LIMITS is `on` or absent; each kind present gets its
+# own file, /run/<kind>/request-limits. The wrappers and the form handler
+# read the posted kind's file, never the environment, which sudo and
+# fcgiwrap do not pass.
+# put_limits <file>: `on`, root 0444, through a temporary file.
+put_limits() {
+    printf 'on\n' > "$1.tmp"
+    chown root:root "$1.tmp"
+    chmod 0444 "$1.tmp"
+    mv -f "$1.tmp" "$1"
+}
+request_limits=
+if [ -n "${GM_REQUEST_LIMITS+set}" ]; then
+    [ "$GM_REQUEST_LIMITS" = on ] \
+        || die "GM_REQUEST_LIMITS: '$GM_REQUEST_LIMITS' is not on (or absent)"
+    [ -f "$FOGBANK_INITIAL" ] || [ -n "$panel" ] \
+        || die "GM_REQUEST_LIMITS=on in a game without Fogbank servers and without a control panel"
+    [ ! -f "$FOGBANK_INITIAL" ] || put_limits "$LIMITS_FILE"
+    [ -z "$panel" ] || put_limits "$PANEL_DIR/request-limits"
+    request_limits=on
+    log "request limits on"
 fi
 
 # --- 2. sshd host key ---------------------------------------------------
@@ -289,7 +374,7 @@ for token in ${GM_WEB_ROUTES:-}; do
         || die "GM_WEB_ROUTES: '$token' is not name=node:port (or name=host:port:console)"
     name=${token%%=*}
     target=${token#*=}
-    case $name in docs|reports|status|console) die "GM_WEB_ROUTES: /$name/ is the front's own (v0.6 master spec 7.1; v1.1 8.1)" ;; esac
+    case $name in docs|reports|status|console|panel) die "GM_WEB_ROUTES: /$name/ is the front's own (v0.6 master spec 7.1; v1.1 8.1; v1.2 6.6)" ;; esac
     console=
     case $target in *:console) console=1; target=${target%:console} ;; esac
     port=${target##*:}
@@ -350,6 +435,12 @@ done
 if [ -f "$FOGBANK_INITIAL" ]; then
     install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$WEB_DIR/www/routes/console" "$WEB_DIR/www/console"
 fi
+# The control panel (v1.2 master spec 6.6): its page, written by the s6
+# service `panel` under www/panel/, and routes/panel/ for the redirect of
+# /panel; only in a game with a panel.
+if [ -n "$panel" ]; then
+    install -d -o root -g "$WEB_ACCOUNT" -m 0750 "$WEB_DIR/www/routes/panel" "$WEB_DIR/www/panel"
+fi
 printf 'No web interface at this path; see /\n' | put_page "$WEB_DIR/www/not-found.txt"
 
 # The documentation site (v0.6 master spec 7.3; spec D221, D222): the
@@ -357,14 +448,16 @@ printf 'No web interface at this path; see /\n' | put_page "$WEB_DIR/www/not-fou
 # credentials written in), never the players' copies in their home,
 # rendered at each start, one page per file present at /docs/<id>, in the
 # home's order, one line each: <id> <file> <title>. An absent file leaves
-# nothing: no page, no link to it.
+# nothing: no page, no link to it. A schema mission's mapping-v1.md (v1.2
+# master spec 8.3, W3 §16.2) is one of them; its two .sql handouts are not.
 DOCUMENTS='readme README.md README
 story story.md Story
 issues issues.md Issues
 data-policy data-policy.md Data policy
 partners partners.md Partners
 data-register data-register.md Data register
-network-overview network-overview.md Network overview'
+network-overview network-overview.md Network overview
+mapping-v1 mapping-v1.md Mapping v1'
 # The partners' status pages (master spec 7.6; capture W2 items 1 and 2):
 # with the status file (root's alone), each partner's page is linked from
 # the home's Sites by its name, and from its section of the partners' page
@@ -418,6 +511,25 @@ if [ -f "$FOGBANK_INITIAL" ]; then
     put_page "$WEB_DIR/www/docs/fogbank.html" < /run/gm/page.html
     tool_links="$tool_links<li><a href=\"/docs/fogbank\">$(printf '%s' "$title" | html_escape)</a></li>
 "
+fi
+# The control panel's player documentation (v1.2 master spec 6.8): the
+# generic page, /docs/panel, and the game's own, /docs/panel-game, from the
+# optional seed file panel.md as handed over (W2 §12.3); in a game with a
+# panel only.
+if [ -n "$panel" ]; then
+    title=$(md_title "$PANEL_DOC" "The control panel")
+    md_page "$PANEL_DOC" "$title" > /run/gm/page.html || die "could not render $PANEL_DOC"
+    put_page "$WEB_DIR/www/docs/panel.html" < /run/gm/page.html
+    tool_links="$tool_links<li><a href=\"/docs/panel\">$(printf '%s' "$title" | html_escape)</a></li>
+"
+    if [ -f "$STARTER_DIR/panel.md" ]; then
+        title=$(md_title "$STARTER_DIR/panel.md" "This game's control panel")
+        md_page "$STARTER_DIR/panel.md" "$title" > /run/gm/page.html \
+            || die "could not render $STARTER_DIR/panel.md"
+        put_page "$WEB_DIR/www/docs/panel-game.html" < /run/gm/page.html
+        tool_links="$tool_links<li><a href=\"/docs/panel-game\">$(printf '%s' "$title" | html_escape)</a></li>
+"
+    fi
 fi
 rm -f /run/gm/page.html /run/gm/status-map
 
@@ -480,6 +592,16 @@ if [ -f "$FOGBANK_DIR/state.json" ]; then
     site_links="<li><a href=\"/console/\">Fogbank console</a></li>
 "
 fi
+# The control panel (v1.2 master spec 6.6), in a game with a panel.
+if [ -n "$panel" ]; then
+    site_links="$site_links<li><a href=\"/panel/\">Control panel</a></li>
+"
+fi
+# The scheduled handouts' announcements (v1.2 master spec 7; W2 §9.1): a
+# marker the s6 service `panel` replaces, whenever the panel's state exists.
+announcements=
+[ ! -f "$PANEL_INITIAL" ] || announcements='<!-- gm:announcements -->
+'
 for name in $web_names; do
     site_links="$site_links<li><a href=\"/$name/\">$name</a></li>
 "
@@ -493,7 +615,7 @@ $status_links"
 <h1>$customer</h1>
 <p>The documents below are what $customer handed over at the mission's start. Your own copies are in your home on the bastion.</p>
 </header>
-$access_section
+${announcements}$access_section
 <section id="sites">
 <h2>Sites</h2>
 <ul>
@@ -510,12 +632,93 @@ HOME
     printf '</section>\n'
     page_close
 } | put_page "$WEB_DIR/www/index.html"
-unset doc_links tool_links site_links status_links customer access_section
+if [ -f "$PANEL_INITIAL" ]; then
+    install -o root -g root -m 0600 "$WEB_DIR/www/index.html" "$HOME_TEMPLATE"
+fi
+unset doc_links tool_links site_links status_links customer access_section announcements
 
 # The Fogbank console (v1.1 master spec 8.1): /console/ and its pages, as
 # the s6 service `console` writes them; any other path under it 404. Only
 # in a game with Fogbank servers: otherwise the configuration is 0.8.0's.
 console_location=
+panel_location=
+limits_http=
+fogbank_limits=
+panel_limits=
+if [ -n "$request_limits" ]; then
+    # The request limits (master spec 8.7; interfaces §13.2; v1.2 W2 §8.5):
+    # POST /console/request and POST /panel/request limited per client
+    # address, each in a zone of its own, 12 a minute with a burst of 6,
+    # answering 429 with a page in the site's style; an empty key is never
+    # limited, so a request's page (GET) is not. The form handler's origin
+    # check reads Host, Origin and Sec-Fetch-Site, each passed only when the
+    # request has it.
+    limits_headers="
+            limit_req_status 429;
+            fastcgi_param HTTP_HOST \$http_host if_not_empty;
+            fastcgi_param HTTP_ORIGIN \$http_origin if_not_empty;
+            fastcgi_param HTTP_SEC_FETCH_SITE \$http_sec_fetch_site if_not_empty;"
+    if [ -n "$panel" ]; then
+        limits_http="$limits_http
+    map \$request_method \$panel_request_limit { POST \$binary_remote_addr; default \"\"; }
+    limit_req_zone \$panel_request_limit zone=panel_request:1m rate=12r/m;"
+        panel_limits="
+            limit_req zone=panel_request burst=6 nodelay;
+            error_page 429 /panel/too-many-requests.html;$limits_headers"
+        {
+            page_open "Too many presses — Control panel" "" \
+                'header.console nav { margin: 0.4rem 0 0; }
+header.console nav a { margin-right: 1rem; }
+p.outcome { font-size: 1.15rem; font-weight: 600; }'
+            cat <<'PAGE'
+<header class="console">
+<h1>Control panel</h1>
+<nav class="console">
+<a href="/panel/">Control panel</a>
+<a href="/docs/panel">How the panel works</a>
+</nav>
+</header>
+<section id="request">
+<h2>Too many presses</h2>
+<p class="outcome">Too many presses: wait a minute, then press again.</p>
+<p><a href="/panel/">Back</a></p>
+</section>
+PAGE
+            page_close
+        } | put_page "$WEB_DIR/www/panel-too-many-requests.html"
+    fi
+fi
+if [ -n "$request_limits" ] && [ -f "$FOGBANK_INITIAL" ]; then
+    limits_http="$limits_http
+    map \$request_method \$fogbank_request_limit { POST \$binary_remote_addr; default \"\"; }
+    limit_req_zone \$fogbank_request_limit zone=fogbank_request:1m rate=12r/m;"
+    fogbank_limits="
+            limit_req zone=fogbank_request burst=6 nodelay;
+            error_page 429 /console/too-many-requests.html;$limits_headers"
+    {
+        page_open "Too many requests — Fogbank console" "" \
+            'header.console nav { margin: 0.4rem 0 0; }
+header.console nav a { margin-right: 1rem; }
+p.outcome { font-size: 1.15rem; font-weight: 600; }'
+        cat <<'PAGE'
+<header class="console">
+<h1>Fogbank console</h1>
+<nav class="console">
+<a href="/console/">Servers</a>
+<a href="/console/types">Types and prices</a>
+<a href="/console/events">Events</a>
+<a href="/console/budget">Budget</a>
+</nav>
+</header>
+<section id="request">
+<h2>Too many requests</h2>
+<p class="outcome">Too many requests: wait a minute, then submit again.</p>
+<p><a href="/console/">Back</a></p>
+</section>
+PAGE
+        page_close
+    } | put_page "$WEB_DIR/www/too-many-requests.html"
+fi
 if [ -f "$FOGBANK_INITIAL" ]; then
     console_location="
         # The Fogbank console (v1.1 master spec 8.1): /console/ (index.html),
@@ -552,8 +755,67 @@ if [ -f "$FOGBANK_INITIAL" ]; then
             fastcgi_param SERVER_NAME \$server_name;
             fastcgi_param SERVER_PORT \$server_port;
             fastcgi_param REMOTE_ADDR \$remote_addr;
-            fastcgi_param HTTP_PROXY \"\";
+            fastcgi_param HTTP_PROXY \"\";$fogbank_limits
         }"
+fi
+if [ -n "$request_limits" ] && [ -f "$FOGBANK_INITIAL" ]; then
+    console_location="$console_location
+        # The request limits' 429 page, written at start (interfaces §13.2).
+        location = /console/too-many-requests.html {
+            internal;
+            alias $WEB_DIR/www/too-many-requests.html;
+            types { }
+            default_type text/html;
+            charset utf-8;
+        }"
+fi
+if [ -n "$panel" ]; then
+    panel_location="
+        # The control panel (v1.2 master spec 6.6): /panel/ (index.html),
+        # written by the s6 service panel; any other path under it 404.
+        location /panel/ {
+            root $WEB_DIR/www;
+            types { }
+            default_type text/html;
+            charset utf-8;
+            try_files \$uri.html \${uri}index.html =404;
+            error_page 403 404 =404 /.gm-not-found;
+        }
+        # The control panel's form (v1.2 master spec 6.6; W2 §8.4; spec
+        # D769): POST a press, GET its page, to the same handler and socket
+        # as the console's forms, SCRIPT_NAME naming the location, which
+        # takes the kind panel alone.
+        location = /panel/request {
+            limit_except GET POST { deny all; }
+            error_page 403 =404 /.gm-not-found;
+            client_max_body_size 4k;
+            fastcgi_pass unix:$FCGI_DIR/fcgiwrap.sock;
+            fastcgi_pass_request_headers off;
+            fastcgi_param SCRIPT_FILENAME $FORM_HANDLER;
+            fastcgi_param SCRIPT_NAME /panel/request;
+            fastcgi_param REQUEST_METHOD \$request_method;
+            fastcgi_param QUERY_STRING \$query_string;
+            fastcgi_param CONTENT_TYPE \$content_type;
+            fastcgi_param CONTENT_LENGTH \$content_length;
+            fastcgi_param REQUEST_URI \$request_uri;
+            fastcgi_param SERVER_PROTOCOL \$server_protocol;
+            fastcgi_param GATEWAY_INTERFACE CGI/1.1;
+            fastcgi_param SERVER_NAME \$server_name;
+            fastcgi_param SERVER_PORT \$server_port;
+            fastcgi_param REMOTE_ADDR \$remote_addr;
+            fastcgi_param HTTP_PROXY \"\";$panel_limits
+        }"
+    if [ -n "$request_limits" ]; then
+        panel_location="$panel_location
+        # The request limits' 429 page, written at start (W2 §8.5).
+        location = /panel/too-many-requests.html {
+            internal;
+            alias $WEB_DIR/www/panel-too-many-requests.html;
+            types { }
+            default_type text/html;
+            charset utf-8;
+        }"
+    fi
 fi
 cat > "$WEB_DIR/nginx.conf" <<EOF
 # nginx configuration of the db_audit_gm web front (DO NOT TAMPER).
@@ -576,7 +838,7 @@ http {
     # down or replaced does not stop the front (502 until it is back).
     resolver 127.0.0.11 valid=10s ipv6=off;
     resolver_timeout 5s;
-    map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }
+    map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }$limits_http
     server {
         listen $WEB_PORT;
         absolute_redirect off;
@@ -605,7 +867,7 @@ http {
         location = /.gm-not-found {
             internal;
             alias $WEB_DIR/www/not-found.txt;
-        }$console_location
+        }$console_location$panel_location
         # The documentation site (master spec 7.3): /docs/<id> and
         # /docs/bricks/<brick-id>, rendered above.
         location /docs/ {
@@ -657,6 +919,7 @@ chmod 0444 "$WEB_DIR/nginx.conf"
     -p "$WEB_DIR/" -c "$WEB_DIR/nginx.conf" \
     || die "the web front's configuration does not load"
 log "web front on port $WEB_PORT, routes:${web_names:- none}"
-unset web_names web_locations console_location managed_servers
+unset web_names web_locations console_location panel_location managed_servers limits_http \
+    limits_headers fogbank_limits panel_limits
 
 exec /init "$@"

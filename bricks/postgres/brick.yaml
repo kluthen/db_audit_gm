@@ -1,4 +1,19 @@
-# brick.yaml: PostgreSQL 19 node (master spec 7 and 9.1).
+# brick.yaml: PostgreSQL node (master spec 7 and 9.1), on engines 19 and 13.
+#
+# Version 0.7.0 (v1.2, chunk 4): 0.6.0 serving engines (v1.2 master spec
+# 5.2, 5.5; capture W1 §1.1, §2.2, §2.3): 19, current, built at every
+# release, the image as 0.6.0's; 13, legacy, built on demand, with the
+# fallbacks of 5.5 (docs/gm.md, "Engines"). The major is the image's
+# PG_MAJOR, which every script reads; the data volume's path names it.
+# Chunk 10 (capture W3 §14): 13 pairs with 19, the pair image
+# `0.7.0-pg13-19` (master spec 5.3, 8.2): both engines, the data volume at
+# its pair_path with 13/data and 19/data under it, the active cluster in
+# /var/lib/gm-state/pg-active, the players' upgrade through the wrappers
+# gm-pg-switch and gm-pg-upgrade (docs/gm.md, "The pair image").
+# Chunk 18 (capture §18, spec D821): the option standby_build marks a node
+# the players may rebuild as a copy of another server, a streaming standby
+# when they ask for one, through the wrapper gm-pg-basebackup (master spec
+# 8.1; docs/gm.md, "Option `standby_build`").
 #
 # Version 0.6.0 (v1.1, chunk 3): 0.5.1 plus the managed mode of a Fogbank
 # Cloud `managed-db` server (v1.1 master spec 7.2 to 7.7; capture W1: the
@@ -26,13 +41,67 @@
 
 # --- Identity ---------------------------------------------------------
 id: postgres
-version: 0.6.0
+version: 0.7.0
 roles:
   - database
 technology:
   name: postgresql
-  version: "19"
-image: 127.0.0.1:5000/dbagm/postgres:0.6.0
+  default_engine: "19"
+engines:                            # v1.2 master spec 5.2 (capture W1 §1.1); the image of each:
+                                    #   fit.build_command (W1 §2.2), ENGINE, ENGINE_SOURCE and
+                                    #   source.packages as build arguments (Dockerfile)
+  - engine: "19"
+    minor: "19.0"                   # PGDG main's current 19.x, unpinned (G3): 19.0 at this build
+    status: current
+    upstream_eol: 2031-11-13        # PostgreSQL's policy: five years, the second Thursday of November
+    source:
+      kind: pgdg
+      packages:
+        PG_AUDIT_PACKAGE: "19.0-1.pgdg13+1"
+        PG_CLUU_PACKAGE: "5.0-1.pgdg13+1"
+        PG_CRON_PACKAGE: "1.6.8-1.pgdg13+3"
+    image_suffix: pg19
+    built: true
+    knobs: {}
+    settings_removed_after: []
+    pair_with: []
+    managed: true                   # Fogbank's managed-db (v1.1): 15's SET ON PARAMETER, 16's
+                                    #   CREATEROLE limits, 17's pg_maintain
+    notes: "#engine-19"
+  - engine: "13"
+    minor: "13.23"                  # the last 13.x, pinned (G3, v1.2 wave 2)
+    status: legacy
+    upstream_eol: 2025-11-13
+    source:
+      kind: pgdg                    # PGDG trixie-pgdg main still serves 13.23 (pgdg-archive the
+      packages:                     #   identical build); libpq5 stays PGDG main's 19.x (G3)
+        PG_AUDIT_PACKAGE: "1.5.3-2.pgdg13+1"
+        PG_CLUU_PACKAGE: ""         # none: pgCluu collects from 17 only (master spec 5.5)
+        PG_CRON_PACKAGE: "1.6.8-1.pgdg13+3"
+        PG_PACKAGE: "13.23-2.pgdg13+2"   # postgresql-13 and postgresql-client-13
+    image_suffix: pg13
+    built: false                    # on demand; built and tested for v1.2's fixture (chunk 4b)
+    knobs:
+      password_encryption: {default: md5}   # 13's server default; the brick's own roles and
+                                            #   the GM's are SCRAM whatever it is (docs/gm.md)
+    settings_removed_after:         # 13's settings 19 refuses (postgres --describe-config
+                                    #   and -C on both images, chunk 4b)
+      - db_user_namespace
+      - escape_string_warning
+      - extension_destdir
+      - force_parallel_mode
+      - old_snapshot_threshold
+      - operator_precedence_warning
+      - promote_trigger_file
+      - stats_temp_directory
+      - trace_recovery_messages
+      - vacuum_cleanup_index_scale_factor
+      - vacuum_defer_cleanup_age
+    pair_with: ["19"]               # the pair image 0.7.0-pg13-19, built when a scenario pins
+                                    #   {engine: "13", pair: "19"} (capture W3 §14.1)
+    managed: false                  # no SET ON PARAMETER, CREATEROLE limits or pg_maintain
+    notes: "#engine-13"
+image: 127.0.0.1:5000/dbagm/postgres:0.7.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 
@@ -95,6 +164,11 @@ options:                            # chosen per node, `options: [monitoring]`; 
       secrets: [monitoring_password]
       roles: [monitoring]            # created at initdb, member of pg_monitor
     docs: docs/gm.md#option-monitoring
+  - name: standby_build             # v1.2 (chunk 18; capture §18.1): the node the players may
+                                    #   rebuild as a copy of another server through
+                                    #   gm-pg-basebackup; changes nothing at start
+    brings: {secrets: [], roles: []}  # nothing (§18.1's `{}`, in the format's required keys)
+    docs: docs/gm.md#option-standby_build
 
 # --- Player plane -----------------------------------------------------
 write_policies:                     # v0.1: the database node is fixable (master spec 14)
@@ -119,6 +193,9 @@ protected_files:
   - /usr/local/sbin/gm-validate
   - /usr/local/sbin/gm-crontab      # lists or replaces postgres's crontab (the cron daemon)
   - /usr/local/sbin/gm-snapshot-db  # root only (0700): the pgdata snapshot (snapshot: below)
+  - /usr/local/sbin/gm-pg-switch    # the pair image's active cluster (refuses on one engine)
+  - /usr/local/sbin/gm-pg-upgrade   # the pair image's initdb and pg_upgrade (refuses on one engine)
+  - /usr/local/sbin/gm-pg-basebackup  # the players' standby build (only with standby_build)
   - /usr/local/lib/gm/healthcheck
   - /usr/local/lib/gm/check-psql    # root only (0700): the sealed checks' psql as gm_check
   - /usr/local/lib/gm/clone-standby # root only (0700): load-data's clone of a standby
@@ -141,6 +218,13 @@ player_access:                      # none in the managed mode (GM_PROVIDER_KIND
     - /usr/local/sbin/gm-validate
     - /usr/local/sbin/gm-crontab    # -l, or one file read as player (any argument, checked
                                     #   by the wrapper itself; sudoers gives it no "")
+    - /usr/local/sbin/gm-pg-switch  # the pair image (capture W3 §14.4): status, off or a major;
+    - /usr/local/sbin/gm-pg-upgrade #   initdb, pg_upgrade or discard, options allow-listed by
+                                    #   the wrappers; both refuse on a single-engine image
+    - /usr/local/sbin/gm-pg-basebackup  # v1.2 chunk 18 (capture §18.2): the standby build,
+                                    #   options allow-listed by the wrapper; refuses unless the
+                                    #   node chooses standby_build, carries one engine and is no
+                                    #   GM standby
 capabilities:                       # added back after cap_drop: ALL; no-new-privileges stays off (sudo)
   - AUDIT_WRITE                     # sudo: audit message (else a warning on every sudo)
   - CHOWN                          # entrypoint: ownership of volumes and seeded files
@@ -250,8 +334,9 @@ protected_configs:
     gid: 0
     mode: "0444"
 volumes:
-  - name: pgdata
-    path: /var/lib/postgresql/19/data
+  - name: pgdata                    # the node's engine's directory (capture W1 §2.3); on a
+    path: /var/lib/postgresql/{engine}/data   # pair node postgres's home, holding <engine>/data
+    pair_path: /var/lib/postgresql  #   and <pair>/data (capture W3 §14.2)
   - name: pgconf
     path: /etc/postgresql
   - name: home

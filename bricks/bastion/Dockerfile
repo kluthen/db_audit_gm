@@ -16,10 +16,19 @@
 # write verbs and the console's forms, whose handler runs as www-data
 # under fcgiwrap (spawn-fcgi, the s6 service `fcgiwrap`), both submitting
 # through the root wrapper gm-fogbank-request by sudo, the only writer of
-# the spool /var/spool/fogbank (a link to /run/spool/fogbank).
+# the spool /var/spool/fogbank (a link to /run/spool/fogbank). 0.10.0
+# (v1.2 master spec 6.6, 6.8; capture W2 §8.3 to §9 and §12.3; spec D769,
+# D770): the control panel's side of the bastion: its root wrapper
+# gm-panel-press, the only writer of the spool /var/spool/panel (a link to
+# /run/spool/panel), the `panel` CLI, and the request front made to serve
+# both kinds (the form handler at /panel/request too, fcgiwrap with either
+# kind, one sudoers line per wrapper and caller, each kind's limits file);
+# the panel's page /panel/ (the s6 service `panel`, render-panel, which also
+# announces the scheduled handouts on the home) and its generic player page
+# at /usr/local/share/gm/panel.md, served at /docs/panel.
 # Generic image: no scenario content. The starter pack and the secrets
 # arrive at run time at the fixed paths declared in brick.yaml.
-# Build:  docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
+# Build:  docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -141,7 +150,7 @@ RUN set -eux; \
     # fixed in-container paths for the starter pack, secrets, validator,
     # and the mount point of the `hostkeys` volume
     install -d -m 0755 /opt/gm /opt/gm/starter /opt/gm/secrets /opt/gm/validator \
-        /opt/gm/docs /opt/gm/docs/bricks /opt/gm/fogbank /usr/local/share/gm; \
+        /opt/gm/docs /opt/gm/docs/bricks /opt/gm/fogbank /opt/gm/panel /usr/local/share/gm; \
     install -d -m 0700 /var/lib/gm-sshd-keys; \
     # read-only root: temporary files live under /run (see gm-entrypoint)
     rm -rf /tmp /var/tmp; \
@@ -151,12 +160,17 @@ RUN set -eux; \
 COPY --from=rootfs-modes /rootfs/ /
 # The request spool, on the `run` volume (the root is read-only; W2 §6.2,
 # spec D702): gm-entrypoint makes /run/spool/fogbank's directories at each
-# start, in a game with Fogbank servers.
-RUN ln -s /run/spool/fogbank /var/spool/fogbank
+# start, in a game with Fogbank servers; /run/spool/panel's, in a game with
+# a control panel (v1.2 W2 §8.4).
+RUN ln -s /run/spool/fogbank /var/spool/fogbank; \
+    ln -s /run/spool/panel /var/spool/panel
 COPY validator/validate.sh /opt/gm/validator/validate.sh
 # /docs/fogbank's source (v1.1 master spec 11), rendered at start-up in a
 # game with Fogbank servers only.
 COPY docs/fogbank.md /usr/local/share/gm/fogbank.md
+# /docs/panel's source (v1.2 master spec 6.8, control-panel-player.md Part
+# 1), rendered at start-up in a game with a control panel only.
+COPY docs/panel.md /usr/local/share/gm/panel.md
 
 # Protected files: root-owned, read-only for everyone else.
 RUN set -eux; \
@@ -164,29 +178,38 @@ RUN set -eux; \
         /etc/ssh/sshd_config /etc/ssh/ssh_config.d/gm-game.conf /etc/motd /etc/profile.d/gm-bastion.sh; \
     chown root:root /usr/local/lib/gm/healthcheck /usr/local/lib/gm/html-ids /usr/local/lib/gm/pages.sh \
         /usr/local/lib/gm/render-status /usr/local/lib/gm/render-console /usr/local/lib/gm/Fogbank.pm \
-        /usr/local/share/gm/fogbank.md /usr/local/lib/gm/fogbank-form /etc/sudoers.d/gm-player; \
+        /usr/local/share/gm/fogbank.md /usr/local/lib/gm/fogbank-form /etc/sudoers.d/gm-player \
+        /usr/local/lib/gm/Panel.pm /usr/local/lib/gm/render-panel /usr/local/share/gm/panel.md; \
     chmod 0755 /usr/local/sbin/gm-entrypoint /usr/local/lib/gm/healthcheck /opt/gm/validator/validate.sh \
         /usr/local/lib/gm/html-ids /usr/local/lib/gm/render-status /usr/local/lib/gm/render-console \
         /usr/local/bin/fogbank /usr/local/sbin/gm-fogbank-request /usr/local/lib/gm/fogbank-form \
+        /usr/local/bin/panel /usr/local/sbin/gm-panel-press /usr/local/lib/gm/render-panel \
+        /etc/s6-overlay/s6-rc.d/panel/run \
         /etc/s6-overlay/s6-rc.d/sshd/run /etc/s6-overlay/s6-rc.d/web-front/run \
         /etc/s6-overlay/s6-rc.d/status-pages/run /etc/s6-overlay/s6-rc.d/console/run \
         /etc/s6-overlay/s6-rc.d/fcgiwrap/run; \
-    # sudo's rules (spec D684; G4): root:root 0440, NOPASSWD lines for the
-    # wrapper alone, for player and www-data; checked by visudo; nobody in
-    # the group sudo, player in neither sudo nor www-data
+    # sudo's rules (spec D684; G4; v1.2 spec D769): root:root 0440,
+    # NOPASSWD lines for the wrappers alone, one per wrapper and caller
+    # (player, www-data); checked by visudo; nobody in the group sudo,
+    # player in neither sudo nor www-data
     chmod 0440 /etc/sudoers.d/gm-player; \
-    test "$(stat -c '%a %U:%G' /etc/sudoers.d/gm-player /etc/sudoers.d /usr/local/sbin/gm-fogbank-request /usr/local/sbin | tr '\n' ' ')" \
-        = "440 root:root 755 root:root 755 root:root 755 root:root "; \
+    test "$(stat -c '%a %U:%G' /etc/sudoers.d/gm-player /etc/sudoers.d /usr/local/sbin/gm-fogbank-request \
+            /usr/local/sbin/gm-panel-press /usr/local/sbin | tr '\n' ' ')" \
+        = "440 root:root 755 root:root 755 root:root 755 root:root 755 root:root "; \
     visudo -c; \
     visudo -cf /etc/sudoers.d/gm-player; \
     test "$(grep -Ev '^(#|$|Defaults )' /etc/sudoers.d/gm-player)" = "$(printf '%s\n' \
         'player ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request' \
-        'www-data ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request')"; \
+        'www-data ALL=(root) NOPASSWD: /usr/local/sbin/gm-fogbank-request' \
+        'player ALL=(root) NOPASSWD: /usr/local/sbin/gm-panel-press' \
+        'www-data ALL=(root) NOPASSWD: /usr/local/sbin/gm-panel-press')"; \
     test -z "$(getent group sudo | cut -d: -f4)"; \
     if id -nG player | tr ' ' '\n' | grep -qx -e sudo -e www-data; then exit 1; fi; \
     if id -nG www-data | tr ' ' '\n' | grep -qx sudo; then exit 1; fi; \
     test "$(sudo -l -U player | sed -n '/may run the following/,$p' | grep -c gm-fogbank-request)" = 1; \
+    test "$(sudo -l -U player | sed -n '/may run the following/,$p' | grep -c gm-panel-press)" = 1; \
     test "$(readlink /var/spool/fogbank)" = /run/spool/fogbank; \
+    test "$(readlink /var/spool/panel)" = /run/spool/panel; \
     # the wrapper and the form handler compile; the wrapper refuses a
     # caller outside sudo, and a malformed request before any spool (there
     # is none at build: a well-formed one fails, exit 1)
@@ -197,13 +220,25 @@ RUN set -eux; \
     test "$rc" = 2; test "$err" = 'params is not a verb of fogbank'; \
     rc=0; SUDO_USER=www-data /usr/local/sbin/gm-fogbank-request resize Db std.m 2>/dev/null || rc=$?; test "$rc" = 2; \
     rc=0; SUDO_USER=player /usr/local/sbin/gm-fogbank-request reboot db 2>/dev/null || rc=$?; test "$rc" = 1; \
-    chmod 0644 /usr/local/lib/gm/pages.sh /usr/local/lib/gm/Fogbank.pm /usr/local/share/gm/fogbank.md; \
+    # the panel's wrapper (v1.2 W2 §8.3) compiles, refuses a caller outside
+    # sudo, and finds no panel at build (no initial state): exit 2
+    perl -c /usr/local/sbin/gm-panel-press; \
+    rc=0; /usr/local/sbin/gm-panel-press cutover-stop 2>/dev/null || rc=$?; test "$rc" = 2; \
+    rc=0; err=$(SUDO_USER=player /usr/local/sbin/gm-panel-press cutover-stop 2>&1 >/dev/null) || rc=$?; \
+    test "$rc" = 2; test "$err" = 'this game has no panel'; \
+    chmod 0644 /usr/local/lib/gm/pages.sh /usr/local/lib/gm/Fogbank.pm /usr/local/share/gm/fogbank.md \
+        /usr/local/lib/gm/Panel.pm /usr/local/share/gm/panel.md; \
     # the console's renderer and the CLI compile, and the CLI runs as
     # player (v1.1): no state file at build, so `servers` exits 1
     perl -c /usr/local/lib/gm/render-console; \
     perl -c /usr/local/bin/fogbank; \
     su -s /bin/sh player -c 'fogbank --help' | grep -q '^usage: fogbank'; \
     if su -s /bin/sh player -c 'fogbank servers' 2>/dev/null; then exit 1; fi; \
+    # the panel's CLI (v1.2): no state file at build, so no panel, exit 1
+    perl -c /usr/local/bin/panel; \
+    perl -c /usr/local/lib/gm/render-panel; \
+    su -s /bin/sh player -c 'panel --help' | grep -q '^usage: panel'; \
+    test "$(su -s /bin/sh player -c 'panel state' 2>&1)" = 'panel: this game has no panel'; \
     printf '# A\n\n## B c\n\n## B c\n\n[p](partners.md#b-c)\n' | cmark-gfm -e table \
         | perl /usr/local/lib/gm/html-ids | grep -q '<h2 id="b-c-1">'; \
     chmod 0644 /etc/ssh/sshd_config /etc/ssh/ssh_config.d/gm-game.conf /etc/motd /etc/profile.d/gm-bastion.sh; \
@@ -222,5 +257,6 @@ EXPOSE 22 8080
 # which supervises `sshd`, `web-front`, `status-pages` (the partners'
 # status pages, every minute, when the game has a status file) and
 # `console` (the Fogbank console's pages, when the game has Fogbank
-# servers).
+# servers) and `panel` (the control panel's page and the home's
+# announcements, when the game has the panel's initial state).
 ENTRYPOINT ["/usr/local/sbin/gm-entrypoint"]

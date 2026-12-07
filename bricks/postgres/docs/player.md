@@ -1,9 +1,17 @@
 # PostgreSQL node — player notes
 
-What you may know about a PostgreSQL 19 database node in a db_audit_gm
+What you may know about a PostgreSQL database node in a db_audit_gm
 game. Version 0.2: server log in files, pgBadger, `pg_stat_statements`;
 0.5.0 adds pgCluu; 0.6.0 adds the servers Fogbank Cloud manages (see
-"Managed by Fogbank").
+"Managed by Fogbank"); 0.7.0 nodes may run different PostgreSQL major
+versions.
+
+A node runs one PostgreSQL major version, the one its login message
+names (`/etc/motd`); `psql -c 'show server_version'` gives the exact
+release. The server's programs for that version (`pg_ctl`,
+`pg_controldata`, ...) are on your `PATH`. Where this page names a
+feature of a recent PostgreSQL, an older node may not have it: its own
+documentation is the reference.
 
 ## Getting there
 
@@ -58,7 +66,10 @@ only what is in it.
 
 ## pgCluu
 
-pgCluu is installed too: a collector you start for the window you choose,
+pgCluu collects from PostgreSQL 17 on: a node running an older version
+does not have it (no `pgcluu` command); use pgBadger there.
+
+Where it is installed, pgCluu is a collector you start for the window you choose,
 then a report built from what it collected. Run both yourself, as
 `player`, no `sudo` needed; keep everything in your home:
 
@@ -131,8 +142,10 @@ would run it.
 
 ## Applying changes
 
-You may run exactly four commands with `sudo`; the first three take no
-arguments:
+You may run exactly four commands with `sudo`, six on a node with two
+PostgreSQL versions (see "Upgrading in place"), five on a node you may
+rebuild as a standby (see "Building a standby"); the first three take
+no arguments:
 
 | Command | Does |
 |---|---|
@@ -140,6 +153,50 @@ arguments:
 | `sudo gm-restart-db` | Checks that the configuration loads, then restarts PostgreSQL. It refuses to restart if the files do not load, so a typo does not take the server down. Your SSH session stays open. |
 | `sudo gm-validate` | Runs the public validator. |
 | `sudo gm-crontab -l`, `sudo gm-crontab <file>` | Lists or replaces the node's crontab (see "The cron daemon"). |
+
+## Upgrading in place
+
+Some nodes carry two PostgreSQL major versions: the one serving, and a
+newer one installed beside it, so that you can upgrade with
+`pg_upgrade`. The login message says so. Both clusters live under
+`/var/lib/postgresql`, `<major>/data` each; the newer one's directory is
+empty until you initialise it. Both use the same configuration,
+`/etc/postgresql`. You get no `postgres` shell: two commands run the
+steps as `postgres` for you, within those two directories.
+
+| Command | Does |
+|---|---|
+| `sudo gm-pg-switch` | Prints the active cluster, the two versions and whether the server runs. |
+| `sudo gm-pg-switch off` | Stops the server: the node serves nothing until you switch again (or the container restarts, which starts the active cluster). |
+| `sudo gm-pg-switch <major>` | Makes `<major>`'s cluster the active one and starts it; its directory must hold a cluster. Exit 1 if it does not accept connections within a minute (its log says why). |
+| `sudo gm-pg-upgrade initdb [options]` | Runs the newer version's `initdb` into its empty directory. Options: the cluster's shape only (checksums, encoding, locale and providers, authentication methods, the superuser's name, WAL segment size, group access, `--no-sync`). |
+| `sudo gm-pg-upgrade pg_upgrade [options]` | Runs the newer version's `pg_upgrade` from the older cluster to the newer, the binaries and directories set for you. Options: `--check`, `--link`, `--copy`, `--clone`, `--copy-file-range`, `--swap`, `--jobs`, `--verbose`, `--retain`. Its output and the scripts it writes are copied to `/var/log/postgresql/pg_upgrade/<time>/`, which you can read. |
+| `sudo gm-pg-upgrade discard` | Empties the newer version's directory, while the older cluster is the active one. |
+
+An option outside these lists, or a path, is refused, and the refusal
+lists what is allowed. `pg_upgrade` itself tells you which servers must
+be stopped. `psql` and the other client tools are the newest version's
+and talk to both.
+
+## Building a standby
+
+On a node set aside for it, you can turn the node into a copy of
+another server, a streaming standby if you ask for one, with one
+command that runs `pg_basebackup` as `postgres` for you:
+
+| Command | Does |
+|---|---|
+| `sudo gm-pg-basebackup [options]` | Stops PostgreSQL on this node, empties its data directory (`/var/lib/postgresql/<major>/data`, fixed, in plain format), copies the other server into it with `pg_basebackup`, then starts it and says whether it is in recovery. Options: `-h`/`--host`, `-p`/`--port`, `-U`/`--username`, `-d`/`--dbname` (a connection string with `host`, `hostaddr`, `port`, `user`, `password`, `application_name`, `sslmode`, `connect_timeout` only), `-w`, `-W`, `-S`/`--slot`, `-C`/`--create-slot`, `--no-slot`, `-R`/`--write-recovery-conf`, `-X`/`--wal-method` (`stream`, `fetch`, `none`), `-c`/`--checkpoint` (`fast`, `spread`), `-l`/`--label`, `-r`/`--max-rate`, `-s`/`--status-interval`, `-k`, `-P`, `-v`, each given on its own. |
+
+Everything on this node is lost when you run it: the sessions on it end
+and its data directory is replaced. On any other node it refuses and
+stops nothing, as it does for an option outside the list (the refusal
+lists what is allowed). If the copy fails, the node stays down with an
+empty or partial data directory: fix the cause and run the command
+again. The other server's side is yours: its replication role, its
+`pg_hba.conf` line and, unless you use `-C`, its replication slot. A
+password you give with `-W` or in `-d` is written by `-R` into the
+copy's `postgresql.auto.conf`, as `pg_basebackup` does.
 
 ## The validator
 
@@ -193,7 +250,7 @@ around these rules.
 ## Managed by Fogbank
 
 A database server Fogbank Cloud manages for the customer (a `managed-db`
-server in the Fogbank console) runs this same PostgreSQL 19, but the
+server in the Fogbank console) runs PostgreSQL 19, but the
 provider holds the machine. The rest of this page describes a node you
 reach over SSH; on a managed server, this section applies instead.
 

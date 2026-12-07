@@ -1,0 +1,13 @@
+# Fixed-time jobs of Skerrow Ferries' nightly settlement, in scenario time
+# (render writes them in UTC): the settlement of the day before at 02:00,
+# the week's summary for the accountant at 07:30.
+jobs:
+  - name: settle-payments
+    key: settlement.settle
+    connections:               # the script's name -> the schedule's connection
+      ferries: ferries
+    at: "0 2 * * *"
+  - name: settlement-summary
+    key: settlement.summary
+    connection: ferries
+    at: "30 7 * * *"

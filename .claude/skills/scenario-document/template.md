@@ -75,7 +75,7 @@ for, not any one playground.
 | Origin | <origin: hand-written \| from-brief \| gm-designed> |
 | Session length | <session_length_minutes> minutes |
 | Brief | `<brief>` |
-| Difficulty | score <difficulty.score> (<the number of fault instances> fault instances)<; if: difficulty.level, add "; targets <difficulty.level>"> |
+| Difficulty | score <difficulty.score> (<the number of fault instances> fault instances<if: the answer key has changes: (v1.2, master spec 7.3; W4 §17.4), add ", and <the number of changes> change(s) counting three each">)<; if: difficulty.level, add "; targets <difficulty.level>"> |
 | Aging | <if: aging: "<aging.minimum> at least; hand-over designed for <aging.handover_at>, scenario time". Otherwise: "none: no scheduler node, so the scenario does not age; its faults show once planted, its times stay UTC"> |
 <!-- if: aging: (v0.7, ISS-009 fix 5; derived, no format key). from: the
      shapes: of each scheduler node's seed schedule.yaml, in the order of
@@ -130,7 +130,7 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `<name>` | `<brick.id>` <brick.version> | <role> | <stateful: yes \| no> | <networks, comma-separated> | <write_policy> |
+| `<name>` | `<brick.id>` <brick.version><if: the brick has engines: (v1.2; W4 §17.4), add ", engine <the engine as loaded, the default filled in>", and for a pair pin ", pair <brick.pair>"> | <role> | <stateful: yes \| no> | <networks, comma-separated> | <write_policy> |
 
 <!-- repeat: one subsection per node -->
 #### Node `<name>`
@@ -290,12 +290,25 @@ Jobs on the node (<"the scheduler's `jobs.yaml`" when it seeds one><, ><"cron da
 | <jobs.yaml \| crontab> | `<job>` | `<at, or five fields>` | `<connection or user>` | — | <key `<key>`, or what it runs> |
 <!-- end if -->
 
+<!-- if: the node has no provider: (every node before v1.1) -->
 Resources (absolute, never recomputed per playground):
 
 | | CPU | Memory | Disk |
 |---|---|---|---|
 | Limits | <resources.limits.cpu> | <resources.limits.memory> | — |
 | Reservations | <resources.reservations.cpu> | <resources.reservations.memory> | <resources.reservations.disk> |
+<!-- end if -->
+
+<!-- if: the node has provider: (a Fogbank server, v1.1; capture W4
+     §12.3). Its type's CPU and memory as the console words them (memory
+     in MiB, or GiB when whole); the disk is the pinned brick's
+     footprint.reservations.disk, read from its brick.yaml (the scenario's
+     bricks/<id>/ first, then the catalog's), for this alone -->
+Resources: derived from its type `<provider.type>`: limits <cpu> CPU and
+<memory>; reservations the playground's reservation ratio of them (`fit
+--reservation-ratio`, default 0.5); disk reserved <footprint.reservations.disk>
+(the brick's footprint), never the allocation.
+<!-- end if -->
 
 Knobs (initial value as seeded; envelope as the validator enforces it):
 
@@ -329,6 +342,86 @@ Data, restored from `<data.file>`:
 <if: the node has data: "The domain<s> loaded here by `load-data`, after the data file: ">
 <if: the node has no data: "Data: no data file; the domain<s> loaded here by `load-data`: ">
 <`<id>`... into the database<s> `<db>`...> (see "Composition" below).
+<!-- end if -->
+
+<!-- if: the scenario has provider: (Fogbank Cloud, v1.1; capture W4
+     §12). from: scenario.yaml's provider: and each node's provider:,
+     gm/answer-key.yaml's expected_types and saving, and the ladder and
+     prices of tools/gm/fogbank.py. Every figure is the output of the
+     skill's snippet ("The v1.1 items"), copied, never computed by hand.
+     Nothing of a playground or a game: no zone, no ratio but fit's
+     default, no date. The lines read as the snippet prints them,
+     character for character (interfaces §12.4, spec D733): every amount,
+     the budget's included, with two decimals and the currency after it
+     (`850.00 €`), and no gloss in the text. -->
+### Fogbank Cloud
+
+**Account**: <provider.account>; budget <provider.budget.monthly, two
+decimals, the currency after it> a month; price scale <price_scale, or "1
+(the default)" when absent>; billing period <"the calendar month holding
+the hand-over" | "a month from day <d> of the month, from <period_start>">.
+
+<!-- repeat: one row per node with provider:, in the order of nodes, then
+     the bold total row. Type: `<type>` (<cpu> vCPU, <memory> MiB or GiB),
+     the console's figures. Storage: <size> <class>, as written. Compute,
+     Storage price and Month: fogbank.price(type, kind, storage,
+     price_scale)'s compute, storage and total, two decimals, the currency
+     after the figure. Policy: write_policy. Instances: the fault instances
+     on the node, `<id>` (`<fault.id>`), comma-separated; "—" when none. -->
+
+| Server | Kind | Type | Storage | Compute | Storage price | Month | Policy | Instances |
+|---|---|---|---|---|---|---|---|---|
+| `<name>` | <provider.kind> | `<provider.type>` (<cpu> vCPU, <memory>) | <size> <class> | <compute> | <storage> | <total> | <write_policy> | <`<id>` (`<fault.id>`), or —> |
+| **Monthly bill at the planted types** | | | | | | **<sum of Month>** | | |
+
+<!-- the verdict is the budget page's (master spec 9.4): "over" above the
+     budget, "at risk" within 10% under it, "on track" otherwise; every
+     amount with two decimals and the currency after it -->
+Budget: <the monthly bill> a month against <budget.monthly>: <"over" by
+<difference> | "at risk", <difference> under | "on track", <difference>
+under>.
+
+<!-- the forecast at hand-over (master spec 9.2, 9.3; spec D687): the
+     hourly rate is the monthly bill / 730, to the cent -->
+Forecast at hand-over, no change before it: hourly rate <the hourly rate>
+(the monthly bill / 730).
+
+<!-- repeat: one item per period length, 28, 29, 30 and 31 days: the
+     monthly bill × the period's hours / 730, to the cent, with its
+     verdict -->
+- a <days>-day period: <forecast>, <verdict>;
+
+The period's length is the only thing this forecast depends on. The spend
+to date is the hourly rate × the hours from the period's start to the
+hand-over; `gmctl provider status` gives both once the game is handed over.
+
+<!-- if: an instance has saving or expected_types in the answer key.
+     repeat: one row per such instance, in the order of fault_instances:
+     with saving, minus it ("its `saving`"); else with expected_types,
+     plus the first expected type's Month minus the planted type's, the
+     server's kind and storage unchanged ("`<type>` to `<first>`"). The
+     first of expected_types is the answer key's recommendation; a larger
+     one is accepted too, and only the first is priced here. -->
+| Instance | Change | A month |
+|---|---|---|
+| `<id>` | <its `saving` \| `<type>` to `<expected_types[0]>`> | <−saving \| +difference> |
+| **After the expected changes** | | **<result>** |
+
+After the expected changes: <result>, <verdict>.
+<!-- end if -->
+
+<!-- repeat: one block per node with provider.kind managed-db, in the order
+     of nodes. Rows: parameters.set (Status applied), then
+     parameters.pending (Status pending reboot), each in YAML order. Value:
+     as written. At: fogbank.evaluate(formula, type) for a formula, the
+     value repeated otherwise. -->
+#### Managed server `<name>`
+
+| Setting | Value | At `<provider.type>` | Status |
+|---|---|---|---|
+| `<setting>` | `<value or formula, as written>` | <its value at the type> | <applied \| pending reboot> |
+
+Extensions: <provider.extensions, comma-separated, or "none">.
 <!-- end if -->
 
 ### Flows
@@ -546,6 +639,12 @@ Placement and the reservations it was sized with:
 | Node | Host | CPU reserved | Memory reserved | Disk reserved |
 |---|---|---|---|---|
 | `<node>` | `<host>` | <reservations.cpu> | <reservations.memory> | <reservations.disk> |
+<!-- if: the node has provider: (a Fogbank server, v1.1; capture W4
+     §12.3): its reservations at fit's default ratio, 0.5, of its type's
+     CPU and memory, the disk its brick's footprint, as in its node
+     subsection; counted in its host's total row -->
+| `<node>` | `<host>` | <type's cpu × 0.5> | <type's memory × 0.5> (type × 0.5) | <footprint.reservations.disk> |
+<!-- end if -->
 | **Total on `<host>`** | | <sum> of <host cpu> | <sum> of <host memory> | <sum> of <host disk> |
 
 ## 5. Incidents, flaws and defects
@@ -595,7 +694,7 @@ Admitted by a partner on its status page:
 
 > <issues[].complaint, as the players read it>
 
-Covers: <issues[].covers, as fault instance ids and tooling expectation ids><if: covers is [] (v0.5, a false alarm): "none (a false alarm, explained in section 6's "False alarms"; it counts in no score)">.
+Covers: <issues[].covers, as fault instance ids and tooling expectation ids><if: covers is [] (v0.5, a false alarm): "none (a false alarm, explained in section 6's "False alarms"; it counts in no score)"><if: a change of the answer key names this issue (v1.2; W4 §17.4), add "; change `<changes[].id>` (see "Changes")">.
 
 ## 6. Answer key
 
@@ -612,6 +711,13 @@ Longer explanations for feedback: `<notes>`.
 
 - **What is wrong**: <what>
 - **Why it matters**: <why>
+<!-- if: the answer-key entry has expected_types (v1.1; capture W4 §12.3) -->
+- **Expected types**: <expected_types, as `<type>`, comma-separated, the
+  first recommended>, or larger
+<!-- end if -->
+<!-- if: the answer-key entry has saving (v1.1) -->
+- **Saving**: <saving> <provider.budget.currency> a month
+<!-- end if -->
 <!-- if: the scenario has a network overview, the instance's node is a
      customer node and the true overview has an entry for it (v0.6): the
      node's entry lines of
@@ -648,12 +754,25 @@ Acceptable answers:
 
 Sealed check: `<sealed_check.script>`, exit <sealed_check.at_handover> at
 hand-over (0: fixed, 1: present, 3: too soon to tell). <sealed_check.notes>
+<!-- if: the fault definition's sealed_check names on: <parameter> (v1.1;
+     interfaces §10.6), read from its fault.yaml (the scenario's
+     faults/<id>/ first, then the catalog's; the fourth exception) -->
+Run on `<the instance's value of that parameter>` (its `<parameter>`).
+<!-- end if -->
 <!-- if: sealed_check.window is present -->
 Behavioural: judged over a trailing window of <sealed_check.window>,
 against a threshold of <sealed_check.threshold>.
 <!-- end if -->
-<!-- if: sealed_check.judges is present -->
+<!-- if: sealed_check.judges is present and the fault is a purpose fault
+     (its fault.yaml has applies_to.purposes; interfaces §12.3, spec D733) -->
 Judges the purpose's <sealed_check.judges> since the judged moment (the
+hand-over, or the players' `--since`), against a threshold of
+<sealed_check.threshold> violations.
+<!-- end if -->
+<!-- if: sealed_check.judges is present and the fault is not a purpose
+     fault (no applies_to.purposes, as capacity-undersized-server, which
+     judges the runs of the job its instance names) -->
+Judges its job's <sealed_check.judges> since the judged moment (the
 hand-over, or the players' `--since`), against a threshold of
 <sealed_check.threshold> violations.
 <!-- end if -->
@@ -728,8 +847,20 @@ Judged at the final answer, on the report alone: no sealed check.
   add "the data register `<governance.register>` (v0.5; the true
   register, `gm/data-register.yaml`, stays GM side)"><if: the bastion maps
   network-overview.md, add "the network overview
-  `player/network-overview.md`">. It does not carry this document's
+  `player/network-overview.md`"><if: the bastion maps panel.md (v1.2; W4
+  §17.4), add "the game's panel page `player/panel.md`"><if: the bastion
+  maps mapping-v1.md, add "the mapping v1 `player/mapping-v1.md`"><if:
+  the bastion maps legacy-schema.sql or target-schema.sql, add "the
+  schemas `player/legacy-schema.sql` and `player/target-schema.sql`", each
+  mapped one>. It does not carry this document's
   warning, and nothing in it names a hidden fault or an answer.
+<!-- if: scheduled.handouts (v1.2; W4 §17.4) -->
+- **Scheduled handouts**, delivered during play: <`scheduled.handouts[].file`, comma-separated>.
+<!-- end if -->
+<!-- if: the scenario has release folders, releases/<release>/ (v1.2; W4 §17.4) -->
+- **Release folders**, mounted read-only on their nodes and unreadable
+  by `player`: <`releases/<release>/`, comma-separated>.
+<!-- end if -->
 - **Node files**, delivered as Swarm configs:
   <!-- repeat: one item per node with seed files under nodes/ -->
   - `<node>`: <`nodes/<node>/<file>`, one per seed file>
@@ -752,7 +883,8 @@ Judged at the final answer, on the report alone: no sealed check.
 - **GM side** (sealed, never shipped): `gm/answer-key.yaml`,
   `gm/notes.md`<if: governance.register, add ", the true register
   `gm/data-register.yaml`"><if: a network overview, add ", the true
-  overview `gm/network-overview.yaml`">.
+  overview `gm/network-overview.yaml`"><if: mapping sources (v1.2; W4
+  §17.4), add ", the mapping sources <`mapping/v<n>.yaml`, comma-separated>">.
 <!-- if: domains -->
 - **Composition** (GM side, never shipped): `composition.yaml`<if:
   merge.yaml, add ", `merge.yaml`"><if: compose/ has folders, add ", the
@@ -769,6 +901,23 @@ Judged at the final answer, on the report alone: no sealed check.
 <!-- if: the scenario has its own bricks/ or faults/. The bricks first,
      then the faults, each in folder-name order (v0.7, ISS-009 fix 10) -->
 - **Scenario-only bricks and faults**: <`bricks/<id>/`, `faults/<id>/`, comma-separated>
+<!-- end if -->
+
+<!-- if: the answer key has changes: (v1.2; capture W4 §17.1, §17.2).
+     Never filled by hand: the output of the snippet of SKILL.md's "The
+     v1.2 items" goes here, its "## Changes" part. Absent otherwise, with
+     no placeholder line. -->
+## Changes
+
+<the snippet's "## Changes" output>
+<!-- end if -->
+
+<!-- if: scenario.yaml has panel: or scheduled: (v1.2; capture W4 §17.1,
+     §17.3). The snippet's "## Control panel" part. Absent otherwise,
+     with no placeholder line. -->
+## Control panel
+
+<the snippet's "## Control panel" output>
 <!-- end if -->
 
 ## Fake aging

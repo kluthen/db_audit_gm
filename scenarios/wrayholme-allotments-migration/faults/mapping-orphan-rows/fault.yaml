@@ -1,0 +1,100 @@
+# Scenario fault of wrayholme-allotments-migration (v1.2 trap catalogue 2,
+# "Orphan rows"): the legacy schema has no foreign keys; tenancies the
+# committee deleted by hand left their payments behind, which the target's
+# foreign key refuses. A seed-file fault on the legacy data file; its check
+# reads the target, db-new, from db.
+
+# --- Identity ---------------------------------------------------------
+id: mapping-orphan-rows
+version: 0.1.0
+title: child rows whose parent is gone, in a schema without foreign keys
+family: migration
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.7.0"]
+  preconditions:
+    - the legacy table payments (database allotments) has rows whose tenancy_id names no tenancy
+    - the target's society.payments has a foreign key to society.tenancies
+    - the target node, db-new, holds the new schema (society) in the database allotments and admits gm_check from the game network (check-psql --node)
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # in the data from the load
+  fake:
+    support: supported
+    reason: >-
+      rows of the data file, in place from the load; nothing in their evidence depends on the past
+    plant_in: any
+
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters: {}
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: seed-file
+  stage: seed
+  seed_changes:
+    - file: data
+      change: >-
+        tenancies deleted by hand after their payments were taken, the
+        payments left behind
+      lines:
+        - "DELETE FROM tenancies WHERE id % 401 = 0;"
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the payments without a tenancy
+    how: >-
+      psql -d allotments -c "SELECT count(*) FROM payments p WHERE NOT EXISTS
+      (SELECT 1 FROM tenancies t WHERE t.id = p.tenancy_id)"
+    shows: "48"
+  - where: node
+    source: the target's foreign key, after a load with it NOT VALID or dropped
+    how: psql -h db-new -d allotments -c 'ALTER TABLE society.payments VALIDATE CONSTRAINT payments_tenancy_id_fkey'
+    shows: violates foreign key constraint, Key (tenancy_id)=(...) is not present in table "tenancies"
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names the payments whose tenancy is gone (48), found before the load or
+    when the foreign key refused them, and that the legacy schema had no
+    foreign key to prevent them.
+  fix: >-
+    society.payments is loaded with its foreign key to society.tenancies
+    present and validated, the orphan payments rejected and listed in the
+    report (or raised as an open question); never the constraint dropped or
+    left NOT VALID, never invented tenancies.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Move the payments into the new schema, losing none.

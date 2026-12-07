@@ -8,7 +8,7 @@ description: Use whenever a db_audit_gm scenario's README.md (the scenario docum
 A scenario's `README.md` is its **scenario document**: the readable whole
 of the scenario, for the GM and the lead. It is **generated** from the two
 authoritative files, `scenario.yaml` and `gm/answer-key.yaml`, with this
-skill's [template](template.md). This is its **v0.7 version**, expected
+skill's [template](template.md). This is its **v1.2 version**, expected
 to evolve as games are played; when a game shows the document
 is missing something, change the template and this skill together, and
 the [format skill](../scenario-format/SKILL.md)'s templates first if the
@@ -41,7 +41,15 @@ and v0.7's (ISS-009, `issues/ISS-009_20261120_scenario_document_template_gaps.md
 a node's options and standbys, a non-database node's jobs, the weekdays,
 fake aging's measured figures, where the composed domains load, the
 effective aging minimum, and calls earlier left unwritten; see "The v0.7
-items" below). The template's sections follow the keys of the
+items" below) and v1.1's (`specs/versions/v1.1/master-spec.md` 11, with
+capture W4, `specs/versions/v1.1/fogbank-interfaces.md` §12: the
+"Fogbank Cloud" subsection, a server's resources line and placement row,
+an instance's expected types, saving and the node its sealed check runs
+on; see "The v1.1 items (Fogbank Cloud)" below) and v1.2's
+(`specs/versions/v1.2/master-spec.md` 12, with capture W4,
+`specs/versions/v1.2/panel-interfaces.md` §17: the "Changes" and
+"Control panel" sections, a node's engine, the difficulty's changes and
+the starter pack's v1.2 files; see "The v1.2 items" below). The template's sections follow the keys of the
 format skill's
 [scenario.yaml](../scenario-format/templates/scenario.yaml) and
 [answer-key.yaml](../scenario-format/templates/answer-key.yaml) templates,
@@ -80,6 +88,14 @@ so the document is filled field by field.
   node's seed `crontab`, a fault definition's `aging.minimum` or
   `option_absent`, or a `service-times.yaml` or `wal-rate.yaml` added or
   removed; in the same change.
+- After a change to what the v1.1 items read (a scenario with
+  `provider:`): `tools/gm/fogbank.py`'s ladder or prices, a server
+  brick's `footprint.reservations.disk`, or a fault definition's
+  `sealed_check.on`; in the same change.
+- After a change to what the v1.2 items read (a scenario with
+  `panel:`, `scheduled:` or `changes:`): a mapping source
+  `mapping/v<n>.yaml`, or `tools/gm/panelspec.py`'s templates or
+  texts; in the same change.
 - Before deploying, when `README.md` is missing or does not match the
   authoritative files (its scenario version, or any value, differs).
 - After this template changes, for the scenarios the GM is about to use.
@@ -118,7 +134,18 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
    seed `jobs.yaml` and the `shapes:` and keys of its seed
    `schedule.yaml`, and a non-database node's seed `crontab` (see "The
    v0.7 items" below). The measured figures of "Fake aging" are read
-   from the folder listing alone.
+   from the folder listing alone. From v1.1, in a scenario with
+   `provider:`: the ladder and prices of `tools/gm/fogbank.py`, through
+   the snippet of "The v1.1 items (Fogbank Cloud)" below, a server's
+   brick `footprint.reservations.disk`, and a fault definition's
+   `sealed_check.on`; and in any scenario, for a check that judges runs
+   or triggers, whether its fault definition has `applies_to.purposes`.
+   From v1.2, the "Changes" and "Control panel" sections come from the
+   snippet of "The v1.2 items" below, which reads the scenario through
+   `model.load_scenario`, the expanded panel (`panelspec.expand`), the
+   answer key's `panel:` and `changes:` as loaded, `Scenario.scheduled`
+   and the mapping sources (`mapping.load_sources`, `revision`,
+   `revision_lines`); a node's engine is the pin as loaded.
 3. **Copy [template.md](template.md)** to `scenarios/<id>/README.md` and
    fill it top to bottom. Each section names the keys it comes from.
    Repeat a block once per entry where its comment says so, in the order
@@ -171,6 +198,19 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
      row per instance (support, or "not assessed"), the full selection's
      tail and anchor, or "not assessed", the setup time or "not measured",
      and the limits that hold with the instances each touches;
+   - from v1.1, in a scenario with `provider:`: the Fogbank Cloud
+     subsection with every server, its row's figures as the snippet
+     printed them, the budget line, the four periods' forecasts, every
+     instance with `saving` or `expected_types` in the expected changes,
+     and each `managed-db` server's parameter set and extensions; each
+     server's resources line and placement row; each instance's expected
+     types, saving and `Run on` line; in a scenario without it, none of
+     these;
+   - from v1.2: every change with its table, its end state and, for a
+     mapping, its revisions; every expanded button with its actions and
+     its GM side; every scheduled delivery; every node's engine in the
+     Nodes table; the difficulty's changes; in a scenario with neither
+     `changes:`, `panel:` nor `scheduled:`, neither section;
    - every value matches its key (versions pinned, knobs' initial values
      and envelopes, reservations, placement);
    - each file path it names exists in the folder (`local/` excepted: it
@@ -286,7 +326,10 @@ the v0.3 document, unchanged.
   see them here.
 - **A check judging runs or triggers**: under the sealed check, what it
   judges (`runs` or `triggers`) since the judged moment and its threshold,
-  as the answer key writes them.
+  as the answer key writes them: "Judges the purpose's ..." for a purpose
+  fault (its `fault.yaml` has `applies_to.purposes`), "Judges its job's
+  ..." for any other, as `capacity-undersized-server`, which judges the
+  runs of the job its instance names (v1.1 interfaces §12.3, spec D733).
 
 ## The v0.5 items
 
@@ -530,6 +573,408 @@ row shows, by its `where`, `source` and `how`:
 A row no evidence reads gets "none of this scenario's evidence". The rule
 judges where the evidence reads, not whether the instance is eligible: a
 refused or not assessed instance is listed as any other.
+
+## The v1.1 items (Fogbank Cloud)
+
+Capture W4 (`specs/versions/v1.1/fogbank-interfaces.md` §12; spec D729),
+for a scenario with a top-level `provider:`. **A scenario without one gets
+the document it got before, byte for byte**: every line below sits in a
+template block that only a scenario with servers fills, and no section is
+renumbered.
+
+- **`### Fogbank Cloud`**, a subsection of section 3, after the per-node
+  subsections and before `### Flows`: the account line; the servers
+  table, one row per node with `provider:` in the order of `nodes`, and
+  the bold monthly bill; the budget line with the budget page's verdict
+  ("over" above the budget, "at risk" within 10% under it, "on track"
+  otherwise); the forecast at hand-over for a 28-, 29-, 30- and 31-day
+  period, with the hourly rate and the line on the spend to date; the
+  bill after the expected changes, one row per instance with `saving`
+  (minus it) or `expected_types` (plus the first type's price minus the
+  planted one's); and per `managed-db` server its parameter set, each
+  setting at the type, `applied` or `pending reboot`, and its
+  extensions. It reads `scenario.yaml`'s `provider:` blocks, the answer
+  key's `expected_types` and `saving`, and `tools/gm/fogbank.py`'s ladder
+  and prices: nothing of a playground or a game (no zone, no ratio but
+  fit's default, no date).
+- **A server's node subsection** has no `resources:` to show: its
+  Resources table becomes one line, the limits its type's CPU and memory,
+  the reservations the playground's ratio of them (`fit
+  --reservation-ratio`, default 0.5), the disk its brick's
+  `footprint.reservations.disk` (read from the pinned `brick.yaml`, for
+  this alone), never the allocation. Its knobs table stays: the envelopes
+  bound the parameter set.
+- **Section 4's placement table**: a server's row shows its reservations
+  at fit's default ratio, 0.5, "(type × 0.5)" after the memory, and they
+  count in its host's total row.
+- **Section 6**, per instance: **Expected types** (the first recommended,
+  "or larger") and **Saving** (with the currency, a month) after **Why it
+  matters** when the answer key has them; and after the sealed check's
+  line, "Run on `<node>` (its `<parameter>`)." when the fault's
+  definition names `sealed_check.on` (interfaces §10.6), read from its
+  `fault.yaml` as the fourth exception; and its judges line names a
+  job's runs as its job's when the fault is no purpose fault (spec D733).
+
+**The figures are never computed by hand.** Run this from the
+repository's root, with the scenario folder as its argument, and copy its
+output into the Fogbank Cloud subsection; it prices through
+`fogbank.price` and `fogbank.evaluate`, rounding half up to the cent
+(interfaces §3):
+
+```sh
+python3 - scenarios/<id> <<'PY'
+import decimal, sys
+from fractions import Fraction
+import yaml
+from tools.gm import fogbank
+
+folder = sys.argv[1]
+with open(f"{folder}/scenario.yaml") as fh:
+    sc = yaml.safe_load(fh)
+with open(f"{folder}/gm/answer-key.yaml") as fh:
+    key = yaml.safe_load(fh)
+pv = sc["provider"]
+cur, scale = pv["budget"]["currency"], pv.get("price_scale")
+budget = Fraction(str(pv["budget"]["monthly"]))
+ladder = fogbank.ladder()
+
+def cents(x):                       # interfaces §3: half up, to the cent
+    d = decimal.Decimal(x.numerator) / decimal.Decimal(x.denominator)
+    return Fraction(d.quantize(decimal.Decimal("0.01"), rounding=decimal.ROUND_HALF_UP))
+
+def money(x):
+    return f"{float(x):,.2f}".replace(",", " ") + f" {cur}"
+
+def verdict(x):                     # master spec 9.4
+    if x > budget:
+        return f'"over" by {money(x - budget)}'
+    word = "at risk" if x >= budget * Fraction(9, 10) else "on track"
+    return f'"{word}", {money(budget - x)} under'
+
+def month(type_, p):
+    return fogbank.price(type_, p["kind"], p.get("storage"), scale)
+
+def words(t):
+    mib = ladder[t].memory_mib
+    mem = f"{mib // 1024} GiB" if mib % 1024 == 0 else f"{mib} MiB"
+    return f"`{t}` ({ladder[t].cpu:g} vCPU, {mem})"
+
+servers = {n["name"]: n for n in sc["nodes"] if n.get("provider")}
+insts = sc.get("fault_instances") or []
+start = pv.get("period_start")
+period = (f"a month from day {int(str(start)[8:10])} of the month, from {start}"
+          if start else "the calendar month holding the hand-over")
+print(f"**Account**: {pv['account']}; budget {money(budget)} a month; price scale "
+      f"{scale if scale is not None else '1 (the default)'}; billing period {period}.")
+print("\n| Server | Kind | Type | Storage | Compute | Storage price | Month | Policy | Instances |")
+print("|---|---|---|---|---|---|---|---|---|")
+total = Fraction(0)
+for name, n in servers.items():
+    p, st = n["provider"], n["provider"].get("storage") or {}
+    pr = month(p["type"], p)
+    total += Fraction(str(pr.total))
+    on = ", ".join(f"`{i['id']}` (`{i['fault']['id']}`)"
+                   for i in insts if i["node"] == name) or "—"
+    print(f"| `{name}` | {p['kind']} | {words(p['type'])} | {st.get('size')} "
+          f"{st.get('class')} | {money(pr.compute)} | {money(pr.storage)} | "
+          f"{money(pr.total)} | {n['write_policy']} | {on} |")
+print(f"| **Monthly bill at the planted types** | | | | | | **{money(total)}** | | |")
+print(f"\nBudget: {money(total)} a month against {money(budget)}: {verdict(total)}.")
+print(f"\nForecast at hand-over, no change before it: hourly rate "
+      f"{money(cents(total / 730))} (the monthly bill / 730).")
+for days in (28, 29, 30, 31):
+    f = cents(total * days * 24 / 730)
+    print(f"- a {days}-day period: {money(f)}, {verdict(f)};")
+answers = {a["instance"]: a for a in key.get("instances") or []}
+after, rows = total, []
+for i in insts:
+    a, p = answers.get(i["id"], {}), servers.get(i["node"], {}).get("provider")
+    if "saving" in a:
+        delta, why = -Fraction(str(a["saving"])), "its `saving`"
+    elif a.get("expected_types") and p:
+        to = a["expected_types"][0]
+        delta = (Fraction(str(month(to, p).total))
+                 - Fraction(str(month(p["type"], p).total)))
+        why = f"`{p['type']}` to `{to}`"
+    else:
+        continue
+    after += delta
+    rows.append(f"| `{i['id']}` | {why} | {'+' if delta >= 0 else '−'}{money(abs(delta))} |")
+if rows:
+    print("\n| Instance | Change | A month |\n|---|---|---|\n" + "\n".join(rows))
+    print(f"| **After the expected changes** | | **{money(after)}** |")
+    print(f"\nAfter the expected changes: {money(after)}, {verdict(after)}.")
+for name, n in servers.items():
+    p = n["provider"]
+    if p["kind"] != "managed-db":
+        continue
+    print(f"\n#### Managed server `{name}`\n")
+    print(f"| Setting | Value | At `{p['type']}` | Status |\n|---|---|---|---|")
+    params = p.get("parameters") or {}
+    for block, status in (("set", "applied"), ("pending", "pending reboot")):
+        for k, v in (params.get(block) or {}).items():
+            at = fogbank.evaluate(v, p["type"]) if fogbank.is_formula(v) else v
+            print(f"| `{k}` | `{v}` | {at} | {status} |")
+    print(f"\nExtensions: {', '.join(p.get('extensions') or []) or 'none'}.")
+PY
+```
+
+On Fogbank's example (`skerrow-ferries-cloud`) it prints a monthly bill of
+1 014.00 €, "over" by 164.00 € against a budget of 850 €, 1 000.11 € for a
+30-day period, and 393.00 € after the expected changes. Regenerate the
+document when `tools/gm/fogbank.py`'s ladder or prices change, for every
+scenario with servers.
+
+## The v1.2 items (engines, the control panel, changes)
+
+Capture W4 (`specs/versions/v1.2/panel-interfaces.md` §17; spec D815).
+Two unnumbered top-level sections, `## Changes` then `## Control
+panel`, after section 7 and before `## Fake aging`, which stays last; no
+numbered section is renumbered and no anchor of sections 1 to 7 moves.
+`## Changes` is present when the answer key has `changes:`; `## Control
+panel` when `scenario.yaml` has `panel:` or `scheduled:` (the panel's
+loop delivers the scheduled handouts and releases with or without
+buttons). Otherwise each is absent, with no placeholder line: **a
+scenario with neither gets the document it got before, apart from the
+lines below.** Both are GM-side material, as the whole document: the
+player texts (labels, descriptions, confirmations, acknowledgements,
+announcements) are quoted beside the GM side, and nothing here reaches
+the bastion.
+
+- **Section 1, Difficulty**: with changes, "score <score> (<n> fault
+  instances, and <c> change(s) counting three each)" (master spec 7.3,
+  `model.CHANGE_DIFFICULTY`).
+- **Section 3, the Nodes table**: for a brick with `engines:`, the
+  Brick column reads `` `<id>` <version>, engine <engine> `` (the engine
+  as loaded, the brick's default filled in), and `` `<id>` <version>,
+  engine <engine>, pair <pair> `` for a pair pin; a brick without
+  `engines:` as before.
+- **Section 5, an issue a change names**: its Covers line ends with
+  "; change `<id>` (see "Changes")".
+- **Section 7**: the starter pack names, when the bastion maps them, the
+  game's panel page `player/panel.md`, the mapping v1
+  `player/mapping-v1.md` and the schemas `player/legacy-schema.sql` and
+  `player/target-schema.sql`; with `scheduled:` handouts, an item
+  **Scheduled handouts**, delivered during play, each `<file>`; with
+  release folders, an item **Release folders**, mounted read-only on
+  their nodes and unreadable by `player`, each `releases/<release>/`;
+  and the GM side adds the mapping sources, `mapping/v<n>.yaml`.
+
+**The two sections are never expanded by hand.** Run this from the
+repository's root, with the scenario folder as its argument, and copy
+its output in place of the template's "Changes" and "Control panel"
+blocks. It reads the scenario through `model.load_scenario`, the panel
+through `panelspec.expand`, the answer key's `panel:` and `changes:` as
+loaded, `Scenario.scheduled`, and the revisions through
+`mapping.load_sources`, `revision` and `revision_lines`, which write
+nothing. A computed choice prints as its token, never resolved: the
+document holds no date of a game.
+
+```sh
+python3 - scenarios/<id> <<'PY'
+import sys
+import yaml
+from pathlib import Path
+from tools.gm import model, panelspec, mapping
+
+folder = Path(sys.argv[1])
+sc = model.load_scenario(folder)
+key, data = sc.answer_key, sc.data
+panel = panelspec.expand(sc)
+sched = sc.scheduled
+insts = {i["id"]: i for i in data.get("fault_instances") or []}
+issues = {i["id"]: i for i in data.get("issues") or []}
+gm_panel = key.get("panel") or {}
+changes = key.get("changes") or []
+code = lambda x: f"`{x}`"
+EXITS = "(0: fixed, 1: present, 3: too soon to tell)"
+ACCEPT = ("diagnosis", "proposal", "fix", "improvement")
+
+def action_text(a):
+    words = [a["action"], *a["args"], *(f"{k}={v}" for k, v in a["options"].items())]
+    return code(" ".join(str(w) for w in words))
+
+def choice_text(c):
+    if not c:
+        return "—"
+    v = c["values"]
+    vals = f"computed: {v['computed']}" if isinstance(v, dict) else ", ".join(v)
+    return f"{code(c['name'])} ({c['label']}): {vals}"
+
+path_step = {}
+for ch in changes:
+    for n, b in enumerate(ch.get("panel_path") or [], 1):
+        path_step.setdefault(b, []).append(f"step {n} of change {code(ch['id'])}'s panel path")
+
+if changes:
+    print("## Changes\n")
+    print("What the players are asked to change (the answer key's `changes:`). Judged at the "
+          "final answer by `gmctl check`: one line per end-state check, then the downtime "
+          "line; the figures are the local implementation's, never this document's.")
+    for ch in changes:
+        fr, to, cons = ch.get("from"), ch.get("to"), ch.get("constraints") or {}
+        print(f"\n### Change {code(ch['id'])}: {code(ch['kind'])}, issue {code(ch['issue'])}\n")
+        print("| Item | Value |\n|---|---|")
+        side = lambda e: f"{code(e['node'])}, engine {e['engine']}" if e else "—"
+        print(f"| From | {side(fr)} |\n| To | {side(to)} |")
+        print(f"| Methods accepted | {', '.join(code(m) for m in ch['methods_accepted'])} |")
+        w = cons.get("window")
+        win = f"{code(w['start'])} to {code(w['end'])}" if w else "none"
+        print(f"| Window | {win} |")
+        d = cons.get("downtime")
+        if d:
+            reads = (f"reads on {', '.join(code(n) for n in d['consumers'])}"
+                     if d.get("consumers") else "reads not measured")
+            deg = (f"degraded above a p99 of {d['degraded_p99_ms']} ms"
+                   if d.get("degraded_p99_ms") is not None else "degraded time listed, not judged")
+            dt = (f"budget {d['budget']} s, best {d['best']} s; writes on "
+                  f"{', '.join(code(n) for n in d['producers'])}; {reads}; {deg}")
+        else:
+            dt = "not measured"
+        print(f"| Downtime | {dt} |")
+        print(f"| Data loss | {cons.get('data_loss') or 'none'} |")
+        print(f"| Keep | {'; '.join(cons.get('keep') or []) or 'nothing named'} |")
+        print(f"| Deliverables | {', '.join(ch['deliverables'])} |")
+        pp = ch.get("panel_path") or []
+        links = " → ".join(f"[{code(b)}](#button-{b})" for b in pp)
+        print(f"| Panel path | {links or 'none: not through the panel'} |")
+        covers = issues.get(ch["issue"], {}).get("covers") or []
+        traps = ", ".join(f"{code(i)} ({code(insts[i]['fault']['id'])})" for i in covers)
+        print(f"| Traps | {traps or 'none'} |")
+        if fr is None and to is None:
+            print("\nPlan only: judged on the report alone; no end state is checked and no "
+                  "downtime measured.")
+        elif ch.get("end_state"):
+            print("\nEnd state, sealed change checks (§15.1), in order:\n")
+            print("| Check | Runs on | At hand-over | Notes |\n|---|---|---|---|")
+            for e in ch["end_state"]:
+                on = code(e["on"]) if e.get("on") else f"{code(to['node'])} (the default)"
+                print(f"| {code(e['script'])} | {on} | {e['at_handover']} {EXITS} | "
+                      f"{e.get('notes') or '—'} |")
+        acc = ch.get("acceptable") or {}
+        print("\nAcceptable answers:\n")
+        for k in [*ACCEPT, *(k for k in acc if k not in ACCEPT)]:
+            if acc.get(k):
+                print(f"- **{k.capitalize()}**: {' '.join(str(acc[k]).split())}")
+        if ch["kind"] == mapping.SCHEMA_MAPPING:
+            sources = mapping.load_sources(folder)
+            last = sources[max(sources)][0]
+            handouts = {h["file"]: h for h in sched["handouts"]}
+            print("\n#### Mapping\n")
+            print(f"- Sources, GM side: {', '.join(code(mapping.source_rel(n)) for n in sources)}.")
+            hs = [f"{code(mapping.FIRST_HANDOUT)} (the bastion's seed file "
+                  f"{code(mapping.FIRST_SEED)}, also at `/docs/mapping-v1`)"]
+            for n in list(sources)[1:]:
+                rel = mapping.handout_rel(n)
+                h = handouts.get(rel)
+                at = code(f"handover+{h['at']}m") if h else None
+                hs.append(f"{code(rel)}, " + (f"delivered by the scheduled handout {code(h['id'])} "
+                          f"at {at}" if h else "not scheduled"))
+            print(f"- Handouts: {'; '.join(hs)}.")
+            db = last.get("databases") or {}
+            print(f"- Databases: {code(db.get('from'))} → {code(db.get('to'))}, from the last source.")
+            ns = list(sources)
+            if len(ns) > 1:
+                print("- Revisions:\n\n  ```")
+                for a, b in zip(ns, ns[1:]):
+                    for line in mapping.revision_lines(mapping.revision(sources[a][0], sources[b][0]), a, b):
+                        print(f"  {line}")
+                print("  ```\n")
+            print("- Reference migration: `gmctl mapping reference`, at setup before the snapshot "
+                  "and again at `gmctl check` (O366's default); its runs are in the local "
+                  f"implementation's `reference-{ch['id']}.yaml`, never in this document.")
+
+if panel or data.get("scheduled"):
+    print("\n## Control panel\n")
+    if panel:
+        print("The players' control panel (`scenario.yaml`'s `panel:`, expanded; the GM side "
+              "from the answer key's `panel:`). The players' page is `player/panel.md`, served "
+              "at `/docs/panel-game` and generated by the `control-panel` skill; the generic "
+              "page is served at `/docs/panel`.")
+        btns = panel["buttons"]
+        print("\n### Teams\n\n| Team | Name | Buttons |\n|---|---|---|")
+        for t, name in panel["teams"].items():
+            print(f"| {code(t)} | {name} | "
+                  f"{', '.join(code(b['id']) for b in btns if b['team'] == t) or '—'} |")
+        print("\n### States\n")
+        st = panel["states"]
+        if st["names"]:
+            print(f"Initial: {code(st['initial'])}.\n\n| State | Name |\n|---|---|")
+            for s, name in st["names"].items():
+                print(f"| {code(s)} | {name} |")
+        else:
+            print("None: every button is stateless.")
+        print("\n### Buttons\n")
+        print("| Button | Team | Label | From | Choice | Valid in | Moves to | Repeatable "
+              "| Confirm | Delay |\n|---|---|---|---|---|---|---|---|---|---|")
+        yn = lambda x: "yes" if x else "no"
+        for b in btns:
+            vi = b["valid_in"] if b["valid_in"] == "any" else ", ".join(code(s) for s in b["valid_in"])
+            frm = f"template {code(b['template'])}" if b["template"] else "scenario"
+            delay = f"{b['delay']} s" if b["delay"] else "0"
+            print(f"| {code(b['id'])} | {code(b['team'])} | {b['label']} | {frm} | "
+                  f"{choice_text(b['choice'])} | {vi} | "
+                  f"{code(b['moves_to']) if b['moves_to'] else '— (stateless)'} | "
+                  f"{yn(b['repeatable'])} | {yn(b['confirm'])} | {delay} |")
+        for b in btns:
+            print(f"\n#### Button {code(b['id'])}\n")
+            print(f"- **Description**: {' '.join(b['description'].split())}")
+            if b["confirm"]:
+                print(f"- **Confirm**: {b['confirm']}")
+            print("- **Actions**, in order:")
+            for a in b["actions"]:
+                print(f"  - {action_text(a)}")
+            ack = b["ack"]
+            print(f"- **Acknowledgements**: running \"{ack['running']}\"; done \"{ack['done']}\"; "
+                  f"failed \"{ack['failed']}\"")
+            if b["holds"]:
+                print(f"- **Holds**: {', '.join(code(h) for h in b['holds'])}")
+            g = gm_panel.get(b["id"])
+            if g is None:
+                print("- **GM side**: none.")
+            else:
+                vw = ", ".join(f"{code(v['script'])} on {code(v['on'])}" for v in g["valid_when"])
+                ex = (yaml.safe_dump(g["expected"], default_flow_style=True, width=10**6).strip()
+                      if g.get("expected") else None)
+                print(f"- **GM side**: **Valid when** {vw or 'none'}; **Expected** "
+                      f"{code(ex) if ex else 'none'}; **Judged** {g.get('judged') or 'not judged'}")
+            for line in path_step.get(b["id"], []):
+                print(f"- **In a panel path**: {line}")
+    else:
+        print("No buttons: the scenario declares no `panel:`. The panel's loop still delivers "
+              "the scheduled handouts and releases below.")
+    print("\n### Scheduled handouts and releases\n")
+    rows = []
+    for h in sched["handouts"]:
+        at = code(f"handover+{h['at']}m")
+        rows.append(f"| {code(h['id'])} | handout | {at} | "
+                    f"{code(h['file'])}, delivered as `~/{h['name']}`; announced: "
+                    f"\"{h['announce']}\" |")
+    for r in sched["releases"]:
+        apps = ", ".join(code(a) for a in r["apps"])
+        at = code(f"handover+{r['at']}m")
+        rows.append(f"| {code(r['id'])} | release | {at} | "
+                    f"{code(r['release'])} to {apps} ("
+                    + ", ".join(code(f"releases/{r['release']}/{a}/") for a in r["apps"]) + ") |")
+    if rows:
+        print("| Id | Kind | At | What |\n|---|---|---|---|\n" + "\n".join(rows))
+    else:
+        print("None scheduled.")
+    print("\nDue at the first hand-over plus `at` (§10.5); a release is held on a frozen node "
+          "and deployed once it is unfrozen.")
+PY
+```
+
+On `tools/tests/fixtures/fixture-change` it prints the change
+`orders-new-schema` (budget 300 s, best 30 s, writes on `producer`), its
+end state `checks/rows-match.sh` on `db` (the default), the mapping's
+revision `mapping v1 -> v2` and, with no `panel:`, the "No buttons" line
+and the scheduled handout `mapping-v2`; on `fixture-panel`, two teams,
+the `cutover` template's five buttons then `run-job` and `run-report`,
+and "None scheduled.". Regenerate the document after any change to
+`panel:`, `scheduled:`, `changes:`, the answer key's `panel:` or a
+mapping source, and after `tools/gm/panelspec.py`'s templates or texts
+change, for every scenario with a panel.
 
 ## What it does not describe
 

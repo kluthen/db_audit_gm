@@ -14,7 +14,7 @@ severity: high
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.1.0", "0.1.1", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"]
+      versions: ["0.1.0", "0.1.1", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.7.0"]
   preconditions:                    # v0.5 (master spec 6.4): widened from "no standby in the
                                     #   topology"
     - >-
@@ -27,6 +27,20 @@ applies_to:
 aging:
   technique: real-time
   minimum: 0m                       # the evidence shows at once (a restored state, D160)
+  fake:                             # v0.6 master spec 6.3, 9.5; assessed for v1.2 chunk 14
+    support: supported
+    reason: >-
+      the slot is state planted after the data load, before the fill, so
+      it holds back every WAL segment the fill writes and clean-restart's
+      padding adds, as a slot left since T0 does
+    plant_in: any
+# The history signature (master spec 9.5): no overlay. A postgres-exporter
+# watching the node reads the slot through its replication_slot collector;
+# the slot exists from T0, so its series hold over the whole forged past at
+# the tail's level (flat, where the real retained WAL grows: unmeasured, no
+# covered scenario has an exporter on such a node yet).
+history:
+  - kind: none
 
 # --- Parameters the scenario sets -------------------------------------
 parameters:

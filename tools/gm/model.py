@@ -34,7 +34,9 @@ NAME_RE = re.compile(r"^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$")   # Kubernetes-style 
 PLACEHOLDER_RE = re.compile(r"<[^<>\n]*[A-Za-z0-9][^<>\n]*>")
 WRITE_POLICIES = ("fixable", "report-only", "no-access")
 ORIGINS = ("hand-written", "from-brief", "gm-designed")
-RESOLUTION_KINDS = ("report", "propose", "fix", "improve")
+RESOLUTION_KINDS = ("report", "propose", "fix", "improve", "change")   # v1.2: change (7.1)
+FAULT_RESOLUTION_KINDS = ("report", "propose", "fix", "improve")      # a fault's resolutions
+CHANGE_RESOLUTION = "change"
 MAX_SESSION_MINUTES = 240
 
 # Parameter shapes, mounted companion material, receiving declarations and
@@ -297,7 +299,7 @@ def template_schema(template_name, templates_dir=TEMPLATES_DIR):
 
 def _item_label(item, index):
     if isinstance(item, dict):
-        for key in ("name", "id", "setting", "instance", "key", "issue"):
+        for key in ("name", "id", "setting", "instance", "key", "issue", "engine"):
             if isinstance(item.get(key), (str, int)):
                 return str(item[key])
     return str(index)
@@ -527,10 +529,208 @@ class Definition:
     dir: Path
     data: dict
     source: str                     # scenario | catalog
+    engine: str = None              # a brick's: the node's engine, the default filled in (capture W1 §1.2)
+    pair: str = None                # a brick's: the pair pin's second engine
 
     @property
     def file(self):
         return self.dir / f"{self.kind}.yaml"
+
+    @property
+    def engine_entry(self):
+        """The `engines:` entry of `engine`; None for a brick without engines:
+        or a fault (capture W1 §1.2)."""
+        if self.kind != "brick" or self.engine is None:
+            return None
+        return brick_engines(self.data).get(self.engine)
+
+
+# --- Engines (v1.2 master spec 5.2 to 5.4; capture W1 §1) ------------------
+
+ENGINE_STATUSES = ("current", "supported", "legacy", "retired")
+ENGINE_SOURCE_KINDS = ("pgdg", "pgdg-archive")
+ENGINE_ID_RE = re.compile(r"^\d+(\.\d+)*$")
+ENGINE_COMPARISON_RE = re.compile(r"^\s*(>=|<=|==|>|<)\s*(\d+(?:\.\d+)*)\s*$")
+ENGINE_BUILD_ARG_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
+ENGINE_RESERVED_BUILD_ARGS = ("ENGINE", "ENGINE_SOURCE")   # the build's own (capture W1 §2.2)
+PAIR_BUILD_ARG = "PAIR"             # a pair's build arguments: PAIR, PAIR_SOURCE, PAIR_<NAME>
+                                    #   (capture W3 §14.1)
+IMAGE_SUFFIX_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
+ENGINE_TOKEN = "{engine}"           # a volume path's token for the node's engine (capture W1 §2.3)
+
+
+def engine_id(value):
+    """An engine id as a string (`13` read as "13", `9.6` as "9.6"), or None
+    when the value is not a dotted number (capture W1 §1.1)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        value = str(value)
+    return value if isinstance(value, str) and ENGINE_ID_RE.match(value) else None
+
+
+def engine_key(engine):
+    """An engine id as a version tuple: "9.6" < "13"."""
+    return tuple(int(part) for part in str(engine).split("."))
+
+
+def has_engines(brick_data):
+    """Whether a brick declares `engines:` (master spec 5.2)."""
+    return isinstance(_dict(brick_data).get("engines"), list)
+
+
+def brick_engines(brick_data):
+    """A brick's `engines:` entries by engine id, in the brick's order; {}
+    for a brick without engines: (its one engine is implicit)."""
+    entries = _dict(brick_data).get("engines")
+    out = {}
+    for entry in entries if isinstance(entries, list) else []:
+        eid = engine_id(_dict(entry).get("engine"))
+        if eid is not None and eid not in out:
+            out[eid] = entry
+    return out
+
+
+def default_engine(brick_data):
+    """A brick's default engine: technology.default_engine with engines:,
+    else its implicit engine, str(technology.version) (spec D774)."""
+    technology = _dict(_dict(brick_data).get("technology"))
+    if has_engines(brick_data):
+        return engine_id(technology.get("default_engine"))
+    version = technology.get("version")
+    return engine_id(version) or (str(version) if isinstance(version, str) else None)
+
+
+def brick_pin(definition):
+    """A node's brick pin as recorded: {id, version, engine}, plus pair when
+    set (capture W1 §1.2, §1.3)."""
+    pin = {"id": definition.id, "version": definition.version, "engine": definition.engine}
+    if definition.pair is not None:
+        pin["pair"] = definition.pair
+    return pin
+
+
+def engine_range_problem(spec):
+    """Why an engine range (a list of engine ids, or comparisons joined by
+    commas: ">=15", ">=13,<17") is not one, or None (capture W1 §1.2)."""
+    if isinstance(spec, list):
+        if not spec:
+            return "an empty list (leave engines: out for every engine)"
+        bad = [e for e in spec if engine_id(e) is None]
+        if bad:
+            return f"{bad[0]!r} is not an engine id (a dotted number, \"13\")"
+        return None
+    if not isinstance(spec, str):
+        return (f"{spec!r} is neither a list of engines nor a range string (\">=15\", "
+                "\">=13,<17\")")
+    for part in spec.split(","):
+        if not ENGINE_COMPARISON_RE.match(part):
+            return (f"{spec!r}: {part.strip()!r} is not a comparison (>=, >, <=, < or == and an "
+                    "engine, \">=15\")")
+    return None
+
+
+_ENGINE_OPS = {">=": lambda a, b: a >= b, ">": lambda a, b: a > b,
+               "<=": lambda a, b: a <= b, "<": lambda a, b: a < b,
+               "==": lambda a, b: a == b}
+
+
+def engine_in_range(engine, spec):
+    """Whether an engine is in a range (absent: every engine); the one test
+    for a fault's applies_to.bricks[].engines, a domain's engines: and the
+    catalogue (capture W1 §1.2). A malformed range holds no engine."""
+    if spec is None:
+        return True
+    eid = engine_id(engine)
+    if eid is None or engine_range_problem(spec) is not None:
+        return False
+    if isinstance(spec, list):
+        return eid in {engine_id(e) for e in spec}
+    for part in spec.split(","):
+        op, bound = ENGINE_COMPARISON_RE.match(part).groups()
+        if not _ENGINE_OPS[op](engine_key(eid), engine_key(bound)):
+            return False
+    return True
+
+
+# --- Images (v1.2 master spec 5.3; capture W1 §2.1, §2.2) -------------------
+
+def image_repository(image):
+    """An image reference up to its tag's `:` (the registry's port kept)."""
+    head, _, last = str(image).rpartition("/")
+    return f"{head}/{last.split(':', 1)[0]}" if head else last.split(":", 1)[0]
+
+
+def image_tag(image):
+    """An image reference's tag, or None when it has none."""
+    last = str(image).rpartition("/")[2]
+    return last.split(":", 1)[1] if ":" in last else None
+
+
+def _image_suffix(definition):
+    suffix = _dict(definition.engine_entry).get("image_suffix")
+    if not isinstance(suffix, str) or not suffix:
+        raise GmError(f"brick {definition.id} {definition.version}: engine {definition.engine} "
+                      "has no image_suffix: no image tag for it")
+    return suffix
+
+
+def _current_pin(definition):
+    """Whether the pin is a brick without engines: or its current engine
+    alone: its image keeps brick.yaml's `image`."""
+    return not has_engines(definition.data) or (
+        definition.pair is None and definition.engine == default_engine(definition.data))
+
+
+def image_key(definition):
+    """The one image of a node's pin (capture W1 §2.1): a brick without
+    engines:, and the current engine, keep brick.yaml's `image`; another
+    engine is `<repository>:<version>-<image_suffix>`; a pair adds
+    `-<pair>`."""
+    image = str(definition.data["image"])
+    if _current_pin(definition):
+        return image
+    key = f"{image_repository(image)}:{definition.version}-{_image_suffix(definition)}"
+    return key if definition.pair is None else f"{key}-{definition.pair}"
+
+
+def image_tags(definition):
+    """Every tag the pin's build gives its image: the key, and the current
+    engine's suffixed tag beside its bare one (capture W1 §2.2)."""
+    key = image_key(definition)
+    if not has_engines(definition.data) or not _current_pin(definition):
+        return [key]
+    return [key, f"{image_repository(key)}:{definition.version}-{_image_suffix(definition)}"]
+
+
+def image_build_args(definition):
+    """`[(name, value)]`, the pin's build arguments (capture W1 §2.2):
+    ENGINE, ENGINE_SOURCE, then the entry's source.packages in key order;
+    none for a brick without engines:, which builds as before. A pair adds
+    PAIR, PAIR_SOURCE and the pair entry's source.packages as PAIR_<NAME>,
+    in key order (capture W3 §14.1)."""
+    entry = definition.engine_entry
+    if entry is None:
+        return []
+    source = _dict(entry.get("source"))
+    packages = _dict(source.get("packages"))
+    args = ([("ENGINE", definition.engine), ("ENGINE_SOURCE", str(source.get("kind")))]
+            + [(name, str(packages[name])) for name in sorted(packages)])
+    if definition.pair is None:
+        return args
+    pair_source = _dict(_dict(brick_engines(definition.data).get(definition.pair)).get("source"))
+    pair_packages = _dict(pair_source.get("packages"))
+    return (args + [(PAIR_BUILD_ARG, definition.pair),
+                    (f"{PAIR_BUILD_ARG}_SOURCE", str(pair_source.get("kind")))]
+            + [(f"{PAIR_BUILD_ARG}_{name}", str(pair_packages[name]))
+               for name in sorted(pair_packages)])
+
+
+def image_dockerfile(definition):
+    """The engine's build overlay (`build.dockerfile`, a path in the brick
+    folder), or None: the brick's own Dockerfile."""
+    dockerfile = _dict(_dict(definition.engine_entry).get("build")).get("dockerfile")
+    return Path(definition.dir) / dockerfile if isinstance(dockerfile, str) else None
 
 
 @dataclass
@@ -659,6 +859,9 @@ def check_brick_dir(brick_dir, label_base=None):
     first = image.split("/", 1)[0]
     if "/" not in image or not ("." in first or ":" in first or first == "localhost"):
         out.append(f"{label}: image: {image} is not registry-qualified")
+    elif image_tag(image) != str(data.get("version")):
+        out.append(f"{label}: image: {image}'s tag is not the brick's version "
+                   f"{data.get('version')} (capture W1 §2.1)")
     _check_modes(data.get("secrets"), label, "secrets", out)
     _check_modes(data.get("protected_configs"), label, "protected_configs", out)
     if not isinstance(data.get("stateful"), bool):
@@ -680,6 +883,7 @@ def check_brick_dir(brick_dir, label_base=None):
     _check_receives(data.get("receives"), label, out)
     _check_brick_v03(data, label, out)
     _check_brick_base(data, label, out)
+    _check_brick_engines(data, brick_dir, base, label, out)
     return out
 
 
@@ -984,9 +1188,9 @@ def check_fault_dir(fault_dir, label_base=None, catalog_root=None):
         if kind_name in kinds and not acceptance.get(key):
             out.append(f"{label}: acceptance.{key}: missing (resolutions lists {kind_name})")
     for i, res in enumerate(data.get("resolutions") or []):
-        if isinstance(res, dict) and res.get("kind") not in RESOLUTION_KINDS:
+        if isinstance(res, dict) and res.get("kind") not in FAULT_RESOLUTION_KINDS:
             out.append(f"{label}: resolutions[{i}].kind: {res.get('kind')} is not one of "
-                       f"{', '.join(RESOLUTION_KINDS)}")
+                       f"{', '.join(FAULT_RESOLUTION_KINDS)}")
     _check_fault_v03(data, label, out)
     _check_fault_v04(data, label, catalog_root, out)
     _check_fault_options(data, label, out)
@@ -1190,6 +1394,11 @@ def _check_applies_to_versions(applies_to, label, out):
                 out.append(f"{label}: applies_to.bricks[{_item_label(entry, i)}].versions: "
                            f"{version!r} is not an exact version string (one by one, never "
                            "a range)")
+        if isinstance(entry, dict) and "engines" in entry:
+            problem = engine_range_problem(entry["engines"])
+            if problem:
+                out.append(f"{label}: applies_to.bricks[{_item_label(entry, i)}].engines: "
+                           f"{problem}")
 
 
 def _resolution_kinds(fault_data):
@@ -1218,7 +1427,8 @@ def find_definition(kind, ref_id, ref_version, scenario_dir, catalog_root):
         if found != str(ref_version):
             return None, (f"pins {ref_id} {ref_version}, but "
                           f"{_rel(directory / f'{kind}.yaml', base)} has version {found}"), []
-        return Definition(kind, ref_id, found, directory, data, source), None, missing
+        engine = default_engine(data) if kind == "brick" else None
+        return Definition(kind, ref_id, found, directory, data, source, engine), None, missing
     return None, (f"{kind} {ref_id} not found (looked in {folder}/{ref_id}/ of the "
                   f"scenario, then of the catalog)"), []
 
@@ -1268,14 +1478,16 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
 
     scheduled = has_scheduler_nodes(data)
     minimum = _check_aging(data, nodes, out)
-    _check_difficulty(data, out)
     faults = _check_faults(data, nodes, bricks, sdir, catalog_root, out)
     _check_servers(data, nodes, bricks, faults, sdir, catalog_root, reservation_ratio, out)
     _check_provider_faults(data, nodes, faults, out)
     _check_planting(data, faults, scheduled, minimum, out)
     answer_key = _check_answer_key(data, nodes, bricks, faults, routes, sdir, out)
+    _check_difficulty(data, out, len(_list(_dict(answer_key).get("changes"))))
     _check_issues(data, nodes, bricks, faults, expectation_ids(answer_key), out,
-                  false_alarm_ids(answer_key))
+                  false_alarm_ids(answer_key), change_issue_ids(answer_key))
+    _check_v12(data, nodes, bricks, answer_key, sdir, out)
+    _check_panel_page(data, faults, sdir, out)
     _check_designed_for(data, nodes, out)
     _check_customer_timezone(nodes, scheduled, sdir, out)
     _check_retention(data, nodes, bricks, faults, scheduled, minimum, sdir, out)
@@ -1291,6 +1503,7 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
     _check_v05(data, nodes, bricks, faults, answer_key, third, apis, http, sdir, catalog_root,
                out)
     _check_v06(data, nodes, faults, scheduled, minimum, sdir, out)
+    _check_domain_engines(data, bricks, catalog_root, out)
     _check_network_overview(data, nodes, faults, sdir, catalog_root, out)
 
     if out:
@@ -1353,6 +1566,7 @@ def _check_node(node, sdir, catalog_root, network_names, out):
     if brick is None:
         return None
     b = brick.data
+    _check_engine_pin(ref, brick, p, out)
 
     role = node.get("role")
     if role is not None and role not in (b.get("roles") or []):
@@ -1437,6 +1651,224 @@ def _check_node(node, sdir, catalog_root, network_names, out):
         if path is None or not path.is_file():
             out.append(f"{data_spec['file']}: missing file ({p}.data.file)")
     return brick
+
+
+def _check_engine_pin(ref, brick, p, out):
+    """A node's `engine` and `pair` (master spec 5.3; capture W1 §1.2): the
+    engine one of the brick's, never retired, the default filled in; the pair
+    engine in the engine's pair_with. Sets the Definition's engine and pair
+    and resolves the volumes' {engine} token (capture W1 §2.3)."""
+    label = "scenario.yaml"
+    engines = brick_engines(brick.data)
+    shown = f"brick {brick.id} {brick.version}"
+    if "engine" in ref:
+        eid = engine_id(ref["engine"])
+        if eid is None:
+            out.append(f"{label}: {p}.brick.engine: {ref['engine']!r} is not an engine id (a "
+                       "dotted number, \"13\")")
+        elif not engines and eid != brick.engine:
+            out.append(f"{label}: {p}.brick.engine: {eid}, but {shown} declares no engines: "
+                       f"its one engine is {brick.engine}")
+        elif engines and eid not in engines:
+            out.append(f"{label}: {p}.brick.engine: {eid} is not an engine of {shown} "
+                       f"({', '.join(engines)})")
+        elif engines and _dict(engines[eid]).get("status") == "retired":
+            out.append(f"{label}: {p}.brick.engine: {eid} is retired in {shown}: refused in a "
+                       "new scenario (master spec 5.2)")
+        else:
+            brick.engine = eid
+    if "pair" in ref:
+        pid = engine_id(ref["pair"])
+        pair_with = [engine_id(e) for e in _dict(brick.engine_entry).get("pair_with") or []] \
+            if isinstance(_dict(brick.engine_entry).get("pair_with"), list) else []
+        if pid is None:
+            out.append(f"{label}: {p}.brick.pair: {ref['pair']!r} is not an engine id (a dotted "
+                       "number, \"13\")")
+        elif not engines:
+            out.append(f"{label}: {p}.brick.pair: {shown} declares no engines: no pair image")
+        elif pid not in engines:
+            out.append(f"{label}: {p}.brick.pair: {pid} is not an engine of {shown} "
+                       f"({', '.join(engines)})")
+        elif _dict(engines[pid]).get("status") == "retired":
+            out.append(f"{label}: {p}.brick.pair: {pid} is retired in {shown}")
+        elif pid not in pair_with:
+            out.append(f"{label}: {p}.brick.pair: {pid} is not in engine {brick.engine}'s "
+                       f"pair_with ({', '.join(e for e in pair_with if e) or 'none'})")
+        else:
+            brick.pair = pid
+    # On a pair node, a volume's pair_path replaces its path (capture W3 §14.2).
+    for volume in brick.data.get("volumes") or [] \
+            if isinstance(brick.data.get("volumes"), list) else []:
+        if not isinstance(volume, dict):
+            continue
+        if brick.pair is not None and isinstance(volume.get("pair_path"), str):
+            volume["path"] = volume["pair_path"]
+        if isinstance(volume.get("path"), str) and brick.engine is not None:
+            volume["path"] = volume["path"].replace(ENGINE_TOKEN, brick.engine)
+
+
+def _check_brick_engines(data, brick_dir, base, label, out):
+    """`technology.default_engine` and `engines:` (master spec 5.2; capture
+    W1 §1.1): a brick with engines: has a default engine and no
+    technology.version, one current entry, which is the default; each
+    entry's fields. A brick without engines: keeps technology.version, its
+    one implicit engine."""
+    technology = _dict(data.get("technology"))
+    if not has_engines(data):
+        if "engines" in data:
+            out.append(f"{label}: engines: not a list of engine entries")
+        if "default_engine" in technology:
+            out.append(f"{label}: technology.default_engine: only with engines: (a brick without "
+                       "them keeps technology.version)")
+        if "version" not in technology:
+            out.append(f"{label}: technology.version: missing (a brick without engines:)")
+        return
+    if "version" in technology:
+        out.append(f"{label}: technology.version: replaced by technology.default_engine on a "
+                   "brick with engines: (master spec 5.2)")
+    default = engine_id(technology.get("default_engine"))
+    if "default_engine" not in technology:
+        out.append(f"{label}: technology.default_engine: missing (a brick with engines:)")
+    elif default is None:
+        out.append(f"{label}: technology.default_engine: {technology['default_engine']!r} is not "
+                   "an engine id (a dotted number, \"13\")")
+    entries = data["engines"]
+    seen, suffixes, current = [], set(), []
+    engines = brick_engines(data)
+    for i, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            out.append(f"{label}: engines[{i}]: not a mapping")
+            continue
+        eid = engine_id(entry.get("engine"))
+        p = f"engines[{eid or i}]"
+        if "engine" in entry and eid is None:
+            out.append(f"{label}: {p}.engine: {entry['engine']!r} is not an engine id (a dotted "
+                       "number, \"13\")")
+        elif eid in seen:
+            out.append(f"{label}: {p}: duplicate engine")
+        seen.append(eid)
+        status = entry.get("status")
+        if "status" in entry and status not in ENGINE_STATUSES:
+            out.append(f"{label}: {p}.status: {status} is not one of {', '.join(ENGINE_STATUSES)}")
+        if status == "current":
+            current.append(eid)
+            if entry.get("built") is not True:
+                out.append(f"{label}: {p}.built: the current engine is built at every release "
+                           "(built: true)")
+        minor = entry.get("minor")
+        if "minor" in entry and eid is not None and not (
+                isinstance(minor, str) and ENGINE_ID_RE.match(minor)
+                and minor.startswith(f"{eid}.")):
+            out.append(f"{label}: {p}.minor: {minor!r} is not a quoted release of engine {eid} "
+                       f"(\"{eid}.<n>\")")
+        if "upstream_eol" in entry and not isinstance(entry["upstream_eol"], datetime.date):
+            out.append(f"{label}: {p}.upstream_eol: {entry['upstream_eol']!r} is not YYYY-MM-DD")
+        _check_engine_source(entry.get("source"), p, label, out)
+        suffix = entry.get("image_suffix")
+        if "image_suffix" in entry:
+            if not (isinstance(suffix, str) and IMAGE_SUFFIX_RE.match(suffix)):
+                out.append(f"{label}: {p}.image_suffix: {suffix!r} is not lowercase letters, "
+                           "digits, dots and hyphens (pg13)")
+            elif suffix in suffixes:
+                out.append(f"{label}: {p}.image_suffix: {suffix} is another engine's")
+            suffixes.add(suffix)
+        for key in ("built", "managed"):
+            if key in entry and not isinstance(entry[key], bool):
+                out.append(f"{label}: {p}.{key}: not a boolean")
+        knobs = entry.get("knobs")
+        if "knobs" in entry and not (isinstance(knobs, dict)
+                                     and all(isinstance(v, dict) for v in knobs.values())):
+            out.append(f"{label}: {p}.knobs: not a map of setting -> the fields that differ "
+                       "({password_encryption: {default: md5}})")
+        removed = entry.get("settings_removed_after")
+        if "settings_removed_after" in entry and not (
+                isinstance(removed, list) and all(isinstance(s, str) for s in removed)):
+            out.append(f"{label}: {p}.settings_removed_after: not a list of setting names")
+        pair_with = entry.get("pair_with")
+        if "pair_with" in entry and not isinstance(pair_with, list):
+            out.append(f"{label}: {p}.pair_with: not a list of engines")
+        for other in pair_with if isinstance(pair_with, list) else []:
+            oid = engine_id(other)
+            if oid is None or oid not in engines:
+                out.append(f"{label}: {p}.pair_with: {other!r} is not an engine of the brick")
+            elif oid == eid:
+                out.append(f"{label}: {p}.pair_with: {oid} is the engine itself")
+        build = entry.get("build")
+        if "build" in entry:
+            dockerfile = _dict(build).get("dockerfile")
+            path = _inside(brick_dir, dockerfile) if isinstance(dockerfile, str) else None
+            if not isinstance(build, dict) or set(build) != {"dockerfile"}:
+                out.append(f"{label}: {p}.build: not {{dockerfile: <path in the brick folder>}}")
+            elif path is None:
+                out.append(f"{label}: {p}.build.dockerfile: {dockerfile!r} is not a path in the "
+                           "brick folder")
+            elif not path.is_file():
+                out.append(f"{_rel(brick_dir / dockerfile, base)}: missing file "
+                           f"({p}.build.dockerfile)")
+    _check_pair_paths(data, entries, label, out)
+    if len(current) != 1:
+        out.append(f"{label}: engines: {len(current)} entries of status current; exactly one, "
+                   "the default engine (master spec 5.2)")
+    elif default is not None and current[0] != default:
+        out.append(f"{label}: technology.default_engine: {default}, but the current engine is "
+                   f"{current[0]}")
+    if default is not None and default not in engines:
+        out.append(f"{label}: technology.default_engine: {default} is not an engine of the "
+                   "brick (engines:)")
+
+
+def _check_pair_paths(data, entries, label, out):
+    """`pair_path` (capture W3 §14.2): where a pair node mounts the volume, an
+    absolute path without the {engine} token; required on every {engine}
+    volume of a brick one of whose engines pairs (a non-empty pair_with)."""
+    pairs = any(isinstance(e, dict) and isinstance(e.get("pair_with"), list) and e["pair_with"]
+                for e in entries)
+    for i, volume in enumerate(data.get("volumes") or []
+                               if isinstance(data.get("volumes"), list) else []):
+        if not isinstance(volume, dict):
+            continue
+        p = f"volumes[{_item_label(volume, i)}].pair_path"
+        pair_path = volume.get("pair_path")
+        if "pair_path" in volume:
+            problem = _path_problem(pair_path)
+            if problem:
+                out.append(f"{label}: {p}: {problem}")
+            elif ENGINE_TOKEN in pair_path:
+                out.append(f"{label}: {p}: {pair_path} holds {ENGINE_TOKEN}: both engines' "
+                           "clusters live under it (capture W3 §14.2)")
+        elif pairs and ENGINE_TOKEN in str(volume.get("path", "")):
+            out.append(f"{label}: {p}: missing (the path holds {ENGINE_TOKEN} and an engine has "
+                       "a pair_with: where a pair node mounts the volume; capture W3 §14.2)")
+
+
+def _check_engine_source(source, p, label, out):
+    """An engine entry's `source` (capture W1 §1.1): {kind, packages}, each
+    package keyed by a Dockerfile build argument."""
+    if source is None:
+        return
+    if not isinstance(source, dict):
+        out.append(f"{label}: {p}.source: not {{kind, packages}}")
+        return
+    if "kind" in source and source["kind"] not in ENGINE_SOURCE_KINDS:
+        out.append(f"{label}: {p}.source.kind: {source['kind']} is not one of "
+                   f"{', '.join(ENGINE_SOURCE_KINDS)}")
+    packages = source.get("packages")
+    if "packages" in source and not isinstance(packages, dict):
+        out.append(f"{label}: {p}.source.packages: not a map of build argument -> package "
+                   "version")
+    for arg, version in packages.items() if isinstance(packages, dict) else ():
+        if not (isinstance(arg, str) and ENGINE_BUILD_ARG_RE.match(arg)):
+            out.append(f"{label}: {p}.source.packages.{arg}: not a build argument's name "
+                       "([A-Z][A-Z0-9_]*)")
+        elif arg in ENGINE_RESERVED_BUILD_ARGS:
+            out.append(f"{label}: {p}.source.packages.{arg}: reserved for the build itself "
+                       f"({', '.join(ENGINE_RESERVED_BUILD_ARGS)})")
+        elif arg == PAIR_BUILD_ARG or arg.startswith(f"{PAIR_BUILD_ARG}_"):
+            out.append(f"{label}: {p}.source.packages.{arg}: PAIR, PAIR_SOURCE and PAIR_* are "
+                       "the pair build's own (capture W3 §14.1)")
+        if not isinstance(version, str):
+            out.append(f"{label}: {p}.source.packages.{arg}: {version!r} is not a quoted package "
+                       "version")
 
 
 def _is_port(value):
@@ -1650,7 +2082,7 @@ def _check_receiver(node_name, target, mounting, item, out):
 # The web front's own paths, never a bastion's route (master spec 6.1, 6.10;
 # capture W1 item 4 of specs/versions/v0.6/wave-log.md): the refusal's names
 # and the front's paths, one list.
-RESERVED_WEB_ROUTES = ("docs", "reports", "status")
+RESERVED_WEB_ROUTES = ("docs", "reports", "status", "console", "panel")   # v1.2: console, panel
 
 
 def _check_web_routes(nodes, bricks, out, http=None):
@@ -1882,8 +2314,7 @@ def _check_faults(data, nodes, bricks, sdir, catalog_root, out):
         brick = bricks.get(target)
         if brick is not None:
             if not _applies_to_brick(fault, brick):
-                out.append(f"{label}: {p}.node: {target} runs {brick.id} {brick.version}, "
-                           f"which fault {fault.id} does not apply to")
+                out.append(f"{label}: {p}.node: {target} runs {_not_applying(fault, brick)}")
             injection = fault.data.get("injection") or {}
             seeds = (brick.data.get("seed") or {}).get("files") or []
             for change in injection.get("seed_changes") or []:
@@ -1923,11 +2354,35 @@ def _check_faults(data, nodes, bricks, sdir, catalog_root, out):
 
 
 def _applies_to_brick(fault, brick):
-    """Whether the fault's applies_to names the brick at its version."""
+    """Whether the fault's applies_to names the brick at its version, and
+    the node's engine is in the entry's engines: range (master spec 5.4)."""
+    return _applies_to_problem(fault, brick) is None
+
+
+def _applies_to_problem(fault, brick):
+    """None when the fault applies to the node's brick; "version" when no
+    applies_to entry names the brick at its version; "engine" when one does
+    but the node's engine is outside its range."""
     applies = _dict(fault.data.get("applies_to")).get("bricks")
-    return any(isinstance(a, dict) and a.get("id") == brick.id
-               and brick.version in [str(v) for v in a.get("versions") or []]
-               for a in (applies if isinstance(applies, list) else []))
+    named = [a for a in (applies if isinstance(applies, list) else [])
+             if isinstance(a, dict) and a.get("id") == brick.id
+             and brick.version in [str(v) for v in a.get("versions") or []]]
+    if not named:
+        return "version"
+    if not any(engine_in_range(brick.engine, a.get("engines")) for a in named):
+        return "engine"
+    return None
+
+
+def _not_applying(fault, brick):
+    """The end of a refusal: why the fault does not apply to the brick."""
+    if _applies_to_problem(fault, brick) == "engine":
+        ranges = [a.get("engines") for a in _dict(fault.data.get("applies_to")).get("bricks")
+                  if isinstance(a, dict) and a.get("id") == brick.id]
+        return (f"{brick.id} {brick.version} on engine {brick.engine}, outside fault "
+                f"{fault.id}'s engines ({', '.join(str(r) for r in ranges if r is not None)}; "
+                "master spec 5.4)")
+    return f"{brick.id} {brick.version}, which fault {fault.id} does not apply to"
 
 
 def script_node(item, inst, fault):
@@ -1978,9 +2433,8 @@ def _check_script_nodes(inst, fault, by_name, bricks, p, out):
             continue
         brick = bricks.get(node)
         if brick is not None and not _applies_to_brick(fault, brick):
-            out.append(f"{where}: {node} runs {brick.id} {brick.version}, which fault "
-                       f"{fault.id} does not apply to (it runs {what} there; "
-                       "applies_to names every brick a script runs on)")
+            out.append(f"{where}: {node} runs {_not_applying(fault, brick)} (it runs {what} "
+                       "there; applies_to names every brick a script runs on)")
 
 
 def _check_report_evidence(fault, brick, p, out):
@@ -2042,7 +2496,12 @@ def _check_parameter_fault(inst, fault, brick, by_name, p, out):
         out.append(f"{label}: {p}.parameters.node: {node} is not a node of the topology")
 
 
-def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=frozenset()):
+def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=frozenset(),
+                  change_issues=frozenset()):
+    """Issues against the fault instances. From v1.2 (master spec 7.1) an
+    issue may expect change; an issue an answer key's change names (a
+    change, or a plan-only propose) covers the traps it meets, zero or
+    more, which it does not resolve by their own kinds."""
     label = "scenario.yaml"
     by_name = {n.get("name"): n for n in nodes}
     instances = {i.get("id"): i for i in data.get("fault_instances") or []
@@ -2053,13 +2512,17 @@ def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=f
             continue
         p = f"issues[{issue.get('id')}]"
         expected = issue.get("expected_resolution")
+        change = issue.get("id") in change_issues
         if expected is not None and expected not in RESOLUTION_KINDS:
             out.append(f"{label}: {p}.expected_resolution: {expected} is not one of "
                        f"{', '.join(RESOLUTION_KINDS)}")
-        if issue.get("covers") == []:
+        if expected == CHANGE_RESOLUTION and not change:
+            out.append(f"{label}: {p}.expected_resolution: change, but no change entry of "
+                       "gm/answer-key.yaml's changes: names the issue (master spec 7.1)")
+        if issue.get("covers") == [] and not change:
             _check_false_alarm_issue(issue, p, false_alarms, out)
         covers = issue.get("covers") if isinstance(issue.get("covers"), list) else []
-        if covers and all(iid in expectations for iid in covers) \
+        if covers and all(iid in expectations for iid in covers) and not change \
                 and expected in RESOLUTION_KINDS and expected not in EXPECTATION_RESOLUTIONS:
             out.append(f"{label}: {p}.expected_resolution: {expected}, but the issue covers "
                        f"only tooling expectations ({' or '.join(EXPECTATION_RESOLUTIONS)})")
@@ -2073,7 +2536,7 @@ def _check_issues(data, nodes, bricks, faults, expectations, out, false_alarms=f
                 continue
             fault = faults.get(iid)
             node = by_name.get(instances[iid].get("node")) or {}
-            if fault is None or expected not in RESOLUTION_KINDS:
+            if fault is None or expected not in FAULT_RESOLUTION_KINDS or change:
                 continue
             policies = [r.get("write_policies") or [] for r in fault.data.get("resolutions") or []
                         if isinstance(r, dict) and r.get("kind") == expected]
@@ -2362,22 +2825,28 @@ def _check_aging(data, nodes, out):
     return minimum
 
 
-def _check_difficulty(data, out):
+def _check_difficulty(data, out, changes=0):
     """`difficulty:` (master spec 6.1, 15.1): the score equals the number of
-    fault instances; the level, when given, is easy, normal or hard."""
+    fault instances, plus, from v1.2, three per change of the answer key
+    (v1.2 master spec 7.3); the level, when given, is easy, normal or hard."""
     label = "scenario.yaml"
     difficulty = data.get("difficulty")
     if not isinstance(difficulty, dict):
         return                           # reported against the template
     instances = data.get("fault_instances")
     count = len(instances) if isinstance(instances, list) else 0
+    total = count + CHANGE_DIFFICULTY * changes
     score = difficulty.get("score")
     if "score" in difficulty and score is not None:
         if not _is_int(score):
             out.append(f"{label}: difficulty.score: {score!r} is not an integer")
-        elif score != count:
+        elif score != total and not changes:
             out.append(f"{label}: difficulty.score: {score}, but the scenario has {count} fault "
                        "instance(s), each worth 1")
+        elif score != total:
+            out.append(f"{label}: difficulty.score: {score}, but the scenario has {count} fault "
+                       f"instance(s), each worth 1, and {changes} change(s), each worth "
+                       f"{CHANGE_DIFFICULTY}: {total} (v1.2 master spec 7.3)")
     if "level" in difficulty and difficulty["level"] not in DIFFICULTY_LEVELS:
         out.append(f"{label}: difficulty.level: {difficulty['level']} is not one of "
                    f"{', '.join(DIFFICULTY_LEVELS)}")
@@ -3201,6 +3670,10 @@ def check_domain_dir(domain_dir, label_base=None):
         return out
     if data.get("id") != domain_dir.name:
         out.append(f"{label}: id: {data.get('id')} is not the folder name {domain_dir.name}")
+    if "engines" in data:
+        problem = engine_range_problem(data["engines"])
+        if problem:
+            out.append(f"{label}: engines: {problem}")
     if not PURPOSE_ID_RE.match(domain_dir.name):
         out.append(f"{label}: id: {domain_dir.name} is not a domain id ([a-z][a-z0-9-]*)")
     elif domain_dir.name == PARTNERS_DATABASE:
@@ -5140,6 +5613,12 @@ def _check_standbys(nodes, bricks, sdir, out):
         brick = bricks.get(name)
         if brick is not None and brick.id != POSTGRES_BRICK:
             out.append(f"{p}: node {name} runs {brick.id}: only a postgres node is a standby")
+        if brick is not None and brick.pair is not None:
+            out.append(f"{p}: node {name} is on a pair image (pair {brick.pair}): a pair node is "
+                       "no standby (spec D796)")
+        if bricks.get(primary) is not None and bricks[primary].pair is not None:
+            out.append(f"{p}: {primary} is on a pair image (pair {bricks[primary].pair}): a pair "
+                       "node has no standby (spec D796)")
         if primary == name:
             out.append(f"{p}: names the node itself")
         elif primary not in by_name:
@@ -5631,6 +6110,33 @@ def _domain_entry_locations(entry):
         return [(None, at)]
     return [(db, loc) for db, loc in at.items() if isinstance(loc, str)] \
         if isinstance(at, dict) else []
+
+
+def _check_domain_engines(data, bricks, catalog_root, out):
+    """A domain's engines: range (master spec 5.4, spec D772): every node a
+    domains: entry places it on runs an engine inside it."""
+    label = "scenario.yaml"
+    entries = data.get("domains")
+    for i, entry in enumerate(entries if isinstance(entries, list) else []):
+        did = _dict(entry).get("id")
+        if not (isinstance(did, str) and PURPOSE_ID_RE.match(did)):
+            continue
+        path = Path(catalog_root) / "domains" / did / "domain.yaml"
+        try:
+            domain = strict_load(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, yaml.YAMLError):
+            continue                         # reported by the domain's own check
+        spec = _dict(domain).get("engines")
+        if spec is None or engine_range_problem(spec) is not None:
+            continue
+        for database, location in _domain_entry_locations(entry):
+            node = location.partition("/")[0]
+            brick = bricks.get(node)
+            if brick is not None and not engine_in_range(brick.engine, spec):
+                where = "at" if database is None else f"at.{database}"
+                out.append(f"{label}: domains[{_item_label(entry, i)}].{where}: {location}: "
+                           f"{node} runs engine {brick.engine}, outside domain {did}'s engines "
+                           f"({spec}; master spec 5.4)")
 
 
 def _partner_data_files(domain_dir):
@@ -8579,6 +9085,11 @@ def _check_managed_db(node, brick, p, out):
         out.append(f"{label}: {p}.provider.kind: managed-db on {brick.id} {brick.version}, but "
                    f"only a {MANAGED_DB_BRICK} node at {MANAGED_DB_SINCE} or later has the "
                    "managed mode (master spec 7.2)")
+    elif brick is not None and has_engines(brick.data) \
+            and _dict(brick.engine_entry).get("managed") is not True:
+        out.append(f"{label}: {p}.provider.kind: managed-db on engine {brick.engine} of "
+                   f"{brick.id} {brick.version}, which has no managed mode (its engines: entry "
+                   "sets no managed: true; v1.2 master spec 5.2)")
     if node.get("role") != MANAGED_DB_ROLE:
         out.append(f"{label}: {p}.provider.kind: managed-db on a node of role {node.get('role')} "
                    f"(only role {MANAGED_DB_ROLE})")
@@ -8872,3 +9383,532 @@ def _console_page_problem(page, nodes):
         return f"{name} is not a server of the scenario ({', '.join(map(str, servers))})"
     return (f"{page!r} is not a page of the console ({', '.join(CONSOLE_PAGES)} or "
             "servers/<server>; master spec 8.2)")
+
+
+# --- v1.2: the panel, changes, scheduled deliveries, mappings ---------------
+# (master spec 6.3, 6.5, 7.1, 7.3, 7.5, 8.3; capture W1 §3 to §5)
+
+CHANGE_DIFFICULTY = 3               # a change counts three, each trap one (master spec 7.3)
+CHANGE_KINDS = ("pg-major-upgrade", "schema-mapping", "replication-setup")
+CHANGE_DELIVERABLES = ("plan", "rollback", "execution-report", "open-questions")
+CHANGE_ENTRY_KEYS = ("id", "issue", "kind", "from", "to", "methods_accepted", "constraints",
+               "end_state", "panel_path", "deliverables", "acceptable")
+CONSTRAINT_KEYS = ("window", "downtime", "data_loss", "keep")
+DOWNTIME_KEYS = ("budget", "best", "producers")
+DOWNTIME_OPTIONAL_KEYS = ("consumers", "degraded_p99_ms")     # capture W3 §15.3, spec D797
+DATA_LOSS = "none"
+ANSWER_PANEL_KEYS = ("valid_when", "expected", "judged")
+IN_PLAY_RE = re.compile(r"^handover\+([0-9]+)m$")     # spec D778
+SECONDS_RE = re.compile(r"^([0-9]+)([sm])$")
+HANDOUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+SCHEDULED_KINDS = ("handouts", "releases")
+MAPPING_DIR = "mapping"
+MAPPING_FILE_RE = re.compile(r"^v([1-9][0-9]*)\.yaml$")
+SCHEMA_MAPPING = "schema-mapping"
+
+
+def _list(value):
+    return value if isinstance(value, list) else []
+
+
+def change_issue_ids(answer_key):
+    """The issue ids an answer key's changes: entries name."""
+    return {c.get("issue") for c in _list(_dict(answer_key).get("changes"))
+            if isinstance(c, dict)}
+
+
+def in_play_minutes(value):
+    """Minutes after the hand-over of an in-play time, `handover+<N>m`
+    (spec D778), or None."""
+    m = IN_PLAY_RE.match(value) if isinstance(value, str) else None
+    return int(m.group(1)) if m else None
+
+
+def scheduled_deliveries(data):
+    """`scenario.yaml`'s `scheduled:` as loaded (capture W1 §5.1): both
+    lists present ([] when absent), each `at` an int, minutes after the
+    hand-over."""
+    scheduled = _dict(_dict(data).get("scheduled"))
+    result = {}
+    for kind in SCHEDULED_KINDS:
+        items = []
+        for item in _list(scheduled.get(kind)):
+            if isinstance(item, dict):
+                item = dict(item)
+                item["at"] = in_play_minutes(item.get("at"))
+                items.append(item)
+        result[kind] = items
+    return result
+
+
+Scenario.scheduled = property(lambda self: scheduled_deliveries(self.data),
+                              doc="scheduled: as loaded (capture W1 §5.1)")
+
+
+def _check_v12(data, nodes, bricks, answer_key, sdir, out):
+    """v1.2's scenario checks: the panel (through panelspec), the answer
+    key's panel: and changes:, normalised in place (capture W1 §4),
+    scheduled handouts and releases (§5), a schema mission's mappings
+    (master spec 8.3)."""
+    from . import panelspec              # panelspec reads model; imported here, not at the top
+    panel = panelspec.check(data, sdir, out)
+    buttons = panelspec.button_ids(panel)
+    by_name = {n.get("name"): n for n in nodes}
+    _check_scheduled(data, by_name, sdir, out)
+    _check_panel_seed(data, panel, by_name, out)
+    if not isinstance(answer_key, dict):
+        return
+    if "changes" in answer_key:
+        answer_key["changes"] = _check_changes(answer_key["changes"], data, by_name, bricks,
+                                               buttons, sdir, out)
+    if "panel" in answer_key:
+        answer_key["panel"] = _check_answer_panel(answer_key["panel"], panel, buttons, sdir, out,
+                                                  _list(answer_key.get("changes")), by_name)
+    _check_mappings(answer_key, nodes, sdir, out)
+
+
+PANEL_SEED = "panel.md"
+PANEL_SEED_FILE = "player/panel.md"
+
+
+def _check_panel_seed(data, panel, by_name, out):
+    """A scenario with a panel maps the game's page on its bastion,
+    `panel.md: player/panel.md` (capture W2 §12.3)."""
+    if panel is None:
+        return
+    bastions = [n for n in by_name.values() if isinstance(n, dict) and n.get("role") == "bastion"]
+    if not bastions:
+        out.append("scenario.yaml: panel: no bastion node (the panel's page, spool and state "
+                   "file are on it)")
+        return
+    for node in bastions:
+        if _dict(node.get("seed_files")).get(PANEL_SEED) != PANEL_SEED_FILE:
+            out.append(f"scenario.yaml: nodes[{node.get('name')}].seed_files.{PANEL_SEED}: a "
+                       f"scenario with a panel maps {PANEL_SEED}: {PANEL_SEED_FILE}, the "
+                       "game's page (capture W2 §12.3)")
+
+
+def _check_panel_page(data, faults, sdir, out):
+    """The panel's player side (master spec 6.8): every player field linted
+    against the game's spoiler words and every fault instance's fault id,
+    title and parameter values; the game's page, player/panel.md, refused
+    when stale. A panel that does not expand is _check_v12's to report."""
+    from . import panelpage, panelspec   # both read model; imported here, not at the top
+    problems = []
+    panel = panelspec.check(data, sdir, problems)
+    if problems:
+        return
+    if panel is not None:
+        instances = []
+        for inst in _list(_dict(data).get("fault_instances")):
+            if not isinstance(inst, dict):
+                continue
+            definition = faults.get(inst.get("id"))
+            fid = definition.id if definition else _dict(inst.get("fault")).get("id")
+            title = _dict(definition.data).get("title") if definition else None
+            instances.append((inst.get("id"), fid, title, inst.get("parameters")))
+        panelpage.lint(panel, instances, panelpage.spoiler_words(), out)
+    panelpage.check(panel, sdir, out)
+
+
+def _gm_file_problem(sdir, rel):
+    """Why `rel` is not a file under the scenario's gm/, or None."""
+    gm = Path(sdir) / "gm"
+    path = _inside(gm, rel) if isinstance(rel, str) else None
+    if path is None:
+        return f"{rel!r} is not a path under gm/"
+    if not path.is_file():
+        return f"gm/{rel}: missing file"
+    return None
+
+
+def _valid_when_node(bid, changes, by_name):
+    """The node a bare `valid_when` path runs on (capture W2 §11): the
+    `to.node` of the change whose panel_path holds the button, else the
+    scenario's only postgres node; None for neither."""
+    for change in changes:
+        if isinstance(change, dict) and bid in _list(change.get("panel_path")) \
+                and isinstance(change.get("to"), dict) and change["to"].get("node") in by_name:
+            return change["to"]["node"]
+    postgres = [name for name, n in by_name.items() if node_brick_id(n) == POSTGRES_BRICK]
+    return postgres[0] if len(postgres) == 1 else None
+
+
+def _check_answer_panel(value, panel, buttons, sdir, out, changes=(), by_name=None):
+    """The answer key's panel: (master spec 6.3, 7.1; capture W1 §4): keyed
+    by declared button ids; each valid_when a path under gm/ or `{script,
+    on}`, loaded as `{script, on}` (capture W2 §11; spec D791). Returned
+    normalised."""
+    by_name = by_name or {}
+    label = "gm/answer-key.yaml"
+    if not isinstance(value, dict):
+        out.append(f"{label}: panel: not a map of button id -> its GM side")
+        return value
+    if panel is None:
+        out.append(f"{label}: panel: but scenario.yaml declares no panel")
+    result = {}
+    for bid, entry in value.items():
+        p = f"{label}: panel.{bid}"
+        if panel is not None and bid not in buttons:
+            out.append(f"{p}: not a button of scenario.yaml's panel ({', '.join(buttons)})")
+        if not isinstance(entry, dict):
+            out.append(f"{p}: not a map of {', '.join(ANSWER_PANEL_KEYS)}")
+            continue
+        for key in entry:
+            if key not in ANSWER_PANEL_KEYS:
+                out.append(f"{p}.{key}: not one of {', '.join(ANSWER_PANEL_KEYS)}")
+        written = entry.get("valid_when", [])
+        if not isinstance(written, list):
+            out.append(f"{p}.valid_when: not a list of checks (a path under gm/, or "
+                       "{script, on})")
+            written = []
+        valid_when = []
+        for item in written:
+            if isinstance(item, str):
+                script, on = item, None
+            elif isinstance(item, dict) and set(item) == {"script", "on"} \
+                    and isinstance(item["script"], str) and isinstance(item["on"], str):
+                script, on = item["script"], item["on"]
+            else:
+                out.append(f"{p}.valid_when: {item!r} is neither a path under gm/ nor "
+                           "{script: <path under gm/>, on: <node>}")
+                continue
+            problem = _gm_file_problem(sdir, script)
+            if problem:
+                out.append(f"{p}.valid_when: {problem}")
+            if on is None:
+                on = _valid_when_node(bid, changes, by_name)
+                if on is None:
+                    out.append(f"{p}.valid_when: {script}: no node to run it on (no change's "
+                               "panel_path holds the button, and the scenario has not exactly "
+                               f"one postgres node): write {{script: {script}, on: <node>}}")
+                    continue
+            elif on not in by_name:
+                out.append(f"{p}.valid_when: {script}: on {on} is not a node")
+            valid_when.append({"script": script, "on": on})
+        expected = entry.get("expected")
+        if expected is not None and not isinstance(expected, dict):
+            out.append(f"{p}.expected: not a map")
+        judged = entry.get("judged")
+        if judged is not None and not isinstance(judged, str):
+            out.append(f"{p}.judged: not a text")
+        result[bid] = {"valid_when": valid_when, "expected": expected, "judged": judged}
+    return result
+
+
+def _seconds(value):
+    """Seconds of a downtime figure: an int, or `<n>s` / `<n>m`; None."""
+    if _is_int(value) and value >= 0:
+        return value
+    m = SECONDS_RE.match(value) if isinstance(value, str) else None
+    return int(m.group(1)) * (60 if m.group(2) == "m" else 1) if m else None
+
+
+def _check_endpoint(value, which, by_name, bricks, p, out):
+    """A change's from or to: {node, engine}, the node existing and the
+    engine one it is pinned to (its engine, or its pair)."""
+    if not (isinstance(value, dict) and set(value) == {"node", "engine"}):
+        out.append(f"{p}.{which}: not {{node, engine}}")
+        return None
+    node, engine = value["node"], engine_id(value["engine"])
+    if node not in by_name:
+        out.append(f"{p}.{which}.node: {node} is not a node")
+    if engine is None:
+        out.append(f"{p}.{which}.engine: {value['engine']!r} is not an engine id (\"13\")")
+    brick = bricks.get(node)
+    if brick is not None and engine is not None and engine not in (brick.engine, brick.pair):
+        pinned = brick.engine + (f" (pair {brick.pair})" if brick.pair else "")
+        out.append(f"{p}.{which}.engine: {engine}, but {node} is pinned to engine {pinned}")
+    return {"node": node, "engine": engine}
+
+
+def _check_constraints(value, by_name, p, out):
+    result = {"window": None, "downtime": None, "data_loss": DATA_LOSS, "keep": []}
+    if value is None:
+        return result
+    if not isinstance(value, dict):
+        out.append(f"{p}.constraints: not a map of {', '.join(CONSTRAINT_KEYS)}")
+        return result
+    for key in value:
+        if key not in CONSTRAINT_KEYS:
+            out.append(f"{p}.constraints.{key}: not one of {', '.join(CONSTRAINT_KEYS)}")
+    window = value.get("window")
+    if window is not None:
+        if not (isinstance(window, dict) and set(window) == {"start", "end"}):
+            out.append(f"{p}.constraints.window: not {{start, end}}")
+        else:
+            start, end = in_play_minutes(window["start"]), in_play_minutes(window["end"])
+            for key, minutes in (("start", start), ("end", end)):
+                if minutes is None:
+                    out.append(f"{p}.constraints.window.{key}: {window[key]!r} is not "
+                               "handover+<N>m (spec D778)")
+            if start is not None and end is not None and end <= start:
+                out.append(f"{p}.constraints.window: ends at or before its start")
+            result["window"] = {"start": window["start"], "end": window["end"]}
+    downtime = value.get("downtime")
+    if downtime is not None:
+        if not (isinstance(downtime, dict) and set(DOWNTIME_KEYS) <= set(downtime)
+                and set(downtime) <= set(DOWNTIME_KEYS + DOWNTIME_OPTIONAL_KEYS)):
+            out.append(f"{p}.constraints.downtime: not {{budget, best, producers}}, with "
+                       "consumers and degraded_p99_ms optional")
+        else:
+            figures = {}
+            for key in ("budget", "best"):
+                figures[key] = _seconds(downtime[key])
+                if figures[key] is None:
+                    out.append(f"{p}.constraints.downtime.{key}: {downtime[key]!r} is not a "
+                               "number of seconds (or <n>s, <n>m)")
+            producers = downtime["producers"]
+            if not (isinstance(producers, list) and producers):
+                out.append(f"{p}.constraints.downtime.producers: not a non-empty list of "
+                           "scheduler nodes")
+                producers = []
+            for node in producers:
+                if not is_scheduler_node(by_name.get(node)):
+                    out.append(f"{p}.constraints.downtime.producers: {node} is not a scheduler "
+                               "node (the downtime is read in the producers' logs)")
+            consumers = downtime.get("consumers", [])
+            if "consumers" in downtime and not (isinstance(consumers, list) and consumers):
+                out.append(f"{p}.constraints.downtime.consumers: not a non-empty list of "
+                           "scheduler nodes")
+                consumers = []
+            for node in consumers:
+                if not is_scheduler_node(by_name.get(node)):
+                    out.append(f"{p}.constraints.downtime.consumers: {node} is not a scheduler "
+                               "node (the read unavailability is read in the consumers' logs)")
+            degraded = downtime.get("degraded_p99_ms")
+            if degraded is not None and not (isinstance(degraded, (int, float))
+                                             and not isinstance(degraded, bool) and degraded > 0):
+                out.append(f"{p}.constraints.downtime.degraded_p99_ms: {degraded!r} is not a "
+                           "positive number of milliseconds")
+                degraded = None
+            result["downtime"] = {**figures, "producers": list(producers),
+                                  "consumers": list(consumers), "degraded_p99_ms": degraded}
+    if "data_loss" in value and value["data_loss"] != DATA_LOSS:
+        out.append(f"{p}.constraints.data_loss: {value['data_loss']!r}; only {DATA_LOSS}")
+    keep = value.get("keep", [])
+    if not (isinstance(keep, list) and all(isinstance(k, str) for k in keep)):
+        out.append(f"{p}.constraints.keep: not a list of what must still work")
+        keep = []
+    result["keep"] = list(keep)
+    return result
+
+
+def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
+    """The answer key's changes: (master spec 7.1; capture W1 §4): each
+    names an issue expecting change, or propose for a plan-only change;
+    existing nodes at their pinned engines; existing checks; declared
+    buttons. Returned normalised."""
+    label = "gm/answer-key.yaml"
+    if not isinstance(value, list):
+        out.append(f"{label}: changes: not a list of change entries")
+        return value
+    issues = {i.get("id"): i for i in _list(data.get("issues")) if isinstance(i, dict)}
+    ids, result = [], []
+    for i, change in enumerate(value):
+        p = f"{label}: changes[{_item_label(change, i)}]"
+        if not isinstance(change, dict):
+            out.append(f"{p}: not a mapping")
+            continue
+        for key in change:
+            if key not in CHANGE_ENTRY_KEYS:
+                out.append(f"{p}.{key}: not a key of a change ({', '.join(CHANGE_ENTRY_KEYS)})")
+        cid = change.get("id")
+        if not (isinstance(cid, str) and NAME_RE.match(cid)):
+            out.append(f"{p}.id: {cid!r} is not lowercase letters, digits and hyphens")
+        elif cid in ids:
+            out.append(f"{p}: duplicate change id")
+        ids.append(cid)
+        issue = change.get("issue")
+        expected = _dict(issues.get(issue)).get("expected_resolution")
+        plan_only = expected == "propose"
+        if issue not in issues:
+            out.append(f"{p}.issue: {issue} is not an issue of scenario.yaml")
+        elif expected not in (CHANGE_RESOLUTION, "propose"):
+            out.append(f"{p}.issue: issue {issue} expects {expected}; a change's issue expects "
+                       "change, or propose for a plan-only change (master spec 7.1)")
+        kind = change.get("kind")
+        if kind not in CHANGE_KINDS:
+            out.append(f"{p}.kind: {kind!r} is not one of {', '.join(CHANGE_KINDS)}")
+        ends = {}
+        for which in ("from", "to"):
+            if change.get(which) is None:
+                if not plan_only:
+                    out.append(f"{p}.{which}: missing (only a plan-only change, its issue "
+                               "expecting propose, has none)")
+                ends[which] = None
+            else:
+                ends[which] = _check_endpoint(change[which], which, by_name, bricks, p, out)
+        methods = change.get("methods_accepted")
+        if not (isinstance(methods, list) and methods
+                and all(isinstance(m, str) and m.strip() for m in methods)):
+            out.append(f"{p}.methods_accepted: not a non-empty list of methods")
+            methods = []
+        constraints = _check_constraints(change.get("constraints"), by_name, p, out)
+        end_state = change.get("end_state", [])
+        if not isinstance(end_state, list):
+            out.append(f"{p}.end_state: not a list of change checks")
+            end_state = []
+        if not end_state and not plan_only:
+            out.append(f"{p}.end_state: no change check (only a plan-only change has none)")
+        for j, check in enumerate(end_state):
+            cp = f"{p}.end_state[{j}]"
+            if not isinstance(check, dict):
+                out.append(f"{cp}: not a check entry ({{script, at_handover}})")
+                continue
+            problem = _gm_file_problem(sdir, check.get("script"))
+            if problem:
+                out.append(f"{cp}.script: {problem}")
+            if not _is_int(check.get("at_handover")):
+                out.append(f"{cp}.at_handover: {check.get('at_handover')!r} is not an exit code")
+            if "on" in check and check["on"] not in by_name:
+                out.append(f"{cp}.on: {check['on']} is not a node")
+        panel_path = change.get("panel_path", [])
+        if not isinstance(panel_path, list):
+            out.append(f"{p}.panel_path: not a list of button ids")
+            panel_path = []
+        for bid in panel_path:
+            if bid not in buttons:
+                out.append(f"{p}.panel_path: {bid} is not a button of scenario.yaml's panel")
+        deliverables = change.get("deliverables")
+        if not (isinstance(deliverables, list) and deliverables):
+            out.append(f"{p}.deliverables: not a non-empty list "
+                       f"({', '.join(CHANGE_DELIVERABLES)})")
+            deliverables = []
+        for item in deliverables:
+            if item not in CHANGE_DELIVERABLES:
+                out.append(f"{p}.deliverables: {item!r} is not one of "
+                           f"{', '.join(CHANGE_DELIVERABLES)}")
+        acceptable = change.get("acceptable")
+        if not (isinstance(acceptable, dict) and acceptable):
+            out.append(f"{p}.acceptable: not a map, as an instance's acceptable")
+        elif plan_only and not acceptable.get("proposal"):
+            out.append(f"{p}.acceptable.proposal: missing (a plan-only change, its issue "
+                       "expecting propose)")
+        result.append({
+            "id": cid, "issue": issue, "kind": kind, "from": ends["from"], "to": ends["to"],
+            "methods_accepted": list(methods), "constraints": constraints,
+            "end_state": list(end_state), "panel_path": list(panel_path),
+            "deliverables": list(deliverables), "acceptable": acceptable})
+    return result
+
+
+def _check_scheduled(data, by_name, sdir, out):
+    """`scheduled:` (master spec 7.5; capture W1 §5): handouts delivered on
+    the bastion and releases applied to scheduler nodes, each at an in-play
+    time within the session; a handout's file in the scenario folder,
+    outside gm/; a release's folder for each node it is applied to."""
+    from . import panelspec
+    label = "scenario.yaml"
+    if "scheduled" not in data:
+        return
+    scheduled = data["scheduled"]
+    if not isinstance(scheduled, dict):
+        out.append(f"{label}: scheduled: not a map of {', '.join(SCHEDULED_KINDS)}")
+        return
+    for key in scheduled:
+        if key not in SCHEDULED_KINDS:
+            out.append(f"{label}: scheduled.{key}: not one of {', '.join(SCHEDULED_KINDS)}")
+    session = data.get("session_length_minutes")
+    ids = []
+    bastion = next((n for n in by_name.values() if _dict(n.get("brick")).get("id") == "bastion"),
+                   {})
+    seeded = set(_dict(bastion.get("seed_files")))
+    names = []
+    for kind in SCHEDULED_KINDS:
+        items = scheduled.get(kind, [])
+        if not isinstance(items, list):
+            out.append(f"{label}: scheduled.{kind}: not a list")
+            continue
+        for i, item in enumerate(items):
+            p = f"{label}: scheduled.{kind}[{_item_label(item, i)}]"
+            if not isinstance(item, dict):
+                out.append(f"{p}: not a mapping")
+                continue
+            sid = item.get("id")
+            if not (isinstance(sid, str) and NAME_RE.match(sid)):
+                out.append(f"{p}.id: {sid!r} is not lowercase letters, digits and hyphens")
+            elif sid in ids:
+                out.append(f"{p}: duplicate scheduled id")
+            ids.append(sid)
+            minutes = in_play_minutes(item.get("at"))
+            if minutes is None:
+                out.append(f"{p}.at: {item.get('at')!r} is not handover+<N>m (spec D778)")
+            elif _is_int(session) and minutes >= session:
+                out.append(f"{p}.at: {item['at']} is not within the session "
+                           f"({session} minutes)")
+            if kind == "handouts":
+                _check_handout(item, p, sdir, seeded, names, out)
+            else:
+                _check_release(item, p, by_name, sdir, panelspec, out)
+
+
+def _check_handout(item, p, sdir, seeded, names, out):
+    rel = item.get("file")                   # a missing key: the template schema's to report
+    if "file" in item:
+        path = _inside(sdir, rel)
+        if path is None or not path.is_file():
+            out.append(f"{rel}: missing file ({p.partition(': ')[2]}.file)")
+        elif path.is_relative_to((Path(sdir) / "gm").resolve()):
+            out.append(f"{p}.file: {rel} is under gm/, which is sealed")
+    name = item.get("name")
+    if "name" in item:
+        if not (isinstance(name, str) and HANDOUT_NAME_RE.match(name)):
+            out.append(f"{p}.name: {name!r} is not a file name (~player/<name>)")
+        elif name in names or name in seeded:
+            out.append(f"{p}.name: {name} is already delivered to ~player")
+        names.append(name)
+    if "announce" in item and not (isinstance(item["announce"], str) and item["announce"].strip()):
+        out.append(f"{p}.announce: not a text")
+
+
+def _check_release(item, p, by_name, sdir, panelspec, out):
+    apps = item.get("apps")                  # a missing key: the template schema's to report
+    if "apps" in item and not (isinstance(apps, list) and apps):
+        out.append(f"{p}.apps: not a non-empty list of scheduler nodes")
+        apps = []
+    release = item.get("release")
+    if "release" in item and not (isinstance(release, str)
+                                  and panelspec.RELEASE_RE.match(release)):
+        out.append(f"{p}.release: {release!r} is not a release name (releases/<release>/)")
+        release = None
+    ctx = panelspec._Context({"nodes": list(by_name.values())}, sdir)
+    for node in _list(apps):
+        if not is_scheduler_node(by_name.get(node)):
+            out.append(f"{p}.apps: {node} is not a scheduler node")
+        elif release is not None:
+            problem = ctx.release_problem(release, node)
+            if problem:
+                out.append(f"{p}.release: {problem}")
+
+
+def _check_mappings(answer_key, nodes, sdir, out):
+    """A schema mission's mapping sources (master spec 8.3): mapping/v<n>.yaml,
+    numbered from v1 without a gap, each a YAML map; a schema-mapping
+    change needs mapping/v1.yaml. Then (tools/gm/mapping.py, capture W3
+    §16) each source's GM keys, each handout's digest and the bastions'
+    mapping-v1.md seed line."""
+    from . import mapping                # mapping reads model; imported here, not at the top
+    folder = Path(sdir) / MAPPING_DIR
+    versions = []
+    if folder.is_dir():
+        for path in sorted(folder.glob("*.yaml")):
+            m = MAPPING_FILE_RE.match(path.name)
+            rel = f"{MAPPING_DIR}/{path.name}"
+            if m is None:
+                out.append(f"{rel}: not a mapping source's name (mapping/v<n>.yaml, n from 1)")
+                continue
+            versions.append(int(m.group(1)))
+            content = _load_yaml(path, rel, out)
+            if content is not None and not isinstance(content, dict):
+                out.append(f"{rel}: not a map (per legacy table, its new table and rows)")
+        for n in range(1, max(versions, default=0) + 1):
+            if n not in versions:
+                out.append(f"{MAPPING_DIR}/v{n}.yaml: missing file (the mapping's versions are "
+                           "numbered from v1 without a gap)")
+    for change in _list(answer_key.get("changes")):
+        if isinstance(change, dict) and change.get("kind") == SCHEMA_MAPPING \
+                and 1 not in versions:
+            out.append(f"{MAPPING_DIR}/v1.yaml: missing file (change {change.get('id')} is a "
+                       "schema-mapping mission, master spec 8.3)")
+    mapping.check(sdir, nodes, out)

@@ -1,0 +1,311 @@
+# scenario.yaml — Brackwater Cycles' move to PostgreSQL 19 (v1.2 build plan,
+# chunk 15), built from .claude/skills/scenario-format/templates/scenario.yaml.
+# Authoritative, with gm/answer-key.yaml; README.md is generated from both by
+# the scenario-document skill, player/panel.md by the control-panel skill.
+#
+# A short upgrade mission (master spec 8.2, 8.4; 15 item 8): the source db
+# on PostgreSQL 13 (the engine's first build, pinned), an empty target db-new
+# on 19, one method accepted (logical replication), the switch-over through
+# the panel's cutover template, the write outage measured against a budget.
+# Small on purpose (spec D819): an 8-hour aging minimum, a small data set, no
+# monitoring and no vet-core, so that it deploys fake-aged in under 30
+# minutes; no standby (chunk 18's wrapper comes later).
+
+# --- Scenario information --------------------------------------------
+id: brackwater-cycles-upgrade
+version: 0.1.0
+title: A bike hire's database moved from PostgreSQL 13 to 19, the site kept up
+date: 2026-12-04
+origin: gm-designed
+session_length_minutes: 120
+brief: brief.md
+background: >-
+  Brackwater Cycles hires out bicycles from four stations around the small
+  harbour town of Brackwater. Customers book on the hire site, which a web
+  studio, Hollin Web Studio, wrote and runs; the office closes each day's
+  totals at night and recounts the stations' bikes every five minutes in
+  the day. The site's database server runs PostgreSQL 13, which a
+  contractor installed and tuned in 2024; 13 has been out of support since
+  November 2025. The hosting company has racked a new server, db-new, with
+  PostgreSQL 19 and nothing on it. The owner wants the fleet database moved
+  onto it today, after the lunch rush, with the site down for no more than
+  a few minutes, and the contractor's tuning kept. The data file creates
+  the database fleet and the roles fleet (owner of the tables, no login)
+  and fleet_web (the site's login).
+
+# --- Aging and difficulty ---------------------------------------------
+aging:
+  minimum: 8h                       # T0 06:00, hand-over 14:00: a morning of bookings and
+  handover_at: "14:00"              # recounts; short on purpose (spec D819)
+difficulty:
+  score: 6                          # its three fault instances, and its change worth three
+                                    # (v1.2 master spec 7.3)
+  level: normal
+
+# --- Control panel (v1.2 master spec 6.3, 6.5, 6.9) -------------------
+panel:
+  teams:
+    office: Brackwater Cycles' office
+    web: Hollin Web Studio, the hire site's developers
+  use:
+    - template: cutover
+      team: web
+      apps: [shop]
+      source: {node: db, label: "db, the current server"}
+      target: {node: db-new, label: "db-new, the new server"}
+      maintenance: refuse
+      held_jobs: [shop/close-day]
+  buttons:
+    - id: run-job
+      team: office
+      label: Run a job now
+      description: >-
+        Asks the office to run one of the hire site's scheduled jobs now,
+        outside its schedule, as its scheduled run does.
+      choice: {name: job, label: Job, values: jobs}
+      repeatable: true
+      actions:
+        - run-job {job}
+
+# --- Topology ---------------------------------------------------------
+networks:
+  - name: backend
+    description: the hire site's SQL, the players' SSH and SQL sessions
+
+nodes:
+  - name: bastion
+    brick:
+      id: bastion
+      version: 0.10.0
+    role: bastion
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 256M
+    published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
+    seed_files:
+      README.md: player/README.md
+      story.md: player/story.md
+      issues.md: player/issues.md
+      panel.md: player/panel.md
+    knobs: []
+
+  - name: db
+    brick:
+      id: postgres
+      version: 0.7.0
+      engine: "13"                  # the engine's first build (v1.2 wave 2)
+    description: The hire site's database server, PostgreSQL 13, installed and tuned in 2024.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/db/postgresql.conf
+      pg_hba.conf: nodes/db/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 256MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 16MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 128MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/db.sql
+      databases:
+        - name: fleet
+          owner: fleet
+          tables:
+            - name: stations
+              description: the four stations (id, name); primary key on id.
+            - name: bikes
+              description: 240 bikes (id, station_id, model, hourly); primary key on id.
+            - name: customers
+              description: 4 000 customers (id, name, email); primary key on id, an identity.
+            - name: rentals
+              description: >-
+                36 000 rentals (id, bike_id, customer_id, starts_at, hours,
+                price); primary key on id, an identity; indexes on starts_at and
+                customer_id.
+            - name: stock
+              description: >-
+                each station's available bikes per model (station_id, model,
+                available, counted_at), updated by every booking and recounted
+                every five minutes.
+            - name: daily_totals
+              description: each day's rentals and revenue (day, rentals, revenue); primary key on day.
+
+  - name: db-new
+    brick:
+      id: postgres
+      version: 0.7.0
+      engine: "19"
+    description: The new database server the hosting company racked, PostgreSQL 19, empty.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/db-new/postgresql.conf
+      pg_hba.conf: nodes/db-new/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 128MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+
+  - name: shop
+    brick:
+      id: scheduler
+      version: 0.5.0
+    description: The hire site, Hollin Web Studio's application, and the office's two jobs.
+    role: producer
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 128M
+    published_ports: []
+    seed_files:
+      queries.yaml: nodes/shop/queries.yaml
+      jobs.yaml: nodes/shop/jobs.yaml
+      schedule.yaml: nodes/shop/schedule.yaml
+    knobs: []
+
+flows:
+  - from: bastion
+    to: db
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: db-new
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: shop
+    what: players' SSH sessions, read-only
+    how: ssh 22
+    cadence: interactive
+  - from: shop
+    to: db
+    what: the hire site's bookings, look-ups and searches, the office's jobs, as fleet_web
+    how: postgresql 5432
+    cadence: continuous, busiest 09:00-17:00
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:
+  - id: f1
+    fault:
+      id: upgrade-table-without-key
+      version: 0.1.0
+    node: db
+    parameters:
+      database: fleet
+      table: stock
+    visibility: known
+  - id: f2
+    fault:
+      id: upgrade-removed-settings
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: known
+  - id: f3
+    fault:
+      id: cutover-job-not-held
+      version: 0.1.0
+    node: shop
+    parameters:
+      job: stock-recount
+    visibility: known
+
+issues:
+  - id: I1
+    complaint: >-
+      Our database server runs PostgreSQL 13, out of support for a year. The
+      new server, db-new, has PostgreSQL 19 and is empty. Move the hire
+      database onto it today, between 14:30 and 15:30, with the hire site
+      unable to take bookings for five minutes at most, losing no booking,
+      and keep the settings our contractor tuned on the old server. Hollin
+      Web Studio will freeze, stop and restart the site on the new server
+      when you ask them through the control panel. Send us your plan, how
+      you would go back, and what you did.
+    expected_resolution: change
+    covers: [f1, f2, f3]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 2
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    db: host-1
+    db-new: host-1
+    shop: host-1
