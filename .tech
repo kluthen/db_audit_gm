@@ -466,7 +466,7 @@
 # one kept by neglect rather than by design: those get the full treatment,
 # and a CVE reaching the host is flagged whatever the class.
 schema = 1
-updated = 2026-12-05
+updated = 2026-12-07
 
 [stack]
 languages = ["Python 3.13", "POSIX shell", "Perl 5.40 (postgres brick: vault-post with core HTTP::Tiny, pgBadger, pgCluu; health-check brick: check_postgres, health-run; bastion brick: html-ids, and from 0.9.0 render-console, the fogbank CLI and pgBadger, on core JSON::PP)"]
@@ -1009,6 +1009,30 @@ reason = "fixed by Debian backport 3.13.5-2+deb13u5 (images and, once upgraded, 
 approved_by = "bastien"
 until = 2027-05-01
 
+# NVD matches on upstream 3.13.5 that Debian has fixed or never shipped; the
+# host (gmctl's python3), scheduler 0.5.0 and api 0.1.1 run 3.13.5-2+deb13u5
+# (dpkg-query 2026-12-05). Owner approved 2026-12-07 ("accept the four
+# security items too", relayed to the advisor), as proposed in the
+# advisor's triage of 2026-12-05 (v1.1+v1.2 release test). Review 2027-05-01.
+
+[[ignore]]
+id = "CVE-2026-6100"
+reason = "fixed by Debian backport 3.13.5-2+deb13u2, host and images run deb13u5"
+approved_by = "bastien"
+until = 2027-05-01
+
+[[ignore]]
+id = "CVE-2026-4786"
+reason = "Debian: trixie not affected (incomplete upstream fix of CVE-2026-4519 never released)"
+approved_by = "bastien"
+until = 2027-05-01
+
+[[ignore]]
+id = "CVE-2026-2297"
+reason = "fixed by Debian backport 3.13.5-2+deb13u1, host and images run deb13u5"
+approved_by = "bastien"
+until = 2027-05-01
+
 # pgBadger's Perl XS dependencies (Debian libjson-xs-perl 4.040-1~deb13u1 and
 # libtext-csv-xs-perl 1.60-1+deb13u1: postgres 0.5.1 and 0.6.0; bastion from
 # 0.9.0, v1.1 wave 2)
@@ -1096,6 +1120,21 @@ until = 2027-05-01
 id = "GO-2022-0646"
 package = "Go/github.com/aws/aws-sdk-go"
 reason = "aws-sdk-go v1 S3 Crypto SDK, no fix will exist; s3crypto not linked in grafana, prometheus or promtool"
+approved_by = "bastien"
+until = 2027-05-01
+
+# gorilla/websocket v1.5.3 in pgwatch 6.2.0 (bricks/pgwatch/sbom/pgwatch.cdx.json
+# only; grafana's and prometheus' SBOMs carry other versions). Owner approved
+# 2026-12-07 ("accept the four security items too", relayed to the
+# advisor), as proposed in the advisor's triage of 2026-12-05. The fix is only
+# an untagged pseudo-version; take the first pgwatch release off v1.5.3 at the
+# brick's next bump. Review 2027-05-01. Should another SBOM resolve v1.5.3,
+# this entry would cover it too: re-check at that brick's post-change check.
+
+[[ignore]]
+id = "GO-2026-6278"
+package = "Go/github.com/gorilla/websocket"
+reason = "pgwatch runs --web-disable=all, websocket server never starts; mask key is client-side only"
 approved_by = "bastien"
 until = 2027-05-01
 
