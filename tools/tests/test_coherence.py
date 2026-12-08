@@ -825,9 +825,9 @@ class TestComposedSteps(unittest.TestCase):
     def test_a_source_below_14_gives_gm_check_its_read_rights_before_each_sourced_run(self):
         """Spec D799: before every derivation, history and check reading a
         source below 14, check-psql as root on that node; none on 19."""
-        self.impl["nodes"]["records"]["brick"] = {"id": "postgres", "version": "0.7.0",
+        self.impl["nodes"]["records"]["brick"] = {"id": "postgres", "version": "0.8.0",
                                                   "engine": "13"}
-        self.impl["nodes"]["partners-db"]["brick"] = {"id": "postgres", "version": "0.7.0",
+        self.impl["nodes"]["partners-db"]["brick"] = {"id": "postgres", "version": "0.8.0",
                                                       "engine": "19"}
         self.load()
         grants = [i for i, r in enumerate(self.runs) if r["argv"][:1] == [inject.CHECK_PSQL]]
@@ -850,12 +850,12 @@ class TestComposedSteps(unittest.TestCase):
         self.assertFalse(any(r["argv"][:1] == [inject.CHECK_PSQL] for r in self.runs))
         self.runs = []
         for node in self.impl["nodes"].values():
-            node["brick"] = {"id": "postgres", "version": "0.7.0", "engine": "19"}
+            node["brick"] = {"id": "postgres", "version": "0.8.0", "engine": "19"}
         self.load()
         self.assertFalse(any(r["argv"][:1] == [inject.CHECK_PSQL] for r in self.runs))
 
     def test_a_failed_read_rights_step_stops_the_load(self):
-        self.impl["nodes"]["records"]["brick"] = {"id": "postgres", "version": "0.7.0",
+        self.impl["nodes"]["records"]["brick"] = {"id": "postgres", "version": "0.8.0",
                                                   "engine": "13"}
 
         def answer(run):
@@ -1141,7 +1141,7 @@ class TestHelpers(unittest.TestCase):
 
 # --- The composed test load, into throwaway containers ---------------------------
 
-IMAGE = os.environ.get("GM_TEST_PG_IMAGE", "127.0.0.1:5000/dbagm/postgres:0.7.0")
+IMAGE = os.environ.get("GM_TEST_PG_IMAGE", "127.0.0.1:5000/dbagm/postgres:0.8.0")
 PG_START = r"""set -eu
 PGBIN=/usr/lib/postgresql/19/bin
 install -d -o postgres -g postgres -m 0700 /run/gmtest/pgdata

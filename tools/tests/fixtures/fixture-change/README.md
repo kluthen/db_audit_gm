@@ -61,7 +61,7 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
-| `db` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
+| `db` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
 | `producer` | `scheduler` 0.5.0 | producer | yes | backend | report-only |
 
 #### Node `bastion`
@@ -92,7 +92,7 @@ No knobs.
 
 #### Node `db`
 
-- **Brick**: `postgres`, version 0.7.0 (pinned).
+- **Brick**: `postgres`, version 0.8.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.

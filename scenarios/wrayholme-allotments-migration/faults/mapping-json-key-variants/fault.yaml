@@ -16,7 +16,7 @@ severity: medium
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.7.0"]
+      versions: ["0.7.0", "0.8.0"]
   preconditions:
     - the legacy table members (database allotments) holds extra_info, text, with the phone under phone, Phone or phone_number, and rows that are not valid JSON
     - the mapping sends extra_info's key phone to society.members.phone

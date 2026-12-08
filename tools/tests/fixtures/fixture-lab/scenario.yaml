@@ -63,7 +63,7 @@ nodes:
   - name: lab
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
     # no options: the monitoring option's absence is fault instance s10
     role: database
     stateful: true

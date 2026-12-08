@@ -264,7 +264,7 @@ class TestReadRightsAtTheCheck(DeployedGame):
 
     def pin(self, engine):
         impl = localimpl.read_implementation(self.ldir)
-        impl["nodes"]["db"]["brick"] = {"id": "postgres", "version": "0.7.0", "engine": engine}
+        impl["nodes"]["db"]["brick"] = {"id": "postgres", "version": "0.8.0", "engine": engine}
         localimpl.write_implementation(self.ldir, impl)
 
     def check(self, **kwargs):
@@ -326,7 +326,7 @@ class TestReadRightsAtTheCheck(DeployedGame):
 class TestReadRightsNodes(unittest.TestCase):
 
     def test_database_nodes_below_14_no_standby(self):
-        pin = {"id": "postgres", "version": "0.7.0"}
+        pin = {"id": "postgres", "version": "0.8.0"}
         scenario = mock.Mock(nodes=[
             {"name": "old", "role": "database"}, {"name": "new", "role": "database"},
             {"name": "replica", "role": "database", "standby_of": "old"},

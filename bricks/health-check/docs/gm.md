@@ -236,7 +236,7 @@ UNKNOWN on a fresh cluster), each script's line; `sudo gm-validate` green.
 ### Stack test
 
 `sh bricks/health-check/tests/run-stack-test.sh` (needs
-`health-check:0.1.1` and `postgres:0.7.0`): a primary and its cloned
+`health-check:0.1.1` and `postgres:0.8.0`): a primary and its cloned
 standby started after the health node (the wait, its bound, the honest
 failure, then every action of the set against PostgreSQL 19, TLS), cron
 running lines on its own, the two scripts (the stand-in's `GET

@@ -101,7 +101,7 @@ nodes:
   - name: db
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
       engine: "13"                  # the engine's first build (v1.2 wave 2)
     description: The hire site's database server, PostgreSQL 13, installed and tuned in 2024.
     role: database
@@ -168,7 +168,7 @@ nodes:
   - name: db-new
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
       engine: "19"
     description: The new database server the hosting company racked, PostgreSQL 19, empty.
     role: database

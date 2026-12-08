@@ -70,8 +70,8 @@ legacy    scenarios/bookshop-new-server                 planted.py@tools/tests/l
 # A run over 30 minutes is a failure to report, never a longer run.
 # Needs what smoke-scenario.sh needs (a swarm manager on the local engine,
 # the user's systemd manager, host ports 2222 and 8080 free), and the
-# postgres images of the engine built (`127.0.0.1:5000/dbagm/postgres:0.7.0`
-# for 19, `...:0.7.0-pg13` for 13; bricks/postgres/build.sh). Run it under
+# postgres images of the engine built (`127.0.0.1:5000/dbagm/postgres:0.8.0`
+# for 19, `...:0.8.0-pg13` for 13; bricks/postgres/build.sh). Run it under
 # the Docker lock and the sleep inhibitor:
 #   flock /tmp/dbagm-docker.lock systemd-inhibit --what=sleep:idle:handle-lid-switch \
 #       sh tools/tests/fault-engines-test.sh 13 [<group>...]
@@ -254,7 +254,7 @@ IMAGE=$(python3 -B - "$REPO" "$ENGINE" <<'EOF'
 import dataclasses, sys
 sys.path.insert(0, sys.argv[1])
 from tools.gm import model
-brick, _, _ = model.find_definition("brick", "postgres", "0.7.0", sys.argv[1], sys.argv[1])
+brick, _, _ = model.find_definition("brick", "postgres", "0.8.0", sys.argv[1], sys.argv[1])
 print(model.image_key(dataclasses.replace(brick, engine=sys.argv[2])))
 EOF
 )

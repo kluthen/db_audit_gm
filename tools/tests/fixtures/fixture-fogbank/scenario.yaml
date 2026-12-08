@@ -67,7 +67,7 @@ nodes:
   - name: db
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
     role: database
     stateful: true
     networks: [backend]
@@ -114,7 +114,7 @@ nodes:
   - name: archive
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
     role: database
     stateful: true
     networks: [backend]

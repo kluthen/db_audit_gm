@@ -266,7 +266,7 @@ node: 1 for each source once its name resolves; Prometheus' target
 ### Stack test
 
 `sh bricks/pgwatch/tests/run-stack-test.sh` (needs the images
-`pgwatch:0.1.2` and `postgres:0.7.0`): pgwatch started before its source
+`pgwatch:0.1.2` and `postgres:0.8.0`): pgwatch started before its source
 (the wait, its bound, the honest failure, the source reached once it
 resolves), the basic preset's series, `--web-disable=all` and nothing on
 8080, nothing created in the database, the password's places, SSH and
