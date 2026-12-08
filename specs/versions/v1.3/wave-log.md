@@ -22,3 +22,16 @@ wave driver (the owner's top-level session).
 - Added names for chunk 3: `model.DEFAULT_LOG_LINE_PREFIX`, `switch_on`, `parameter_set_switch_on`, `HBA_NETWORK_TYPES`.
 - Open until chunk 5: `set-app-password` has no panel handler yet.
 - Figures: 1 agent, 64 tool calls, 8.8M tokens in / 50k out, max context 194k, $3.66.
+
+### Chunk 2 merged (542a9abf)
+
+- Commit 3ba9da80, postgres 0.8.0.
+  - Stack test 497/0.
+  - v1.1's managed stack test 61/0.
+  - Unit suite 2319 OK.
+  - libssl3t64 3.5.10-1~deb13u1.
+  - Pins: 80 in 42 files; 0.8.0 added to 65 faults; CATALOGUE regenerated.
+- **Accepted beyond the capture:** the slot-function revocations also run in template1 and template0, so a database the players create stays closed. Capture W2 records it.
+- **Finding, carried to capture W2 for chunk 3:** through the service name (swarm VIP), a connection can reach the managed node from a third address, probably the overlay's load balancer. A /32 pg_hba line for the destination then rejects it. The test uses `tasks.<server>`. W2 must settle the address the provider writes and the host the players connect to.
+- Left for the gate: the 0.8.0-pg13 and pg13-19 images; security-advisor's post-change check.
+- Figures: 2 agents, 148 tool calls, 21.4M tokens in / 90k out, max context 249k, $7.77 at API prices

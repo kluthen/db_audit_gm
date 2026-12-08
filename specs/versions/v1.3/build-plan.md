@@ -225,7 +225,8 @@ Docker: none
 
 ### Chunk 2 — `postgres` 0.8.0: the managed mode's way out
 
-Status: planned
+Status: merged (w1, 542a9abf)
+Record: 3ba9da80. The revocations run in postgres, template1 and template0 (function grants are per database), beyond the capture's letter; to be recorded at capture W2. Finding for chunk 3: the source address seen through the swarm service VIP (wave log).
 Wave: 1
 Depends on: G1
 Architecture capture: W1 §1.7: `postgres` 0.8.0; the managed mode's
