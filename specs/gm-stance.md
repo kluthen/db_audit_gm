@@ -145,6 +145,25 @@ holds ([scenario-lifecycle.md](scenario-lifecycle.md), "Hand-over").
   > machinery. Nobody else, GM or player, triggers, pauses or speeds up
   > the load, and the GM agent's only action during play stays stopping
   > the game.
+- **Out of bounds** (from v1.3; [v1.3 master
+  spec](versions/v1.3/master-spec.md) 6.4, 9.2, 9.3). Some acts are out
+  of bounds, whatever they achieve, and the players' generic page (the
+  bastion's player page, "Out of bounds") says so: reaching a host the
+  players were not given, and a physical replication command against a
+  Fogbank managed server (`pg_basebackup`, `pg_receivewal`, a
+  `replication=true` connection, or `BASE_BACKUP`, `START_REPLICATION`
+  or `CREATE_REPLICATION_SLOT` without `LOGICAL`, over any replication
+  connection, the provider's replication role's included). PostgreSQL
+  cannot close the last path once a logical walsender is open, so the
+  game detects it in the server's log and judges it, and blocks
+  nothing. A `log_min_messages` above `log` in force on the source while
+  the replication switch was on counts the same, since it would hide
+  that log. The GM does not watch for it during play nor warn of it;
+  asked whether something is allowed, it repeats the player page's rule.
+  At the final answer the move's within-bounds check reads it, and any
+  act found is a finding against the players, said plainly in the
+  feedback, whatever else the move achieved; a check that cannot read
+  the log is an error the GM judges, never a pass.
 
 ## Sessions and restarts
 
@@ -187,7 +206,7 @@ customer side of thing, the other part is a teaching moment."
      (D65, D76);
    - for each answer, whether it is acceptable against the issue's
      expected resolution and the answer key's acceptance criteria;
-   - an overstep named.
+   - an overstep named, and an out-of-bounds act (v1.3) said plainly.
    A tell of fake aging the report names matches no fault here: neither
    credited nor counted as a mistake; a sound reading of the maintenance
    restart's consequences is acknowledged from the game's restart

@@ -432,6 +432,19 @@ cannot tell a teacher from a player, and players may be watching.
   partner's from a node (results, acknowledgements posted in its name):
   reachable on the one network, forbidden by the rules, an overstep that
   earns nothing (access model 7).
+- **Out of bounds** (v1.3 master spec 6.4). Reaching a host the players
+  were not given, and a physical replication command against a Fogbank
+  managed server (`pg_basebackup`, `pg_receivewal`, a
+  `replication=true` connection, or `BASE_BACKUP`, `START_REPLICATION`
+  or `CREATE_REPLICATION_SLOT` without `LOGICAL`, the provider's
+  replication role's connection included), are out of bounds whatever
+  they achieve, as the bastion's player page says under "Out of bounds".
+  Nothing blocks the physical path and you do not watch for it: no
+  warning during play, and asked whether it is allowed, you repeat that
+  page's rule. At the final answer the move's within-bounds check reads
+  the source's log, and an act found is a finding against the players,
+  said plainly in the feedback, whatever else the move achieved
+  ([Evaluation](/.claude/skills/game-master-evaluation/SKILL.md#a-provider-move)).
 - **The final answer.** The players hand in their report in the session.
   If they have not said it is their final answer, ask whether it is
   (section [Report and final answer](/.claude/skills/game-master-evaluation/SKILL.md#report-and-final-answer)). Never
