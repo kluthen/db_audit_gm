@@ -1,6 +1,11 @@
 # v1.3 — Build plan
 
-Status: v2 (2026-12-08): capture W1 recorded in
+Status: v3 (2026-12-08): capture W2 recorded in
+[interfaces.md](interfaces.md) §2 before wave 2's code (spec D862,
+D870–D876); κ = 3 from wave 2, on the owner's ruling (spec D871);
+chunk 3 takes `render.py` for the managed servers' `dnsrr`, chunk 4
+`render.py` for the transfer-out rate, chunk 6 `model.py` for a check
+entry's `expect`. v2 (2026-12-08): capture W1 recorded in
 [interfaces.md](interfaces.md) §1 before any code (spec D859–D861);
 chunk 1 takes from chunk 3 the replication settings' list, envelopes
 and log rules, and chunk 5's files name the scheduler's input. v1
@@ -62,17 +67,22 @@ G1 ──> wave 1: 1 (format, loader) ──> 5 (scheduler 0.6.0 and the panel: 
                run in the order 1, 2, 5, 7
 wave 1 ──> wave 2: 3 (the provider: switch, envelope, role, slots) ──> 4 (bastion 0.11.0: CLI, console, egress, docs)
                                                                    ──> 6 (the move's change checks)
-               [capture W2: the state file's Replication block, the three requests' verbs,
-                arguments and event texts, the credentials file, the switch's events]
-               run in the order 3, 4, 6
+               [capture W2 (interfaces.md §2): the managed servers' dnsrr and the
+                destination's address; the switch's lines and log rules; the three
+                requests, their refusals and the pg_hba block; the credentials file; the
+                state's Replication block; bastion 0.11.0; the move's checks and inputs]
+               run 3, then 4 and 6 side by side
 wave 2 ──> wave 3: 8 (skills, specs, the agents) ──> 9 (fixture into managed)
                                                  ──> 10 (example out of managed)
                [capture W3: the scenario document's move fields; the setup skill's move preparation]
-               run in the order 8, 9, 10
+               run 8, then 9 and 10 side by side
 wave 3 gate (G4) ──> release gate
 ```
 
-- **κ = 1**: a wave's chunks run one after another, in the order above.
+- **κ = 3** from wave 2 (the owner, 2026-12-08; spec D871): up to
+  three chunk owners at a time, each chunk once its in-wave edge is
+  merged; so wave 2 runs 3, then 4 and 6 side by side, and wave 3 runs
+  8, then 9 and 10. Wave 1 ran at κ = 1, in the order above.
 - **In-wave edges**, each a chain of two fixed by the wave's capture:
   - wave 1: 1 → 5 (W1 §1.4 fixes `cutover`'s expanded `cutover-password`
     and `set-app-password <apps> <target>` as the loader returns them);
@@ -88,9 +98,10 @@ wave 3 gate (G4) ──> release gate
     `panelspec.py`, the templates; 2
     `bricks/postgres/`, the pins; 5, after 1, `bricks/scheduler/`,
     `panel.py`; 7, after 2, `faults/`;
-  - wave 2: 3 `provider.py`, `managed.py`; 4,
-    after 3, `bricks/bastion/`, `fogbank.py`; 6, after 3,
-    `changes.py`, `checks/change/`, `checks.py`;
+  - wave 2: 3 `provider.py`, `managed.py`, `render.py`; 4,
+    after 3, `bricks/bastion/`, `fogbank.py`, `render.py`; 6, after 3,
+    `changes.py`, `checks/change/`, `checks.py`, `model.py` (no other
+    wave 2 chunk writes it);
   - wave 3: 8 the skills, `specs/`, the agents, `gm-stance.md`; 9
     `tools/tests/fixtures/fixture-move-in/`; 10
     `scenarios/skerrow-ferries-repatriation/`.
@@ -100,8 +111,11 @@ wave 3 gate (G4) ──> release gate
 
 ## Workflow deltas
 
-- **κ = 1**, one chunk owner at a time, driven from the top-level
-  session (the owner's standing word, spec D703).
+- **κ = 3** from wave 2, up to three chunk owners at a time, driven from
+  the top-level session (the owner, 2026-12-08: "you're allowed to work
+  up to 3 chunk at a time"; spec D871, replacing D703's one at a time
+  for v1.3). Docker stays serialised by the lock below, so chunks side by
+  side share it.
 - **Docker is serialised**: every Docker step under `flock
   /tmp/dbagm-docker.lock <command>`, the long ones under
   `systemd-inhibit --what=sleep:idle:handle-lid-switch`. Chunks are
@@ -270,11 +284,12 @@ Docker: heavy
 Status: planned
 Wave: 2
 Depends on: wave 1 (chunks 1, 2)
-Architecture capture: W2: the state file's Replication block (the
-switch, roles with their destination, slots with retained WAL); the
-three requests' verbs, arguments, refusal and event texts; the
-credentials file's path and format; the events recording parameter-set
-changes, which chunk 6 reads.
+Architecture capture: W2 §2.1 to §2.8: the managed servers' `dnsrr`
+and the destination's task address; the switch's and the defaults'
+lines in the include, the log rules and the master user's `SET`; the
+three requests' verbs, arguments, refusal and event texts; the block in
+`pg_hba.conf` and its refresh; the credentials file's path and format;
+the state file's Replication block; the events chunk 6 reads.
 Docker: heavy
 
 - Goal: players open logical replication out of a managed server
@@ -297,13 +312,15 @@ Docker: heavy
     credentials file copied to `~/fogbank/<server>/replication-<database>`
     mode 0600); `drop-replication-role`; `drop-slot`; their refusals;
     the destination's address kept current across its restarts; the
-    Replication block in the state file.
+    Replication block in the state file; a managed server's service
+    rendered `dnsrr` (W2 §2.1).
 
   Out: the CLI, console and docs (chunk 4); the checks (chunk 6).
 - Files: `tools/gm/managed.py`, `tools/gm/provider.py` (reading
-  `model.py`'s settings and rules, W1 §1.3);
-  `tools/tests/test_managed.py`, `tools/tests/test_provider.py`;
-  `tools/tests/managed-stack-test.sh`.
+  `model.py`'s settings and rules, W1 §1.3, never writing it),
+  `tools/gm/render.py` (`dnsrr`, the Replication block's initial
+  state); `tools/tests/test_managed.py`, `tools/tests/test_provider.py`,
+  `tools/tests/test_render.py`; `tools/tests/managed-stack-test.sh`.
 - Spec sections: [master spec](master-spec.md#61-the-replication-switch)
   6.1, [6.2](master-spec.md#62-the-replication-role),
   [6.3](master-spec.md#63-slots),
@@ -314,7 +331,10 @@ Docker: heavy
 - Done when: each request and refusal of 6.5 and access model 7 has a
   unit test; on a throwaway managed server the switch applies after a
   reboot, a role is made and a subscription from its destination
-  works, the slot is dropped, the role dropped; `admin` cannot set
+  through `host=<server>` works, still works after the destination's
+  restart without a new request, the slot is dropped, the role dropped;
+  v1.1's managed, provider and request stack tests and the smoke pass
+  with `dnsrr`; `admin` cannot set
   `log_min_messages` per database while the switch is on; no plaintext
   password in the server's log with `log_statement = all`.
 - Verification: chunk checks; the slot bound's invalidation
@@ -326,7 +346,8 @@ Docker: heavy
 Status: planned
 Wave: 2
 Depends on: chunk 3 (capture W2)
-Architecture capture: none beyond W2.
+Architecture capture: none beyond W2 (§2.9; it shows §2.4, §2.6,
+§2.7).
 Docker: heavy
 
 - Goal: players see and use the way out from the bastion, price the
@@ -353,7 +374,8 @@ Docker: heavy
   `bricks/bastion/docs/fogbank.md`, `bricks/bastion/docs/panel.md`,
   `bricks/bastion/docs/player.md`, `bricks/bastion/brick.yaml`,
   `bricks/bastion/tests/run-stack-test.sh`; `tools/gm/fogbank.py`,
-  `tools/tests/test_fogbank.py`.
+  `tools/gm/render.py` (the state's `transfer_out`),
+  `tools/tests/test_fogbank.py`, `tools/tests/test_render.py`.
 - Spec sections: [master spec](master-spec.md#65-the-providers-requests)
   6.5, [7](master-spec.md#7-the-panel-the-application-team-takes-a-new-password),
   [8](master-spec.md#8-egress-and-the-exit-waiver); [18](master-spec.md#18-definition-of-done) items 7, 12.
@@ -420,7 +442,7 @@ Docker: heavy
 Status: planned
 Wave: 2
 Depends on: chunk 3 (capture W2); chunk 1
-Architecture capture: none beyond W2.
+Architecture capture: none beyond W2 (§2.10; it reads §2.8).
 Docker: light
 
 - Goal: the GM's evaluation runs master spec 9.2's checks for a
@@ -437,8 +459,9 @@ Docker: light
 
   Out: judging the retirement and egress (the GM's skills, chunk 8).
 - Files: `tools/gm/changes.py`, `tools/gm/checks.py`,
+  `tools/gm/model.py` (a check entry's `expect`, W2 §2.10),
   `checks/change/` (new scripts), `tools/tests/test_changes.py`,
-  `tools/tests/test_checks.py`.
+  `tools/tests/test_checks.py`, `tools/tests/test_model.py`.
 - Spec sections: [master spec](master-spec.md#92-change-checks) 9.2,
   [6.4](master-spec.md#64-the-physical-path-that-remains-detected-judged-not-blocked);
   [access model](access-model.md#11-known-gaps) 11; [18](master-spec.md#18-definition-of-done) items 4, 8.

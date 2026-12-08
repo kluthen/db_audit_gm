@@ -1389,3 +1389,52 @@ Take the next number from `doc-ids`; no ID is reused.
   marked block, and revokes the slot functions by name at initdb; the
   provider's default prefix is the seeds' usual one with `%m`. Now in:
   [v1.3 interfaces](versions/v1.3/interfaces.md) §1.3, §1.7.
+- **D862 (2026-12-08, spec-writer for the wave driver, capture W2): a
+  `managed-db` server's service renders `endpoint_mode: dnsrr`; the
+  provider writes the destination's task address `/32`; players and
+  subscriptions connect to `<server>`.** Through a VIP swarm shows every
+  client on a host as the load balancer (measured), so master spec
+  6.2's intent holds only without it. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §2.1.
+- **D870 (2026-12-08, spec-writer for the wave driver, capture W2):
+  wave 1's three departures the driver accepted are written into W1:**
+  the `credentials` prefix `panel.use[cutover]`, the revocations in
+  `postgres`, `template1` and `template0`, the slot fault without an
+  `engines` range. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §1.4, §1.7, §1.8, §2.11.
+- **D871 (2026-12-08, the owner: "you're allowed to work up to 3 chunk
+  at a time"): κ = 3 for v1.3 from wave 2,** replacing D703's one at a
+  time; Docker stays serialised by the lock. Wave 2 runs 3, then 4 and
+  6; wave 3 runs 8, then 9 and 10. Now in:
+  [build plan](versions/v1.3/build-plan.md) v3, waves and workflow deltas.
+- **D872 (2026-12-08, spec-writer for the wave driver, capture W2): the
+  switch's settings and the defaults (slot bounds, prefix) are the
+  provider's own lines in the include, before the set's;** the switch is
+  pending while they are; `admin`'s `SET` on `log_min_messages` is
+  revoked and granted back in the edit that turns the switch, not at
+  the reboot. Now in: [v1.3 interfaces](versions/v1.3/interfaces.md) §2.2, §2.3.
+- **D873 (2026-12-08, spec-writer for the wave driver, capture W2):
+  turning the switch off is refused while a replication role exists**
+  ("replication roles exist on `<server>`: drop them first"), a refusal
+  master spec 6.5 lacks: a role's walsender outlives the switch, and the
+  log's bound with it. The owner may revisit it. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §2.2.
+- **D874 (2026-12-08, spec-writer for the wave driver, capture W2): the
+  requests' mechanics:** three more refusals (a role name over 63
+  bytes, the destination the server itself, the destination not
+  running); the block records each destination and is refreshed by a
+  hook between changes; the credentials file is libpq keywords; a drop
+  runs `DROP OWNED` and leaves the file. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §2.4–§2.6.
+- **D875 (2026-12-08, spec-writer for the wave driver, capture W2): the
+  state's `replication` block shows the switch, the bounds in force,
+  roles and slots, never an address; the transfer-out rate is a
+  top-level `transfer_out` key,** and `fogbank.bill` is unchanged:
+  nothing is metered. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §2.7, §2.9.
+- **D876 (2026-12-08, spec-writer for the wave driver, capture W2): a
+  move check reads what the answer key lists from its own `end_state`
+  entry's `expect:`,** with the direction, `keep`, the hand-over, the
+  switch's spans and the prefixes as variables; eleven standard
+  `move-*.sh` scripts; chunk 6 takes `model.py` for it. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §2.10.

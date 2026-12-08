@@ -1,17 +1,18 @@
 # v1.3 — Interfaces (captures W1 to W3)
 
-Status: v1 (2026-12-08), settled: capture W1 of the
-[build plan](build-plan.md), recorded at wave 1's start, before any
-code (spec D859–D861). Chunks 1, 2, 5 and 7 build to it; chunks 3, 4,
-6 and 8 to 10 read it in later waves. Captures W2 and W3 will be §2 and
-§3.
+Status: v2 (2026-12-08), settled: capture W2 (§2) recorded at wave 2's
+start, before any code (spec D862–D869), with wave 1's three accepted
+departures written into W1 (§2.11). Chunks 3, 4 and 6 build to it. v1
+(2026-12-08): capture W1 (§1) of the [build plan](build-plan.md),
+recorded at wave 1's start (spec D859–D861); chunks 1, 2, 5 and 7 built
+to it. Capture W3 will be §3.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys,
 types, paths, commands and texts that chunk owners share without seeing
 each other's code. Nothing here is a chunk's to change. A change is a
 plan revision, made by spec-writer. Code cites it as "capture W1
-§1.<n>".
+§1.<n>" or "capture W2 §2.<n>".
 
 It was read against `dev` `e1f73165`: `tools/gm/model.py`
 (`CHANGE_KINDS`, `_check_changes`, `_check_endpoint`,
@@ -212,7 +213,8 @@ reads the roles from it.
 
 **`cutover`'s `credentials`**: `CUTOVER_PARAMETERS` gains `credentials`,
 a YAML boolean, default `false`. Refusals (prefix `scenario.yaml:
-panel.use[<i>]`): `.credentials: <v!r> is not true or false`;
+panel.use[cutover]`, as every cutover parameter's; amended, §2.11):
+`.credentials: <v!r> is not true or false`;
 `.credentials: the target is the source (<node>): no repoint takes a
 staged password`.
 
@@ -388,7 +390,10 @@ them is the provider's error, not repaired. `gm-reload-db` and
 `gm-restart-db` restore the file's owner and mode and leave its content.
 
 **The slot functions** (master spec 6.3): at initdb, in the managed
-mode's single-user step, `EXECUTE` is revoked from `PUBLIC` on every
+mode's single-user step, in each of `postgres`, `template1` and
+`template0` (function privileges are per database, so a database
+`admin` creates from either template is closed too; amended, §2.11),
+`EXECUTE` is revoked from `PUBLIC` on every
 overload in `pg_catalog` of `pg_create_physical_replication_slot`,
 `pg_create_logical_replication_slot`,
 `pg_copy_physical_replication_slot`, `pg_copy_logical_replication_slot`,
@@ -403,8 +408,10 @@ SQLSTATE `42501`. `postgres`, a superuser, is unaffected.
 ### 1.8 What the faults rely on (chunk 7)
 
 - **Versions**: a fault for a `postgres` node names 0.8.0 in its
-  `applies_to`; one planted on a managed server also gives `engines:
-  ">=17"`, as `managed-pending-reboot` does.
+  `applies_to`; one planted on a managed server only also gives
+  `engines: ">=17"`, as `managed-pending-reboot` does. A fault that
+  serves self-managed nodes on 13 too gives no `engines` range, the
+  loader holding managed servers at 17 or later (amended, §2.11).
 - **Planting on a managed server**: a state fault's scripts run as root
   through exec, as on any node; SQL as `postgres` over the node's own
   socket is a superuser's, so §1.7's revocations do not stop it, and it
@@ -433,3 +440,477 @@ SQLSTATE `42501`. `postgres`, a superuser, is unaffected.
 | §1.6 | chunk 5a | 5b, 8 |
 | §1.7 | chunk 2 | 3 (the block, the trailer), 6 (the log), 7 |
 | §1.8 | chunk 7 | 9, 10 |
+
+## 2. Capture W2 (wave 2)
+
+Read against `v1.3-w1` `a3ad64a4` (wave 1's four chunks merged):
+`tools/gm/provider.py` (`ACTIONS`, `HOOKS`, `Context`, `Provider.round`,
+`run_turn`, `build_state`, `refresh_managed`, `players_form`),
+`tools/gm/managed.py` (`Include`, `parse_include`, `include_text`,
+`_LINE_RE`, `status_sql`, `Server`, `check_setting`, `_set`,
+`_final_status`, `initialize`, `server_state`, `deliver_script`),
+`tools/gm/model.py` (chunk 1's §1.3 names, `CHANGE_ENTRY_KEYS`,
+`_check_changes`), `tools/gm/render.py` (`build_stack`,
+`initial_fogbank_state`, `price_list`), `tools/gm/fogbank.py` (`bill`'s
+`dimensions`), `tools/gm/changes.py`, `checks/change/`, the `postgres`
+brick's `gm-entrypoint` (the block, the trailer, `FOGBANK_SET_PARAMETERS`)
+and its stack test's chunk 2 section, the bastion's `fogbank`,
+`gm-fogbank-request`, `render-console` and `fogbank-form`; v1.1's
+capture W2 (`specs/versions/v1.1/fogbank-interfaces.md` §3 to §7), whose
+rules hold here unless this section says otherwise.
+
+### 2.1 The address the provider writes, and the host players use (chunk 3)
+
+**What swarm does** (measured 2026-12-08 on Docker 29.10, one host, an
+overlay network, three services; v1.1's partners measure in
+`bricks/postgres/docs/gm.md` found the same):
+
+| The client connects to | The server sees the connection from |
+|---|---|
+| `<service>`, the default `endpoint_mode: vip` | the network's load-balancer address (`<network>-endpoint`), the same for every client on that host |
+| `tasks.<service>` | the client's task address |
+| `<service>` with `endpoint_mode: dnsrr` | the client's task address |
+
+So a `/32` line for the destination cannot work through a VIP, and a
+line for the load-balancer address would let every node on the host in.
+
+**Settled** (spec D862):
+
+- **A `managed-db` server's service renders with `deploy.endpoint_mode:
+  dnsrr`** (`render.build_stack`, chunk 3). Its name then resolves to its
+  task's address, and every client arrives from its own task's address.
+  Other services, `vm` servers included, keep `vip`. Published ports are
+  already `mode: host` (`localimpl`), which `dnsrr` requires.
+- **Players, subscriptions and applications connect to `<server>`**, as
+  to any node; `tasks.<server>` gives the same address. Nothing in the
+  players' documents names `tasks.`.
+- **The provider writes the destination's task address**, `/32`, read
+  from the destination's running container on the game's network
+  (`impl["network"]`): `execnode.node_container` for the container, then
+  `docker inspect` of its `NetworkSettings.Networks.<network>.IPAddress`
+  through `docker.for_service` (any host of the game). Master spec 6.2's
+  intent holds whole: only the destination may connect as the role.
+- **What changes for every managed server**, from v1.1's scenarios on:
+  between a task's stop and its successor's start the name does not
+  resolve (a client reads "could not translate host name" instead of
+  "connection refused"), and a client that caches a resolution past a
+  reboot or a resize reconnects to a gone address until it resolves
+  again (`pgbouncer`'s `dns_max_ttl`, 15 s by default). A service at zero
+  replicas (the deployment's first moments) does not resolve either.
+  Chunk 3 runs v1.1's managed, provider and request stack tests and the
+  smoke to confirm nothing else depended on the VIP.
+- **The players' own `pg_hba.conf` lines on a self-managed node** (into
+  managed, the target subscribing to the source) still see the
+  load-balancer address through the VIP, as since v0.1: unchanged, out
+  of this version.
+
+### 2.2 The switch in the parameter set (chunk 3a)
+
+**The include gains a third kind of line**, the provider's own
+(`managed.py`): `<name> = '<value>'  # provider: <tag>`, `PROVIDER_MARK
+= "  # provider: "`, the tag `switch` or `default`. `_LINE_RE` reads the
+three marks (`fogbank`, `gm`, `provider`); `Include` keeps them in
+`provider`, `[[name, value, tag]]`, never in `params`. The file's order:
+the header, `allow_alter_system = off`, the `# fogbank:` marks, **the
+provider's lines**, the set's lines, the GM's lines (spec D694). So the
+set's own `log_line_prefix` or slot bound wins over the provider's
+default, and the GM's fill lines win over all.
+
+**The switch's lines** (tag `switch`), rewritten in the same edit as the
+set's `fogbank.logical_replication` (`set-param`, the GM's `params`,
+`initialize`'s set and its planted `pending`):
+
+| The set holds | The provider writes (tag `switch`) |
+|---|---|
+| `on` | `wal_level = 'logical'`, `max_wal_senders = '10'`, `max_replication_slots = '10'` |
+| `off` | `wal_level = 'replica'` |
+| nothing (the switch not named) | nothing: the seed's `postgresql.conf` governs, as in v1.1 |
+
+**The slot bounds' defaults** (tag `default`), written while the set
+holds the switch `on`, each only when the set names no value of its
+own, removed when it goes `off` (the set's own values stay where the
+players put them; they bound no slot without the switch):
+
+- `max_slot_wal_keep_size = '<n>MB'`, `n` a quarter of
+  `parse_size(provider.storage.size)` in MiB, rounded down;
+- `idle_replication_slot_timeout = '1d'`, only when
+  `localimpl.node_engine(ctx.impl, ctx.server, ctx.scenario)` is 18 or
+  later.
+
+**The default prefix** (tag `default`):
+`log_line_prefix = '<model.DEFAULT_LOG_LINE_PREFIX>'`, written by
+`initialize` in every game's fresh include, on every managed server,
+whatever the switch, when the scenario's set names no
+`log_line_prefix`. It stays when the players later set their own (theirs
+comes after it and wins).
+
+**The switch's state.** `fogbank.logical_replication` is a placeholder
+setting, which PostgreSQL never marks `pending_restart`. Its state is
+`pending` while any of its `switch` lines' names is in `pg_settings`'
+`pending_restart`, else `applied`; `server_state` reports it so in
+`parameters` and `pending_reboot`, and `_final_status` counts it, so
+the server is `pending reboot` after the switch is turned either way
+until a reboot. The `switch` and `default` lines never appear in
+`parameters` (§2.7 shows the bounds in force).
+
+**Refusals** of an edit naming the switch or a bound (`requests.
+Refusal`, nothing written), after v1.1's checks (`check_setting`: the
+list, the knob envelope):
+
+| Case | The outcome's message |
+|---|---|
+| a value outside the provider's envelope (§1.3) | `<setting>: <value> <model.replication_setting_problem(...)>`, `engine` the node's engine id, `storage` its `provider.storage.size` |
+| the switch to `off` while a logical slot exists (`pg_replication_slots`, `slot_type = 'logical'`, not temporary) | `logical slots exist on <server>: drop them first` |
+| the switch to `off` while a replication role exists (§2.4) | `replication roles exist on <server>: drop them first` (spec D873) |
+| the switch to `on` while the set holds a `log_min_messages` above `log` | `log_min_messages is <value>, above log: set it to log or below before turning logical replication on` |
+
+### 2.3 The log rules and the master user's `SET` (chunk 3a)
+
+- **`log_line_prefix`**, every managed server, every edit: refused when
+  `model.log_prefix_problem(value)` is not `None`, with master spec
+  6.4's text, `log_line_prefix must keep %m or %t, and %u, on a managed
+  server`.
+Each rule judges the set as the edit would leave it, so one `params`
+naming both the switch and `log_min_messages` is judged whole.
+
+- **`log_min_messages`** while the set holds the switch `on` (applied or
+  pending): refused when `model.log_min_messages_problem(value)` is not
+  `None`, `log_min_messages: at most log while logical replication is
+  on` (the bound, access model 7).
+- **The master user's `SET`**: in the same edit that sets the switch
+  `on`, after the include is written and reloaded, the provider runs as
+  `postgres` `REVOKE SET ON PARAMETER log_min_messages FROM
+  fogbank_admin`; in the edit that sets it `off`, `GRANT SET ON
+  PARAMETER log_min_messages TO fogbank_admin`. `initialize` does the
+  same for a scenario's set or planted `pending` holding `on`. Revoking
+  at the edit rather than at the reboot is stricter by a few minutes
+  and needs no reconciling: no replication role can exist before the
+  switch is applied (§2.4), nor after it is turned off (§2.2), and the
+  catalog and the include are restored together at a game restart (both
+  in the hand-over snapshot). The grant follows the entrypoint's form
+  (`FOGBANK_SET_PARAMETERS`): no grant option.
+
+### 2.4 The three requests (chunk 3b)
+
+**Verbs** (v1.1 W2 §6.1's request form; every argument a name, §3 of
+it), each an `ACTIONS` entry, `kinds ("managed-db",)`, `write True`,
+`turn True`, `origins ("cli", "console", "gm")`, its handler in
+`managed.py`:
+
+| Verb | `args`, in order | Handler |
+|---|---|---|
+| `replication-role` | `server`, `database`, `destination` | `tools.gm.managed:replication_role` |
+| `drop-replication-role` | `server`, `database` | `tools.gm.managed:drop_replication_role` |
+| `drop-slot` | `server`, `slot` | `tools.gm.managed:drop_slot` |
+
+The dispatcher's checks (origin, hand-over, server, kind, `fixable`) run
+first, as for every verb; a `report-only` server refuses with `not
+permitted on this server`. The role's name is `fogbank_repl_<database>`
+(`REPLICATION_ROLE_PREFIX = "fogbank_repl_"`).
+
+**`replication-role`**, its refusals in this order (each the outcome's
+message after `refused: `):
+
+| Case | Message |
+|---|---|
+| the set does not hold the switch `on` | `logical replication is off on <server>` |
+| it does, pending (§2.2) | `logical replication is pending reboot on <server>` |
+| `database` not one of the server's (`Status.databases`) | `<database> is not a database of <server>` |
+| the role's name longer than 63 bytes | `<database>: the role fogbank_repl_<database> would be longer than 63 characters` |
+| `destination` not a node of the scenario | `<destination> is not a node` |
+| `destination` the server itself | `<destination> is <server> itself` |
+| the role exists (`pg_roles`) | `fogbank_repl_<database> exists` |
+| the destination has no running container | `<destination> is not running: its address cannot be read` |
+
+Then, `modifying` (`creating the replication role for <database>`):
+
+1. a password: 32 characters from `[A-Za-z0-9]` (`secrets.choice`),
+   which also passes `PASSWORD_RE` (§1.5);
+2. its SCRAM-SHA-256 verifier computed by the provider (RFC 5802, 4096
+   iterations, a 16-byte random salt: `SCRAM-SHA-256$4096:<salt>$<StoredKey>:<ServerKey>`,
+   base64), then as `postgres`, through `Server.sql` (standard input,
+   `UNSEEN_SQL` first), `CREATE ROLE "fogbank_repl_<database>" LOGIN
+   REPLICATION PASSWORD '<verifier>'`: no other attribute, no
+   membership; the plaintext reaches no statement, argument, environment,
+   event, log line or exception text;
+3. the block rewritten with the role's lines (§2.5), reloaded, and
+   `pg_hba_file_rules` read back: a line in error puts the previous
+   file back, reloads, and fails;
+4. the credentials file delivered (§2.6).
+
+A failure at 3 or 4 undoes what was done (the lines, then the role) and
+the outcome is `failed` with the step's reason. Done: `fogbank_repl_<database>
+created for <destination>; its credentials are in
+~/fogbank/<server>/replication-<database>`.
+
+**`drop-replication-role`**:
+
+| Case | Message |
+|---|---|
+| no role `fogbank_repl_<database>` | `fogbank_repl_<database> does not exist on <server>` |
+| a session of the role exists (`pg_stat_activity.usename`) | `fogbank_repl_<database> is in use` |
+
+Then the role's lines removed from the block and reloaded; the session
+check again (a session that came in meanwhile puts the lines back and
+refuses the same way); then, as `postgres`, `DROP OWNED BY` the role in
+every database that takes connections (it revokes the players' grants
+to it), and `DROP ROLE`. The credentials file stays in the players'
+home: it is theirs, and its password is dead. Done:
+`fogbank_repl_<database> dropped`.
+
+**`drop-slot`**:
+
+| Case | Message |
+|---|---|
+| no such slot (`pg_replication_slots`, temporary slots not counted) | `<slot> is not a slot of <server>` |
+| the slot `active` | `<slot> is active` |
+
+Then, as `postgres`, `pg_drop_replication_slot('<slot>')` in the slot's
+database (a logical slot's; `postgres` for a physical one). A slot that
+turned active meanwhile (SQLSTATE `55006`) is refused as above. Done:
+`<slot> dropped`.
+
+### 2.5 The block in `pg_hba.conf`, kept current (chunk 3b)
+
+**Its content** between §1.7's two markers, for each role in creation
+order, four lines (the database double-quoted, so a database named like
+a keyword stays a name):
+
+```
+# fogbank: replication-role fogbank_repl_appdb database appdb destination bookings-own
+host replication fogbank_repl_appdb all reject
+host "appdb" fogbank_repl_appdb 10.0.1.7/32 scram-sha-256
+host all fogbank_repl_appdb all reject
+```
+
+The `# fogbank:` line is the provider's record of the destination (the
+catalog has none). The provider reads the file as root through exec
+(`cat`), rewrites it GM-side and writes it back as root: a temporary file
+in `/etc/postgresql`, `root:root` `0644`, renamed over it; then
+`managed.reload_line`. A file without the markers fails the request
+(`pg_hba.conf has no provider's block`), never repaired (§1.7). A block
+line whose role does not exist (a game restart restores both the
+catalog and the file from the hand-over, so this arises only by hand)
+is dropped at the next rewrite.
+
+**Keeping the address current** (master spec 6.2's last point):
+
+- a new hook, `HOOKS["refresh_replication"] =
+  "tools.gm.managed:refresh_replication"`, `refresh_replication(ctx) ->
+  bool`, called by `Provider.round()` after `initialize_round`, for each
+  `managed-db` server whose last `server_state` lists a role, never
+  during a change: `Provider` holds a lock per server around each turn
+  (`run_turn`) and around the hook;
+- it compares each role's destination's running container
+  (`node_container`) with the one it saw last (in memory); when it
+  differs, it reads the destination's address (§2.1) and, when that
+  differs from the block's, rewrites the role's line and reloads; a
+  destination with no running container is left for a later round;
+- no event, no status change: the players requested nothing. One line
+  on the provider's standard error, `fogbank: <server>: <role>:
+  destination <node> now at <address> (was <address>): pg_hba.conf
+  rewritten`;
+- so a subscription from a restarted destination is refused for at most
+  one loop round (5 s) and its own retry, logged on the server as any
+  rejected connection.
+
+### 2.6 The credentials file (chunk 3b; chunk 4 documents it)
+
+`/home/player/fogbank/<server>/replication-<database>` on the bastion,
+written as `player` through exec (the password on standard input, never
+in an argument): `umask 077`, `mkdir -p` the directory, `chmod 0700`
+it, a temporary file there, `chmod 0600`, renamed over any earlier one.
+`bastion` 0.11.0 creates `/home/player/fogbank/` (`player:player`
+`0700`, §2.9); the provider does not rely on it. Its content, libpq's
+keywords, one per line, after one comment:
+
+```
+# Fogbank Cloud: replication role for database appdb on bookings, from bookings-own only
+host=bookings
+port=5432
+dbname=appdb
+user=fogbank_repl_appdb
+password=<the password>
+```
+
+So `grep -v '^#' <file> | tr '\n' ' '` is a connection string for
+`CREATE SUBSCRIPTION ... CONNECTION`. `host` is the server's name
+(§2.1), `port` the brick's `sql` port.
+
+### 2.7 The state file's Replication block (chunk 3; chunk 4 shows it)
+
+A managed server's `managed` mapping (v1.1 W2 §4.6) gains `replication`:
+
+```json
+"replication": {
+  "switch": {"value": "on", "state": "applied"},
+  "bounds": [{"name": "max_slot_wal_keep_size", "value": "51200MB", "source": "default"},
+             {"name": "idle_replication_slot_timeout", "value": "1d", "source": "default"}],
+  "roles": [{"role": "fogbank_repl_appdb", "database": "appdb",
+             "destination": "bookings-own", "in_use": true}],
+  "slots": [{"slot": "repat_sub", "type": "logical", "database": "appdb",
+             "active": true, "retained_bytes": 1048576, "wal_status": "reserved"}]}
+```
+
+- `switch.value`: `on` or `off` as the set holds it, `off` when it names
+  none; `state`: `applied` or `pending` (§2.2).
+- `bounds`: the two settings in force while the set holds `on`, each
+  with its value and whether it is the provider's `default` or the
+  players' `set`; `[]` while `off`. `idle_replication_slot_timeout` is
+  absent below engine 18.
+- `roles`: every role `fogbank_repl_%` with `rolreplication`, by name;
+  `destination` from the block's record, `null` without one; `in_use`
+  whether a session of it exists. The address is not shown.
+- `slots`: `pg_replication_slots` but temporary slots, by name;
+  `retained_bytes` `pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)`,
+  `null` without a `restart_lsn`; `wal_status` as PostgreSQL gives it
+  (`lost` once the bound invalidated it).
+- **Read by** `server_state` (`status_sql` gains the roles, slots and
+  sessions; the block is read with `pg_read_file` as `postgres`), so it
+  is refreshed with the parameter state: each minute and after each
+  change (spec D764).
+- **What `render` writes** (`_server_state`): `switch` from the
+  scenario's `set` (`off` when unnamed), `state` `applied`; `bounds`,
+  `roles`, `slots` `[]`.
+
+### 2.8 The events chunk 6 reads (chunk 3's)
+
+No new event kind. A parameter-set change stays v1.1's `set-param` (or
+the GM's `params`) `request` event, its `args` naming the setting and
+value, and its `outcome` event; the switch is `fogbank.logical_replication`
+among them. The three new verbs' `request` events carry their `args`
+(§2.4, never a password) and their `outcome` events the messages above.
+The provider's lines (§2.2), its grants (§2.3) and its address refreshes
+(§2.5) write none. `players_form` is unchanged.
+
+### 2.9 `bastion` 0.11.0 (chunk 4)
+
+Image `127.0.0.1:5000/dbagm/bastion:0.11.0`; every pin moves to it
+(shared lists).
+
+- **The wrapper** (`gm-fogbank-request`), `%VERBS` and `@ORDER` gain, in
+  this order after `download-log`: `replication-role` `[server database
+  destination]`, `drop-replication-role` `[server database]`,
+  `drop-slot` `[server slot]`; each argument a name, checked as today.
+- **The CLI** (`fogbank`): the three write verbs with those arguments,
+  in its usage and header, waiting for the outcome as every write verb
+  (60 s, the same exits). `fogbank show <server>` and the console's
+  server page show a **Replication** block on a managed server from
+  §2.7: "Logical replication: on", "off" or "on (pending reboot)"; the
+  bounds in force with `(default)` or `(set)`; the roles (role,
+  database, destination, in use); the slots (slot, type, database,
+  active, retained WAL in MiB, status). The layout is chunk 4's.
+- **The console's forms**, in the server page's Requests section on a
+  `fixable` managed server: one per verb, posting `kind=fogbank`, the
+  `verb` and the arguments by their `args` names to
+  `/console/request`; `fogbank-form`'s `%KINDS{fogbank}` gains the
+  three verbs with the wrapper's argument lists, nothing else of it
+  changes.
+- **Data transfer out** (master spec 8): `fogbank.TRANSFER_OUT_PER_GIB
+  = Fraction(2, 25)` (0.08 a GiB before `price_scale`); the state file
+  gains a top-level key after `storage`, `"transfer_out": {"per_gib":
+  <the rate times price_scale, to the cent>}`, written by
+  `render.initial_fogbank_state` (so by the provider too); `fogbank
+  types` and the console's types and prices give it as "Data transfer
+  out (leaving Fogbank): <per_gib> <currency> a GiB, not metered"; the
+  budget page's "By dimension" gains a third row, "Data transfer out",
+  its rate and "none recorded this period". `fogbank.bill` and its
+  `dimensions` are unchanged: nothing is metered, so nothing is billed.
+- **The players' home**: the entrypoint creates `/home/player/panel/`,
+  `/home/player/panel/app-passwords/` (§1.5) and `/home/player/fogbank/`,
+  each `player:player` `0700`, when absent, leaving an existing one's
+  content.
+- **Documents**: `fogbank.md` (the Replication block, the three
+  requests and their refusals, the credentials file of §2.6, "Leaving
+  Fogbank" with the exit waiver), `panel.md` (the drop file of §1.5 and
+  its checks), `player.md` (the out-of-bounds rule: a physical
+  replication command against a managed server is out of bounds).
+
+### 2.10 The move's change checks (chunk 6)
+
+**Each check's figures come from its `end_state` entry** (spec D876): a
+change check entry may carry `expect:`, a mapping, the check's own
+expectation (the roles, owners, settings, extensions, jobs the answer key
+lists). The loader (`model._check_changes`, chunk 6) refuses an
+`expect` that is not a mapping (`<cp>.expect: not a mapping`) and reads
+nothing else of it; each script checks its own keys and exits 2 naming
+a missing one.
+
+**The variables** (beside v1.2 W3 §15.2's), for every check of a
+`provider-move` (`changes.change_env`):
+
+| Variable | Value |
+|---|---|
+| `CHANGE_DIRECTION` | `into` or `out` (§1.1's `direction`) |
+| `CHANGE_KEEP` | `constraints.keep` as one-line JSON, `[]` when empty |
+| `CHANGE_CHECK_EXPECT` | the entry's `expect` as one-line JSON, `{}` without one (every change kind) |
+| `CHANGE_HANDOVER_AT` | the game's first hand-over (`aging.handover_instant`), `YYYY-MM-DDTHH:MM:SSZ`, empty when unknown |
+| `CHANGE_SWITCH_SPANS` | the spans the source's set held the switch `on`, space-separated `<start>/<end>` (UTC, `YYYY-MM-DDTHH:MM:SSZ`; `<end>` `now` while still on): the scenario's `set` and planted `pending` from the hand-over, then each `done` `set-param` or `params` on the source in the events file; empty when never on |
+| `CHANGE_SET_BREACHES` | from the same replay: each moment the set held a `log_min_messages` above `log` while the switch was on, `<at> <value>` separated by `; `; empty when none (the provider refuses it, so a breach means a bypass) |
+| `CHANGE_LOG_PREFIXES` | every `log_line_prefix` in force on the source since the hand-over (the set's, else the provider's default, §2.2), newline-separated, oldest first |
+
+Scripts read JSON through `psql` (the `postgres` brick) or `python3`
+(the scheduler's).
+
+**The standard scripts** (`checks/change/`, new; each exit 0 passed, 1
+failed, 2 an error; one line; run as root):
+
+| Script | Runs on | `expect` | Passes when |
+|---|---|---|---|
+| `move-roles.sh` | `to.node` | `{roles: [<role>...], within: <s, default 60>}` | each role exists with `LOGIN` and a network session of it shows on the target within `within` seconds (the application logged in with what it uses) |
+| `move-ownership.sh` | `to.node` | `{databases: [<db>...], owners: [<role>...]}` | every schema but the system's, relation, sequence, function and type (not an extension's member) in those databases is owned by one of `owners` |
+| `move-settings.sh` | `to.node` | `{settings: {<name>: <value>}}` | each setting's value in force equals the expected one, compared in its base unit, and comes from the parameter set's file into managed (`pg_settings.sourcefile` the include), from a configuration file out of it; one pending a restart fails |
+| `move-extensions.sh` | `to.node` | `{extensions: [{name, database, or: [<name>...]}]}` | each `name`, or one of `or`, is installed in `database` |
+| `move-jobs-scheduler.sh` | `on:` a scheduler node | `{jobs: [{runs: <text>}]}` | for each, a job of `jobs.yaml` whose query holds `runs`, its connection on `to.node`, has a `phase=end status=ok` run in the log after `CHANGE_HANDOVER_AT` (into managed) |
+| `move-jobs-cron.sh` | `to.node` | `{jobs: [{runs: <text>}]}` | for each, an active entry of `postgres`'s crontab, or of `cron.job` where `pg_cron` is installed, whose command holds `runs` (out of managed) |
+| `move-no-slot.sh` | `on:` `from.node` | `{except: [<slot>...]}`, optional | no slot but the temporary ones and `except` (a fault's planted slot) remains on the source |
+| `move-no-role.sh` | `on:` `from.node` | none | no `fogbank_repl_%` role remains on the source |
+| `move-backups.sh` | `to.node` | none | `CHANGE_KEEP` names `backups` and the target has a scheduled backup: an active entry of `postgres`'s crontab running `pg_basebackup`, `pg_dump` or `pg_dumpall`, or `archive_mode` on with a non-empty `archive_command`; exit 0 "not required" when `keep` does not name it |
+| `move-monitoring.sh` | `to.node` | `{roles: [<role>...]}`, optional | `CHANGE_KEEP` names `monitoring` and a network session of one of `roles` (default: the members of `pg_monitor` but `gm_check`) shows within 60 s; "not required" as above |
+| `move-within-bounds.sh` | `on:` `from.node` | none | out of managed: the source's log files hold no `received replication command:` line for `BASE_BACKUP`, `START_REPLICATION` with `PHYSICAL`, or `CREATE_REPLICATION_SLOT` with `PHYSICAL`, timed after `CHANGE_HANDOVER_AT`, by a user other than `postgres` (a line whose prefix shows its client counts only off the local socket); `CHANGE_SET_BREACHES` is empty; and, when `CHANGE_SWITCH_SPANS` is not, `pg_db_role_setting` holds no `log_min_messages` above `log` |
+
+- A script whose `on:` must be `from.node` refuses (exit 2) anywhere
+  else, as `old-node-no-writes.sh` does.
+- `move-within-bounds.sh` matches each line against the prefixes of
+  `CHANGE_LOG_PREFIXES` (`%m`, `%t` a time with its zone, `%u` the user,
+  `%h`, `%r` the client, any other escape anything), comparing times as
+  instants; its failing line names the command, the user and the time
+  of the first finding and the count.
+- **Reasons**, one line each, naming what failed: `<role>: missing on
+  <node>`, `<role>: cannot log in (NOLOGIN)`, `<role>: no session on
+  <node> within <n> s`; `<n> objects owned by others than <owners>:
+  <first few>`; `<setting>: <value> on <node>, expected <value>`,
+  `<setting>: pending a restart`, `<setting>: not from the parameter
+  set`; `<extension> (or <or>) not in <database>`; `no job running
+  <runs> from <node>`; `slots left on <node>: <slots>`; `replication
+  roles left on <node>: <roles>`; `no backup set up on <node>`; `no
+  monitoring session on <node> within 60 s`; `out of bounds: <command>
+  by <user> at <time> (<n> found)`, `out of bounds: log_min_messages
+  <value> ...`.
+- The existing checks (v1.2 W3 §15.2) run on a managed end unchanged,
+  as root through exec.
+
+### 2.11 Wave 1's records, written into W1 (spec D870)
+
+The driver accepted three departures from W1's letter at wave 1's
+merges; W1 now states them:
+
+- §1.4: the `credentials` refusals' prefix is `panel.use[cutover]`, as
+  every cutover parameter's (chunk 1, 7dbaf54e).
+- §1.7: the slot functions' revocations run in `postgres`, `template1`
+  and `template0` (chunk 2, 542a9abf), so a database `admin` creates
+  stays closed; the stack test checks four databases.
+- §1.8: `pg-logical-slot-retained` carries no `engines` range, since it
+  also serves self-managed 13 (chunk 7, f4e94f4a).
+
+### 2.12 Who builds what
+
+| Section | Built by | Read by |
+|---|---|---|
+| §2.1 | chunk 3 (`render.py`; the address in `managed.py`) | 4 (the docs: connect to `<server>`), 8, 9, 10 |
+| §2.2, §2.3 | chunk 3a | 4 (the docs), 6 (the history), 8 |
+| §2.4, §2.5, §2.6 | chunk 3b | 4 (the verbs, forms, docs), 6, 8, 10 |
+| §2.7 | chunk 3 (`managed.py`, `render.py`) | 4 |
+| §2.8 | chunk 3 | 6 |
+| §2.9 | chunk 4 | 8, 9, 10 |
+| §2.10 | chunk 6 (`changes.py`, `model.py`'s `expect`, `checks/change/`) | 8 (the skills), 9, 10 (their `end_state`) |
