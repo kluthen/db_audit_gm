@@ -120,3 +120,13 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - For the gate: chunk 7's managed slot test rerun; full unit suite; panel stack test.
 - Figures: 1 agent, 102 tool calls, 18.4M tokens in / 97k out, max context 250k, $6.73 at API prices.
 - Chunks 4 and 6 dispatched side by side (κ = 2).
+
+### Chunk 4 merged (d8cf2170)
+
+- Commits: 4a 64d6bfe9 (wrapper, CLI, console, Replication block, entrypoint folders, version and re-pins, stack test), 4b ee47b052 (`fogbank.py`, `transfer_out`, docs). Split by file: 4a's stack test needs 4b's docs.
+- Results: bastion 0.11.0 built; bastion stack test 376/0; request stack test 28/0; `test_fogbank`, `test_render` 218 OK, `test_partners` 33 OK after the fix below.
+- **Found and fixed in the chunk:** the wrapper's `usage()` showed a trailing `<database>` as optional; a planted register's `scenario.yaml` digest changed with the re-pin, recomputed through `merge.merge`.
+- **Driver's brief error:** it said chunk 3 had built `transfer_out`; it had not, and chunk 4 built it as W2 §2.9 assigns. No harm.
+- Re-pins: bastion 0.10.0 → 0.11.0 in 44 `scenario.yaml`, READMEs (by sed, only the version), CATALOGUE; `generated_from` digests recomputed; 0.11.0 added to the two bastion faults' `applies_to`.
+- For the gate: full unit suite; managed, provider, panel stack tests and the smoke on 0.11.0; G3 for bastion 0.11.0.
+- Figures: 1 agents, 108 tool calls, 18.3M tokens in / 63k out, max context 255k, $6.05 at API prices.

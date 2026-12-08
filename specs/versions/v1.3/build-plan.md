@@ -348,7 +348,8 @@ Docker: heavy
 
 ### Chunk 4 — `bastion` 0.11.0: the CLI, the console, egress, the docs
 
-Status: planned
+Status: merged (w2, d8cf2170)
+Record: 4a 64d6bfe9, 4b ee47b052 (split by file). The top-level `transfer_out` key is built here (W2 §2.9). Layout choices left by §2.9: "off (pending reboot)", a "Data transfer out" section on the types page. Also touched: `gm-entrypoint` (the three 0700 folders), `stack.test.yml`, `docs/gm.md`, a planted register digest.
 Wave: 2
 Depends on: chunk 3 (capture W2)
 Architecture capture: none beyond W2 (§2.9; it shows §2.4, §2.6,
