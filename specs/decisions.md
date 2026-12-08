@@ -1365,3 +1365,27 @@ Take the next number from `doc-ids`; no ID is reused.
   example's `aging.minimum` at most 8 hours; no intent or data
   preflight. Clears G1. The owner may revisit it. Now in:
   [build plan](versions/v1.3/build-plan.md) gates.
+- **D859 (2026-12-08, spec-writer for the wave driver, capture W1):
+  what the spec left to the loader and the panel's template is fixed.**
+  A `provider-move` carries a `direction`, its methods are the three
+  named, `egress` and `retirement` only where the source is Fogbank's;
+  `keep`'s words `backups` and `monitoring`; chunk 1 owns the
+  replication settings' list, envelopes and log rules, which chunk 3
+  calls; `cutover-password` sits after Stop, is refused in place, and a
+  failed drop names its file in the history. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §1.1–§1.5;
+  [build plan](versions/v1.3/build-plan.md) chunks 1, 3.
+- **D860 (2026-12-08, spec-writer for the wave driver, capture W1): the
+  staged password lives in the scheduler program's memory, and for a
+  restart of the program in a root-only file on the node's `/run`, fed
+  back on its standard input;** a repoint takes the password staged for
+  the node, else the one last used there, else the current one. Chosen
+  over the GM's side, which a press-to-repoint gap and a loop restart
+  would have to bridge. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §1.6.
+- **D861 (2026-12-08, spec-writer for the wave driver, capture W1):
+  `postgres` 0.8.0's managed mode** sets `log_replication_commands` in
+  the provider's trailer, opens `pg_hba.conf` with the provider's empty
+  marked block, and revokes the slot functions by name at initdb; the
+  provider's default prefix is the seeds' usual one with `%m`. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §1.3, §1.7.

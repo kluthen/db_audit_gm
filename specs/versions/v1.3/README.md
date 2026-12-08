@@ -1,7 +1,8 @@
 # v1.3 — provider moves
 
 **Register IDs used on this branch (`v1.3-spec`): D840–D853, D855–D858
-and O380** (O380 raised and closed here; D854 never used). `doc-ids` gave them clear of every
+and O380** (O380 raised and closed here; D854 never used); on
+`v1.3-w1`: D859–D861. `doc-ids` gave them clear of every
 worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
 must still run `doc-ids compare`.
 
@@ -40,6 +41,7 @@ the panel (D845), egress as a planning figure (D846).
 | [access-model.md](access-model.md) | Delta on v1.2's access model: the replication role, slots, the password drop |
 | [trap-catalogue.md](trap-catalogue.md) | Into managed, out of managed, either way |
 | [build-plan.md](build-plan.md) | Ten chunks in three waves, the gates, the release gate; approved under the owner's delegation (D858) |
+| [interfaces.md](interfaces.md) | The waves' captures: names, keys, paths, commands and texts chunks share; W1 recorded (D859–D861) |
 
 ## Where it stands among versions
 
