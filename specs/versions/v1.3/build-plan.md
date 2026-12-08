@@ -161,7 +161,8 @@ wave 3 gate (G4) ──> release gate
 
 ### Chunk 1 — The format and the loader
 
-Status: planned
+Status: merged (w1, 7dbaf54e)
+Record: e0871eba (1a), ced8f0e2 (1b). The `credentials` refusals keep the existing prefix `panel.use[cutover]` rather than the capture's `panel.use[<i>]` (wave log). Provider envelopes apply even to a fault-planted setting.
 Wave: 1
 Depends on: G1
 Architecture capture: W1 §1.1 to §1.4: the `provider-move` change
