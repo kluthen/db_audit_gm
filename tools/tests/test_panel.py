@@ -945,6 +945,183 @@ class TestActions(NodePanelTest):
             ("producer", ("maintenance-off",), 60)])
 
 
+class LocalDrop:
+    """The bastion's exec for the drop reader, run with the local perl on a
+    home under the test's directory, owned by the test's user; every other
+    call goes to the NodeExec."""
+
+    def __init__(self, home, node):
+        import getpass
+        self.home = Path(home)
+        self.node = node
+        self.user = getpass.getuser()
+
+    def __call__(self, node, argv, timeout, stdin=None, env=None):
+        if argv and argv[0] == "perl":
+            script = argv[2].replace('("/home/player", "player")',
+                                     f'("{self.home}", "{self.user}")')
+            self.node.calls.append((node, ("perl", "-e", "<drop reader>", *argv[3:]), timeout,
+                                    stdin, env))
+            run = subprocess.run(["perl", "-e", script, *argv[3:]], capture_output=True,
+                                 text=True, timeout=timeout)
+            return ExecResult(node, "root", "ctr", run.returncode, run.stdout, run.stderr)
+        return self.node(node, argv, timeout, stdin, env)
+
+
+class TestSetAppPassword(NodePanelTest):
+    """v1.3 capture W1 §1.5: the players' drop read and judged in one exec on
+    the bastion, then each connection staged with the password on standard
+    input; the marks of its events; no password anywhere it is written."""
+
+    APP, REPORTS = "N3w-app!pass", "R3ports~pass"
+
+    def setUp(self):
+        super().setUp()
+        self.home = self.tmp / "player-home"
+        self.drop_dir = self.home / "panel" / "app-passwords" / "db"
+        self.drop_dir.mkdir(parents=True)
+        self.p.node_exec = LocalDrop(self.home, self.node)
+
+    def write(self, role, text, mode=0o600):
+        path = self.drop_dir / role
+        path.write_text(text)
+        path.chmod(mode)
+        return path
+
+    def good(self):
+        self.write("shop_app", self.APP + "\n")
+        self.write("shop_reports", self.REPORTS)
+
+    def action(self):
+        return panelspec.parse_action("set-app-password producer db")
+
+    def button(self):
+        return {"id": "cutover-password", "team": "app", "choice": None, "moves_to": None,
+                "delay": 0, "actions": [self.action()],
+                "ack": {"running": "Giving since {time}", "done": "Given since {time}",
+                        "failed": "Giving the new password failed at {time}"}}
+
+    def test_its_nodes_and_marks(self):
+        press = a_press({"id": "x", "choice": None})
+        self.assertEqual(panel.action_nodes(self.action(), press), ["producer"])
+        self.assertEqual(self.p.password_marks(self.action(), press),
+                         {"target": "db", "roles": ["shop_app", "shop_reports"]})
+        self.assertEqual(self.p.password_marks(panelspec.parse_action("freeze-releases producer"),
+                                               press), {})
+
+    def test_staged_on_each_connection_the_password_on_standard_input(self):
+        self.good()
+        ok, message = self.p.dispatch(self.action(), a_press({"id": "x", "choice": None}))
+        self.assertEqual((ok, message), (True, "the application team holds a new password for db"))
+        reader = [c for c in self.node.calls if c[1][0] == "perl"]
+        self.assertEqual([(c[0], c[1][3:]) for c in reader],
+                         [("bastion", ("db", "shop_app", "shop_reports"))])
+        staged = [(c[0], c[1], c[2], c[3]) for c in self.node.calls if c[1][0] == panel.CONTROL]
+        self.assertEqual(staged, [
+            ("producer", (panel.CONTROL, "stage-password", "app", "db"), 60, self.APP + "\n"),
+            ("producer", (panel.CONTROL, "stage-password", "reports", "db"), 60,
+             self.REPORTS + "\n")])
+        for call in self.node.calls:            # never in an argument or the environment
+            self.assertNotIn(self.APP, " ".join(call[1]) + json.dumps(call[4]))
+
+    def test_every_problem_named_in_the_roles_order_and_nothing_staged(self):
+        cases = {
+            "missing": (None, "~/panel/app-passwords/db/shop_app is missing"),
+            "open": ((self.APP, 0o640),
+                     "~/panel/app-passwords/db/shop_app is readable by others than player "
+                     "(chmod 600)"),
+            "short": (("short1", 0o600), "~/panel/app-passwords/db/shop_app: the password must "
+                      "be one line of 8 to 100 printable characters, without whitespace, ':' "
+                      "or '\\'"),
+            "colon": (("has:colon1", 0o600), None),
+            "two lines": ((self.APP + "\nmore\n", 0o600), None),
+            "too long": (("x" * 5000, 0o600), None),
+            "two newlines": ((self.APP + "\n\n", 0o600), None),
+        }
+        malformed = cases["short"][1]
+        for name, (content, text) in cases.items():
+            for f in self.drop_dir.iterdir():
+                f.unlink()
+            self.write("shop_reports", self.REPORTS)
+            if content is not None:
+                self.write("shop_app", *content)
+            press = a_press({"id": "x", "choice": None})
+            ok, message = self.p.dispatch(self.action(), press)
+            self.assertEqual((ok, message), (False, text or malformed), name)
+            self.assertEqual(press.detail, message)
+        self.assertEqual(self.node.ops(), [])
+
+    def test_a_link_a_folder_or_not_a_regular_file(self):
+        self.write("shop_reports", self.REPORTS)
+        (self.drop_dir / "shop_app").symlink_to(self.drop_dir / "shop_reports")
+        ok, message = self.p.dispatch(self.action(), a_press({"id": "x", "choice": None}))
+        self.assertEqual(message, "~/panel/app-passwords/db/shop_app is not a file of player's")
+        (self.drop_dir / "shop_app").unlink()
+        (self.drop_dir / "shop_app").mkdir()
+        self.assertEqual(self.p.dispatch(self.action(), a_press({"id": "x", "choice": None}))[1],
+                         "~/panel/app-passwords/db/shop_app is not a file of player's")
+        (self.drop_dir / "shop_app").rmdir()
+        (self.drop_dir / "shop_reports").unlink()
+        self.assertEqual(self.p.dispatch(self.action(), a_press({"id": "x", "choice": None}))[1],
+                         "~/panel/app-passwords/db/shop_app is missing; "
+                         "~/panel/app-passwords/db/shop_reports is missing")
+        shutil.rmtree(self.home / "panel")
+        (self.home / "elsewhere" / "db").mkdir(parents=True)
+        (self.home / "panel").symlink_to(self.home / "elsewhere")
+        self.assertTrue(self.p.dispatch(self.action(), a_press({"id": "x", "choice": None}))[1]
+                        .startswith("~/panel/app-passwords/db/shop_app is not a file of player's"))
+
+    def test_a_scheduler_refusal_keeps_its_first_line_and_every_app(self):
+        self.good()
+        self.node.results[("producer", "stage-password")] = (
+            1, "", "gm-scheduler-control: the scheduler program is not running\n")
+        ok, message = self.p.dispatch(self.action(), a_press({"id": "x", "choice": None}))
+        self.assertEqual((ok, message),
+                         (False, "producer: gm-scheduler-control: the scheduler program is not "
+                                 "running"))
+        self.node.results[("producer", "stage-password")] = (3, "", "")
+        self.assertEqual(self.p.dispatch(self.action(), a_press({"id": "x", "choice": None}))[1],
+                         "producer: outcome unknown")
+
+    def test_the_press_log_names_roles_and_target_never_a_password(self):
+        self.handed_over()
+        press = a_press(self.button())
+        self.p.run_press(press)                     # the drop is empty: a step 2 failure
+        self.good()
+        second = a_press(self.button())
+        self.p.run_press(second)
+        failed = self.events("action", press.id)
+        self.assertEqual([(a["status"], a["target"], a["roles"], a["nodes"]) for a in failed],
+                         [("started", "db", ["shop_app", "shop_reports"], ["producer"]),
+                          ("failed", "db", ["shop_app", "shop_reports"], ["producer"])])
+        problems = ("~/panel/app-passwords/db/shop_app is missing; "
+                    "~/panel/app-passwords/db/shop_reports is missing")
+        self.assertEqual(failed[1]["message"], problems)
+        text = self.events("complete", press.id)[0]["message"]
+        self.assertEqual(text, "Giving the new password failed at 14:30: " + problems)
+        done = self.events("action", second.id)
+        self.assertEqual([(a["status"], a["message"]) for a in done],
+                         [("started", ""),
+                          ("done", "the application team holds a new password for db")])
+        self.assertEqual(self.events("complete", second.id)[0]["status"], "done")
+        self.p.write_state()
+        for path in (self.ldir / panel.EVENTS_FILE, self.runner.path(panel.STATE_PATH)):
+            written = path.read_text(encoding="utf-8")
+            self.assertNotIn(self.APP, written)
+            self.assertNotIn(self.REPORTS, written)
+
+    def test_a_failure_at_staging_keeps_the_plain_failed_ack(self):
+        self.handed_over()
+        self.good()
+        self.node.results[("producer", "stage-password")] = (3, "", "")
+        press = a_press(self.button())
+        self.p.run_press(press)
+        self.assertEqual(self.events("complete", press.id)[0]["message"],
+                         "Giving the new password failed at 14:30")
+        self.assertEqual(self.events("action", press.id)[-1]["message"],
+                         "producer: outcome unknown")
+
+
 class TestValidWhen(NodePanelTest):
 
     def stop_press(self):

@@ -62,7 +62,7 @@ The story as the players read it: `player/story.md`.
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
 | `db` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
-| `producer` | `scheduler` 0.5.0 | producer | yes | backend | report-only |
+| `producer` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
 
 #### Node `bastion`
 
@@ -128,7 +128,7 @@ Data, restored from `data/db.sql`:
 
 #### Node `producer`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Write overrides**: `/srv/scheduler/jobs`: fixable on this report-only

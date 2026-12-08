@@ -8,6 +8,9 @@
 # (`gm-scheduler-control`, v1.2 master spec 6.4), the per-second error count
 # (7.4) and the fill's own refusal re-raised (spec D773); capture W1 in
 # specs/versions/v1.2/panel-interfaces.md sections 5.2 and 6.
+# Version 0.6.0 (v1.3): a password staged for a connection and a node
+# (`gm-scheduler-control stage-password`), taken by the next repoint to that
+# node (v1.3 master spec 7; capture W1 §1.6 of specs/versions/v1.3/interfaces.md).
 # Keys of v0.3's shape (seed.paths, seed.modes, disk_growth_per_hour,
 # snapshot) and the runtime interface: capture W1 items 3, 5, 6 and 7
 # (specs/versions/v0.3/wave-log.md) and v0.4's W1 item 7
@@ -16,15 +19,15 @@
 
 # --- Identity ---------------------------------------------------------
 id: scheduler
-version: 0.5.0
+version: 0.6.0
 roles:
   - producer
   - consumer
   - transformer                     # a script key's job moving rows between instances (v0.4)
 technology:
   name: gm-scheduler                # the program in program/gm_scheduler, Python 3.13, psycopg 3
-  version: "0.5.0"                  # gm_scheduler.VERSION, the same
-image: 127.0.0.1:5000/dbagm/scheduler:0.5.0
+  version: "0.6.0"                  # gm_scheduler.VERSION, the same
+image: 127.0.0.1:5000/dbagm/scheduler:0.6.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 
@@ -145,6 +148,7 @@ volumes:
     path: /var/lib/gm-state
   - name: run                       # /run: a stack file's tmpfs is noexec and s6-overlay
     path: /run                      # needs exec; emptied by the entrypoint at each start
+                                    # (v1.3: so the staged passwords, /run/gm-scheduler, go too)
 processes:
   - scheduler
   - sshd

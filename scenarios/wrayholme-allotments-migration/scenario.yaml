@@ -221,7 +221,7 @@ nodes:
   - name: site
     brick:
       id: scheduler
-      version: 0.5.0
+      version: 0.6.0
     description: The members' site, on the old schema.
     role: producer
     stateful: true

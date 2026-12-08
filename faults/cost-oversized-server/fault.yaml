@@ -19,7 +19,7 @@ applies_to:
       versions: ["0.6.0", "0.7.0", "0.8.0"]
       engines: ">=17"               # Fogbank's servers run the current engine; managed mode needs 17 (v1.2 spec D798)
     - id: scheduler
-      versions: ["0.4.0", "0.5.0"]
+      versions: ["0.4.0", "0.5.0", "0.6.0"]
   preconditions:
     - a server (vm or managed-db) whose provider.type is two or more steps of the ladder above the target, the story explaining it ("sized for the launch", "the migration's default")
     - its peak use, CPU and memory, well under the target's figures over the whole game; memory counts the page cache (W3 §10.5), so the data plus its cache stays well under the target's memory (a database of tens of MB for a 512 MiB target)

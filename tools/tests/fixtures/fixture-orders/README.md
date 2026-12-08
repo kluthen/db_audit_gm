@@ -67,10 +67,10 @@ The story as the players read it: `player/story.md`.
 | `records` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
 | `lab` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
 | `clinic-api` | `api` 0.1.1 | api | yes | backend | report-only |
-| `lis` | `scheduler` 0.5.0 | producer | yes | backend | no-access |
+| `lis` | `scheduler` 0.6.0 | producer | yes | backend | no-access |
 | `lab-api` | `api` 0.1.1 | api | yes | backend | fixable |
-| `pms` | `scheduler` 0.5.0 | producer | yes | backend | no-access |
-| `interfaces` | `scheduler` 0.5.0 | transformer | yes | backend | no-access |
+| `pms` | `scheduler` 0.6.0 | producer | yes | backend | no-access |
+| `interfaces` | `scheduler` 0.6.0 | transformer | yes | backend | no-access |
 
 #### Node `bastion`
 
@@ -187,7 +187,7 @@ No knobs.
 
 #### Node `lis`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
@@ -232,7 +232,7 @@ No knobs.
 
 #### Node `pms`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
@@ -254,7 +254,7 @@ No knobs.
 
 #### Node `interfaces`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
