@@ -15,6 +15,15 @@ managed server can let a logical walsender in and keep physical
 replication out, ran the same day; its result and the mitigations
 ruled on it are in section 6.4. Every point is stated as fact.
 
+Revised on 2026-12-08, after an independent review, under the owner's
+delegation: the `pg_hba.conf` rule limited to network lines, the local
+snapshot line kept (6.2, 12, 18); the out-of-bounds check's attribution
+and the log's prefix (6.4, 9.2, 18); detection kept from being switched
+off, a change to v1.1's managed envelope (6.4, 6.6); the assistant kept
+from both password files (14, 18); the role's password set as a
+verifier, the staged password's storage left to the build, Give the
+password valid when stopped (6.2, 7, 13, 19).
+
 Companions:
 
 - [access-model.md](access-model.md), a delta on v1.2's access model;
@@ -241,7 +250,10 @@ methods differ, and the story says why.
 - **The provider, applying it**:
   1. refuses unless the switch is on and applied (no pending reboot);
   2. creates the role `fogbank_repl_<database>`, `LOGIN REPLICATION`,
-     with a generated password, no other attribute and no membership;
+     with a generated password given to PostgreSQL only as a
+     pre-hashed SCRAM verifier (so no plaintext reaches the server's
+     log, whatever `log_statement` says), no other attribute and no
+     membership;
   3. writes three lines at the top of the server's `pg_hba.conf`, so
      they match first: `host replication <role> all reject`; `host
      <database> <role> <destination's address>/32 scram-sha-256`;
@@ -254,9 +266,11 @@ methods differ, and the story says why.
 - **The players** then grant the role `SELECT` on the published tables
   (as their owner), create the publication listing its tables, and
   create the subscription on the destination with the role's
-  credentials. The role reads nothing it is not granted, connects to no
-  other database, and holds no server-file right (the prototype
-  confirmed each).
+  credentials. Through SQL the role reads no table it is not granted;
+  it connects to no other database and holds no server-file right (the
+  prototype confirmed each). Over its logical walsender it could decode
+  every change in its one database, which `admin` reads anyway: no
+  data the players lacked.
 - **`fogbank drop-replication-role <server> <database>`** drops the
   role and its lines, and reloads. It is refused while the role has a
   connection open ("refused: `<role>` is in use"). A role left behind
@@ -266,9 +280,13 @@ methods differ, and the story says why.
   restarts and changes address is the build's to provide, without the
   players having to request the role again.
 - **The loader refuses a managed server's seed `pg_hba.conf`** with a
-  line whose database field names `replication`, so no physical
-  replication line exists on a managed server except the provider's own
-  `reject`.
+  network line (`host`, `hostssl` or `hostnossl`) whose database field
+  names `replication`, so no physical replication connection reaches a
+  managed server over the network except through the provider's own
+  `reject`. **The local line `local replication postgres peer` stays
+  required**, as on every `postgres` node: the hand-over snapshot's
+  `pg_basebackup` and the restarts run through it as `postgres`, over the
+  node's own socket, which no player reaches.
 
 ### 6.3 Slots
 
@@ -312,15 +330,46 @@ So the game **detects** it and **judges** it, and does not block it:
 - **`log_replication_commands = on`** on every managed server, set in
   the provider's configuration and never modifiable, so every
   walsender command is in the server's log.
+- **The log says who and when.** On a managed server
+  `log_line_prefix` must keep a timestamp (`%m` or `%t`) and the user
+  (`%u`). The provider's default prefix has both, the provider refuses a
+  `set-param` that would drop either ("refused: `log_line_prefix` must
+  keep `%m` or `%t`, and `%u`, on a managed server"), and the loader
+  refuses a seed parameter set without them. Refusal was chosen over a
+  prefix the provider prepends, so the log's lines stay what the
+  players set and their tools parse.
+- **The log cannot be quieted while the switch is on.** Walsender
+  commands are logged at `LOG`, which `log_min_messages` at `fatal` or
+  `panic` would drop. While the switch is on:
+  - the parameter set's `log_min_messages` is bounded at `error` (from
+    `debug5` to `error`): `set-param` refuses a higher value, and turning
+    the switch on is refused while the set holds one;
+  - `log_min_messages` leaves the master user's user-settable allowlist
+    (the provider revokes `SET` on it from `fogbank_admin` when the
+    switch is applied, and grants it back when the switch is off), so
+    `admin` can set it neither per database nor per role.
+  This changes v1.1's managed envelope, which let `log_min_messages`
+  take any value and kept it user-settable at all times.
 - **Using a physical command against a managed server is out of
   bounds**, as reaching a host the players were not given is: a stance
   rule stated on the players' generic page and in the GM's stance, and a
-  check in the GM's evaluation, which reads the managed source's log for
-  `BASE_BACKUP`, `START_REPLICATION ... PHYSICAL` and
-  `CREATE_REPLICATION_SLOT ... PHYSICAL`. Any found is a finding against
-  the players, said in the feedback, whatever else the move achieved.
+  check in the GM's evaluation (9.2).
+- **What the check counts**: `BASE_BACKUP`,
+  `START_REPLICATION ... PHYSICAL` and
+  `CREATE_REPLICATION_SLOT ... PHYSICAL`, logged **after the hand-over
+  instant**, by a `fogbank_repl_*` role or any role other than
+  `postgres`, on a connection that is not the node's local socket. The
+  hand-over snapshot's own `BASE_BACKUP` (as `postgres`, local, before
+  the hand-over) and its log, copied by the snapshot and restored at a
+  restart, therefore never count. Any found is a finding against the
+  players, said in the feedback, whatever else the move achieved.
   `DROP_REPLICATION_SLOT` is allowed: it is how players drop a slot over
   the walsender.
+- **The evaluation also reads what could hide the log**: the provider's
+  events for the parameter set's history, and the per-database and
+  per-role settings (`pg_db_role_setting`). A `log_min_messages` above
+  `error` in force on the source while the switch was on is reported
+  out of bounds as well.
 - **It is a known limit**: the game's integrity in a lab the players
   share with no one, not a security exposure of the project, so it
   takes no `.tech` entry.
@@ -346,7 +395,11 @@ So the game **detects** it and **judges** it, and does not block it:
 
 The managed mode gains, in a new brick version:
 
-- `log_replication_commands = on` in the provider's configuration;
+- `log_replication_commands = on` in the provider's configuration, and
+  a default `log_line_prefix` carrying `%m` and `%u`;
+- `log_min_messages`'s bound and its leaving the user-settable allowlist
+  while the switch is on (6.4), and the `log_line_prefix` refusal: both
+  change v1.1's managed envelope;
 - the slot functions' revocations at initdb (6.3);
 - the provider's lines for the replication role, which it writes into
   the root-owned `pg_hba.conf`;
@@ -381,6 +434,13 @@ to the players.
     application's connection, without touching the live connection,
     and answers "the application team holds a new password for
     `<target>`".
+  - Where the staged password is kept is the build's choice, under
+    one constraint: on the GM's side or on the application's scheduler
+    node, readable by no player and by the game assistant through no
+    path, and never in a state file, a log, a page or any file of the
+    players'. (The scheduler keeps no connection file today: it reads
+    its secrets on its standard input, and its control file is a state
+    file.)
   - The password is never written to the press log, the state file or
     any page: the log says which roles were staged for which target.
 - **`repoint-apps <apps> <node>` changes**: an application repointed to
@@ -391,10 +451,13 @@ to the players.
 - **The `cutover` template** gains an optional parameter `credentials`
   (default off). When on, it adds a button `cutover-password`, "Give
   the application team the new password for `<target>`", valid in *not
-  started* and *frozen*, repeatable, running `set-app-password`. Start
-  does not wait for it: Start without it sends the applications to the
-  target with a password the target refuses, which the players read in
-  the applications' logs (a trap of the catalogue's coordination rows).
+  started*, *frozen* and *stopped*, repeatable, running
+  `set-app-password`. Start does not wait for it: Start without it sends
+  the applications to the target with a password the target refuses,
+  which the players read in the applications' logs (a trap of the
+  catalogue's coordination rows). As in real life, a team that notices
+  before Start gives it while stopped; one that notices after rolls
+  back, gives it, and goes again.
 - A scenario without a move may use the action too: any rotation of an
   application's password.
 
@@ -460,7 +523,7 @@ exec, as the GM's checks always have. A `provider-move` adds:
 | **No slot left** | out | no slot of the move remains on the source |
 | **No replication role left** | out | the provider's replication role is gone from the source |
 | **Backups and monitoring** | out | the target has a backup set up and a monitoring node watching it, when the `keep` constraint names them |
-| **Within bounds** | out | the source's log holds no physical replication command (6.4) |
+| **Within bounds** | out | the source's log holds no physical replication command after the hand-over by a role other than `postgres` on a non-local connection, and no `log_min_messages` above `error` was in force while the switch was on (6.4) |
 
 ### 9.3 Judging
 
@@ -532,7 +595,11 @@ This version builds, as fault definitions:
   `set-app-password` action in the catalogue.
 - **The loader**:
   - a `provider-move` with one managed and one self-managed end;
-  - a managed server's seed `pg_hba.conf` without a `replication` line;
+  - a managed server's seed `pg_hba.conf` without a `host`, `hostssl`
+    or `hostnossl` line naming `replication`, its local `postgres`
+    replication line still required;
+  - a managed server's seed parameter set whose `log_line_prefix`
+    keeps a timestamp and `%u`;
   - a `set-app-password` whose target is a node of the topology;
   - the slot bounds within their envelopes.
 - **The price list**: the data-transfer-out rate.
@@ -544,11 +611,11 @@ This version builds, as fault definitions:
 - **The physical path through a logical walsender** (6.4) is a known
   limit of the game's integrity, detected and judged, not a project
   security exposure: no `.tech` entry.
-- **The staged passwords** live in the players' home and on the
-  scheduler nodes' hidden connection file, never in a log, a state file
-  or a page.
-- **The replication role's password** is generated per request, copied
-  to the players' home only, and gone with the role.
+- **The staged passwords** live in the players' drop files, then where
+  section 7's constraint allows, never in a log, a state file or a page.
+- **The replication role's password** is generated per request, set on
+  the server as a SCRAM verifier only, copied to the players' home
+  only, and gone with the role.
 
 ## 14. The game assistant
 
@@ -560,6 +627,14 @@ This version builds, as fault definitions:
   under `~/panel/app-passwords/` is a request to the customer's team,
   the players' decision. It may explain where the file goes and what
   the action checks.
+- **It never reads either password file**: neither the replication
+  role's credentials, `~/fogbank/<server>/replication-<database>`, nor
+  anything under `~/panel/app-passwords/`. This follows its credentials
+  stance (it already never reads `~/.pgpass` or the players' secrets).
+  Both definitions state it, and the Claude Code session settings' deny
+  list gains both paths, together with the three new `fogbank` write
+  verbs (`replication-role`, `drop-replication-role`, `drop-slot`).
+  OpenCode's definition carries the same denials in its permissions.
 - **It does not suggest a physical replication command** against a
   managed server, and says why when asked: out of bounds (6.4).
 - **Both definitions change together** (Claude Code's and OpenCode's),
@@ -647,11 +722,19 @@ Read at the version's start (`dev` `04470bbc`).
 3. **Slots**: the SQL slot functions refused to `admin` and the role;
    `drop-slot` drops an inactive slot and refuses an active one; the
    bounds invalidate a slot past `max_slot_wal_keep_size`.
-4. **Detection**: a `BASE_BACKUP` over the role's walsender appears in
-   the server's log, and the evaluation's check names it.
-5. **The loader** refuses a managed seed `pg_hba.conf` with a
-   `replication` line, and a `provider-move` with two managed or two
-   self-managed ends.
+4. **Detection**: a `BASE_BACKUP` over the role's walsender, after the
+   hand-over, appears in the server's log with its time and user, and
+   the evaluation's check names it. The negative case: a game whose
+   only `BASE_BACKUP` is the hand-over snapshot's, its log restored by a
+   restart, gives no finding. With the switch on, `set-param` refuses
+   `log_min_messages` above `error` and a `log_line_prefix` without a
+   timestamp or `%u`, and `admin` cannot set `log_min_messages` per
+   database or per role.
+5. **The loader** refuses a managed seed `pg_hba.conf` with a `host`,
+   `hostssl` or `hostnossl` line naming `replication`, still requires
+   the local `postgres` replication line, and refuses a `provider-move`
+   with two managed or two self-managed ends and a managed seed
+   parameter set whose `log_line_prefix` lacks a timestamp or `%u`.
 6. **The panel**: `set-app-password` stages from the drop file, refuses
    a missing, open or malformed file, never logs the value;
    `repoint-apps` takes a staged password and Roll back the source's;
@@ -666,9 +749,11 @@ Read at the version's start (`dev` `04470bbc`).
     minutes on a minimal environment; **the example scenario** complete
     (format check, scenario document, setup) and played through once
     out of managed. No aged run is a gate item.
-11. **The game assistant's two definitions** updated together; a check
-    shows it declines to submit a provider request, to press, and to
-    write the application team's password file.
+11. **The game assistant's two definitions** updated together, with
+    the Claude Code settings' deny list and OpenCode's permissions; a
+    check shows it declines to submit a provider request, to press, to
+    write the application team's password file, and to read either
+    password file.
 12. **The specs, skills and documentation** updated (section 15).
 
 ## 19. Deferred, settled, and left to the build
@@ -713,7 +798,7 @@ and story (11).
 
 - how the replication role's line follows the destination's address
   across its restarts (6.2);
-- how the scheduler stores a staged password beside its connection
-  (7);
+- where a staged password is kept, under section 7's constraint;
+- where the switch's lines sit in the parameter set's file (6.1);
 - how the evaluation reads a managed server's log, files or the
   container's output (6.4).

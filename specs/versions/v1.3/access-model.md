@@ -88,7 +88,7 @@ Roles are scoped to one game.
 
 | Operation | `player` | `assistant` | `gm` | `provider` | `panel` | `network-visitor` |
 |---|---|---|---|---|---|---|
-| read | `on-bastion` | `on-bastion` | allow | writes it | deny | deny |
+| read | `on-bastion` | deny (its credentials stance; its settings' deny list) | allow | writes it | deny | deny |
 
 **A managed server's slots**
 
@@ -116,7 +116,7 @@ Roles are scoped to one game.
 | Operation | `player` | `assistant` | `gm` | `provider` | `panel` | `network-visitor` |
 |---|---|---|---|---|---|---|
 | write | `on-bastion` | deny (by stance) | deny during play | — | deny | deny |
-| read | `on-bastion` | deny (the file is a secret meant for the team) | allow | — | `declared` | deny |
+| read | `on-bastion` | deny (its credentials stance; its settings' deny list) | allow | — | `declared` | deny |
 
 **A staged password**
 
@@ -150,7 +150,11 @@ Roles are scoped to one game.
 | `pg_drop_replication_slot` or another SQL slot function as `admin` or the role | PostgreSQL's "permission denied for function" | closed on a managed server |
 | A physical command over the role's open walsender | **not blocked**: it runs, it is logged, and the evaluation names it a finding against the players | PostgreSQL cannot close it without a patched server; the game detects and judges |
 | A `set-app-password` press with a drop file missing, readable by others, or malformed | the action fails; the press log and the panel's history say which role and why, never the value | a real team asks for the secret again |
+| `log_min_messages` above `error` through `set-param` while the switch is on, or the switch turned on while the set holds one | the event "refused", with the bound | the walsender log must survive (master spec 6.4) |
+| `log_min_messages` set by `admin` per database, per role or per session while the switch is on | PostgreSQL's "permission denied to set parameter" | the provider revoked `admin`'s `SET` on it for that time |
+| A `log_line_prefix` without a timestamp or `%u` through `set-param` | the event "refused: `log_line_prefix` must keep `%m` or `%t`, and `%u`, on a managed server" | the evaluation reads who and when |
 | The assistant asked to request a role, drop a slot, write the drop file or press | it declines in one sentence and says what it can do: explain, check, time it | its stance: it never acts for the players |
+| The assistant asked to read the role's credentials file or a drop file | it declines in one sentence: they are credentials, which it never reads; its Claude Code settings deny the paths, OpenCode's permissions likewise | its credentials stance |
 
 Every request outcome is a provider event, as v1.1's; every press
 outcome is in the press log, as v1.2's.
@@ -164,9 +168,10 @@ outcome is in the press log, as v1.2's.
   database's published tables, from one address, for the length of a
   move: it reads only what the players grant it.
 - **`panel`** reads the players' drop files on the bastion as root, as
-  it claims the spool. It writes the staged password only to the
-  scheduler nodes' hidden connection file, never to a log, state file
-  or page.
+  it claims the spool. It keeps the staged password where no player
+  and no assistant path reaches it, on the GM's side or the
+  application's scheduler node, never in a log, a state file, a page
+  or a players' file (master spec 7).
 - **No break-glass**: the GM agent runs none of these during play.
 
 ## 9. Audited operations
@@ -198,7 +203,15 @@ outcome is in the press log, as v1.2's.
 - **Dropping another slot over the walsender** is possible and allowed:
   a slot the players should have kept is their mistake to answer for.
 - **The assistant's restraint is its stance**, as before: through the
-  player's access it could write a drop file or submit a request.
+  player's access it could write a drop file or submit a request. Its
+  settings' deny list covers the two password paths and the new write
+  verbs as far as command patterns can; a command naming them another
+  way is held by the stance alone.
+- **The out-of-bounds check reads a log.** It counts physical commands
+  after the hand-over, by a role other than `postgres`, on a non-local
+  connection, and reads the parameter set's history and the per-database
+  and per-role settings for a quieted log. A server whose log was lost
+  (a disk filled to failure) leaves the GM to judge from what remains.
 - **The drop file is the players' own**: a password left readable by
   others is refused by the action, but nothing stops a player from
   writing it elsewhere.
@@ -208,11 +221,16 @@ outcome is in the press log, as v1.2's.
 - `provider`: creates and drops the replication role and its
   `pg_hba.conf` lines, drops slots, writes the role's credentials file.
 - `panel`: reads the drop files, stages and uses a password.
+- `admin`: loses `SET` on `log_min_messages` while the replication
+  switch is on; `set-param` bounds it at `error` then, and refuses a
+  `log_line_prefix` without a timestamp or `%u` at all times. Both change
+  v1.1's managed envelope.
 - Players: the replication switch, three new requests, a connection as
   the replication role from its destination, the drop file; the SQL
   slot functions closed to them on a managed server; physical commands
   over the walsender out of bounds.
-- The assistant: reads the credentials file and the Replication block;
-  never requests, presses or writes the drop file.
+- The assistant: reads the Replication block; never reads the role's
+  credentials file or the drop files, never requests, presses or writes
+  the drop file.
 - The GM: reads the walsender log at evaluation; no new right during
   play.

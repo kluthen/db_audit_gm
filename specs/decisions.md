@@ -1323,3 +1323,18 @@ Take the next number from `doc-ids`; no ID is reused.
   physical commands on an open logical walsender. Closes O380. Now in:
   [master spec](versions/v1.3/master-spec.md) 6.2–6.4;
   [access model](versions/v1.3/access-model.md) 11.
+- **D855 (2026-12-08, the owner's top-level session under the owner's
+  delegation, on the independent review's REJECT of the v1.3 master
+  spec): four blocking points and five notes settled.** The managed
+  `pg_hba.conf` rule refuses network `replication` lines only, the local
+  `postgres` line kept for the snapshot; the out-of-bounds check counts
+  only physical commands after the hand-over, by a role other than
+  `postgres`, off the local socket, with `log_line_prefix` kept to a
+  timestamp and `%u` by refusal; `log_min_messages` bounded at `error`
+  and taken from `admin` while the switch is on, changing v1.1's
+  envelope; the assistant denied both password files. Notes: the staged
+  password's storage the build's, under a constraint; the role set by a
+  SCRAM verifier; the walsender's reach narrowed; Give the password
+  valid when stopped; the switch's lines' placement the build's. Now in:
+  [v1.3 master spec](versions/v1.3/master-spec.md) 6.2, 6.4, 6.6, 7, 9.2, 12–14, 18, 19;
+  [access model](versions/v1.3/access-model.md) 5, 7, 8, 11, 12.

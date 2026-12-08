@@ -1,7 +1,7 @@
 # v1.3 — provider moves
 
-**Register IDs used on this branch (`v1.3-spec`): D840–D853 and O380**
-(O380 raised and closed here). `doc-ids` gave them clear of every
+**Register IDs used on this branch (`v1.3-spec`): D840–D853, D855 and
+O380** (O380 raised and closed here; D854 never used). `doc-ids` gave them clear of every
 worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
 must still run `doc-ids compare`.
 
@@ -16,7 +16,10 @@ recomendations i agree. v1.3 first, then 1.4 and 1.5." Every question
 went as recommended, framing C included (D840–D850, D852), except the
 build order, which the owner fixed (D851). The PM-Q5 prototype ran the
 same day; its result and the mitigations ruled on it under the owner's
-delegation are D853 (O380 closed).
+delegation are D853 (O380 closed). An independent review then rejected
+the consolidated spec on four blocking points; the owner's top-level
+session ruled on them and on five notes under the owner's delegation,
+and the documents were revised the same day (D855).
 
 ## Goal
 
@@ -55,9 +58,12 @@ the panel (D845), egress as a planning figure (D846).
 The master spec and its companions as a whole (master spec 19 lists
 what was chosen at consolidation). In particular:
 
-1. **The mitigations of D853** (master spec 6.2–6.4): the physical path
-   through a logical walsender detected and judged, not blocked, named
-   as a known limit.
+1. **The mitigations of D853 and D855** (master spec 6.2–6.4): the
+   physical path through a logical walsender detected and judged, not
+   blocked, named as a known limit; to keep detection honest, v1.1's
+   managed envelope changes (`log_min_messages` bounded at `error` and
+   taken from `admin` while the switch is on; `log_line_prefix` must
+   keep a timestamp and `%u`).
 2. **The password drop** (master spec 7): the players leave the new
    password in a file in their home, `~/panel/app-passwords/<target>/<role>`,
    which the panel's action reads and stages for the next repoint. The
