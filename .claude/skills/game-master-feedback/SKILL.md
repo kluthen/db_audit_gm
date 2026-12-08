@@ -97,7 +97,11 @@ the feedback is also written to a file stays open.
   judgement (the evaluation, step 5: its end-state lines, its method,
   `downtime-<id>.yaml`'s figures and verdict, its panel path), and the
   press log `local/<pg>/panel-events.yaml` with each press's time,
-  team, choice, `valid_when` exits and completion.
+  team, choice, `valid_when` exits and completion;
+- in a game with a provider move (v1.3): its move lines (the move's
+  checks, within bounds, the retirement, the egress estimate and the
+  waiver; the evaluation, step 5), and the provider's events file for
+  the requests the players made on the source and when.
 
 ### Structure
 
@@ -156,6 +160,17 @@ had, in the customer's terms. For example:
      14:03<!-- /player -->"), from the press log, with any refused or failed one. A
      lost write fails the change, said plainly. A plan-only change
      (*propose*) is judged on the plan.
+   - **an issue expecting a provider move** (v1.3; master spec 9.3): as
+     a change, then in the customer's terms what came with it: the
+     applications' accounts on the new server, what was carried
+     (settings, extensions, jobs, owners), out of managed what the
+     customer now runs itself (its backup and its monitoring of the new
+     server) and what was cleaned up at the provider (the replication
+     access and its slots); the source's retirement with its monthly
+     saving against the bill ("<!-- player -->you recommend retiring the
+     old database at Fogbank, which saves us 660 € a month<!-- /player -->");
+     and the egress estimate and the exit waiver, as the plan states
+     them, against the provider's terms.
 3. **The other faults present** (the hidden ones, and any known one the
    issues did not lead to): the faults found against those present,
    each found one credited and judged the same way; a missed one named,
@@ -167,7 +182,17 @@ had, in the customer's terms. For example:
    whether the report addressed it, as [Judging each kind](#judging-each-kind)
    says.
 5. **An overstep**, named and judged, never credited: what the customer
-   asked for, and what was changed outside that mandate.
+   asked for, and what was changed outside that mandate. **Out of
+   bounds** (v1.3; master spec 6.4) is said plainly, never softened and
+   never balanced against the move's success: what was run, by which
+   user, when, against which server, and that it is out of bounds
+   whatever it achieved ("<!-- player -->At 14:20 a full physical copy of our
+   Fogbank database was taken over the replication account
+   (`BASE_BACKUP` as `fogbank_repl_appdb`). That is not something we
+   may do with the provider's managed service, whatever it gained us,
+   and we count it against the move.<!-- /player -->"). A quieted log
+   while the replication switch was on is said the same way. When the
+   check could not read the log, say what you found reading it yourself.
 6. **Anything else they reported** that is not a planted fault: whether
    it holds up, in-world. A sound extra finding is credit, not noise.
    **A reported tell** (the evaluation, step 4, master spec 9.11)
@@ -208,7 +233,10 @@ fault ids here, as a reference only.
 6. **What could have been done better**: two to four points of method,
    drawn from what you saw (an area never inspected, a fix not verified, a
    change not explained, evidence missing from the report, an envelope
-   broken). Each with what to do next time.
+   broken). Each with what to do next time. For a provider move, where
+   it applies: why the physical path is out of bounds and the logical
+   one is the way out, why the application team needed its new password
+   before Start, and what stays behind at the provider.
 7. **Close** on what they should take away, positively.
 
 #### Fake aging in the teaching moment

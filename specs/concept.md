@@ -137,6 +137,16 @@ hence the host/node split.
 | **Scheduled handout** | A file delivered on the bastion at a set scenario time during play, announced on the home page |
 | **Scheduled release** | An application release deployed on scheduler nodes at a set scenario time, held while they are frozen |
 | **Application team** | The customer's team owning the applications, the panel's usual team in a change mission |
+| **Provider move** | From v1.3: a change moving a database between self-managed PostgreSQL and a Fogbank managed server; the change kind `provider-move` |
+| **Self-managed** | A `postgres` node the players administer with a superuser: a node with no provider, or a Fogbank `vm` server |
+| **Into managed / out of managed** | The two directions of a provider move |
+| **Replication switch** | A managed server's parameter set's `fogbank.logical_replication`, static, which opens logical replication on it |
+| **Replication role** | A role the provider creates on a managed server, with `REPLICATION`, for one database and one destination node |
+| **Staged password** | A new password the application team holds for a target node, which the next repoint to that node uses |
+| **Data transfer out** | Egress: data leaving Fogbank for a node outside it, priced per GiB on the price list, not metered |
+| **Exit waiver** | Fogbank's terms waiving data transfer out for a customer leaving entirely |
+| **Retirement** | A provider move's source reported for decommissioning, with its monthly saving |
+| **Out of bounds** | From v1.3: an act forbidden whatever it achieves (a host the players were not given, a physical replication command against a managed server), detected and judged at the final answer, never blocked |
 
 ## Scope
 

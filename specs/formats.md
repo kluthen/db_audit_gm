@@ -2381,6 +2381,97 @@ key's comment; the loader refuses what this section refuses.
   `reference-<change id>.yaml`, the reference migration's runs, `setup`
   then `check` (W3 §16.4).
 
+## Provider moves (from v1.3)
+
+v1.3's keys ([master spec](versions/v1.3/master-spec.md) 6 to 9, 12;
+captures W1 §1.1 to §1.6, W2 §2.2 to §2.10 and W3 §3 of
+[interfaces.md](versions/v1.3/interfaces.md); D876, D878 to D882). The
+format skill's templates hold each key's comment; the loader refuses
+what this section refuses, and the format skill's "Changes" lists the
+completeness items it does not hold.
+
+### The scenario
+
+- **A managed server's seeds** (W1 §1.2): its `pg_hba.conf` holds no
+  `host`, `hostssl` or `hostnossl` line naming `replication` (the
+  provider writes the replication role's lines itself), and still the
+  local `postgres` replication line (D164). Its parameter set's
+  `log_line_prefix`, when named, keeps a timestamp (`%m` or `%t`) and
+  the user (`%u`).
+- **The replication switch and the slot bounds** in a managed server's
+  parameter set (master spec 6.1; W1 §1.3, W2 §2.2):
+  `fogbank.logical_replication`, static, `on` or `off` in `set` or
+  `pending` (absent: off); `max_slot_wal_keep_size` (`set` only) a size
+  from `64MB` to the server's storage, never `-1`;
+  `idle_replication_slot_timeout` (`set` only, engine 18 or later) from
+  `1h` to `7d`. With the switch on in `set` or `pending`,
+  `log_min_messages` is at most `log`, in `set` and in the seed
+  `postgresql.conf` alike.
+- **`panel:`**: the `cutover` template's optional `credentials` (`true`
+  or `false`, the default; W1 §1.4) adds the button `cutover-password`
+  after Stop, running `set-app-password <apps> <target>`; refused when
+  the target is the source; `override.password` only with it.
+  `set-app-password <apps> <node>` joins the action catalogue, checked
+  as `repoint-apps`: scheduler nodes with a database connection, the
+  last argument a node of the topology.
+
+### The answer key
+
+- **`changes:`** gains the kind **`provider-move`** (master spec 9.1;
+  W1 §1.1): both ends `postgres` nodes, exactly one a `managed-db`
+  server and the other self-managed (no `provider:`, or a `vm`), so the
+  move's `direction` is `into` or `out` (a plan-only move may omit both
+  ends); `methods_accepted` among `dump-restore`, `logical`,
+  `blue-green`; optional **`egress`** on a move leaving Fogbank only (to
+  a node with no `provider:`), exactly `volume_gib` (a positive number),
+  `estimate` (0 or more, in the budget's currency after `price_scale`)
+  and `waiver` (`eligible`, `not-eligible`); the deliverable
+  **`retirement`** only when `from.node` is a Fogbank server. Out of
+  managed, `keep`'s words `backups` and `monitoring` are what the
+  move's checks read. Every change entry loads with `egress` and
+  `direction`.
+- **A change check's `expect:`** (W2 §2.10, D876): optional on any
+  change check entry, a mapping, the check's own expectation; the
+  loader refuses one that is not a mapping and reads nothing else of
+  it.
+- **The standard move checks** (W2 §2.10, D878), in `checks/change/`
+  beside v1.2's: `move-roles.sh`, `move-ownership.sh`,
+  `move-settings.sh`, `move-extensions.sh`, `move-jobs-scheduler.sh`,
+  `move-jobs-cron.sh`, `move-no-slot.sh`, `move-no-role.sh`,
+  `move-backups.sh`, `move-monitoring.sh`, `move-within-bounds.sh`,
+  each reading its entry's `expect:` and, for a `provider-move`, the
+  variables `CHANGE_DIRECTION`, `CHANGE_KEEP`, `CHANGE_CHECK_EXPECT`
+  (every change kind), `CHANGE_HANDOVER_AT`, `CHANGE_SWITCH_SPANS`,
+  `CHANGE_SET_BREACHES` and `CHANGE_LOG_PREFIXES`. The ones whose `on:`
+  must be `from.node` refuse anywhere else. Their keys and limits are
+  the format skill's.
+
+### The price list and the players' files
+
+- **Data transfer out** (master spec 8): 0.08 per GiB before
+  `price_scale` (`fogbank.TRANSFER_OUT_PER_GIB`,
+  `transfer_out_per_gib(scale)`), on the price list, never metered.
+- **The replication role's credentials file** (W2 §2.6):
+  `/home/player/fogbank/<server>/replication-<database>` on the bastion,
+  `player`'s, mode 0600 in a 0700 directory, libpq keywords one per line
+  after one comment.
+- **The password drop** (W1 §1.5): `/home/player/panel/app-passwords/<target>/<role>`,
+  a regular file owned by `player`, mode granting nothing to group or
+  others, one password of 8 to 100 printable characters without
+  whitespace, `:` or `\`. The staged password lives in the scheduler
+  program's memory (`stage-password`, W1 §1.6), and for a restart of
+  the program in root's `/run/gm-scheduler/passwords` on its node,
+  emptied at each container start; never in a state file, a log, a page
+  or a file of the players'.
+
+### The scenario document
+
+Its `## Changes` section, the `scenario-document` skill's snippet's
+output, gains a `provider-move`'s rows (Direction, Switch at hand-over,
+Egress, Retirement), each check's `expect:`, and a **Missing for a
+move** line (W3 §3.1, D879); a scenario without a move and without an
+`expect:` keeps its document byte for byte.
+
 ## Versions and pins (D57–D62, D72, D75, D86, D100, D229)
 
 A scenario pins every brick and fault it uses by id and version: each
