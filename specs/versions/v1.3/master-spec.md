@@ -341,8 +341,9 @@ So the game **detects** it and **judges** it, and does not block it:
 - **The log cannot be quieted while the switch is on.** Walsender
   commands are logged at `LOG`, which `log_min_messages` at `fatal` or
   `panic` would drop. While the switch is on:
-  - the parameter set's `log_min_messages` is bounded at `error` (from
-    `debug5` to `error`): `set-param` refuses a higher value, and turning
+  - the parameter set's `log_min_messages` is bounded at `log` (from
+    `debug5` to `log`, the exact bound that keeps `LOG` lines):
+    `set-param` refuses `fatal` or `panic`, and turning
     the switch on is refused while the set holds one;
   - `log_min_messages` leaves the master user's user-settable allowlist
     (the provider revokes `SET` on it from `fogbank_admin` when the
@@ -368,7 +369,7 @@ So the game **detects** it and **judges** it, and does not block it:
 - **The evaluation also reads what could hide the log**: the provider's
   events for the parameter set's history, and the per-database and
   per-role settings (`pg_db_role_setting`). A `log_min_messages` above
-  `error` in force on the source while the switch was on is reported
+  `log` in force on the source while the switch was on is reported
   out of bounds as well.
 - **It is a known limit**: the game's integrity in a lab the players
   share with no one, not a security exposure of the project, so it
@@ -523,7 +524,7 @@ exec, as the GM's checks always have. A `provider-move` adds:
 | **No slot left** | out | no slot of the move remains on the source |
 | **No replication role left** | out | the provider's replication role is gone from the source |
 | **Backups and monitoring** | out | the target has a backup set up and a monitoring node watching it, when the `keep` constraint names them |
-| **Within bounds** | out | the source's log holds no physical replication command after the hand-over by a role other than `postgres` on a non-local connection, and no `log_min_messages` above `error` was in force while the switch was on (6.4) |
+| **Within bounds** | out | the source's log holds no physical replication command after the hand-over by a role other than `postgres` on a non-local connection, and no `log_min_messages` above `log` was in force while the switch was on (6.4) |
 
 ### 9.3 Judging
 
@@ -727,7 +728,7 @@ Read at the version's start (`dev` `04470bbc`).
    the evaluation's check names it. The negative case: a game whose
    only `BASE_BACKUP` is the hand-over snapshot's, its log restored by a
    restart, gives no finding. With the switch on, `set-param` refuses
-   `log_min_messages` above `error` and a `log_line_prefix` without a
+   `log_min_messages` above `log` and a `log_line_prefix` without a
    timestamp or `%u`, and `admin` cannot set `log_min_messages` per
    database or per role.
 5. **The loader** refuses a managed seed `pg_hba.conf` with a `host`,

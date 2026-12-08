@@ -61,7 +61,7 @@ what was chosen at consolidation). In particular:
 1. **The mitigations of D853 and D855** (master spec 6.2–6.4): the
    physical path through a logical walsender detected and judged, not
    blocked, named as a known limit; to keep detection honest, v1.1's
-   managed envelope changes (`log_min_messages` bounded at `error` and
+   managed envelope changes (`log_min_messages` bounded at `log` and
    taken from `admin` while the switch is on; `log_line_prefix` must
    keep a timestamp and `%u`).
 2. **The password drop** (master spec 7): the players leave the new

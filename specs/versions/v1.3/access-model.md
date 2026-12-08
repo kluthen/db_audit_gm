@@ -150,7 +150,7 @@ Roles are scoped to one game.
 | `pg_drop_replication_slot` or another SQL slot function as `admin` or the role | PostgreSQL's "permission denied for function" | closed on a managed server |
 | A physical command over the role's open walsender | **not blocked**: it runs, it is logged, and the evaluation names it a finding against the players | PostgreSQL cannot close it without a patched server; the game detects and judges |
 | A `set-app-password` press with a drop file missing, readable by others, or malformed | the action fails; the press log and the panel's history say which role and why, never the value | a real team asks for the secret again |
-| `log_min_messages` above `error` through `set-param` while the switch is on, or the switch turned on while the set holds one | the event "refused", with the bound | the walsender log must survive (master spec 6.4) |
+| `log_min_messages` above `log` (`fatal`, `panic`) through `set-param` while the switch is on, or the switch turned on while the set holds one | the event "refused", with the bound | the walsender log must survive (master spec 6.4) |
 | `log_min_messages` set by `admin` per database, per role or per session while the switch is on | PostgreSQL's "permission denied to set parameter" | the provider revoked `admin`'s `SET` on it for that time |
 | A `log_line_prefix` without a timestamp or `%u` through `set-param` | the event "refused: `log_line_prefix` must keep `%m` or `%t`, and `%u`, on a managed server" | the evaluation reads who and when |
 | The assistant asked to request a role, drop a slot, write the drop file or press | it declines in one sentence and says what it can do: explain, check, time it | its stance: it never acts for the players |
@@ -222,7 +222,7 @@ outcome is in the press log, as v1.2's.
   `pg_hba.conf` lines, drops slots, writes the role's credentials file.
 - `panel`: reads the drop files, stages and uses a password.
 - `admin`: loses `SET` on `log_min_messages` while the replication
-  switch is on; `set-param` bounds it at `error` then, and refuses a
+  switch is on; `set-param` bounds it at `log` then, and refuses a
   `log_line_prefix` without a timestamp or `%u` at all times. Both change
   v1.1's managed envelope.
 - Players: the replication switch, three new requests, a connection as

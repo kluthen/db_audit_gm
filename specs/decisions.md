@@ -1330,9 +1330,11 @@ Take the next number from `doc-ids`; no ID is reused.
   `postgres` line kept for the snapshot; the out-of-bounds check counts
   only physical commands after the hand-over, by a role other than
   `postgres`, off the local socket, with `log_line_prefix` kept to a
-  timestamp and `%u` by refusal; `log_min_messages` bounded at `error`
+  timestamp and `%u` by refusal; `log_min_messages` bounded at `log`
   and taken from `admin` while the switch is on, changing v1.1's
-  envelope; the assistant denied both password files. Notes: the staged
+  envelope (`log`, the exact bound, amended from `error` the same day),
+  a value above it found in force reported out of bounds; the assistant
+  denied both password files. Notes: the staged
   password's storage the build's, under a constraint; the role set by a
   SCRAM verifier; the walsender's reach narrowed; Give the password
   valid when stopped; the switch's lines' placement the build's. Now in:
