@@ -2111,7 +2111,8 @@ class FogbankCopyTest(ScenarioCopyTest):
 # The keys of the state file, in order, at every level render writes (capture
 # W2 §4.2 to §4.6).
 STATE_KEYS = ["format", "kind", "source", "written_at", "now", "accepting", "account",
-              "currency", "use_since", "servers", "types", "storage", "events", "bill"]
+              "currency", "use_since", "servers", "types", "storage", "transfer_out", "events",
+              "bill"]
 SERVER_KEYS = ["name", "kind", "type", "zone", "write_policy", "storage", "price", "status",
                "queued", "use", "managed"]
 MANAGED_KEYS = ["parameters", "pending_reboot", "extensions", "logs", "replication"]
@@ -2314,6 +2315,8 @@ class TestInitialFogbankState(FogbankCopyTest):
         self.assertEqual(state["written_at"], "2026-11-24T15:02:41Z")
         self.assertEqual(state["now"], "2026-11-24T17:02:41+02:00")
         self.assertEqual(state["storage"], [{"class": "standard", "monthly_per_gib": 1.2}])
+        self.assertEqual(state["transfer_out"], {"per_gib": 0.24})          # v1.3 W2 §2.9
+        self.assertEqual(list(state)[list(state).index("storage") + 1], "transfer_out")
         mem_l = next(t for t in state["types"] if t["name"] == "mem.l")
         self.assertEqual(mem_l["monthly"], {"vm": 240.0, "managed-db": 420.0})   # W2 §4.4
 
