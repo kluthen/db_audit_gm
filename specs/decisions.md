@@ -1438,3 +1438,9 @@ Take the next number from `doc-ids`; no ID is reused.
   switch's spans and the prefixes as variables; eleven standard
   `move-*.sh` scripts; chunk 6 takes `model.py` for it. Now in:
   [v1.3 interfaces](versions/v1.3/interfaces.md) §2.10.
+- **D877 (2026-12-08, the owner, resuming after the pause: "limit
+  number of parallel chunk to 2"): κ = 2 for v1.3 from now on, wave 2
+  and wave 3,** superseding D871's κ = 3; Docker stays serialised by the
+  lock. The run orders are unchanged: wave 2 runs 3, then 4 and 6; wave
+  3 runs 8, then 9 and 10. Now in:
+  [build plan](versions/v1.3/build-plan.md) v4, waves and workflow deltas.

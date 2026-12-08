@@ -1,6 +1,8 @@
 # v1.3 — Build plan
 
-Status: v3 (2026-12-08): capture W2 recorded in
+Status: v4 (2026-12-08): κ = 2 from now on, wave 2 and wave 3, on the
+owner's ruling (spec D877, superseding D871's κ = 3); the run orders
+are unchanged. v3 (2026-12-08): capture W2 recorded in
 [interfaces.md](interfaces.md) §2 before wave 2's code (spec D862,
 D870–D876); κ = 3 from wave 2, on the owner's ruling (spec D871);
 chunk 3 takes `render.py` for the managed servers' `dnsrr`, chunk 4
@@ -79,10 +81,11 @@ wave 2 ──> wave 3: 8 (skills, specs, the agents) ──> 9 (fixture into man
 wave 3 gate (G4) ──> release gate
 ```
 
-- **κ = 3** from wave 2 (the owner, 2026-12-08; spec D871): up to
-  three chunk owners at a time, each chunk once its in-wave edge is
-  merged; so wave 2 runs 3, then 4 and 6 side by side, and wave 3 runs
-  8, then 9 and 10. Wave 1 ran at κ = 1, in the order above.
+- **κ = 2** for wave 2 and wave 3 (the owner, 2026-12-08; spec D877,
+  superseding D871's κ = 3): up to two chunk owners at a time, each
+  chunk once its in-wave edge is merged; so wave 2 runs 3, then 4 and 6
+  side by side, and wave 3 runs 8, then 9 and 10. Wave 1 ran at κ = 1,
+  in the order above.
 - **In-wave edges**, each a chain of two fixed by the wave's capture:
   - wave 1: 1 → 5 (W1 §1.4 fixes `cutover`'s expanded `cutover-password`
     and `set-app-password <apps> <target>` as the loader returns them);
@@ -111,11 +114,12 @@ wave 3 gate (G4) ──> release gate
 
 ## Workflow deltas
 
-- **κ = 3** from wave 2, up to three chunk owners at a time, driven from
-  the top-level session (the owner, 2026-12-08: "you're allowed to work
-  up to 3 chunk at a time"; spec D871, replacing D703's one at a time
-  for v1.3). Docker stays serialised by the lock below, so chunks side by
-  side share it.
+- **κ = 2** for wave 2 and wave 3, up to two chunk owners at a time,
+  driven from the top-level session (the owner, 2026-12-08, resuming
+  after the pause: "limit number of parallel chunk to 2"; spec D877,
+  superseding D871's κ = 3, which had replaced D703's one at a time).
+  Docker stays serialised by the lock below, so chunks side by side
+  share it.
 - **Docker is serialised**: every Docker step under `flock
   /tmp/dbagm-docker.lock <command>`, the long ones under
   `systemd-inhibit --what=sleep:idle:handle-lid-switch`. Chunks are
