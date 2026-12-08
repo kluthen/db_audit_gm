@@ -1,18 +1,20 @@
 # v1.3 — Interfaces (captures W1 to W3)
 
-Status: v2 (2026-12-08), settled: capture W2 (§2) recorded at wave 2's
+Status: v3 (2026-12-09), settled: capture W3 (§3) recorded at wave 3's
+start, before any code (spec D879–D882); chunks 8, 9 and 10 build to
+it. v2 (2026-12-08): capture W2 (§2) recorded at wave 2's
 start, before any code (spec D862–D869), with wave 1's three accepted
-departures written into W1 (§2.11). Chunks 3, 4 and 6 build to it. v1
+departures written into W1 (§2.11). Chunks 3, 4 and 6 built to it. v1
 (2026-12-08): capture W1 (§1) of the [build plan](build-plan.md),
 recorded at wave 1's start (spec D859–D861); chunks 1, 2, 5 and 7 built
-to it. Capture W3 will be §3.
+to it.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys,
 types, paths, commands and texts that chunk owners share without seeing
 each other's code. Nothing here is a chunk's to change. A change is a
 plan revision, made by spec-writer. Code cites it as "capture W1
-§1.<n>" or "capture W2 §2.<n>".
+§1.<n>", "capture W2 §2.<n>" or "capture W3 §3.<n>".
 
 It was read against `dev` `e1f73165`: `tools/gm/model.py`
 (`CHANGE_KINDS`, `_check_changes`, `_check_endpoint`,
@@ -917,3 +919,279 @@ merges; W1 now states them:
 | §2.8 | chunk 3 | 6 |
 | §2.9 | chunk 4 | 8, 9, 10 |
 | §2.10 | chunk 6 (`changes.py`, `model.py`'s `expect`, `checks/change/`) | 8 (the skills), 9, 10 (their `end_state`) |
+
+## 3. Capture W3 (wave 3)
+
+Read against `v1.3-w3` `8586c2f5` (waves 1 and 2 merged):
+`tools/gm/model.py` (`_check_changes`, `_check_move_ends`,
+`_check_egress`, `PROVIDER_MOVE`, `RETIREMENT`, `KEEP_BACKUPS`,
+`KEEP_MONITORING`, `REPLICATION_SWITCH`, `switch_on`, `is_server`,
+`MANAGED_DB`), `tools/gm/fogbank.py` (`price`,
+`transfer_out_per_gib`, `TRANSFER_OUT_PER_GIB`), `tools/gm/panelspec.py`
+(`CUTOVER_PARAMETERS`, the `cutover-password` button),
+`checks/change/move-*.sh`; the `scenario-document` skill's "The v1.2
+items" and "The v1.1 items" snippets and its template's `## Changes`
+block; the `game-master-setup` skill's "A change mission";
+`scenarios/skerrow-ferries-cloud/scenario.yaml` and
+`scenarios/brackwater-cycles-upgrade/gm/answer-key.yaml`. Nothing in this
+section changes code of waves 1 and 2: chunk 8 writes it into the
+skills, chunks 9 and 10 follow it.
+
+### 3.1 The scenario document's `## Changes`: the move fields (chunk 8; spec D879, D880)
+
+**A scenario without a `provider-move` gets the document it got
+before, byte for byte**: every line below prints only for a
+`provider-move` entry, or for a check entry carrying `expect:` (which
+only v1.3's checks read). The section stays the snippet's output, never
+written by hand; chunk 8 adds the code below to the v1.2 snippet and
+says so in the skill's "The v1.2 items" (a "v1.3 items" paragraph
+after it, naming this section) and in the template's `## Changes`
+comment.
+
+**The rows**, appended to a `provider-move`'s Item/Value table after
+`Traps`, in this order:
+
+| Item | Value |
+|---|---|
+| `Direction` | `into managed` or `out of managed`, then `: from <end> to <end>`; an end is `` `<node>`, a Fogbank managed server (`<type>`) ``, `` `<node>`, a Fogbank vm server (`<type>`) `` or `` `<node>`, no provider ``. A plan-only move: `plan only: no ends` |
+| `Switch at hand-over` | out of managed only: the source's parameter set, `on` or `off` from `set` (`off (not named)` when absent), then `, <on\|off> pending a reboot` when `pending` names it; `, on `<source>`` |
+| `Egress` | with `egress`: `<volume_gib> GiB at <rate> a GiB: the rate's figure <figure> <matches\|**differs** from the answer key's estimate, which is judged>; estimate <estimate>, judged within ±25%; waiver `<waiver>`; Fogbank servers staying: <servers\|none>`. Without it: `leaving Fogbank, but not in the answer key: not judged` on a move leaving Fogbank, else `none: not leaving Fogbank` |
+| `Retirement` | with `retirement` in `deliverables`: `` `<source>`: <saving> a month, its bill at `<type>`; judged within ±25% ``; else `not asked` |
+
+- **The rate** is `fogbank.transfer_out_per_gib(price_scale)` (to the
+  cent, as the players read it on the price list); **the figure**
+  `volume_gib` times that rate, half up to the cent. It *matches* when
+  it equals `estimate` to the cent. The answer key's `estimate` is the
+  one judged (master spec 8); the line shows a mismatch, it refuses
+  nothing (the loader does not recompute it, §1.1).
+- **Fogbank servers staying**: the scenario's nodes with `provider:`
+  that are not the `from` of any `provider-move` leaving Fogbank in the
+  answer key, in the order of `nodes`. Any such server makes
+  `waiver: eligible` wrong (§3.2, step 6).
+- **The retirement's saving** is the source's monthly price at its
+  planted type, `fogbank.price(type, kind, storage, price_scale).total`,
+  as the v1.1 snippet prices a server (spec D880). The answer key holds
+  no saving of its own for it.
+
+**After the end-state table** (every change kind, only when some check
+entry has `expect:`): `Expectations (each check's `expect:`):`, then one
+line per such entry, `` - `<script>`: `<expect as one-line YAML flow>` ``.
+
+**Then, on a `provider-move` with both ends**, one line when anything
+§3.2 requires is absent: `**Missing for an <into managed|out of managed>
+move** (capture W3 §3.2): <items>.`, the items comma-separated in this
+order: each of `move-roles.sh`, `move-ownership.sh` (both directions)
+and, out of managed, `move-no-slot.sh`, `move-no-role.sh`,
+`move-within-bounds.sh`, `move-backups.sh`, `move-monitoring.sh` whose
+file name no `end_state` script has; out of managed, `` `keep: backups` ``
+and `` `keep: monitoring` `` when `constraints.keep` lacks the word, and
+`` `cutover-password` in the panel path `` when `panel_path` is not
+empty and lacks it. Nothing prints when none is missing. It is a
+document line, not a refusal: the format check does not hold these
+rules (§3.3).
+
+**The code**, added to the v1.2 snippet (its imports gain `decimal`,
+`from fractions import Fraction` and `fogbank`; the helpers sit before
+`if changes:`; the rows after the `Traps` row's `print`; the two
+trailing parts after the `end_state` table's loop, inside the
+`elif ch.get("end_state")` branch, before `Acceptable answers`):
+
+```python
+nodes = {n["name"]: n for n in data["nodes"]}
+pv = data.get("provider") or {}
+cur, scale = (pv.get("budget") or {}).get("currency", ""), pv.get("price_scale")
+MOVE_BOTH = ("move-roles.sh", "move-ownership.sh")
+MOVE_OUT = ("move-no-slot.sh", "move-no-role.sh", "move-within-bounds.sh",
+            "move-backups.sh", "move-monitoring.sh")
+DIRECTION = {"into": "into managed", "out": "out of managed"}
+
+def cents(x):                       # v1.1 interfaces §3: half up, to the cent
+    d = decimal.Decimal(x.numerator) / decimal.Decimal(x.denominator)
+    return Fraction(d.quantize(decimal.Decimal("0.01"), rounding=decimal.ROUND_HALF_UP))
+
+def money(x):
+    return f"{float(x):,.2f}".replace(",", " ") + f" {cur}"
+
+def end_words(name):
+    p = nodes[name].get("provider")
+    if not p:
+        return f"{code(name)}, no provider"
+    what = "a Fogbank managed server" if p["kind"] == model.MANAGED_DB else "a Fogbank vm server"
+    return f"{code(name)}, {what} ({code(p['type'])})"
+
+def leaving(c):
+    f, t = c.get("from"), c.get("to")
+    return (c["kind"] == model.PROVIDER_MOVE and f and t
+            and model.is_server(nodes[f["node"]]) and not model.is_server(nodes[t["node"]]))
+
+# after the Traps row, for a provider-move
+if ch["kind"] == model.PROVIDER_MOVE:
+    if fr is None and to is None:
+        print("| Direction | plan only: no ends |")
+    else:
+        print(f"| Direction | {DIRECTION[ch['direction']]}: from {end_words(fr['node'])} "
+              f"to {end_words(to['node'])} |")
+        if ch["direction"] == "out":
+            params = nodes[fr["node"]]["provider"].get("parameters") or {}
+            def sw(block):
+                v = (params.get(block) or {}).get(model.REPLICATION_SWITCH)
+                return None if v is None else ("on" if model.switch_on(v) else "off")
+            s, pend = sw("set"), sw("pending")
+            txt = (s or "off (not named)") + (f", {pend} pending a reboot" if pend else "")
+            print(f"| Switch at hand-over | {txt}, on {code(fr['node'])} |")
+    eg = ch.get("egress")
+    if eg:
+        rate = Fraction(str(fogbank.transfer_out_per_gib(scale)))
+        figure = cents(Fraction(str(eg["volume_gib"])) * rate)
+        same = figure == cents(Fraction(str(eg["estimate"])))
+        moved = {c["from"]["node"] for c in changes if leaving(c)}
+        staying = [n for n, v in nodes.items() if model.is_server(v) and n not in moved]
+        print(f"| Egress | {eg['volume_gib']:g} GiB at {money(rate)} a GiB: the rate's figure "
+              f"{money(figure)} "
+              + ("matches" if same else "**differs** from the answer key's estimate, which is judged")
+              + f"; estimate {money(Fraction(str(eg['estimate'])))}, judged within ±25%; waiver "
+              f"{code(eg['waiver'])}; Fogbank servers staying: "
+              f"{', '.join(code(n) for n in staying) or 'none'} |")
+    elif leaving(ch):
+        print("| Egress | leaving Fogbank, but not in the answer key: not judged |")
+    else:
+        print("| Egress | none: not leaving Fogbank |")
+    if model.RETIREMENT in ch["deliverables"]:
+        p = nodes[fr["node"]]["provider"]
+        pr = fogbank.price(p["type"], p["kind"], p.get("storage"), scale)
+        print(f"| Retirement | {code(fr['node'])}: {money(Fraction(str(pr.total)))} a month, "
+              f"its bill at {code(p['type'])}; judged within ±25% |")
+    else:
+        print("| Retirement | not asked |")
+
+# after the end_state table's loop
+exp = [e for e in ch["end_state"] if e.get("expect")]
+if exp:
+    print("\nExpectations (each check's `expect:`):\n")
+    for e in exp:
+        flow = yaml.safe_dump(e["expect"], default_flow_style=True, width=10**6).strip()
+        print(f"- {code(e['script'])}: {code(flow)}")
+if ch["kind"] == model.PROVIDER_MOVE and ch["direction"]:
+    out = ch["direction"] == "out"
+    have = {Path(e["script"]).name for e in ch["end_state"]}
+    miss = [code(s) for s in (*MOVE_BOTH, *(MOVE_OUT if out else ())) if s not in have]
+    if out:
+        keep = cons.get("keep") or []
+        miss += [f"`keep: {w}`" for w in (model.KEEP_BACKUPS, model.KEEP_MONITORING)
+                 if w not in keep]
+        if ch.get("panel_path") and "cutover-password" not in ch["panel_path"]:
+            miss.append("`cutover-password` in the panel path")
+    if miss:
+        print(f"\n**Missing for an {DIRECTION[ch['direction']]} move** (capture W3 §3.2): "
+              f"{', '.join(miss)}.")
+```
+
+The plan-only branch (`fr is None and to is None`) prints no end-state
+table, so neither trailing part. Chunk 8 runs the snippet on
+`fixture-change` and `brackwater-cycles-upgrade` and diffs against their
+current `## Changes` (identical), and on a `provider-move` test entry
+in each direction; chunks 9 and 10 run it on their scenarios, with no
+**Missing** line.
+
+### 3.2 The setup skill's preparation of a move (chunk 8; chunks 9 and 10 follow it; spec D880, D882)
+
+`game-master-setup`'s "A change mission" gains a **provider move**
+item after it: v1.2's preparation (7.5) holds, and a `provider-move`
+adds these steps, in this order. The `scenario-format` skill's
+"Changes" states the same rules as completeness items.
+
+1. **The ends** (master spec 5.1, 9.4). One `managed-db` server and one
+   self-managed `postgres` node (no `provider:`, or `kind: vm`), each
+   pinned to an engine (a managed server 17 or later), the scenario
+   carrying a top-level `provider:`. **The target is pre-provisioned**:
+   a node of the topology, empty but for what the story puts there, at
+   the hand-over; into managed a `managed-db` server with its type,
+   storage, parameter set and extensions, sized by the story (wrongly
+   only when a trap says so; the players resize, never create); out of
+   managed a node with no provider (leaving Fogbank) or a `vm` server.
+   A Fogbank target is billed the whole period: check the budget line
+   of the document's Fogbank Cloud subsection with it.
+2. **The managed end's seeds** (§1.2): its `pg_hba.conf` with no
+   network line naming `replication` and its local `postgres`
+   replication line; its parameter set's `log_line_prefix`, if it names
+   one, keeping `%m` or `%t` and `%u`. **The switch**
+   (`fogbank.logical_replication`) is not named (off) at the hand-over
+   unless the story turned it on, in which case the set names it `on`
+   and keeps `log_min_messages` at `log` or below. Into managed the
+   target's switch is never named: a subscriber needs none.
+3. **The applications** (scheduler nodes) reach the source by their
+   connections as in v1.2. **On a managed source their roles'
+   passwords are on no handout** (master spec 9.4): the bastion home's
+   Access section names `admin` and its password only. Out of managed,
+   the players must give new passwords, so the panel's `cutover` takes
+   **`credentials: true`** and the answer key's `panel_path`, when the
+   move goes through the panel, holds `cutover-password` before
+   `cutover-start` (`[cutover-freeze, cutover-stop, cutover-password,
+   cutover-start, cutover-close]` for a stop-and-start). Into managed
+   `credentials` stays off unless the story rotates a password: the
+   globals carry the hashes, and `admin` sets them.
+4. **The answer-key entry** (§1.1): `kind: provider-move`,
+   `methods_accepted` among the three, `constraints` as v1.2's. **Out
+   of managed, `keep` names `backups` and `monitoring`** (master spec
+   9.1's "at least"), and the topology gives the players what meeting
+   them needs: a monitoring node (`pgwatch`, `prometheus` with
+   `postgres-exporter`) whose configuration they may edit to watch the
+   target, and the target's own crontab for a backup.
+5. **The end state** (§2.10): copy the `move-*.sh` scripts used from
+   `checks/change/` into `gm/checks/`, beside v1.2's (`rows-match.sh`,
+   `sequences-ahead.sh`, `apps-on-target.sh`, `old-node-no-writes.sh`
+   as the method needs), each with its `expect:` written from the story:
+   - both directions: `move-roles.sh` (the applications' roles) and
+     `move-ownership.sh` (the databases, the accepted owners); and
+     `move-settings.sh`, `move-extensions.sh`, `move-jobs-scheduler.sh`
+     (into) or `move-jobs-cron.sh` (out) whenever the source has a tuned
+     setting, an extension or a job to carry;
+   - out of managed: `move-no-slot.sh`, `move-no-role.sh`,
+     `move-within-bounds.sh` (each `on:` the source), `move-backups.sh`,
+     `move-monitoring.sh`. A fault's planted slot the players may keep
+     goes in `move-no-slot.sh`'s `expect.except`.
+6. **Egress** (master spec 8), on a move leaving Fogbank only. The
+   story states the database's size and its daily change volume in the
+   issue or the brief (the players cannot measure a story's size; the
+   game's data is under a gigabyte). `volume_gib` is the size plus the
+   change stream over the longest accepted method's sync; keep the
+   change stream under a fifth of the size, so every accepted method's
+   estimate lies within the judged ±25%. `estimate` is the document's
+   *rate's figure* (§3.1), written to the cent. `waiver: eligible` only
+   when every Fogbank server of the scenario is the source of a move
+   leaving Fogbank and the story closes the account within 60 days;
+   otherwise `not-eligible` (the document's "Fogbank servers staying"
+   is then not "none").
+7. **Retirement**, when the source is a Fogbank server: `retirement` in
+   `deliverables`; the saving judged is the source's monthly bill at its
+   planted type (§3.1), so the source keeps its type in the story's
+   period.
+8. **Traps**: picked by the GM from the [trap catalogue](trap-catalogue.md)
+   for the direction, as fault instances where a definition exists
+   (`move-role-superuser-attribute`, `move-objects-owned-by-postgres`,
+   `pg-logical-slot-retained`, v1.2's), the others the seeds' state or
+   the players' own plan (the password hashes, the switch off, egress,
+   the waiver). **`pg-logical-slot-retained` on a managed source needs
+   the switch `on` in `set`** (§1.8), so it and the switch-off trap
+   exclude each other on one source (spec D881). **The location row**
+   has no fault definition in v1.3: a scenario carries it only with a
+   scenario-only definition of its own (the target's `site:` outside
+   the places the data policy allows, its evidence the overview's
+   `site` line and the policy), written with its planted test; else the
+   story names no foreign site.
+9. **Then, as every scenario**: the data register, network overview
+   and panel page through their skills (the target, the monitoring and
+   the credentials button show), the scenario document through its
+   snippet (§3.1, no **Missing** line), the format check, the setup on a
+   throwaway stack. Restarts need nothing more (master spec 9.3).
+
+### 3.3 Who builds what
+
+| Section | Built by | Read by |
+|---|---|---|
+| §3.1 | chunk 8 (`scenario-document`'s snippet, its template's comment) | 9, 10 (their documents) |
+| §3.2 | chunk 8 (`game-master-setup`, `scenario-format`) | 9, 10 |
+
+The format check (the loader) does not hold §3.2's rules: wave 3 owns no
+`model.py`, and a document line serves the GM as well. A later version
+may move them into the loader.
