@@ -132,7 +132,7 @@ nodes:
   - name: db
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
     options: [monitoring]           # the exporter's target (v0.5 master spec 17.5)
     role: database
     stateful: true
@@ -320,7 +320,7 @@ nodes:
   - name: reporting
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
     role: database
     stateful: true
     networks: [backend]

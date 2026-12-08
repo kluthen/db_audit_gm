@@ -8,13 +8,13 @@
 # secrets arrive at run time at the fixed paths declared in brick.yaml.
 # Build: the command gmctl fit and deploy print for a pin (fit.build_command),
 #   for the current engine (19):
-#     docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0 \
-#         -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 --build-arg ENGINE=19 \
+#     docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0 \
+#         -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 --build-arg ENGINE=19 \
 #         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
 #   (--pull: the base's security updates, v1.1 G4)
 #   for a pair (capture W3 §14.1), the engine's arguments, then PAIR,
 #   PAIR_SOURCE and the pair entry's packages as PAIR_<NAME>, tagged
-#   <version>-<suffix>-<pair> alone (127.0.0.1:5000/dbagm/postgres:0.7.0-pg13-19).
+#   <version>-<suffix>-<pair> alone (127.0.0.1:5000/dbagm/postgres:0.8.0-pg13-19).
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------

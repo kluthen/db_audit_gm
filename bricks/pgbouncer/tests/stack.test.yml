@@ -41,7 +41,7 @@ services:
         limits: {cpus: "0.25", memory: 64M}
 
   db:
-    image: 127.0.0.1:5000/dbagm/postgres:0.7.0
+    image: 127.0.0.1:5000/dbagm/postgres:0.8.0
     hostname: db
     read_only: true
     cap_drop: [ALL]

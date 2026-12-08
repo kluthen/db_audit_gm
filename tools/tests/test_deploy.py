@@ -241,13 +241,13 @@ class TestDeploy(RenderedGame):
 
     def test_missing_image_is_refused(self):
         fake = FakeDocker(images=False)
-        with self.assertRaisesRegex(GmError, "127.0.0.1:5000/dbagm/postgres:0.7.0"):
+        with self.assertRaisesRegex(GmError, "127.0.0.1:5000/dbagm/postgres:0.8.0"):
             self.deploy(fake)
         self.assertFalse(fake.called("stack", "deploy"))
         self.assertEqual(localimpl.read_state(self.ldir)["stage"], "rendered")
 
     def test_a_missing_image_names_its_build_command(self):
-        postgres = "127.0.0.1:5000/dbagm/postgres:0.7.0"
+        postgres = "127.0.0.1:5000/dbagm/postgres:0.8.0"
         with self.assertRaises(GmError) as caught:
             self.deploy(FakeDocker(missing=[postgres]))
         self.assertEqual(str(caught.exception),
@@ -564,7 +564,7 @@ if __name__ == "__main__":
 
 # --- Several hosts (v0.3 capture W3, items 3 and 6; D173, D181) -------------
 
-POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.7.0"
+POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.8.0"
 BASTION = "127.0.0.1:5000/dbagm/bastion:0.10.0"
 
 

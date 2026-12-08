@@ -49,7 +49,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.7.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
 # deltas).
 # Usage: sh tools/tests/fixtures/fixture-orders/run-planted-test.sh <fault-id>
@@ -67,7 +67,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=orders-planted
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.7.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.8.0"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.5.0"
 FIXED_SCRIPT=$REPO/purposes/vet-lab-centre-orders/material/runner/scripts/lab_orders.py
 LIVE_SCRIPT=/srv/scheduler/repository/scripts/lab_orders.py

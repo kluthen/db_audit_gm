@@ -19,7 +19,7 @@ applies_to:
     - id: scheduler
       versions: ["0.4.0", "0.5.0"]
     - id: postgres
-      versions: ["0.6.0", "0.7.0"]
+      versions: ["0.6.0", "0.7.0", "0.8.0"]
       engines: ">=17"               # Fogbank's servers run the current engine; managed mode needs 17 (v1.2 spec D798)
   preconditions:
     - the job (FAULT_JOB, a jobs.yaml job of the runner) runs at 02:00 scenario time, once a day, and needs more memory than the planted type's at every run, less than the smallest expected type's (with page cache and the brick's own use; a server has no swap, so once each, on any host)

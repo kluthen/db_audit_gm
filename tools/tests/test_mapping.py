@@ -383,7 +383,7 @@ def mock_local_dir(ldir):
 
 # --- On a throwaway PostgreSQL 19 node -----------------------------------------------
 
-IMAGE = os.environ.get("GM_TEST_REFERENCE_IMAGE", "127.0.0.1:5000/dbagm/postgres:0.7.0")
+IMAGE = os.environ.get("GM_TEST_REFERENCE_IMAGE", "127.0.0.1:5000/dbagm/postgres:0.8.0")
 CONTAINER = "v12test-ref"
 ORDERS = 20000
 

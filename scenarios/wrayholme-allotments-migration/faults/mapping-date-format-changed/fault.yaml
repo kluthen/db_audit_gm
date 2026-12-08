@@ -15,7 +15,7 @@ severity: high
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.7.0"]
+      versions: ["0.7.0", "0.8.0"]
   preconditions:
     - the legacy table tenancies (database allotments) holds started, text, mm/dd/yy before March 2019 and dd/mm/yyyy after
     - the mapping sends started to society.tenancies.starts_on, a date, noted dd/mm/yyyy

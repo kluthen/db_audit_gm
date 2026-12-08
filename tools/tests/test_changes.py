@@ -259,7 +259,7 @@ class TestStandardSet(unittest.TestCase):
 
 # --- The standard checks on a throwaway pair of nodes ----------------------------------
 
-IMAGE = os.environ.get("GM_TEST_CHANGE_IMAGE", "127.0.0.1:5000/dbagm/postgres:0.7.0")
+IMAGE = os.environ.get("GM_TEST_CHANGE_IMAGE", "127.0.0.1:5000/dbagm/postgres:0.8.0")
 NETWORK = "v12test-chg"
 OLD, NEW, STANDBY = "v12test-chg-old", "v12test-chg-new", "v12test-chg-standby"
 HOSTS = {OLD: "old", NEW: "new", STANDBY: "standby"}

@@ -89,7 +89,7 @@ nodes:
   - name: bookings
     brick:
       id: postgres
-      version: 0.7.0                # the managed mode (master spec 7.2)
+      version: 0.8.0                # the managed mode (master spec 7.2)
     description: The bookings database, Fogbank's managed PostgreSQL.
     role: database
     stateful: true
@@ -169,7 +169,7 @@ nodes:
   - name: old-bookings
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
     description: A copy of the bookings database from the move to Fogbank, kept for the migration's tests.
     role: database
     stateful: true

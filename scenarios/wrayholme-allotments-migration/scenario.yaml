@@ -89,7 +89,7 @@ nodes:
   - name: db
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
       engine: "19"
     description: The members' system's database server, the old schema, since 2011.
     role: database
@@ -159,7 +159,7 @@ nodes:
   - name: db-new
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
       engine: "19"
     description: The new database server, Fenwick Data's new schema installed and empty.
     role: database

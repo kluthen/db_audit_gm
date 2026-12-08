@@ -95,7 +95,7 @@ nodes:
   - name: db
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
       engine: "19"
     description: The box office's database server, PostgreSQL 19.
     role: database
@@ -159,7 +159,7 @@ nodes:
   - name: db-standby
     brick:
       id: postgres
-      version: 0.7.0
+      version: 0.8.0
       engine: "19"
     description: The second database server the hosting company racked, PostgreSQL 19, empty, set aside to become a copy of db.
     role: database

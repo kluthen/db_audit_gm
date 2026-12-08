@@ -25,6 +25,9 @@
 # volume's path (/var/lib/postgresql/<major>/data; chunk 10, on the pair image, its
 # pair_path /var/lib/postgresql), both set by run-stack-test.sh from GMTEST_ENGINE and
 # GMTEST_PAIR; mdb is left out (V11_REPLICAS=0) on an engine without the managed mode.
+# v1.3 (chunk 2): mdb, postgres 0.8.0's managed mode, keeps db's seed files; the test writes
+# the provider's replication-lines block itself (chunk 3's job in a game), with db as the
+# subscription's destination.
 # Uses only what a rendered Compose 3.8 stack file can express: no tmpfs
 # `mode` or `exec` option. Configs and secrets are external, created and
 # removed by run-stack-test.sh (mirroring gmctl deploy, master spec 10.1).
@@ -32,7 +35,7 @@ version: "3.8"
 
 services:
   db:
-    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
+    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.8.0}"
     hostname: db
     read_only: true
     environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: monitoring}
@@ -71,7 +74,7 @@ services:
         limits: {cpus: "0.5", memory: 512M}
 
   db2:
-    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
+    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.8.0}"
     hostname: db2
     read_only: true
     environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: standby_build}
@@ -110,7 +113,7 @@ services:
         limits: {cpus: "0.5", memory: 512M}
 
   rec:
-    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
+    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.8.0}"
     hostname: rec
     read_only: true
     environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: monitoring,
@@ -152,7 +155,7 @@ services:
         limits: {cpus: "0.5", memory: 512M}
 
   standby:
-    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
+    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.8.0}"
     hostname: standby
     read_only: true
     environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: "monitoring standby_build",
@@ -192,7 +195,7 @@ services:
         limits: {cpus: "0.5", memory: 512M}
 
   vault:                            # a stand-in for cold storage's POST /shipments (test only)
-    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
+    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.8.0}"
     hostname: vault
     entrypoint: ["perl", "/opt/standin/vault.pl"]
     configs:
@@ -206,7 +209,7 @@ services:
         limits: {cpus: "0.25", memory: 128M}
 
   pdb:
-    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
+    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.8.0}"
     hostname: pdb
     read_only: true
     environment: {TZ: UTC, GM_WRITE_POLICY: no-access, GM_WRITE_OVERRIDES: "", GM_OPTIONS: ""}
@@ -244,7 +247,7 @@ services:
         limits: {cpus: "0.5", memory: 512M}
 
   mdb:
-    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.7.0}"
+    image: "${GMTEST_IMAGE:-127.0.0.1:5000/dbagm/postgres:0.8.0}"
     hostname: mdb
     read_only: true
     environment: {TZ: UTC, GM_WRITE_POLICY: fixable, GM_WRITE_OVERRIDES: "", GM_OPTIONS: "",
