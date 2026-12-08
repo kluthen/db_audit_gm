@@ -82,3 +82,21 @@ The owner: "note you're allowed to work up to 3 chunk at a time". The plan's κ 
   Then the wave 1 merge into dev, and `v1.3-w2` merges `v1.3-w1`.
 - **Wave 2:** capture W2 175d0ad9 on `v1.3-w2`, plan v3, D862 and D870–D876. D863–D869 were reserved and are unused. κ = 3 (D871). No chunk started.
 - Nothing left on the engine.
+
+### Owner ruling 2026-12-08, on resume: κ = 2
+
+The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` (5ec293bc, plan v4), superseding D871's κ = 3. The run orders are unchanged: wave 2 runs 3, then 4 and 6; wave 3 runs 8, then 9 and 10.
+
+### Wave 1 gate resumed 2026-12-08T18:13Z, passed
+
+- **Passed, no failure:**
+  - `panel-stack-test.sh`: all checks passed; press median 4054 ms over 10 presses;
+  - `fault-engines-test.sh 13 move` 4/4 and `19 move` 4/4 (chunk 7's carried item);
+  - the regression smoke on `bookshop-new-server` through `tools/play gm --dev` (headless shim): 19/19 in 23 s, VERDICT: PASS;
+  - G3: security-advisor's post-change check is CLEAR. postgres 0.8.0 changes only pgbadger (13.3 → 13.4, 0 advisories); scheduler 0.6.0's packages are identical to 0.5.0's; OpenSSL is at 3.5.10-1~deb13u1 (D818 still covers it); the D836 conditions for PG13 still hold. `.tech` updated in fa5c4b1a. No owner decision needed.
+- **Its note for later:** api, bastion and pgbouncer have no `LIBSSL_FLOOR` check yet. Each gets D835's form at its next version.
+- **Machine:** armenelos, 2026-12-08, every item under the lock.
+- **Wave sync:** none; the repo has no intent record and no data register.
+- **`doc-ids compare dev v1.3-w1`:** 0 collisions.
+- **Wave figures:** 10 agents, 692 tool calls, 107.9M tokens in / 461k out, max context 342k (chunk 5's coding-leader, its 170 calls taken by the stack and panel test runs), $41.34 at API prices, 7h20.
+- **Next:** merge into `dev`, then `v1.3-w2` merges `dev` and wave 2 starts with chunk 3 (κ = 2).
