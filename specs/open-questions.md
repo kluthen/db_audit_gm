@@ -650,6 +650,20 @@ here as closed entries, as v0.7 kept O299, until v1.2's archive.
   master spec's approval and v1.0's release. v1.0 is released, and v1.1
   builds first. The plan waits for the owner's word on timing.
 
+## v1.3: provider moves
+
+Raised when v1.3 was opened (D840); kept here as closed entries until
+v1.3 is archived.
+
+- **O380** (**closed**, D853: connections yes, commands on an open
+  logical walsender no, mitigated and judged; raised 2026-12-08 from the
+  owner's ruling on PM-Q5, D844) — Can a managed server's
+  `pg_hba.conf` let a logical walsender in while keeping physical
+  replication and base backups out, on the `postgres` brick's managed
+  mode? A prototype on PostgreSQL 19 answers it before the master
+  spec's approval. Refs:
+  [v1.3 master spec](versions/v1.3/master-spec.md#64-the-physical-path-that-remains-detected-judged-not-blocked) 6.4.
+
 ## Roadmap: gaps and cross-version risks
 
 Raised with the roadmap (D47); O121, raised by the owner's ruling on
