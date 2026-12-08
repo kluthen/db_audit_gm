@@ -47,3 +47,7 @@ wave driver (the owner's top-level session).
 - **Found and fixed in the chunk:** pools held by a `hold` maintenance reopened on the target with the old password. Repoint now hands them the new one.
 - **For the gate:** the scheduler's Dockerfile has no `LIBSSL_FLOOR` check. A cached build fell back to 3.5.9; only `--no-cache --pull` reaches 3.5.10. The driver's ruling: scheduler 0.6.0 is a new version, so it gets the floor check (D835's form) in a gate fix commit.
 - Figures: 1 agents, 170 tool calls, 39.4M tokens in / 111k out, max context 342k, $11.65 at API prices
+
+### Owner ruling 2026-12-08: κ = 3
+
+The owner: "note you're allowed to work up to 3 chunk at a time". The plan's κ delta goes to spec-writer with capture W2. Docker stays serialised by the lock. Wave 1 has only chunk 7 left. From wave 2: 4 and 6 side by side once 3 is merged; wave 3: 9 and 10 side by side once 8 is merged.
