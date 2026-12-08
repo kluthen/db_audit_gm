@@ -100,3 +100,12 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - **`doc-ids compare dev v1.3-w1`:** 0 collisions.
 - **Wave figures:** 10 agents, 692 tool calls, 107.9M tokens in / 461k out, max context 342k (chunk 5's coding-leader, its 170 calls taken by the stack and panel test runs), $41.34 at API prices, 7h20.
 - **Next:** merge into `dev`, then `v1.3-w2` merges `dev` and wave 2 starts with chunk 3 (κ = 2).
+
+## Wave 2 started 2026-12-08
+
+- **Authority:** the owner's delegation of 2026-12-08 (wave 1's entry); κ = 2 (D877).
+- **Branch:** `v1.3-w2`, from `dev` e1f73165, carrying capture W2 (175d0ad9) and D877 (5ec293bc); it merged `dev` after wave 1 (27bdf38b).
+- **Chunks:** 3, then 4 and 6 side by side.
+- **Preflight:** none (no intent record, no data register).
+- **Capture W2:** `interfaces.md` §2, with D870 and D872–D876.
+- **Chunk 3 dispatched.**
