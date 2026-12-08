@@ -16,7 +16,7 @@ severity: medium
 applies_to:
   bricks:
     - id: scheduler
-      versions: ["0.5.0"]
+      versions: ["0.5.0", "0.6.0"]
   preconditions:
     - the scenario's panel uses the cutover template on this node, its held_jobs leaving {JOB} out
     - "{JOB} writes to the database at least every few minutes in the day, in a transaction holding its rows"

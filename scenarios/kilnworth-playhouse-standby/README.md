@@ -81,7 +81,7 @@ The story as the players read it: `player/story.md`.
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
 | `db` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
 | `db-standby` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
-| `boxoffice` | `scheduler` 0.5.0 | producer | yes | backend | report-only |
+| `boxoffice` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
 
 #### Node `bastion`
 
@@ -184,7 +184,7 @@ Knobs (initial value as seeded; envelope as the validator enforces it):
 
 #### Node `boxoffice`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The box office application, run by the playhouse's IT

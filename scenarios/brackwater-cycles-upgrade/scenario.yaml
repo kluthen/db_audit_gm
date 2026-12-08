@@ -211,7 +211,7 @@ nodes:
   - name: shop
     brick:
       id: scheduler
-      version: 0.5.0
+      version: 0.6.0
     description: The hire site, Hollin Web Studio's application, and the office's two jobs.
     role: producer
     stateful: true

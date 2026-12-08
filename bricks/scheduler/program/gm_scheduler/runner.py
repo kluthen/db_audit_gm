@@ -32,6 +32,14 @@ host changed in place, port and database kept: the pools on it close, busy
 sessions after their call, and new sessions go to the new node). The live
 state is kept in the state directory and read again at start, the
 repointed connections applied to the schedule then.
+
+v1.3 (capture W1 §1.6): a password staged for a connection and a node
+(control `stage-password`, and the `staged` lines of standard input at a
+start), kept in memory only. The password a connection uses on a node,
+`resolve`: the one staged for it, else the one it last used there, else
+its current one. A repoint takes it; a run on request's `--on` takes it
+for the run alone; at a start each SQL connection takes the one staged for
+the node it points at, else its role's.
 """
 
 import asyncio
@@ -256,9 +264,11 @@ async def run_plan(session, plan):
 
 
 class Scheduler:
-    def __init__(self, cfg, schedule, passwords, log, hostname=None, credentials=None):
+    def __init__(self, cfg, schedule, passwords, log, hostname=None, credentials=None, staged=None):
         self.cfg, self.schedule, self.passwords, self.log = cfg, schedule, passwords, log
         self.credentials = credentials or {}
+        self.staged = {}              # (connection, node) -> the password staged (v1.3)
+        self.last_used = {}           # (connection, node) -> the password it last used there
         self.hostname = hostname or socket.gethostname()
         self.stats = Stats()
         self.stats.start_time = time.time()
@@ -284,6 +294,15 @@ class Scheduler:
             else:
                 print(f"gm-scheduler: repointed connection {name} is not in the schedule; left aside",
                       file=sys.stderr, flush=True)
+        for (name, node), password in sorted((staged or {}).items()):
+            c = schedule.connections.get(name)
+            if c is None or c.http:
+                print(f"gm-scheduler: a password is staged for {name}, not an SQL connection of the "
+                      "schedule; left aside", file=sys.stderr, flush=True)
+                continue
+            self.staged[(name, node)] = password
+            if node == c.host:
+                c.password = password
 
     # --- files ---------------------------------------------------------------
     def load_files(self):
@@ -340,7 +359,19 @@ class Scheduler:
         (HTTP; None for a public endpoint)."""
         if c.http:
             return self.credentials.get(c.credential) if c.credential else None
-        return self.passwords.get(c.role)
+        return c.password if c.password is not None else self.passwords.get(c.role)
+
+    def resolve(self, c, node):
+        """(rule, password) a connection takes on `node` (capture W1 §1.6):
+        `staged`, the one staged for it; `last`, the one it last used there;
+        `current`, the one it uses now. The password as Connection.password
+        holds it (None: its role's); HTTP connections keep theirs."""
+        if not c.http:
+            if (c.name, node) in self.staged:
+                return "staged", self.staged[(c.name, node)]
+            if (c.name, node) in self.last_used:
+                return "last", self.last_used[(c.name, node)]
+        return "current", c.password
 
     def pool_for(self, pools, name):
         pool = pools.get(name)
@@ -352,21 +383,37 @@ class Scheduler:
         return pool
 
     async def repoint(self, name, node):
-        """Points connection `name` at `node`, port and database kept: its
-        pools close (idle sessions now, busy ones after their call) and
+        """Points connection `name` at `node`, port and database kept, with
+        the password `resolve` gives (the one it leaves recorded as last
+        used on the node it leaves): when the host or the password changes,
+        its pools close (idle sessions now, busy ones after their call) and
         the next session opens on `node`. Back on the schedule's own host,
-        the connection is no longer repointed."""
+        the connection is no longer repointed. Returns (changed, rule)."""
         c = self.schedule.connections[name]
+        rule, password = self.resolve(c, node)
+        old_host, old_secret = c.host, self.secret_for(c)
+        if not c.http:
+            if node != old_host:
+                self.last_used[(name, old_host)] = c.password
+            c.password = password
         c.host = node
+        changed = node != old_host or self.secret_for(c) != old_secret
         if node == self.origin_hosts.get(name):
             self.live.repointed.pop(name, None)
         else:
             self.live.repointed[name] = node
         self.live.save()
-        for pool in list(self.all_pools):
-            if pool.connection is c and not pool.closing:
-                await pool.close()
-        self.all_pools = [p for p in self.all_pools if not p.closing or p.size_open()]
+        if changed:
+            for pool in list(self.all_pools):
+                if pool.connection is c:
+                    # a call that took this pool before the repoint (held by a hold
+                    # maintenance, or waiting for a session) opens its session on the
+                    # new host: with the password that goes with it
+                    pool.password = self.secret_for(c)
+                    if not pool.closing:
+                        await pool.close()
+            self.all_pools = [p for p in self.all_pools if not p.closing or p.size_open()]
+        return changed, rule
 
     async def close_pools(self):
         pools, self.all_pools = self.all_pools, []
@@ -556,8 +603,11 @@ class Scheduler:
         one run (`hosts`: {connection: node}), port and database kept."""
         c = self.schedule.connections[cname]
         if hosts and cname in hosts:
+            node = hosts[cname]
+            password = self.resolve(c, node)[1]
             c = copy.copy(c)
-            c.host = hosts[cname]
+            c.host = node
+            c.password = password
         return c
 
     async def job_run(self, job, due, trigger=None, options=None, hosts=None):
@@ -791,12 +841,13 @@ def run(cfg, data, hostname=None):
     log = Log(cfg["log"])
     try:
         from .schedule import read_schedule
-        schedule, passwords, credentials = read_schedule(data)
+        staged = {}
+        schedule, passwords, credentials = read_schedule(data, staged)
     except ConfigError as exc:
         print(f"gm-scheduler: the schedule on standard input is not valid: {exc}", file=sys.stderr, flush=True)
         log.write("fatal", ("message", "the schedule is not valid; the game master reads why in the container's log"))
         return EXIT_INPUT
-    sched = Scheduler(cfg, schedule, passwords, log, hostname, credentials)
+    sched = Scheduler(cfg, schedule, passwords, log, hostname, credentials, staged)
     try:
         sched.repo, sched.jobs = sched.load_files()
     except ConfigError as exc:

@@ -43,9 +43,83 @@ class TestParse(unittest.TestCase):
                      ["maintenance-on", "refuse", "timeout=3"], ["maintenance-off", "now"], ["status", "x"],
                      ["hold-jobs", "../x"], ["deploy-release"], ["deploy-release", "../r"], ["deploy-release", "a", "b"],
                      ["deploy-release", "r", "--now"], ["repoint", "app"], ["repoint", "app", "Db_2"],
-                     ["repoint", "App", "db"]):
+                     ["repoint", "App", "db"], ["stage-password"], ["stage-password", "app"],
+                     ["stage-password", "app", "db", "pw"], ["stage-password", "App", "db"],
+                     ["stage-password", "app", "Db_2"]):
             with self.assertRaises(control.Usage, msg=argv):
                 control.parse(argv)
+
+    def test_stage_password(self):
+        self.assertEqual(control.parse(["stage-password", "app", "db-2"]),
+                         ("stage-password", {"connection": "app", "node": "db-2"}))
+        with self.assertRaisesRegex(control.Usage, r"^Db_2: not a node name$"):
+            control.parse(["stage-password", "app", "Db_2"])
+
+
+class TestStagePasswordWrapper(unittest.TestCase):
+    """The wrapper's half of stage-password (v1.3 capture W1 §1.6): the
+    password read from standard input and checked, the program asked, the
+    file kept for a restart only once it confirmed."""
+
+    GOOD = "N3w-pass!word"
+
+    def setUp(self):
+        import tempfile
+        self.root = tempfile.mkdtemp(prefix="gm-scheduler-stage-")
+        self.file = os.path.join(self.root, "gm-scheduler", "passwords")
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_read_password(self):
+        import io
+        read = control.read_password
+        self.assertEqual(read(io.BytesIO(b"N3w-pass!word\n")), self.GOOD)
+        self.assertEqual(read(io.BytesIO(b"N3w-pass!word")), self.GOOD)
+        self.assertEqual(read(io.BytesIO(b"x" * 100)), "x" * 100)
+        for bad in (b"", b"short1\n", b"x" * 101, b"two words!", b"has:colon1", b"back\\slash1", b"tab\there1",
+                    b"N3w-pass!word\n\n", b"caf\xc3\xa9-latte", b"x" * 5000, b"line one\nline two"):
+            with self.assertRaises(control.Usage, msg=bad) as cm:
+                read(io.BytesIO(bad))
+            self.assertEqual(str(cm.exception), control.PASSWORD_PROBLEM)
+
+    def test_the_file_kept_once_confirmed(self):
+        import io
+        sent = []
+
+        def send(path, req):
+            sent.append(req)
+            return {"exit": 0, "line": "control op=stage-password status=done connection=app node=db-2"}
+
+        msg = control.stage_password("/sock", {"connection": "app", "node": "db-2"},
+                                     io.BytesIO(b"N3w-pass!word\n"), self.file, send)
+        self.assertEqual(msg["exit"], 0)
+        self.assertEqual(sent, [{"op": "stage-password",
+                                 "args": {"connection": "app", "node": "db-2", "password": self.GOOD}}])
+        control.stage_password("/sock", {"connection": "reports", "node": "db-2"},
+                               io.BytesIO(b"An0ther~one"), self.file, send)
+        control.stage_password("/sock", {"connection": "app", "node": "db-2"},
+                               io.BytesIO(b"Th1rd-time"), self.file, send)
+        with open(self.file) as f:
+            self.assertEqual(f.read(), "staged reports db-2 An0ther~one\nstaged app db-2 Th1rd-time\n")
+        self.assertEqual(os.stat(self.file).st_mode & 0o777, 0o600)
+        self.assertEqual(os.stat(os.path.dirname(self.file)).st_mode & 0o777, 0o700)
+        self.assertFalse(os.path.exists(self.file + ".tmp"))
+
+    def test_nothing_kept_when_refused_or_malformed(self):
+        import io
+
+        def send(path, req):
+            return {"exit": control.EXIT_USAGE, "error": "no connection nope in the schedule"}
+
+        msg = control.stage_password("/sock", {"connection": "nope", "node": "db-2"},
+                                     io.BytesIO(b"N3w-pass!word"), self.file, send)
+        self.assertEqual(msg["exit"], control.EXIT_USAGE)
+        self.assertFalse(os.path.exists(self.file))
+        with self.assertRaises(control.Usage):
+            control.stage_password("/sock", {"connection": "app", "node": "db-2"}, io.BytesIO(b"bad"),
+                                   self.file, lambda p, r: self.fail("asked the program"))
 
     def test_root_only_and_no_program(self):
         code = control.main(["status"], {"status": "/nonexistent/status"})
@@ -66,7 +140,9 @@ class TestLiveState(unittest.TestCase):
                          ({"close-day"}, {"orders.insert"}, "hold", 12.0, True, None))
         self.assertEqual(t.lines(True), ["program running", "held-jobs close-day", "paused-streams orders.insert",
                                          "maintenance hold", "maintenance-timeout 12", "repointed -",
-                                         "frozen yes", "release none"])
+                                         "staged-passwords -", "frozen yes", "release none"])
+        self.assertIn("staged-passwords app=db-2,app=db-3,reports=db-2",
+                      t.lines(True, [("reports", "db-2"), ("app", "db-3"), ("app", "db-2")]))
         with open(path, "w") as f:
             f.write("{not json")
         self.assertIsNone(control.LiveState.load(path).maintenance)
@@ -388,7 +464,8 @@ class TestRepoint(ControlBase):
         before, msg, moved, back = asyncio.run(go())
         self.assertGreaterEqual(before[0], 4)
         self.assertEqual(before[1], 0)
-        self.assertEqual(msg["line"], "control op=repoint status=done connection=app node=no-such-node.invalid")
+        self.assertEqual(msg["line"],
+                         "control op=repoint status=done connection=app node=no-such-node.invalid password=current")
         self.assertLessEqual(moved[0] - before[0], 4)                  # at most the calls already in flight
         self.assertGreater(moved[1], 0)                                 # new sessions went to the new node
         self.assertGreater(back, moved[0])
@@ -404,6 +481,129 @@ class TestRepoint(ControlBase):
         t = self.scheduler(self.stream_doc())
         self.assertEqual(t.schedule.connections["nowhere"].host, "db-9")
         self.assertEqual(t.origin_hosts["nowhere"], tp.HOST)
+
+
+class TestStagedPassword(ControlBase):
+    """v1.3 capture W1 §1.6: a password staged for a connection and a node,
+    taken by the next repoint there; the source's back on the way back; never
+    logged, answered or saved in the live state."""
+
+    NEW = "N3w-pass!word"
+
+    def staged_scheduler(self, doc, staged_lines):
+        from gm_scheduler.runner import Scheduler, load_config
+        from gm_scheduler.schedule import read_schedule
+        from gm_scheduler.textlog import Log
+        stdin = tp.stdin_for(doc).replace("\nschedule\n", "\n" + "".join(l + "\n" for l in staged_lines)
+                                          + "schedule\n", 1)
+        staged = {}
+        schedule, passwords, credentials = read_schedule(stdin, staged)
+        s = Scheduler(load_config(self.cfg_file), schedule, passwords, Log(self.paths["log"]), "unit-host",
+                      credentials, staged)
+        s.repo, s.jobs = s.load_files()
+        s.started = time.time()
+        self.addCleanup(s.log.close)
+        self.addCleanup(lambda: asyncio.run(s.close_pools()))
+        return s
+
+    def no_password_anywhere(self):
+        """Neither the log, the live state (control.json), the status nor
+        any other file the program writes holds the staged password."""
+        for folder, _, files in os.walk(self.root):
+            for name in files:
+                with open(os.path.join(folder, name), "rb") as f:
+                    self.assertNotIn(self.NEW.encode(), f.read(), os.path.join(folder, name))
+
+    def test_stage_then_repoint_there_and_back(self):
+        s = self.scheduler(self.stream_doc())
+        app = s.schedule.connections["app"]
+        taken = s.pool_for({}, "app")                   # a call's pool, taken before the repoint
+        msg = self.op(s, "stage-password", connection="app", node="db-2", password=self.NEW)
+        self.assertEqual(msg, {"exit": 0, "line": "control op=stage-password status=done connection=app node=db-2"})
+        self.assertEqual((app.host, app.password), (tp.HOST, None))          # the live connection untouched
+        self.assertIn("staged-passwords app=db-2", self.op(s, "status")["lines"])
+        self.assertNotIn(self.NEW, json.dumps(self.op(s, "status")))
+        msg = self.op(s, "repoint", connection="app", node="db-2")
+        self.assertEqual(msg["line"], "control op=repoint status=done connection=app node=db-2 password=staged")
+        self.assertEqual((app.host, s.secret_for(app)), ("db-2", self.NEW))
+        self.assertEqual((taken.closing, taken.password), (True, self.NEW))   # its next session: db-2's
+        msg = self.op(s, "repoint", connection="app", node="db-2")
+        self.assertEqual(msg["line"], "control op=repoint status=done connection=app node=db-2 password=staged "
+                                      'message=already')
+        msg = self.op(s, "repoint", connection="app", node=tp.HOST)
+        self.assertEqual(msg["line"], f"control op=repoint status=done connection=app node={tp.HOST} password=last")
+        self.assertEqual(s.secret_for(app), tp.PASSWORD)                    # the source's, the role's
+        msg = self.op(s, "repoint", connection="nowhere", node="db-2")       # nothing staged for it
+        self.assertTrue(msg["line"].endswith("password=current"), msg)
+        self.op(s, "repoint", connection="app", node="db-3")                 # nothing staged there: current
+        self.assertEqual(s.secret_for(app), tp.PASSWORD)
+        moved = s.moved("app", {"app": "db-2"})                              # run-job --on: for the run alone
+        self.assertEqual((moved.host, s.secret_for(moved)), ("db-2", self.NEW))
+        self.assertEqual((app.host, s.secret_for(app)), ("db-3", tp.PASSWORD))
+        self.no_password_anywhere()
+
+    def test_refusals(self):
+        doc = self.stream_doc()
+        doc["connections"]["lab-api"] = {"driver": "http", "target": "api:8000", "pool": 1}
+        s = self.scheduler(doc)
+        cases = (({"connection": "nope", "node": "db-2"}, "no connection nope in the schedule"),
+                 ({"connection": "lab-api", "node": "db-2"}, "lab-api is not an SQL connection"),
+                 ({"connection": "app", "node": "Db_2"}, "Db_2: not a node name"))
+        for args, error in cases:
+            msg = self.op(s, "stage-password", password=self.NEW, **args)
+            self.assertEqual((msg["exit"], msg["error"]), (control.EXIT_USAGE, error))
+        msg = self.op(s, "stage-password", connection="app", node="db-2", password="has:colon1")
+        self.assertEqual((msg["exit"], msg["error"]), (control.EXIT_USAGE, control.PASSWORD_PROBLEM))
+        self.assertEqual(s.staged, {})
+        self.no_password_anywhere()
+
+    def test_a_staged_password_opens_the_new_sessions(self):
+        """A rotation in place: the role's password changed on the server,
+        the new one staged for the node the connection is on; its repoint
+        there closes the pools and the new sessions log in with it."""
+        s = self.scheduler(self.stream_doc())
+        stream = s.schedule.streams[0]
+        self.addCleanup(admin, f"ALTER ROLE {tp.ROLE} PASSWORD '{tp.PASSWORD}'")
+
+        async def go():
+            def rows():
+                return asyncio.to_thread(lambda: admin("SELECT count(*) FROM orders")[0][0])
+            task = asyncio.ensure_future(s.run_stream(stream, []))
+            await asyncio.sleep(0.8)
+            await asyncio.to_thread(admin, f"ALTER ROLE {tp.ROLE} PASSWORD '{self.NEW}'")
+            sent = Sent()
+            await control.Controller(s).handle({"op": "stage-password", "args": {
+                "connection": "app", "node": tp.HOST, "password": self.NEW}}, sent)
+            await control.Controller(s).handle({"op": "repoint", "args": {"connection": "app", "node": tp.HOST}},
+                                               sent)
+            before = await rows()
+            await asyncio.sleep(1.2)
+            after = await rows()
+            task.cancel()
+            await asyncio.gather(task, *s.calls, return_exceptions=True)
+            return sent.msgs, before, after
+
+        msgs, before, after = asyncio.run(go())
+        self.assertEqual(msgs[-1]["line"],
+                         f"control op=repoint status=done connection=app node={tp.HOST} password=staged")
+        self.assertGreater(after, before)
+        self.assertEqual(s.stats.totals["orders.insert"].errors, 0)
+        self.assertEqual(len(s.all_pools), 1)
+        self.assertEqual(s.all_pools[0].password, self.NEW)
+        self.no_password_anywhere()
+
+    def test_at_a_start_the_password_staged_for_the_node_it_points_at(self):
+        s = self.scheduler(self.stream_doc())
+        self.op(s, "repoint", connection="nowhere", node="db-9")
+        t = self.staged_scheduler(self.stream_doc(), [f"staged nowhere db-9 {self.NEW}",
+                                                     f"staged app db-2 {self.NEW}"])
+        nowhere, app = t.schedule.connections["nowhere"], t.schedule.connections["app"]
+        self.assertEqual((nowhere.host, t.secret_for(nowhere)), ("db-9", self.NEW))
+        self.assertEqual((app.host, t.secret_for(app)), (tp.HOST, tp.PASSWORD))
+        self.assertIn("staged-passwords app=db-2,nowhere=db-9", self.op(t, "status")["lines"])
+        msg = self.op(t, "repoint", connection="app", node="db-2")
+        self.assertTrue(msg["line"].endswith("password=staged"), msg)
+        self.no_password_anywhere()
 
 
 class TestControlSocket(tp.ProgramRun):

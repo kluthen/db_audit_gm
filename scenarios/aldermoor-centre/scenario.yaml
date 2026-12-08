@@ -693,7 +693,7 @@ nodes:
 - name: pms
   brick:
     id: scheduler
-    version: 0.5.0
+    version: 0.6.0
   role: producer
   description: The practice software, from its vendor, for the record, the agenda, the ward screens
     and the portal's desk.
@@ -719,7 +719,7 @@ nodes:
 - name: lis
   brick:
     id: scheduler
-    version: 0.5.0
+    version: 0.6.0
   role: producer
   description: The laboratory's information system, from its vendor, for the bench, the analysers,
     the results and the quality control.
@@ -746,7 +746,7 @@ nodes:
 - name: ward
   brick:
     id: scheduler
-    version: 0.5.0
+    version: 0.6.0
   role: producer
   description: The ward service, from its vendor, which drives the displays on every box and stall.
   stateful: true
@@ -771,7 +771,7 @@ nodes:
 - name: equipment
   brick:
     id: scheduler
-    version: 0.5.0
+    version: 0.6.0
   role: producer
   description: The machines' feeds, from their vendors, for the imaging machines, the monitors and
     the biomedical equipment.
@@ -798,7 +798,7 @@ nodes:
 - name: interfaces
   brick:
     id: scheduler
-    version: 0.5.0
+    version: 0.6.0
   role: transformer
   description: The centre's integration jobs, for the lab orders and results, the send-outs, the
     other centres, the notifications, the imaging orders, the portal and the archive.
@@ -825,7 +825,7 @@ nodes:
 - name: backoffice
   brick:
     id: scheduler
-    version: 0.5.0
+    version: 0.6.0
   role: transformer
   description: The back office's reports, the medicines and controlled-drugs registers, the
     antimicrobial use, the working time, the head office's figures and the practices' statements.
@@ -1174,7 +1174,7 @@ nodes:
 - name: partners-backend
   brick:
     id: scheduler
-    version: 0.5.0
+    version: 0.6.0
   role: producer
   stateful: true
   networks:
