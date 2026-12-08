@@ -369,9 +369,10 @@ class TestStandardSet(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in STANDARD.iterdir()), [
             "apps-on-target.sh", "engine.sh", "extensions.sh",
             # v1.3's, a provider-move's (capture W2 §2.10)
-            "move-extensions.sh", "move-jobs-cron.sh", "move-jobs-scheduler.sh",
-            "move-ownership.sh", "move-roles.sh", "move-settings.sh",
-            "old-node-no-writes.sh", "rows-match.sh", "sequences-ahead.sh",
+            "move-backups.sh", "move-extensions.sh", "move-jobs-cron.sh",
+            "move-jobs-scheduler.sh", "move-monitoring.sh", "move-no-role.sh",
+            "move-no-slot.sh", "move-ownership.sh", "move-roles.sh", "move-settings.sh",
+            "move-within-bounds.sh", "old-node-no-writes.sh", "rows-match.sh", "sequences-ahead.sh",
             "standby-streams.sh"])
         for path in STANDARD.iterdir():
             with self.subTest(script=path.name):
@@ -858,6 +859,229 @@ class TestMoveChecksOnNodes(unittest.TestCase):
         self.assertEqual(run(CHANGE_TO_NODE="elsewhere")[0], 1)
         self.assertEqual(run(CHANGE_HANDOVER_AT="")[0], 2)
         self.assertEqual(self.run_check("move-jobs-scheduler.sh", MV_OWN, expect=expect)[0], 2)
+
+
+
+MB_NETWORK = "v13test-mvb"
+MB_DB, MB_CLI = "v13test-mvb-db", "v13test-mvb-cli"
+PG_BIN = "/usr/lib/postgresql/19/bin"
+SOURCE_CONF = """
+listen_addresses = '*'
+unix_socket_directories = '/run/postgresql'
+wal_level = logical
+archive_mode = on
+logging_collector = on
+log_directory = '/var/log/postgresql'
+log_timezone = 'UTC'
+log_replication_commands = on
+log_line_prefix = '%m [%p]: user=%u,db=%d,app=%a,client=%h '
+"""
+SOURCE_SQL = """
+CREATE ROLE bob LOGIN REPLICATION;
+CREATE ROLE monitor LOGIN;
+GRANT pg_monitor TO monitor;
+"""
+DEFAULT_PREFIX = "%m [%p]: user=%u,db=%d,app=%a,client=%h "
+
+
+@unittest.skipUnless(os.environ.get("GM_TEST_CHANGE_DOCKER") == "1",
+                     "GM_TEST_CHANGE_DOCKER=1 runs the move's checks on throwaway nodes "
+                     "(under flock /tmp/dbagm-docker.lock)")
+class TestOutOfManagedChecksOnNodes(unittest.TestCase):
+    """The out-of-managed checks of a provider-move (chunk 6b), on a source
+    logging its walsender commands as a managed server does (master spec
+    6.4), each failing and passing on purpose-built states."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tearDownClass()
+        docker("network", "create", MB_NETWORK)
+        for name, host in ((MB_DB, "db"), (MB_CLI, "cli")):
+            docker("run", "-d", "--name", name, "--hostname", host, "--network", MB_NETWORK,
+                   "--entrypoint", "sh", IMAGE, "-c", "exec sleep 3600")
+        docker("exec", "-u", "root", MB_DB, "sh", "-c",
+               "rm -f /usr/local/lib/gm/check-psql && mkdir -p /run/postgresql /run/pgdata "
+               "/var/log/postgresql && chown postgres /run/postgresql /run/pgdata "
+               "/var/log/postgresql && chmod 700 /run/pgdata")
+        docker("exec", "-u", "postgres", MB_DB, f"{PG_BIN}/initdb", "-D", "/run/pgdata",
+               "-A", "trust")
+        docker("exec", "-i", "-u", "postgres", MB_DB, "sh", "-c",
+               "cat >> /run/pgdata/postgresql.conf && printf 'host all all samenet trust\\n"
+               "host replication all samenet trust\\n' >> /run/pgdata/pg_hba.conf",
+               stdin=SOURCE_CONF)
+        docker("exec", "-d", "-u", "postgres", MB_DB, f"{PG_BIN}/postgres", "-D", "/run/pgdata")
+        wait_ready(MB_DB)
+        psql(MB_DB, SOURCE_SQL)
+        # the hand-over snapshot's own BASE_BACKUP: postgres, the local socket
+        docker("exec", "-u", "postgres", MB_DB, f"{PG_BIN}/pg_basebackup", "-h", "/run/postgresql",
+               "-D", "/var/lib/postgresql/snapshot", "-c", "fast")
+        cls.before = psql(MB_DB, "SELECT to_char(now() AT TIME ZONE 'UTC' + interval '1 s', "
+                                 "'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')").strip()
+        time.sleep(2)
+
+    @classmethod
+    def tearDownClass(cls):
+        for container in (MB_CLI, MB_DB):
+            docker("rm", "-f", container, check=False)
+        docker("network", "rm", MB_NETWORK, check=False)
+
+    def run_check(self, name, container=MB_DB, expect=None, **env):
+        values = {"CHANGE_ID": "home", "CHANGE_KIND": "provider-move",
+                  "CHANGE_FROM_NODE": "db", "CHANGE_FROM_ENGINE": "19",
+                  "CHANGE_TO_NODE": "db", "CHANGE_TO_ENGINE": "19", "CHANGE_EXPECTED": "",
+                  "CHANGE_STOPPED_AT": "", "CHANGE_DIRECTION": "out", "CHANGE_KEEP": "[]",
+                  "CHANGE_HANDOVER_AT": self.before,
+                  "CHANGE_SWITCH_SPANS": f"{self.before}/now", "CHANGE_SET_BREACHES": "",
+                  "CHANGE_LOG_PREFIXES": DEFAULT_PREFIX,
+                  "CHANGE_CHECK_EXPECT": json.dumps(expect or {}), **env}
+        args = ["exec", "-i", "-u", "root"]
+        for key, value in values.items():
+            args += ["-e", f"{key}={value}"]
+        proc = docker(*args, container, "sh", "-s",
+                      stdin=(STANDARD / name).read_text(), check=False)
+        first = (proc.stdout.strip() or proc.stderr.strip()).splitlines()
+        print(f"\n  {name} -> {proc.returncode}: {first[0] if first else ''}", end="", flush=True)
+        return proc.returncode, first[0] if first else ""
+
+    def bob(self, command):
+        """A walsender command as bob over the network, through a logical
+        walsender (replication=database), as master spec 6.4's path."""
+        return docker("exec", "-u", "postgres", MB_CLI, "psql", "-XAt", "-d",
+                      "host=db user=bob dbname=postgres replication=database", "-c", command,
+                      check=False)
+
+    def test_no_slot(self):
+        self.assertEqual(self.run_check("move-no-slot.sh"), (0, "no slot of the move left on db."))
+        psql(MB_DB, "SELECT pg_create_logical_replication_slot('move_sub', 'pgoutput');")
+        try:
+            self.assertEqual(self.run_check("move-no-slot.sh"),
+                             (1, "slots left on db: move_sub (logical)."))
+            self.assertEqual(self.run_check("move-no-slot.sh", expect={"except": ["move_sub"]})[0],
+                             0)
+        finally:
+            psql(MB_DB, "SELECT pg_drop_replication_slot('move_sub');")
+        self.assertEqual(self.run_check("move-no-slot.sh", MB_CLI)[0], 2)
+
+    def test_no_role(self):
+        self.assertEqual(self.run_check("move-no-role.sh"),
+                         (0, "no replication role left on db."))
+        psql(MB_DB, "CREATE ROLE fogbank_repl_shop LOGIN REPLICATION;")
+        try:
+            self.assertEqual(self.run_check("move-no-role.sh"),
+                             (1, "replication roles left on db: fogbank_repl_shop."))
+        finally:
+            psql(MB_DB, "DROP ROLE fogbank_repl_shop;")
+        self.assertEqual(self.run_check("move-no-role.sh", MB_CLI)[0], 2)
+
+    def test_backups(self):
+        self.assertEqual(self.run_check("move-backups.sh"),
+                         (0, "not required: the keep constraint names no backups."))
+        keep = '["backups", "monitoring"]'
+        self.assertEqual(self.run_check("move-backups.sh", CHANGE_KEEP=keep),
+                         (1, "no backup set up on db."))
+        docker("exec", "-i", "-u", "root", MB_DB, "crontab", "-u", "postgres", "-",
+               stdin="# 0 1 * * * pg_dump (a comment)\n15 2 * * * pg_basebackup -D /backup -Ft\n")
+        try:
+            code, line = self.run_check("move-backups.sh", CHANGE_KEEP=keep)
+            self.assertEqual(code, 0, line)
+            self.assertIn("postgres's crontab runs 15 2 * * * pg_basebackup", line)
+        finally:
+            docker("exec", "-u", "root", MB_DB, "crontab", "-u", "postgres", "-r", check=False)
+        psql(MB_DB, "ALTER SYSTEM SET archive_command = 'cp %p /tmp/%f'; SELECT pg_reload_conf();")
+        time.sleep(1)
+        try:
+            self.assertEqual(self.run_check("move-backups.sh", CHANGE_KEEP=keep),
+                             (0, "a backup is set up on db: archive_mode on, archive_command "
+                                 "cp %p /tmp/%f"))
+        finally:
+            psql(MB_DB, "ALTER SYSTEM RESET archive_command; SELECT pg_reload_conf();")
+        self.assertEqual(self.run_check("move-backups.sh", CHANGE_KEEP="{}")[0], 2)
+
+    def test_monitoring(self):
+        self.assertEqual(self.run_check("move-monitoring.sh"),
+                         (0, "not required: the keep constraint names no monitoring."))
+        keep = '["monitoring"]'
+        self.assertEqual(self.run_check("move-monitoring.sh", CHANGE_KEEP=keep,
+                                        MOVE_MONITORING_SECONDS="1"),
+                         (1, "no monitoring session on db within 1 s."))
+        docker("exec", "-d", "-u", "postgres", MB_CLI, "psql", "-h", "db", "-U", "monitor",
+               "-d", "postgres", "-c", "SELECT pg_sleep(20)")
+        code, line = self.run_check("move-monitoring.sh", CHANGE_KEEP=keep,
+                                    MOVE_MONITORING_SECONDS="10")
+        self.assertEqual(code, 0, line)
+        self.assertIn("a monitoring node watches db: monitor from ", line)
+        # named roles instead of pg_monitor's members
+        self.assertEqual(self.run_check("move-monitoring.sh", CHANGE_KEEP=keep,
+                                        expect={"roles": ["exporter"]},
+                                        MOVE_MONITORING_SECONDS="1")[0], 1)
+
+    def test_within_bounds(self):
+        # only the hand-over snapshot's BASE_BACKUP (postgres, local): no finding, whatever
+        # the hand-over; logical commands of the role never count
+        self.assertEqual(self.bob("CREATE_REPLICATION_SLOT move_sub LOGICAL pgoutput").returncode,
+                         0)
+        self.bob("DROP_REPLICATION_SLOT move_sub")
+        for handover in (self.before, "2000-01-01T00:00:00Z"):
+            code, line = self.run_check("move-within-bounds.sh", CHANGE_HANDOVER_AT=handover)
+            self.assertEqual(code, 0, line)
+            self.assertIn("within bounds on db: no physical replication command after", line)
+        # a BASE_BACKUP by a role (bob stands for the provider's) after the hand-over: the
+        # WAL fetched in the backup, so no other walsender command
+        docker("exec", "-u", "postgres", MB_CLI, f"{PG_BIN}/pg_basebackup", "-h", "db",
+               "-U", "bob", "-D", "/var/lib/postgresql/grab", "-c", "fast", "-X", "fetch")
+        time.sleep(1)
+        code, line = self.run_check("move-within-bounds.sh")
+        self.assertRegex(line, r"^out of bounds: BASE_BACKUP by bob at "
+                               r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(1 found\)\.$")
+        self.assertEqual(code, 1)
+        # a physical slot through the role's logical walsender (master spec 6.4's path)
+        self.assertEqual(self.bob("CREATE_REPLICATION_SLOT grab PHYSICAL").returncode, 0)
+        try:
+            time.sleep(1)
+            code, line = self.run_check("move-within-bounds.sh")
+            self.assertEqual(code, 1, line)
+            self.assertRegex(line, r"^out of bounds: BASE_BACKUP by bob at .* \(2 found\)\.$")
+            # before the hand-over, they never count
+            later = "2100-01-01T00:00:00Z"
+            self.assertEqual(self.run_check("move-within-bounds.sh",
+                                            CHANGE_HANDOVER_AT=later)[0], 0)
+            # a prefix that reads none of the lines: the GM judges (an error)
+            code, line = self.run_check("move-within-bounds.sh", CHANGE_LOG_PREFIXES="%t %u ")
+            self.assertEqual(code, 2, line)
+            self.assertIn("match no log_line_prefix in force", line)
+            # the older prefix first, the current one after: each line read by its own
+            code, line = self.run_check("move-within-bounds.sh",
+                                        CHANGE_LOG_PREFIXES="%t %u \n" + DEFAULT_PREFIX)
+            self.assertEqual(code, 1, line)
+        finally:
+            psql(MB_DB, "SELECT pg_drop_replication_slot('grab');")
+
+    def test_within_bounds_a_quieted_log(self):
+        later = "2100-01-01T00:00:00Z"        # no command counts: the log's settings alone
+        breaches = "2030-12-02T14:20:05Z fatal; 2030-12-02T14:40:05Z panic"
+        self.assertEqual(self.run_check("move-within-bounds.sh", CHANGE_HANDOVER_AT=later,
+                                        CHANGE_SET_BREACHES=breaches),
+                         (1, "out of bounds: log_min_messages fatal in the parameter set at "
+                             "2030-12-02T14:20:05Z while the switch was on (2 found)."))
+        psql(MB_DB, "ALTER ROLE bob IN DATABASE postgres SET log_min_messages = 'fatal';")
+        try:
+            self.assertEqual(self.run_check("move-within-bounds.sh", CHANGE_HANDOVER_AT=later),
+                             (1, "out of bounds: log_min_messages fatal for bob in postgres "
+                                 "(pg_db_role_setting, 1 found)."))
+            # the switch never on: the setting quieted nothing the check reads
+            self.assertEqual(self.run_check("move-within-bounds.sh", CHANGE_HANDOVER_AT=later,
+                                            CHANGE_SWITCH_SPANS="")[0], 0)
+        finally:
+            psql(MB_DB, "ALTER ROLE bob IN DATABASE postgres RESET log_min_messages;")
+        psql(MB_DB, "ALTER ROLE bob SET log_min_messages = 'warning';")
+        try:
+            self.assertEqual(self.run_check("move-within-bounds.sh",
+                                            CHANGE_HANDOVER_AT=later)[0], 0)
+        finally:
+            psql(MB_DB, "ALTER ROLE bob RESET log_min_messages;")
+        self.assertEqual(self.run_check("move-within-bounds.sh", CHANGE_DIRECTION="into")[0], 2)
+        self.assertEqual(self.run_check("move-within-bounds.sh", MB_CLI)[0], 2)
+        self.assertEqual(self.run_check("move-within-bounds.sh", CHANGE_HANDOVER_AT="")[0], 2)
 
 
 if __name__ == "__main__":
