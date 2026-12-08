@@ -1,0 +1,32 @@
+# Overlay of fixture-fogbank for pg-logical-slot-retained (v1.3 build plan
+# chunk 7), merged by planted/merge.py after move-source: one slot on
+# archive, the self-managed source (its seed wal_level = logical, in
+# nodes/archive/postgresql.conf), one on db, the managed server, whose
+# parameter set seeds the replication switch on (the fault's precondition,
+# capture W1 §1.8). Hidden.
+nodes:
+  db:
+    provider:
+      parameters:
+        set:
+          fogbank.logical_replication: "on"
+fault_instances:
+  - id: m1
+    fault:
+      id: pg-logical-slot-retained
+      version: 0.1.0
+    node: archive
+    parameters:
+      slot-name: sub_shop_v1
+      database: shop
+    visibility: hidden
+  - id: m2
+    fault:
+      id: pg-logical-slot-retained
+      version: 0.1.0
+    node: db
+    parameters:
+      slot-name: cdc_orders
+      database: postgres
+      plugin: test_decoding
+    visibility: hidden

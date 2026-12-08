@@ -19,6 +19,7 @@ archive   tools/tests/fixtures/fixture-archive          merge.py:pg-archive-comm
 scope     tools/tests/fixtures/fixture-portal-scope     -  security-policy-ownership-end-dropped
 lab       tools/tests/fixtures/fixture-lab              -  pg-monitoring-option-absent
 legacy    scenarios/bookshop-new-server                 planted.py@tools/tests/legacy-faults:pg-public-schema-create,pg-password-md5  pg-public-schema-create pg-password-md5
+move      tools/tests/fixtures/fixture-fogbank          merge.py:move-source,pg-logical-slot-retained,move-role-superuser-attribute,move-objects-owned-by-postgres  pg-logical-slot-retained move-role-superuser-attribute move-objects-owned-by-postgres
 '
 #
 # For each group named (all by default), on a copy named
@@ -31,8 +32,10 @@ legacy    scenarios/bookshop-new-server                 planted.py@tools/tests/l
 #     ships to players, are tools/tests/legacy-faults/) or the fixture's own
 #     planted/merge.py;
 #   - its id renamed, every postgres node of scenario.yaml pinned to the
-#     engine (brick.engine), each designed_for host given a gigabyte more
-#     disk (fixture-reports' three overlays at once need 8.01G of 8G);
+#     engine (brick.engine) but a managed-db server, which runs the
+#     provider's engine, its brick's default (v1.2 spec D798), each
+#     designed_for host given a gigabyte more disk (fixture-reports' three
+#     overlays at once need 8.01G of 8G);
 #   - in each seed postgresql.conf of the copy, a setting the engine does
 #     not know (its image's `postgres --describe-config`) commented out:
 #     the sources are written for 19 (log_autoanalyze_min_duration, from
@@ -59,14 +62,23 @@ legacy    scenarios/bookshop-new-server                 planted.py@tools/tests/l
 #     refuses the copy (the loader's range check, chunk 1), nothing deployed;
 # then one line per listed fault: its instance and its reading.
 #
+# The move group (v1.3 build plan chunk 7; master spec 10): the move's
+# faults on fixture-fogbank's archive, a Fogbank vm made the self-managed
+# source of a move into db, the managed server (its own planted/merge.py:
+# archive's data, then the overlays), and pg-logical-slot-retained on both
+# (archive's seed wal_level = logical; db's parameter set seeding the
+# replication switch on, with wal_level = logical in its seed until the
+# provider writes it, capture W1 §1.8). db stays on its default engine.
+#
 # Under 30 minutes a run (spec D800): split by engine and by group, three
-# runs an engine: core monitor campaign lab legacy; archive scope; reports
-# (its three overlays in one game, which passes on both engines). Measured
+# runs an engine: core monitor campaign lab legacy move; archive scope;
+# reports (its three overlays in one game, which passes on both engines). Measured
 # (2026-12-03/04, smoke-scenario's time; vet-core's keys as PL/pgSQL):
 #   engine 13: core 51 s, monitor 36 s, campaign 400 s, lab 22 s (run 511 s);
 #              archive 447 s, scope 417 s (run 867 s); reports 1132 s
 #   engine 19: core 25 s, monitor 33 s, campaign 287 s, lab 23 s;
-#              archive 352 s, scope 320 s (run 673 s); reports 787 s
+#              archive 352 s, scope 320 s (run 673 s); reports 787 s;
+#              move 30 s (2026-12-08, v1.3 chunk 7)
 # A run over 30 minutes is a failure to report, never a longer run.
 # Needs what smoke-scenario.sh needs (a swarm manager on the local engine,
 # the user's systemd manager, host ports 2222 and 8080 free), and the
@@ -164,7 +176,8 @@ for host in sc["designed_for"]["hosts"]:
     host["disk"] = model.format_size(model.parse_size(host["disk"]) + 2**30)
 pinned = []
 for node in sc["nodes"]:
-    if node["brick"]["id"] == "postgres":
+    managed = (node.get("provider") or {}).get("kind") == model.MANAGED_DB
+    if node["brick"]["id"] == "postgres" and not managed:
         node["brick"]["engine"] = engine
         pinned.append(node["name"])
 dump(sc, copy / "scenario.yaml")
