@@ -521,7 +521,8 @@ Docker: light
 
 ### Chunk 8 — The GM's skills, the specs and the agents
 
-Status: planned
+Status: merged (w3, ce604579)
+Record: 8a 1e3ee59d (skills, specs), 8b 04b42ef0 (agents, `gm-stance.md`). Three panel pages regenerated (digest line only). The deny list's test is `tools/tests/test_game_assistant.py`. W3 §3.2's rules stay document-only (§3.3).
 Wave: 3
 Depends on: waves 1 and 2
 Architecture capture: W3 (interfaces.md §3): the scenario document's

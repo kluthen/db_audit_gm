@@ -168,3 +168,13 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - **Capture W3:** `interfaces.md` §3, da7d3a2f, D879–D882 (D883 reserved, unused), plan v5. The spec-writer was cut off by a usage limit and resumed after the reset.
 - **D881, accepted by the driver** (fault selection is the GM's, not the owner's): chunk 10 keeps the switch off at hand-over; the left-behind slot is the players' own, judged by `move-no-slot.sh`; the planted `pg-logical-slot-retained` is not used there. The owner may reverse it.
 - **Chunk 8 dispatched.**
+
+### Chunk 8 merged (ce604579)
+
+- Commits: 8a 1e3ee59d (skills: scenario-format, game-master-setup's "A provider move" with W3 §3.2's nine steps, evaluation, feedback, scenario-document, control-panel; specs), 8b 04b42ef0 (both dialects of the game assistant and the game master; the deny list).
+- Results: unit suite 2390 OK (26 skipped; 2 errors on the first run, from the chunk's own template placeholder, fixed); `doc-ids lint spec`, `doc-get lint plan` clean; `publish.py --check-only` no finding; both agents load in both tools; DoD 11 behaviour check: the assistant declined all five asks.
+- scenario-document byte-identical on `fixture-change` and `brackwater-cycles-upgrade` (D879); a test move out of managed prints 9.60 € "matches" and a 660.00 € retirement.
+- **Driver's brief error:** the Done section said merge into `v1.3-w2`; the owner followed the dispatch (`v1.3-w3`). Fixed in the next briefs.
+- Risks: the assistant's command forms for `replication-role` were added after the behaviour check and not re-checked (G4's assistant session covers it); the assistant's allow-list still lacks the bastion's `docs/fogbank.md` (unchanged, outside the chunk).
+- Figures: 1 agents, 117 tool calls, 19.0M tokens in / 62k out, max context 244k, $7.36 at API prices.
+- Chunks 9 and 10 dispatched side by side (κ = 2).
