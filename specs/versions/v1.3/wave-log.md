@@ -35,3 +35,15 @@ wave driver (the owner's top-level session).
 - **Finding, carried to capture W2 for chunk 3:** through the service name (swarm VIP), a connection can reach the managed node from a third address, probably the overlay's load balancer. A /32 pg_hba line for the destination then rejects it. The test uses `tasks.<server>`. W2 must settle the address the provider writes and the host the players connect to.
 - Left for the gate: the 0.8.0-pg13 and pg13-19 images; security-advisor's post-change check.
 - Figures: 2 agents, 148 tool calls, 21.4M tokens in / 90k out, max context 249k, $7.77 at API prices
+
+### Chunk 5 merged (750a096a)
+
+- Commits: 5a c9ce0e4c (scheduler 0.6.0) and 5b cf023f65 (set-app-password).
+- Results:
+  - unit suite 2326 OK;
+  - scheduler units OK;
+  - scheduler stack test and panel stack test passed, press median 4979 ms;
+  - no staged value found by grep anywhere.
+- **Found and fixed in the chunk:** pools held by a `hold` maintenance reopened on the target with the old password. Repoint now hands them the new one.
+- **For the gate:** the scheduler's Dockerfile has no `LIBSSL_FLOOR` check. A cached build fell back to 3.5.9; only `--no-cache --pull` reaches 3.5.10. The driver's ruling: scheduler 0.6.0 is a new version, so it gets the floor check (D835's form) in a gate fix commit.
+- Figures: 1 agents, 170 tool calls, 39.4M tokens in / 111k out, max context 342k, $11.65 at API prices

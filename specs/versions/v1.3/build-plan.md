@@ -368,7 +368,8 @@ Docker: heavy
 
 ### Chunk 5 — `scheduler` 0.6.0 and the panel: the new password
 
-Status: planned
+Status: merged (w1, 750a096a)
+Record: c9ce0e4c (5a), cf023f65 (5b). Also `scripts.py` (script jobs follow the staged password); repoint hands the new password to held pools (a fix the panel stack test found). No deviation from the spec or the capture.
 Wave: 1
 Depends on: chunk 1 (capture W1)
 Architecture capture: W1 §1.5, §1.6: the scheduler's control command
