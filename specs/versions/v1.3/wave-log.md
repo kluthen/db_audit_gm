@@ -51,3 +51,12 @@ wave driver (the owner's top-level session).
 ### Owner ruling 2026-12-08: κ = 3
 
 The owner: "note you're allowed to work up to 3 chunk at a time". The plan's κ delta goes to spec-writer with capture W2. Docker stays serialised by the lock. Wave 1 has only chunk 7 left. From wave 2: 4 and 6 side by side once 3 is merged; wave 3: 9 and 10 side by side once 8 is merged.
+
+### Chunk 7 merged (f4e94f4a)
+
+- Commit f836fe2e: three faults and the `move` group in fault-engines-test.sh. On 19 it passed 4/4. A one-off fix-path run read all four fixed.
+- **Accepted:** pg-logical-slot-retained has no `engines: ">=17"`, since it serves self-managed 13 too and the loader holds managed at ≥17. Fault IDs `move-*` in family `managed`.
+- For the gate: `fault-engines-test.sh 13 move` once the 0.8.0-pg13 image exists. Rerun the managed slot test at wave 2's gate.
+- Figures: 1 agents, 95 tool calls, 13.3M tokens in / 71k out, max context 217k, $5.04 at API prices
+
+## Wave 1 gate started 2026-12-08T13:57Z

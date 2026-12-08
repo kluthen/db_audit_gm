@@ -455,7 +455,8 @@ Docker: light
 
 ### Chunk 7 — Faults: the retained slot and the move's traps
 
-Status: planned
+Status: merged (w1, f4e94f4a)
+Record: f836fe2e. Faults `pg-logical-slot-retained`, `move-role-superuser-attribute`, `move-objects-owned-by-postgres`. The slot fault carries no `engines` range, against §1.8's letter, because it also serves self-managed 13; the managed mode's own check holds ≥17 (wave log).
 Wave: 1
 Depends on: chunk 2 (capture W1)
 Architecture capture: none beyond W1 (§1.7, §1.8).
