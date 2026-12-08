@@ -132,10 +132,23 @@
 #     the three in the home, /docs/mapping-v1 rendered (its link to
 #     mapping-v1.md rewritten) and linked under Documents after the issues,
 #     no page for the .sql files.
+#   - 0.11.0 (v1.3 master spec 6.5, 7, 8; capture W2 §2.9 of
+#     specs/versions/v1.3/interfaces.md): ~/panel/, ~/panel/app-passwords/
+#     and ~/fogbank/ made player 0700, their content kept by a new
+#     container; the fixture's Replication block on bookings' page and in
+#     `fogbank show`; data transfer out's rate in `fogbank types`, the
+#     console's types and the budget's "By dimension"; the wrapper's three
+#     new verbs (usage and names refused before the spool, a well-formed
+#     request of each the claim's syntax takes); the CLI's
+#     replication-role and drop-slot waiting for their outcome; the
+#     console's three forms (drop-slot's list of the state's slots) and
+#     one posted; /docs/fogbank's Replication and "Leaving Fogbank",
+#     /docs/panel's password drop, /docs/bricks/bastion's out-of-bounds
+#     rule.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), both images built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 # debian:13-slim (the stub's image), an OpenSSH client (8.4 or later) and
 # curl on this host, and free TCP ports GMTEST_BASTION_PORT (default 22222)
@@ -147,7 +160,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PG_FIXTURES=$HERE/../../postgres/tests/fixtures
 STARTER=$HERE/fixtures/starter
 STACK=gmtest-bastion
-IMAGE=127.0.0.1:5000/dbagm/bastion:0.10.0
+IMAGE=127.0.0.1:5000/dbagm/bastion:0.11.0
 PG_IMAGE=127.0.0.1:5000/dbagm/postgres:0.8.0
 BASTION=${STACK}_bastion
 DB=${STACK}_db
@@ -435,9 +448,17 @@ fp_db2=$(pb "ssh-keyscan -T 5 -t ed25519 db 2>/dev/null | ssh-keygen -lf - | cut
 u=$(pb ssh db id -un 2>&1)
 [ "$u" = player ] && pass "ssh db still works after the node replacement" || fail "ssh db after replacement: $u"
 
+# ~/panel/, ~/panel/app-passwords/ and ~/fogbank/ (0.11.0; W2 §2.9).
+m=$(gm stat -c '%a %U:%G' /home/player/panel /home/player/panel/app-passwords /home/player/fogbank | tr '\n' ' ')
+[ "$m" = "700 player:player 700 player:player 700 player:player " ] \
+    && pass "~/panel/, ~/panel/app-passwords/ and ~/fogbank/ made, player 0700 ($m)" \
+    || fail "the players' panel and fogbank folders: $m"
 # --- bastion replaced: host key, home and edits kept ------------------------------
 fp=$(hostkey)
 pb "echo 'my notes' >> README.md" || fail "player edits README.md"
+pb "mkdir -p ~/panel/app-passwords/db-new && printf 'Choose-Your-Own-1\n' > ~/panel/app-passwords/db-new/app_rw \
+    && chmod 600 ~/panel/app-passwords/db-new/app_rw && mkdir -p ~/fogbank/bookings && chmod 755 ~/fogbank" \
+    || fail "player writes in ~/panel/app-passwords/ and ~/fogbank/"
 pb "echo 'player edit of the story' >> story.md" || fail "player edits story.md"
 info "replacing the bastion (docker service update --force)"
 docker service update --force --detach "$BASTION" >/dev/null 2>&1
@@ -455,6 +476,10 @@ w=$(pb cat report.md 2>&1)
 [ "$w" = "audit notes" ] && pass "~/report.md kept in a new container" || fail "report.md after replacement: $w"
 w=$(pb tail -n 1 README.md 2>&1)
 [ "$w" = "my notes" ] && pass "player's starter-pack edits kept (not copied again)" || fail "README.md after replacement: $w"
+w=$(pb "cat ~/panel/app-passwords/db-new/app_rw; stat -c '%a' ~/fogbank; ls ~/fogbank" 2>&1 | tr '\n' ' ')
+[ "$w" = "Choose-Your-Own-1 755 bookings " ] \
+    && pass "~/panel/app-passwords/ and ~/fogbank/ kept as the players left them by a new container ($w)" \
+    || fail "the players' folders after replacement: $w"
 u=$(pb ssh db id -un 2>&1)
 [ "$u" = player ] && pass "inner hop works from the new bastion" || fail "ssh db from new bastion: $u"
 out=$(pb gm-validate 2>&1); rc=$?
@@ -609,6 +634,10 @@ if [ "$code" = 200 ] && grep -q '<h2 id="the-game-assistant">The game assistant<
 else
     fail "/docs/bricks/bastion: $code $(grep -e '<h2' "$tmp/b")"
 fi
+grep -q '<h2 id="out-of-bounds">Out of bounds</h2>' "$tmp/b" \
+    && grep -qF 'A physical replication command against a Fogbank managed' "$tmp/b" \
+    && pass "/docs/bricks/bastion: \"Out of bounds\", the physical replication rule (0.11.0)" \
+    || fail "/docs/bricks/bastion: no out-of-bounds rule"
 bad=
 for p in /docs/bricks/api /docs/bricks/scheduler /docs/nothing /docs/ /docs/readme.html /docs/bricks/; do
     code=$(page "$p")
@@ -937,17 +966,25 @@ fb_page() {  # fb_page <path> <description> <fixed string...>: 200, HTML in UTF-
 fb_page /console/ "Servers: both servers, their kind, type, zone, storage, status, monthly price" \
     '<a href="/console/servers/bookings">bookings</a></td><td>managed-db</td><td>Memory, size M: 0.5 vCPU, 1 GiB <code>mem.m</code></td><td>host-1</td><td>200G standard</td><td>available</td><td class="num">450.00 €</td>' \
     '<a href="/console/servers/old-bookings">old-bookings</a></td><td>vm</td>' '240.00 €'
-fb_page /console/servers/bookings "a managed-db server: its figures, use, hours, parameter set, extensions, log files, events" \
+fb_page /console/servers/bookings "a managed-db server: its figures, use, hours, parameter set, extensions, log files, replication, events" \
     '450.00 €: compute 210.00 €, storage 240.00 €' 'average 8.1%, peak 31.2%' '1.4 GiB of 200 GiB (0.7%)' \
     '<td>2026-11-24 15:00</td><td><code>mem.m</code></td><td class="num">30</td>' \
     '<td><code>shared_buffers</code></td><td><code>{memory}/4</code></td><td><code>256MB</code></td><td>static</td><td>applied</td>' \
-    'pg_stat_statements' 'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m'
+    'pg_stat_statements' 'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m' \
+    '<section id="replication">' '<p>Logical replication: <strong>on</strong></p>' \
+    '<li><code>max_slot_wal_keep_size = 51200MB</code> (default)</li>' \
+    '<li><code>idle_replication_slot_timeout = 2d</code> (set)</li>' \
+    '<tr><td><code>fogbank_repl_appdb</code></td><td><code>appdb</code></td><td><code>bookings-own</code></td><td>yes</td></tr>' \
+    '<tr><td><code>repat_sub</code></td><td>logical</td><td><code>appdb</code></td><td>yes</td><td class="num">1.5 MiB</td><td>reserved</td></tr>' \
+    '<tr><td><code>old_sub</code></td><td>logical</td><td><code>appdb</code></td><td>no</td><td class="num">—</td><td>lost</td></tr>'
 fb_page /console/servers/old-bookings "a vm server: its figures and use, no managed part, no event" \
     '240.00 €: compute 180.00 €, storage 60.00 €' '1.1 GiB of 50 GiB (2.2%)' 'No event yet.'
-check "/console/servers/old-bookings: no parameter set on a vm server" sh -c "! grep -q 'id=\"parameters\"' $tmp/b"
-fb_page /console/types "Types and prices: the ladder, each kind's monthly price, storage's" \
+check "/console/servers/old-bookings: no parameter set, no replication on a vm server" \
+    sh -c "! grep -q -e 'id=\"parameters\"' -e 'id=\"replication\"' $tmp/b"
+fb_page /console/types "Types and prices: the ladder, each kind's monthly price, storage's, data transfer out's" \
     '<td><code>mem.m</code></td><td>Memory, size M: 0.5 vCPU, 1 GiB</td><td class="num">0.5</td><td class="num">1 GiB</td><td class="num">120.00 €</td><td class="num">210.00 €</td>' \
-    '<td>standard</td><td class="num">1.20 €</td>'
+    '<td>standard</td><td class="num">1.20 €</td>' \
+    'Data transfer out (leaving Fogbank): 0.24 € a GiB, not metered.'
 fb_page /console/events "Events: every request, outcome and status, newest first" \
     'resize type mem.m (origin cli)' 'modifying: resizing from mem.l to mem.m' 'done: resized from mem.l to mem.m'
 w=$(grep -o '<td>[a-z]*</td><td>[^<]*\(<code>[^<]*</code>\)\?</td><td>[a-z]' "$tmp/b" | sed 's/^<td>\([a-z]*\)<.*/\1/' | tr '\n' ' ')
@@ -958,6 +995,7 @@ fb_page /console/budget "Budget: header, bar, by day, by server (sortable), by d
     '<td>2026-11-01</td>' '<td>2026-11-24</td>' '<table class="sortable">' \
     '<td class="num" data-sort="512.95">512.95 €</td><td class="num" data-sort="606.96">606.96 €</td>' \
     '<tr><td>Compute</td><td class="num">390.00 €</td><td class="num">466.31 €</td><td class="num">547.78 €</td></tr>' \
+    '<tr><td>Data transfer out</td><td class="num">0.24 € a GiB</td><td class="num" colspan="2">none recorded this period</td></tr>' \
     '<td class="num">-210.00 €</td>'
 grep -qi -e 'recommend' -e 'badge' "$tmp/b" && fail "/console/budget: advice on the page" \
     || pass "/console/budget: no badge, no recommendation"
@@ -997,7 +1035,11 @@ else
 fi
 code=$(web "$URL/docs/fogbank")
 [ "$code" = 200 ] && grep -qF 'Fogbank Cloud' "$tmp/b" && grep -qF 'fogbank servers' "$tmp/b" \
-    && pass "/docs/fogbank: the console's and the CLI's documentation" || fail "/docs/fogbank: $code"
+    && grep -qF '<h2 id="replication">Replication</h2>' "$tmp/b" && grep -qF 'fogbank drop-slot' "$tmp/b" \
+    && grep -qF '~/fogbank/&lt;server&gt;/replication-&lt;database&gt;' "$tmp/b" \
+    && grep -qF '<h2 id="leaving-fogbank">Leaving Fogbank</h2>' "$tmp/b" && grep -qF 'The exit waiver' "$tmp/b" \
+    && pass "/docs/fogbank: the console's and the CLI's documentation, Replication and Leaving Fogbank (0.11.0)" \
+    || fail "/docs/fogbank: $code"
 # ~/.pgpass: dba's line, then admin's for each managed-db server (W2 §8).
 { cat "$tmp/pgpass.dba"; printf 'bookings:*:*:admin:%s\n' "$(pgpass_escape "$ADMIN_PASSWORD")"; } > "$tmp/pgpass.admin"
 gm cat /home/player/.pgpass > "$tmp/pgpass"
@@ -1024,14 +1066,20 @@ fb_cli servers -- 'Fogbank servers — Skerrow Ferries Ltd' \
     'old-bookings  vm' 'Figures for 2026-11-24 15:30, game time.'
 fb_cli show bookings -- 'Server bookings' 'Monthly price  450.00 €: compute 210.00 €, storage 240.00 €' \
     'average 8.1%, peak 31.2%' 'shared_buffers  {memory}/4' 'pg_stat_statements' \
-    'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m'
+    'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m' \
+    'Logical replication: on' '  max_slot_wal_keep_size = 51200MB (default)' \
+    '  idle_replication_slot_timeout = 2d (set)' 'fogbank_repl_appdb  appdb     bookings-own  yes' \
+    'repat_sub  logical  appdb     yes          1.5 MiB  reserved' \
+    'old_sub    logical  appdb     no                 —  lost'
 fb_cli show old-bookings -- 'Server old-bookings' '240.00 €: compute 180.00 €, storage 60.00 €'
-fb_cli types -- 'Fogbank types and prices' '120.00 €            210.00 €' 'standard   1.20 €'
+fb_cli types -- 'Fogbank types and prices' '120.00 €            210.00 €' 'standard   1.20 €' \
+    'Data transfer out (leaving Fogbank): 0.24 € a GiB, not metered.'
 fb_cli events -- 'Fogbank events, newest first' 'modifying: resizing from mem.l to mem.m' \
     'resize type mem.m (origin cli)'
 fb_cli events old-bookings -- 'Fogbank events of old-bookings, newest first' 'No event yet.'
 fb_cli budget -- 'Fogbank budget — Skerrow Ferries Ltd' 'Spend to date   699.53 €' 'Forecast        843.67 €' \
-    'Status          at risk' 'Compute    390.00 €  466.31 €  547.78 €' '-210.00 €'
+    'Status          at risk' 'Compute                390.00 €                   466.31 €  547.78 €' \
+    'Data transfer out  0.24 € a GiB  none recorded this period         —' '-210.00 €'
 fb_cli params bookings -- 'Parameter set of bookings' 'shared_buffers  {memory}/4  256MB          static   applied' \
     'No setting pending a reboot.'
 fb_cli logs bookings -- 'Log files of bookings, oldest first' 'postgresql-2026-11-24_000000.log  48213  2026-11-24 15:00'
@@ -1108,7 +1156,7 @@ wrap_err() {  # wrap_err <reason> <argument...>: as player, through sudo
         fail "wrapper $*: exit $rc, [$out], spool [$(spool_files)]"
     fi
 }
-wrap_err 'no verb: resize, reboot, set-param, enable-extension, download-log'
+wrap_err 'no verb: resize, reboot, set-param, enable-extension, download-log, replication-role, drop-replication-role, drop-slot'
 wrap_err 'params is not a verb of fogbank' params bookings
 wrap_err 'apply is not a verb of fogbank' apply bookings mem.l
 wrap_err "'RESIZE' is not a verb of fogbank" RESIZE bookings mem.l
@@ -1124,6 +1172,15 @@ wrap_err "server '-n -e /etc/shadow' is not a name ([a-z0-9._-], 1 to 63 charact
 wrap_err "type 'mem.l;id' is not a name ([a-z0-9._-], 1 to 63 characters)" resize bookings 'mem.l;id'
 wrap_err "file '../../etc/passwd' is not a name ([a-z0-9._-], 1 to 63 characters)" download-log bookings ../../etc/passwd
 wrap_err "database '' is not a name ([a-z0-9._-], 1 to 63 characters)" enable-extension bookings pg_trgm ''
+# 0.11.0's three verbs (W2 §2.9): their arguments, each a name.
+wrap_err 'usage: replication-role <server> <database> <destination>' replication-role bookings appdb
+wrap_err 'usage: replication-role <server> <database> <destination>' replication-role bookings appdb db-new x
+wrap_err 'usage: drop-replication-role <server> <database>' drop-replication-role bookings
+wrap_err 'usage: drop-slot <server> <slot>' drop-slot bookings
+wrap_err 'usage: drop-slot <server> <slot>' drop-slot bookings a b
+wrap_err "destination 'db-new;id' is not a name ([a-z0-9._-], 1 to 63 characters)" replication-role bookings appdb 'db-new;id'
+wrap_err "database 'AppDB' is not a name ([a-z0-9._-], 1 to 63 characters)" drop-replication-role bookings AppDB
+wrap_err "slot 'repat sub' is not a name ([a-z0-9._-], 1 to 63 characters)" drop-slot bookings 'repat sub'
 long=$(printf 'a%.0s' $(seq 1 64))
 wrap_err "server '$long...' is not a name ([a-z0-9._-], 1 to 63 characters)" reboot "${long}a"
 wrap_err "value: 1 to 256 printable characters" set-param bookings work_mem ''
@@ -1176,6 +1233,15 @@ data=$(claim_check "$id")
 printf '%s\n' "$data" | grep -qF '"verb": "download-log", "args": {"server": "bookings", "file": "postgresql-2026-11-24_000000.log"}, "origin": "console"' \
     && pass "from www-data: origin console" || fail "www-data's request: $data"
 gm rm -f "$SPOOL/requests/$id.json"
+for req in 'replication-role bookings appdb bookings-own|"verb": "replication-role", "args": {"server": "bookings", "database": "appdb", "destination": "bookings-own"}' \
+           'drop-replication-role bookings appdb|"verb": "drop-replication-role", "args": {"server": "bookings", "database": "appdb"}' \
+           'drop-slot bookings old_sub|"verb": "drop-slot", "args": {"server": "bookings", "slot": "old_sub"}'; do
+    id=$(asp ${req%%|*})
+    data=$(claim_check "$id")
+    printf '%s\n' "$data" | grep -qF "${req#*|}, \"origin\": \"cli\"" \
+        && pass "${req%% *}: one file the claim's syntax takes (0.11.0)" || fail "${req%%|*}: $data"
+    gm rm -f "$SPOOL/requests/$id.json"
+done
 # outcome_in_state <id> <verb> <server> <outcome> <message>: the request's
 # request and outcome events appended to the state, as the provider writes it.
 outcome_in_state() {
@@ -1229,6 +1295,39 @@ data=$(claim_check "$id")
 kill "$cli" 2>/dev/null; wait "$cli" 2>/dev/null
 printf '%s\n' "$data" | grep -qF '"verb": "download-log", "args": {"server": "bookings", "file": "postgresql-2026-11-24_000000.log"}, "origin": "cli"' \
     && pass "fogbank logs --download: the wrapper's download-log" || fail "logs --download: $data"
+gm rm -f "$SPOOL/requests/$id.json"
+# 0.11.0's write verbs (W2 §2.4, §2.9): submitted, then their outcome.
+fb_err 2 'fogbank: usage: replication-role <server> <database> <destination>' replication-role bookings appdb
+pb fogbank replication-role bookings appdb bookings-own > "$tmp/cli.out" 2>&1 &
+cli=$!
+if id=$(first_request); then
+    data=$(claim_check "$id")
+    outcome_in_state "$id" replication-role bookings done \
+        'fogbank_repl_appdb created for bookings-own; its credentials are in ~/fogbank/bookings/replication-appdb'
+fi
+wait "$cli"; rc=$?
+w=$(tr '\n' '|' < "$tmp/cli.out")
+[ "$rc" = 0 ] && [ "$w" = "submitted: request $id|done: fogbank_repl_appdb created for bookings-own; its credentials are in ~/fogbank/bookings/replication-appdb|" ] \
+    && printf '%s\n' "$data" | grep -qF '"verb": "replication-role", "args": {"server": "bookings", "database": "appdb", "destination": "bookings-own"}, "origin": "cli"' \
+    && pass "fogbank replication-role: submitted, then its outcome, exit 0" || fail "fogbank replication-role: exit $rc: $w $data"
+gm rm -f "$SPOOL/requests/$id.json"
+pb fogbank drop-slot bookings repat_sub > "$tmp/cli.out" 2>&1 &
+cli=$!
+if id=$(first_request); then
+    outcome_in_state "$id" drop-slot bookings refused 'repat_sub is active'
+fi
+wait "$cli"; rc=$?
+w=$(tr '\n' '|' < "$tmp/cli.out")
+[ "$rc" = 1 ] && [ "$w" = "submitted: request $id|refused: repat_sub is active|" ] \
+    && pass "fogbank drop-slot refused: its outcome, exit 1" || fail "fogbank drop-slot refused: exit $rc: $w"
+gm rm -f "$SPOOL/requests/$id.json"
+pb fogbank drop-replication-role bookings appdb > "$tmp/cli.out" 2>&1 &
+cli=$!
+id=$(first_request)
+data=$(claim_check "$id")
+kill "$cli" 2>/dev/null; wait "$cli" 2>/dev/null
+printf '%s\n' "$data" | grep -qF '"verb": "drop-replication-role", "args": {"server": "bookings", "database": "appdb"}, "origin": "cli"' \
+    && pass "fogbank drop-replication-role: the wrapper's drop-replication-role" || fail "drop-replication-role: $data"
 gm rm -f "$SPOOL/requests/$id.json"
 # The form handler (master spec 8.3; D683, D713): fcgiwrap as www-data on
 # its unix socket, nothing as root, no TCP port of its own.
@@ -1304,12 +1403,26 @@ code=$(web "$URL/console/request/x")
 # The server page offers the forms on a fixable server (W2 §4.3).
 web "$URL/console/servers/bookings" >/dev/null
 w=$(grep -o '<input type="hidden" name="verb" value="[a-z-]*">' "$tmp/b" | sed 's/.*value="\(.*\)">/\1/' | tr '\n' ' ')
-[ "$w" = "resize reboot set-param enable-extension download-log " ] \
+[ "$w" = "resize reboot set-param enable-extension download-log replication-role drop-replication-role drop-slot " ] \
     && grep -qF '<form class="request" method="post" action="/console/request">' "$tmp/b" \
     && grep -qF '<option value="std.l">std.l: Standard, size L: 1 vCPU, 1 GiB</option>' "$tmp/b" \
     && ! grep -qF '<option value="mem.m">' "$tmp/b" \
-    && pass "bookings' page: the forms of a managed-db server ($w), its current type not offered" \
+    && grep -qF '<label>Destination node <input name="destination" pattern="[a-z0-9._\-]{1,63}" maxlength="63" required></label>' "$tmp/b" \
+    && grep -qF '<option value="repat_sub">repat_sub</option>' "$tmp/b" && grep -qF '<option value="old_sub">old_sub</option>' "$tmp/b" \
+    && pass "bookings' page: the forms of a managed-db server ($w), its current type not offered, the slots listed" \
     || fail "bookings' forms: $w"
+# A form of 0.11.0's (W2 §2.9): the same file as the CLI's, origin console.
+code=$(form --data-urlencode kind=fogbank --data-urlencode verb=replication-role --data-urlencode server=bookings \
+    --data-urlencode database=appdb --data-urlencode destination=bookings-own)
+loc=$(sed -n 's/^Location: *\([^[:space:]]*\).*/\1/ip' "$tmp/h")
+id=${loc##*id=}
+data=$(claim_check "$id")
+[ "$code" = 303 ] \
+    && printf '%s\n' "$data" | grep -qF '"verb": "replication-role", "args": {"server": "bookings", "database": "appdb", "destination": "bookings-own"}, "origin": "console"' \
+    && pass "the replication-role form posts its request, origin console" || fail "the replication-role form: $code, $data"
+gm rm -f "$SPOOL/requests/$id.json"
+form_err 400 'destination is not a name ([a-z0-9._-], 1 to 63 characters)' -d 'kind=fogbank&verb=replication-role&server=bookings&database=appdb&destination=..%2Fx'
+form_err 400 'drop-slot needs its slot' -d 'kind=fogbank&verb=drop-slot&server=bookings'
 web "$URL/console/servers/old-bookings" >/dev/null
 w=$(grep -o '<input type="hidden" name="verb" value="[a-z-]*">' "$tmp/b" | sed 's/.*value="\(.*\)">/\1/' | tr '\n' ' ')
 [ "$w" = "resize reboot " ] && pass "old-bookings' page: a vm server's forms ($w)" || fail "old-bookings' forms: $w"
@@ -1828,7 +1941,10 @@ grep -qF "control panel</h1>" "$tmp/b" && grep -qF 'Run a monthly report now' "$
 code=$(web "$URL/docs/panel")
 [ "$code" = 200 ] && [ "$c2" = 200 ] && [ "$w" = 0 ] && grep -qF '<h1 id="the-control-panel">The control panel</h1>' "$tmp/b" \
     && grep -qF 'How buttons behave' "$tmp/b" && grep -qF 'What the panel does not do' "$tmp/b" \
-    && pass "/docs/panel (the generic page) and /docs/panel-game (the seed file) served" \
+    && grep -qF '<h2 id="leaving-a-password-for-a-team">Leaving a password for a team</h2>' "$tmp/b" \
+    && grep -qF '~/panel/app-passwords/&lt;target&gt;/&lt;role&gt;' "$tmp/b" \
+    && grep -qF 'is readable by others than player (chmod 600)' "$tmp/b" \
+    && pass "/docs/panel (the generic page, the password drop of 0.11.0) and /docs/panel-game (the seed file) served" \
     || fail "/docs/panel $code, /docs/panel-game $c2"
 # A schema mission's handouts (v1.2 master spec 8.3; W3 §16.2; spec D806).
 ok=1

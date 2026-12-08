@@ -13,6 +13,12 @@
 #     set-param <server> <setting> <value>
 #     enable-extension <server> <extension> [<database>]
 #     download-log <server> <file>
+#     replication-role <server> <database> <destination>
+#     drop-replication-role <server> <database>
+#     drop-slot <server> <slot>
+#
+# The last three: v1.3 (master spec 6.5; capture W2 §2.4, §2.9 of
+# specs/versions/v1.3/interfaces.md), every argument a name.
 #
 # Every name matches [a-z0-9._-]{1,63}; a value is 1 to 256 printable
 # characters (UTF-8, no control character). The origin is the caller's,
@@ -54,8 +60,12 @@ my %VERBS = (
     'set-param'        => [qw(server setting value)],
     'enable-extension' => [qw(server extension | database)],
     'download-log'     => [qw(server file)],
+    'replication-role'      => [qw(server database destination)],
+    'drop-replication-role' => [qw(server database)],
+    'drop-slot'             => [qw(server slot)],
 );
-my @ORDER = ('resize', 'reboot', 'set-param', 'enable-extension', 'download-log');
+my @ORDER = ('resize', 'reboot', 'set-param', 'enable-extension', 'download-log',
+             'replication-role', 'drop-replication-role', 'drop-slot');
 
 sub malformed { print STDERR "$_[0]\n"; exit 2 }
 sub broken { print STDERR "$_[0]\n"; exit 1 }
@@ -90,12 +100,15 @@ sub shown {
     return "'$t'";
 }
 
+# usage <verb>: its arguments, those after `|` optional ([<database>]).
 sub usage {
     my ($verb) = @_;
-    my @a = map { $_ eq '|' ? () : "<$_>" } @{ $VERBS{$verb} };
-    my $text = join ' ', $verb, @a;
-    $text =~ s/ <database>\z/ [<database>]/;
-    return "usage: $text";
+    my ($optional, @a) = (0);
+    for (@{ $VERBS{$verb} }) {
+        if ($_ eq '|') { $optional = 1; next }
+        push @a, $optional ? "[<$_>]" : "<$_>";
+    }
+    return 'usage: ' . join ' ', $verb, @a;
 }
 
 # --- the caller ---------------------------------------------------------------

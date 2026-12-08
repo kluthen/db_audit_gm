@@ -15,7 +15,7 @@ technology's version.
 | Tool | Brick | Engine | Minor | Status | Upstream EOL | Built | Faults |
 |---|---|---|---|---|---|---|---|
 | fastapi | api 0.1.1 | 0.162.0 | — | current | — | yes | 0 (0 legacy-only) |
-| openssh | bastion 0.10.0 | 10.0 | — | current | — | yes | 2 (0 legacy-only) |
+| openssh | bastion 0.11.0 | 10.0 | — | current | — | yes | 2 (0 legacy-only) |
 | grafana | grafana 0.4.1 | 13.3.1 | — | current | — | yes | 1 (0 legacy-only) |
 | check_postgres | health-check 0.1.1 | 2.26.0 | — | current | — | yes | 0 (0 legacy-only) |
 | pgbouncer | pgbouncer 0.1.2 | 1.26 | — | current | — | yes | 1 (0 legacy-only) |
@@ -29,7 +29,7 @@ technology's version.
 ## Faults by brick and range
 
 - **api 0.1.1**: no fault
-- **bastion 0.10.0**: `docs-overview-backup-claimed` (every engine); `governance-register-flow-undeclared` (every engine)
+- **bastion 0.11.0**: `docs-overview-backup-claimed` (every engine); `governance-register-flow-undeclared` (every engine)
 - **grafana 0.4.1**: `grafana-alert-for-too-long` (every engine)
 - **health-check 0.1.1**: no fault
 - **pgbouncer 0.1.2**: `pgbouncer-pool-too-small` (every engine)

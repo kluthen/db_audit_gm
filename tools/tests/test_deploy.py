@@ -565,7 +565,7 @@ if __name__ == "__main__":
 # --- Several hosts (v0.3 capture W3, items 3 and 6; D173, D181) -------------
 
 POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.8.0"
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.10.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.11.0"
 
 
 class TestHostDockers(TwoHostScenario):

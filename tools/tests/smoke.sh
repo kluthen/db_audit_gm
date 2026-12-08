@@ -20,7 +20,7 @@
 # Needs: a swarm manager on the local engine (docker swarm init), and the
 # bricks' images built locally:
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
 # Host ports 2222 and 8080 must be free (the bastion's published ports).
 # Usage: sh tools/tests/smoke.sh        (from anywhere)
 set -eu
@@ -29,7 +29,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.8.0 127.0.0.1:5000/dbagm/bastion:0.10.0"
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.8.0 127.0.0.1:5000/dbagm/bastion:0.11.0"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 
