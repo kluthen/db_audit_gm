@@ -2114,7 +2114,7 @@ STATE_KEYS = ["format", "kind", "source", "written_at", "now", "accepting", "acc
               "currency", "use_since", "servers", "types", "storage", "events", "bill"]
 SERVER_KEYS = ["name", "kind", "type", "zone", "write_policy", "storage", "price", "status",
                "queued", "use", "managed"]
-MANAGED_KEYS = ["parameters", "pending_reboot", "extensions", "logs"]
+MANAGED_KEYS = ["parameters", "pending_reboot", "extensions", "logs", "replication"]
 TYPE_KEYS = ["name", "family", "size", "cpu", "memory_mib", "label", "monthly"]
 
 
@@ -2133,6 +2133,13 @@ class TestRenderFogbank(FogbankCopyTest):
                          {"fogbank.kind": "vm", "fogbank.type": "std.s"})
         self.assertNotIn("labels", services["bastion"]["deploy"])
         self.assertNotIn("labels", services["db"])         # no container label
+
+    def test_a_managed_server_resolves_to_its_task_and_no_other_service(self):
+        # v1.3 capture W2 §2.1 (spec D862): clients reach it from their own task's address
+        services = self.stack["services"]
+        self.assertEqual(services["db"]["deploy"]["endpoint_mode"], "dnsrr")
+        for name in ("archive", "bastion"):
+            self.assertNotIn("endpoint_mode", services[name]["deploy"])
 
     def test_the_provider_kind_on_every_server_and_no_other_node(self):
         services = self.stack["services"]
@@ -2207,7 +2214,20 @@ class TestRenderFogbank(FogbankCopyTest):
                  "context": "dynamic", "state": "applied"}],
             "pending_reboot": [],          # the scenario's pending is planted at T0
             "extensions": [{"name": "pg_stat_statements", "database": None}],
-            "logs": []})
+            "logs": [],
+            "replication": {"switch": {"value": "off", "state": "applied"},
+                            "bounds": [], "roles": [], "slots": []}})
+
+    def test_the_replication_switch_as_the_set_holds_it(self):
+        path = self.scenario / "scenario.yaml"
+        text = path.read_text()
+        anchor = "          log_min_duration_statement: 500ms\n"
+        self.assertEqual(text.count(anchor), 1)
+        path.write_text(text.replace(anchor, anchor + "          fogbank.logical_replication: true\n"))
+        self.render()
+        db = self.state()["servers"][0]
+        self.assertEqual(db["managed"]["replication"]["switch"],
+                         {"value": "on", "state": "applied"})
 
     def test_a_vm_server(self):
         archive = self.state()["servers"][1]

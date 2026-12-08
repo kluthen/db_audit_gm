@@ -11,7 +11,12 @@ context is the provider's (`provider.Context`'s fields) for fixture-fogbank's
 db, a managed-db at mem.m. The whole is run on a throwaway server by the
 chunk's Docker check."""
 
+import base64
 import datetime
+import hashlib
+import hmac
+import io
+import re
 import types
 import unittest
 from unittest import mock
@@ -36,6 +41,16 @@ STATIC = tuple(n for n in model.STATIC_SETTINGS if n != model.REPLICATION_SWITCH
 _MIB = 1024 ** 2
 
 
+HBA_SEED = (managed.HBA_BEGIN + "\n" + managed.HBA_END + "\n"
+            "local   all       postgres              peer\n"
+            "host    all       all       0.0.0.0/0   scram-sha-256\n")
+SCENARIO = types.SimpleNamespace(
+    nodes=[{"name": "bastion"}, {"name": "db"}, {"name": "archive"}],
+    bricks={"db": types.SimpleNamespace(data={"interfaces": {"provides": [
+        {"name": "sql", "protocol": "postgresql", "port": 5432},
+        {"name": "ssh", "protocol": "ssh", "port": 22}]}})})
+
+
 def db_node():
     data = yaml.safe_load((FIXTURE / "scenario.yaml").read_text())
     return next(n for n in data["nodes"] if n["name"] == "db")
@@ -58,6 +73,16 @@ class FakeServer:
         self.sql_fails = False
         self.slots = []
         self.roles = []
+        self.sessions = []
+        self.hba = HBA_SEED
+        self.hba_writes = []
+        self.hba_bad = False
+        self.on_hba_write = None
+        self.connectable = ["postgres", "shop", "template1"]
+        self.containers = {"archive": "c-archive-1"}
+        self.addresses = {"c-archive-1": "10.0.1.7"}
+        self.deliver_fails = False
+        self.slot_active_meanwhile = False
 
     def file_values(self):
         values = {}
@@ -87,7 +112,8 @@ class FakeServer:
         settings = {k: int(v) if isinstance(v, float) else v for k, v in settings.items()}
         return managed.Status(managed.parse_include(self.text), self.text, pending, errors,
                               settings, list(self.databases), list(self.logs), "/pg/log",
-                              [dict(s) for s in self.slots], list(self.roles))
+                              [dict(s) for s in self.slots], list(self.roles), list(self.roles),
+                              list(self.sessions), self.hba, list(self.connectable))
 
     def write(self, text):
         self.writes.append(text)
@@ -100,14 +126,47 @@ class FakeServer:
 
     def sql(self, sql, database):
         self.sqls.append((database, sql))
-        return ExecResult("db", "postgres", "c", 3 if self.sql_fails else 0, "",
-                          "ERROR:  boom\n" if self.sql_fails else "")
+        if self.sql_fails:
+            return ExecResult("db", "postgres", "c", 3, "", "ERROR:  boom\n")
+        m = re.search(r'CREATE ROLE "([^"]+)"', sql)
+        if m:
+            self.roles.append(m.group(1))
+        m = re.search(r'DROP ROLE (?:IF EXISTS )?"([^"]+)"', sql)
+        if m and m.group(1) in self.roles:
+            self.roles.remove(m.group(1))
+        m = re.search(r"pg_drop_replication_slot\('([^']+)'\)", sql)
+        if m:
+            if self.slot_active_meanwhile:
+                return ExecResult("db", "postgres", "c", 1, "", 'ERROR:  55006: replication slot '
+                                  f'"{m.group(1)}" is active for PID 42\n')
+            self.slots = [s for s in self.slots if s["slot"] != m.group(1)]
+        return ExecResult("db", "postgres", "c", 0, "", "")
+
+    def read_hba(self):
+        return self.hba
+
+    def write_hba(self, text):
+        self.hba_writes.append(text)
+        self.hba = text
+        if self.on_hba_write:
+            self.on_hba_write()
+
+    def hba_errors(self):
+        return ["3: invalid IP address"] if self.hba_bad else []
+
+    def container_of(self, node):
+        return self.containers.get(node)
+
+    def address_of(self, node, container):
+        return self.addresses.get(container)
 
     def read_log(self, path):
         return self.log_files[path.rsplit("/", 1)[1]]
 
     def deliver(self, data, script):
         self.delivered.append((data, script))
+        if self.deliver_fails:
+            return ExecResult("bastion", "player", "c", 1, b"", b"No space left on device\n")
         return ExecResult("bastion", "player", "c", 0, "", "")
 
 
@@ -131,6 +190,7 @@ class ManagedTest(unittest.TestCase):
         self.addCleanup(patch.stop)
         managed._WRITTEN.clear()
         managed._OTHER_TYPE.clear()
+        managed._SEEN.clear()
         self.ctx = self.context()
 
     def context(self, stype="mem.m"):
@@ -139,7 +199,7 @@ class ManagedTest(unittest.TestCase):
         return types.SimpleNamespace(
             ldir="/tmp/no-such-game", impl={"game_id": GAME, localimpl.TIMELINE: timeline,
                                             "nodes": nodes},
-            scenario=None, server="db", node=self.node, kind="managed-db", type=stype,
+            scenario=SCENARIO, server="db", node=self.node, kind="managed-db", type=stype,
             zone="host-1", bastion="bastion", docker=None,
             now=lambda: datetime.datetime(2026, 11, 24, 15, 30, tzinfo=UTC), exec=None,
             status=lambda new, message="": self.statuses.append((new, message)))
@@ -557,6 +617,347 @@ class TestInitializeTheSwitch(ManagedTest):
         self.assertEqual([sql for _, sql in self.server.sqls][-1], REVOKE)
 
 
+# --- The replication role and slots (v1.3 master spec 6.2, 6.3, 6.5; W2 §2.4 to §2.7) ---
+
+ROLE = "fogbank_repl_shop"
+LINES = [f"# fogbank: replication-role {ROLE} database shop destination archive",
+         f"host replication {ROLE} all reject",
+         f'host "shop" {ROLE} 10.0.1.7/32 scram-sha-256',
+         f"host all {ROLE} all reject"]
+
+
+class ReplicationTest(ManagedTest):
+    """The switch on and applied."""
+
+    def setUp(self):
+        super().setUp()
+        self.initialized()
+        self.set_param(SWITCH, "on")
+        self.server.restart()
+        self.server.sqls.clear()
+        self.statuses.clear()
+
+    def role(self, database="shop", destination="archive"):
+        return managed.replication_role(self.ctx, self.request(
+            "replication-role", database=database, destination=destination))
+
+    def drop_role(self, database="shop"):
+        return managed.drop_replication_role(self.ctx, self.request(
+            "drop-replication-role", database=database))
+
+    def drop_slot(self, slot):
+        return managed.drop_slot(self.ctx, self.request("drop-slot", slot=slot))
+
+    def block(self):
+        lines = self.server.hba.splitlines()
+        return lines[lines.index(managed.HBA_BEGIN) + 1:lines.index(managed.HBA_END)]
+
+
+class TestReplicationRole(ReplicationTest):
+
+    def test_created_with_its_lines_and_its_credentials_file(self):
+        outcome = self.role()
+        self.assertEqual((outcome.outcome, outcome.message), (
+            "done", f"{ROLE} created for archive; its credentials are in "
+                    "~/fogbank/db/replication-shop"))
+        self.assertEqual(self.statuses, [("modifying", "creating the replication role for shop"),
+                                         ("available", "")])
+        (database, sql), = self.server.sqls
+        self.assertEqual(database, "postgres")
+        self.assertRegex(sql, rf'^CREATE ROLE "{ROLE}" LOGIN REPLICATION PASSWORD '
+                              r"'SCRAM-SHA-256\$4096:[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{44}:"
+                              r"[A-Za-z0-9+/=]{44}';\n$")
+        self.assertEqual(self.block(), LINES)
+        self.assertTrue(self.server.hba.endswith("0.0.0.0/0   scram-sha-256\n"))
+        (data, script), = self.server.delivered
+        lines = data.decode().splitlines()
+        self.assertEqual(lines[:5], [
+            "# Fogbank Cloud: replication role for database shop on db, from archive only",
+            "host=db", "port=5432", "dbname=shop", f"user={ROLE}"])
+        self.assertRegex(lines[5], r"^password=[A-Za-z0-9]{32}$")
+        self.assertEqual(len(lines), 6)
+        self.assertIn("umask 077", script)
+        self.assertIn("/home/player/fogbank/db", script)
+        self.assertIn("chmod 0600", script)
+
+    def test_the_password_reaches_no_statement_and_matches_the_verifier(self):
+        self.role()
+        password = self.server.delivered[0][0].decode().splitlines()[5].split("=", 1)[1]
+        sql = self.server.sqls[0][1]
+        self.assertNotIn(password, sql + self.server.hba + repr(self.statuses))
+        verifier = re.search(r"'(SCRAM-SHA-256\$[^']+)'", sql).group(1)
+        salt = base64.b64decode(verifier.split("$")[1].split(":")[1])
+        self.assertEqual(managed.scram_verifier(password, salt), verifier)
+
+    def test_the_verifier_is_rfc_7677s(self):
+        # RFC 7677 section 3: user "user", password "pencil"; the server's signature and the
+        # client's proof checked against the verifier's StoredKey and ServerKey
+        verifier = managed.scram_verifier("pencil", base64.b64decode("W22ZaJ0SNY7soEsUEjb6gQ=="))
+        head, salt, keys = verifier.split("$")[0], *verifier.split("$")[1:]
+        self.assertEqual((head, salt), ("SCRAM-SHA-256", "4096:W22ZaJ0SNY7soEsUEjb6gQ=="))
+        stored, server = (base64.b64decode(k) for k in keys.split(":"))
+        nonce = "rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF$k0"
+        auth = (f"n=user,r=rOprNGfwEbeRWgbNEkqO,r={nonce},s=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096,"
+                f"c=biws,r={nonce}").encode()
+        self.assertEqual(base64.b64encode(hmac.new(server, auth, hashlib.sha256).digest()),
+                         b"6rriTRBi23WpRR/wtup+mMhUZUn/dB5nLTJRsjl95G4=")
+        proof = base64.b64decode("dHzbZapWIk4jUhN+Ute9ytag9zjfMHgsqmmiz7AndVQ=")
+        signature = hmac.new(stored, auth, hashlib.sha256).digest()
+        client_key = bytes(a ^ b for a, b in zip(proof, signature))
+        self.assertEqual(hashlib.sha256(client_key).digest(), stored)
+
+    def test_refusals_in_their_order(self):
+        long_db = "d" * 51                              # fogbank_repl_ + 51 = 64 bytes
+        self.server.databases.append(long_db)
+        self.server.roles.append("fogbank_repl_postgres")
+        cases = [
+            (("shop", "archive"), "pending", "logical replication is pending reboot on db"),
+            (("nowhere", "archive"), None, "nowhere is not a database of db"),
+            ((long_db, "archive"), None,
+             f"{long_db}: the role fogbank_repl_{long_db} would be longer than 63 characters"),
+            (("shop", "elsewhere"), None, "elsewhere is not a node"),
+            (("shop", "db"), None, "db is db itself"),
+            (("postgres", "archive"), None, "fogbank_repl_postgres exists"),
+            (("shop", "bastion"), None,
+             "bastion is not running: its address cannot be read")]
+        for (database, destination), when, message in cases:
+            if when == "pending":
+                self.server.running["wal_level"] = "replica"
+            self.assertEqual(self.refused(lambda: self.role(database, destination)), message)
+            self.server.running["wal_level"] = "logical"
+        self.server.roles.clear()
+        self.set_param(SWITCH, "off")
+        self.assertEqual(self.refused(lambda: self.role()), "logical replication is off on db")
+        self.assertEqual((self.server.hba_writes, self.server.delivered), ([], []))
+        self.assertNotIn("CREATE ROLE", " ".join(sql for _, sql in self.server.sqls))
+
+    def test_off_when_the_set_never_named_the_switch(self):
+        self.server.text = "\n".join(line for line in self.server.text.splitlines()
+                                     if SWITCH not in line) + "\n"
+        self.assertEqual(self.refused(lambda: self.role()), "logical replication is off on db")
+
+    def test_a_second_role_keeps_the_first_and_a_stale_block_line_is_dropped(self):
+        self.role()
+        self.server.databases.append("appdb")
+        stale = managed.hba_lines(managed.HbaEntry("fogbank_repl_gone", "gone", "archive",
+                                                   "10.0.1.9"))
+        self.server.hba = self.server.hba.replace(managed.HBA_END,
+                                                  "\n".join(stale) + "\n" + managed.HBA_END)
+        self.assertEqual(self.role("appdb").outcome, "done")
+        block = self.block()
+        self.assertEqual(block[:4], LINES)
+        self.assertEqual(block[4], "# fogbank: replication-role fogbank_repl_appdb database "
+                                   "appdb destination archive")
+        self.assertEqual(len(block), 8)
+
+    def test_a_line_in_error_puts_the_file_back_and_drops_the_role(self):
+        self.server.hba_bad = True
+        outcome = self.role()
+        self.assertEqual((outcome.outcome, outcome.message),
+                         ("failed", "pg_hba.conf: line 3: invalid IP address"))
+        self.assertEqual(self.server.hba, HBA_SEED)
+        self.assertEqual(self.server.roles, [])
+        self.assertEqual(self.server.delivered, [])
+        self.assertEqual(self.statuses[-1], ("available", ""))
+
+    def test_a_failed_delivery_undoes_the_lines_then_the_role(self):
+        self.server.deliver_fails = True
+        outcome = self.role()
+        self.assertEqual(outcome.outcome, "failed")
+        self.assertIn("writing ~/fogbank/db/replication-shop: No space left on device",
+                      outcome.message)
+        self.assertEqual((self.server.hba, self.server.roles), (HBA_SEED, []))
+
+    def test_a_file_without_the_block_fails_never_repaired(self):
+        self.server.hba = "local all postgres peer\n"
+        outcome = self.role()
+        self.assertEqual((outcome.outcome, outcome.message),
+                         ("failed", "pg_hba.conf has no provider's block"))
+        self.assertEqual((self.server.hba_writes, self.server.roles), ([], []))
+
+
+class TestDropReplicationRole(ReplicationTest):
+
+    def setUp(self):
+        super().setUp()
+        self.role()
+        self.server.sqls.clear()
+        self.server.delivered.clear()
+        self.statuses.clear()
+
+    def test_dropped_its_lines_removed_its_file_left(self):
+        outcome = self.drop_role()
+        self.assertEqual((outcome.outcome, outcome.message), ("done", f"{ROLE} dropped"))
+        self.assertEqual(self.block(), [])
+        self.assertEqual(self.server.sqls, [
+            ("postgres", f'DROP OWNED BY "{ROLE}";\n'), ("shop", f'DROP OWNED BY "{ROLE}";\n'),
+            ("template1", f'DROP OWNED BY "{ROLE}";\n'), ("postgres", f'DROP ROLE "{ROLE}";\n')])
+        self.assertEqual(self.server.delivered, [])
+        self.assertEqual(self.statuses, [("modifying", "dropping the replication role for shop"),
+                                         ("available", "")])
+
+    def test_refused_when_absent_or_in_use(self):
+        self.assertEqual(self.refused(lambda: self.drop_role("appdb")),
+                         "fogbank_repl_appdb does not exist on db")
+        self.server.sessions = [ROLE]
+        self.assertEqual(self.refused(lambda: self.drop_role()), f"{ROLE} is in use")
+        self.assertEqual(self.block(), LINES)
+
+    def test_a_session_that_came_in_meanwhile_puts_the_lines_back(self):
+        def connect():
+            self.server.sessions = [ROLE]
+            self.server.on_hba_write = None
+        self.server.on_hba_write = connect
+        self.assertEqual(self.refused(lambda: self.drop_role()), f"{ROLE} is in use")
+        self.assertEqual(self.block(), LINES)
+        self.assertEqual(self.server.roles, [ROLE])
+
+    def test_the_switch_off_once_the_role_is_gone(self):
+        self.assertEqual(self.refused(lambda: self.set_param(SWITCH, "off")),
+                         "replication roles exist on db: drop them first")
+        self.drop_role()
+        self.assertEqual(self.set_param(SWITCH, "off").outcome, "done")
+
+
+class TestDropSlot(ReplicationTest):
+
+    def setUp(self):
+        super().setUp()
+        self.server.slots = [
+            {"slot": "sub", "type": "logical", "database": "shop", "active": False,
+             "retained_bytes": 4096, "wal_status": "reserved"},
+            {"slot": "busy", "type": "logical", "database": "shop", "active": True,
+             "retained_bytes": 0, "wal_status": "reserved"},
+            {"slot": "phys", "type": "physical", "database": None, "active": False,
+             "retained_bytes": None, "wal_status": None}]
+
+    def test_an_inactive_slot_dropped_in_its_database(self):
+        self.assertEqual(self.drop_slot("sub").message, "sub dropped")
+        self.assertEqual(self.server.sqls[-1][0], "shop")
+        self.assertEqual(self.drop_slot("phys").message, "phys dropped")
+        self.assertEqual(self.server.sqls[-1][0], "postgres")
+        self.assertEqual([s["slot"] for s in self.server.slots], ["busy"])
+
+    def test_refusals(self):
+        self.assertEqual(self.refused(lambda: self.drop_slot("nope")), "nope is not a slot of db")
+        self.assertEqual(self.refused(lambda: self.drop_slot("busy")), "busy is active")
+        self.server.slot_active_meanwhile = True
+        self.assertEqual(self.refused(lambda: self.drop_slot("sub")), "sub is active")
+        self.assertEqual(self.statuses[-1], ("available", ""))
+
+
+class TestRefreshReplication(ReplicationTest):
+
+    def setUp(self):
+        super().setUp()
+        self.role()
+        managed._SEEN.clear()
+        self.server.hba_writes.clear()
+        self.statuses.clear()
+
+    def refresh(self):
+        err = io.StringIO()
+        with mock.patch("sys.stderr", err):
+            changed = managed.refresh_replication(self.ctx)
+        return changed, err.getvalue()
+
+    def test_the_same_address_writes_nothing(self):
+        self.assertEqual(self.refresh(), (False, ""))
+        self.assertEqual(self.refresh(), (False, ""))
+        self.assertEqual(self.server.hba_writes, [])
+
+    def test_a_restarted_destination_at_a_new_address_rewrites_its_line(self):
+        self.refresh()
+        self.server.containers["archive"] = "c-archive-2"
+        self.server.addresses["c-archive-2"] = "10.0.1.12"
+        changed, err = self.refresh()
+        self.assertTrue(changed)
+        self.assertEqual(err, f"fogbank: db: {ROLE}: destination archive now at 10.0.1.12 "
+                              "(was 10.0.1.7): pg_hba.conf rewritten\n")
+        self.assertIn(f'host "shop" {ROLE} 10.0.1.12/32 scram-sha-256', self.block())
+        self.assertEqual(self.statuses, [])                # no status, and no event
+        self.assertEqual(self.refresh(), (False, ""))
+
+    def test_a_destination_without_a_container_is_left_for_later(self):
+        self.refresh()
+        del self.server.containers["archive"]
+        self.assertEqual(self.refresh(), (False, ""))
+        self.server.containers["archive"] = "c-archive-3"
+        self.server.addresses["c-archive-3"] = "10.0.1.13"
+        self.assertTrue(self.refresh()[0])
+
+
+class TestReplicationScripts(unittest.TestCase):
+    """The credentials file's script run with the local sh; the destination's
+    address read from `docker inspect`."""
+
+    def test_the_credentials_file_0600_in_a_0700_directory(self):
+        import os
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as home, \
+                mock.patch.object(managed, "PLAYER_HOME", home):
+            for content in (b"password=first\n", b"password=second\n"):
+                subprocess.run(["sh", "-c", managed.credentials_script("db", "shop")],
+                               input=content, check=True)
+            path = os.path.join(home, "fogbank", "db", "replication-shop")
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), b"password=second\n")
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            self.assertEqual(os.stat(os.path.dirname(path)).st_mode & 0o777, 0o700)
+            self.assertEqual(os.listdir(os.path.dirname(path)), ["replication-shop"])
+
+    def test_the_hba_script_renames_root_owned_then_reloads(self):
+        script = managed.hba_write_script(PATHS)
+        self.assertIn('chown root:root "$t" && chmod 0644 "$t" && mv -f "$t" "$d/pg_hba.conf"',
+                      script)
+        self.assertIn("runuser -u postgres -- /usr/lib/postgresql/19/bin/pg_ctl reload -s -D "
+                      "/var/lib/postgresql/19/data", script)
+
+    def test_the_address_on_the_games_network(self):
+        calls = []
+
+        class Docker:
+            def for_service(self, service):
+                calls.append(service)
+                return self
+
+            def run(self, args, check=True):
+                calls.append(args)
+                return types.SimpleNamespace(returncode=0, stdout=(
+                    '{"g_backend":{"IPAddress":"10.0.1.7"},"ingress":{"IPAddress":"10.0.0.4"}}'))
+        ctx = types.SimpleNamespace(docker=Docker(), impl={
+            "network": "g_backend", "nodes": {"archive": {"service": "g_archive"}}})
+        self.assertEqual(managed.Server(ctx).address_of("archive", "c1"), "10.0.1.7")
+        self.assertEqual(calls, ["g_archive", ["inspect", "--format",
+                                               "{{json .NetworkSettings.Networks}}", "c1"]])
+
+
+class TestReplicationState(ReplicationTest):
+
+    def test_the_block(self):
+        self.role()
+        self.server.sessions = [ROLE]
+        self.server.slots = [{"slot": "sub", "type": "logical", "database": "shop",
+                              "active": True, "retained_bytes": 1048576, "wal_status": "reserved"}]
+        self.set_param("max_slot_wal_keep_size", "1GB")
+        self.assertEqual(self.state()["replication"], {
+            "switch": {"value": "on", "state": "applied"},
+            "bounds": [{"name": "max_slot_wal_keep_size", "value": "1GB", "source": "set"},
+                       {"name": "idle_replication_slot_timeout", "value": "1d",
+                        "source": "default"}],
+            "roles": [{"role": ROLE, "database": "shop", "destination": "archive",
+                       "in_use": True}],
+            "slots": [{"slot": "sub", "type": "logical", "database": "shop", "active": True,
+                       "retained_bytes": 1048576, "wal_status": "reserved"}]})
+
+    def test_off_and_pending(self):
+        self.set_param(SWITCH, "off")
+        block = self.state()["replication"]
+        self.assertEqual((block["switch"], block["bounds"]),
+                         ({"value": "off", "state": "pending"}, []))
+
+
 class TestInitialize(ManagedTest):
 
     def test_the_set_then_the_pending_settings_once_inject_has_run(self):
@@ -642,7 +1043,8 @@ class TestServerState(ManagedTest):
         self.initialized()
         self.server.text += "autovacuum_naptime = '1s'  # gm: fill\n"
         state = self.state()
-        self.assertEqual(list(state), ["parameters", "pending_reboot", "extensions", "logs"])
+        self.assertEqual(list(state), ["parameters", "pending_reboot", "extensions", "logs",
+                                       "replication"])
         for p in state["parameters"]:
             self.assertEqual(list(p), ["name", "value", "computed", "context", "state"])
         self.assertNotIn("autovacuum_naptime", [p["name"] for p in state["parameters"]])

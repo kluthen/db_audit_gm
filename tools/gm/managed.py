@@ -3,9 +3,11 @@ extensions and logs (v1.1 master spec 7.2, 7.4 to 7.6, 6.8, 6.9; capture W2
 §4.6 and §7, spec D689, D690, D694, D701, D712).
 
 `provider.py`'s registry names this module's functions: the actions
-`set_param`, `set_params`, `enable_extension`, `download_log`, each called
-as `function(ctx, request) -> requests.Outcome`, and the hooks
-`initialize`, `server_state`, `before_resize` (W2 §7).
+`set_param`, `set_params`, `enable_extension`, `download_log` and v1.3's
+`replication_role`, `drop_replication_role`, `drop_slot`, each called as
+`function(ctx, request) -> requests.Outcome`, and the hooks `initialize`,
+`server_state`, `before_resize` and v1.3's `refresh_replication` (W2 §7;
+v1.3 capture W2 §2.4, §2.5).
 
 - **The include** `/etc/fogbank/params.conf`, root-owned on the node's
   `gmstate` volume (the `postgres` brick's managed mode), is the provider's
@@ -27,6 +29,13 @@ as `function(ctx, request) -> requests.Outcome`, and the hooks
   replication role exists; the master user's `SET` on `log_min_messages`
   revoked in the edit turning the switch on, granted back turning it off.
   The switch is `pending` while one of its lines waits for a restart.
+- **v1.3's replication role** (master spec 6.2, 6.3; W2 §2.4 to §2.7):
+  `fogbank_repl_<database>`, created with a SCRAM verifier the provider
+  computes (the password never reaches the server), its lines in the
+  provider's block of `pg_hba.conf` naming the destination's task address,
+  its credentials copied into the players' home; dropped with its lines;
+  a slot dropped when inactive. `refresh_replication` rewrites a line when
+  its destination's task moved; `server_state` adds the Replication block.
 - **An edit** (`set-param`, the GM's `params`, `enable-extension`): the
   setting on the modifiable list (`model.modifiable_setting`, for the
   server's live set and extensions), its value within the node's knob
@@ -54,10 +63,15 @@ as `function(ctx, request) -> requests.Outcome`, and the hooks
   them, or refuses a downsize whose shared memory won't fit.
 """
 
+import base64
 import datetime
+import hashlib
+import hmac
 import json
 import re
+import secrets
 import shlex
+import string
 from dataclasses import dataclass, field
 
 from . import fogbank, localimpl, model, requests
@@ -229,6 +243,10 @@ class Status:
     slots: list = field(default_factory=list)   # [{slot, type, database, active,
                                                 #   retained_bytes, wal_status}], temporary none
     roles: list = field(default_factory=list)   # the replication roles (fogbank_repl_%), by name
+    prefixed: list = field(default_factory=list)  # every role named fogbank_repl_%, by name
+    sessions: list = field(default_factory=list)  # the fogbank_repl_% roles holding a session
+    hba: str = ""                               # pg_hba.conf as the server reads it
+    connectable: list = field(default_factory=list)   # the databases taking connections
 
 
 STATUS_SETTINGS = ("shared_buffers", "wal_buffers", "shared_preload_libraries")
@@ -271,6 +289,13 @@ def status_sql():
             "'roles', (SELECT COALESCE(pg_catalog.json_agg(rolname ORDER BY rolname), '[]') "
             f"FROM pg_catalog.pg_roles WHERE rolname LIKE {_quote(_ROLE_LIKE)} "
             "AND rolreplication), "
+            "'prefixed', (SELECT COALESCE(pg_catalog.json_agg(rolname ORDER BY rolname), '[]') "
+            f"FROM pg_catalog.pg_roles WHERE rolname LIKE {_quote(_ROLE_LIKE)}), "
+            "'sessions', (SELECT COALESCE(pg_catalog.json_agg(DISTINCT usename), '[]') "
+            f"FROM pg_catalog.pg_stat_activity WHERE usename LIKE {_quote(_ROLE_LIKE)}), "
+            "'hba', pg_catalog.pg_read_file(pg_catalog.current_setting('hba_file'), true), "
+            "'connectable', (SELECT COALESCE(pg_catalog.json_agg(datname ORDER BY datname), "
+            "'[]') FROM pg_catalog.pg_database WHERE datallowconn), "
             "'logs', (SELECT COALESCE(pg_catalog.json_agg(pg_catalog.json_build_object("
             "'file', f, 'bytes', s.size, 'modified', pg_catalog.to_char(s.modification AT TIME "
             "ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS')) ORDER BY s.modification, f), '[]') "
@@ -299,7 +324,9 @@ def parse_status(text):
                   [tuple(e) for e in data.get("errors") or []], settings,
                   list(data.get("databases") or []), list(data.get("logs") or []),
                   data.get("log_dir") or "", list(data.get("slots") or []),
-                  list(data.get("roles") or []))
+                  list(data.get("roles") or []), list(data.get("prefixed") or []),
+                  list(data.get("sessions") or []), data.get("hba") or "",
+                  list(data.get("connectable") or []))
 
 
 def reload_line(paths):
@@ -364,6 +391,51 @@ class Server:
 
     def deliver(self, data, script):
         return self.ctx.exec(self.ctx.bastion, "player", data, argv=("sh", "-c", script))
+
+    # v1.3: the replication role's pg_hba.conf lines and its destination (W2 §2.1, §2.5)
+
+    def read_hba(self):
+        r = self._check(self.ctx.exec(self.ctx.server, "root", b"", argv=("cat", "--", HBA_PATH)),
+                        f"reading {HBA_PATH}")
+        out = r.stdout
+        return out.decode("utf-8") if isinstance(out, bytes) else out
+
+    def write_hba(self, text):
+        """pg_hba.conf written (root:root 0644, renamed over it), then reloaded."""
+        paths = localimpl.pg_paths(self.ctx.impl, self.ctx.server, self.ctx.scenario)
+        self._check(self.ctx.exec(self.ctx.server, "root", text.encode("utf-8"),
+                                  argv=("sh", "-c", hba_write_script(paths))),
+                    f"writing {HBA_PATH}")
+
+    def hba_errors(self):
+        """pg_hba_file_rules' errors, as `line N: error` texts."""
+        from .inject import UNSEEN_SQL
+        r = self._check(self.ctx.exec(
+            self.ctx.server, "postgres", UNSEEN_SQL + HBA_ERRORS_SQL,
+            argv=("psql", "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-d",
+                  DEFAULT_DATABASE)), "reading pg_hba_file_rules")
+        return [ln for ln in (r.stdout or "").splitlines() if ln.strip()]
+
+    def container_of(self, node):
+        """The node's running container, or None."""
+        from .execnode import ExecError, node_container
+        try:
+            return node_container(self.ctx.docker, self.ctx.impl, node)
+        except (ExecError, GmError):
+            return None
+
+    def address_of(self, node, container):
+        """The container's address on the game's network, or None (W2 §2.1)."""
+        docker = self.ctx.docker.for_service(self.ctx.impl["nodes"][node]["service"])
+        r = docker.run(["inspect", "--format", "{{json .NetworkSettings.Networks}}", container],
+                       check=False)
+        if r.returncode != 0:
+            return None
+        try:
+            networks = json.loads(r.stdout or "null") or {}
+        except ValueError:
+            return None
+        return ((networks.get(self.ctx.impl["network"]) or {}).get("IPAddress")) or None
 
 
 def server_for(ctx):
@@ -677,6 +749,356 @@ def enable_extension(ctx, request):
     return requests.done(f"{name} enabled{where}")
 
 
+# --- The replication role and slots (v1.3 master spec 6.2, 6.3, 6.5; W2 §2.4 to §2.7) ---
+
+HBA_DIR = "/etc/postgresql"
+HBA_PATH = f"{HBA_DIR}/pg_hba.conf"
+# The provider's block in pg_hba.conf, written empty by the brick at seed time (W1 §1.7).
+HBA_BEGIN = "# --- Fogbank Cloud: the provider's replication lines, DO NOT TAMPER (begin) ---"
+HBA_END = "# --- Fogbank Cloud: the provider's replication lines (end) ---"
+HBA_RECORD = "# fogbank: replication-role "
+HBA_ERRORS_SQL = ("SELECT line_number || ': ' || error FROM pg_catalog.pg_hba_file_rules "
+                  "WHERE error IS NOT NULL ORDER BY line_number;\n")
+ROLE_NAME_MAX = 63                  # NAMEDATALEN - 1, in bytes
+PASSWORD_LENGTH = 32
+_PASSWORD_ALPHABET = string.ascii_letters + string.digits
+SCRAM_ITERATIONS = 4096
+CREDENTIALS_DIR = "fogbank"         # in the player's home on the bastion
+DESTINATION_GONE = "is not running: its address cannot be read"
+_SEEN = {}                          # (local implementation, server) -> {role: container}: the
+                                    #   destinations' containers refresh_replication last saw
+
+
+@dataclass
+class HbaEntry:
+    """One replication role's lines in the provider's block."""
+    role: str
+    database: str
+    destination: str
+    address: str = None
+
+
+def role_name(database):
+    return REPLICATION_ROLE_PREFIX + database
+
+
+def _block_bounds(lines):
+    """(begin, end) indexes of the provider's block, or None without it."""
+    try:
+        begin = lines.index(HBA_BEGIN)
+        end = lines.index(HBA_END, begin + 1)
+    except ValueError:
+        return None
+    return begin, end
+
+
+def hba_entries(text):
+    """The provider's block's entries, in order; [] without a block."""
+    lines = (text or "").splitlines()
+    bounds = _block_bounds(lines)
+    if bounds is None:
+        return []
+    entries = []
+    for line in lines[bounds[0] + 1:bounds[1]]:
+        if line.startswith(HBA_RECORD):
+            words = line[len(HBA_RECORD):].split()
+            if len(words) == 5 and words[1] == "database" and words[3] == "destination":
+                entries.append(HbaEntry(words[0], words[2], words[4]))
+            continue
+        fields = line.split()
+        if entries and len(fields) >= 5 and fields[2] == entries[-1].role \
+                and fields[3].endswith("/32"):
+            entries[-1].address = fields[3][:-3]
+    return entries
+
+
+def hba_lines(entry):
+    """An entry's four lines (master spec 6.2 step 3; W2 §2.5)."""
+    return [f"{HBA_RECORD}{entry.role} database {entry.database} destination "
+            f"{entry.destination}",
+            f"host replication {entry.role} all reject",
+            f'host "{entry.database}" {entry.role} {entry.address}/32 scram-sha-256',
+            f"host all {entry.role} all reject"]
+
+
+def hba_with(text, entries):
+    """`text` with its provider's block holding `entries`; GmError without
+    a block (the provider's error, never repaired: W1 §1.7)."""
+    lines = text.splitlines()
+    bounds = _block_bounds(lines)
+    if bounds is None:
+        raise GmError("pg_hba.conf has no provider's block")
+    block = [line for entry in entries for line in hba_lines(entry)]
+    return "\n".join(lines[:bounds[0] + 1] + block + lines[bounds[1]:]) + "\n"
+
+
+def hba_write_script(paths):
+    """Root's script writing pg_hba.conf from stdin (a temporary file in its
+    directory, root:root 0644, renamed over it), then reloading."""
+    return (f"set -eu\nd={HBA_DIR}\n"
+            't=$(mktemp "$d/.pg_hba.XXXXXX")\n'
+            'cat > "$t" && chown root:root "$t" && chmod 0644 "$t" && mv -f "$t" "$d/pg_hba.conf" '
+            '|| { rm -f "$t"; exit 1; }\n' + reload_line(paths) + "sleep 1\n")
+
+
+def new_password():
+    return "".join(secrets.choice(_PASSWORD_ALPHABET) for _ in range(PASSWORD_LENGTH))
+
+
+def scram_verifier(password, salt=None, iterations=SCRAM_ITERATIONS):
+    """PostgreSQL's SCRAM-SHA-256 verifier of `password` (RFC 5802, 7677):
+    what CREATE ROLE ... PASSWORD takes as already hashed, so the plaintext
+    never reaches the server."""
+    salt = salt if salt is not None else secrets.token_bytes(16)
+    salted = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    client_key = hmac.new(salted, b"Client Key", hashlib.sha256).digest()
+    server_key = hmac.new(salted, b"Server Key", hashlib.sha256).digest()
+    stored_key = hashlib.sha256(client_key).digest()
+
+    def b64(data):
+        return base64.b64encode(data).decode("ascii")
+    return f"SCRAM-SHA-256${iterations}:{b64(salt)}${b64(stored_key)}:{b64(server_key)}"
+
+
+def sql_port(ctx):
+    """The brick's `sql` port (W2 §2.6)."""
+    brick = ctx.scenario.bricks[ctx.server].data
+    for entry in ((brick.get("interfaces") or {}).get("provides") or []):
+        if isinstance(entry, dict) and entry.get("name") == "sql":
+            return entry.get("port")
+    raise GmError(f"{ctx.server}: its brick provides no sql port")
+
+
+
+def credentials_script(server, database):
+    """The player's script on the bastion: the file from stdin into
+    ~/fogbank/<server>/replication-<database>, 0600 in a 0700 directory
+    (W2 §2.6); run as `player`."""
+    d = shlex.quote(f"{PLAYER_HOME}/{CREDENTIALS_DIR}/{server}")
+    name = shlex.quote(f"replication-{database}")
+    return (f"set -eu\numask 077\nd={d}\nmkdir -p \"$d\"\nchmod 0700 \"$d\"\n"
+            't=$(mktemp "$d/.replication.XXXXXX")\n'
+            f'cat > "$t" && chmod 0600 "$t" && mv -f "$t" "$d"/{name} || '
+            '{ rm -f "$t"; exit 1; }\n')
+
+
+def _sql_or_fail(server, sql, database, what):
+    r = server.sql(sql, database)
+    if r.returncode != 0:
+        from .inject import psql_error_line
+        raise GmError(f"{what}: {psql_error_line(r)}")
+    return r
+
+
+def _write_hba(server, before, text):
+    """`text` written and reloaded; a line PostgreSQL reads in error puts
+    `before` back and fails."""
+    server.write_hba(text)
+    errors = server.hba_errors()
+    if errors:
+        server.write_hba(before)
+        raise GmError(f"pg_hba.conf: line {errors[0]}")
+
+
+def _after_change(ctx, st):
+    """The status a role or slot request ends in: the parameter set's, untouched."""
+    ctx.status(PENDING_REBOOT if pending_names(st) else AVAILABLE)
+
+
+def replication_role(ctx, request):
+    """`replication-role <server> <database> <destination>` (master spec 6.2; W2 §2.4)."""
+    database, destination = request.args.get("database"), request.args.get("destination")
+    server = server_for(ctx)
+    st = server.status()
+    switch = st.include.value(SWITCH)
+    if switch is None or not model.switch_on(switch):
+        raise requests.Refusal(f"logical replication is off on {ctx.server}")
+    if switch_state(st) == "pending":
+        raise requests.Refusal(f"logical replication is pending reboot on {ctx.server}")
+    if database not in st.databases:
+        raise requests.Refusal(f"{database} is not a database of {ctx.server}")
+    role = role_name(database)
+    if len(role.encode("utf-8")) > ROLE_NAME_MAX:
+        raise requests.Refusal(f"{database}: the role {role} would be longer than "
+                               f"{ROLE_NAME_MAX} characters")
+    if destination not in [n["name"] for n in ctx.scenario.nodes]:
+        raise requests.Refusal(f"{destination} is not a node")
+    if destination == ctx.server:
+        raise requests.Refusal(f"{destination} is {ctx.server} itself")
+    if role in st.prefixed:
+        raise requests.Refusal(f"{role} exists")
+    container = server.container_of(destination)
+    address = server.address_of(destination, container) if container else None
+    if address is None:
+        raise requests.Refusal(f"{destination} {DESTINATION_GONE}")
+    ctx.status(MODIFYING, f"creating the replication role for {database}")
+    try:
+        password = new_password()
+        _sql_or_fail(server, f'CREATE ROLE "{role}" LOGIN REPLICATION PASSWORD '
+                             f"{_quote(scram_verifier(password))};\n", DEFAULT_DATABASE,
+                     f"CREATE ROLE {role}")
+        try:
+            before = server.read_hba()
+            entries = [e for e in hba_entries(before) if e.role in st.roles]
+            entries.append(HbaEntry(role, database, destination, address))
+            _write_hba(server, before, hba_with(before, entries))
+            try:
+                text = (f"# Fogbank Cloud: replication role for database {database} on "
+                        f"{ctx.server}, from {destination} only\nhost={ctx.server}\n"
+                        f"port={sql_port(ctx)}\ndbname={database}\nuser={role}\n"
+                        f"password={password}\n")
+                r = server.deliver(text.encode("utf-8"), credentials_script(ctx.server, database))
+                if r.returncode != 0:
+                    err = r.stderr.decode("utf-8", "replace") if isinstance(r.stderr, bytes) \
+                        else r.stderr
+                    raise GmError(f"{ctx.bastion}: writing ~/{CREDENTIALS_DIR}/{ctx.server}/"
+                                  f"replication-{database}: "
+                                  f"{' '.join((err or '').split()) or f'exit {r.returncode}'}")
+            except BaseException:
+                _write_hba(server, server.read_hba(), before)
+                raise
+        except BaseException:
+            server.sql(f'DROP ROLE IF EXISTS "{role}";\n', DEFAULT_DATABASE)
+            raise
+    except GmError as exc:
+        return requests.failed(str(exc))
+    finally:
+        _SEEN.pop((str(ctx.ldir), ctx.server), None)
+        _after_change(ctx, st)
+    return requests.done(f"{role} created for {destination}; its credentials are in "
+                         f"~/{CREDENTIALS_DIR}/{ctx.server}/replication-{database}")
+
+
+def drop_replication_role(ctx, request):
+    """`drop-replication-role <server> <database>` (master spec 6.2; W2 §2.4)."""
+    database = request.args.get("database")
+    role = role_name(database)
+    server = server_for(ctx)
+    st = server.status()
+    if role not in st.roles:
+        raise requests.Refusal(f"{role} does not exist on {ctx.server}")
+    if role in st.sessions:
+        raise requests.Refusal(f"{role} is in use")
+    ctx.status(MODIFYING, f"dropping the replication role for {database}")
+    try:
+        before = server.read_hba()
+        _write_hba(server, before, hba_with(before, [e for e in hba_entries(before)
+                                                     if e.role in st.roles and e.role != role]))
+        if role in server.status().sessions:      # a session that came in meanwhile
+            _write_hba(server, server.read_hba(), before)
+            raise requests.Refusal(f"{role} is in use")
+        for db in st.connectable:
+            _sql_or_fail(server, f'DROP OWNED BY "{role}";\n', db, f"DROP OWNED BY {role} in {db}")
+        _sql_or_fail(server, f'DROP ROLE "{role}";\n', DEFAULT_DATABASE, f"DROP ROLE {role}")
+    except GmError as exc:
+        return requests.failed(str(exc))
+    finally:
+        _SEEN.pop((str(ctx.ldir), ctx.server), None)
+        _after_change(ctx, st)
+    return requests.done(f"{role} dropped")
+
+
+SLOT_ACTIVE_STATE = "55006"
+
+
+def drop_slot(ctx, request):
+    """`drop-slot <server> <slot>` (master spec 6.3; W2 §2.4)."""
+    name = request.args.get("slot")
+    server = server_for(ctx)
+    st = server.status()
+    slot = next((s for s in st.slots if s.get("slot") == name), None)
+    if slot is None:
+        raise requests.Refusal(f"{name} is not a slot of {ctx.server}")
+    if slot.get("active"):
+        raise requests.Refusal(f"{name} is active")
+    ctx.status(MODIFYING, f"dropping the slot {name}")
+    try:
+        r = server.sql("\\set VERBOSITY verbose\n"
+                       f"SELECT pg_catalog.pg_drop_replication_slot({_quote(name)});\n",
+                       slot.get("database") or DEFAULT_DATABASE)
+        if r.returncode != 0:
+            from .inject import psql_error_line
+            line = psql_error_line(r)
+            if SLOT_ACTIVE_STATE in line:
+                raise requests.Refusal(f"{name} is active")
+            return requests.failed(f"pg_drop_replication_slot({name}): {line}")
+    finally:
+        _after_change(ctx, st)
+    return requests.done(f"{name} dropped")
+
+
+def refresh_replication(ctx):
+    """The destinations' addresses kept current (master spec 6.2; W2 §2.5):
+    for each role of the block, its destination's running container
+    compared with the one last seen; when it changed, its address read and,
+    when that differs from the block's, the role's line rewritten and
+    reloaded. True when the file was rewritten. No event, no status."""
+    import sys
+    key = (str(ctx.ldir), ctx.server)
+    server = server_for(ctx)
+    seen = _SEEN.get(key)
+    if seen is None:
+        entries = hba_entries(server.read_hba())
+        seen = _SEEN[key] = {e.role: (e.destination, None) for e in entries}
+    changed = {}
+    for role, (destination, last) in seen.items():
+        container = server.container_of(destination)
+        if container is not None and container != last:
+            changed[role] = container
+    if not changed:
+        return False
+    before = server.read_hba()
+    entries = hba_entries(before)
+    lines = []
+    for entry in entries:
+        container = changed.get(entry.role)
+        if container is None:
+            continue
+        address = server.address_of(entry.destination, container)
+        if address is None:
+            continue
+        seen[entry.role] = (entry.destination, container)
+        if address != entry.address:
+            lines.append(f"fogbank: {ctx.server}: {entry.role}: destination {entry.destination} "
+                         f"now at {address} (was {entry.address}): pg_hba.conf rewritten")
+            entry.address = address
+    if not lines:
+        return False
+    _write_hba(server, before, hba_with(before, entries))
+    for line in lines:
+        print(line, file=sys.stderr, flush=True)
+    return True
+
+
+def replication_state(ctx, st):
+    """The state file's Replication block (W2 §2.7)."""
+    switch = st.include.value(SWITCH)
+    on = switch is not None and model.switch_on(switch)
+    bounds = []
+    if on:
+        defaults = {n: v for n, v, tag in st.include.provider if tag == DEFAULT_TAG}
+        for name in (model.SLOT_KEEP_SIZE, model.SLOT_IDLE_TIMEOUT):
+            value = st.include.value(name)
+            if value is not None:
+                bounds.append({"name": name, "value": _text_value(value), "source": "set"})
+            elif name in defaults:
+                bounds.append({"name": name, "value": defaults[name], "source": "default"})
+    records = {e.role: e for e in hba_entries(st.hba)}
+    roles = []
+    for role in st.roles:
+        entry = records.get(role)
+        roles.append({"role": role,
+                      "database": entry.database if entry else role[len(REPLICATION_ROLE_PREFIX):],
+                      "destination": entry.destination if entry else None,
+                      "in_use": role in st.sessions})
+    return {"switch": {"value": "on" if on else "off", "state": switch_state(st)},
+            "bounds": bounds, "roles": roles,
+            "slots": [{"slot": s.get("slot"), "type": s.get("type"),
+                       "database": s.get("database"), "active": bool(s.get("active")),
+                       "retained_bytes": s.get("retained_bytes"),
+                       "wal_status": s.get("wal_status")} for s in st.slots]}
+
+
 # --- The hooks (W2 §7) -----------------------------------------------------------------
 
 _WRITTEN = set()            # (local implementation, server, game id): the set written
@@ -787,7 +1209,8 @@ def server_state(ctx):
     return {"parameters": parameters,
             "pending_reboot": [p["name"] for p in parameters if p["state"] == "pending"],
             "extensions": [{"name": n, "database": d} for n, d, _ in st.include.extensions],
-            "logs": [log_entry(ctx, entry) for entry in st.logs]}
+            "logs": [log_entry(ctx, entry) for entry in st.logs],
+            "replication": replication_state(ctx, st)}
 
 
 # --- The GM's lines (master spec 6.9; spec D694) ---------------------------------------
