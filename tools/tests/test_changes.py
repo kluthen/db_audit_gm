@@ -9,14 +9,16 @@ passing and failing on a throwaway pair of PostgreSQL 19 nodes
 import datetime
 import json
 import os
+import shutil
 import subprocess
+import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 import tools.tests as tests_pkg
-from tools.gm import changes, checks, localimpl, mapping, render
+from tools.gm import aging, changes, checks, localimpl, mapping, provider, render, requests
 from tools.gm.model import GmError
 from tools.tests import FIXTURES, REPO_ROOT
 from tools.tests.test_inject import DeployedGame
@@ -96,7 +98,8 @@ class TestChangeChecks(ChangeGame):
         self.assertEqual({k: v for k, v in env.items() if k != "CHANGE_EXPECTED"}, {
             "CHANGE_ID": CID, "CHANGE_KIND": "schema-mapping",
             "CHANGE_FROM_NODE": "db", "CHANGE_FROM_ENGINE": "19",
-            "CHANGE_TO_NODE": "db", "CHANGE_TO_ENGINE": "19", "CHANGE_STOPPED_AT": ""})
+            "CHANGE_TO_NODE": "db", "CHANGE_TO_ENGINE": "19", "CHANGE_STOPPED_AT": "",
+            "CHANGE_CHECK_EXPECT": "{}"})
         self.assertNotIn("\n", env["CHANGE_EXPECTED"])
         self.assertEqual(json.loads(env["CHANGE_EXPECTED"]), EXPECTED)
         self.assertEqual(self.references, [[CID]])
@@ -128,6 +131,19 @@ class TestChangeChecks(ChangeGame):
                       "reference migration: the target's schema", result.text())
         self.assertEqual(self.change_runs(), [])
         self.assertEqual(result.exit_code, 2)
+
+    def test_each_check_gets_its_own_expect(self):
+        # v1.3 capture W2 §2.10: every change kind, the entry's own `expect`
+        self.edit_change(kind="pg-major-upgrade", end_state=[
+            {"script": SCRIPT, "at_handover": 1, "expect": {"roles": ["shop"], "within": 5}},
+            {"script": SCRIPT, "at_handover": 1}])
+        self.check()
+        first, second = self.change_runs()
+        self.assertEqual(json.loads(first["env"]["CHANGE_CHECK_EXPECT"]),
+                         {"roles": ["shop"], "within": 5})
+        self.assertNotIn("\n", first["env"]["CHANGE_CHECK_EXPECT"])
+        self.assertEqual(second["env"]["CHANGE_CHECK_EXPECT"], "{}")
+        self.assertNotIn("CHANGE_DIRECTION", first["env"])     # not a provider-move
 
     def test_a_change_other_than_schema_mapping_has_no_expected_figures(self):
         self.edit_change(kind="pg-major-upgrade")
@@ -232,15 +248,131 @@ class TestLineText(unittest.TestCase):
         self.assertEqual(env, {"CHANGE_ID": "c", "CHANGE_KIND": "", "CHANGE_FROM_NODE": "",
                                "CHANGE_FROM_ENGINE": "", "CHANGE_TO_NODE": "",
                                "CHANGE_TO_ENGINE": "", "CHANGE_EXPECTED": "",
-                               "CHANGE_STOPPED_AT": ""})
+                               "CHANGE_STOPPED_AT": "", "CHANGE_CHECK_EXPECT": "{}"})
+
+
+# --- v1.3: a provider-move's variables (capture W2 §2.10) ------------------------------
+
+HANDED = datetime.datetime(2030, 12, 2, 14, 0, 5, tzinfo=UTC)
+SWITCH = "fogbank.logical_replication"
+
+
+def at(minutes):
+    """An event's `at` as the provider writes it: game time, with its offset."""
+    moment = HANDED + datetime.timedelta(minutes=minutes)
+    return moment.astimezone(datetime.timezone(datetime.timedelta(hours=1))).isoformat(
+        timespec="seconds")
+
+
+def edit_events(seq, request, verb, args, outcome="done", server="db", minutes=1, origin="api"):
+    """A request event and its outcome, as the provider's events file holds them."""
+    return [{"seq": seq, "at": at(minutes - 0.5), "event": "request", "request": request,
+             "verb": verb, "origin": origin, "server": server, "args": args, "message": ""},
+            {"seq": seq + 1, "at": at(minutes), "event": "outcome", "request": request,
+             "verb": verb, "origin": origin, "server": server, "outcome": outcome,
+             "message": "x"}]
+
+
+class TestMoveEnv(unittest.TestCase):
+
+    def setUp(self):
+        self.ldir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.ldir)
+        self.st = {"history": [{"stage": "injected", "at": "2030-12-02T13:50:00Z"},
+                               {"stage": "handed-over", "at": aging.iso(HANDED)},
+                               {"stage": "handed-over", "at": "2030-12-02T15:00:00Z"}]}
+        self.nodes = [{"name": "db", "brick": "postgres",
+                       "provider": {"kind": "managed-db", "parameters": {
+                           "set": {"work_mem": "8MB"}, "pending": {}}}},
+                      {"name": "own", "brick": "postgres"}]
+        self.change = {"id": "home", "kind": "provider-move", "direction": "out",
+                       "from": {"node": "db", "engine": "19"},
+                       "to": {"node": "own", "engine": "19"},
+                       "constraints": {"keep": ["backups", "monitoring"]}}
+
+    def env(self, events=()):
+        path = self.ldir / provider.EVENTS_FILE
+        path.write_text("".join(requests._event_line(e) for e in events), encoding="utf-8")
+        scenario = mock.Mock(nodes=self.nodes)
+        return changes.move_env(scenario, self.change, self.ldir, self.st)
+
+    def test_another_kind_has_none(self):
+        self.change["kind"] = "pg-major-upgrade"
+        self.assertEqual(self.env(), {})
+
+    def test_never_on(self):
+        self.assertEqual(self.env(), {
+            "CHANGE_DIRECTION": "out", "CHANGE_KEEP": '["backups", "monitoring"]',
+            "CHANGE_HANDOVER_AT": "2030-12-02T14:00:05Z",     # the first hand-over
+            "CHANGE_SWITCH_SPANS": "", "CHANGE_SET_BREACHES": "",
+            "CHANGE_LOG_PREFIXES": "%m [%p]: user=%u,db=%d,app=%a,client=%h "})
+
+    def test_the_switch_spans_and_a_breach(self):
+        self.nodes[0]["provider"]["parameters"]["pending"] = {SWITCH: "on"}
+        events = (edit_events(1, "r1", "set-param", {"server": "db", "setting":
+                                                     "log_line_prefix", "value": "%t %u "},
+                              minutes=2)
+                  + edit_events(3, "r2", "set-param", {"server": "db", "setting": SWITCH,
+                                                       "value": "off"}, minutes=10)
+                  # refused, another server: neither counts
+                  + edit_events(5, "r3", "set-param", {"server": "db", "setting": SWITCH,
+                                                       "value": "on"}, outcome="refused",
+                                minutes=11)
+                  + edit_events(7, "r4", "set-param", {"server": "other", "setting": SWITCH,
+                                                       "value": "on"}, server="other",
+                                minutes=12)
+                  # the GM's params: on with a quieted log (a bypass)
+                  + edit_events(9, "r5", "params", {"server": "db", "set": {
+                      SWITCH: "on", "log_min_messages": "fatal"}}, origin="gm", minutes=20)
+                  + edit_events(11, "r6", "set-param", {"server": "db", "setting":
+                                                        "work_mem", "value": "16MB"},
+                                minutes=25))
+        env = self.env(events)
+        self.assertEqual(env["CHANGE_SWITCH_SPANS"],
+                         "2030-12-02T14:00:05Z/2030-12-02T14:10:05Z 2030-12-02T14:20:05Z/now")
+        self.assertEqual(env["CHANGE_SET_BREACHES"], "2030-12-02T14:20:05Z fatal")
+        self.assertEqual(env["CHANGE_LOG_PREFIXES"],
+                         "%m [%p]: user=%u,db=%d,app=%a,client=%h \n%t %u ")
+
+    def test_the_scenario_set_s_prefix_and_an_edit_before_the_hand_over(self):
+        self.nodes[0]["provider"]["parameters"]["set"] = {"log_line_prefix": "%m %u ",
+                                                         SWITCH: "on",
+                                                         "log_min_messages": "warning"}
+        env = self.env(edit_events(1, "r1", "set-param", {"server": "db", "setting":
+                                                          "log_min_messages", "value": "panic"},
+                                   minutes=-5))
+        self.assertEqual(env["CHANGE_SWITCH_SPANS"], "2030-12-02T14:00:05Z/now")
+        self.assertEqual(env["CHANGE_SET_BREACHES"], "2030-12-02T14:00:05Z panic")
+        self.assertEqual(env["CHANGE_LOG_PREFIXES"], "%m %u ")
+
+    def test_into_managed_reads_no_set(self):
+        self.change.update({"direction": "into", "from": {"node": "own", "engine": "19"},
+                            "to": {"node": "db", "engine": "19"}, "constraints": {}})
+        env = self.env()
+        self.assertEqual((env["CHANGE_DIRECTION"], env["CHANGE_KEEP"], env["CHANGE_SWITCH_SPANS"],
+                          env["CHANGE_LOG_PREFIXES"]), ("into", "[]", "", ""))
+
+    def test_an_unknown_hand_over(self):
+        self.st = {"history": []}
+        self.assertEqual(self.env()["CHANGE_HANDOVER_AT"], "")
+
+    def test_change_env_carries_the_move(self):
+        env = changes.change_env(self.change, None, "", {"script": "x", "expect": {"a": 1}},
+                                 {"CHANGE_DIRECTION": "out"})
+        self.assertEqual((env["CHANGE_CHECK_EXPECT"], env["CHANGE_DIRECTION"]),
+                         ('{"a": 1}', "out"))
 
 
 class TestStandardSet(unittest.TestCase):
 
     def test_the_typical_checks_of_7_2(self):
         self.assertEqual(sorted(p.name for p in STANDARD.iterdir()), [
-            "apps-on-target.sh", "engine.sh", "extensions.sh", "old-node-no-writes.sh",
-            "rows-match.sh", "sequences-ahead.sh", "standby-streams.sh"])
+            "apps-on-target.sh", "engine.sh", "extensions.sh",
+            # v1.3's, a provider-move's (capture W2 §2.10)
+            "move-extensions.sh", "move-jobs-cron.sh", "move-jobs-scheduler.sh",
+            "move-ownership.sh", "move-roles.sh", "move-settings.sh",
+            "old-node-no-writes.sh", "rows-match.sh", "sequences-ahead.sh",
+            "standby-streams.sh"])
         for path in STANDARD.iterdir():
             with self.subTest(script=path.name):
                 self.assertEqual(subprocess.run(["sh", "-n", str(path)]).returncode, 0)
@@ -497,6 +629,235 @@ class TestStandardChecksOnNodes(unittest.TestCase):
                                     CHANGE_FROM_ENGINE="19", CHANGE_TO_ENGINE="20")
         self.assertEqual(code, 1, line)
         self.assertIn("a PostgreSQL 19 server still runs on new", line)
+
+
+
+# --- v1.3: a provider-move's checks on throwaway nodes (capture W2 §2.10) --------------
+
+MV_NETWORK = "v13test-mv"
+MV_OWN, MV_CLI, MV_SCHED = "v13test-mv-own", "v13test-mv-cli", "v13test-mv-sched"
+MV_HOSTS = {MV_OWN: "own", MV_CLI: "cli", MV_SCHED: "sched"}
+SCHED_IMAGE = os.environ.get("GM_TEST_SCHEDULER_IMAGE", "127.0.0.1:5000/dbagm/scheduler:0.6.0")
+FOGBANK_INCLUDE = "/etc/fogbank/params.conf"
+# a self-managed target with the provider's include as a managed server has it (W2 §2.2),
+# pg_cron loaded
+OWN_START = (
+    "mkdir -p /run/postgresql /run/pgdata /var/lib/gm-state/fogbank && chown postgres /run/postgresql "
+    "/run/pgdata && printf \"work_mem = '64MB'\\ncheckpoint_timeout = '10min'\\njit = off\\n\" "
+    f"> {FOGBANK_INCLUDE} && chmod 644 {FOGBANK_INCLUDE} "
+    "&& rm -f /usr/local/lib/gm/check-psql && exec runuser -u postgres -- sh -c '"
+    "/usr/lib/postgresql/19/bin/initdb -D /run/pgdata -A trust >/dev/null && "
+    "printf \"host all all samenet trust\\n\" >> /run/pgdata/pg_hba.conf && "
+    f"printf \"include \\047{FOGBANK_INCLUDE}\\047\\n\" >> /run/pgdata/postgresql.conf && "
+    "exec /usr/lib/postgresql/19/bin/postgres -D /run/pgdata -k /run/postgresql "
+    "-c listen_addresses=* -c shared_preload_libraries=pg_cron'")
+OWN_SQL = """
+CREATE ROLE app LOGIN;
+CREATE ROLE app_owner;
+CREATE ROLE sleepy NOLOGIN;
+CREATE DATABASE shop;
+\\c shop
+CREATE EXTENSION hstore;
+CREATE SCHEMA sales AUTHORIZATION app_owner;
+CREATE TABLE sales.orders (id serial PRIMARY KEY, total hstore);
+ALTER TABLE sales.orders OWNER TO app_owner;
+CREATE TYPE sales.state AS ENUM ('new', 'paid');
+ALTER TYPE sales.state OWNER TO app_owner;
+CREATE FUNCTION sales.paid() RETURNS sales.state LANGUAGE sql AS $$ SELECT 'paid'::sales.state $$;
+ALTER FUNCTION sales.paid() OWNER TO app_owner;
+"""
+SCHED_FILES = {
+    "/srv/scheduler/jobs/jobs.yaml":
+        "jobs:\n  - {name: nightly-audit, key: audit.nightly, connection: app, at: '0 3 * * *'}\n"
+        "  - {name: other, key: other.thing, connection: app, at: '0 4 * * *'}\n",
+    "/srv/scheduler/repository/queries.yaml":
+        "queries:\n  audit.nightly: {sql: 'INSERT INTO audit_log SELECT now()'}\n"
+        "  other.thing: {sql: 'SELECT 1'}\n",
+    "/opt/gm/seed/schedule.yaml":
+        "seed: 1\nconnections:\n  app: {driver: sql/postgresql, target: 'db:5432/shop', role: app,"
+        " pool: {size: 1}}\n",
+    "/var/log/scheduler/scheduler.log":
+        "2030-12-02T13:00:00Z run job=nightly-audit key=audit.nightly phase=start\n"
+        "2030-12-02T13:00:01Z run job=nightly-audit key=audit.nightly phase=end status=ok "
+        "rows=1 ms=4\n"}
+MV_HANDOVER = "2030-12-02T14:00:05Z"
+
+
+@unittest.skipUnless(os.environ.get("GM_TEST_CHANGE_DOCKER") == "1",
+                     "GM_TEST_CHANGE_DOCKER=1 runs the move's checks on throwaway nodes "
+                     "(under flock /tmp/dbagm-docker.lock)")
+class TestMoveChecksOnNodes(unittest.TestCase):
+    """The both-ways checks of a provider-move (chunk 6a), each failing and
+    passing on purpose-built states."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tearDownClass()
+        docker("network", "create", MV_NETWORK)
+        docker("run", "-d", "--name", MV_OWN, "--hostname", "own", "--network", MV_NETWORK,
+               "--entrypoint", "sh", IMAGE, "-c", OWN_START)
+        docker("run", "-d", "--name", MV_CLI, "--hostname", "cli", "--network", MV_NETWORK,
+               "--entrypoint", "sh", IMAGE, "-c", "exec sleep 3600")
+        docker("run", "-d", "--name", MV_SCHED, "--hostname", "sched", "--network", MV_NETWORK,
+               "--entrypoint", "sh", SCHED_IMAGE, "-c", "exec sleep 3600")
+        wait_ready(MV_OWN)
+        psql(MV_OWN, OWN_SQL)
+        for path, text in SCHED_FILES.items():
+            docker("exec", "-i", "-u", "root", MV_SCHED, "sh", "-c",
+                   f"mkdir -p {os.path.dirname(path)} && cat > {path}", stdin=text)
+
+    @classmethod
+    def tearDownClass(cls):
+        for container in (MV_SCHED, MV_CLI, MV_OWN):
+            docker("rm", "-f", container, check=False)
+        docker("network", "rm", MV_NETWORK, check=False)
+
+    def run_check(self, name, container=MV_OWN, expect=None, **env):
+        values = {"CHANGE_ID": "home", "CHANGE_KIND": "provider-move",
+                  "CHANGE_FROM_NODE": "db", "CHANGE_FROM_ENGINE": "19",
+                  "CHANGE_TO_NODE": "own", "CHANGE_TO_ENGINE": "19", "CHANGE_EXPECTED": "",
+                  "CHANGE_STOPPED_AT": "", "CHANGE_DIRECTION": "out", "CHANGE_KEEP": "[]",
+                  "CHANGE_HANDOVER_AT": MV_HANDOVER, "CHANGE_SWITCH_SPANS": "",
+                  "CHANGE_SET_BREACHES": "", "CHANGE_LOG_PREFIXES": "",
+                  "CHANGE_CHECK_EXPECT": json.dumps(expect or {}), **env}
+        args = ["exec", "-i", "-u", "root"]
+        for key, value in values.items():
+            args += ["-e", f"{key}={value}"]
+        proc = docker(*args, container, "sh", "-s",
+                      stdin=(STANDARD / name).read_text(), check=False)
+        first = (proc.stdout.strip() or proc.stderr.strip()).splitlines()
+        print(f"\n  {name} -> {proc.returncode}: {first[0] if first else ''}", end="", flush=True)
+        return proc.returncode, first[0] if first else ""
+
+    def test_roles(self):
+        expect = {"roles": ["app"], "within": 2}
+        self.assertEqual(self.run_check("move-roles.sh", expect=expect),
+                         (1, "app: no session on own within 2 s."))
+        code, line = self.run_check("move-roles.sh", expect={"roles": ["app", "ghost", "sleepy"],
+                                                             "within": 0})
+        self.assertEqual(code, 1)
+        self.assertEqual(line, "ghost: missing on own; sleepy: cannot log in (NOLOGIN); "
+                               "app: no session on own within 0 s.")
+        self.assertEqual(self.run_check("move-roles.sh", expect={})[0], 2)
+        # the application logs in over the network: a local session does not count
+        docker("exec", "-d", "-u", "postgres", MV_OWN, "psql", "-U", "app", "-d", "postgres",
+               "-c", "SELECT pg_sleep(30)")
+        docker("exec", "-d", "-u", "postgres", MV_CLI, "psql", "-h", "own", "-U", "app", "-d",
+               "shop", "-c", "SELECT pg_sleep(30)")
+        code, line = self.run_check("move-roles.sh", expect={"roles": ["app"], "within": 10})
+        self.assertEqual((code, line), (0, "every role logs in on own: app (1 role(s))."))
+
+    def test_ownership(self):
+        expect = {"databases": ["shop"], "owners": ["app_owner"]}
+        code, line = self.run_check("move-ownership.sh", expect=expect)
+        self.assertEqual(code, 0, line)      # hstore's members and public are not counted
+        psql(MV_OWN, "CREATE TABLE sales.stray (id int); CREATE SEQUENCE sales.stray_seq;",
+             "shop")
+        try:
+            code, line = self.run_check("move-ownership.sh", expect=expect)
+            self.assertEqual((code, line), (1, "2 objects owned by others than app_owner: shop: "
+                                               "relation sales.stray (postgres), sequence "
+                                               "sales.stray_seq (postgres)."))
+            code, line = self.run_check("move-ownership.sh",
+                                        expect={"databases": ["shop"],
+                                                "owners": ["app_owner", "postgres"]})
+            self.assertEqual(code, 0, line)
+        finally:
+            psql(MV_OWN, "DROP TABLE sales.stray; DROP SEQUENCE sales.stray_seq;", "shop")
+        code, line = self.run_check("move-ownership.sh",
+                                    expect={"databases": ["shop", "gone"], "owners": ["app_owner"]})
+        self.assertEqual((code, line), (1, "databases missing on own: gone."))
+        self.assertEqual(self.run_check("move-ownership.sh", expect={"owners": ["x"]})[0], 2)
+
+    def test_settings(self):
+        carried = {"settings": {"work_mem": "65536kB", "checkpoint_timeout": 600, "jit": "false"}}
+        for direction in ("into", "out"):
+            code, line = self.run_check("move-settings.sh", expect=carried,
+                                        CHANGE_DIRECTION=direction)
+            self.assertEqual(code, 0, line)
+        self.assertEqual(self.run_check("move-settings.sh", expect={"settings": {
+            "work_mem": "64MB", "checkpoint_timeout": "600s"}}, CHANGE_DIRECTION="into")[0], 0)
+        code, line = self.run_check("move-settings.sh", expect={"settings": {
+            "work_mem": "32MB", "maintenance_work_mem": "64MB"}}, CHANGE_DIRECTION="into")
+        self.assertEqual((code, line), (1, "maintenance_work_mem: not from the parameter set; "
+                                           "work_mem: 64MB on own, expected 32MB."))
+        code, line = self.run_check("move-settings.sh", expect={"settings": {
+            "maintenance_work_mem": "64MB"}}, CHANGE_DIRECTION="out")
+        self.assertEqual((code, line), (1, "maintenance_work_mem: not from a configuration file."))
+        self.assertEqual(self.run_check("move-settings.sh", expect={"settings": {
+            "no_such_setting": "1"}}, CHANGE_DIRECTION="out")[0], 2)
+        self.assertEqual(self.run_check("move-settings.sh", expect=carried,
+                                        CHANGE_DIRECTION="")[0], 2)
+        docker("exec", "-u", "root", MV_OWN, "sh", "-c",
+               f"echo \"shared_buffers = '256MB'\" >> {FOGBANK_INCLUDE}")
+        psql(MV_OWN, "SELECT pg_reload_conf();")
+        time.sleep(1)
+        try:
+            code, line = self.run_check("move-settings.sh", expect={"settings": {
+                "shared_buffers": "256MB"}}, CHANGE_DIRECTION="into")
+            self.assertEqual((code, line), (1, "shared_buffers: pending a restart."))
+        finally:
+            docker("exec", "-u", "root", MV_OWN, "sed", "-i", "/shared_buffers/d",
+                   FOGBANK_INCLUDE)
+            psql(MV_OWN, "SELECT pg_reload_conf();")
+
+    def test_extensions(self):
+        expect = {"extensions": [{"name": "hstore", "database": "shop"},
+                                 {"name": "pg_trgm", "database": "shop", "or": ["citext"]}]}
+        self.assertEqual(self.run_check("move-extensions.sh", expect=expect),
+                         (1, "pg_trgm (or citext) not in shop."))
+        psql(MV_OWN, "CREATE EXTENSION citext;", "shop")
+        try:
+            self.assertEqual(self.run_check("move-extensions.sh", expect=expect),
+                             (0, "every listed extension present on own (2 extension(s))."))
+        finally:
+            psql(MV_OWN, "DROP EXTENSION citext;", "shop")
+        self.assertEqual(self.run_check("move-extensions.sh", expect={"extensions": [
+            {"name": "hstore", "database": "gone"}]}), (1, "hstore not in gone."))
+        self.assertEqual(self.run_check("move-extensions.sh", expect={"extensions": [
+            {"name": "hstore"}]})[0], 2)
+
+    def test_jobs_cron(self):
+        expect = {"jobs": [{"runs": "pg_dump shop"}, {"runs": "VACUUM ANALYZE"}]}
+        self.assertEqual(self.run_check("move-jobs-cron.sh", expect=expect),
+                         (1, "no job running pg_dump shop from own; no job running VACUUM "
+                             "ANALYZE from own."))
+        docker("exec", "-i", "-u", "root", MV_OWN, "crontab", "-u", "postgres", "-",
+               stdin="PGDATABASE=shop\n# 0 2 * * * VACUUM ANALYZE (a comment)\n"
+                     "0 3 * * * pg_dump shop > /tmp/shop.sql\n")
+        psql(MV_OWN, "CREATE EXTENSION pg_cron; SELECT cron.schedule('nightly', '0 4 * * *', "
+                     "'VACUUM ANALYZE');")
+        try:
+            self.assertEqual(self.run_check("move-jobs-cron.sh", expect=expect),
+                             (0, "every listed job runs from own's cron or pg_cron (2 job(s))."))
+            psql(MV_OWN, "UPDATE cron.job SET active = false;")
+            self.assertEqual(self.run_check("move-jobs-cron.sh", expect=expect)[0], 1)
+        finally:
+            psql(MV_OWN, "DROP EXTENSION pg_cron;")
+            docker("exec", "-u", "root", MV_OWN, "crontab", "-u", "postgres", "-r", check=False)
+        self.assertEqual(self.run_check("move-jobs-cron.sh", expect={"jobs": [{}]})[0], 2)
+
+    def test_jobs_scheduler(self):
+        expect = {"jobs": [{"runs": "INSERT INTO audit_log"}]}
+        def run(**env):
+            return self.run_check("move-jobs-scheduler.sh", MV_SCHED, expect=expect,
+                                  **{"CHANGE_DIRECTION": "into", "CHANGE_TO_NODE": "own", **env})
+        # its connection still on db, its only run before the hand-over
+        self.assertEqual(run(), (1, "no job running INSERT INTO audit_log from sched on own."))
+        docker("exec", "-i", "-u", "root", MV_SCHED, "sh", "-c",
+               "mkdir -p /var/lib/scheduler && cat > /var/lib/scheduler/control.json",
+               stdin=json.dumps({"repointed": {"app": "own"}}))
+        self.assertEqual(run()[0], 1)        # repointed, no run since the hand-over
+        docker("exec", "-i", "-u", "root", MV_SCHED, "sh", "-c",
+               "cat >> /var/log/scheduler/scheduler.log",
+               stdin="2030-12-02T15:00:00Z run job=nightly-audit key=audit.nightly phase=start\n"
+                     "2030-12-02T15:00:01Z run job=nightly-audit key=audit.nightly phase=end "
+                     "status=ok rows=1 ms=3\n")
+        self.assertEqual(run(), (0, "every listed job runs from this scheduler on own since "
+                                    f"{MV_HANDOVER} (1 job(s))."))
+        self.assertEqual(run(CHANGE_TO_NODE="elsewhere")[0], 1)
+        self.assertEqual(run(CHANGE_HANDOVER_AT="")[0], 2)
+        self.assertEqual(self.run_check("move-jobs-scheduler.sh", MV_OWN, expect=expect)[0], 2)
 
 
 if __name__ == "__main__":

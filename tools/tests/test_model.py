@@ -7467,6 +7467,19 @@ class TestProviderMove(MoveCopyTest):
         change, = self.load().answer_key["changes"]
         self.assertEqual((change["from"], change["to"], change["direction"]), (None, None, None))
 
+    def test_a_check_entry_s_expect(self):
+        # v1.3 capture W2 §2.10: a mapping, kept as written; anything else refused
+        expect = {"roles": ["app"], "within": 30}
+        self.change(end_state=[{"script": "checks/moved.sh", "at_handover": 1,
+                                "expect": expect}])
+        change, = self.load().answer_key["changes"]
+        self.assertEqual(change["end_state"][0]["expect"], expect)
+        for bad in (["app"], "app", None):
+            with self.subTest(expect=bad):
+                self.change(end_state=[{"script": "checks/moved.sh", "at_handover": 1,
+                                        "expect": bad}])
+                self.assertRefused(f"{self.K}.end_state[0].expect: not a mapping")
+
     def test_ends_postgres_nodes(self):
         self.change(to={"node": "bastion", "engine": "19"}, egress=None)
         self.assertRefused(f"{self.K}.to.node: bastion is not a postgres node (a provider-move's "

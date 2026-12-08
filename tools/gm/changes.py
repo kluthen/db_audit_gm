@@ -24,19 +24,32 @@ and §15.2 of specs/versions/v1.2/panel-interfaces.md, spec D797).
 The standard checks of master spec 7.2 are `checks/change/` at the
 repository's root (§15.2); a scenario copies those it uses into its
 `gm/checks/`.
+
+v1.3 (master spec 9.2, 6.4; capture W2 §2.10 of specs/versions/v1.3/
+interfaces.md, spec D876): every check gets `CHANGE_CHECK_EXPECT`, its
+`end_state` entry's `expect` as one-line JSON (`{}` without one); every
+check of a `provider-move` gets `CHANGE_DIRECTION`, `CHANGE_KEEP`,
+`CHANGE_HANDOVER_AT`, and, read from the source's parameter set when it is
+a managed server (the scenario's set and planted `pending` at the
+hand-over, then each `done` `set-param` or `params` of the provider's
+events file on it), `CHANGE_SWITCH_SPANS`, `CHANGE_SET_BREACHES` and
+`CHANGE_LOG_PREFIXES`. The move's standard checks are the `move-*.sh` of
+`checks/change/`.
 """
 
+import datetime
 import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import aging, downtime, localimpl, mapping
+from . import aging, downtime, localimpl, mapping, model, provider, requests
 from .execnode import exec_node
 from .inject import DEFAULT_RUN_AS, output_lines
 from .model import GmError
 
 PASSED, FAILED = 0, 1
 PLAN_ONLY = "propose"
+SET_VERBS = ("set-param", "params")      # the edits of a parameter set (capture W2 §2.8)
 
 
 @dataclass
@@ -111,17 +124,121 @@ def plan(scenario, impl, only=None):
     return out
 
 
-def change_env(change, expected, stopped):
-    """§15.2's variables."""
+def _json(value):
+    return json.dumps(value, separators=(", ", ": "), ensure_ascii=False)
+
+
+def change_env(change, expected, stopped, entry=None, move=None):
+    """§15.2's variables, `CHANGE_CHECK_EXPECT` from the `end_state` entry
+    (v1.3 W2 §2.10), and a provider-move's `move` (`move_env`'s)."""
     ends = {w: change.get(w) or {} for w in ("from", "to")}
-    return {"CHANGE_ID": change["id"], "CHANGE_KIND": change.get("kind") or "",
-            "CHANGE_FROM_NODE": ends["from"].get("node") or "",
-            "CHANGE_FROM_ENGINE": ends["from"].get("engine") or "",
-            "CHANGE_TO_NODE": ends["to"].get("node") or "",
-            "CHANGE_TO_ENGINE": ends["to"].get("engine") or "",
-            "CHANGE_EXPECTED": json.dumps(expected, separators=(", ", ": "))
-            if expected is not None else "",
-            "CHANGE_STOPPED_AT": stopped or ""}
+    env = {"CHANGE_ID": change["id"], "CHANGE_KIND": change.get("kind") or "",
+           "CHANGE_FROM_NODE": ends["from"].get("node") or "",
+           "CHANGE_FROM_ENGINE": ends["from"].get("engine") or "",
+           "CHANGE_TO_NODE": ends["to"].get("node") or "",
+           "CHANGE_TO_ENGINE": ends["to"].get("engine") or "",
+           "CHANGE_EXPECTED": _json(expected) if expected is not None else "",
+           "CHANGE_STOPPED_AT": stopped or "",
+           "CHANGE_CHECK_EXPECT": _json((entry or {}).get("expect") or {})}
+    env.update(move or {})
+    return env
+
+
+def _event_instant(text):
+    """An event's `at` (ISO 8601 with its offset) as an aware UTC datetime."""
+    moment = datetime.datetime.fromisoformat(str(text))
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
+    return moment.astimezone(datetime.timezone.utc)
+
+
+def set_edits(events, server):
+    """[(instant, {setting: value})] of each `done` edit of `server`'s
+    parameter set in `events` (oldest first): a `set-param` or the GM's
+    `params`, its settings from its request event, its time its outcome's."""
+    asked = {}
+    out = []
+    for e in events:
+        if e.get("verb") not in SET_VERBS or e.get("server") != server:
+            continue
+        if e.get("event") == "request":
+            args = e.get("args") or {}
+            if e.get("verb") == "set-param":
+                asked[e.get("request")] = {args.get("setting"): args.get("value")}
+            elif isinstance(args.get("set"), dict):
+                asked[e.get("request")] = dict(args["set"])
+        elif e.get("event") == "outcome" and e.get("outcome") == requests.DONE \
+                and e.get("request") in asked:
+            out.append((_event_instant(e.get("at")), asked.pop(e.get("request"))))
+    return out
+
+
+def replay_set(initial, edits, handover, default_prefix=model.DEFAULT_LOG_LINE_PREFIX):
+    """W2 §2.10's replay of a managed source's parameter set from the
+    hand-over: (spans, breaches, prefixes). `initial` the set at the
+    hand-over (the scenario's `set` and planted `pending`), `edits`
+    `set_edits`' (an edit before the hand-over counts as at it). Spans:
+    [(start, end or None)] the set held the switch on; breaches: [(instant,
+    value)] each moment it held a `log_min_messages` above `log` with the
+    switch on; prefixes: each `log_line_prefix` in force, oldest first."""
+    current = dict(initial)
+    spans, breaches, prefixes = [], [], []
+    held = [None]                   # the breaching value in force, None when none
+
+    def look(at):
+        on = model.switch_on(current.get(model.REPLICATION_SWITCH))
+        if on and not (spans and spans[-1][1] is None):
+            spans.append((at, None))
+        elif not on and spans and spans[-1][1] is None:
+            spans[-1] = (spans[-1][0], at)
+        level = current.get("log_min_messages")
+        breach = str(level) if on and level is not None and (
+            model.log_min_messages_problem(level) or "").endswith(" is above log") else None
+        if breach is not None and breach != held[0]:
+            breaches.append((at, breach))
+        held[0] = breach
+        prefix = current.get("log_line_prefix")
+        prefix = default_prefix if prefix is None else str(prefix)
+        if prefix not in prefixes:
+            prefixes.append(prefix)
+
+    edits = list(edits)
+    while edits and handover is not None and edits[0][0] <= handover:
+        current.update(edits.pop(0)[1])
+    look(handover)
+    for at, settings in edits:
+        current.update(settings)
+        look(at)
+    return spans, breaches, prefixes
+
+
+def _iso(moment):
+    return aging.iso(moment) if moment is not None else ""
+
+
+def move_env(scenario, change, ldir, st):
+    """W2 §2.10's variables of a provider-move's checks; {} for another kind."""
+    if change.get("kind") != model.PROVIDER_MOVE:
+        return {}
+    handover = aging.handover_instant(st)
+    env = {"CHANGE_DIRECTION": change.get("direction") or "",
+           "CHANGE_KEEP": _json(list((change.get("constraints") or {}).get("keep") or [])),
+           "CHANGE_HANDOVER_AT": _iso(handover),
+           "CHANGE_SWITCH_SPANS": "", "CHANGE_SET_BREACHES": "", "CHANGE_LOG_PREFIXES": ""}
+    source = (change.get("from") or {}).get("node")
+    node = next((n for n in scenario.nodes if n.get("name") == source), None)
+    server = (node or {}).get("provider") or {}
+    if server.get("kind") != model.MANAGED_DB:
+        return env
+    params = server.get("parameters") or {}
+    initial = {**(params.get("set") or {}), **(params.get("pending") or {})}
+    edits = set_edits(requests.read_events(Path(ldir) / provider.EVENTS_FILE), source)
+    spans, breaches, prefixes = replay_set(initial, edits, handover)
+    env["CHANGE_SWITCH_SPANS"] = " ".join(f"{_iso(a)}/{_iso(b) if b else 'now'}"
+                                          for a, b in spans)
+    env["CHANGE_SET_BREACHES"] = "; ".join(f"{_iso(a)} {v}" for a, v in breaches)
+    env["CHANGE_LOG_PREFIXES"] = "\n".join(prefixes)
+    return env
 
 
 def read_line(cid, script, returncode, lines):
@@ -157,8 +274,10 @@ def run(scenario_dir, playground, scenario, impl, ldir, st, docker, planned, now
                 refused = f"the reference migration could not rerun: {exc}"
             if refused is None and expected is None:
                 refused = "the reference migration left no run"
-        env = change_env(change, expected, stopped)
-        for script, node, text in entries:
+        move = move_env(scenario, change, ldir, st)
+        for index, (script, node, text) in enumerate(entries):
+            env = change_env(change, expected, stopped, (change.get("end_state") or [])[index],
+                             move)
             if refused is not None:
                 lines.append(ChangeLine(cid, script, "error", refused))
                 continue
