@@ -16,7 +16,17 @@ as `function(ctx, request) -> requests.Outcome`, and the hooks
   formula's value computed for the type with the formula after `#
   fogbank:`), then the fill's GM-marked lines (`# gm: <tag>`, spec D694),
   last so they win while they stand. Rewriting the set keeps them; the set
-  never shows them.
+  never shows them. Between the marks and the set, the provider's own
+  lines (`# provider: switch|default`, v1.3 capture W2 §2.2): what the
+  replication switch writes, the slot bounds' defaults while it is on, and
+  the default `log_line_prefix`, so the set's own values win over them.
+- **v1.3's rules** (master spec 6.1, 6.4; W2 §2.2, §2.3): the switch and
+  the slot bounds within the provider's envelope, `log_line_prefix`
+  keeping a timestamp and `%u`, `log_min_messages` at most `log` while the
+  switch is on, the switch off refused while a logical slot or a
+  replication role exists; the master user's `SET` on `log_min_messages`
+  revoked in the edit turning the switch on, granted back turning it off.
+  The switch is `pending` while one of its lines waits for a restart.
 - **An edit** (`set-param`, the GM's `params`, `enable-extension`): the
   setting on the modifiable list (`model.modifiable_setting`, for the
   server's live set and extensions), its value within the node's knob
@@ -60,6 +70,17 @@ ALTER_SYSTEM_LINE = "allow_alter_system = off"
 MARK = "# fogbank: "
 FORMULA_MARK = "  # fogbank: "
 GM_MARK = "  # gm: "
+PROVIDER_MARK = "  # provider: "    # the provider's own lines (v1.3 capture W2 §2.2)
+SWITCH_TAG, DEFAULT_TAG = "switch", "default"
+# What the replication switch writes (v1.3 master spec 6.1; capture W2 §2.2).
+SWITCH_ON_LINES = (("wal_level", "logical"), ("max_wal_senders", "10"),
+                   ("max_replication_slots", "10"))
+SWITCH_OFF_LINES = (("wal_level", "replica"),)
+SWITCH = model.REPLICATION_SWITCH
+MASTER_GROUP = "fogbank_admin"      # the master user's group, which holds its SET grants
+LOG_MIN_MESSAGES = "log_min_messages"
+LOG_LINE_PREFIX = "log_line_prefix"
+PREFIX_REFUSAL = "log_line_prefix must keep %m or %t, and %u, on a managed server"
 WAITING = "waiting"
 DEFAULT_DATABASE = "postgres"
 MASTER_USER = "admin"
@@ -76,7 +97,8 @@ EXTENSION_GRANTS = {"pg_stat_statements": ("pg_stat_statements_reset",)}
 STATUS_TIMEOUT = 60
 AVAILABLE, MODIFYING, PENDING_REBOOT = "available", "modifying", "pending reboot"
 _MIB = 1024 ** 2
-_LINE_RE = re.compile(r"^([a-z_][a-z0-9_.]*) = '((?:[^']|'')*)'(?:  # (fogbank|gm): (.*))?$")
+_LINE_RE = re.compile(
+    r"^([a-z_][a-z0-9_.]*) = '((?:[^']|'')*)'(?:  # (fogbank|gm|provider): (.*))?$")
 _NUMBER_RE = re.compile(r"^-?[0-9]+(?:\.[0-9]+)?$")
 
 
@@ -91,6 +113,7 @@ class Include:
     params: list = field(default_factory=list)       # [[name, value as set]], in order
     extensions: list = field(default_factory=list)   # [[name, database or None, waiting]]
     gm: list = field(default_factory=list)           # [[name, value, tag]]: the fill's lines
+    provider: list = field(default_factory=list)     # [[name, value, tag]]: the provider's own
 
     def value(self, name):
         return next((v for n, v in self.params if n == name), None)
@@ -105,7 +128,7 @@ class Include:
     def copy(self):
         return Include(self.game, self.type, self.pending_planted,
                        [list(p) for p in self.params], [list(e) for e in self.extensions],
-                       [list(g) for g in self.gm])
+                       [list(g) for g in self.gm], [list(p) for p in self.provider])
 
 
 def _quote(value):
@@ -155,6 +178,8 @@ def parse_include(text):
         name, value = m.group(1), m.group(2).replace("''", "'")
         if m.group(3) == "gm":
             inc.gm.append([name, value, m.group(4)])
+        elif m.group(3) == "provider":
+            inc.provider.append([name, value, m.group(4)])
         elif m.group(3) == "fogbank":
             inc.params.append([name, m.group(4)])
         else:
@@ -164,7 +189,9 @@ def parse_include(text):
 
 def include_text(inc, stype):
     """The include's text, its formulas computed for `stype` (the type
-    recorded with them); the GM lines last."""
+    recorded with them): the marks, the provider's lines, the set, the GM
+    lines last (v1.3 capture W2 §2.2), so the set wins over the provider's
+    defaults and the GM's fill over all."""
     lines = [HEADER, ALTER_SYSTEM_LINE]
     if inc.game:
         lines.append(f"{MARK}game {inc.game}")
@@ -174,6 +201,8 @@ def include_text(inc, stype):
     for name, database, waiting in inc.extensions:
         lines.append(f"{MARK}extension {name} {database or '-'}" + (f" {WAITING}" if waiting
                                                                     else ""))
+    for name, value, tag in inc.provider:
+        lines.append(f"{name} = {_quote(value)}{PROVIDER_MARK}{tag}")
     for name, value in inc.params:
         if fogbank.is_formula(value):
             lines.append(f"{name} = {_quote(computed(value, stype))}{FORMULA_MARK}{value}")
@@ -197,16 +226,23 @@ class Status:
     databases: list
     logs: list                      # [{file, bytes, modified (UTC)}], oldest first
     log_dir: str                    # the log directory's absolute path
+    slots: list = field(default_factory=list)   # [{slot, type, database, active,
+                                                #   retained_bytes, wal_status}], temporary none
+    roles: list = field(default_factory=list)   # the replication roles (fogbank_repl_%), by name
 
 
 STATUS_SETTINGS = ("shared_buffers", "wal_buffers", "shared_preload_libraries")
+REPLICATION_ROLE_PREFIX = "fogbank_repl_"
+_ROLE_LIKE = REPLICATION_ROLE_PREFIX.replace("_", "\\_") + "%"
 _PG_UNITS = {"B": 1, "kB": 1024, "8kB": 8192, "16kB": 16384, "MB": _MIB, "16MB": 16 * _MIB}
 
 
 def status_sql():
     """One JSON line: the include, the pending names, the include's
     errors, the settings shared memory reads, the databases, the log
-    files (pg_ls_logdir()'s, missing directory none)."""
+    files (pg_ls_logdir()'s, missing directory none); the slots but
+    temporary ones and the provider's replication roles (v1.3 capture W2
+    §2.2, §2.7)."""
     from .inject import UNSEEN_SQL
     names = ", ".join(_quote(n) for n in STATUS_SETTINGS)
     logdir = ("CASE WHEN pg_catalog.current_setting('log_directory') LIKE '/%' "
@@ -225,6 +261,16 @@ def status_sql():
             "'databases', (SELECT COALESCE(pg_catalog.json_agg(datname ORDER BY datname), '[]') "
             "FROM pg_catalog.pg_database WHERE NOT datistemplate), "
             f"'log_dir', {logdir}, "
+            "'slots', (SELECT COALESCE(pg_catalog.json_agg(pg_catalog.json_build_object("
+            "'slot', slot_name, 'type', slot_type, 'database', database, 'active', active, "
+            "'retained_bytes', CASE WHEN restart_lsn IS NULL THEN NULL ELSE "
+            "pg_catalog.pg_wal_lsn_diff(CASE WHEN pg_catalog.pg_is_in_recovery() "
+            "THEN pg_catalog.pg_last_wal_replay_lsn() ELSE pg_catalog.pg_current_wal_lsn() END, "
+            "restart_lsn)::bigint END, 'wal_status', wal_status) ORDER BY slot_name), '[]') "
+            "FROM pg_catalog.pg_replication_slots WHERE NOT temporary), "
+            "'roles', (SELECT COALESCE(pg_catalog.json_agg(rolname ORDER BY rolname), '[]') "
+            f"FROM pg_catalog.pg_roles WHERE rolname LIKE {_quote(_ROLE_LIKE)} "
+            "AND rolreplication), "
             "'logs', (SELECT COALESCE(pg_catalog.json_agg(pg_catalog.json_build_object("
             "'file', f, 'bytes', s.size, 'modified', pg_catalog.to_char(s.modification AT TIME "
             "ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS')) ORDER BY s.modification, f), '[]') "
@@ -252,7 +298,8 @@ def parse_status(text):
     return Status(parse_include(include), include, set(data.get("pending") or []),
                   [tuple(e) for e in data.get("errors") or []], settings,
                   list(data.get("databases") or []), list(data.get("logs") or []),
-                  data.get("log_dir") or "")
+                  data.get("log_dir") or "", list(data.get("slots") or []),
+                  list(data.get("roles") or []))
 
 
 def reload_line(paths):
@@ -403,6 +450,102 @@ def check_shared_memory(inc, stype, running):
                                f"{stype}")
 
 
+# --- The replication switch and the log rules (v1.3 master spec 6.1, 6.4; W2 §2.2, §2.3) ---
+
+def _storage(node):
+    return ((node.get("provider") or {}).get("storage") or {}).get("size")
+
+
+def _engine(ctx):
+    return localimpl.node_engine(ctx.impl, ctx.server, ctx.scenario)
+
+
+def provider_lines(inc, storage, engine):
+    """The provider's lines for the set `inc` holds (W2 §2.2): the default
+    prefix as it stands (written once, by `initialize`), then the switch's
+    lines, then, while the switch is on, each slot bound's default the set
+    names no value for. `engine` a callable giving the node's engine id."""
+    kept = [list(p) for p in inc.provider if p[2] == DEFAULT_TAG and p[0] == LOG_LINE_PREFIX]
+    switch = inc.value(SWITCH)
+    if switch is None:
+        return kept
+    if not model.switch_on(switch):
+        return kept + [[n, v, SWITCH_TAG] for n, v in SWITCH_OFF_LINES]
+    lines = kept + [[n, v, SWITCH_TAG] for n, v in SWITCH_ON_LINES]
+    if inc.value(model.SLOT_KEEP_SIZE) is None:
+        lines.append([model.SLOT_KEEP_SIZE, f"{model.parse_size(storage) // 4 // _MIB}MB",
+                      DEFAULT_TAG])
+    if inc.value(model.SLOT_IDLE_TIMEOUT) is None \
+            and model._engine_key(engine()) >= model._engine_key(model.SLOT_IDLE_TIMEOUT_SINCE):
+        lines.append([model.SLOT_IDLE_TIMEOUT, "1d", DEFAULT_TAG])
+    return lines
+
+
+def _with_provider_lines(ctx, inc):
+    inc.provider = provider_lines(inc, _storage(ctx.node), lambda: _engine(ctx))
+    return inc
+
+
+def switch_state(st):
+    """`applied`, or `pending` while a name of the switch's lines waits for
+    a restart (the switch itself is a placeholder PostgreSQL never marks)."""
+    names = {n for n, _, tag in st.include.provider if tag == SWITCH_TAG}
+    return "pending" if names & st.pending else "applied"
+
+
+def pending_names(st):
+    """The set's names pending a reboot, the switch counted by its lines."""
+    pending = {name for name, _ in st.include.params} & st.pending
+    if st.include.value(SWITCH) is not None and switch_state(st) == "pending":
+        pending.add(SWITCH)
+    return pending
+
+
+def check_replication(ctx, st, after, settings):
+    """`requests.Refusal` for an edit of `settings` the switch's envelope,
+    the log rules or the server's slots and roles refuse (W2 §2.2, §2.3),
+    judging the set as the edit would leave it (`after`)."""
+    for name, value in settings.items():
+        if name in (SWITCH, model.SLOT_KEEP_SIZE, model.SLOT_IDLE_TIMEOUT):
+            engine = _engine(ctx) if name == model.SLOT_IDLE_TIMEOUT else None
+            problem = model.replication_setting_problem(name, value, engine, _storage(ctx.node))
+            if problem is not None:
+                raise requests.Refusal(f"{name}: {_text_value(value)} {problem}")
+    if LOG_LINE_PREFIX in settings and model.log_prefix_problem(settings[LOG_LINE_PREFIX]):
+        raise requests.Refusal(PREFIX_REFUSAL)
+    switch = after.value(SWITCH)
+    level = after.value(LOG_MIN_MESSAGES)
+    if switch is not None and model.switch_on(switch) and level is not None \
+            and model.log_min_messages_problem(level) is not None:
+        if LOG_MIN_MESSAGES in settings:
+            raise requests.Refusal(f"{LOG_MIN_MESSAGES}: at most log while logical replication "
+                                   "is on")
+        if SWITCH in settings:
+            raise requests.Refusal(f"{LOG_MIN_MESSAGES} is {_text_value(level)}, above log: set "
+                                   "it to log or below before turning logical replication on")
+    if SWITCH in settings and not model.switch_on(settings[SWITCH]):
+        if any(s.get("type") == "logical" for s in st.slots):
+            raise requests.Refusal(f"logical slots exist on {ctx.server}: drop them first")
+        if st.roles:
+            raise requests.Refusal(f"replication roles exist on {ctx.server}: drop them first")
+
+
+def master_set_sql(on):
+    """The master user's SET on log_min_messages: revoked while the switch is
+    on, granted back (no grant option) when it is off (W2 §2.3)."""
+    if on:
+        return f"REVOKE SET ON PARAMETER {LOG_MIN_MESSAGES} FROM {MASTER_GROUP};\n"
+    return f"GRANT SET ON PARAMETER {LOG_MIN_MESSAGES} TO {MASTER_GROUP};\n"
+
+
+def _master_set(server, on):
+    r = server.sql(master_set_sql(on), DEFAULT_DATABASE)
+    if r.returncode != 0:
+        from .inject import psql_error_line
+        raise GmError(f"{'REVOKE' if on else 'GRANT'} SET ON PARAMETER {LOG_MIN_MESSAGES}: "
+                      f"{psql_error_line(r)}")
+
+
 # --- Applying a set --------------------------------------------------------------------
 
 def _apply(server, before, after, stype):
@@ -420,7 +563,7 @@ def _apply(server, before, after, stype):
 
 
 def _final_status(ctx, st):
-    pending = {name for name, _ in st.include.params} & st.pending
+    pending = pending_names(st)
     ctx.status(PENDING_REBOOT if pending else AVAILABLE)
     return pending
 
@@ -433,14 +576,17 @@ def _set(ctx, settings):
     for name, value in settings.items():
         check_setting(ctx.node, after, name, value, ctx.type)
         after.set(name, value)
+    check_replication(ctx, st, after, settings)
     check_shared_memory(after, ctx.type, st.settings)
+    _with_provider_lines(ctx, after)
     names = ", ".join(settings)
     ctx.status(MODIFYING, f"modifying {names}")
     try:
         st = _apply(server, st.text, after, ctx.type)
+        if SWITCH in settings:
+            _master_set(server, model.switch_on(settings[SWITCH]))
     except BaseException:
-        ctx.status(AVAILABLE if not (st.pending & set(n for n, _ in st.include.params))
-                   else PENDING_REBOOT)
+        ctx.status(PENDING_REBOOT if pending_names(st) else AVAILABLE)
         raise
     pending = _final_status(ctx, st)
     if len(settings) == 1:
@@ -522,8 +668,7 @@ def enable_extension(ctx, request):
             _create(server, name, database)
         st = _apply(server, st.text, after, ctx.type)
     except BaseException:
-        ctx.status(PENDING_REBOOT if st.pending & {n for n, _ in st.include.params}
-                   else AVAILABLE)
+        ctx.status(PENDING_REBOOT if pending_names(st) else AVAILABLE)
         raise
     pending = _final_status(ctx, st)
     where = f" in {database}" if database else ""
@@ -572,13 +717,19 @@ def initialize(ctx):
                                     for e in (ctx.node.get("provider") or {}).get("extensions")
                                     or []],
                         gm=inc.gm)
+        if fresh.value(LOG_LINE_PREFIX) is None:
+            # the provider's default prefix, written once a game (W2 §2.2)
+            fresh.provider = [[LOG_LINE_PREFIX, model.DEFAULT_LOG_LINE_PREFIX, DEFAULT_TAG]]
+        _with_provider_lines(ctx, fresh)
         for name, _, waiting in fresh.extensions:
             if not waiting:
                 _create(server, name, None)
         st = _apply(server, st.text, fresh, ctx.type)
-        if {n for n, _ in fresh.params} & st.pending:
+        if pending_names(st):
             server.restart()
             st = server.status()
+        if fresh.value(SWITCH) is not None:
+            _master_set(server, model.switch_on(fresh.value(SWITCH)))
         inc = st.include
     _WRITTEN.add(key)
     if not pending or inc.pending_planted:
@@ -589,7 +740,10 @@ def initialize(ctx):
     for name, value in pending.items():
         after.set(name, value)
     after.pending_planted = True
+    _with_provider_lines(ctx, after)
     _apply(server, st.text, after, ctx.type)
+    if SWITCH in pending:
+        _master_set(server, model.switch_on(pending[SWITCH]))
     return True
 
 
@@ -625,10 +779,11 @@ def server_state(ctx):
     _OTHER_TYPE[key] = other
     st = _resolve_waiting(server, st, ctx.type)
     parameters = []
+    pending = pending_names(st)
     for name, value in st.include.params:
         parameters.append({"name": name, "value": value, "computed": computed(value, ctx.type),
                            "context": "static" if name in model.STATIC_SETTINGS else "dynamic",
-                           "state": "pending" if name in st.pending else "applied"})
+                           "state": "pending" if name in pending else "applied"})
     return {"parameters": parameters,
             "pending_reboot": [p["name"] for p in parameters if p["state"] == "pending"],
             "extensions": [{"name": n, "database": d} for n, d, _ in st.include.extensions],

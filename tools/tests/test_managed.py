@@ -27,7 +27,12 @@ UTC = datetime.timezone.utc
 GAME = "fixture-fogbank-0a1b2c"
 PATHS = ("/usr/lib/postgresql/19/bin", "/var/lib/postgresql/19/data")
 SEED = {"shared_buffers": "256MB", "work_mem": "4MB", "max_connections": "100",
-        "shared_preload_libraries": "", "wal_buffers": "-1"}
+        "shared_preload_libraries": "", "wal_buffers": "-1", "wal_level": "replica",
+        "max_wal_senders": "10", "max_replication_slots": "10"}
+# What PostgreSQL applies only at a restart: the list's static settings but the switch, a
+# placeholder it never marks pending (v1.3 capture W2 §2.2), and the switch's three.
+STATIC = tuple(n for n in model.STATIC_SETTINGS if n != model.REPLICATION_SWITCH) + (
+    "wal_level", "max_wal_senders", "max_replication_slots")
 _MIB = 1024 ** 2
 
 
@@ -51,6 +56,8 @@ class FakeServer:
         self.log_files = {"postgresql-2026-11-24_000000.log": b"LOG:  ready\n"}
         self.delivered = []
         self.sql_fails = False
+        self.slots = []
+        self.roles = []
 
     def file_values(self):
         values = {}
@@ -65,12 +72,12 @@ class FakeServer:
 
     def reload(self):
         for name, value in self.effective().items():
-            if name not in model.STATIC_SETTINGS and value != "banana":
+            if name not in STATIC and value != "banana":
                 self.running[name] = value
 
     def status(self):
         eff = self.effective()
-        pending = {n for n in model.STATIC_SETTINGS if n in eff and eff[n] != self.running.get(n)}
+        pending = {n for n in STATIC if n in eff and eff[n] != self.running.get(n)}
         errors = [(n, managed.NOT_APPLIED) for n, v in self.file_values().items()
                   if v == "banana" or n in pending]
         settings = {"shared_buffers": model.pg_value(self.running["shared_buffers"])[1],
@@ -79,7 +86,8 @@ class FakeServer:
                     "shared_preload_libraries": self.running["shared_preload_libraries"]}
         settings = {k: int(v) if isinstance(v, float) else v for k, v in settings.items()}
         return managed.Status(managed.parse_include(self.text), self.text, pending, errors,
-                              settings, list(self.databases), list(self.logs), "/pg/log")
+                              settings, list(self.databases), list(self.logs), "/pg/log",
+                              [dict(s) for s in self.slots], list(self.roles))
 
     def write(self, text):
         self.writes.append(text)
@@ -108,6 +116,7 @@ class ManagedTest(unittest.TestCase):
 
     def setUp(self):
         self.node = db_node()
+        self.engine = "19"
         self.stage = "handed-over"
         self.fake_game = False
         self.clean_restart = None
@@ -126,8 +135,10 @@ class ManagedTest(unittest.TestCase):
 
     def context(self, stype="mem.m"):
         timeline = {"virtual_t0": "2026-11-24T00:00:00Z"} if self.fake_game else {}
+        nodes = {"db": {"brick": {"id": "postgres", "version": "0.8.0", "engine": self.engine}}}
         return types.SimpleNamespace(
-            ldir="/tmp/no-such-game", impl={"game_id": GAME, localimpl.TIMELINE: timeline},
+            ldir="/tmp/no-such-game", impl={"game_id": GAME, localimpl.TIMELINE: timeline,
+                                            "nodes": nodes},
             scenario=None, server="db", node=self.node, kind="managed-db", type=stype,
             zone="host-1", bastion="bastion", docker=None,
             now=lambda: datetime.datetime(2026, 11, 24, 15, 30, tzinfo=UTC), exec=None,
@@ -372,6 +383,179 @@ class TestExtensions(ManagedTest):
 
 
 # --- The hooks (W2 §7) -------------------------------------------------------------------
+
+# --- The replication switch and the log rules (v1.3 master spec 6.1, 6.4; W2 §2.2, §2.3) ---
+
+SWITCH = "fogbank.logical_replication"
+REVOKE = "REVOKE SET ON PARAMETER log_min_messages FROM fogbank_admin;\n"
+GRANT = "GRANT SET ON PARAMETER log_min_messages TO fogbank_admin;\n"
+
+
+def provider_lines(text):
+    return [line for line in text.splitlines() if "  # provider: " in line]
+
+
+class TestReplicationSwitch(ManagedTest):
+
+    def setUp(self):
+        super().setUp()
+        self.initialized()
+
+    def sql_sent(self):
+        return [sql for _, sql in self.server.sqls]
+
+    def test_on_writes_its_lines_and_the_bounds_pending_reboot(self):
+        outcome = self.set_param(SWITCH, "on")
+        self.assertEqual(outcome.message, f"{SWITCH} set to on, pending reboot")
+        self.assertEqual(provider_lines(self.server.text), [
+            "log_line_prefix = '%m [%p]: user=%u,db=%d,app=%a,client=%h '  # provider: default",
+            "wal_level = 'logical'  # provider: switch",
+            "max_wal_senders = '10'  # provider: switch",
+            "max_replication_slots = '10'  # provider: switch",
+            "max_slot_wal_keep_size = '5120MB'  # provider: default",      # 20G / 4
+            "idle_replication_slot_timeout = '1d'  # provider: default"])
+        self.assertIn(f"{SWITCH} = 'on'", self.server.text.splitlines())
+        self.assertEqual(self.statuses[-1], ("pending reboot", ""))
+        self.assertEqual(self.sql_sent(), [REVOKE])            # at the edit, not the reboot
+        state = self.state()
+        self.assertEqual(state["pending_reboot"], [SWITCH])
+        entry = next(p for p in state["parameters"] if p["name"] == SWITCH)
+        self.assertEqual((entry["value"], entry["context"], entry["state"]),
+                         ("on", "static", "pending"))
+        self.assertNotIn("wal_level", [p["name"] for p in state["parameters"]])
+        self.server.restart()
+        self.assertEqual(self.server.running["wal_level"], "logical")
+        self.assertEqual(self.state()["pending_reboot"], [])
+
+    def test_the_providers_lines_sit_before_the_set(self):
+        self.set_param(SWITCH, "on")
+        lines = self.server.text.splitlines()
+        self.assertLess(lines.index("wal_level = 'logical'  # provider: switch"),
+                        lines.index("shared_buffers = '256MB'  # fogbank: {memory}/4"))
+        self.assertGreater(lines.index("wal_level = 'logical'  # provider: switch"),
+                           lines.index("# fogbank: extension pg_stat_statements -"))
+        inc = managed.parse_include(self.server.text)
+        self.assertNotIn("wal_level", [n for n, _ in inc.params])
+        self.assertEqual(managed.include_text(inc, "mem.m"), self.server.text)
+
+    def test_off_writes_replica_removes_the_bounds_and_grants_back(self):
+        self.set_param(SWITCH, "on")
+        self.server.restart()
+        self.server.sqls.clear()
+        outcome = self.set_param(SWITCH, "off")
+        self.assertEqual(outcome.message, f"{SWITCH} set to off, pending reboot")
+        self.assertEqual(provider_lines(self.server.text)[1:],
+                         ["wal_level = 'replica'  # provider: switch"])
+        self.assertEqual(self.sql_sent(), [GRANT])
+        self.server.restart()
+        self.assertEqual(self.state()["pending_reboot"], [])
+
+    def test_a_yaml_boolean_reads_as_on(self):
+        managed.set_params(self.ctx, self.request("params", set={SWITCH: True}))
+        self.assertIn(f"{SWITCH} = 'on'", self.server.text.splitlines())
+        self.assertIn("wal_level = 'logical'  # provider: switch", self.server.text.splitlines())
+
+    def test_no_idle_timeout_below_18(self):
+        self.engine = "17"
+        self.ctx = self.context()
+        self.set_param(SWITCH, "on")
+        self.assertNotIn("idle_replication_slot_timeout",
+                         " ".join(provider_lines(self.server.text)))
+        self.assertEqual(self.refused(lambda: self.set_param(
+            "idle_replication_slot_timeout", "2h")),
+            "idle_replication_slot_timeout: 2h does not exist on engine 17 (from 18)")
+
+    def test_the_players_bound_replaces_the_default_and_the_envelope_holds(self):
+        self.set_param(SWITCH, "on")
+        self.set_param("max_slot_wal_keep_size", "1GB")
+        self.assertNotIn("max_slot_wal_keep_size = '5120MB'  # provider: default",
+                         self.server.text.splitlines())
+        self.assertIn("max_slot_wal_keep_size = '1GB'", self.server.text.splitlines())
+        self.server.writes.clear()
+        for setting, value, reason in (
+                ("max_slot_wal_keep_size", "-1", "is -1 (unlimited), which the provider refuses"),
+                ("max_slot_wal_keep_size", "30GB", "lies above the server's allocated storage 20G"),
+                ("max_slot_wal_keep_size", "32MB", "lies below the envelope's min 64MB"),
+                ("idle_replication_slot_timeout", "0", "is not a time with a unit (1h, 1d)"),
+                ("idle_replication_slot_timeout", "8d", "lies above the envelope's max 7d"),
+                (SWITCH, "maybe", "is not on or off")):
+            self.assertEqual(self.refused(lambda: self.set_param(setting, value)),
+                             f"{setting}: {value} {reason}")
+        self.assertEqual(self.server.writes, [])
+
+    def test_off_refused_while_a_logical_slot_or_a_role_exists(self):
+        self.set_param(SWITCH, "on")
+        self.server.restart()
+        self.server.writes.clear()
+        self.server.slots = [{"slot": "sub", "type": "logical", "database": "shop",
+                              "active": False, "retained_bytes": 0, "wal_status": "reserved"}]
+        self.assertEqual(self.refused(lambda: self.set_param(SWITCH, "off")),
+                         "logical slots exist on db: drop them first")
+        self.server.slots = [dict(self.server.slots[0], type="physical")]
+        self.server.roles = ["fogbank_repl_shop"]
+        self.assertEqual(self.refused(lambda: self.set_param(SWITCH, "off")),
+                         "replication roles exist on db: drop them first")
+        self.assertEqual(self.server.writes, [])
+
+    def test_log_min_messages_bounded_at_log_while_on(self):
+        self.set_param("log_min_messages", "fatal")            # the switch off: any level
+        self.assertEqual(self.refused(lambda: self.set_param(SWITCH, "on")),
+                         "log_min_messages is fatal, above log: set it to log or below before "
+                         "turning logical replication on")
+        # judged whole: one edit lowering the level and turning the switch on
+        managed.set_params(self.ctx, self.request("params", set={"log_min_messages": "warning",
+                                                                 SWITCH: "on"}))
+        for value in ("panic", "fatal", "warning,checkpointer:fatal"):
+            self.assertEqual(self.refused(lambda: self.set_param("log_min_messages", value)),
+                             "log_min_messages: at most log while logical replication is on")
+        self.assertEqual(self.set_param("log_min_messages", "log").outcome, "done")
+
+    def test_log_line_prefix_keeps_a_timestamp_and_the_user(self):
+        for value in ("%t [%p] ", "user=%u ", "[%p] ", "%%t %%u "):
+            self.assertEqual(self.refused(lambda: self.set_param("log_line_prefix", value)),
+                             managed.PREFIX_REFUSAL)
+        self.assertEqual(self.set_param("log_line_prefix", "%t %u ").outcome, "done")
+        lines = self.server.text.splitlines()
+        # the players' prefix after the provider's default: theirs wins
+        self.assertLess(lines.index("log_line_prefix = '%m [%p]: user=%u,db=%d,app=%a,"
+                                    "client=%h '  # provider: default"),
+                        lines.index("log_line_prefix = '%t %u '"))
+
+    def test_a_failed_revoke_fails_the_edit(self):
+        self.server.sql_fails = True
+        with self.assertRaises(model.GmError):
+            self.set_param(SWITCH, "on")
+        self.assertEqual(self.statuses[-1], ("pending reboot", ""))
+
+
+class TestInitializeTheSwitch(ManagedTest):
+
+    def test_no_default_prefix_when_the_set_names_one(self):
+        self.node = dict(self.node, provider=dict(self.node["provider"], parameters={
+            "set": {"log_line_prefix": "%t %u "}}))
+        self.ctx = self.context()
+        managed.initialize(self.ctx)
+        self.assertEqual(provider_lines(self.server.text), [])
+
+    def test_a_set_holding_the_switch_on_is_applied_by_a_restart_and_revokes(self):
+        self.node = dict(self.node, provider=dict(self.node["provider"], parameters={
+            "set": {SWITCH: True}}))
+        self.ctx = self.context()
+        self.assertTrue(managed.initialize(self.ctx))
+        self.assertEqual(self.server.restarts, 1)
+        self.assertEqual(self.server.running["wal_level"], "logical")
+        self.assertIn(REVOKE, [sql for _, sql in self.server.sqls])
+        self.assertEqual(self.state()["pending_reboot"], [])
+
+    def test_a_planted_pending_switch_is_pending_reboot_and_revokes(self):
+        self.node = dict(self.node, provider=dict(self.node["provider"], parameters={
+            "set": {}, "pending": {SWITCH: "on"}}))
+        self.ctx = self.context()
+        self.assertTrue(managed.initialize(self.ctx))
+        self.assertEqual(self.server.restarts, 0)
+        self.assertEqual(self.state()["pending_reboot"], [SWITCH])
+        self.assertEqual([sql for _, sql in self.server.sqls][-1], REVOKE)
+
 
 class TestInitialize(ManagedTest):
 
