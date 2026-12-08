@@ -860,6 +860,7 @@ def initial_fogbank_state(scenario, impl, now):
                     for node in scenario.nodes if is_server(node)],
         "types": types,
         "storage": storage,
+        "transfer_out": {"per_gib": fogbank.transfer_out_per_gib(scale)},   # v1.3 W2 §2.9
         "events": [],
         "bill": None,
     }

@@ -13,7 +13,7 @@ use Exporter qw(import);
 our @EXPORT_OK = qw(
     state_path load_state valid_name server_named type_of money signed_money share
     gtime gday gib storage_used seconds memory_size event_detail events_newest
-    servers_of_kind
+    servers_of_kind replication_words transfer_out_words
 );
 
 # The state file (W2 §4.1). GM_FOGBANK_STATE points elsewhere for a test
@@ -163,6 +163,57 @@ sub event_detail {
         return $message ne '' ? "$status: $message" : $status;
     }
     return $message;
+}
+
+# replication_words <server>: a managed server's Replication block (v1.3
+# master spec 6.5; capture W2 §2.7, §2.9 of specs/versions/v1.3/
+# interfaces.md) in words, for the console and the CLI alike: a hash of
+# `switch` ("on", "off", either with " (pending reboot)"), `bounds`
+# ([name, value, "(default)" or "(set)"]), `roles` ([role, database,
+# destination, "yes" or "no"]) and `slots` ([slot, type, database, "yes"
+# or "no", retained WAL in MiB, status]); undef when the state has none.
+sub replication_words {
+    my ($s) = @_;
+    my $m = ref $s->{managed} eq 'HASH' ? $s->{managed} : {};
+    my $r = $m->{replication};
+    return undef unless ref $r eq 'HASH';
+    my $sw = ref $r->{switch} eq 'HASH' ? $r->{switch} : {};
+    my $switch = ($sw->{value} // '') eq 'on' ? 'on' : 'off';
+    $switch .= ' (pending reboot)' if ($sw->{state} // '') eq 'pending';
+    my $list = sub { grep { ref $_ eq 'HASH' } @{ ref $r->{$_[0]} eq 'ARRAY' ? $r->{$_[0]} : [] } };
+    my $yes = sub { $_[0] ? 'yes' : 'no' };
+    return {
+        switch => $switch,
+        bounds => [map { [_text($_->{name}), _text($_->{value}),
+                          ($_->{source} // '') eq 'set' ? '(set)' : '(default)'] } $list->('bounds')],
+        roles  => [map { [_text($_->{role}), _text($_->{database}), _text($_->{destination}),
+                          $yes->($_->{in_use})] } $list->('roles')],
+        slots  => [map { [_text($_->{slot}), _text($_->{type}), _text($_->{database}),
+                          $yes->($_->{active}), wal_mib($_->{retained_bytes}), _text($_->{wal_status})] }
+                   $list->('slots')],
+    };
+}
+
+# wal_mib <bytes>: "12.3 MiB", "0 MiB"; a dash when unknown.
+sub wal_mib {
+    my ($b) = @_;
+    return "\x{2014}" unless defined $b && !ref $b && $b =~ /\A-?[0-9]+(?:\.[0-9]+)?\z/;
+    my $text = sprintf '%.1f', $b / 1024 / 1024;
+    $text =~ s/\.0\z//;
+    return "$text MiB";
+}
+
+sub _text { my ($v) = @_; return defined $v && !ref $v && $v ne '' ? $v : "\x{2014}" }
+
+# transfer_out_words <state>: data transfer out's rate (v1.3 master spec 8;
+# W2 §2.9), "Data transfer out (leaving Fogbank): 0.08 € a GiB, not
+# metered"; undef when the state has no rate.
+sub transfer_out_words {
+    my ($state) = @_;
+    my $t = $state->{transfer_out};
+    return undef unless ref $t eq 'HASH' && defined $t->{per_gib} && !ref $t->{per_gib};
+    return 'Data transfer out (leaving Fogbank): ' . money($t->{per_gib}, $state->{currency})
+        . ' a GiB, not metered';
 }
 
 sub _plain {

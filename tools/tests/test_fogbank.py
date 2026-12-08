@@ -166,6 +166,26 @@ class TestPrice(unittest.TestCase):
                 fogbank.price(*args)
 
 
+class TestTransferOut(unittest.TestCase):
+    """Data transfer out's rate (v1.3 master spec 8; capture W2 §2.9)."""
+
+    def test_0_08_a_gib_before_price_scale(self):
+        self.assertEqual(fogbank.TRANSFER_OUT_PER_GIB, Fraction(2, 25))
+        self.assertEqual(fogbank.transfer_out_per_gib(1), 0.08)
+        self.assertEqual(fogbank.transfer_out_per_gib(None), 0.08)
+
+    def test_scaled_and_rounded_to_the_cent(self):
+        self.assertEqual(fogbank.transfer_out_per_gib(3), 0.24)
+        self.assertEqual(fogbank.transfer_out_per_gib(1.5), 0.12)
+        self.assertEqual(fogbank.transfer_out_per_gib("0.3"), 0.02)    # 0.024, half up
+        self.assertEqual(fogbank.transfer_out_per_gib("0.4375"), 0.04)  # 0.035, half up
+
+    def test_a_bad_scale_is_refused(self):
+        for scale in (0, -1, True, "lots"):
+            with self.subTest(scale), self.assertRaises(fogbank.FogbankError):
+                fogbank.transfer_out_per_gib(scale)
+
+
 class TestEvaluate(unittest.TestCase):
 
     def test_memory_formulas_in_megabytes(self):

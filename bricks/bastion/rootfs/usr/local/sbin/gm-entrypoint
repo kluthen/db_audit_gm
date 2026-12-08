@@ -36,7 +36,10 @@
 #      does not provide (data-policy.md, partners.md, data-register.md,
 #      network-overview.md, panel.md, mapping-v1.md, legacy-schema.sql,
 #      target-schema.sql) is skipped; creates ~/reports/, served by the
-#      front (v0.6 master spec 7.5);
+#      front (v0.6 master spec 7.5); 0.11.0 (v1.3 capture W2 §2.9): creates
+#      ~/panel/, ~/panel/app-passwords/ (the application team's password
+#      drop, W1 §1.5) and ~/fogbank/ (the replication roles' credentials,
+#      W2 §2.6), each player:player 0700, when absent;
 #   6. writes the player's ~/.ssh/id_ed25519 and ~/.pgpass from the secrets
 #      (v1.1: with the master user's secret, one `admin` line per managed-db
 #      server, master spec 7.2, spec D688, capture W2 §8);
@@ -332,6 +335,20 @@ if [ -L "$REPORTS_DIR" ] || [ ! -d "$REPORTS_DIR" ]; then
     install -d -o player -g player -m 0755 "$REPORTS_DIR"
     log "~/reports/ created"
 fi
+# ~/panel/, ~/panel/app-passwords/ and ~/fogbank/ (0.11.0; v1.3 W2 §2.9):
+# the players', made when absent, an existing one and its content left as
+# they are (a link is the players' own doing, never followed nor replaced:
+# nothing is made under a ~/panel that is a link or no directory).
+for dir in "$PLAYER_HOME/panel" "$PLAYER_HOME/panel/app-passwords" "$PLAYER_HOME/fogbank"; do
+    parent=${dir%/*}
+    if [ -L "$parent" ] || [ ! -d "$parent" ]; then
+        continue
+    fi
+    if [ ! -e "$dir" ] && [ ! -L "$dir" ]; then
+        install -d -o player -g player -m 0700 "$dir"
+        log "~/${dir#"$PLAYER_HOME"/}/ created"
+    fi
+done
 
 # --- 6. inner-hop key and ~/.pgpass, rewritten at every start ---------------
 if [ -L "$PLAYER_HOME/.ssh" ] || { [ -e "$PLAYER_HOME/.ssh" ] && [ ! -d "$PLAYER_HOME/.ssh" ]; }; then

@@ -63,7 +63,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.10.0                # the console, the fogbank CLI, pgBadger
+      version: 0.11.0                # the console, the fogbank CLI, pgBadger
                                     # (master spec 11)
     description: The integrator's jump host, where the staff open the Fogbank console.
     role: bastion

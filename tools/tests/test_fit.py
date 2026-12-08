@@ -42,7 +42,7 @@ POSTGRES_BUILD = (f"-t {POSTGRES} -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 "
                   "--build-arg PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 "
                   "--build-arg PG_CLUU_PACKAGE=5.0-1.pgdg13+1 "
                   "--build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 bricks/postgres")
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.10.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.11.0"
 M = 1024 ** 2
 # the fixture's two images on the default fake engine: the shared base once
 FIXTURE_IMAGES = BASE_LAYER[1] + 2 * OWN_LAYER_SIZE         # 278M
