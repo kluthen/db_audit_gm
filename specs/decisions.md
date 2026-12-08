@@ -1444,3 +1444,13 @@ Take the next number from `doc-ids`; no ID is reused.
   lock. The run orders are unchanged: wave 2 runs 3, then 4 and 6; wave
   3 runs 8, then 9 and 10. Now in:
   [build plan](versions/v1.3/build-plan.md) v4, waves and workflow deltas.
+- **D878 (2026-12-08, the wave driver under the owner's delegation,
+  chunk 6, 85110f34): three readings of the move's checks.** Within
+  bounds counts `BASE_BACKUP` and any `START_REPLICATION` or
+  `CREATE_REPLICATION_SLOT` without `LOGICAL` (`pg_receivewal` names no
+  `PHYSICAL`); move-ownership takes `public` left to `pg_database_owner`
+  as owned, array and row types following their base object;
+  move-within-bounds exits 2 on an unreadable physical-command line, a
+  move into managed, or an empty `CHANGE_HANDOVER_AT`; two known limits
+  noted. Now in: [v1.3 master spec](versions/v1.3/master-spec.md) 6.4, 9.2;
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §2.10.

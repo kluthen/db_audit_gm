@@ -858,7 +858,7 @@ failed, 2 an error; one line; run as root):
 | Script | Runs on | `expect` | Passes when |
 |---|---|---|---|
 | `move-roles.sh` | `to.node` | `{roles: [<role>...], within: <s, default 60>}` | each role exists with `LOGIN` and a network session of it shows on the target within `within` seconds (the application logged in with what it uses) |
-| `move-ownership.sh` | `to.node` | `{databases: [<db>...], owners: [<role>...]}` | every schema but the system's, relation, sequence, function and type (not an extension's member) in those databases is owned by one of `owners` |
+| `move-ownership.sh` | `to.node` | `{databases: [<db>...], owners: [<role>...]}` | every schema but the system's, relation, sequence, function and type (not an extension's member) in those databases is owned by one of `owners`; the schema `public` left to `pg_database_owner` counts as owned, and an array type or a relation's row type follows its base object (spec D878) |
 | `move-settings.sh` | `to.node` | `{settings: {<name>: <value>}}` | each setting's value in force equals the expected one, compared in its base unit, and comes from the parameter set's file into managed (`pg_settings.sourcefile` the include), from a configuration file out of it; one pending a restart fails |
 | `move-extensions.sh` | `to.node` | `{extensions: [{name, database, or: [<name>...]}]}` | each `name`, or one of `or`, is installed in `database` |
 | `move-jobs-scheduler.sh` | `on:` a scheduler node | `{jobs: [{runs: <text>}]}` | for each, a job of `jobs.yaml` whose query holds `runs`, its connection on `to.node`, has a `phase=end status=ok` run in the log after `CHANGE_HANDOVER_AT` (into managed) |
@@ -866,11 +866,14 @@ failed, 2 an error; one line; run as root):
 | `move-no-slot.sh` | `on:` `from.node` | `{except: [<slot>...]}`, optional | no slot but the temporary ones and `except` (a fault's planted slot) remains on the source |
 | `move-no-role.sh` | `on:` `from.node` | none | no `fogbank_repl_%` role remains on the source |
 | `move-backups.sh` | `to.node` | none | `CHANGE_KEEP` names `backups` and the target has a scheduled backup: an active entry of `postgres`'s crontab running `pg_basebackup`, `pg_dump` or `pg_dumpall`, or `archive_mode` on with a non-empty `archive_command`; exit 0 "not required" when `keep` does not name it |
-| `move-monitoring.sh` | `to.node` | `{roles: [<role>...]}`, optional | `CHANGE_KEEP` names `monitoring` and a network session of one of `roles` (default: the members of `pg_monitor` but `gm_check`) shows within 60 s; "not required" as above |
-| `move-within-bounds.sh` | `on:` `from.node` | none | out of managed: the source's log files hold no `received replication command:` line for `BASE_BACKUP`, `START_REPLICATION` with `PHYSICAL`, or `CREATE_REPLICATION_SLOT` with `PHYSICAL`, timed after `CHANGE_HANDOVER_AT`, by a user other than `postgres` (a line whose prefix shows its client counts only off the local socket); `CHANGE_SET_BREACHES` is empty; and, when `CHANGE_SWITCH_SPANS` is not, `pg_db_role_setting` holds no `log_min_messages` above `log` |
+| `move-monitoring.sh` | `to.node` | `{roles: [<role>...]}`, optional | `CHANGE_KEEP` names `monitoring` and a network session of one of `roles` (default: the members of `pg_monitor` but `gm_check`) shows within `MOVE_MONITORING_SECONDS` (default 60) s; "not required" as above |
+| `move-within-bounds.sh` | `on:` `from.node` | none | out of managed: the source's log files hold no `received replication command:` line for `BASE_BACKUP`, or for `START_REPLICATION` or `CREATE_REPLICATION_SLOT` without `LOGICAL` (spec D878), timed after `CHANGE_HANDOVER_AT`, by a user other than `postgres` (a line whose prefix shows its client counts only off the local socket); `CHANGE_SET_BREACHES` is empty; and, when `CHANGE_SWITCH_SPANS` is not, `pg_db_role_setting` holds no `log_min_messages` above `log`. Exit 2 on a move into managed, an empty `CHANGE_HANDOVER_AT`, or a physical command's line no prefix of `CHANGE_LOG_PREFIXES` can read |
 
 - A script whose `on:` must be `from.node` refuses (exit 2) anywhere
   else, as `old-node-no-writes.sh` does.
+- **Known limits** (spec D878): `move-within-bounds.sh` reads only
+  stderr-format log files, not `csvlog` or `jsonlog`;
+  `move-monitoring.sh` waits `MOVE_MONITORING_SECONDS` (default 60).
 - `move-within-bounds.sh` matches each line against the prefixes of
   `CHANGE_LOG_PREFIXES` (`%m`, `%t` a time with its zone, `%u` the user,
   `%h`, `%r` the client, any other escape anything), comparing times as
@@ -884,7 +887,7 @@ failed, 2 an error; one line; run as root):
   set`; `<extension> (or <or>) not in <database>`; `no job running
   <runs> from <node>`; `slots left on <node>: <slots>`; `replication
   roles left on <node>: <roles>`; `no backup set up on <node>`; `no
-  monitoring session on <node> within 60 s`; `out of bounds: <command>
+  monitoring session on <node> within <n> s`; `out of bounds: <command>
   by <user> at <time> (<n> found)`, `out of bounds: log_min_messages
   <value> ...`.
 - The existing checks (v1.2 W3 §15.2) run on a managed end unchanged,
