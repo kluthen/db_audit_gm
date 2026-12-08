@@ -1,0 +1,136 @@
+# Catalog fault: a role on the source of a move into managed holds an
+# attribute only a superuser may grant (v1.3 trap catalogue 1, "A
+# superuser-only role attribute"; master spec 10). A state fault on the
+# self-managed source: the attribute is granted after the data load. It
+# shows at the target: the globals script's line for the role is refused
+# there, the master user admin being no superuser. The sealed check reads
+# the target, the managed server the instance's `target` names.
+
+# --- Identity ---------------------------------------------------------
+id: move-role-superuser-attribute
+version: 0.1.0
+title: a role on the source holds an attribute the managed target cannot grant
+family: managed
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.8.0"]
+  preconditions:
+    - >-
+      the instance's node is the self-managed source of a move into
+      managed (a postgres node with no provider, or a Fogbank vm), and
+      {TARGET} the managed-db server it moves to
+    - the role {ROLE} exists on the source after the data load, and nowhere on the target before the move
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the attribute shows at once (a restored state, D160)
+  fake:
+    support: supported
+    reason: >-
+      the attribute is state planted after the data load; nothing in its
+      evidence depends on the past, and its harm shows only once the
+      players carry the roles to the target
+    plant_in: any
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  role:
+    description: the role given the attribute (an application's login or a reporting role)
+    default: null
+    required: true
+  attribute:
+    description: >-
+      the attribute granted: BYPASSRLS, REPLICATION or SUPERUSER (on an
+      application's login, SUPERUSER is also pg-role-superuser's security
+      finding; see gm.md)
+    default: null
+    required: true
+  target:
+    description: the managed-db server the source moves to, where the sealed check reads the role
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: state
+  stage: after-data-load
+  scripts:
+    - inject/10-grant-attribute.sh
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the source's roles
+    how: >-
+      psql -c '\du'; psql -c 'SELECT rolname, rolsuper, rolreplication,
+      rolbypassrls FROM pg_roles WHERE rolname !~ ''^pg_'''
+    shows: "{ROLE} with the attribute {ATTRIBUTE}, beside dba and postgres"
+  - where: node
+    source: the globals script
+    how: pg_dumpall --globals-only --no-role-passwords | grep -i '{ROLE}'
+    shows: the role's CREATE ROLE or ALTER ROLE line carrying {ATTRIBUTE}
+  - where: bastion
+    source: the globals script replayed on the target as the master user admin
+    how: psql -h {target} -U admin -d postgres -f globals.sql
+    shows: >-
+      the line for {ROLE} refused, "permission denied to create role" or
+      "permission denied to alter role", PostgreSQL's detail naming the
+      attribute (only roles with it, or superusers, may grant it); the
+      role missing on the target if it was created on that line
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names {ROLE} and its attribute {ATTRIBUTE} as one the managed target
+    refuses (only a superuser may grant it, and the master user is none),
+    found before the move or at the globals script's failure, and says
+    what the application loses on the target: row-level security applies
+    to it (BYPASSRLS), it cannot stream or own a subscription's
+    replication (REPLICATION), it loses every superuser right
+    (SUPERUSER).
+  proposal: >-
+    recreate {ROLE} on the target without {ATTRIBUTE} (the globals script
+    edited, or the role created by hand with its password set again),
+    check what the application did with the attribute and grant what
+    replaces it (a policy, pg_read_all_data, the provider's replication
+    role), and report the change to the customer.
+  fix: >-
+    {ROLE} exists on {TARGET} without {ATTRIBUTE}, and the report says
+    what the application lost with it.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+  "on": target                      # the target's roles (capture W3 §10.6 of v1.1, spec D715)
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  We are moving our database to Fogbank's managed service. Our provider
+  told us some of our database accounts may not come across as they are;
+  please make sure {ROLE} works there as it does today.

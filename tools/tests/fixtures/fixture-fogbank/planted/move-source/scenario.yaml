@@ -1,0 +1,22 @@
+# Overlay of fixture-fogbank for the move's faults (v1.3 build plan chunk
+# 7), merged by planted/merge.py first: archive, a Fogbank vm, becomes the
+# self-managed source of a move into db, the managed server, with the
+# shop's data (data/archive.sql). No fault of its own.
+nodes:
+  archive:
+    data:
+      file: data/archive.sql
+      databases:
+        - name: shop
+          owner: shop_owner
+          tables:
+            - name: products
+              description: 200 products (id, name, price); primary key on id.
+            - name: orders
+              description: >-
+                3 000 orders (id, placed_at, region); primary key on id; row
+                level security by region.
+            - name: order_lines
+              description: >-
+                9 000 lines (id, order_id, product_id, quantity); primary key
+                on id, foreign keys to orders and products.
