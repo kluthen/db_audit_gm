@@ -1,7 +1,7 @@
 # Roadmap
 
 The versions from the first milestone to the first release and beyond, as
-set out by the owner (D47), with v0.6 added on 2026-10-21 (D71) and v0.7 on 2026-11-19 (D549). Each version has its own page; a version's
+set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), and v1.3 opened on 2026-12-08 (D840). Each version has its own page; a version's
 master spec lands in its folder when it is consolidated, and its page
 says when the owner approves it. Everything after
 v0.1 is draft.
@@ -18,7 +18,13 @@ v0.1 is draft.
 | [v1.0](v1.0/README.md) | First release: the full pipeline scenario, reached through v0.2–v0.7 | released 2026-11-24 on the owner's word: tag `v1.0` on `main` `2a310a4`, published from `dev` `1dae627` (D674); v0.1–v0.7 plus the bastion's open access, `bastion` 0.8.0 (D675), and the game assistant's revision (D676); no master spec, build plan or gate of its own, its [gating](#v10-gating) carried to v1.1's release gate, then dropped (D838); [release notes](v1.0/README.md#release-notes); archive after the junior week (2026-11-27) |
 | [v1.1](v1.1/README.md) | Fogbank Cloud, the fictional cloud provider: servers with types, a managed database, the console and its budget page, capacity and cost faults (D625, D643) | master spec, access model and build plan approved 2026-11-24 (D678); building, wave by wave, from `dev` |
 | [v1.2](v1.2/README.md) | Several versions of a tool (a brick's engines, PostgreSQL 13 first), the players' control panel (requests to the customer's teams, buttons the GM's choice), change missions (measured downtime; replication set-up, a major upgrade, a schema-to-schema migration) (D644–D673, D677) | [master spec](v1.2/master-spec.md) and [access model](v1.2/access-model.md) approved 2026-11-24 (D670), kept as approved (D677); builds after v1.1; its overlaps re-read against v1.1 as built (D766–D772) and its [build plan](v1.2/build-plan.md) drafted 2026-12-03, awaiting the owner's approval |
-| v1.3 | Provider moves are to be discussed there (D677) | not opened |
+| [v1.3](v1.3/README.md) | Provider moves: a live database moved between self-managed PostgreSQL and Fogbank's managed database, either way, as a change mission; Fogbank's way out by logical replication behind a switch and a provider-made replication role; the application team's new password through the panel; egress as a planning figure (D677, D840–D853) | opened 2026-12-08 on the owner's ruling (D840–D852); [master spec](v1.3/master-spec.md), [access model](v1.3/access-model.md) and [trap catalogue](v1.3/trap-catalogue.md) consolidated the same day on branch `v1.3-spec`, **awaiting the owner's approval**; builds first (D851); no build plan yet |
+| v1.4 | PL/pgSQL, an optional module (research `research/plpgsql`) | master spec consolidated on branch `v1.4-spec`, awaiting the owner's approval; **builds after v1.3** and rebases on it (D851) |
+| v1.5 | Data pipelines around PostgreSQL (research `research/v1.5-engines`) | master spec consolidated on branch `v1.5-spec`, awaiting the owner's approval; **builds after v1.4** and rebases on v1.3 (D851) |
+
+**Build order (D851)**: v1.3, then v1.4, then v1.5. The v1.4 and v1.5
+pages and their decisions live on their branches until they rebase on
+v1.3; `dev` holds only these rows.
 
 **Beyond v1.0**:
 
@@ -113,10 +119,10 @@ replications, etc)."
 
 | Exercise | What the players do | Builds on |
 |---|---|---|
-| **A report on a spawned instance** | "run March's report now" on an instance spawned for the occasion, so the live setup is barely disturbed; possibly in v0.6, more probably v1.0 or after (D269); from v1.2 run on demand through the control panel on a node the scenario names, the spawned instance waiting for the provider (D665) | v0.5's periodic reports, their past periods planted (D265) |
+| **A report on a spawned instance** | "run March's report now" on an instance spawned for the occasion, so the live setup is barely disturbed; possibly in v0.6, more probably v1.0 or after (D269); from v1.2 run on demand through the control panel on a node the scenario names, the spawned instance waiting for the provider (D665), now for server lifecycle, a later version of its own (D852) | v0.5's periodic reports, their past periods planted (D265) |
 | **Major-version upgrades** | PostgreSQL from one major version to the next | v1.2: PostgreSQL 13 to 19, four methods, the pair image for `pg_upgrade` (D645, D656) |
 | **Hotfixes** | applying a minor release or a patch to a running setup | the bricks' pinned versions (formats.md, "Versions and pins"); after v1.2's engines |
-| **Moving providers** | migrating a database from one provider to another | the fictional cloud provider (D205, above): its managed database one end of a move, a self-hosted `postgres` node the other; the provider comes in v1.1 (branch `v1.1-fogbank-spec`); provider moves to be discussed at v1.3 (D671, D677; research `research/fake-cloud`, `specs/research/fake-cloud/`) |
+| **Moving providers** | migrating a database from one provider to another | the fictional cloud provider (D205, above): its managed database one end of a move, a self-hosted `postgres` node the other; the provider comes in v1.1 (branch `v1.1-fogbank-spec`); provider moves are [v1.3](v1.3/README.md), both directions, the target pre-provisioned and the source retired by a report (D671, D677, D840–D843; research `research/provider-moves`, `specs/research/provider-moves/`) |
 | **Setting up replication** | building a standby and its replication themselves | v0.5's replication, a standby mode of `postgres` the seed sets up (D250); setting it up becomes the exercise; v1.2's first change mission (D651) |
 
 The spawned instance and the provider meet: once a node's type and

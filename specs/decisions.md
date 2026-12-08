@@ -1259,3 +1259,67 @@ Take the next number from `doc-ids`; no ID is reused.
   hold however late the hand-over. Closes O373. Now in:
   [panel-interfaces.md](versions/v1.2/panel-interfaces.md#153-the-downtime-measure) §15.3, §15.4;
   [master spec](versions/v1.2/master-spec.md#74-downtime-the-objective-measured) 7.4.
+- **D840 (2026-12-08, the owner, "ok follow your recomendations i
+  agree", on PM-Q1): v1.3 is opened as provider moves, framing C: both
+  directions executed,** the plan-only form included, none of the server
+  lifecycle. The research record `research/provider-moves/` is closed.
+  Now in: [v1.3 master spec](versions/v1.3/master-spec.md) 1, 2;
+  [v1.3's page](versions/v1.3/README.md).
+- **D841 (2026-12-08, the owner, PM-Q2 as recommended): a move is
+  between self-managed PostgreSQL (no provider, or a `vm` server) and a
+  Fogbank managed server, either way;** managed to managed and a second
+  provider out. Now in: [master spec](versions/v1.3/master-spec.md) 5.1.
+- **D842 (2026-12-08, the owner, PM-Q3 as recommended): the target is
+  pre-provisioned by the scenario,** resizable by the players; no
+  server creation. Now in: [master spec](versions/v1.3/master-spec.md) 9.4.
+- **D843 (2026-12-08, the owner, PM-Q4 as recommended): the source is
+  retired by a report with its saving,** judged as a cost finding; no
+  delete action. Now in: [master spec](versions/v1.3/master-spec.md) 9.1, 9.3.
+- **D844 (2026-12-08, the owner, PM-Q5 as recommended): logical
+  replication is opened out of a managed server,** behind a static
+  switch and a replication grant, physical replication kept out; D853
+  rules the form after the prototype. Now in:
+  [master spec](versions/v1.3/master-spec.md) 6.
+- **D845 (2026-12-08, the owner, PM-Q6 as recommended): a panel action
+  through which the application team takes a new password,**
+  `set-app-password`; the applications' passwords are never handed to
+  the players. Now in: [master spec](versions/v1.3/master-spec.md) 7.
+- **D846 (2026-12-08, the owner, PM-Q7 as recommended): egress is a
+  data-transfer-out rate on the price list and budget page, a planning
+  figure, not metered,** with an exit waiver in Fogbank's documentation.
+  Now in: [master spec](versions/v1.3/master-spec.md) 8.
+- **D847 (2026-12-08, the owner, PM-Q8 as recommended): no migration
+  tool beyond PostgreSQL's own** (no DMS-like service, no pgcopydb).
+  Now in: [master spec](versions/v1.3/master-spec.md) 2.
+- **D848 (2026-12-08, the owner, PM-Q9 as recommended): no endpoint or
+  DNS alias;** `repoint-apps` and the players' pooler cover the cutover.
+  Now in: [master spec](versions/v1.3/master-spec.md) 2.
+- **D849 (2026-12-08, the owner, PM-Q10 as recommended): the location
+  trap is a catalogue row,** judged as a governance finding; no regions
+  in the provider. Now in: [trap catalogue](versions/v1.3/trap-catalogue.md) 3.
+- **D850 (2026-12-08, the owner, PM-Q11 as recommended): the example
+  scenario is played out of managed, in skerrow-ferries-cloud's world;
+  into managed is a short fixture.** Now in:
+  [master spec](versions/v1.3/master-spec.md) 11.
+- **D851 (2026-12-08, the owner, "v1.3 first, then 1.4 and 1.5", on
+  PM-Q12): the build order is v1.3, then v1.4, then v1.5.** Replaces the
+  research's "whichever is approved first builds first". v1.4 and v1.5
+  rebase on v1.3; v1.3 writes the shared logical-slot fault that v1.5
+  reuses. Now in: [roadmap](versions/README.md);
+  [master spec](versions/v1.3/master-spec.md) 10, 17.
+- **D852 (2026-12-08, the owner, PM-Q13 as recommended): server
+  lifecycle is a later version of its own, not numbered,** with a report
+  on a spawned instance and a managed major upgrade. Now in:
+  [master spec](versions/v1.3/master-spec.md) 19.
+- **D853 (2026-12-08, the owner's top-level session under the owner's
+  delegation, on the PM-Q5 prototype): logical replication out stays, with seven
+  mitigations:** `REPLICATION` only on a provider-made role; `pg_hba`
+  pinning it to one database and the destination, physical `reject`;
+  the SQL slot functions revoked, a drop-slot action; slot bounds;
+  `log_replication_commands` on, a physical command out of bounds and
+  checked at evaluation; the role revoked at the move's end; the
+  residual `BASE_BACKUP` path a known limit, no `.tech` entry. Why: the
+  prototype showed `pg_hba.conf` closes physical connections but not
+  physical commands on an open logical walsender. Closes O380. Now in:
+  [master spec](versions/v1.3/master-spec.md) 6.2–6.4;
+  [access model](versions/v1.3/access-model.md) 11.

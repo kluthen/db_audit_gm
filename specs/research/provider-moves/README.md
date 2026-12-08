@@ -1,5 +1,11 @@
 # Research: provider moves, v1.3 (D677, D671, D272)
 
+> **Closed 2026-12-08** (spec D840): the owner accepted every
+> recommendation except the build order, fixed as v1.3, v1.4, v1.5
+> (D840–D852); the PM-Q5 prototype settled by D853. Consolidated into
+> [v1.3's master spec](../../versions/v1.3/master-spec.md), which wins
+> where they differ. Kept as the working record until v1.3 is archived.
+
 Status: research, 2026-12-08, on branch `research/provider-moves`
 (from dev `04470bbc`). Research and objective-shaping only: no master
 spec, no build plan. The owner discusses it next. Nothing here takes a
