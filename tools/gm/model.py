@@ -3001,17 +3001,31 @@ def _check_postgres_seeds(nodes, bricks, sdir, out):
     local replication connection for postgres by peer or trust (the
     hand-over snapshot's pg_basebackup), replication left on in the
     settings, and a local line admitting gm_check by password or trust
-    before any line refusing it."""
+    before any line refusing it. On a managed-db server (v1.3 master spec
+    6.2, 6.4; capture W1 §1.2): no network line naming replication, and no
+    log_min_messages above log when the parameter set turns the replication
+    switch on."""
     for node in nodes:
         brick = bricks.get(node.get("name"))
         if brick is None or brick.id != "postgres":
             continue
+        provider = node.get("provider") if is_server(node) else None
+        managed = isinstance(provider, dict) and provider.get("kind") == MANAGED_DB
         rel, path = _seed_path(node, sdir, "pg_hba.conf")
         if path is not None:
-            _check_hba(rel, list(_hba_lines(path.read_text(encoding="utf-8"))), out)
+            lines = list(_hba_lines(path.read_text(encoding="utf-8")))
+            _check_hba(rel, lines, out)
+            if managed:
+                _check_managed_hba(rel, lines, out)
         rel, path = _seed_path(node, sdir, "postgresql.conf")
         if path is not None:
             settings = read_conf_settings(path.read_text(encoding="utf-8"))
+            level = settings.get("log_min_messages")
+            if managed and level is not None and parameter_set_switch_on(provider):
+                problem = log_min_messages_problem(level)
+                if problem:
+                    out.append(f"{rel}: log_min_messages: {problem}, and the parameter set turns "
+                               "the replication switch on (v1.3 master spec 6.4)")
             senders = settings.get("max_wal_senders")
             if senders is not None and pg_value(senders) == ("num", 0.0):
                 out.append(f"{rel}: max_wal_senders: 0 refuses the hand-over snapshot's "
@@ -3020,6 +3034,19 @@ def _check_postgres_seeds(nodes, bricks, sdir, out):
             if level is not None and pg_value(level) == ("text", "minimal"):
                 out.append(f"{rel}: wal_level: minimal refuses the hand-over snapshot's "
                            "pg_basebackup (master spec 7.3)")
+
+
+HBA_NETWORK_TYPES = ("host", "hostssl", "hostnossl")
+
+
+def _check_managed_hba(rel, lines, out):
+    """A managed server's seed pg_hba.conf: no network line naming
+    replication (v1.3 master spec 6.2; capture W1 §1.2)."""
+    for n, f in lines:
+        if f[0] in HBA_NETWORK_TYPES and len(f) >= 2 and "replication" in f[1].split(","):
+            out.append(f"{rel}: line {n}: {' '.join(f)}: a network line naming replication on a "
+                       "managed server: no physical replication reaches it but through the "
+                       "provider's reject (v1.3 master spec 6.2)")
 
 
 def _check_hba(rel, lines, out):
@@ -8919,7 +8946,9 @@ MODIFIABLE_SETTINGS = (
     "log_checkpoints", "log_connections", "log_disconnections", "log_autovacuum_min_duration",
     "log_line_prefix",
     "max_connections", "idle_in_transaction_session_timeout", "statement_timeout",
-    "lock_timeout", "shared_preload_libraries")
+    "lock_timeout", "shared_preload_libraries",
+    # v1.3: the replication switch and the slot bounds (capture W1 §1.3)
+    "fogbank.logical_replication", "max_slot_wal_keep_size", "idle_replication_slot_timeout")
 MODIFIABLE_PREFIXES = ("autovacuum_",)
 # An extension's settings, modifiable once it is enabled: {prefix: what enables it}.
 # No cron.*: pg_cron is off the allowlist in v1.1 (master spec 7.4, 7.5; spec D689).
@@ -8940,7 +8969,111 @@ STATIC_SETTINGS = (
     "shared_buffers", "wal_buffers", "max_connections", "shared_preload_libraries",
     "autovacuum_freeze_max_age", "autovacuum_multixact_freeze_max_age",
     "autovacuum_worker_slots", "pg_stat_statements.max", "cron.host", "cron.max_running_jobs",
-    "cron.log_run", "cron.log_statement", "cron.timezone", "cron.enable_superuser_jobs")
+    "cron.log_run", "cron.log_statement", "cron.timezone", "cron.enable_superuser_jobs",
+    "fogbank.logical_replication")
+
+# --- v1.3: the replication settings and the two log rules (v1.3 master spec
+# 6.1, 6.4; capture W1 §1.3). The loader and the provider's set-param (chunk 3)
+# call the same functions, so they never disagree.
+REPLICATION_SWITCH = "fogbank.logical_replication"
+SLOT_KEEP_SIZE = "max_slot_wal_keep_size"
+SLOT_IDLE_TIMEOUT = "idle_replication_slot_timeout"
+SLOT_IDLE_TIMEOUT_SINCE = "18"      # the first engine that has it
+LOG_LEVELS = ("debug5", "debug4", "debug3", "debug2", "debug1", "info", "notice",
+              "warning", "error", "log", "fatal", "panic")   # log_min_messages' order
+LOG_MIN_MESSAGES_BOUND = "log"
+DEFAULT_LOG_LINE_PREFIX = "%m [%p]: user=%u,db=%d,app=%a,client=%h "   # chunk 3 writes it
+_SLOT_KEEP_MIN = "64MB"
+_SLOT_SIZE_UNITS = ("kB", "MB", "GB", "TB")
+_SLOT_TIME_UNITS = ("s", "min", "h", "d")
+_SLOT_IDLE_MIN, _SLOT_IDLE_MAX = "1h", "7d"
+_LOG_ESCAPE_RE = re.compile(r"%(%|-?[0-9]*([A-Za-z]))")
+
+
+def _engine_key(engine):
+    parts = str(engine).split(".")
+    return tuple(int(p) for p in parts) if all(p.isdigit() for p in parts) else None
+
+
+def switch_on(value):
+    """Whether a value of the replication switch reads on (a YAML boolean, or
+    on/off written)."""
+    if isinstance(value, bool):
+        return value
+    return isinstance(value, str) and value.strip().strip("'\"").strip().lower() == "on"
+
+
+def replication_setting_problem(setting, value, engine, storage):
+    """Why a value of the replication switch or a slot bound lies outside the
+    provider's envelope (capture W1 §1.3), or None; None for any other
+    setting. `engine` is the node's engine id, `storage` its
+    provider.storage.size as written."""
+    if setting == REPLICATION_SWITCH:
+        if isinstance(value, bool) or (isinstance(value, str) and value.strip().strip("'\"")
+                                       .strip().lower() in ("on", "off")):
+            return None
+        return "is not on or off"
+    if setting == SLOT_KEEP_SIZE:
+        kind, amount = pg_value(value)
+        if kind == "num" and amount == -1:
+            return "is -1 (unlimited), which the provider refuses"
+        unit = re.fullmatch(r"\s*-?[0-9.]+\s*([A-Za-z]+)\s*", str(value).strip("'\""))
+        if isinstance(value, bool) or kind != "memory" or unit is None \
+                or unit.group(1) not in _SLOT_SIZE_UNITS:
+            return "is not a size with a unit (64MB, 4GB)"
+        if amount < pg_value(_SLOT_KEEP_MIN)[1]:
+            return f"lies below the envelope's min {_SLOT_KEEP_MIN}"
+        try:
+            allocated = parse_size(storage) if storage is not None else None
+        except ValueError:
+            allocated = None
+        if allocated is not None and amount > allocated:
+            return f"lies above the server's allocated storage {storage}"
+        return None
+    if setting == SLOT_IDLE_TIMEOUT:
+        key = _engine_key(engine) if engine is not None else None
+        if key is not None and key < _engine_key(SLOT_IDLE_TIMEOUT_SINCE):
+            return f"does not exist on engine {engine} (from {SLOT_IDLE_TIMEOUT_SINCE})"
+        kind, amount = pg_value(value)
+        unit = re.fullmatch(r"\s*-?[0-9.]+\s*([A-Za-z]+)\s*", str(value).strip("'\""))
+        if isinstance(value, bool) or kind != "time" or unit is None \
+                or unit.group(1) not in _SLOT_TIME_UNITS:
+            return "is not a time with a unit (1h, 1d)"
+        if amount < pg_value(_SLOT_IDLE_MIN)[1]:
+            return f"lies below the envelope's min {_SLOT_IDLE_MIN}"
+        if amount > pg_value(_SLOT_IDLE_MAX)[1]:
+            return f"lies above the envelope's max {_SLOT_IDLE_MAX}"
+        return None
+    return None
+
+
+def log_prefix_problem(value):
+    """Why a log_line_prefix keeps no timestamp (%m or %t) or no user (%u)
+    (v1.3 master spec 6.4; capture W1 §1.3), or None."""
+    letters = {m.group(2) for m in _LOG_ESCAPE_RE.finditer(str(value)) if m.group(2)}
+    stamp, user = bool(letters & {"m", "t"}), "u" in letters
+    if stamp and user:
+        return None
+    if user:
+        return "keeps no timestamp (%m or %t)"
+    if stamp:
+        return "keeps no user (%u)"
+    return "keeps neither a timestamp (%m or %t) nor the user (%u)"
+
+
+def log_min_messages_problem(value):
+    """Why a log_min_messages would drop LOG lines (above log) or is not a
+    level (capture W1 §1.3), or None. Every entry of a comma-separated list
+    is read, a `<process type>:` prefix stripped."""
+    bound = LOG_LEVELS.index(LOG_MIN_MESSAGES_BOUND)
+    text = str(value).strip().strip("'\"")
+    for entry in text.split(","):
+        word = entry.rpartition(":")[2].strip().lower()
+        if word not in LOG_LEVELS:
+            return f"{word} is not a log level"
+        if LOG_LEVELS.index(word) > bound:
+            return f"{text} is above log"
+    return None
 
 
 def server_types():
@@ -9045,7 +9178,8 @@ def _check_servers(data, nodes, bricks, faults, sdir, catalog_root, ratio, out):
                        f"{' or '.join(STORAGE_CLASSES)} (the one class of v1.1)")
         if kind == MANAGED_DB:
             planted = _provider_planted_settings(data, name, faults)
-            _check_parameter_set(node, provider, stype, planted, p, out)
+            _check_parameter_set(node, provider, stype, planted, p, out,
+                                 engine=brick.engine if brick is not None else None)
             _check_extensions(provider, p, out)
         if brick is not None and "resources" not in node:
             derived = server_resources(node, brick.data, ratio)
@@ -9151,11 +9285,13 @@ def modifiable_setting(setting, provider):
         or setting.startswith(MODIFIABLE_PREFIXES) or _extension_enabled(setting, provider)
 
 
-def _check_parameter_set(node, provider, stype, planted, p, out):
+def _check_parameter_set(node, provider, stype, planted, p, out, engine=None):
     """A managed-db server's parameters (master spec 7.4, 10.4): each setting
     modifiable, a formula in the grammar, each value computed for the type
     within the node's knob envelope (unless a provider fault instance plants
-    it), pending settings static only."""
+    it), pending settings static only; v1.3's switch and slot bounds within
+    the provider's envelopes, log_line_prefix keeping who and when,
+    log_min_messages at most log while the switch is on (capture W1 §1.2)."""
     label = "scenario.yaml"
     params = provider.get("parameters")
     if params is None:
@@ -9164,6 +9300,8 @@ def _check_parameter_set(node, provider, stype, planted, p, out):
         out.append(f"{label}: {p}.provider.parameters: not a map of set and pending")
         return
     knobs = {k.get("setting"): k for k in node.get("knobs") or [] if isinstance(k, dict)}
+    storage = _dict(provider.get("storage")).get("size")
+    replicating = parameter_set_switch_on(provider)
     for section in ("set", "pending"):
         values = params.get(section)
         if values is None:
@@ -9181,6 +9319,21 @@ def _check_parameter_set(node, provider, stype, planted, p, out):
             if section == "pending" and setting not in STATIC_SETTINGS:
                 out.append(f"{label}: {vp}: a dynamic setting; pending names static settings "
                            "only (master spec 10.1)")
+            problem = replication_setting_problem(setting, value, engine, storage)
+            if problem:
+                out.append(f"{label}: {vp}: {value} {problem} (the provider's envelope; v1.3 "
+                           "master spec 6.1)")
+            if setting == "log_line_prefix":
+                problem = log_prefix_problem(value)
+                if problem:
+                    out.append(f"{label}: {vp}: {value!r} {problem} (a managed server's log "
+                               "says who and when; v1.3 master spec 6.4)")
+            if setting == "log_min_messages" and section == "set" and replicating:
+                problem = log_min_messages_problem(value)
+                if problem:
+                    out.append(f"{label}: {vp}: {problem}: with the replication switch on, the "
+                               "walsender commands' LOG lines must reach the log (v1.3 master "
+                               "spec 6.4)")
             if setting == "shared_preload_libraries":
                 libs = [lib.strip() for lib in str(value).split(",") if lib.strip()]
                 for lib in libs:
@@ -9206,6 +9359,14 @@ def _check_parameter_set(node, provider, stype, planted, p, out):
                     else ""
                 out.append(f"{label}: {vp}: {value}{at} {problem} (nodes[{node.get('name')}]."
                            f"knobs[{setting}]; only a fault instance plants it outside)")
+
+
+def parameter_set_switch_on(provider):
+    """Whether a managed-db server's parameter set turns the replication
+    switch on, in set or in pending (capture W1 §1.2)."""
+    params = _dict(_dict(provider).get("parameters"))
+    return any(switch_on(_dict(params.get(section)).get(REPLICATION_SWITCH))
+               for section in ("set", "pending"))
 
 
 def _outside_envelope(value, envelope):
@@ -9389,10 +9550,16 @@ def _console_page_problem(page, nodes):
 # (master spec 6.3, 6.5, 7.1, 7.3, 7.5, 8.3; capture W1 §3 to §5)
 
 CHANGE_DIFFICULTY = 3               # a change counts three, each trap one (master spec 7.3)
-CHANGE_KINDS = ("pg-major-upgrade", "schema-mapping", "replication-setup")
+PROVIDER_MOVE = "provider-move"     # v1.3 master spec 9.1; capture W1 §1.1
+CHANGE_KINDS = ("pg-major-upgrade", "schema-mapping", "replication-setup", "provider-move")
 CHANGE_DELIVERABLES = ("plan", "rollback", "execution-report", "open-questions")
 CHANGE_ENTRY_KEYS = ("id", "issue", "kind", "from", "to", "methods_accepted", "constraints",
-               "end_state", "panel_path", "deliverables", "acceptable")
+               "end_state", "panel_path", "deliverables", "acceptable", "egress")
+MOVE_METHODS = ("dump-restore", "logical", "blue-green")
+RETIREMENT = "retirement"          # a deliverable of a provider-move from a Fogbank server only
+EGRESS_KEYS = ("volume_gib", "estimate", "waiver")
+EGRESS_WAIVERS = ("eligible", "not-eligible")
+KEEP_BACKUPS, KEEP_MONITORING = "backups", "monitoring"
 CONSTRAINT_KEYS = ("window", "downtime", "data_loss", "keep")
 DOWNTIME_KEYS = ("budget", "best", "producers")
 DOWNTIME_OPTIONAL_KEYS = ("consumers", "degraded_p99_ms")     # capture W3 §15.3, spec D797
@@ -9744,6 +9911,15 @@ def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
                 and all(isinstance(m, str) and m.strip() for m in methods)):
             out.append(f"{p}.methods_accepted: not a non-empty list of methods")
             methods = []
+        move = kind == PROVIDER_MOVE
+        if move:
+            for method in methods:
+                if method not in MOVE_METHODS:
+                    out.append(f"{p}.methods_accepted: {method!r} is not one of "
+                               f"{', '.join(MOVE_METHODS)} (a provider-move's methods)")
+        direction = _check_move_ends(change, ends, by_name, bricks, p, out) if move else None
+        egress = _check_egress(change, move, ends, by_name, p, out) if "egress" in change \
+            else None
         constraints = _check_constraints(change.get("constraints"), by_name, p, out)
         end_state = change.get("end_state", [])
         if not isinstance(end_state, list):
@@ -9776,7 +9952,12 @@ def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
                        f"({', '.join(CHANGE_DELIVERABLES)})")
             deliverables = []
         for item in deliverables:
-            if item not in CHANGE_DELIVERABLES:
+            if item == RETIREMENT:
+                source = (ends["from"] or {}).get("node")
+                if not (move and is_server(by_name.get(source))):
+                    out.append(f"{p}.deliverables: {RETIREMENT}: only on a provider-move whose "
+                               "from.node is a Fogbank server (v1.3 master spec 9.1)")
+            elif item not in CHANGE_DELIVERABLES:
                 out.append(f"{p}.deliverables: {item!r} is not one of "
                            f"{', '.join(CHANGE_DELIVERABLES)}")
         acceptable = change.get("acceptable")
@@ -9789,8 +9970,84 @@ def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
             "id": cid, "issue": issue, "kind": kind, "from": ends["from"], "to": ends["to"],
             "methods_accepted": list(methods), "constraints": constraints,
             "end_state": list(end_state), "panel_path": list(panel_path),
-            "deliverables": list(deliverables), "acceptable": acceptable})
+            "deliverables": list(deliverables), "acceptable": acceptable,
+            "egress": egress, "direction": direction})
     return result
+
+
+def _is_managed_end(node):
+    return is_server(node) and _dict(node.get("provider")).get("kind") == MANAGED_DB
+
+
+def _is_self_managed_end(node):
+    return isinstance(node, dict) and (not is_server(node)
+                                       or _dict(node.get("provider")).get("kind") == "vm")
+
+
+def _check_move_ends(change, ends, by_name, bricks, p, out):
+    """A provider-move's ends (v1.3 master spec 9.1; capture W1 §1.1): each
+    a postgres node, one managed-db server and one self-managed. Its
+    direction, into or out, or None."""
+    if ends["from"] is None or ends["to"] is None:
+        return None
+    nodes = {}
+    for which in ("from", "to"):
+        name = ends[which]["node"]
+        node = by_name.get(name)
+        if node is None:
+            return None                  # reported by _check_endpoint
+        brick = bricks.get(name)
+        brick_id = brick.id if brick is not None else node_brick_id(node)
+        if brick_id != POSTGRES_BRICK:
+            out.append(f"{p}.{which}.node: {name} is not a postgres node (a provider-move's "
+                       "ends are; v1.3 master spec 9.1)")
+            return None
+        nodes[which] = node
+    a, b = ends["from"]["node"], ends["to"]["node"]
+    managed = [_is_managed_end(nodes[w]) for w in ("from", "to")]
+    if all(managed):
+        out.append(f"{p}: from {a} and to {b} are both managed-db servers; a provider-move has "
+                   "one managed end and one self-managed end (v1.3 master spec 9.1)")
+        return None
+    if not any(managed):
+        if all(_is_self_managed_end(nodes[w]) for w in ("from", "to")):
+            out.append(f"{p}: from {a} and to {b} are both self-managed; a provider-move has one "
+                       "managed end and one self-managed end (v1.3 master spec 9.1)")
+        return None
+    other = nodes["to"] if managed[0] else nodes["from"]
+    if not _is_self_managed_end(other):
+        return None                      # a provider kind of neither, reported by _check_servers
+    return "into" if managed[1] else "out"
+
+
+def _check_egress(change, move, ends, by_name, p, out):
+    """A provider-move's egress (v1.3 master spec 8, 9.1; capture W1 §1.1):
+    only on a move leaving Fogbank, exactly {volume_gib, estimate, waiver}.
+    Returned normalised, or None."""
+    value = change["egress"]
+    source = by_name.get((ends["from"] or {}).get("node"))
+    target = by_name.get((ends["to"] or {}).get("node"))
+    leaving = move and is_server(source) and isinstance(target, dict) and not is_server(target)
+    if not leaving:
+        out.append(f"{p}.egress: only on a provider-move leaving Fogbank (from a Fogbank server "
+                   "to a node with no provider; v1.3 master spec 8)")
+        return None
+    if not (isinstance(value, dict) and set(value) == set(EGRESS_KEYS)):
+        out.append(f"{p}.egress: not {{{', '.join(EGRESS_KEYS)}}}")
+        return None
+    ok = True
+    volume, estimate, waiver = value["volume_gib"], value["estimate"], value["waiver"]
+    if not (_is_number(volume) and volume > 0):
+        out.append(f"{p}.egress.volume_gib: {volume!r} is not a positive number of GiB")
+        ok = False
+    if not (_is_number(estimate) and estimate >= 0):
+        out.append(f"{p}.egress.estimate: {estimate!r} is not an amount (a number, 0 or more)")
+        ok = False
+    if waiver not in EGRESS_WAIVERS:
+        out.append(f"{p}.egress.waiver: {waiver!r} is not eligible or not-eligible")
+        ok = False
+    return {"volume_gib": float(volume), "estimate": float(estimate), "waiver": waiver} \
+        if ok else None
 
 
 def _check_scheduled(data, by_name, sdir, out):
