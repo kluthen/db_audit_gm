@@ -57,7 +57,7 @@ plan model; this document states only its deltas. The wave log,
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 5, 7 | G1 | merged (gate passed 2026-12-08) |
-| 2 | 3, 4, 6 | wave 1 | planned |
+| 2 | 3, 4, 6 | wave 1 | gate |
 | 3 | 8, 9, 10 | wave 2; its gate is G4 | planned |
 
 ```
@@ -445,7 +445,8 @@ Docker: heavy
 
 ### Chunk 6 — The move's change checks
 
-Status: planned
+Status: merged (w2, 85110f34)
+Record: 6a 138b0001, 6b 9783de69. `checks.py` unchanged. Readings the driver sent to spec-writer to record: a replication command without `LOGICAL` counts as physical (`pg_receivewal` names no `PHYSICAL`); `public` left to `pg_database_owner` counts as owned; an unreadable physical-command log line and a move into managed make within bounds exit 2.
 Wave: 2
 Depends on: chunk 3 (capture W2); chunk 1
 Architecture capture: none beyond W2 (§2.10; it reads §2.8).

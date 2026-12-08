@@ -130,3 +130,14 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - Re-pins: bastion 0.10.0 → 0.11.0 in 44 `scenario.yaml`, READMEs (by sed, only the version), CATALOGUE; `generated_from` digests recomputed; 0.11.0 added to the two bastion faults' `applies_to`.
 - For the gate: full unit suite; managed, provider, panel stack tests and the smoke on 0.11.0; G3 for bastion 0.11.0.
 - Figures: 1 agents, 108 tool calls, 18.3M tokens in / 63k out, max context 255k, $6.05 at API prices.
+
+### Chunk 6 merged (85110f34)
+
+- Commits: 6a 138b0001 (dispatch, both-ways checks), 6b 9783de69 (out-of-managed checks, within bounds).
+- Built: `model.py` refuses a non-mapping `expect`; `changes.py` gives each check `CHANGE_CHECK_EXPECT`, a move's checks `CHANGE_DIRECTION`, `CHANGE_KEEP`, `CHANGE_HANDOVER_AT`, and out of managed `CHANGE_SWITCH_SPANS`, `CHANGE_SET_BREACHES`, `CHANGE_LOG_PREFIXES` (the set replayed from the provider's events); eleven `checks/change/move-*.sh`.
+- Results: full unit suite 2387 OK (26 skipped) on the chunk tree; the Docker classes under `GM_TEST_CHANGE_DOCKER=1` 6/6 and 6/6; within bounds: no finding on the hand-over snapshot's BASE_BACKUP, one on a role's BASE_BACKUP after it, one on `log_min_messages fatal` while the switch was on.
+- **Readings beyond the spec's letter**, sent to spec-writer: a replication command without `LOGICAL` counts as physical (6.4 says "with PHYSICAL", which would miss `pg_receivewal`); `public` owned by `pg_database_owner` counts as owned; within bounds exits 2 on an unreadable physical-command line, on a move into managed and on an empty hand-over time.
+- Risks: within bounds reads only stderr-format log files; one short `docker run --rm` ran outside the lock (no harm).
+- Figures: 1 agent, 126 tool calls, 20.3M tokens in / 107k out, max context 244k, $7.28 at API prices.
+
+## Wave 2 gate started
