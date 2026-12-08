@@ -9939,6 +9939,9 @@ def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
                 out.append(f"{cp}.at_handover: {check.get('at_handover')!r} is not an exit code")
             if "on" in check and check["on"] not in by_name:
                 out.append(f"{cp}.on: {check['on']} is not a node")
+            # the check's own expectation, read by its script (v1.3 capture W2 §2.10)
+            if "expect" in check and not isinstance(check["expect"], dict):
+                out.append(f"{cp}.expect: not a mapping")
         panel_path = change.get("panel_path", [])
         if not isinstance(panel_path, list):
             out.append(f"{p}.panel_path: not a list of button ids")
