@@ -57,7 +57,7 @@ plan model; this document states only its deltas. The wave log,
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 5, 7 | G1 | merged (gate passed 2026-12-08) |
-| 2 | 3, 4, 6 | wave 1 | gate |
+| 2 | 3, 4, 6 | wave 1 | merged (gate passed 2026-12-08) |
 | 3 | 8, 9, 10 | wave 2; its gate is G4 | planned |
 
 ```

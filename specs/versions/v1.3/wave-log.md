@@ -141,3 +141,20 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - Figures: 1 agent, 126 tool calls, 20.3M tokens in / 107k out, max context 244k, $7.28 at API prices.
 
 ## Wave 2 gate started
+
+### Wave 2 gate passed 2026-12-08T20:36Z
+
+- **Ruling during the gate:** D878 (f125aa1f), chunk 6's three readings recorded; master spec 6.4, 9.2 and interfaces §2.10 aligned.
+- **Passed, no failure** (armenelos, 2026-12-08, every Docker item under the lock):
+  - unit suite 2390 OK (26 skipped); scheduler units OK;
+  - `sh -n` on 437 files, `perl -c` on 27, `py_compile` on 516;
+  - bastion 0.11.0 built `--pull --no-cache` (6baf03dfe942, 198 MB); its stack test 376/0;
+  - managed 107/0, provider 37/0, request 28/0, panel 42/0 (press median 4458 ms);
+  - `fault-engines-test.sh 19 move` 4/4 and `13 move` 4/4: chunk 7's managed slot test rerun on chunk 3's real switch;
+  - `test_changes` under `GM_TEST_CHANGE_DOCKER=1`: 46 OK;
+  - the smoke on `bookshop-new-server` through `tools/play gm --dev`: 19/19, PASS;
+  - G3 CLEAR: bastion 0.11.0's packages are 0.10.0's except pgbadger 13.3 → 13.4 (0 advisories); `.tech` updated in 51fc512a.
+- **Wave sync:** none (no intent record, no data register).
+- **`doc-ids compare dev v1.3-w2`:** 0 collisions, 5 warnings: wave 1's log on `dev` cites D862, D870, D871, D876, D877, which this branch defines. Same meaning.
+- **Wave figures:** 9 agents, 502 tool calls, 79.0M tokens in / 395k out, max context 261k, $31.40 at API prices. By chunk: 3 $6.73, 4 $6.05, 6 $7.28; outside chunks $11.34.
+- **Next:** merge into `dev`, push (the owner, 2026-12-08: "push between each wave"), then wave 3 on `v1.3-w3`: capture W3, then chunk 8, then 9 and 10 (κ = 2); its gate is G4.
