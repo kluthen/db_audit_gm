@@ -212,8 +212,15 @@ panel:                              # optional: the customer's teams and the but
                                     #   back only repoint
       held_jobs: [<reports/nightly-report>]   # optional: <node>/<job>s Freeze holds, Close
                                     #   releases
+      credentials: <false>          # optional: true | false (default). true adds the button
+                                    #   cutover-password after Stop ("Give the application team
+                                    #   the new password for <target label>": valid in
+                                    #   not-started, frozen, stopped, repeatable, running
+                                    #   set-app-password <apps> <target>); refused when the
+                                    #   target is the source (v1.3 master spec 7)
       override:                     # optional: per button (freeze, stop, start, rollback,
-                                    #   close), any field but id replaced whole, or {drop: true}
+                                    #   close, and password with credentials: true), any field
+                                    #   but id replaced whole, or {drop: true}
         <rollback>: {}              # ({valid_in: [stopped]}); may be {}
   buttons:                          # optional: the scenario's own buttons; a panel has at least
                                     #   one button, its own or a template's
@@ -233,7 +240,10 @@ panel:                              # optional: the customer's teams and the but
         - <run-report reports/monthly-activity period={month} on=reports>
                                     #   run-job, run-report, pause-/resume-producer,
                                     #   pause-/resume-jobs, freeze-/unfreeze-releases,
-                                    #   deploy-release, repoint-apps, maintenance-on/-off;
+                                    #   deploy-release, repoint-apps, maintenance-on/-off,
+                                    #   set-app-password <apps> <node> (v1.3: stages the
+                                    #   password the players left for each app's role and that
+                                    #   node, the node one of the topology; no option);
                                     #   <name>=<value> an option, {<choice>} the choice's value
       delay: <2m>                   # optional: game time before completion, <n>s or <n>m
       ack:                          # optional: the generic texts by default; {time} and
@@ -354,7 +364,16 @@ nodes:                              # one entry per node (one service, one conta
                                     # {memory} (the type's memory in MB), {cpu}, numbers and
                                     # + - * / only ("{memory}/4"); each value, computed for the
                                     # type, within the node's knob envelope unless a fault
-                                    # instance plants it outside
+                                    # instance plants it outside. v1.3 (master spec 6.1, 6.4;
+                                    # capture W1 §1.2, §1.3), whatever the knobs:
+                                    # fogbank.logical_replication on | off (static: set or
+                                    # pending); max_slot_wal_keep_size a size with a unit
+                                    # (kB MB GB TB), 64MB to storage.size, never -1;
+                                    # idle_replication_slot_timeout a time with a unit
+                                    # (s min h d), 1h to 7d, engine 18 or later;
+                                    # log_line_prefix keeps %m or %t, and %u; with the switch
+                                    # on (set or pending), log_min_messages (here and in the
+                                    # seed postgresql.conf) at most log
           <shared_buffers>: <"{memory}/4">
         pending:                    # optional: static settings the provider applies after the
                                     # first start, without rebooting (pending reboot from T0);

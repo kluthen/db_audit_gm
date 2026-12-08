@@ -268,7 +268,11 @@ loader too:
   master spec 7.3, D164) and `local all gm_check scram-sha-256` (the GM
   check role's access, so tightening the general `local` line keeps the
   sealed checks working, D171). An answer key citing the seed's line
-  numbers counts them.
+  numbers counts them. On a `managed-db` server (v1.3 master spec 6.2)
+  no `host`, `hostssl` or `hostnossl` line names `replication` in its
+  database field (comma lists included): no physical replication reaches
+  it over the network but through the provider's own `reject`; the
+  local line above stays required.
 - **Behavioural checks**: an answer-key instance has `window` (a
   duration) and `threshold` (a number) exactly when its fault's
   `sealed_check.behavioural` is true.
@@ -746,6 +750,19 @@ the loader too but the network overview's, which come with its checks:
     static settings only (`model.STATIC_SETTINGS`). Its `extensions` are
     on the allowlist (`pg_stat_statements`, `pg_cron`, `pgaudit`,
     `pg_buffercache`, `pgstattuple`, `pg_prewarm`).
+  - **v1.3's replication settings and log rules** (master spec 6.1,
+    6.4; capture W1 §1.2, §1.3), whatever the node's knobs:
+    `fogbank.logical_replication` (the switch, static: `set` or
+    `pending`) is `on` or `off`; `max_slot_wal_keep_size` (`set` only)
+    a size with a unit (`kB`, `MB`, `GB`, `TB`) from `64MB` to the
+    server's `storage.size`, never `-1`;
+    `idle_replication_slot_timeout` (`set` only) a time with a unit
+    (`s`, `min`, `h`, `d`) from `1h` to `7d`, on engine 18 or later
+    (`model.replication_setting_problem`); a `log_line_prefix` keeps a
+    timestamp (`%m` or `%t`) and the user (`%u`)
+    (`model.log_prefix_problem`); and when the switch is on in `set` or
+    `pending`, `log_min_messages` is at most `log`, in `set` and in the
+    seed `postgresql.conf` alike (`model.log_min_messages_problem`).
   - A provider fault's instance (`injection.kind: provider`) is on a
     server, and its parameters restate the node's fields: `type` its
     `provider.type`, `size` its `provider.storage.size`, `kind` its
@@ -785,8 +802,18 @@ the loader too but the network overview's, which come with its checks:
     optional `maintenance` (`refuse`, `hold`), `releases` (`legacy`,
     `new`), `held_jobs`, `override` (per button, a field replaced whole
     or `{drop: true}`; the template's states no remaining button names
-    go with it). Its descriptions are the player text of
-    `control-panel-player.md` Part 2.
+    go with it), and from v1.3 `credentials` (`true` or `false`, the
+    default; master spec 7, capture W1 §1.4): `true` adds
+    `cutover-password` after Stop, running `set-app-password <apps>
+    <target>`, repeatable, valid in `not-started`, `frozen` and
+    `stopped` as far as those remain reached, and is refused when the
+    target is the source; `override.password` only with it. Without it
+    the buttons are v1.2's exactly. Its descriptions are the player text
+    of `control-panel-player.md` Part 2;
+  - `set-app-password <apps> <node>` (v1.3) is checked as
+    `repoint-apps`: at least one application, each a scheduler node
+    with a database connection, the last argument a node of the
+    topology, no option.
   The answer key's `panel:` is keyed by declared buttons only, each with
   optional `valid_when`, `expected` (a map) and `judged`. A `valid_when`
   check is a path under `gm/`, or `{script: <path under gm/>, on:
@@ -801,7 +828,8 @@ the loader too but the network overview's, which come with its checks:
 - **Changes** (v1.2, optional; master spec 7.1, 7.3; capture W1 §4): each
   entry of the answer key's `changes:` has a unique `id`, the `issue` it
   answers (expecting `change`, or `propose` for a plan-only change),
-  `kind` (`pg-major-upgrade`, `schema-mapping`, `replication-setup`),
+  `kind` (`pg-major-upgrade`, `schema-mapping`, `replication-setup`,
+  `provider-move`),
   `from` and `to` (`{node, engine}`, the node's pinned engine or its
   pair; absent only on a plan-only change), non-empty
   `methods_accepted`, optional `constraints` (`window` in
@@ -815,6 +843,20 @@ the loader too but the network overview's, which come with its checks:
   change needs `mapping/v1.yaml`; the mapping sources are
   `mapping/v<n>.yaml`, numbered from 1 without a gap, each a map, from
   which the players' Markdown handouts are rendered (master spec 8.3).
+  - **A `provider-move`** (v1.3 master spec 9.1, 12; capture W1 §1.1):
+    with both ends present, each a `postgres` node, exactly one a
+    `managed-db` server and the other self-managed (no `provider:`, or
+    a `vm`), so the move goes `into` or `out` of managed (a plan-only
+    move may omit both); each of `methods_accepted` one of
+    `dump-restore`, `logical`, `blue-green`; optional `egress`, only on a
+    move leaving Fogbank (from a Fogbank server to a node with no
+    `provider:`), exactly `volume_gib` (a positive number), `estimate`
+    (a number, 0 or more, after `price_scale`) and `waiver` (`eligible`
+    or `not-eligible`); `retirement` among the `deliverables` only when
+    `from.node` is a Fogbank server. On a move out of managed, `keep`'s
+    entries `backups` and `monitoring` are the ones its check reads.
+    Every change entry loads with `egress` and `direction` (`into`,
+    `out`, or null but on a `provider-move` with both ends).
   - **The downtime's two optional keys** (capture W3 §15.3, spec D797,
     D812): `constraints.downtime.consumers`, a non-empty list of
     scheduler nodes whose reads are measured (absent: the read figure is

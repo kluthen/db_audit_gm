@@ -205,13 +205,18 @@ changes:                            # optional: a change mission (v1.2 master sp
   - id: <move-records>              # lowercase letters, digits and hyphens, unique
     issue: <I1>                     # an issue of scenario.yaml expecting change, or propose for a
                                     # plan-only change ("tell us how"), judged on the report alone
-    kind: <pg-major-upgrade>        # pg-major-upgrade | schema-mapping | replication-setup; a
-                                    # schema-mapping mission keeps mapping/v1.yaml (and v2...)
+    kind: <pg-major-upgrade>        # pg-major-upgrade | schema-mapping | replication-setup |
+                                    # provider-move (v1.3 master spec 9.1); a schema-mapping
+                                    # mission keeps mapping/v1.yaml (and v2...)
     from: {node: <records>, engine: <"13">}    # optional: absent only on a plan-only change; a
-                                    # node and the engine it is pinned to (its engine or pair)
+                                    # node and the engine it is pinned to (its engine or pair).
+                                    # provider-move: both ends postgres nodes, exactly one a
+                                    # managed-db server, the other with no provider: or a vm
+                                    # (direction into or out; v1.3 capture W1 §1.1)
     to: {node: <records-new>, engine: <"19">}  # optional: as from
     methods_accepted: [<pg-upgrade-link>, <logical-replication>]   # non-empty; any meeting the
-                                    # constraints is accepted
+                                    # constraints is accepted. provider-move: each one of
+                                    # dump-restore | logical | blue-green
     constraints:                    # optional: absent, no window, no downtime budget
       window: {start: <handover+30m>, end: <handover+150m>}   # optional: in-play times
       downtime: {budget: <5m>, best: <20s>, producers: [<shop-orders>]}   # optional: seconds
@@ -223,7 +228,15 @@ changes:                            # optional: a change mission (v1.2 master sp
                                     # <800>, a minute with a producer's p99 above it is degraded
                                     # (absent: the minutes listed for the GM, not judged)
       data_loss: none               # optional: none, the only value
-      keep: [<the standby streams>] # optional: what must still work after; may be []
+      keep: [<the standby streams>] # optional: what must still work after; may be []. On a
+                                    # provider-move out of managed, backups and monitoring
+                                    # (these exact words) are what the move's check reads
+    egress: {volume_gib: <40>, estimate: <3.2>, waiver: <not-eligible>}   # optional: a
+                                    # provider-move leaving Fogbank only (from a Fogbank server
+                                    # to a node with no provider:; v1.3 master spec 8, 9.1):
+                                    # volume_gib the story's volume, a positive number; estimate
+                                    # the expected charge, a number >= 0 in the scenario's
+                                    # currency after price_scale; waiver eligible | not-eligible
     end_state:                      # the change checks, sealed check entries as an instance's,
                                     # each script a file under gm/; may be [] on a plan-only change.
                                     # The standard ones are copied from checks/change/ at the
@@ -234,7 +247,10 @@ changes:                            # optional: a change mission (v1.2 master sp
     panel_path: [<cutover-freeze>, <cutover-stop>]   # optional: the expected presses, declared
                                     # buttons
     deliverables: [<plan>, <rollback>, <execution-report>, <open-questions>]   # a non-empty
-                                    # subset of these four
+                                    # subset of these four, plus retirement on a provider-move
+                                    # whose from.node is a Fogbank server (the source named for
+                                    # decommissioning with its monthly saving; v1.3 master spec
+                                    # 9.1)
     acceptable:                     # as an instance's acceptable
       diagnosis: <what a correct change shows>
       proposal: <what an acceptable plan says>   # optional: a plan-only change, required there
