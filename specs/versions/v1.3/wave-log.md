@@ -158,3 +158,13 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - **`doc-ids compare dev v1.3-w2`:** 0 collisions, 5 warnings: wave 1's log on `dev` cites D862, D870, D871, D876, D877, which this branch defines. Same meaning.
 - **Wave figures:** 9 agents, 502 tool calls, 79.0M tokens in / 395k out, max context 261k, $31.40 at API prices. By chunk: 3 $6.73, 4 $6.05, 6 $7.28; outside chunks $11.34.
 - **Next:** merge into `dev`, push (the owner, 2026-12-08: "push between each wave"), then wave 3 on `v1.3-w3`: capture W3, then chunk 8, then 9 and 10 (κ = 2); its gate is G4.
+
+## Wave 3 started 2026-12-08/09
+
+- **Authority:** the owner's delegation of 2026-12-08; κ = 2 (D877); push after each wave (the owner, 2026-12-08); then on to v1.4.
+- **Branch:** `v1.3-w3`, from `dev` 8586c2f5 (waves 1 and 2 merged, pushed).
+- **Chunks:** 8, then 9 and 10 side by side. Gate: G4 (two plays), then the release gate `v1.3-rg`.
+- **Preflight:** none (no intent record, no data register).
+- **Capture W3:** `interfaces.md` §3, da7d3a2f, D879–D882 (D883 reserved, unused), plan v5. The spec-writer was cut off by a usage limit and resumed after the reset.
+- **D881, accepted by the driver** (fault selection is the GM's, not the owner's): chunk 10 keeps the switch off at hand-over; the left-behind slot is the players' own, judged by `move-no-slot.sh`; the planted `pg-logical-slot-retained` is not used there. The owner may reverse it.
+- **Chunk 8 dispatched.**
