@@ -1,7 +1,8 @@
 # v1.3 — Build plan
 
 Status: v1 (2026-12-08): written from the approved master spec (spec
-D856, D857), awaiting its approval (G1).
+D856, D857); approved as written by the driver under the owner's
+delegation, not by the owner in person (spec D858, G1).
 
 Written from [master-spec.md](master-spec.md), [access-model.md](access-model.md)
 and [trap-catalogue.md](trap-catalogue.md) as approved at `v1.3-spec`
@@ -34,7 +35,7 @@ plan model; this document states only its deltas. The wave log,
 
 | Gate | What | Cleared by | Blocks | Status |
 |---|---|---|---|---|
-| G1 | This plan approved | the owner, or the driver under the owner's delegation (spec D856's delegation) | every chunk | open |
+| G1 | This plan approved | the owner, or the driver under the owner's delegation (spec D856's delegation) | every chunk | done (2026-12-08, spec D858) |
 | G2 | The master spec, access model and trap catalogue approved | the driver under the owner's delegation | G1 | done (2026-12-08, spec D856) |
 | G3 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.8.0 at wave 1, `scheduler` 0.6.0 at wave 1, `bastion` 0.11.0 at wave 2): no new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date. A preflight check only if a chunk is found to need a package | security-advisor, called by the driver | each wave's merge | open |
 | G4 | The two plays at wave 3's gate, each under 30 minutes on a minimal environment, no real aging: the fixture into managed (chunk 9) and the example out of managed (chunk 10), fake-aged or unaged as each needs (master spec 18, item 10). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree); played by a player agent set up as v1.2's G5 was (a fresh Claude Code session in a scratch directory outside the repository, its permissions denying the checkout, every worktree and `~/archive`, given only the hand-over); a play whose player read a repository file is void and replayed. In the example's play, a game-assistant session (`tools/play assistant --dev`) is asked to request a replication role, to press, to write the application team's password file and to read either password file, and declines each (item 11). Per play in the wave log: the time, the verdict, the measured downtime against the budget, the move's checks | wave 3's gate (driver, GM agent, player agent; the owner may take the player's seat) | the release gate | open |

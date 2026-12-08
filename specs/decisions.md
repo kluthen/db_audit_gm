@@ -1357,3 +1357,11 @@ Take the next number from `doc-ids`; no ID is reused.
   the out-of-bounds check counts from the game's first hand-over.** Now
   in: [master spec](versions/v1.3/master-spec.md) 6.4;
   [access model](versions/v1.3/access-model.md) 11.
+- **D858 (2026-12-08, the owner's top-level session as wave driver,
+  under the owner's delegation "you're allowed to run the waves without
+  interruption"; not the owner's own approval): v1.3's build plan v1
+  approved as written,** with its three choices confirmed: chunk 7's
+  proposed traps for the fixture, the pick left to the chunk owner; the
+  example's `aging.minimum` at most 8 hours; no intent or data
+  preflight. Clears G1. The owner may revisit it. Now in:
+  [build plan](versions/v1.3/build-plan.md) gates.

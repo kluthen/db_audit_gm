@@ -1,6 +1,6 @@
 # v1.3 — provider moves
 
-**Register IDs used on this branch (`v1.3-spec`): D840–D853, D855–D857
+**Register IDs used on this branch (`v1.3-spec`): D840–D853, D855–D858
 and O380** (O380 raised and closed here; D854 never used). `doc-ids` gave them clear of every
 worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
 must still run `doc-ids compare`.
@@ -9,8 +9,8 @@ Status: **master spec, access model and trap catalogue approved
 2026-12-08 by the owner's top-level session under the owner's
 delegation** (D856), not by the owner in person, after an independent
 review (REJECT, settled by D855) and its re-review (OKAY); the
-re-review's notes settled by D857. The [build plan](build-plan.md) is
-written, awaiting its approval.
+re-review's notes settled by D857. The [build plan](build-plan.md) was
+approved the same day, also under the owner's delegation (D858).
 
 The version was opened on 2026-12-08 by the owner's ruling on the
 research `specs/research/provider-moves/` (branch
@@ -39,7 +39,7 @@ the panel (D845), egress as a planning figure (D846).
 | [master-spec.md](master-spec.md) | The master spec |
 | [access-model.md](access-model.md) | Delta on v1.2's access model: the replication role, slots, the password drop |
 | [trap-catalogue.md](trap-catalogue.md) | Into managed, out of managed, either way |
-| [build-plan.md](build-plan.md) | Ten chunks in three waves, the gates, the release gate; awaiting approval (G1) |
+| [build-plan.md](build-plan.md) | Ten chunks in three waves, the gates, the release gate; approved under the owner's delegation (D858) |
 
 ## Where it stands among versions
 
