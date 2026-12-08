@@ -109,3 +109,14 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - **Preflight:** none (no intent record, no data register).
 - **Capture W2:** `interfaces.md` §2, with D870 and D872–D876.
 - **Chunk 3 dispatched.**
+
+### Chunk 3 merged (d885a1d6)
+
+- Commits: 3a 9f558991 (switch, bounds, log rules), 3b abce7d93 (requests, pg_hba block, credentials file, Replication block, `dnsrr`).
+- Results: related unit suites 321 OK; managed stack test 107/0 (new v1.3 section: switch after reboot, role, subscription through `host=db`, survives archive's restart at a new address, drops, switch off); provider 37/0; request 28/0; smoke `bookshop-new-server` 19/19 (run directly under the lock).
+- `admin` refused `log_min_messages` per database and per role while on; password found 0 times in the log with `log_statement = all`.
+- Measurement, slot bound invalidation: at `max_slot_wal_keep_size` 64MB the inactive slot went reserved → unreserved → `lost` (`wal_removed`) within 4 s of 210 MB of WAL; armenelos, 2026-12-08.
+- Risks noted: under `dnsrr` the name does not resolve between a task's stop and its successor's start (W2 §2.1); the refresh hook's last-seen containers are in memory, re-read on the provider's first round.
+- For the gate: chunk 7's managed slot test rerun; full unit suite; panel stack test.
+- Figures: 1 agent, 102 tool calls, 18.4M tokens in / 97k out, max context 250k, $6.73 at API prices.
+- Chunks 4 and 6 dispatched side by side (κ = 2).

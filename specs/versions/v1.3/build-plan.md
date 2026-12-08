@@ -285,7 +285,8 @@ Docker: heavy
 
 ### Chunk 3 — The provider: the switch, the envelope, the role, slots
 
-Status: planned
+Status: merged (w2, d885a1d6)
+Record: 3a 9f558991, 3b abce7d93. Choices within the chunk: the switch's lines after the `# fogbank:` marks, before the set's; pg_hba written, reloaded, then read back from `pg_hba_file_rules`, restored on error; the three verbs pass through `modifying` (D764); "the role exists" counts every `fogbank_repl_%` role, the switch-off refusal only those with REPLICATION.
 Wave: 2
 Depends on: wave 1 (chunks 1, 2)
 Architecture capture: W2 §2.1 to §2.8: the managed servers' `dnsrr`
