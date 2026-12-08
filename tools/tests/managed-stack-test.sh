@@ -25,6 +25,19 @@
 #     as a preload;
 #   - the logs: listed in the state file, one downloaded into
 #     ~player/fogbank-logs/db/ on the bastion, owned by player;
+#   - v1.3 (master spec 6.1 to 6.5; capture W2 §2.1 to §2.7): db's service
+#     dnsrr; the provider's default log_line_prefix; with log_statement =
+#     all, the switch refused while log_min_messages is fatal, then on,
+#     pending until a reboot, admin's SET on log_min_messages revoked
+#     (per database and per role); the role requested for appdb from
+#     archive, its pg_hba.conf lines naming archive's task address, its
+#     credentials file player's 0600; a subscription on archive through
+#     host=db replicates; the role in use, the active slot and the switch
+#     off refused; archive rebooted, the subscription still replicates with
+#     no new request; the slot left behind invalidated past a 64MB
+#     max_slot_wal_keep_size (the chunk's measurement), then dropped; the
+#     role dropped, its file left; no plaintext password in db's log; the
+#     switch off, admin's SET back;
 # then teardown, which leaves no unit and nothing labelled.
 #
 # Needs: a swarm manager on the local engine; the images
@@ -361,6 +374,165 @@ except requests.Refusal as exc:
 PY
 )
 same "download-log: a file off the list refused" "refused: ../../../etc/passwd is not a log file of db" "$out"
+
+# --- v1.3: logical replication out of db (master spec 6.1 to 6.5; W2 §2.1 to §2.7) ------------
+nsql() {       # nsql <node> <statement> [<database>]: psql on a node as postgres, unaligned
+    printf '%s\n' "psql -XAtq -v ON_ERROR_STOP=1 -d ${3:-postgres} -c \"$2\"" | on_node "$1" postgres
+}
+node_status() {  # node_status <node>: its provider status line
+    $GMCTL provider status "$SCN" --playground "$PG" | sed -n "s/^ *$1 ([a-z-]*): //p"
+}
+wait_node() {    # wait_node <node> <text>: until its status line holds it (two minutes)
+    i=0
+    until node_status "$1" | grep -q "$2"; do
+        i=$((i + 1)); [ "$i" -lt 60 ] || return 1; sleep 2
+    done
+}
+wait_sql() {     # wait_sql <expected> <node> <statement> [<database>]: within ninety seconds
+    i=0
+    until [ "$(nsql "$2" "$3" "${4:-postgres}" 2>/dev/null)" = "$1" ]; do
+        i=$((i + 1)); [ "$i" -lt 45 ] || return 1; sleep 2
+    done
+}
+task_address() { # task_address <node>: its running container's address on the game's network
+    c=$(docker ps -q --filter "label=com.docker.swarm.service.name=${GAME}_$1" | head -n 1)
+    docker inspect -f "{{(index .NetworkSettings.Networks \"${GAME}_backend\").IPAddress}}" "$c"
+}
+replication() {  # replication <python expression on r>: db's Replication block in the state file
+    printf 'cat /run/fogbank/state.json\n' | on_node bastion root | python3 -c "
+import json, sys
+s = json.load(sys.stdin)
+r = next(v for v in s['servers'] if v['name'] == 'db')['managed']['replication']
+print($1)"
+}
+admin_set() {    # admin_set <ALTER ...>: as admin; ok, or the error line
+    printf '%s\n' "psql -XAtq -v ON_ERROR_STOP=1 -d postgres -c \"SET SESSION AUTHORIZATION admin; $1\" 2>&1 >/dev/null && echo ok" \
+        | on_node db postgres | sed -n 's/^.*ERROR: *//p; s/^ok$/ok/p' | head -n 1
+}
+CRED=/home/player/fogbank/db/replication-appdb
+ROLE=fogbank_repl_appdb
+
+info "v1.3: dnsrr, the switch, the role, a subscription from archive"
+same "dnsrr: db's service" dnsrr "$(docker service inspect --format '{{.Spec.EndpointSpec.Mode}}' "${GAME}_db")"
+same "dnsrr: archive keeps the VIP" vip "$(docker service inspect --format '{{.Spec.EndpointSpec.Mode}}' "${GAME}_archive")"
+same "the provider's default log_line_prefix" "%m [%p]: user=%u,db=%d,app=%a,client=%h " \
+    "$(sql 'SHOW log_line_prefix')"
+same "log_statement = all" "done: log_statement set to all" \
+    "$(gm_request set-param '{"server": "db", "setting": "log_statement", "value": "all"}')"
+gm_request set-param '{"server": "db", "setting": "log_min_messages", "value": "fatal"}' >/dev/null
+same "switch on while log_min_messages is fatal: refused" \
+    "refused: log_min_messages is fatal, above log: set it to log or below before turning logical replication on" \
+    "$(gm_request set-param '{"server": "db", "setting": "fogbank.logical_replication", "value": "on"}')"
+gm_request set-param '{"server": "db", "setting": "log_min_messages", "value": "warning"}' >/dev/null
+same "switch on: pending reboot" "done: fogbank.logical_replication set to on, pending reboot" \
+    "$(gm_request set-param '{"server": "db", "setting": "fogbank.logical_replication", "value": "on"}')"
+same "switch on: admin's SET revoked, per database" 'permission denied to set parameter "log_min_messages"' \
+    "$(admin_set 'ALTER DATABASE appdb SET log_min_messages = fatal')"
+same "switch on: admin's SET revoked, per role" 'permission denied to set parameter "log_min_messages"' \
+    "$(admin_set 'ALTER ROLE admin SET log_min_messages = fatal')"
+same "pending: the role refused" "refused: logical replication is pending reboot on db" \
+    "$(gm_request replication-role '{"server": "db", "database": "appdb", "destination": "archive"}')"
+wait_status 'pending reboot'
+same "switch on: reboot done" "done: rebooted" "$(gm_request reboot '{"server": "db"}')"
+wait_status available
+same "switch on: wal_level after the reboot" logical "$(sql 'SHOW wal_level')"
+same "switch on: the slot bound's default, a quarter of 20G (5120MB)" 5GB "$(sql 'SHOW max_slot_wal_keep_size')"
+same "switch on: idle_replication_slot_timeout's default" 1d "$(sql 'SHOW idle_replication_slot_timeout')"
+same "log_min_messages fatal while on: refused" "refused: log_min_messages: at most log while logical replication is on" \
+    "$(gm_request set-param '{"server": "db", "setting": "log_min_messages", "value": "fatal"}')"
+same "log_line_prefix without %u: refused" "refused: log_line_prefix must keep %m or %t, and %u, on a managed server" \
+    "$(gm_request set-param '{"server": "db", "setting": "log_line_prefix", "value": "%t [%p] "}')"
+same "the role: done" "done: $ROLE created for archive; its credentials are in ~/fogbank/db/replication-appdb" \
+    "$(gm_request replication-role '{"server": "db", "database": "appdb", "destination": "archive"}')"
+same "a second role for appdb: refused" "refused: $ROLE exists" \
+    "$(gm_request replication-role '{"server": "db", "database": "appdb", "destination": "archive"}')"
+same "the role: LOGIN REPLICATION, no other attribute, no membership" "1|1|0|0|0|0|0" \
+    "$(sql "SELECT concat_ws('|', rolcanlogin::int, rolreplication::int, rolsuper::int, rolcreatedb::int, rolcreaterole::int, rolbypassrls::int, (SELECT count(*) FROM pg_auth_members WHERE member = r.oid)) FROM pg_roles r WHERE rolname = '$ROLE'")"
+addr=$(task_address archive)
+info "archive's task address: $addr"
+same "pg_hba.conf: the three lines, archive's task address" \
+    "host replication $ROLE all reject|host \"appdb\" $ROLE $addr/32 scram-sha-256|host all $ROLE all reject" \
+    "$(printf 'cat /etc/postgresql/pg_hba.conf\n' | on_node db root | grep "$ROLE" | grep -v '^#' | paste -sd '|')"
+same "the credentials file: player's, 0600, in a 0700 directory" "player player 600|player player 700" \
+    "$(printf 'stat -c "%%U %%G %%a" %s %s\n' "$CRED" "${CRED%/*}" | on_node bastion root | paste -sd '|')"
+conn=$(printf 'grep -v "^#" %s\n' "$CRED" | on_node bastion root | tr '\n' ' ')
+password=$(printf "sed -n 's/^password=//p' %s\n" "$CRED" | on_node bastion root)
+same "the credentials file: host=db, libpq's keywords" "host=db port=5432 dbname=appdb user=$ROLE" \
+    "$(printf '%s' "$conn" | sed 's/ password=.*//')"
+nsql db "GRANT SELECT ON items TO $ROLE; CREATE PUBLICATION pub FOR TABLE items" appdb >/dev/null
+nsql archive "CREATE DATABASE replica" >/dev/null
+nsql archive "CREATE TABLE items (id integer PRIMARY KEY, name text NOT NULL)" replica >/dev/null
+nsql archive "CREATE SUBSCRIPTION sub CONNECTION '$conn' PUBLICATION pub" replica >/dev/null
+same "the subscription through host=db: the table copied" yes \
+    "$(wait_sql 100 archive 'SELECT count(*) FROM items' replica && echo yes)"
+nsql db "INSERT INTO items VALUES (101, 'after the copy')" appdb >/dev/null
+same "the subscription: a change replicated" yes \
+    "$(wait_sql 101 archive 'SELECT count(*) FROM items' replica && echo yes)"
+state_role() {
+    replication "' '.join(str(x) for x in (r['roles'][0]['role'], r['roles'][0]['destination'], r['roles'][0]['in_use'])) if r['roles'] else ''"
+}
+i=0   # the state's minute sample
+until [ "$(state_role)" = "$ROLE archive True" ]; do i=$((i + 1)); [ "$i" -lt 40 ] || break; sleep 2; done
+same "state: the role, its destination, in use" "$ROLE archive True" "$(state_role)"
+same "state: the switch on, applied; the slot logical, active" "on applied sub logical True" \
+    "$(replication "' '.join(str(x) for x in (r['switch']['value'], r['switch']['state'], r['slots'][0]['slot'], r['slots'][0]['type'], r['slots'][0]['active'])) if r['slots'] else ''")"
+same "the role in use: drop refused" "refused: $ROLE is in use" \
+    "$(gm_request drop-replication-role '{"server": "db", "database": "appdb"}')"
+same "the active slot: drop refused" "refused: sub is active" \
+    "$(gm_request drop-slot '{"server": "db", "slot": "sub"}')"
+same "the switch off with a logical slot: refused" "refused: logical slots exist on db: drop them first" \
+    "$(gm_request set-param '{"server": "db", "setting": "fogbank.logical_replication", "value": "off"}')"
+
+info "archive rebooted: the subscription goes on with no new request"
+same "archive: reboot done" "done: rebooted" "$(gm_request reboot '{"server": "archive"}')"
+wait_node archive available
+addr2=$(task_address archive)
+info "archive's task address after its reboot: $addr2 (was $addr)"
+same "archive rebooted: pg_hba.conf names its current address" yes "$(i=0; \
+    until printf 'cat /etc/postgresql/pg_hba.conf\n' | on_node db root | grep -q "^host \"appdb\" $ROLE $addr2/32 "; do \
+        i=$((i + 1)); [ "$i" -lt 30 ] || exit 1; sleep 2; done && echo yes)"
+nsql db "INSERT INTO items VALUES (102, 'after the restart')" appdb >/dev/null
+same "archive rebooted: a change replicated" yes \
+    "$(wait_sql 102 archive 'SELECT count(*) FROM items' replica && echo yes)"
+
+info "the slot left behind: invalidated past the bound (measurement)"
+nsql archive "ALTER SUBSCRIPTION sub DISABLE" replica >/dev/null
+same "the slot inactive" yes "$(wait_sql f db "SELECT active FROM pg_replication_slots WHERE slot_name = 'sub'" && echo yes)"
+same "the bound at 64MB" "done: max_slot_wal_keep_size set to 64MB" \
+    "$(gm_request set-param '{"server": "db", "setting": "max_slot_wal_keep_size", "value": "64MB"}')"
+info "the slot before: $(nsql db "SELECT wal_status || ', retaining ' || pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) FROM pg_replication_slots WHERE slot_name = 'sub'")"
+lsn0=$(nsql db 'SELECT pg_current_wal_lsn()')
+t0=$(date +%s)
+nsql db "CREATE TABLE junk AS SELECT g, repeat('x', 500) AS pad FROM generate_series(1, 300000) AS g" appdb >/dev/null
+info "the slot past the bound, before a checkpoint: $(nsql db "SELECT wal_status || ', retaining ' || pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) FROM pg_replication_slots WHERE slot_name = 'sub'")"
+for _ in 1 2 3; do nsql db 'SELECT pg_switch_wal()' >/dev/null; nsql db 'CHECKPOINT' >/dev/null; done
+same "the slot past 64MB: invalidated (lost)" lost \
+    "$(nsql db "SELECT wal_status FROM pg_replication_slots WHERE slot_name = 'sub'")"
+info "measurement: $(nsql db "SELECT pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), '$lsn0'))") of WAL written, the slot lost within $(( $(date +%s) - t0 )) s at max_slot_wal_keep_size 64MB (its invalidation reason: $(nsql db "SELECT invalidation_reason FROM pg_replication_slots WHERE slot_name = 'sub'"))"
+same "the lost slot: dropped" "done: sub dropped" "$(gm_request drop-slot '{"server": "db", "slot": "sub"}')"
+same "the slot gone" 0 "$(sql "SELECT count(*) FROM pg_replication_slots")"
+nsql archive "ALTER SUBSCRIPTION sub SET (slot_name = NONE)" replica >/dev/null
+nsql archive "DROP SUBSCRIPTION sub" replica >/dev/null
+nsql db "DROP TABLE junk" appdb >/dev/null
+same "no session of the role" yes "$(wait_sql 0 db "SELECT count(*) FROM pg_stat_activity WHERE usename = '$ROLE'" && echo yes)"
+same "the role: dropped" "done: $ROLE dropped" \
+    "$(gm_request drop-replication-role '{"server": "db", "database": "appdb"}')"
+same "the role gone, its lines gone" "0|0" \
+    "$(sql "SELECT count(*) FROM pg_roles WHERE rolname = '$ROLE'")|$(printf 'grep -c %s /etc/postgresql/pg_hba.conf || true\n' "$ROLE" | on_node db root)"
+same "its credentials file left in the players' home" yes \
+    "$(printf 'test -f %s && echo yes\n' "$CRED" | on_node bastion root)"
+same "no plaintext password in db's log (log_statement = all)" 0 \
+    "$(printf 'grep -rlF -- %s /var/log/postgresql | wc -l\n' "$password" | on_node db root)"
+same "the walsender's commands logged with time and user" yes \
+    "$(printf 'grep -rqE "user=%s,.*(START_REPLICATION|CREATE_REPLICATION_SLOT)" /var/log/postgresql && echo yes\n' "$ROLE" | on_node db root)"
+same "the switch off: pending reboot" "done: fogbank.logical_replication set to off, pending reboot" \
+    "$(gm_request set-param '{"server": "db", "setting": "fogbank.logical_replication", "value": "off"}')"
+same "the switch off: admin's SET granted back" ok \
+    "$(admin_set 'ALTER DATABASE appdb SET log_min_messages = warning; ALTER DATABASE appdb RESET log_min_messages')"
+wait_status 'pending reboot'
+same "the switch off: reboot done" "done: rebooted" "$(gm_request reboot '{"server": "db"}')"
+wait_status available
+same "the switch off: wal_level after the reboot" replica "$(sql 'SHOW wal_level')"
 
 $GMCTL provider status "$SCN" --playground "$PG" | sed -n '/provider:/,$p'
 

@@ -368,10 +368,17 @@ class TestRegistry(unittest.TestCase):
             "download-log": A("tools.gm.managed:download_log", managed, False, False,
                               ("cli", "console")),
             "params": A("tools.gm.managed:set_params", managed, True, True, ("gm",)),
+            "replication-role": A("tools.gm.managed:replication_role", managed, True, True,
+                                  players),
+            "drop-replication-role": A("tools.gm.managed:drop_replication_role", managed, True,
+                                       True, players),
+            "drop-slot": A("tools.gm.managed:drop_slot", managed, True, True, players),
         })
-        self.assertEqual(provider.HOOKS, {"initialize": "tools.gm.managed:initialize",
-                                          "server_state": "tools.gm.managed:server_state",
-                                          "before_resize": "tools.gm.managed:before_resize"})
+        self.assertEqual(provider.HOOKS, {
+            "initialize": "tools.gm.managed:initialize",
+            "server_state": "tools.gm.managed:server_state",
+            "before_resize": "tools.gm.managed:before_resize",
+            "refresh_replication": "tools.gm.managed:refresh_replication"})
 
     def test_fogbank_is_registered_with_the_dispatcher_for_every_verb(self):
         kind = requests.registered("fogbank")
@@ -819,6 +826,42 @@ class TestReboot(ProviderTest):
         self.assertEqual(self.p.hours["db"].record()["samples"], samples)
         self.assertFalse((self.ldir / provider.USAGE_FILE).exists())
         self.assertEqual(self.statuses("db"), ["pending reboot", "rebooting", "available"])
+
+
+# --- The destinations' addresses kept current (v1.3 capture W2 §2.5) ------------------
+
+class TestRefreshReplication(ProviderTest):
+
+    def run_round(self, managed_state, hold=False):
+        called = []
+        hooks = types.SimpleNamespace(initialize=lambda ctx: True,
+                                      refresh_replication=lambda ctx: called.append(ctx.server))
+        self.p.managed = managed_state
+        with mock.patch.dict(sys.modules, {"tools.gm.test_hooks": hooks}), \
+                mock.patch.dict(provider.HOOKS, initialize="tools.gm.test_hooks:initialize",
+                                refresh_replication="tools.gm.test_hooks:refresh_replication"), \
+                mock.patch.dict(provider._RESOLVED, clear=True):
+            if hold:
+                self.p.server_locks["db"].acquire()
+            try:
+                self.p.refresh_replication_round()
+            finally:
+                if hold:
+                    self.p.server_locks["db"].release()
+        return called
+
+    def test_only_a_server_listing_a_role_and_never_during_a_change(self):
+        role = {"replication": {"roles": [{"role": "fogbank_repl_shop"}]}}
+        self.assertEqual(self.run_round({"db": {"replication": {"roles": []}}}), [])
+        self.assertEqual(self.run_round({"db": role}), ["db"])
+        self.assertEqual(self.run_round({"db": role}, hold=True), [])
+
+    def test_a_turn_holds_its_servers_lock(self):
+        held = []
+        self.p.spool.run = lambda request, ctx: held.append(self.p.server_locks["db"].locked())
+        self.p.run_turn("db", object())
+        self.assertEqual(held, [True])
+        self.assertFalse(self.p.server_locks["db"].locked())
 
 
 # --- No swap on a server (master spec 6.3, 6.9; spec D718, D724; interfaces §11) -----
