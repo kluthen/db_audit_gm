@@ -480,3 +480,122 @@ class TestAnswerKeyPanelRefusals(PanelCopyTest):
     def test_answer_panel_without_a_panel(self):
         self.edit_yaml("scenario.yaml", lambda d: d.pop("panel"))
         self.assertRefused("gm/answer-key.yaml: panel: but scenario.yaml declares no panel")
+
+
+# --- v1.3: the set-app-password action and cutover's credentials (chunk 1b;
+# v1.3 master spec 7, 12; capture W1 §1.4) ---------------------------------------
+
+PASSWORD_IDS = ["cutover-freeze", "cutover-stop", "cutover-password", "cutover-start",
+                "cutover-rollback", "cutover-close"]
+
+
+class TestCutoverCredentials(PanelCopyTest):
+
+    def moving(self, **change):
+        """fixture-panel's cutover, its target another node (producer, as
+        test_another_node_repoints...), then `change` on its use: entry."""
+        def edit(d):
+            use = d["panel"]["use"][0]
+            use["target"] = {"node": "producer", "label": "the new one"}
+            for key in ("releases", "held_jobs", "maintenance"):
+                use.pop(key, None)
+            for key, value in change.items():
+                use[key] = value
+        self.edit_yaml("scenario.yaml", edit)
+
+    def test_without_credentials_v1_2_buttons_exactly(self):
+        self.moving()
+        without = self.expanded()
+        self.assertEqual([b["id"] for b in without["buttons"]],
+                         CUTOVER_IDS + ["run-job", "run-report"])
+        self.moving(credentials=False)
+        self.assertEqual(self.expanded(), without)
+
+    def test_credentials_adds_the_password_button(self):
+        self.moving(credentials=True)
+        panel = self.expanded()
+        self.assertEqual([b["id"] for b in panel["buttons"]],
+                         PASSWORD_IDS + ["run-job", "run-report"])
+        self.assertEqual(by_id(panel)["cutover-password"], {
+            "id": "cutover-password", "team": "app",
+            "label": "Give the application team the new password for the new one",
+            "description": "The team takes the new password you left for each of its roles in "
+                           "~/panel/app-passwords/producer/ and uses it from its next start on "
+                           "the new one. The application keeps running meanwhile.",
+            "choice": None, "valid_in": ["not-started", "frozen", "stopped"], "moves_to": None,
+            "repeatable": True, "confirm": None,
+            "actions": [{"action": "set-app-password", "args": ["producer", "producer"],
+                         "options": {}}],
+            "delay": 0,
+            "ack": {"running": "Giving the application team the new password since {time}",
+                    "done": "The application team holds a new password for the new one since "
+                            "{time}",
+                    "failed": "Giving the new password failed at {time}"},
+            "template": "cutover", "holds": []})
+        # the other buttons as without it
+        self.moving(credentials=False)
+        plain = by_id(self.expanded())
+        self.assertEqual({bid: b for bid, b in by_id(panel).items() if bid != "cutover-password"},
+                         plain)
+
+    def test_blue_green_keeps_the_states_still_reached(self):
+        override = {name: {"drop": True} for name in ("stop", "start", "rollback")}
+        override["close"] = {"valid_in": ["frozen"]}
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d["panel"].pop("cutover-stop"))
+        self.moving(credentials=True, override=override)
+        panel = self.expanded()
+        self.assertEqual([b["id"] for b in panel["buttons"]],
+                         ["cutover-freeze", "cutover-password", "cutover-close", "run-job",
+                          "run-report"])
+        self.assertEqual(by_id(panel)["cutover-password"]["valid_in"], ["not-started", "frozen"])
+
+    def test_an_override_valid_in_is_taken_as_written(self):
+        self.moving(credentials=True, override={"password": {"valid_in": ["stopped"],
+                                                             "label": "Hand over"}})
+        password = by_id(self.expanded())["cutover-password"]
+        self.assertEqual((password["valid_in"], password["label"]), (["stopped"], "Hand over"))
+
+    def test_password_override_needs_credentials(self):
+        self.moving(override={"password": {"label": "Hand over"}})
+        self.assertRefused("panel.use[cutover].override.password: not a button of cutover "
+                           "(freeze, stop, start, rollback, close)")
+
+    def test_credentials_refusals(self):
+        self.moving(credentials="yes")
+        self.assertRefused("panel.use[cutover].credentials: 'yes' is not true or false")
+        self.use(credentials=True, target={"node": "db", "label": "db, upgraded"})
+        self.assertRefused("panel.use[cutover].credentials: the target is the source (db): no "
+                           "repoint takes a staged password")
+
+
+class TestSetAppPassword(PanelCopyTest):
+
+    def test_in_the_catalogue(self):
+        self.assertEqual(panelspec.ACTIONS["set-app-password"], "password")
+        self.button("run-job", actions=["set-app-password producer db"])
+        self.assertEqual(by_id(self.expanded())["run-job"]["actions"], [
+            {"action": "set-app-password", "args": ["producer", "db"], "options": {}}])
+
+    def test_checked_as_repoint_apps(self):
+        self.button("run-job", actions=["set-app-password producer", "set-app-password db db",
+                                        "set-app-password producer nowhere",
+                                        "set-app-password producer db force=yes"])
+        self.assertRefused("action set-app-password: takes <apps> and a node",
+                           "action set-app-password: db is not a scheduler node",
+                           "action set-app-password: nowhere is not a node",
+                           "action set-app-password: option force= is not one it takes")
+
+    def test_needs_a_database_connection(self):
+        def edit(d):
+            for conn in d["connections"].values():
+                conn["driver"] = "http"
+        self.edit_yaml("nodes/producer/schedule.yaml", edit)
+        self.button("run-job", actions=["set-app-password producer db"])
+        self.assertRefused("panel: button run-job: action set-app-password: producer has no "
+                           "database connection")
+
+    def test_app_connections(self):
+        sc = self.load()
+        self.assertEqual(panelspec.app_connections(sc, "producer"),
+                         [("app", "shop_app"), ("reports", "shop_reports")])
+        self.assertEqual(panelspec.app_connections(sc, "db"), [])

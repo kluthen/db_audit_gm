@@ -1,0 +1,102 @@
+# v1.3 wave log
+
+The execution record of [v1.3's build plan](build-plan.md), kept by the
+wave driver (the owner's top-level session).
+
+## Wave 1 started 2026-12-08
+
+- **Authority:** the owner, 2026-12-08: "we have tokens available, you're allowed to run the waves without interruption." Under that delegation, the driver approved the master spec (D856) and the plan (D858, G1). Push, new security acceptances and the release stay with the owner (G5).
+- **Branch:** `v1.3-w1`, cut from `dev` e1f73165, the merge of `v1.3-spec`.
+- **Chunks:** 1, 2, 5, 7, in that order, κ = 1.
+- **Preflight:** none; the repo has no intent record and no data register (plan, "Read first").
+- **Capture W1:** `interfaces.md` §1, c6a16ff4, by spec-writer on the driver's behalf, with D859–D861. Plan v2 in the same commit.
+- **Carried notes:**
+  - chunk 7's managed slot test seeds the switch itself; rerun it at wave 2's gate;
+  - chunk 1 updates the tests that compare whole change entries;
+  - chunk 5's stack test creates `~/panel/app-passwords/` itself.
+
+### Chunk 1 merged (7dbaf54e)
+
+- 1a e0871eba (model), 1b ced8f0e2 (panelspec, templates). Unit suite 2319 OK (14 skipped).
+- Differs from the capture in one text only: the `credentials` refusals keep `panel.use[cutover]`, as every cutover parameter does, not §1.4's `panel.use[<i>]`. The driver accepts it.
+- Added names for chunk 3: `model.DEFAULT_LOG_LINE_PREFIX`, `switch_on`, `parameter_set_switch_on`, `HBA_NETWORK_TYPES`.
+- Open until chunk 5: `set-app-password` has no panel handler yet.
+- Figures: 1 agent, 64 tool calls, 8.8M tokens in / 50k out, max context 194k, $3.66.
+
+### Chunk 2 merged (542a9abf)
+
+- Commit 3ba9da80, postgres 0.8.0.
+  - Stack test 497/0.
+  - v1.1's managed stack test 61/0.
+  - Unit suite 2319 OK.
+  - libssl3t64 3.5.10-1~deb13u1.
+  - Pins: 80 in 42 files; 0.8.0 added to 65 faults; CATALOGUE regenerated.
+- **Accepted beyond the capture:** the slot-function revocations also run in template1 and template0, so a database the players create stays closed. Capture W2 records it.
+- **Finding, carried to capture W2 for chunk 3:** through the service name (swarm VIP), a connection can reach the managed node from a third address, probably the overlay's load balancer. A /32 pg_hba line for the destination then rejects it. The test uses `tasks.<server>`. W2 must settle the address the provider writes and the host the players connect to.
+- Left for the gate: the 0.8.0-pg13 and pg13-19 images; security-advisor's post-change check.
+- Figures: 2 agents, 148 tool calls, 21.4M tokens in / 90k out, max context 249k, $7.77 at API prices
+
+### Chunk 5 merged (750a096a)
+
+- Commits: 5a c9ce0e4c (scheduler 0.6.0) and 5b cf023f65 (set-app-password).
+- Results:
+  - unit suite 2326 OK;
+  - scheduler units OK;
+  - scheduler stack test and panel stack test passed, press median 4979 ms;
+  - no staged value found by grep anywhere.
+- **Found and fixed in the chunk:** pools held by a `hold` maintenance reopened on the target with the old password. Repoint now hands them the new one.
+- **For the gate:** the scheduler's Dockerfile has no `LIBSSL_FLOOR` check. A cached build fell back to 3.5.9; only `--no-cache --pull` reaches 3.5.10. The driver's ruling: scheduler 0.6.0 is a new version, so it gets the floor check (D835's form) in a gate fix commit.
+- Figures: 1 agents, 170 tool calls, 39.4M tokens in / 111k out, max context 342k, $11.65 at API prices
+
+### Owner ruling 2026-12-08: κ = 3
+
+The owner: "note you're allowed to work up to 3 chunk at a time". The plan's κ delta goes to spec-writer with capture W2. Docker stays serialised by the lock. Wave 1 has only chunk 7 left. From wave 2: 4 and 6 side by side once 3 is merged; wave 3: 9 and 10 side by side once 8 is merged.
+
+### Chunk 7 merged (f4e94f4a)
+
+- Commit f836fe2e: three faults and the `move` group in fault-engines-test.sh. On 19 it passed 4/4. A one-off fix-path run read all four fixed.
+- **Accepted:** pg-logical-slot-retained has no `engines: ">=17"`, since it serves self-managed 13 too and the loader holds managed at ≥17. Fault IDs `move-*` in family `managed`.
+- For the gate: `fault-engines-test.sh 13 move` once the 0.8.0-pg13 image exists. Rerun the managed slot test at wave 2's gate.
+- Figures: 1 agents, 95 tool calls, 13.3M tokens in / 71k out, max context 217k, $5.04 at API prices
+
+## Wave 1 gate started 2026-12-08T13:57Z
+
+### Wave 1 gate PAUSED 2026-12-08 ~15:18 UTC (the owner: "pause whenever possible")
+
+- **Fix:** edceb7f3, scheduler 0.6.0 takes the libssl3t64 floor (D835 form). Rebuilt `--no-cache --pull`: 403a4ef233a3, 182 MB, 3.5.10-1~deb13u1.
+- **Images built:**
+  - postgres 0.8.0-pg13: ee9499ed8ec0, 443 MB;
+  - postgres 0.8.0-pg13-19: cda8b2afe704, 472 MB;
+  - both at 3.5.10-1~deb13u1.
+- **Passed, no failure:**
+  - unit suite 2326 OK (14 skipped) and scheduler units 145;
+  - `sh -n` on 426 files, `perl -c` on 23 (with `-I` for the bastion lib), `py_compile` on 521;
+  - postgres stack tests: 19 497/0, 13 376/0, pair 378/0;
+  - scheduler stack test 239/0;
+  - managed 61/0, provider 37/0, request 28/0.
+- **Left, to run on resume:**
+  1. `panel-stack-test.sh`, with its press median;
+  2. `fault-engines-test.sh 13 move` and `19 move`;
+  3. the regression smoke on `bookshop-new-server` (headless shim ready: scratchpad v13/shim/claude);
+  4. G3, security-advisor's post-change check, covering postgres 0.8.0 and scheduler 0.6.0.
+  Then the wave 1 merge into dev, and `v1.3-w2` merges `v1.3-w1`.
+- **Wave 2:** capture W2 175d0ad9 on `v1.3-w2`, plan v3, D862 and D870–D876. D863–D869 were reserved and are unused. κ = 3 (D871). No chunk started.
+- Nothing left on the engine.
+
+### Owner ruling 2026-12-08, on resume: κ = 2
+
+The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` (5ec293bc, plan v4), superseding D871's κ = 3. The run orders are unchanged: wave 2 runs 3, then 4 and 6; wave 3 runs 8, then 9 and 10.
+
+### Wave 1 gate resumed 2026-12-08T18:13Z, passed
+
+- **Passed, no failure:**
+  - `panel-stack-test.sh`: all checks passed; press median 4054 ms over 10 presses;
+  - `fault-engines-test.sh 13 move` 4/4 and `19 move` 4/4 (chunk 7's carried item);
+  - the regression smoke on `bookshop-new-server` through `tools/play gm --dev` (headless shim): 19/19 in 23 s, VERDICT: PASS;
+  - G3: security-advisor's post-change check is CLEAR. postgres 0.8.0 changes only pgbadger (13.3 → 13.4, 0 advisories); scheduler 0.6.0's packages are identical to 0.5.0's; OpenSSL is at 3.5.10-1~deb13u1 (D818 still covers it); the D836 conditions for PG13 still hold. `.tech` updated in fa5c4b1a. No owner decision needed.
+- **Its note for later:** api, bastion and pgbouncer have no `LIBSSL_FLOOR` check yet. Each gets D835's form at its next version.
+- **Machine:** armenelos, 2026-12-08, every item under the lock.
+- **Wave sync:** none; the repo has no intent record and no data register.
+- **`doc-ids compare dev v1.3-w1`:** 0 collisions.
+- **Wave figures:** 10 agents, 692 tool calls, 107.9M tokens in / 461k out, max context 342k (chunk 5's coding-leader, its 170 calls taken by the stack and panel test runs), $41.34 at API prices, 7h20.
+- **Next:** merge into `dev`, then `v1.3-w2` merges `dev` and wave 2 starts with chunk 3 (κ = 2).

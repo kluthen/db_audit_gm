@@ -59,12 +59,12 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `caller` | `scheduler` 0.5.0 | producer | yes | backend | report-only |
+| `caller` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
 | `partners` | `api` 0.1.1 | api | yes | backend | no-access |
 
 #### Node `caller`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.

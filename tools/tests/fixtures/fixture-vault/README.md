@@ -63,11 +63,11 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
-| `records` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
-| `machines` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
-| `interfaces` | `scheduler` 0.5.0 | transformer | yes | backend | no-access |
+| `records` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
+| `machines` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
+| `interfaces` | `scheduler` 0.6.0 | transformer | yes | backend | no-access |
 | `partners-api` | `api` 0.1.1 | api | yes | backend | no-access |
-| `partners-db` | `postgres` 0.7.0, engine 19 | database | yes | backend | no-access |
+| `partners-db` | `postgres` 0.8.0, engine 19 | database | yes | backend | no-access |
 
 #### Node `bastion`
 
@@ -99,7 +99,7 @@ No knobs.
 
 #### Node `records`
 
-- **Brick**: `postgres`, version 0.7.0 (pinned).
+- **Brick**: `postgres`, version 0.8.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -128,7 +128,7 @@ Knobs (initial value as seeded; envelope as the validator enforces it):
 
 #### Node `machines`
 
-- **Brick**: `postgres`, version 0.7.0 (pinned).
+- **Brick**: `postgres`, version 0.8.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -173,7 +173,7 @@ Data, restored from `data/machines.sql`:
 
 #### Node `interfaces`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
@@ -218,7 +218,7 @@ No knobs.
 
 #### Node `partners-db`
 
-- **Brick**: `postgres`, version 0.7.0 (pinned).
+- **Brick**: `postgres`, version 0.8.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

@@ -21,15 +21,23 @@
 #     node in maintenance, the outage's start marked);
 #   - the scheduled handout delivered at its time in ~player, player's, in
 #     the state's handouts;
+#   - v1.3 (master spec 7; capture W1 §1.5, §1.6): the copy's cutover moves
+#     to a second database node, db2 (the same seeds and data), with
+#     `credentials: true`; the players set new passwords for shop_app and
+#     shop_reports on db2 and press cutover-password: refused with every
+#     file named (missing; then readable by others and malformed), then
+#     staged, the producer still on db; Start reaches db2 with the staged
+#     passwords, Roll back returns to db with the source's; no staged value
+#     in the press log, the state files or the scheduler's logs;
 #   - the press latency: ten presses of run-job (producer/sweep) through the
 #     form, each timed from the POST to its page's first answer (the
 #     acknowledgement), the median printed;
 # then teardown, which leaves no unit and nothing labelled.
 #
 # Needs: a swarm manager on the local engine; the images
-# 127.0.0.1:5000/dbagm/bastion:0.10.0, postgres:0.7.0 and scheduler:0.5.0
+# 127.0.0.1:5000/dbagm/bastion:0.10.0, postgres:0.8.0 and scheduler:0.6.0
 # built locally; the user's systemd manager; an OpenSSH client and curl.
-# About ten minutes. Run under the Docker lock:
+# About fifteen minutes. Run under the Docker lock:
 #   flock /tmp/dbagm-docker.lock systemd-inhibit --what=sleep:idle:handle-lid-switch \
 #       sh tools/tests/panel-stack-test.sh
 set -eu
@@ -39,7 +47,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=stack
 NAME=v12test-panel
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/postgres:0.7.0 127.0.0.1:5000/dbagm/scheduler:0.5.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/postgres:0.8.0 127.0.0.1:5000/dbagm/scheduler:0.6.0"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 SSH_PORT=22626
@@ -121,6 +129,34 @@ EOF
 # cutover-stop's check answers "not yet": an early press (master spec 6.6)
 printf '#!/bin/sh\necho "not ready: the target is $PANEL_FROM, pressed $PANEL_BUTTON"\nexit 1\n' \
     > "$SCN/gm/checks/ready.sh"
+# v1.3: the cutover moves to db2, a second database node with db's seeds and
+# data, and gives the application team a new password (credentials: true);
+# with two postgres nodes, ready.sh names its node; the page regenerated
+python3 - "$SCN/scenario.yaml" "$REPO" <<'PY'
+import copy, pathlib, sys, yaml
+path = sys.argv[1]
+sys.path.insert(0, sys.argv[2])
+from tools.gm import panelpage
+doc = yaml.safe_load(open(path, encoding="utf-8"))
+db = next(n for n in doc["nodes"] if n["name"] == "db")
+db2 = copy.deepcopy(db)
+db2["name"] = "db2"
+doc["nodes"].insert(doc["nodes"].index(db) + 1, db2)
+doc["designed_for"]["placement"]["db2"] = doc["designed_for"]["placement"]["db"]
+doc["flows"].append({"from": "producer", "to": "db2", "what": "the shop's orders after the move",
+                     "how": "postgresql 5432", "cadence": "continuous"})
+cutover = doc["panel"]["use"][0]
+cutover["target"] = {"node": "db2", "label": "db2, the new server"}
+cutover["credentials"] = True
+yaml.safe_dump(doc, open(path, "w", encoding="utf-8"), sort_keys=False)
+sdir = pathlib.Path(path).parent
+key = sdir / "gm" / "answer-key.yaml"
+text = key.read_text(encoding="utf-8")
+old = "valid_when: [checks/ready.sh]"
+assert text.count(old) == 1, "the answer key's valid_when moved"
+key.write_text(text.replace(old, "valid_when: [{script: checks/ready.sh, \"on\": db}]"), encoding="utf-8")
+(sdir / "player" / "panel.md").write_text(panelpage.render(panelpage.expanded(sdir)), encoding="utf-8")
+PY
 
 # The game's helpers --------------------------------------------------------
 SSH_OPTS="-p $SSH_PORT -o UserKnownHostsFile=$tmp/known_hosts -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR -o ConnectTimeout=10 -o BatchMode=yes -o PubkeyAuthentication=no -o IdentityAgent=none -o IdentitiesOnly=yes"
@@ -152,11 +188,14 @@ ids = [json.loads(l[2:])["request"] for l in open(sys.argv[1], encoding="utf-8")
 print(ids[-1] if ids else "")
 PY
 }
-completed() {  # completed <request id>: wait (2 min) for its complete event
+completed() {  # completed <request id> [<seconds>]: wait (2 min) for its complete event
     i=0
     until [ -n "$(events "$1" complete)" ]; do
-        i=$((i + 1)); [ "$i" -lt 120 ] || return 1; sleep 1
+        i=$((i + 1)); [ "$i" -lt "${2:-120}" ] || return 1; sleep 1
     done
+}
+field() {      # field <key>: a key of the JSON event on stdin
+    python3 -c 'import json,sys; v=json.load(sys.stdin)[sys.argv[1]]; print(v if isinstance(v, str) else json.dumps(v))' "$1"
 }
 now_ms() { date +%s%3N; }
 
@@ -282,6 +321,70 @@ late = (datetime.datetime.fromisoformat(event["at"]) - handover).total_seconds()
 print("yes" if 0 <= late <= 15 else f"no: {late:+.0f} s after its time ({event})")
 PY
 )"
+
+# --- v1.3: the application team takes a new password (master spec 7) ---------------------------
+APPPW='N3w-app!pass1'
+REPPW='R3ports~pass1'
+DROP=panel/app-passwords/db2
+sessions() {   # sessions <node>: the producer's sessions on its database, by role
+    printf "psql -X -At -d shop -c \"SELECT usename, count(*) FROM pg_stat_activity WHERE usename IN ('shop_app', 'shop_reports') GROUP BY 1 ORDER BY 1\"\n" \
+        | on_node "$1" postgres | tr '\n' ' '
+}
+plog() { printf 'cat /var/log/scheduler/scheduler.log\n' | on_node producer root; }
+pressed() {    # pressed <button>: press over SSH, then wait for its completion; its request id
+    pb panel press "$1" >/dev/null 2>&1
+    id=$(last_id "$1")
+    completed "$id" "${2:-120}" || fail "$1 never completed"
+    echo "$id"
+}
+# the players set the new passwords on db2, as dba would
+printf "psql -X -q -d postgres -c \"ALTER ROLE shop_app PASSWORD '%s'\" -c \"ALTER ROLE shop_reports PASSWORD '%s'\"\n" \
+    "$APPPW" "$REPPW" | on_node db2 postgres
+pb "mkdir -p -m 700 panel panel/app-passwords && chmod 700 panel panel/app-passwords"
+PW1=$(pressed cutover-password)
+same "cutover-password with no drop: failed, every file named" \
+    "failed|Giving the new password failed at HH:MM: ~/$DROP/shop_app is missing; ~/$DROP/shop_reports is missing" \
+    "$(events "$PW1" complete | field status)|$(events "$PW1" complete | field message | sed 's/at [0-9][0-9]:[0-9][0-9]:/at HH:MM:/')"
+same "its action events carry the target and the roles" 'db2 ["shop_app", "shop_reports"] ["producer"]' \
+    "$(events "$PW1" action | tail -n 1 | field target) $(events "$PW1" action | tail -n 1 | field roles) $(events "$PW1" action | tail -n 1 | field nodes)"
+pb "mkdir -p -m 700 $DROP && umask 022 && printf '%s\n' '$APPPW' > $DROP/shop_app && printf 'short\n' > $DROP/shop_reports && chmod 600 $DROP/shop_reports"
+PW2=$(pressed cutover-password)
+same "cutover-password with an open file and a malformed one: both named" \
+    "failed|~/$DROP/shop_app is readable by others than player (chmod 600); ~/$DROP/shop_reports: the password must be one line of 8 to 100 printable characters, without whitespace, ':' or '\\'" \
+    "$(events "$PW2" complete | field status)|$(events "$PW2" complete | field message | sed 's/^Giving the new password failed at [0-9:]*: //')"
+same "nothing staged after a refusal" "staged-passwords -" "$(control_status | grep '^staged-passwords ')"
+pb "chmod 600 $DROP/shop_app && printf '%s' '$REPPW' > $DROP/shop_reports"
+PW3=$(pressed cutover-password)
+same "cutover-password: done, the application team holds the new password" \
+    "done|the application team holds a new password for db2" \
+    "$(events "$PW3" complete | field status)|$(events "$PW3" action | tail -n 1 | field message)"
+st=$(control_status)
+same "producer: both connections staged for db2, still on db" "staged-passwords app=db2,reports=db2|repointed -" \
+    "$(printf '%s\n' "$st" | grep '^staged-passwords ')|$(printf '%s\n' "$st" | grep '^repointed ')"
+case $(sessions db) in *shop_app*) pass "the applications keep running on db ($(sessions db))" ;;
+    *) fail "no session of the producer on db: $(sessions db)" ;; esac
+START=$(pressed cutover-start 300)
+same "cutover-start: done" done "$(events "$START" complete | field status)"
+same "producer repointed to db2 with the staged passwords" "repointed app=db2,reports=db2|2" \
+    "$(control_status | grep '^repointed ')|$(plog | grep -c ' control op=repoint status=done connection=[a-z]* node=db2 password=staged$')"
+sleep 10
+case $(sessions db2) in *shop_app*) pass "the producer logs in on db2 ($(sessions db2))" ;;
+    *) fail "no session of the producer on db2: $(sessions db2)" ;; esac
+same "no authentication error on db2" 0 "$(plog | grep -c 'sqlstate=28P01')"
+auth0=$(plog | grep -c 'sqlstate=28P01')
+BACK=$(pressed cutover-rollback 240)
+same "cutover-rollback: done" done "$(events "$BACK" complete | field status)"
+same "producer back on db with the source's passwords" "repointed -|2" \
+    "$(control_status | grep '^repointed ')|$(plog | grep -c ' control op=repoint status=done connection=[a-z]* node=db password=last$')"
+sleep 10
+case $(sessions db) in *shop_app*) pass "the producer logs in on db again ($(sessions db))" ;;
+    *) fail "no session of the producer on db after the rollback: $(sessions db)" ;; esac
+same "no authentication error after the rollback" "$auth0" "$(plog | grep -c 'sqlstate=28P01')"
+state > "$tmp/state.json"
+found=$( (cat "$LDIR/panel-events.yaml" "$LDIR/panel-state.json" "$LDIR/panel-status.json" "$tmp/state.json"; plog; \
+          printf 'cat /var/lib/scheduler/control.json /run/scheduler/status\n' | on_node producer root; \
+          docker service logs "${GAME}_producer" 2>&1) | grep -c -F -e "$APPPW" -e "$REPPW")
+same "no staged password in the press log, the state files or the scheduler's logs" 0 "$found"
 
 # --- the press latency: ten presses through the form -----------------------------------------
 info "the press latency: $PRESSES presses of run-job producer/sweep through the form"

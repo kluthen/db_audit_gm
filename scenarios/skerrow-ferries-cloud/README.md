@@ -81,10 +81,10 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
-| `bookings` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
-| `old-bookings` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
-| `booking-app` | `scheduler` 0.5.0 | producer | yes | backend | report-only |
-| `settlement` | `scheduler` 0.5.0 | transformer | yes | backend | fixable |
+| `bookings` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
+| `old-bookings` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
+| `booking-app` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
+| `settlement` | `scheduler` 0.6.0 | transformer | yes | backend | fixable |
 
 #### Node `bastion`
 
@@ -113,7 +113,7 @@ No knobs.
 
 #### Node `bookings`
 
-- **Brick**: `postgres`, version 0.7.0 (pinned).
+- **Brick**: `postgres`, version 0.8.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The bookings database, Fogbank's managed PostgreSQL.
@@ -153,7 +153,7 @@ Data, restored from `data/bookings.sql`:
 
 #### Node `old-bookings`
 
-- **Brick**: `postgres`, version 0.7.0 (pinned).
+- **Brick**: `postgres`, version 0.8.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: A copy of the bookings database from the move to
@@ -193,7 +193,7 @@ Data, restored from `data/old-bookings.sql`:
 
 #### Node `booking-app`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The web booking application, the vendor's code on a
@@ -223,7 +223,7 @@ No knobs.
 
 #### Node `settlement`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The nightly settlement, matching the night's card

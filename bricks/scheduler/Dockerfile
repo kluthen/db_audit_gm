@@ -4,7 +4,7 @@
 # Generic image: no scenario content. The schedule, the repository, the jobs
 # and the role passwords arrive at run time at the fixed paths declared in
 # brick.yaml.
-# Build:       docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
+# Build:       docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
 # Unit tests:  sh bricks/scheduler/tests/run-unit-tests.sh (the `unit-test` stage)
 # Architecture: x86_64 only (the s6-overlay archive below).
 
@@ -45,6 +45,11 @@ FROM debian:13-slim AS program
 # only, so naming it upgrades it; the build fails below this floor. The node
 # and the unit-test image inherit it from this stage.
 ARG ZLIB_FLOOR=1:1.3.dfsg+really1.3.1-1+deb13u1
+# libssl3t64, named in the install below (spec D835): debian:13-slim ships
+# 3.5.9, and DSA-6682-1's fix is in trixie-security only, so naming it
+# upgrades it; the build fails below this floor. The node and the unit-test
+# image inherit it from this stage.
+ARG LIBSSL_FLOOR=3.5.10-1~deb13u1
 COPY --from=pgdg-key /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc /etc/apt/keyrings/apt.postgresql.org.asc
 RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive; \
@@ -53,11 +58,13 @@ RUN set -eux; \
     echo "deb [signed-by=/etc/apt/keyrings/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
         > /etc/apt/sources.list.d/pgdg.list; \
     apt-get update; \
-    apt-get install -y --no-install-recommends python3 python3-psycopg libpq5 python3-yaml tzdata zlib1g; \
+    apt-get install -y --no-install-recommends python3 python3-psycopg libpq5 python3-yaml tzdata zlib1g libssl3t64; \
     rm -rf /var/lib/apt/lists/*; \
     case "$(dpkg-query -W -f '${Version}' libpq5)" in 19.*) ;; *) exit 1 ;; esac; \
     # zlib1g at or above DSA-6613-1's fix (D588)
-    dpkg --compare-versions "$(dpkg-query -W -f '${Version}' zlib1g)" ge "${ZLIB_FLOOR}"
+    dpkg --compare-versions "$(dpkg-query -W -f '${Version}' zlib1g)" ge "${ZLIB_FLOOR}"; \
+    # libssl3t64 at or above DSA-6682-1's fix (D835)
+    dpkg --compare-versions "$(dpkg-query -W -f '${Version}' libssl3t64)" ge "${LIBSSL_FLOOR}"
 # /usr/local/lib/python3.13/dist-packages is on Debian's python3 path, -I included
 COPY --from=modes /stage/gm_scheduler/ /usr/local/lib/python3.13/dist-packages/gm_scheduler/
 RUN set -eux; \

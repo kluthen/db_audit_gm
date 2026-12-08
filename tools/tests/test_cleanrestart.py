@@ -100,7 +100,7 @@ class TestWalRate(unittest.TestCase):
         # reset beside them, one statement, one instant
         nodes = FakeNodes()
         run = game({}, nodes=nodes)
-        run.impl["nodes"]["db"]["brick"] = {"id": "postgres", "version": "0.7.0", "engine": "13"}
+        run.impl["nodes"]["db"]["brick"] = {"id": "postgres", "version": "0.8.0", "engine": "13"}
         with mock.patch("tools.gm.inject._databases", return_value=["postgres", "shop"]):
             run.reset()
         last = nodes.runs[-1][2]

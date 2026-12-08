@@ -9,7 +9,7 @@
 # deployment.
 #
 # On a copy of tools/tests/fixtures/fixture-fill (bastion 0.10.0, db:
-# postgres 0.7.0 with pg_cron's job every minute, pooler: pgbouncer 0.1.2,
+# postgres 0.8.0 with pg_cron's job every minute, pooler: pgbouncer 0.1.2,
 # producer and consumer: scheduler 0.4.0, prometheus 0.2.3, exporter:
 # postgres-exporter 0.2.2):
 #   gmctl fit (one host) -> render --aging fake --handover H
@@ -58,9 +58,9 @@
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.7.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.3 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2 bricks/postgres-exporter
 # Host ports 2222 and 8080 free. Run it under the host lock and the sleep
@@ -73,8 +73,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=fill-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/postgres:0.7.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 127.0.0.1:5000/dbagm/scheduler:0.5.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/postgres:0.8.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 127.0.0.1:5000/dbagm/scheduler:0.6.0"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/prometheus:0.2.3 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"

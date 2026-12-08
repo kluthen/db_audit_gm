@@ -38,7 +38,7 @@
 # Needs: a swarm manager, the images built locally (the postgres image is
 # the databases, the stand-in and the test client: it has ssh and perl):
 #   docker build -t 127.0.0.1:5000/dbagm/health-check:0.1.1 bricks/health-check
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.7.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 # Usage: sh bricks/health-check/tests/run-stack-test.sh
 set -eu
 
@@ -46,7 +46,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 STACK=gmtest-health
 IMAGE=127.0.0.1:5000/dbagm/health-check:0.1.1
-CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.7.0
+CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.8.0
 SERVICE=${STACK}_health
 DB_SERVICE=${STACK}_db
 SB_SERVICE=${STACK}_standby

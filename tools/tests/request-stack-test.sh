@@ -26,7 +26,7 @@
 # then teardown, which leaves no unit and nothing labelled.
 #
 # Needs: a swarm manager on the local engine; the images
-# 127.0.0.1:5000/dbagm/postgres:0.7.0 and 127.0.0.1:5000/dbagm/bastion:0.10.0
+# 127.0.0.1:5000/dbagm/postgres:0.8.0 and 127.0.0.1:5000/dbagm/bastion:0.10.0
 # built locally; the user's systemd manager; an OpenSSH client and curl.
 # About ten minutes. Run under the Docker lock:
 #   flock /tmp/dbagm-docker.lock systemd-inhibit --what=sleep:idle:handle-lid-switch \
@@ -38,7 +38,7 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=stack
 NAME=v11test-request
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.7.0 127.0.0.1:5000/dbagm/bastion:0.10.0"
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.8.0 127.0.0.1:5000/dbagm/bastion:0.10.0"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 SSH_PORT=22624

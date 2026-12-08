@@ -75,9 +75,9 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.10.0 | bastion | yes | backend | report-only |
-| `db` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
-| `db-new` | `postgres` 0.7.0, engine 19 | database | yes | backend | fixable |
-| `site` | `scheduler` 0.5.0 | producer | yes | backend | report-only |
+| `db` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
+| `db-new` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
+| `site` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
 
 #### Node `bastion`
 
@@ -107,7 +107,7 @@ No knobs.
 
 #### Node `db`
 
-- **Brick**: `postgres`, version 0.7.0, engine 19 (pinned).
+- **Brick**: `postgres`, version 0.8.0, engine 19 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The members' system's database server, the old schema, since 2011.
@@ -150,7 +150,7 @@ Data, restored from `data/db.sql`:
 
 #### Node `db-new`
 
-- **Brick**: `postgres`, version 0.7.0, engine 19 (pinned).
+- **Brick**: `postgres`, version 0.8.0, engine 19 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The new database server, Fenwick Data's new schema installed and empty.
@@ -191,7 +191,7 @@ Data, restored from `data/db-new.sql`:
 
 #### Node `site`
 
-- **Brick**: `scheduler`, version 0.5.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.0 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The members' site, on the old schema.

@@ -15,7 +15,7 @@ severity: medium
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.7.0"]
+      versions: ["0.7.0", "0.8.0"]
   preconditions:
     - the legacy table payments (database allotments) has rows whose tenancy_id names no tenancy
     - the target's society.payments has a foreign key to society.tenancies

@@ -1,8 +1,12 @@
 # v1.3 — Build plan
 
-Status: v1 (2026-12-08): written from the approved master spec (spec
-D856, D857); approved as written by the driver under the owner's
-delegation, not by the owner in person (spec D858, G1).
+Status: v2 (2026-12-08): capture W1 recorded in
+[interfaces.md](interfaces.md) §1 before any code (spec D859–D861);
+chunk 1 takes from chunk 3 the replication settings' list, envelopes
+and log rules, and chunk 5's files name the scheduler's input. v1
+(2026-12-08): written from the approved master spec (spec D856, D857);
+approved as written by the driver under the owner's delegation, not by
+the owner in person (spec D858, G1).
 
 Written from [master-spec.md](master-spec.md), [access-model.md](access-model.md)
 and [trap-catalogue.md](trap-catalogue.md) as approved at `v1.3-spec`
@@ -45,15 +49,16 @@ plan model; this document states only its deltas. The wave log,
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 1, 2, 5, 7 | G1 | planned |
+| 1 | 1, 2, 5, 7 | G1 | merged (gate passed 2026-12-08) |
 | 2 | 3, 4, 6 | wave 1 | planned |
 | 3 | 8, 9, 10 | wave 2; its gate is G4 | planned |
 
 ```
 G1 ──> wave 1: 1 (format, loader) ──> 5 (scheduler 0.6.0 and the panel: the new password)
                2 (postgres 0.8.0: the managed mode) ──> 7 (faults: the retained slot, the move's traps)
-               [capture W1: the expanded `credentials` button and set-app-password's arguments;
-                the brick version 0.8.0 and its managed-mode facts the faults rely on]
+               [capture W1 (interfaces.md §1): the provider-move entry and the seeds' checks;
+                the replication settings' rules; the expanded `credentials` button and
+                set-app-password; stage-password; postgres 0.8.0's managed-mode facts]
                run in the order 1, 2, 5, 7
 wave 1 ──> wave 2: 3 (the provider: switch, envelope, role, slots) ──> 4 (bastion 0.11.0: CLI, console, egress, docs)
                                                                    ──> 6 (the move's change checks)
@@ -69,9 +74,9 @@ wave 3 gate (G4) ──> release gate
 
 - **κ = 1**: a wave's chunks run one after another, in the order above.
 - **In-wave edges**, each a chain of two fixed by the wave's capture:
-  - wave 1: 1 → 5 (W1 fixes `cutover`'s expanded `cutover-password`
+  - wave 1: 1 → 5 (W1 §1.4 fixes `cutover`'s expanded `cutover-password`
     and `set-app-password <apps> <target>` as the loader returns them);
-    2 → 7 (W1 fixes `postgres` 0.8.0 and its managed-mode facts:
+    2 → 7 (W1 §1.7, §1.8 fix `postgres` 0.8.0 and its managed-mode facts:
     revoked slot functions, `log_replication_commands`, the prefix);
   - wave 2: 3 → 4 and 3 → 6 (W2 fixes the state file's Replication
     block, the requests' verbs and events, the credentials file's path
@@ -79,10 +84,11 @@ wave 3 gate (G4) ──> release gate
   - wave 3: 8 → 9 and 8 → 10 (W3 fixes the scenario document's move
     fields and the setup skill's steps the two scenarios follow).
 - **No shared source file** between chunks with no path between them:
-  - wave 1: 1 `model.py`'s loader, `panelspec.py`, the templates; 2
+  - wave 1: 1 `model.py` (the loader, the replication settings),
+    `panelspec.py`, the templates; 2
     `bricks/postgres/`, the pins; 5, after 1, `bricks/scheduler/`,
     `panel.py`; 7, after 2, `faults/`;
-  - wave 2: 3 `provider.py`, `managed.py`, `model.py`'s settings; 4,
+  - wave 2: 3 `provider.py`, `managed.py`; 4,
     after 3, `bricks/bastion/`, `fogbank.py`; 6, after 3,
     `changes.py`, `checks/change/`, `checks.py`;
   - wave 3: 8 the skills, `specs/`, the agents, `gm-stance.md`; 9
@@ -155,14 +161,16 @@ wave 3 gate (G4) ──> release gate
 
 ### Chunk 1 — The format and the loader
 
-Status: planned
+Status: merged (w1, 7dbaf54e)
+Record: e0871eba (1a), ced8f0e2 (1b). The `credentials` refusals keep the existing prefix `panel.use[cutover]` rather than the capture's `panel.use[<i>]` (wave log). Provider envelopes apply even to a fault-planted setting.
 Wave: 1
 Depends on: G1
-Architecture capture: W1: the `provider-move` change entry as loaded
-(`egress`, the `retirement` deliverable); `cutover`'s expanded
-`cutover-password` button with `credentials` on, and
-`set-app-password <apps> <target>` as an action entry, which chunk 5
-reads.
+Architecture capture: W1 §1.1 to §1.4: the `provider-move` change
+entry as loaded (`egress`, the `retirement` deliverable); the managed
+seeds' checks; the replication settings' list, envelopes and log rules,
+which chunk 3 calls; `cutover`'s expanded `cutover-password` button
+with `credentials` on, and `set-app-password <apps> <target>` as an
+action entry, which chunk 5 reads.
 Docker: none
 
 - Goal: a scenario can expect a provider move and declare the panel's
@@ -179,11 +187,16 @@ Docker: none
   - a managed server's seed parameter set: `log_line_prefix` keeping a
     timestamp and `%u`; `fogbank.logical_replication` and the slot
     bounds within their envelopes; `log_min_messages` at most `log`
-    when the seed turns the switch on;
+    when the seed turns the switch on, in the set and in the seed
+    `postgresql.conf`;
+  - the three settings on the modifiable list, the switch static, and
+    the provider's envelopes and two log rules as `model.py` functions
+    chunk 3's provider calls (W1 §1.3);
   - `set-app-password` in the action catalogue's declarations, its
     target a node of the topology; `cutover`'s `credentials` parameter
     and the `cutover-password` button (valid in not started, frozen and
     stopped, repeatable) in the template's expansion;
+    `panelspec.app_connections` (W1 §1.4);
   - the `scenario-format` templates and checklist for every new key.
 
   Out: the provider's handling of the settings (chunk 3); the action's
@@ -212,10 +225,11 @@ Docker: none
 
 ### Chunk 2 — `postgres` 0.8.0: the managed mode's way out
 
-Status: planned
+Status: merged (w1, 542a9abf)
+Record: 3ba9da80. The revocations run in postgres, template1 and template0 (function grants are per database), beyond the capture's letter; to be recorded at capture W2. Finding for chunk 3: the source address seen through the swarm service VIP (wave log).
 Wave: 1
 Depends on: G1
-Architecture capture: W1: `postgres` 0.8.0; the managed mode's
+Architecture capture: W1 §1.7: `postgres` 0.8.0; the managed mode's
 revoked slot functions, `log_replication_commands = on`, and where the
 provider's `pg_hba.conf` block goes (the top of the file, between
 markers the provider rewrites), which chunks 3 and 7 rely on.
@@ -274,9 +288,10 @@ Docker: heavy
     it revoked from `fogbank_admin` while the switch is on, granted
     back when off; turning the switch on refused while the set holds a
     higher value; `log_line_prefix` refused without a timestamp or
-    `%u`; the provider's default prefix (`%m` and `%u`) written into
-    the parameter set's file; the placement of the switch's lines in
-    that file is this chunk's choice;
+    `%u`; each rule and envelope through chunk 1's `model.py`
+    functions (W1 §1.3); the provider's default prefix (W1 §1.3)
+    written into the parameter set's file; the placement of the
+    switch's lines in that file is this chunk's choice;
   - 3b, the requests: `replication-role` (the role with a pre-hashed
     SCRAM verifier, the three lines in chunk 2's block, the reload, the
     credentials file copied to `~/fogbank/<server>/replication-<database>`
@@ -285,8 +300,8 @@ Docker: heavy
     Replication block in the state file.
 
   Out: the CLI, console and docs (chunk 4); the checks (chunk 6).
-- Files: `tools/gm/managed.py`, `tools/gm/provider.py`,
-  `tools/gm/model.py` (the modifiable list and envelopes);
+- Files: `tools/gm/managed.py`, `tools/gm/provider.py` (reading
+  `model.py`'s settings and rules, W1 §1.3);
   `tools/tests/test_managed.py`, `tools/tests/test_provider.py`;
   `tools/tests/managed-stack-test.sh`.
 - Spec sections: [master spec](master-spec.md#61-the-replication-switch)
@@ -353,12 +368,14 @@ Docker: heavy
 
 ### Chunk 5 — `scheduler` 0.6.0 and the panel: the new password
 
-Status: planned
+Status: merged (w1, 750a096a)
+Record: c9ce0e4c (5a), cf023f65 (5b). Also `scripts.py` (script jobs follow the staged password); repoint hands the new password to held pools (a fix the panel stack test found). No deviation from the spec or the capture.
 Wave: 1
 Depends on: chunk 1 (capture W1)
-Architecture capture: W1: the scheduler's control command staging a
-password for a connection and a node, and `repoint`'s use of it; where
-the staged password is kept (master spec 7's constraint).
+Architecture capture: W1 §1.5, §1.6: the scheduler's control command
+staging a password for a connection and a node, and `repoint`'s use of
+it; where the staged password is kept (master spec 7's constraint);
+the drop file's checks and the action's marks.
 Docker: heavy
 
 - Goal: the application team takes a new password through a press,
@@ -378,6 +395,11 @@ Docker: heavy
   Out: the players' documentation (chunk 4, chunk 8).
 - Files: `bricks/scheduler/program/gm_scheduler/control.py`,
   `bricks/scheduler/program/gm_scheduler/runner.py`,
+  `bricks/scheduler/program/gm_scheduler/schedule.py`,
+  `bricks/scheduler/program/gm_scheduler/__init__.py`,
+  `bricks/scheduler/rootfs/etc/s6-overlay/s6-rc.d/scheduler/run`,
+  `bricks/scheduler/rootfs/usr/local/sbin/gm-scheduler-control`,
+  `bricks/scheduler/docs/gm.md`,
   `bricks/scheduler/tests/unit/`, `bricks/scheduler/tests/run-stack-test.sh`,
   `bricks/scheduler/brick.yaml`; `tools/gm/panel.py`,
   `tools/tests/test_panel.py`, `tools/tests/panel-stack-test.sh`.
@@ -433,10 +455,11 @@ Docker: light
 
 ### Chunk 7 — Faults: the retained slot and the move's traps
 
-Status: planned
+Status: merged (w1, f4e94f4a)
+Record: f836fe2e. Faults `pg-logical-slot-retained`, `move-role-superuser-attribute`, `move-objects-owned-by-postgres`. The slot fault carries no `engines` range, against §1.8's letter, because it also serves self-managed 13; the managed mode's own check holds ≥17 (wave log).
 Wave: 1
 Depends on: chunk 2 (capture W1)
-Architecture capture: none beyond W1.
+Architecture capture: none beyond W1 (§1.7, §1.8).
 Docker: light
 
 - Goal: the catalogue's faults the two scenarios plant exist, each

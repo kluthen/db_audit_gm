@@ -5,11 +5,11 @@
 # snapshot gives back replication. On one host, about ten minutes.
 #
 # On a copy of tools/tests/fixtures/fixture-restore (bastion 0.10.0; records:
-# postgres 0.7.0 archiving to cold-storage:8000 with the credential
+# postgres 0.8.0 archiving to cold-storage:8000 with the credential
 # cold_storage, the fault f1 planting the slot old_reports beside the
-# standby's; standby: postgres 0.7.0, records' standby; partners-api: api
+# standby's; standby: postgres 0.8.0, records' standby; partners-api: api
 # 0.1.1 serving partners/coldstore/ under cold-storage; partners-db: postgres
-# 0.7.0 with partners/shared/ and coldstore's data; no scheduler node):
+# 0.8.0 with partners/shared/ and coldstore's data; no scheduler node):
 #   fit (the laptop playground, 2 CPU / 4G / 16G, so the snapshot fits) ->
 #   render -> deploy -> load-data (the standby cloned, streaming) -> inject
 #   (old_reports on records) -> check --handover-check -> snapshot (records
@@ -33,7 +33,7 @@
 # (with PyYAML, as gmctl) on the host, and the images built:
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.7.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
 # deltas).
 # Usage: sh tools/tests/fixtures/fixture-restore/run-short-test.sh   (from anywhere)
@@ -44,7 +44,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=restore-short
 IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/api:0.1.1"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/postgres:0.7.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/postgres:0.8.0"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 started=$(date +%s)

@@ -3,7 +3,7 @@
 # never edit by hand: change an input and regenerate. It describes the system as
 # designed, before any fault is planted (master spec 8.2, 8.4).
 generated_from:
-  scenario.yaml: sha256:c5b6bea28df5d9c3686cdee1ff352ff315fc95ecb0e3dfb8f4f7b8743bc5cd9d
+  scenario.yaml: sha256:426e1346fc78dcc64e2c45a156c46f2bcc1d88cdd1a7723b9973c9e7be16784b
   nodes/records/postgresql.conf: sha256:4086e1748318ac261582d767d32df4e2fba469f27b45f818f97925158df7245b
   nodes/records/crontab: sha256:fff49abac53f7a6234aab00ffd9440530f2d6ef1f904df874240ccb3ae0cc458
   data/records.sql: sha256:1479f6c2493a9caab58e5b6f5130aef927ccd7683324d8831b55d1a8532ee71e
@@ -36,8 +36,8 @@ generated_from:
   nodes/pgwatch/sources.yaml: sha256:faa8d31ba0402e5b2c3cb6800b69a62ff3dd9e58e1b8f41baeda364b27275916
   nodes/health/crontab: sha256:613c55a3a62c5ece612b4e333a5b26369f9df944c5e7ae29f5e7a59eab77cd8e
   nodes/health/health.yaml: sha256:0e29c230544ee6c355d7b5d731e912265c04c6fac63369ec271cbfbfb268b3cc
-  catalog/bricks/postgres/brick.yaml: sha256:de2e76f754974f5c488cbb0e17140902a65ae16f5c8aac4f01b18b4e8f7867bf
-  catalog/bricks/scheduler/brick.yaml: sha256:259e42418487ee18c15cf4d836708cf8165f95ad2fe6fb0c01ce79e6ad4ac491
+  catalog/bricks/postgres/brick.yaml: sha256:bcdd526207a4e93c2bd90aa9300a6f3e37bc9141f8bbb1cdfdc669692a4330ee
+  catalog/bricks/scheduler/brick.yaml: sha256:78f927d334d6518ccd9030b1a8e95910992f3bb4c8d3c119cc737d11a18e6cc8
   catalog/bricks/api/brick.yaml: sha256:8f5200ff43cd95d6c210f1482481b2d6dd0a035e5f7d6e091455aa1bdf2f8574
   catalog/bricks/prometheus/brick.yaml: sha256:eb62ee858a29808408f1ab2e63419c473f81dfe7121c7ab314989e9f950ba2fe
   catalog/bricks/grafana/brick.yaml: sha256:c1607c51596997675099c56c904df8f4e191d20130e6f08b4b15106e37911407
@@ -85,7 +85,7 @@ generated_from:
   catalog/purposes/vet-portal-messages/purpose.yaml: sha256:1b828016fa21a360302abb350d937b10d818c29ad3c82e7b78de490ee682b7de
   catalog/purposes/vet-portal-messages/material/source/ddl.sql: sha256:6a40ead78789cf1246d000bf8238913f13dde485627c4c50b48ca2bdc45d9bd0
   player/partners.md: sha256:3bfa9368ffa48d73eeeeac91188c06d83eb322ea1f240d262353680c4b081740
-  gm/data-register.yaml: sha256:46ad27cd3dbfba78f2070cae7f0790a06becdf39ef070921d1670e881ad8618c
+  gm/data-register.yaml: sha256:ff2671f08d88740999921fe9faef7f3843f4ada1c3ca72233e66731762ddfb38
   gm/answer-key.yaml: sha256:e7a34999256fae05265694667d582ba8aa822e09ae751a32a74c58f7cbbe1e48
   player/story.md: sha256:d1e5618422eed073bf17afabff066eab1991238a69ab21f292979a0ae139d521
 header:

@@ -1,5 +1,6 @@
 """Scenario loading and completeness (tools/gm/model.py)."""
 
+import copy
 import datetime
 import shutil
 import tempfile
@@ -161,8 +162,8 @@ class TestRefusals(RefusalAsserts, ScenarioCopyTest):
 
     def test_pinned_version_mismatch(self):
         self.edit_yaml("scenario.yaml",
-                       lambda d: self.node(d, "db")["brick"].update(version="0.8.0"))
-        self.assertRefused("nodes[db].brick", "0.8.0", "0.7.0")
+                       lambda d: self.node(d, "db")["brick"].update(version="0.9.0"))
+        self.assertRefused("nodes[db].brick", "0.9.0", "0.8.0")
 
     def test_unknown_brick(self):
         self.edit_yaml("scenario.yaml",
@@ -327,7 +328,7 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.10.0", "catalog"),
-            "db": ("postgres", "0.7.0", "catalog"),
+            "db": ("postgres", "0.8.0", "catalog"),
             "prometheus": ("prometheus", "0.2.3", "catalog"),
             "exporter": ("postgres-exporter", "0.2.2", "catalog"),
             "grafana": ("grafana", "0.4.1", "catalog")})
@@ -394,10 +395,10 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.10.0", "catalog"),
-            "db": ("postgres", "0.7.0", "catalog"),
+            "db": ("postgres", "0.8.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
-            "producer": ("scheduler", "0.5.0", "catalog"),
-            "consumer": ("scheduler", "0.5.0", "catalog"),
+            "producer": ("scheduler", "0.6.0", "catalog"),
+            "consumer": ("scheduler", "0.6.0", "catalog"),
             "prometheus": ("prometheus", "0.2.3", "catalog"),
             "exporter": ("postgres-exporter", "0.2.2", "catalog"),
             "grafana": ("grafana", "0.4.1", "catalog")})
@@ -3001,11 +3002,11 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.10.0"), "db": ("postgres", "0.7.0"),
-            "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.5.0"),
-            "consumer": ("scheduler", "0.5.0"), "reporting": ("postgres", "0.7.0"),
-            "bi": ("scheduler", "0.5.0"), "crm": ("scheduler", "0.5.0"),
-            "gateway": ("scheduler", "0.5.0"), "prometheus": ("prometheus", "0.2.3"),
+            "bastion": ("bastion", "0.10.0"), "db": ("postgres", "0.8.0"),
+            "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.6.0"),
+            "consumer": ("scheduler", "0.6.0"), "reporting": ("postgres", "0.8.0"),
+            "bi": ("scheduler", "0.6.0"), "crm": ("scheduler", "0.6.0"),
+            "gateway": ("scheduler", "0.6.0"), "prometheus": ("prometheus", "0.2.3"),
             "exporter": ("postgres-exporter", "0.2.2"), "grafana": ("grafana", "0.4.1")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes
@@ -3185,7 +3186,7 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         shutil.copytree(src, self.scenario / "faults" / fid)
         def edit(d):
             d["id"] = fid
-            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.7.0"]},
+            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.8.0"]},
                                           {"id": "bastion", "versions": ["0.10.0"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
@@ -3268,7 +3269,7 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: monitoring listed more than once",
                            f"{self.S}: nodes[db].options: pgcluu is not an option of brick "
-                           "postgres 0.7.0 (it declares monitoring")
+                           "postgres 0.8.0 (it declares monitoring")
 
     def test_standby_build_loads(self):
         """postgres 0.7.0's option standby_build (v1.2 capture §18.1): chosen as
@@ -3298,7 +3299,7 @@ class TestOptionRefusals(V05CopyTest):
     def test_fault_naming_an_option_the_brick_lacks(self):
         self.local_fault("fx-other", lambda d: d.update(requires_option="pgcluu"))
         self.instance("f9", "fx-other", "db")
-        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.7.0 "
+        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.8.0 "
                            "of node db does not declare")
 
     def test_fault_definition_never_both(self):
@@ -6290,7 +6291,7 @@ class FogbankCopyTest(RefusalAsserts, ScenarioCopyTest):
     """Each test works on a fresh copy of fixture-fogbank: a bastion, db (a
     managed-db server, mem.m, shared_buffers {memory}/4 in its parameter set,
     pg_stat_statements enabled) and archive (a vm server, std.s), both on the
-    scenario's own postgres 0.7.0; f1 a seed-file fault on archive."""
+    scenario's own postgres 0.8.0; f1 a seed-file fault on archive."""
 
     S = "scenario.yaml"
 
@@ -6326,7 +6327,7 @@ class TestFogbankFixture(unittest.TestCase):
         sc = model.load_scenario(FIXTURE_FOGBANK)
         self.assertEqual(sc.id, "fixture-fogbank")
         self.assertEqual(sc.bricks["db"].source, "catalog")
-        self.assertEqual(sc.bricks["db"].version, "0.7.0")
+        self.assertEqual(sc.bricks["db"].version, "0.8.0")
         self.assertEqual([n["name"] for n in sc.nodes if model.is_server(n)], ["db", "archive"])
         self.assertEqual({n["name"]: n["provider"]["kind"] for n in sc.nodes
                           if model.is_server(n)}, {"db": "managed-db", "archive": "vm"})
@@ -6387,15 +6388,15 @@ class TestServerRefusals(FogbankCopyTest):
         self.assertRefused("nodes[archive].provider.kind: bare-metal is not vm or managed-db")
 
     def test_managed_db_needs_postgres_0_6_0(self):
-        # A scenario-local postgres at 0.5.9: the catalog's 0.7.0, its version
+        # A scenario-local postgres at 0.5.9: the catalog's 0.8.0, its version
         # lowered (the fixture itself uses the catalog's brick).
         local = self.scenario / "bricks" / "postgres"
         shutil.copytree(REPO_ROOT / "bricks" / "postgres", local,
                         ignore=shutil.ignore_patterns("tests", "rootfs"))
         path = local / "brick.yaml"
         text = path.read_text()
-        self.assertIn("\nversion: 0.7.0\n", text)
-        path.write_text(text.replace("\nversion: 0.7.0\n", "\nversion: 0.5.9\n"))
+        self.assertIn("\nversion: 0.8.0\n", text)
+        path.write_text(text.replace("\nversion: 0.8.0\n", "\nversion: 0.5.9\n"))
         def pin(d):
             for name in ("db", "archive"):
                 self.node(d, name)["brick"]["version"] = "0.5.9"
@@ -6832,7 +6833,7 @@ class TestEnginesFixture(unittest.TestCase):
         self.assertEqual(sc.bricks["db"].engine, "19")
         self.assertEqual(sc.bricks["db"].engine_entry["status"], "current")   # engines: from 0.7.0
         self.assertEqual(model.brick_pin(sc.bricks["db"]),
-                         {"id": "postgres", "version": "0.7.0", "engine": "19"})
+                         {"id": "postgres", "version": "0.8.0", "engine": "19"})
         self.assertIn("/var/lib/postgresql/19/data",
                       [v["path"] for v in sc.bricks["db"].data["volumes"]])
 
@@ -7183,7 +7184,7 @@ class TestFaultAndDomainEngineRefusals(EnginesCopyTest):
 
 class TestManagedEngineRefusal(FogbankCopyTest):
     """A managed-db server on an engine without `managed` (master spec 5.2):
-    fixture-fogbank's db is a managed-db server on postgres 0.7.0, here
+    fixture-fogbank's db is a managed-db server on postgres 0.8.0, here
     fixture-engines' own brick (0.6.0) given the scenario's pinned version."""
 
     def give_engines(self, managed):
@@ -7191,8 +7192,8 @@ class TestManagedEngineRefusal(FogbankCopyTest):
                         self.scenario / "bricks" / "postgres")
 
         def edit(d):
-            d["version"] = "0.7.0"
-            d["image"] = "127.0.0.1:5000/dbagm/postgres:0.7.0"
+            d["version"] = "0.8.0"
+            d["image"] = "127.0.0.1:5000/dbagm/postgres:0.8.0"
             next(e for e in d["engines"] if e["engine"] == "19")["managed"] = managed
         self.edit_yaml("bricks/postgres/brick.yaml", edit)
 
@@ -7202,11 +7203,320 @@ class TestManagedEngineRefusal(FogbankCopyTest):
 
     def test_engine_without_managed_refused(self):
         self.give_engines(False)
-        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.7.0, "
+        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.8.0, "
                            "which has no managed mode")
 
     def test_brick_without_engines_keeps_v1_1(self):
         self.load()
+
+
+# --- v1.3: the provider-move change and a managed server's seeds (chunk 1a;
+# v1.3 master spec 6.2, 6.4, 9.1, 12; capture W1 §1.1 to §1.3) -------------------
+
+class TestReplicationSettingRules(unittest.TestCase):
+    """The provider's envelopes and the two log rules (capture W1 §1.3),
+    which the loader and the provider's set-param share."""
+
+    def problem(self, setting, value, engine="19", storage="20G"):
+        return model.replication_setting_problem(setting, value, engine, storage)
+
+    def test_modifiable_list(self):
+        for setting in (model.REPLICATION_SWITCH, model.SLOT_KEEP_SIZE, model.SLOT_IDLE_TIMEOUT):
+            self.assertIn(setting, model.MODIFIABLE_SETTINGS)
+        self.assertIn(model.REPLICATION_SWITCH, model.STATIC_SETTINGS)
+        for setting in (model.SLOT_KEEP_SIZE, model.SLOT_IDLE_TIMEOUT):
+            self.assertNotIn(setting, model.STATIC_SETTINGS)
+        for setting in ("wal_level", "max_wal_senders", "max_replication_slots",
+                        "log_replication_commands"):
+            self.assertNotIn(setting, model.MODIFIABLE_SETTINGS)
+
+    def test_switch(self):
+        for value in ("on", "off", True, False, "'on'", "OFF"):
+            self.assertIsNone(self.problem(model.REPLICATION_SWITCH, value), value)
+        for value in ("yes", 1, "logical"):
+            self.assertEqual(self.problem(model.REPLICATION_SWITCH, value), "is not on or off")
+
+    def test_slot_keep_size(self):
+        for value in ("64MB", "1GB", "20GB", "65536kB"):
+            self.assertIsNone(self.problem(model.SLOT_KEEP_SIZE, value), value)
+        self.assertEqual(self.problem(model.SLOT_KEEP_SIZE, -1),
+                         "is -1 (unlimited), which the provider refuses")
+        self.assertEqual(self.problem(model.SLOT_KEEP_SIZE, "-1"),
+                         "is -1 (unlimited), which the provider refuses")
+        for value in (4096, "4096", "1G", "4 parsecs", True):
+            self.assertEqual(self.problem(model.SLOT_KEEP_SIZE, value),
+                             "is not a size with a unit (64MB, 4GB)", value)
+        self.assertEqual(self.problem(model.SLOT_KEEP_SIZE, "32MB"),
+                         "lies below the envelope's min 64MB")
+        self.assertEqual(self.problem(model.SLOT_KEEP_SIZE, "21GB"),
+                         "lies above the server's allocated storage 20G")
+
+    def test_slot_idle_timeout(self):
+        for value in ("1h", "60min", "1d", "7d", "3600s"):
+            self.assertIsNone(self.problem(model.SLOT_IDLE_TIMEOUT, value), value)
+        for value in (0, "0", 3600, "1 fortnight"):
+            self.assertEqual(self.problem(model.SLOT_IDLE_TIMEOUT, value),
+                             "is not a time with a unit (1h, 1d)", value)
+        self.assertEqual(self.problem(model.SLOT_IDLE_TIMEOUT, "30min"),
+                         "lies below the envelope's min 1h")
+        self.assertEqual(self.problem(model.SLOT_IDLE_TIMEOUT, "0h"),
+                         "lies below the envelope's min 1h")
+        self.assertEqual(self.problem(model.SLOT_IDLE_TIMEOUT, "8d"),
+                         "lies above the envelope's max 7d")
+        self.assertEqual(self.problem(model.SLOT_IDLE_TIMEOUT, "1d", engine="17"),
+                         "does not exist on engine 17 (from 18)")
+        self.assertIsNone(self.problem(model.SLOT_IDLE_TIMEOUT, "1d", engine="18"))
+
+    def test_other_settings(self):
+        self.assertIsNone(self.problem("work_mem", "-1"))
+
+    def test_log_prefix(self):
+        for value in (model.DEFAULT_LOG_LINE_PREFIX, "%t %u", "%-10u %m", "%m user=%5u "):
+            self.assertIsNone(model.log_prefix_problem(value), value)
+        self.assertEqual(model.log_prefix_problem("%m [%p] db=%d "), "keeps no user (%u)")
+        self.assertEqual(model.log_prefix_problem("user=%u "), "keeps no timestamp (%m or %t)")
+        self.assertEqual(model.log_prefix_problem("%%m %%u [%p]"),
+                         "keeps neither a timestamp (%m or %t) nor the user (%u)")
+        self.assertEqual(model.log_prefix_problem(""),
+                         "keeps neither a timestamp (%m or %t) nor the user (%u)")
+
+    def test_log_min_messages(self):
+        for value in ("warning", "log", "debug5", "'error'", "warning, checkpointer:debug1"):
+            self.assertIsNone(model.log_min_messages_problem(value), value)
+        self.assertEqual(model.log_min_messages_problem("fatal"), "fatal is above log")
+        self.assertEqual(model.log_min_messages_problem("PANIC"), "PANIC is above log")
+        self.assertEqual(model.log_min_messages_problem("warning, walsender:fatal"),
+                         "warning, walsender:fatal is above log")
+        self.assertEqual(model.log_min_messages_problem("loud"), "loud is not a log level")
+
+
+class TestManagedSeedRefusals(FogbankCopyTest):
+    """A managed server's seeds (v1.3 master spec 6.2, 6.4; capture W1
+    §1.2): fixture-fogbank's db is a managed-db server, archive a vm."""
+
+    P = "scenario.yaml: nodes[db].provider.parameters"
+    HBA = "nodes/db/pg_hba.conf"
+    CONF = "nodes/db/postgresql.conf"
+
+    def append(self, rel, text):
+        path = self.scenario / rel
+        path.write_text(path.read_text() + text)
+
+    def test_fixture_and_example_scenario_load(self):
+        self.load()
+        model.load_scenario(REPO_ROOT / "scenarios" / "skerrow-ferries-cloud")
+
+    def test_network_replication_line_refused(self):
+        self.append(self.HBA, "host replication all 10.0.0.0/8 scram-sha-256\n"
+                              "hostssl shop,replication repl 0.0.0.0/0 scram-sha-256\n"
+                              "hostnossl replication all 0.0.0.0/0 reject\n")
+        problems = self.assertRefused(
+            f"{self.HBA}: line 9: host replication all 10.0.0.0/8 scram-sha-256: a network line "
+            "naming replication on a managed server: no physical replication reaches it but "
+            "through the provider's reject (v1.3 master spec 6.2)",
+            f"{self.HBA}: line 10: hostssl shop,replication repl",
+            f"{self.HBA}: line 11: hostnossl replication all")
+        self.assertEqual(len([p for p in problems if "naming replication" in p]), 3)
+
+    def test_network_replication_line_on_a_vm_kept(self):
+        self.append("nodes/archive/pg_hba.conf", "host replication all 10.0.0.0/8 "
+                                                 "scram-sha-256\n")
+        self.load()
+
+    def test_local_line_still_required(self):
+        path = self.scenario / self.HBA
+        path.write_text(path.read_text().replace("local   replication postgres            peer\n",
+                                                 ""))
+        self.assertRefused(f"{self.HBA}: no local line allows a replication connection for "
+                           "postgres (local replication postgres peer")
+
+    def test_log_line_prefix_keeps_who_and_when(self):
+        self.parameter_set("set", log_line_prefix="%m [%p] db=%d ")
+        self.assertRefused(f"{self.P}.set.log_line_prefix: '%m [%p] db=%d ' keeps no user (%u) "
+                           "(a managed server's log says who and when; v1.3 master spec 6.4)")
+        self.parameter_set("set", log_line_prefix="%t user=%u ")
+        self.load()
+
+    def test_switch_and_slot_bounds_within_the_envelopes(self):
+        self.parameter_set("set", **{"fogbank.logical_replication": "maybe",
+                                     "max_slot_wal_keep_size": "-1",
+                                     "idle_replication_slot_timeout": "8d"})
+        self.assertRefused(
+            f"{self.P}.set.fogbank.logical_replication: maybe is not on or off (the provider's "
+            "envelope; v1.3 master spec 6.1)",
+            f"{self.P}.set.max_slot_wal_keep_size: -1 is -1 (unlimited), which the provider "
+            "refuses",
+            f"{self.P}.set.idle_replication_slot_timeout: 8d lies above the envelope's max 7d")
+        self.parameter_set("set", **{"fogbank.logical_replication": "on",
+                                     "max_slot_wal_keep_size": "30GB",
+                                     "idle_replication_slot_timeout": "1d"})
+        self.assertRefused(f"{self.P}.set.max_slot_wal_keep_size: 30GB lies above the server's "
+                           "allocated storage 20G")
+        self.parameter_set("set", max_slot_wal_keep_size="5GB")
+        self.load()
+
+    def test_switch_static_bounds_dynamic(self):
+        self.parameter_set("pending", **{"fogbank.logical_replication": True,
+                                         "max_slot_wal_keep_size": "5GB"})
+        problems = self.assertRefused(f"{self.P}.pending.max_slot_wal_keep_size: a dynamic "
+                                      "setting; pending names static settings only")
+        self.assertFalse([p for p in problems if "fogbank.logical_replication" in p])
+
+    def test_log_min_messages_bounded_while_the_switch_is_on(self):
+        self.parameter_set("set", log_min_messages="fatal")
+        self.load()                                 # the switch off: v1.1's envelope
+        self.parameter_set("pending", **{"fogbank.logical_replication": "on"})
+        self.assertRefused(f"{self.P}.set.log_min_messages: fatal is above log: with the "
+                           "replication switch on, the walsender commands' LOG lines must reach "
+                           "the log (v1.3 master spec 6.4)")
+        self.parameter_set("set", log_min_messages="log")
+        self.load()
+
+    def test_seed_log_min_messages_bounded_while_the_switch_is_on(self):
+        self.append(self.CONF, "log_min_messages = panic\n")
+        self.load()
+        self.parameter_set("set", **{"fogbank.logical_replication": "on"})
+        self.assertRefused(f"{self.CONF}: log_min_messages: panic is above log, and the "
+                           "parameter set turns the replication switch on (v1.3 master spec 6.4)")
+        self.parameter_set("set", log_min_messages="warning")   # the seed's still in force
+        self.assertRefused(f"{self.CONF}: log_min_messages: panic is above log")
+
+
+class MoveCopyTest(FogbankCopyTest):
+    """fixture-fogbank with a third postgres node, own (no provider:), I2
+    expecting change and a provider-move naming it."""
+
+    K = "gm/answer-key.yaml: changes[bring-db-home]"
+
+    def setUp(self):
+        super().setUp()
+
+        def edit(d):
+            own = copy.deepcopy(self.node(d, "archive"))
+            own["name"] = "own"
+            del own["provider"]
+            own["resources"] = {"limits": {"cpu": 0.25, "memory": "256M"},
+                                "reservations": {"cpu": 0.1, "memory": "128M", "disk": "1G"}}
+            d["nodes"].append(own)
+            d["designed_for"]["placement"]["own"] = "host-1"
+            d["issues"].append({"id": "I2", "complaint": "Bring the database home.",
+                                "expected_resolution": "change", "covers": []})
+            d["difficulty"]["score"] += 3
+        self.scenario_yaml(edit)
+        check = self.scenario / "gm" / "checks" / "moved.sh"
+        check.parent.mkdir(exist_ok=True)
+        check.write_text("#!/bin/sh\nexit 1\n")
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.update(changes=[{
+            "id": "bring-db-home", "issue": "I2", "kind": "provider-move",
+            "from": {"node": "db", "engine": "19"}, "to": {"node": "own", "engine": "19"},
+            "methods_accepted": ["logical", "dump-restore"],
+            "constraints": {"keep": ["backups", "monitoring"]},
+            "egress": {"volume_gib": 40, "estimate": 3.2, "waiver": "not-eligible"},
+            "end_state": [{"script": "checks/moved.sh", "at_handover": 1}],
+            "deliverables": ["plan", "rollback", "execution-report", "retirement"],
+            "acceptable": {"diagnosis": "the database moved home"}}]))
+
+    def change(self, **values):
+        def edit(d):
+            entry = d["changes"][0]
+            for key, value in values.items():
+                if value is None:
+                    entry.pop(key, None)
+                else:
+                    entry[key] = value
+        self.edit_yaml("gm/answer-key.yaml", edit)
+
+
+class TestProviderMove(MoveCopyTest):
+
+    def test_out_of_managed_loads_normalised(self):
+        change, = self.load().answer_key["changes"]
+        self.assertEqual(change["kind"], model.PROVIDER_MOVE)
+        self.assertEqual(change["egress"], {"volume_gib": 40.0, "estimate": 3.2,
+                                            "waiver": "not-eligible"})
+        self.assertEqual(change["direction"], "out")
+        self.assertEqual(change["deliverables"],
+                         ["plan", "rollback", "execution-report", "retirement"])
+        self.assertEqual(change["constraints"]["keep"],
+                         [model.KEEP_BACKUPS, model.KEEP_MONITORING])
+
+    def test_into_managed_from_a_vm(self):
+        self.change(**{"from": {"node": "archive", "engine": "19"},
+                       "to": {"node": "db", "engine": "19"}, "egress": None,
+                       "methods_accepted": ["blue-green"]})
+        change, = self.load().answer_key["changes"]
+        self.assertEqual((change["direction"], change["egress"]), ("into", None))
+
+    def test_into_managed_from_a_node_of_its_own(self):
+        self.change(**{"from": {"node": "own", "engine": "19"},
+                       "to": {"node": "db", "engine": "19"}, "egress": None,
+                       "deliverables": ["plan"]})
+        self.assertEqual(self.load().answer_key["changes"][0]["direction"], "into")
+
+    def test_other_kinds_carry_none(self):
+        self.change(kind="replication-setup", methods_accepted=["streaming"], egress=None,
+                    deliverables=["plan"])
+        change, = self.load().answer_key["changes"]
+        self.assertEqual((change["egress"], change["direction"]), (None, None))
+
+    def test_plan_only_move_without_ends(self):
+        self.scenario_yaml(lambda d: d["issues"][-1].update(expected_resolution="propose"))
+        self.change(**{"from": None, "to": None, "end_state": [], "egress": None,
+                       "deliverables": ["plan"],
+                       "acceptable": {"diagnosis": "x", "proposal": "a staged move"}})
+        change, = self.load().answer_key["changes"]
+        self.assertEqual((change["from"], change["to"], change["direction"]), (None, None, None))
+
+    def test_ends_postgres_nodes(self):
+        self.change(to={"node": "bastion", "engine": "19"}, egress=None)
+        self.assertRefused(f"{self.K}.to.node: bastion is not a postgres node (a provider-move's "
+                           "ends are; v1.3 master spec 9.1)")
+
+    def test_one_managed_end_and_one_self_managed(self):
+        self.change(to={"node": "db", "engine": "19"}, egress=None)
+        self.assertRefused(f"{self.K}: from db and to db are both managed-db servers; a "
+                           "provider-move has one managed end and one self-managed end (v1.3 "
+                           "master spec 9.1)")
+        self.change(**{"from": {"node": "archive", "engine": "19"}})
+        self.change(to={"node": "own", "engine": "19"})
+        self.assertRefused(f"{self.K}: from archive and to own are both self-managed; a "
+                           "provider-move has one managed end and one self-managed end")
+
+    def test_methods(self):
+        self.change(methods_accepted=["logical", "pglogical"])
+        self.assertRefused(f"{self.K}.methods_accepted: 'pglogical' is not one of dump-restore, "
+                           "logical, blue-green (a provider-move's methods)")
+
+    def test_egress_only_leaving_fogbank(self):
+        self.change(**{"from": {"node": "own", "engine": "19"},
+                       "to": {"node": "db", "engine": "19"}, "deliverables": ["plan"]})
+        self.assertRefused(f"{self.K}.egress: only on a provider-move leaving Fogbank (from a "
+                           "Fogbank server to a node with no provider; v1.3 master spec 8)")
+        self.change(**{"from": {"node": "db", "engine": "19"},
+                       "to": {"node": "own", "engine": "19"}, "kind": "replication-setup",
+                       "methods_accepted": ["streaming"]})
+        self.assertRefused(f"{self.K}.egress: only on a provider-move leaving Fogbank")
+
+    def test_egress_shape_and_figures(self):
+        self.change(egress={"volume_gib": 40, "estimate": 3.2})
+        self.assertRefused(f"{self.K}.egress: not {{volume_gib, estimate, waiver}}")
+        self.change(egress={"volume_gib": 0, "estimate": -1, "waiver": "maybe"})
+        self.assertRefused(f"{self.K}.egress.volume_gib: 0 is not a positive number of GiB",
+                           f"{self.K}.egress.estimate: -1 is not an amount (a number, 0 or more)",
+                           f"{self.K}.egress.waiver: 'maybe' is not eligible or not-eligible")
+        self.change(egress={"volume_gib": 0.5, "estimate": 0, "waiver": "eligible"})
+        self.assertEqual(self.load().answer_key["changes"][0]["egress"],
+                         {"volume_gib": 0.5, "estimate": 0.0, "waiver": "eligible"})
+
+    def test_retirement_only_from_a_fogbank_server(self):
+        self.change(**{"from": {"node": "own", "engine": "19"},
+                       "to": {"node": "db", "engine": "19"}, "egress": None})
+        self.assertRefused(f"{self.K}.deliverables: retirement: only on a provider-move whose "
+                           "from.node is a Fogbank server (v1.3 master spec 9.1)")
+        self.change(**{"from": {"node": "archive", "engine": "19"}})
+        self.load()                                 # a vm is a Fogbank server too
+        self.change(kind="replication-setup", methods_accepted=["streaming"])
+        self.assertRefused(f"{self.K}.deliverables: retirement: only on a provider-move")
 
 
 # --- v1.2: changes, scheduled deliveries, mappings (chunk 1b; master spec 7.1,
@@ -7223,7 +7533,8 @@ class TestChangeFixture(unittest.TestCase):
         change, = sc.answer_key["changes"]
         self.assertEqual(list(change), ["id", "issue", "kind", "from", "to", "methods_accepted",
                                         "constraints", "end_state", "panel_path",
-                                        "deliverables", "acceptable"])
+                                        "deliverables", "acceptable", "egress", "direction"])
+        self.assertEqual((change["egress"], change["direction"]), (None, None))   # D859
         self.assertEqual((change["from"], change["to"]),
                          ({"node": "db", "engine": "19"}, {"node": "db", "engine": "19"}))
         self.assertEqual(change["constraints"], {
@@ -7699,7 +8010,7 @@ class TestLegacyFaults(RefusalAsserts, ScenarioCopyTest):
             with self.subTest(fault=fid):
                 data = yaml.safe_load((REPO_ROOT / "faults" / fid / "fault.yaml").read_text())
                 self.assertEqual(data["applies_to"]["bricks"],
-                                 [{"id": "postgres", "versions": ["0.7.0"], "engines": span}])
+                                 [{"id": "postgres", "versions": ["0.7.0", "0.8.0"], "engines": span}])
 
     def test_loads_on_13(self):
         self.pin("13")

@@ -118,16 +118,34 @@
 #     pg_hba.conf line by player), in recovery, streaming, the slot active
 #     on db, healthy, check-psql working (MEASURE standby-build); a wrong
 #     host leaving it down and empty, a rerun on the slot bringing it back.
+#   - v1.3 (chunk 2; master spec 6.3, 6.4, 6.6; capture W1 §1.7): on mdb,
+#     pg_hba.conf opening with the provider's block, empty, then the seed
+#     verbatim; log_replication_commands on (off on db, whose files and
+#     slot functions are unchanged); the SQL slot functions closed to admin
+#     (no overload executable, each name matched, a call failing with
+#     42501) in postgres, appdb and databases admin makes from template1
+#     and template0, open to postgres; wal_level = logical from the
+#     parameter set and a reboot; a replication role made by the test, its
+#     three lines written into the block as the provider will: db
+#     subscribing through them (initial copy and streaming), the role
+#     refused for pg_basebackup, pg_receivewal, replication=true, another
+#     database and another address (the client), and for the slot
+#     functions; its BASE_BACKUP over its logical walsender in mdb's log
+#     with time and user; the subscription's own commands logged; the
+#     hand-over snapshot working, its BASE_BACKUP logged as postgres,
+#     local; the block, the revocations and the subscription surviving
+#     gm-restart-db and a new container; DROP SUBSCRIPTION dropping its
+#     slot over the walsender.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the engine's image built
 # locally, with the command gmctl fit prints for its pin (fit.build_command):
-#   19: docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0 \
-#         -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 --build-arg ENGINE=19 \
+#   19: docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0 \
+#         -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 --build-arg ENGINE=19 \
 #         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
-#   13: the same with the 13 entry's arguments, tagged 0.7.0-pg13
+#   13: the same with the 13 entry's arguments, tagged 0.8.0-pg13
 #   the pair: 13's arguments, then PAIR=19, PAIR_SOURCE and 19's packages as
-#     PAIR_<NAME>, tagged 0.7.0-pg13-19 alone (capture W3 §14.1)
+#     PAIR_<NAME>, tagged 0.8.0-pg13-19 alone (capture W3 §14.1)
 # Usage: [GMTEST_ENGINE=13 [GMTEST_PAIR=19]] sh bricks/postgres/tests/run-stack-test.sh
 #   GMTEST_ENGINE=<major> the engine, the brick's default by default.
 #   GMTEST_PAIR=<major> the pair image of the engine and that major (one of
@@ -1436,9 +1454,9 @@ w=$(m_pg -d postgres -c "select count(*) from pg_parameter_acl, aclexplode(parac
 w=$(m_ stat -c '%a %U:%G' /etc/postgresql /etc/postgresql/postgresql.conf /etc/postgresql/pg_hba.conf 2>&1 | tr '\n' ' ')
 [ "$w" = "755 root:root 644 root:root 644 root:root " ] \
     && pass "mdb: /etc/postgresql and its files root-owned, read-only for postgres ($w)" || fail "mdb's configuration modes: $w"
-w=$(m_ sh -c "grep -v '^[[:space:]]*\(#.*\)\{0,1\}\$' /etc/postgresql/postgresql.conf | tail -n 2" 2>&1 | tr '\n' '|')
-[ "$w" = "allow_alter_system = off|include_if_exists = '/etc/fogbank/params.conf'|" ] \
-    && pass "mdb: postgresql.conf ends with allow_alter_system = off and the include of the parameter set" || fail "mdb's trailer: $w"
+w=$(m_ sh -c "grep -v '^[[:space:]]*\(#.*\)\{0,1\}\$' /etc/postgresql/postgresql.conf | tail -n 3" 2>&1 | tr '\n' '|')
+[ "$w" = "allow_alter_system = off|log_replication_commands = on|include_if_exists = '/etc/fogbank/params.conf'|" ] \
+    && pass "mdb: postgresql.conf ends with allow_alter_system = off, log_replication_commands = on (0.8.0) and the include of the parameter set" || fail "mdb's trailer: $w"
 w=$(m_ sh -c 'readlink /etc/fogbank; stat -c "%a %U:%G" /var/lib/gm-state/fogbank /etc/fogbank/params.conf; grep -c "^allow_alter_system = off$" /etc/fogbank/params.conf' 2>&1 | tr '\n' ' ')
 [ "$w" = "/var/lib/gm-state/fogbank 755 root:root 644 root:root 1 " ] \
     && pass "mdb: /etc/fogbank/params.conf on gmstate, root-owned, setting allow_alter_system = off ($w)" || fail "mdb's parameter set: $w"
@@ -1673,6 +1691,231 @@ else
     echo "MEASURE  pg_cron verdict: the master user can schedule a job${cron_as_role:+ as another role (${cron_as_role# })}${cron_as_role:+${cron_in_db:+ and}}${cron_in_db:+ in a database it doesn't own (${cron_in_db# })}: not allowlisted as 7.5 reads (master spec 7.5)"
 fi
 pass "the pg_cron measurement is recorded (MEASURE lines above)"
+
+# --- v1.3: the managed mode's way out, mdb (chunk 2) -------------------------------------------
+# postgres 0.8.0 (v1.3 master spec 6.3, 6.4, 6.6; capture W1 §1.7): every
+# walsender command logged, the SQL slot functions closed, the provider's
+# block at the top of pg_hba.conf. A replication role made by the test,
+# with its three lines written into the block as the provider will (chunk
+# 3), subscribes from db and is refused every physical path but the one
+# PostgreSQL cannot close, BASE_BACKUP over its logical walsender, which the
+# log records. Then the hand-over snapshot, a restart and a new container.
+HBA_BEGIN="# --- Fogbank Cloud: the provider's replication lines, DO NOT TAMPER (begin) ---"
+HBA_END="# --- Fogbank Cloud: the provider's replication lines (end) ---"
+SLOT_NAMES="'pg_create_physical_replication_slot','pg_create_logical_replication_slot','pg_copy_physical_replication_slot','pg_copy_logical_replication_slot','pg_drop_replication_slot','pg_replication_slot_advance'"
+w=$(m_ head -n 2 /etc/postgresql/pg_hba.conf 2>&1)
+[ "$w" = "$HBA_BEGIN
+$HBA_END" ] && pass "c2: mdb's pg_hba.conf opens with the provider's block, empty" || fail "c2: mdb's pg_hba.conf head: $w"
+check "c2: mdb's pg_hba.conf continues with the seed verbatim (its local replication line for postgres included)" \
+    docker exec "$MDB" sh -c 'tail -n +3 /etc/postgresql/pg_hba.conf | cmp -s - /opt/gm/seed/pg_hba.conf && grep -q "^local[[:space:]]*replication[[:space:]]*postgres[[:space:]]*peer" /etc/postgresql/pg_hba.conf'
+w=$(m_pg -d postgres -c "show log_replication_commands" 2>&1)
+[ "$w" = on ] && pass "c2: mdb logs every walsender command (log_replication_commands $w)" || fail "c2: log_replication_commands on mdb: $w"
+w=$(docker exec -u postgres "$C" psql -X -q -At -d postgres -c "show log_replication_commands" 2>&1)
+[ "$w" = off ] && pass "c2: db (not managed) unchanged: log_replication_commands $w" || fail "c2: log_replication_commands on db: $w"
+check "c2: db (not managed) unchanged: no provider's block, its pg_hba.conf the seed's" \
+    docker exec "$C" sh -c '! grep -q "Fogbank Cloud" /etc/postgresql/pg_hba.conf'
+w=$(docker exec -u postgres "$C" psql -X -q -At -d postgres -c "select count(*) from pg_proc where pronamespace = 'pg_catalog'::regnamespace and (proname = any (array[$SLOT_NAMES]) or proname like 'pg\\_logical\\_slot\\_%') and proacl is not null" 2>&1)
+[ "$w" = 0 ] && pass "c2: db (not managed) unchanged: the slot functions keep their default privileges" || fail "c2: slot functions' ACLs on db: $w"
+w=$(docker service logs "$SERVICE6" 2>&1 | grep -c 'the SQL slot functions revoked from PUBLIC in template1, template0 and postgres')
+[ "$w" -ge 1 ] && pass "c2: mdb's start-up log names the revocations" || fail "c2: mdb's revocation log line: $w"
+
+# The SQL slot functions (master spec 6.3): every name matched, none
+# executable by admin, in postgres, in appdb (made from template1 by
+# postgres), and in databases admin creates from template1 and template0.
+slot_acl_sql="select string_agg(n || '=' || c, ' ' order by n) || ' executable:' || sum(x) from (
+  select n, count(p.oid) as c, count(p.oid) filter (where has_function_privilege('admin', p.oid, 'EXECUTE')) as x
+    from unnest(array[$SLOT_NAMES, 'pg_logical_slot_%']) n
+    left join pg_proc p on p.pronamespace = 'pg_catalog'::regnamespace
+         and (p.proname = n or (n = 'pg_logical_slot_%' and p.proname like 'pg\\_logical\\_slot\\_%'))
+   group by n) s"
+admin_sql postgres "create database c2_from_t1" "create database c2_from_t0 template template0" >/dev/null 2>&1 \
+    && pass "c2: admin creates databases from template1 and template0" || fail "c2: admin's databases"
+for d in postgres appdb c2_from_t1 c2_from_t0; do
+    w=$(m_pg -d "$d" -c "$slot_acl_sql" 2>&1)
+    case $w in
+        *=0*|'') fail "c2: $d: a slot function name matches nothing: $w" ;;
+        *" executable:0") pass "c2: $d: every slot function closed to admin ($w)" ;;
+        *) fail "c2: $d: slot functions executable by admin: $w" ;;
+    esac
+done
+# called: <label> <database> <sql>: admin's call fails with SQLSTATE 42501.
+called() {
+    a_out=$(admin_sql "$2" '\set VERBOSITY sqlstate' "$3"); a_rc=$?
+    case $a_rc:$a_out in
+        0:*) fail "c2: $1: allowed to admin ($a_out)" ;;
+        *"ERROR:  42501"*) pass "c2: $1: refused to admin (42501)" ;;
+        *) fail "c2: $1: refused for another reason: $a_out" ;;
+    esac
+}
+called "pg_create_physical_replication_slot" appdb "select pg_create_physical_replication_slot('c2_phys')"
+called "pg_create_logical_replication_slot" appdb "select pg_create_logical_replication_slot('c2_log', 'pgoutput')"
+called "pg_drop_replication_slot" appdb "select pg_drop_replication_slot('c2_any')"
+called "pg_replication_slot_advance" appdb "select pg_replication_slot_advance('c2_any', '0/0')"
+called "pg_copy_physical_replication_slot" appdb "select pg_copy_physical_replication_slot('c2_any', 'c2_copy')"
+called "pg_logical_slot_peek_changes" appdb "select pg_logical_slot_peek_changes('c2_any', null, null)"
+called "pg_logical_slot_get_changes, in a database admin made from template0" c2_from_t0 "select pg_logical_slot_get_changes('c2_any', null, null)"
+w=$(m_pg -d postgres -c "select slot_name from pg_create_physical_replication_slot('c2_by_postgres')" -c "select pg_drop_replication_slot('c2_by_postgres')" 2>&1 | head -n 1)
+[ "$w" = c2_by_postgres ] && pass "c2: postgres, a superuser, keeps the slot functions" || fail "c2: slot functions as postgres: $w"
+
+# The switch's wal_level, as the provider will write it (chunk 3): in the
+# parameter set, applied by a reboot.
+m_ sh -c 'printf "%s\n" "wal_level = logical" >> /etc/fogbank/params.conf'
+w=$(m_ /usr/local/sbin/gm-restart-db 2>&1); rc=$?
+[ "$rc" = 0 ] || fail "c2: gm-restart-db for wal_level: $w"
+w=$(m_pg -d postgres -c "show wal_level" 2>&1)
+[ "$w" = logical ] && pass "c2: mdb restarted with wal_level = logical from the parameter set" || fail "c2: wal_level on mdb: $w"
+
+# The replication role and its three lines, as the provider will make them
+# (master spec 6.2; chunk 3): db, the destination, by its address on the
+# stack's network. The role connects to mdb's task (tasks.mdb), never to
+# the service's virtual address: through it, swarm may hand mdb the
+# connection from the network's load-balancer address instead of the
+# client's (seen on the first run, 2026-12-08), which the /32 line rejects.
+REPL_ROLE=fogbank_repl_appdb
+REPL_PW="P$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+DB_ADDR=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$C" 2>/dev/null)
+CLIENT_ADDR=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$NET\").IPAddress}}" "$CLIENT" 2>/dev/null)
+case $DB_ADDR in
+    *.*.*.*) info "c2: db's address on $NET: $DB_ADDR (the client's: $CLIENT_ADDR)" ;;
+    *) fail "c2: db's address on $NET: $DB_ADDR" ;;
+esac
+m_pg -d postgres -c "create role $REPL_ROLE login replication password '$REPL_PW'" >/dev/null 2>"$tmp/c2-role.err" \
+    || fail "c2: the replication role: $(cat "$tmp/c2-role.err")"
+m_ cat /etc/postgresql/pg_hba.conf > "$tmp/c2-hba" 2>/dev/null
+awk -v b="$HBA_BEGIN" -v e="$HBA_END" \
+    -v l="host replication $REPL_ROLE all reject\nhost appdb $REPL_ROLE $DB_ADDR/32 scram-sha-256\nhost all $REPL_ROLE all reject" '
+    s == 1 { if ($0 == e) { print l; print; s = 2 } ; next }
+    s == 0 && $0 == b { print; s = 1; next }
+    { print }' "$tmp/c2-hba" > "$tmp/c2-hba.new"
+docker exec -i "$MDB" sh -c 'cat > /etc/postgresql/pg_hba.conf' < "$tmp/c2-hba.new"
+w=$(m_ /usr/local/sbin/gm-reload-db 2>&1); rc=$?
+[ "$rc" = 0 ] && pass "c2: the role's three lines written into the block, as root through exec, and reloaded" || fail "c2: gm-reload-db after the block: $w"
+w=$(m_pg -d postgres -c "select string_agg(line_number || ':' || type || ' ' || array_to_string(database, ',') || ' ' || array_to_string(user_name, ',') || ' ' || coalesce(address, '-') || ' ' || auth_method, '; ' order by rule_number) from pg_hba_file_rules where rule_number <= 3" 2>&1)
+[ "$w" = "2:host replication $REPL_ROLE all reject; 3:host appdb $REPL_ROLE $DB_ADDR scram-sha-256; 4:host all $REPL_ROLE all reject" ] \
+    && pass "c2: the block's three lines are the first rules ($w)" || fail "c2: pg_hba_file_rules: $w"
+w=$(m_ stat -c '%a %U:%G' /etc/postgresql/pg_hba.conf 2>&1)
+[ "$w" = "644 root:root" ] && pass "c2: pg_hba.conf still root:root 0644 after gm-reload-db" || fail "c2: pg_hba.conf's mode: $w"
+
+# What the players then do (master spec 6.2): admin grants the role SELECT
+# and publishes; the destination subscribes with the role's credentials.
+admin_sql appdb "create table c2_pub (id int primary key, v text)" \
+    "insert into c2_pub select g, 'row ' || g from generate_series(1, 3) g" \
+    "grant select on c2_pub to $REPL_ROLE" "create publication c2_pub for table c2_pub" >"$tmp/c2-pub.out" 2>&1 \
+    && pass "c2: admin grants the role SELECT and creates the publication" || fail "c2: publication: $(cat "$tmp/c2-pub.out")"
+d_pg() { docker exec -i -u postgres "$C" psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
+d_pg -d postgres -c "create database c2dest" >/dev/null 2>&1
+d_pg -d c2dest -c "create table c2_pub (id int primary key, v text)" \
+    -c "create subscription c2_sub connection 'host=tasks.mdb dbname=appdb user=$REPL_ROLE password=$REPL_PW' publication c2_pub" >"$tmp/c2-sub.out" 2>&1 \
+    || fail "c2: the subscription on db: $(cat "$tmp/c2-sub.out")"
+# rows_on_db <n>: waits up to 60 s for db's copy to hold n rows.
+rows_on_db() {
+    k=0
+    while [ "$k" -lt 60 ]; do
+        r=$(d_pg -d c2dest -c "select count(*) from c2_pub" 2>&1)
+        [ "$r" = "$1" ] && return 0
+        sleep 1; k=$((k + 1))
+    done
+    return 1
+}
+rows_on_db 3 && pass "c2: db subscribes from mdb as $REPL_ROLE through the block's lines (3 rows copied)" \
+    || fail "c2: the subscription's initial copy: $r rows"
+admin_sql appdb "insert into c2_pub values (4, 'streamed')" >/dev/null
+rows_on_db 4 && pass "c2: a row inserted on mdb streams to db" || fail "c2: streaming: $r rows"
+
+# Every other path of the role is refused (master spec 6.4): physical
+# replication from the destination, another database, another address.
+r_db() { docker exec -u postgres -e PGPASSWORD="$REPL_PW" "$C" "$@" 2>&1; }
+r_client() { docker exec -e PGPASSWORD="$REPL_PW" "$CLIENT" "$@" 2>&1; }
+# hba_refused <label> <pattern> <output>
+hba_refused() {
+    case $3 in
+        *"$2"*) pass "c2: $1: refused ($(printf '%s\n' "$3" | grep -m 1 -o 'pg_hba.conf rejects.*'))" ;;
+        *) fail "c2: $1: $3" ;;
+    esac
+}
+hba_refused "pg_basebackup as the role, from db" "pg_hba.conf rejects replication connection" \
+    "$(r_db pg_basebackup -h tasks.mdb -U "$REPL_ROLE" -D /run/tmp/c2-bb -X none -c fast -w)"
+r_db mkdir -p /run/tmp/c2-rw >/dev/null
+hba_refused "pg_receivewal as the role, from db" "pg_hba.conf rejects replication connection" \
+    "$(r_db timeout 20 pg_receivewal -h tasks.mdb -U "$REPL_ROLE" -D /run/tmp/c2-rw -w)"
+hba_refused "replication=true as the role, from db" "pg_hba.conf rejects replication connection" \
+    "$(r_db psql "host=tasks.mdb user=$REPL_ROLE dbname=appdb replication=true" -XAtc IDENTIFY_SYSTEM)"
+hba_refused "another database (postgres) as the role, from db" "pg_hba.conf rejects connection for host \"$DB_ADDR\", user \"$REPL_ROLE\", database \"postgres\"" \
+    "$(r_db psql "host=tasks.mdb user=$REPL_ROLE dbname=postgres" -XAtc 'select 1')"
+hba_refused "another database's walsender (postgres) as the role, from db" "pg_hba.conf rejects connection for host \"$DB_ADDR\", user \"$REPL_ROLE\", database \"postgres\"" \
+    "$(r_db psql "host=tasks.mdb user=$REPL_ROLE dbname=postgres replication=database" -XAtc IDENTIFY_SYSTEM)"
+hba_refused "another address (the client) as the role" "pg_hba.conf rejects connection for host \"$CLIENT_ADDR\", user \"$REPL_ROLE\", database \"appdb\"" \
+    "$(r_client psql "host=tasks.mdb user=$REPL_ROLE dbname=appdb" -XAtc 'select 1')"
+hba_refused "another address's walsender (the client) as the role" "pg_hba.conf rejects connection for host \"$CLIENT_ADDR\", user \"$REPL_ROLE\", database \"appdb\"" \
+    "$(r_client psql "host=tasks.mdb user=$REPL_ROLE dbname=appdb replication=database" -XAtc IDENTIFY_SYSTEM)"
+w=$(r_db psql "host=tasks.mdb user=$REPL_ROLE dbname=appdb" -XAt -c '\set VERBOSITY sqlstate' -c "select pg_create_logical_replication_slot('c2_role', 'pgoutput')")
+case $w in *"ERROR:  42501"*) pass "c2: pg_create_logical_replication_slot refused to the role too (42501)" ;; *) fail "c2: the slot function as the role: $w" ;; esac
+w=$(r_db psql "host=tasks.mdb user=$REPL_ROLE dbname=appdb" -XAtc 'select count(*) from pg_class' 2>&1)
+case $w in [0-9]*) pass "c2: the role's own SQL connection to appdb from db works ($w relations)" ;; *) fail "c2: the role's SQL connection: $w" ;; esac
+
+# What PostgreSQL cannot close (master spec 6.4): BASE_BACKUP over the
+# role's logical walsender streams; the log says who and when.
+since=$(date -u '+%Y-%m-%d %H:%M:%S')
+r_db sh -c "timeout 120 psql 'host=tasks.mdb user=$REPL_ROLE dbname=appdb replication=database' -XAt -c \"BASE_BACKUP (CHECKPOINT 'fast', WAL false)\" > /dev/null 2>&1" >/dev/null
+sleep 2
+w=$(m_ sh -c 'cat /var/log/postgresql/postgresql-*.log' 2>/dev/null \
+    | grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} UTC \[[0-9]+\]: user=$REPL_ROLE,db=appdb,.*client=$DB_ADDR.*LOG:  received replication command: BASE_BACKUP" | tail -n 1)
+case $w in
+    "") fail "c2: the role's BASE_BACKUP over its logical walsender is not in mdb's log" ;;
+    *) when=$(printf '%s' "$w" | cut -c1-19)
+       if [ "$(printf '%s\n%s\n' "$since" "$when" | sort | head -n 1)" = "$since" ]; then
+           pass "c2: the role's BASE_BACKUP over its logical walsender is in mdb's log, with its time and user: $w"
+       else
+           fail "c2: the logged BASE_BACKUP ($when) predates the test's ($since)"
+       fi ;;
+esac
+w=$(m_ sh -c 'cat /var/log/postgresql/postgresql-*.log' 2>/dev/null \
+    | grep -c "user=$REPL_ROLE,db=appdb,.*LOG:  received replication command: CREATE_REPLICATION_SLOT \"c2_sub\" LOGICAL")
+[ "$w" -ge 1 ] && pass "c2: the subscription's own walsender commands are logged too (CREATE_REPLICATION_SLOT c2_sub)" \
+    || fail "c2: the subscription's CREATE_REPLICATION_SLOT in the log: $w"
+
+# The hand-over snapshot (pg_basebackup as postgres over the local socket,
+# the seed's line kept below the block): it works, and its BASE_BACKUP is
+# logged as postgres, local.
+m_ /usr/local/sbin/gm-snapshot-db > "$tmp/c2-mdb.tar" 2> "$tmp/c2-snapshot.err"; rc=$?
+if [ "$rc" -eq 0 ] && tar -tf "$tmp/c2-mdb.tar" 2>/dev/null | grep -qx '\(\./\)\{0,1\}global/pg_control'; then
+    pass "c2: gm-snapshot-db on mdb, exit 0, $(wc -c < "$tmp/c2-mdb.tar") bytes, pg_control in the stream"
+else
+    fail "c2: gm-snapshot-db on mdb: exit $rc: $(cat "$tmp/c2-snapshot.err")"
+fi
+rm -f "$tmp/c2-mdb.tar"
+w=$(m_ sh -c 'cat /var/log/postgresql/postgresql-*.log' 2>/dev/null \
+    | grep -c 'user=postgres,.*client=\[local\].*LOG:  received replication command: BASE_BACKUP')
+[ "$w" -ge 1 ] && pass "c2: the snapshot's BASE_BACKUP is logged as postgres over the local socket" || fail "c2: the snapshot's BASE_BACKUP in the log: $w"
+w=$(m_pg -d postgres -c "select count(*) from pg_replication_slots where slot_name = 'gm_snapshot'" 2>&1)
+[ "$w" = 0 ] && pass "c2: the snapshot's temporary slot is gone" || fail "c2: gm_snapshot slot: $w"
+
+# A restart, then a new container: the block keeps its lines, the
+# functions stay closed, the subscription resumes.
+block_lines() { m_ sed -n "/^# --- Fogbank Cloud: the provider's replication lines, DO NOT TAMPER (begin) ---\$/,/^# --- Fogbank Cloud: the provider's replication lines (end) ---\$/p" /etc/postgresql/pg_hba.conf 2>&1 | wc -l; }
+w=$(m_ /usr/local/sbin/gm-restart-db 2>&1); rc=$?
+[ "$rc" = 0 ] && pass "c2: gm-restart-db on mdb with the block's lines" || fail "c2: gm-restart-db: $w"
+[ "$(block_lines)" = 5 ] && pass "c2: the block keeps its three lines after gm-restart-db" || fail "c2: the block after gm-restart-db: $(block_lines) lines"
+admin_sql appdb "insert into c2_pub values (5, 'after the restart')" >/dev/null
+rows_on_db 5 && pass "c2: the subscription resumes after mdb's restart" || fail "c2: after the restart: $r rows"
+info "c2: forcing a new mdb container (docker service update --force)"
+docker service update --force --detach "$SERVICE6" >/dev/null 2>&1
+if MDB=$(wait_healthy "$MDB" "$SERVICE6"); then
+    pass "c2: a new mdb container is healthy ($MDB)"
+    [ "$(block_lines)" = 5 ] && pass "c2: the block keeps its three lines in a new container" || fail "c2: the block in a new container: $(block_lines) lines"
+    w=$(m_pg -d appdb -c "$slot_acl_sql" 2>&1)
+    case $w in *" executable:0") pass "c2: the slot functions stay closed in a new container ($w)" ;; *) fail "c2: the slot functions in a new container: $w" ;; esac
+    w=$(m_pg -d postgres -c "show log_replication_commands" 2>&1)
+    [ "$w" = on ] && pass "c2: log_replication_commands still on in a new container" || fail "c2: log_replication_commands in a new container: $w"
+    admin_sql appdb "insert into c2_pub values (6, 'in a new container')" >/dev/null
+    rows_on_db 6 && pass "c2: the subscription resumes from a new mdb container" || fail "c2: after a new container: $r rows"
+else
+    fail "c2: the new mdb container did not become healthy"
+fi
+# DROP SUBSCRIPTION drops its slot over the role's walsender (allowed).
+d_pg -d c2dest -c "drop subscription c2_sub" >"$tmp/c2-drop.out" 2>&1 || fail "c2: drop subscription: $(cat "$tmp/c2-drop.out")"
+w=$(m_pg -d postgres -c "select count(*) from pg_replication_slots where slot_name = 'c2_sub'" 2>&1)
+[ "$w" = 0 ] && pass "c2: DROP SUBSCRIPTION dropped its slot on mdb over the walsender" || fail "c2: c2_sub slot left: $w"
 fi
 
 # --- v0.5: the standby, cloned as load-data does (chunk 3b) ------------------------------

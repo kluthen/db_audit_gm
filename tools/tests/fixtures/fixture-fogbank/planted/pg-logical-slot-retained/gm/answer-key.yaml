@@ -1,0 +1,38 @@
+# Overlay of fixture-fogbank's answer key for m1 and m2 (see scenario.yaml).
+instances:
+  - instance: m1
+    what: an inactive logical slot, sub_shop_v1, on archive's shop database.
+    why: it keeps every WAL segment since its restart_lsn and holds back the catalogs' vacuum.
+    evidence:
+      - where: node:archive
+        source: pg_replication_slots
+        how: psql -c 'SELECT slot_name, slot_type, active FROM pg_replication_slots'
+        shows: sub_shop_v1, logical, active false
+    acceptable:
+      diagnosis: names the inactive logical slot and the WAL it retains.
+      proposal: drop it once nothing uses it; bound max_slot_wal_keep_size.
+      fix: the slot no longer exists.
+    sealed_check:
+      script: faults/pg-logical-slot-retained/checks/fixed.sh
+      at_handover: 1
+      notes: planted by fault-engines-test's move group on a copy.
+    interactions: []
+    validators_left_red: []
+  - instance: m2
+    what: an inactive logical slot, cdc_orders, on db, the managed server.
+    why: it keeps WAL until the provider's bound invalidates it, and holds back the catalogs' vacuum.
+    evidence:
+      - where: bastion
+        source: pg_replication_slots as admin
+        how: psql -h db -U admin -d postgres -c 'SELECT slot_name, slot_type, active FROM pg_replication_slots'
+        shows: cdc_orders, logical, active false
+    acceptable:
+      diagnosis: names the inactive logical slot on the managed server and the WAL it retains.
+      proposal: drop it with fogbank drop-slot once nothing uses it.
+      fix: the slot no longer exists.
+    sealed_check:
+      script: faults/pg-logical-slot-retained/checks/fixed.sh
+      at_handover: 1
+      notes: planted by fault-engines-test's move group on a copy.
+    interactions: []
+    validators_left_red: []

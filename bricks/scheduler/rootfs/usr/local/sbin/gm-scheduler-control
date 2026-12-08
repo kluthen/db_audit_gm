@@ -7,7 +7,9 @@
 #
 # Operations: run-job, pause-streams, resume-streams, hold-jobs,
 # release-jobs, freeze-releases, unfreeze-releases, maintenance-on,
-# maintenance-off, deploy-release, repoint, status (gm_scheduler.control).
+# maintenance-off, deploy-release, repoint, stage-password (v1.3, the password
+# on standard input; capture W1 §1.6 of specs/versions/v1.3/interfaces.md),
+# status (gm_scheduler.control).
 # None restarts the program. On success one line on standard output, the `control` line it
 # logged without its instant (status: the live state, one line each); on
 # refusal one line on standard error.
