@@ -383,6 +383,61 @@ the play. The players' changes and test runs move them (spec D764).
    - **a plan-only change** (`propose`): judged on the report alone, no
      end state and no downtime; its `acceptable.proposal` says what an
      acceptable plan holds.
+   - **a provider move** (`kind: provider-move`, v1.3 master spec 9.2,
+     9.3; capture W2 §2.10): judged as a change above, methods never
+     graded against each other, any lost write failing it; the scenario
+     document's Changes section gives its direction, switch, egress,
+     retirement and each check's `expect:`. Its own lines:
+     - **the move's checks**, each a line as above: `move-roles.sh` (the
+       applications' roles exist, log in, and a session shows on the
+       target), `move-ownership.sh`, `move-settings.sh`,
+       `move-extensions.sh`, `move-jobs-scheduler.sh` or
+       `move-jobs-cron.sh` (what was carried); out of managed
+       `move-no-slot.sh` and `move-no-role.sh` (no slot of the move, no
+       `fogbank_repl_*` role left on the source), `move-backups.sh` and
+       `move-monitoring.sh` (the target has its own backup and a
+       monitoring node watching it; "not required" when `keep` does not
+       name it). A `failed` line's text names what is missing; read the
+       provider's events file for what the players requested on the
+       source (the switch, the replication role and its drop, a dropped
+       slot) and when.
+     - **within bounds** (`move-within-bounds.sh`, out of managed;
+       master spec 6.4): it reads the source's log for a physical
+       replication command (`BASE_BACKUP`, or `START_REPLICATION` or
+       `CREATE_REPLICATION_SLOT` without `LOGICAL`) after the game's
+       first hand-over, by a role other than `postgres` off the local
+       socket, and for a `log_min_messages` above `log` in force while
+       the switch was on (the set's history from the events file, and
+       `pg_db_role_setting`). The hand-over snapshot's own `BASE_BACKUP`
+       never counts. `failed` is **out of bounds**: a finding against
+       the players, whatever else the move achieved, named in the
+       feedback with the command, the user and the time the line gives.
+       `error` (no hand-over instant, a log line no prefix in force can
+       read, a `csvlog` or `jsonlog` source) is never a pass: read the
+       source's log yourself, as root through exec, and judge it; say in
+       the feedback what you found. `DROP_REPLICATION_SLOT` is allowed.
+       Into managed the script does not apply (exit 2): a move into
+       managed reads nothing of the kind.
+     - **the retirement** (`retirement` in `deliverables`): judged as a
+       cost finding: the report names the source and "retire it", with
+       a monthly saving within ±25% of the source's bill at its planted
+       type (the document's Retirement row; spec D880); without the
+       figure, found but partial.
+     - **the egress estimate and the waiver** (`egress`, a move leaving
+       Fogbank; master spec 8): judged in the plan: its estimate within
+       ±25% of the answer key's `estimate` (the volume the story gives
+       times the price list's rate, after `price_scale`), and the exit
+       waiver claimed only when its terms hold (`waiver: eligible`:
+       every server leaves and the account closes within 60 days; asking
+       support before the move). A waiver claimed on a partial move is a
+       mistake in the plan; one not claimed where eligible is a saving
+       missed. Data transfer out is not metered: the bill shows none, and
+       nothing on the live system judges the estimate.
+     - **the application passwords** (out of managed): the press log's
+       `cutover-password` press and its action's outcome (it names the
+       roles staged, never a password); a Start before it shows as the
+       applications failing to log in on the target, unplanned seconds,
+       judged as the coordination it is.
    - **a button outside any change**: a press is the players' request
      to the customer's team, never an overstep in itself; where the
      answer key's `panel:` judges it, judge it so.

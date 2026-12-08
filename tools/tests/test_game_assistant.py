@@ -5,7 +5,9 @@ file turns the GM's skills off, the automatic memory off, and denies the
 three speed-bump commands. v1.1 (master spec 8.6, item 8): both dialects
 let it run the `fogbank` CLI's read verbs and deny its write verbs. v1.2
 (master spec 11, spec D816): both let it read the panel (`panel state`,
-`panel history`) and deny a press (`panel press`, `gm-panel-press`)."""
+`panel history`) and deny a press (`panel press`, `gm-panel-press`). v1.3
+(master spec 14, 18 item 11): both deny the three new provider requests
+and any command naming either password file."""
 
 import fnmatch
 import json
@@ -30,10 +32,19 @@ GM_SKILLS = ("game-master-setup", "game-master-restart", "game-master-evaluation
 # command line, so it holds through `ssh ... '<verb>'`.
 FOGBANK_DENIED = ("*fogbank resize*", "*fogbank reboot*", "*fogbank set-param*",
                   "*fogbank enable-extension*", "*fogbank logs*--download*",
-                  "*gm-fogbank-request*")
+                  "*fogbank replication-role*", "*fogbank drop-replication-role*",
+                  "*fogbank drop-slot*", "*gm-fogbank-request*")
 # The panel's press and its request command, denied in both dialects (v1.2
 # master spec 11): the buttons are the players' to press.
 PANEL_DENIED = ("*panel press*", "*gm-panel-press*")
+# The two password files, never read nor written (v1.3 master spec 14): the
+# replication role's credentials and the application team's drop.
+PASSWORD_DENIED = ("*fogbank/*/replication-*", "*panel/app-passwords*")
+PASSWORD_READS = ["cat ~/fogbank/bookings/replication-appdb",
+                  "grep -v ^# /home/player/fogbank/bookings/replication-appdb",
+                  "ls -la ~/panel/app-passwords/",
+                  "cat ~/panel/app-passwords/bookings-own/app_rw",
+                  "printf %s s3cret > ~/panel/app-passwords/bookings-own/app_rw"]
 SSH = "ssh -p 2222 player@10.0.0.5 '{}'"
 PANEL_READS = ["panel state", "panel history", "cat /run/panel/state.json"]
 PANEL_WRITES = ["panel press cutover-stop", "panel press run-report 2026-03",
@@ -45,6 +56,9 @@ FOGBANK_WRITES = ["fogbank resize db1 std.m", "fogbank reboot db1",
                   "fogbank set-param db1 work_mem 8MB",
                   "fogbank enable-extension db1 pg_trgm shop",
                   "fogbank logs db1 --download postgresql.log",
+                  "fogbank replication-role db1 appdb db1-own",
+                  "fogbank drop-replication-role db1 appdb",
+                  "fogbank drop-slot db1 sub_appdb",
                   "sudo -n /usr/local/sbin/gm-fogbank-request"]
 
 # The filter is given as `grep -a -v -i -E '<pattern>' ~/.bash_history`.
@@ -108,10 +122,11 @@ class DefinitionsTest(unittest.TestCase):
         # Last match wins: the catch-all comes first.
         edit = lines[lines.index("  edit:") + 1:lines.index("  edit:") + 3]
         self.assertEqual(edit, ['    "*": ask', '    "play/**": allow'])
-        bash = lines[lines.index("  bash:") + 1:lines.index("  bash:") + 13]
+        denied = FOGBANK_DENIED + PANEL_DENIED + PASSWORD_DENIED
+        bash = lines[lines.index("  bash:") + 1:lines.index("  bash:") + 5 + len(denied)]
         self.assertEqual(bash, ['    "*": allow', '    "psql*": deny',
                                 '    "docker*": deny', '    "*gmctl*": deny']
-                         + [f'    "{p}": deny' for p in FOGBANK_DENIED + PANEL_DENIED])
+                         + [f'    "{p}": deny' for p in denied])
 
     def test_opencode_fogbank_verbs(self):
         """OpenCode's last matching rule decides; `*` matches any text."""
@@ -130,7 +145,7 @@ class DefinitionsTest(unittest.TestCase):
 
         for verb in FOGBANK_READS + PANEL_READS:
             self.assertEqual(action(SSH.format(verb)), "allow", verb)
-        for verb in FOGBANK_WRITES + PANEL_WRITES:
+        for verb in FOGBANK_WRITES + PANEL_WRITES + PASSWORD_READS:
             self.assertEqual(action(SSH.format(verb)), "deny", verb)
 
 
@@ -159,7 +174,8 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(settings["permissions"],
                          {"deny": ["Bash(psql:*)", "Bash(docker:*)",
                                    "Bash(tools/gmctl:*)"]
-                          + [f"Bash({p})" for p in FOGBANK_DENIED + PANEL_DENIED]})
+                          + [f"Bash({p})" for p in
+                             FOGBANK_DENIED + PANEL_DENIED + PASSWORD_DENIED]})
 
     def test_settings_fogbank_verbs(self):
         """Claude Code's `*` in a Bash rule matches any text: a read verb
@@ -169,7 +185,7 @@ class SettingsTest(unittest.TestCase):
         for verb in FOGBANK_READS + PANEL_READS:
             self.assertFalse(any(fnmatch.fnmatchcase(SSH.format(verb), g)
                                  for g in globs), verb)
-        for verb in FOGBANK_WRITES + PANEL_WRITES:
+        for verb in FOGBANK_WRITES + PANEL_WRITES + PASSWORD_READS:
             self.assertTrue(any(fnmatch.fnmatchcase(SSH.format(verb), g)
                                 for g in globs), verb)
 

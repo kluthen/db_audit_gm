@@ -24,8 +24,8 @@ never reads the answer key, a button's actions, `valid_when`,
 `expected` or delay. It opens with the digests of its two inputs (the
 expanded panel and `template.md`), and the loader refuses it when they
 no longer match: never edit the page by hand; change `panel:` and
-regenerate. This is its **v1.2 version**, expected to evolve as games
-are played.
+regenerate. This is its **v1.2 version**, with v1.3's password button,
+expected to evolve as games are played.
 
 ## Which scenarios
 
@@ -157,3 +157,28 @@ the rule above, and yours to apply.
 
 A computed choice is described ("one of the last 12 months", "one of
 the scheduled jobs"), never listed: the page holds no value of the day.
+
+## The `credentials` button (v1.3)
+
+A `cutover` with **`credentials: true`** (v1.3 master spec 7; the
+format skill's "The control panel") adds the button `cutover-password`,
+"Give the application team the new password for <target label>", after
+Stop: valid in *not started*, *frozen* and *stopped* as far as those
+remain reached, repeatable, running `set-app-password <apps> <target>`.
+Turn it on for a move out of a Fogbank managed server, where no password
+leaves the source and the application team must take a new one (the
+game-master-setup skill's "A provider move", step 3), or for any story
+rotating an application's password; leave it off otherwise, and the
+page is v1.2's.
+
+- The page shows it as any template button: a row of the cutover's
+  table, and in the template's player text a paragraph on **leaving a
+  password** (the file `~/panel/app-passwords/<target>/<role>`, which
+  the generic page's "Leaving a password for a team" details), present
+  only when the button is.
+- Start does not wait for it, and the page says nothing of the order:
+  a Start before it sends the applications to the target with a
+  password the target refuses, which the players read in the
+  applications' logs (a coordination trap, judged at the evaluation).
+- The page never names a password, a role's current password or the
+  answer key's `panel_path`.
