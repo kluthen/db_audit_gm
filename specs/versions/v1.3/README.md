@@ -1,13 +1,16 @@
 # v1.3 — provider moves
 
-**Register IDs used on this branch (`v1.3-spec`): D840–D853, D855 and
-O380** (O380 raised and closed here; D854 never used). `doc-ids` gave them clear of every
+**Register IDs used on this branch (`v1.3-spec`): D840–D853, D855–D857
+and O380** (O380 raised and closed here; D854 never used). `doc-ids` gave them clear of every
 worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
 must still run `doc-ids compare`.
 
-Status: **master spec, access model and trap catalogue consolidated
-2026-12-08, awaiting the owner's approval.** No build plan yet: it is
-written once the owner approves the master spec.
+Status: **master spec, access model and trap catalogue approved
+2026-12-08 by the owner's top-level session under the owner's
+delegation** (D856), not by the owner in person, after an independent
+review (REJECT, settled by D855) and its re-review (OKAY); the
+re-review's notes settled by D857. The [build plan](build-plan.md) is
+written, awaiting its approval.
 
 The version was opened on 2026-12-08 by the owner's ruling on the
 research `specs/research/provider-moves/` (branch
@@ -36,6 +39,7 @@ the panel (D845), egress as a planning figure (D846).
 | [master-spec.md](master-spec.md) | The master spec |
 | [access-model.md](access-model.md) | Delta on v1.2's access model: the replication role, slots, the password drop |
 | [trap-catalogue.md](trap-catalogue.md) | Into managed, out of managed, either way |
+| [build-plan.md](build-plan.md) | Ten chunks in three waves, the gates, the release gate; awaiting approval (G1) |
 
 ## Where it stands among versions
 
@@ -53,10 +57,10 @@ the panel (D845), egress as a planning figure (D846).
   (D752–D755, used by both `dev` and `v1.4-spec`): `v1.4-spec` renumbers
   them at its rebase.
 
-## For the owner's approval
+## Approved with the master spec
 
-The master spec and its companions as a whole (master spec 19 lists
-what was chosen at consolidation). In particular:
+Approved under the owner's delegation (D856), each open to the owner's
+revisiting:
 
 1. **The mitigations of D853 and D855** (master spec 6.2–6.4): the
    physical path through a logical walsender detected and judged, not
@@ -77,8 +81,7 @@ what was chosen at consolidation). In particular:
    fixed values and bounds, `fogbank_repl_<database>`, the three
    request names, the egress rate 0.08 per GiB.
 
-Then the build plan (skill `build-plan-authoring`), size estimated at
-10 to 12 chunks in three waves, about half of v1.2.
+The [build plan](build-plan.md): ten chunks in three waves.
 
 ## Questions raised and closed in v1.3
 

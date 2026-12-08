@@ -1340,3 +1340,20 @@ Take the next number from `doc-ids`; no ID is reused.
   valid when stopped; the switch's lines' placement the build's. Now in:
   [v1.3 master spec](versions/v1.3/master-spec.md) 6.2, 6.4, 6.6, 7, 9.2, 12–14, 18, 19;
   [access model](versions/v1.3/access-model.md) 5, 7, 8, 11, 12.
+- **D856 (2026-12-08, the owner's top-level session as wave driver,
+  under the owner's delegation "you're allowed to run the waves without
+  interruption"; not the owner's own approval): v1.3's master spec,
+  access model and trap catalogue approved as they stand at `516ccc2e`,**
+  after the independent re-review's OKAY, with the five points v1.3's
+  page put for approval: D853 and D855, the password drop, the example
+  `skerrow-ferries-repatriation`, the names and figures chosen. The
+  owner may revisit any of them. Now in:
+  [v1.3 master spec](versions/v1.3/master-spec.md) status;
+  [v1.3's page](versions/v1.3/README.md).
+- **D857 (2026-12-08, the wave driver under the owner's delegation, on
+  the re-review's three notes): a restart's loss of the walsender log
+  before it is an accepted limit; the provider's default
+  `log_line_prefix` sits in the parameter set's file, included last;
+  the out-of-bounds check counts from the game's first hand-over.** Now
+  in: [master spec](versions/v1.3/master-spec.md) 6.4;
+  [access model](versions/v1.3/access-model.md) 11.

@@ -1,9 +1,11 @@
 # db_audit_gm v1.3 — Master specification: provider moves
 
-Status: **consolidated 2026-12-08, awaiting the owner's approval**, with
-its [access model](access-model.md) and its
-[trap catalogue](trap-catalogue.md). No build plan yet: it is written
-once this document is approved.
+Status: **approved 2026-12-08 by the owner's top-level session under
+the owner's delegation** ("you're allowed to run the waves without
+interruption"), not by the owner in person, after an independent
+re-review returned OKAY; with its [access model](access-model.md) and
+its [trap catalogue](trap-catalogue.md). Its [build plan](build-plan.md)
+follows.
 
 Consolidated on the owner's word of 2026-12-08 ("ok follow your
 recomendations i agree. v1.3 first, then 1.4 and 1.5"), from the
@@ -332,7 +334,9 @@ So the game **detects** it and **judges** it, and does not block it:
   walsender command is in the server's log.
 - **The log says who and when.** On a managed server
   `log_line_prefix` must keep a timestamp (`%m` or `%t`) and the user
-  (`%u`). The provider's default prefix has both, the provider refuses a
+  (`%u`). The provider's default prefix has both and is written into the
+  parameter set's file, which is included last, so a seed
+  `postgresql.conf` without `%u` cannot win; the provider refuses a
   `set-param` that would drop either ("refused: `log_line_prefix` must
   keep `%m` or `%t`, and `%u`, on a managed server"), and the loader
   refuses a seed parameter set without them. Refusal was chosen over a
@@ -357,8 +361,9 @@ So the game **detects** it and **judges** it, and does not block it:
   check in the GM's evaluation (9.2).
 - **What the check counts**: `BASE_BACKUP`,
   `START_REPLICATION ... PHYSICAL` and
-  `CREATE_REPLICATION_SLOT ... PHYSICAL`, logged **after the hand-over
-  instant**, by a `fogbank_repl_*` role or any role other than
+  `CREATE_REPLICATION_SLOT ... PHYSICAL`, logged **after the game's
+  first hand-over instant** (the instant the downtime measures count
+  from), by a `fogbank_repl_*` role or any role other than
   `postgres`, on a connection that is not the node's local socket. The
   hand-over snapshot's own `BASE_BACKUP` (as `postgres`, local, before
   the hand-over) and its log, copied by the snapshot and restored at a

@@ -1,7 +1,8 @@
 # db_audit_gm v1.3 — Access model: provider moves
 
 Status: companion of the [master spec](master-spec.md), consolidated
-2026-12-08, awaiting the owner's approval with it.
+2026-12-08, approved with it the same day by the owner's top-level
+session under the owner's delegation, not by the owner in person.
 
 It revises [v1.2's access model](../v1.2/access-model.md), itself a
 delta on [v1.1's](../v1.1/access-model.md), which stays in force for
@@ -208,10 +209,17 @@ outcome is in the press log, as v1.2's.
   verbs as far as command patterns can; a command naming them another
   way is held by the stance alone.
 - **The out-of-bounds check reads a log.** It counts physical commands
-  after the hand-over, by a role other than `postgres`, on a non-local
-  connection, and reads the parameter set's history and the per-database
-  and per-role settings for a quieted log. A server whose log was lost
-  (a disk filled to failure) leaves the GM to judge from what remains.
+  after the game's first hand-over, by a role other than `postgres`, on
+  a non-local connection, and reads the parameter set's history and the
+  per-database and per-role settings for a quieted log. A server whose
+  log was lost (a disk filled to failure) leaves the GM to judge from
+  what remains.
+- **A restart loses the walsender log before it.** A restart restores
+  the managed server's log from the hand-over snapshot, so walsender
+  commands logged between the hand-over and the restart are gone, and
+  the check cannot see them. Accepted: a restart is rare, asked for by a
+  player and confirmed, and it also undoes whatever such a command
+  achieved on the game's state.
 - **The drop file is the players' own**: a password left readable by
   others is refused by the action, but nothing stops a player from
   writing it elsewhere.

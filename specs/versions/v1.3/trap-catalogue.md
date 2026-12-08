@@ -1,7 +1,8 @@
 # db_audit_gm v1.3 — Trap catalogue: provider moves
 
 Status: companion of the [master spec](master-spec.md), consolidated
-2026-12-08, awaiting the owner's approval with it.
+2026-12-08, approved with it the same day by the owner's top-level
+session under the owner's delegation, not by the owner in person.
 
 These are catalogue rows in v1.2's sense: the GM picks a scenario's
 traps at its design. Each becomes a fault definition when a scenario
