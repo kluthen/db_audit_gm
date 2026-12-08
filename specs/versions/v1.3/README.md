@@ -1,0 +1,81 @@
+# v1.3 — provider moves
+
+**Register IDs used on this branch (`v1.3-spec`): D840–D853 and O380**
+(O380 raised and closed here). `doc-ids` gave them clear of every
+worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
+must still run `doc-ids compare`.
+
+Status: **master spec, access model and trap catalogue consolidated
+2026-12-08, awaiting the owner's approval.** No build plan yet: it is
+written once the owner approves the master spec.
+
+The version was opened on 2026-12-08 by the owner's ruling on the
+research `specs/research/provider-moves/` (branch
+`research/provider-moves`, `dc1b49b2`), verbatim: "ok follow your
+recomendations i agree. v1.3 first, then 1.4 and 1.5." Every question
+went as recommended, framing C included (D840–D850, D852), except the
+build order, which the owner fixed (D851). The PM-Q5 prototype ran the
+same day; its result and the mitigations ruled on it under the owner's
+delegation are D853 (O380 closed).
+
+## Goal
+
+The players move a live database between self-managed PostgreSQL and
+Fogbank's managed database, in either direction, as a change mission
+(D840, D841): v1.2's change machinery with a managed end, Fogbank's way
+out opened (D844, D853), the application team's new password through
+the panel (D845), egress as a planning figure (D846).
+
+## Documents
+
+| Document | Purpose |
+|---|---|
+| [master-spec.md](master-spec.md) | The master spec |
+| [access-model.md](access-model.md) | Delta on v1.2's access model: the replication role, slots, the password drop |
+| [trap-catalogue.md](trap-catalogue.md) | Into managed, out of managed, either way |
+
+## Where it stands among versions
+
+- **v1.1 and v1.2 are released** (2026-12-07, `main` `60bad1f8`); v1.2.1's
+  window rule (D839) is merged into `dev`.
+- **Build order (D851): v1.3, then v1.4, then v1.5.** v1.4's and v1.5's
+  master specs, consolidated on `v1.4-spec` and `v1.5-spec` and awaiting
+  approval, rebase on v1.3 once it is merged into `dev`; those branches
+  are not touched here. At v1.4's rebase: its managed-mode list changes
+  take the `postgres` brick version after v1.3's, and its line "v1.3 is
+  unrelated" is revised (master spec 17). At v1.5's: its slot-retention
+  trap reuses `pg-logical-slot-retained` (D851), and it says whether its
+  connector may read a managed server through a replication role.
+- `doc-ids compare dev v1.4-spec` reports four collisions today
+  (D752–D755, used by both `dev` and `v1.4-spec`): `v1.4-spec` renumbers
+  them at its rebase.
+
+## For the owner's approval
+
+The master spec and its companions as a whole (master spec 19 lists
+what was chosen at consolidation). In particular:
+
+1. **The mitigations of D853** (master spec 6.2–6.4): the physical path
+   through a logical walsender detected and judged, not blocked, named
+   as a known limit.
+2. **The password drop** (master spec 7): the players leave the new
+   password in a file in their home, `~/panel/app-passwords/<target>/<role>`,
+   which the panel's action reads and stages for the next repoint. The
+   alternative, the application team generating the password and the
+   players setting it on the target, was not taken: the ruling had the
+   players set it first, and a press carries no secret.
+3. **The example's story** (master spec 11): one database brought off
+   Fogbank to the company's own server, so egress is priced and the
+   waiver does not apply; working name `skerrow-ferries-repatriation`.
+4. **The names and figures** chosen: `fogbank.logical_replication`, its
+   fixed values and bounds, `fogbank_repl_<database>`, the three
+   request names, the egress rate 0.08 per GiB.
+
+Then the build plan (skill `build-plan-authoring`), size estimated at
+10 to 12 chunks in three waves, about half of v1.2.
+
+## Questions raised and closed in v1.3
+
+- **O380** (closed by D853): can `pg_hba.conf` let a logical walsender
+  in and keep physical replication and base backups out, on the managed
+  mode? Connections, yes; commands on an open logical walsender, no.
