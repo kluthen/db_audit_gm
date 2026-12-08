@@ -19,7 +19,7 @@
 # minute :50 (reserve the host lock's window accordingly); start-load is held
 # until 08:52 local, and T0 at 08:59 or later fails the run.
 #
-# On a copy of tools/tests/fixtures/fixture-portal (bastion 0.10.0, records,
+# On a copy of tools/tests/fixtures/fixture-portal (bastion 0.11.0, records,
 # lab and partners-db: postgres 0.8.0, portal-api and partners-api: api
 # 0.1.1, interfaces and partners-backend: scheduler 0.4.0, the owners'
 # traffic at intensity 10; left out: vet-core's pms and clinic-api, vet-lab's
@@ -65,7 +65,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
@@ -78,7 +78,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=portal-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.8.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.8.0"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.6.0"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"

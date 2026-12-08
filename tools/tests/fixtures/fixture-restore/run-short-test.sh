@@ -4,7 +4,7 @@
 # specs/versions/v0.5/wave-log.md; spec D397): a restart from the hand-over
 # snapshot gives back replication. On one host, about ten minutes.
 #
-# On a copy of tools/tests/fixtures/fixture-restore (bastion 0.10.0; records:
+# On a copy of tools/tests/fixtures/fixture-restore (bastion 0.11.0; records:
 # postgres 0.8.0 archiving to cold-storage:8000 with the credential
 # cold_storage, the fault f1 planting the slot old_reports beside the
 # standby's; standby: postgres 0.8.0, records' standby; partners-api: api
@@ -31,7 +31,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
@@ -43,7 +43,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=restore-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.10.0 127.0.0.1:5000/dbagm/api:0.1.1"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.0 127.0.0.1:5000/dbagm/api:0.1.1"
 IMAGES="$IMAGES 127.0.0.1:5000/dbagm/postgres:0.8.0"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"

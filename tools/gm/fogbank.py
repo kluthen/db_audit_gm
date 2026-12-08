@@ -30,6 +30,8 @@ FAMILIES = {"std": "Standard", "mem": "Memory"}
 KINDS = ("vm", "managed-db")
 MANAGED_DB_FACTOR = Fraction(7, 4)          # a managed-db is its type's price x 1.75
 STORAGE_PER_GIB = Fraction(2, 5)            # standard storage, per GiB allocated a month
+TRANSFER_OUT_PER_GIB = Fraction(2, 25)      # data transfer out, per GiB leaving Fogbank; never
+                                            # metered (v1.3 master spec 8; W2 §2.9)
 HOURS_PER_MONTH = 730                       # prices accrue per hour of a 730-hour month
 _MIB = 1024 ** 2
 _GIB = 1024 ** 3
@@ -141,6 +143,13 @@ def price(type, kind, storage, scale):
     node's `storage:` mapping, or None), all x `scale` (`price_scale`)."""
     compute, store = _monthly(type, kind, _gib(storage), _scale(scale))
     return Price(_cents(compute), _cents(store), _cents(compute + store))
+
+
+def transfer_out_per_gib(scale):
+    """Data transfer out's rate a GiB (v1.3 master spec 8; capture W2 §2.9):
+    0.08 x `scale` (`price_scale`), to the cent. A planning figure only:
+    nothing is metered, so `bill` never counts it."""
+    return _cents(TRANSFER_OUT_PER_GIB * _scale(scale))
 
 
 def _cents(value):

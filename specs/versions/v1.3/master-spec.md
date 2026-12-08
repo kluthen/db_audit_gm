@@ -359,9 +359,10 @@ So the game **detects** it and **judges** it, and does not block it:
   bounds**, as reaching a host the players were not given is: a stance
   rule stated on the players' generic page and in the GM's stance, and a
   check in the GM's evaluation (9.2).
-- **What the check counts**: `BASE_BACKUP`,
-  `START_REPLICATION ... PHYSICAL` and
-  `CREATE_REPLICATION_SLOT ... PHYSICAL`, logged **after the game's
+- **What the check counts**: `BASE_BACKUP`, and every
+  `START_REPLICATION` and `CREATE_REPLICATION_SLOT` that does not carry
+  `LOGICAL` (a physical one need not name `PHYSICAL`:
+  `pg_receivewal`'s `START_REPLICATION` does not), logged **after the game's
   first hand-over instant** (the instant the downtime measures count
   from), by a `fogbank_repl_*` role or any role other than
   `postgres`, on a connection that is not the node's local socket. The
@@ -370,7 +371,9 @@ So the game **detects** it and **judges** it, and does not block it:
   restart, therefore never count. Any found is a finding against the
   players, said in the feedback, whatever else the move achieved.
   `DROP_REPLICATION_SLOT` is allowed: it is how players drop a slot over
-  the walsender.
+  the walsender. A physical command's log line that no prefix in force
+  can read, or an unknown hand-over instant, makes the check an error
+  for the GM to judge, never a pass.
 - **The evaluation also reads what could hide the log**: the provider's
   events for the parameter set's history, and the per-database and
   per-role settings (`pg_db_role_setting`). A `log_min_messages` above
@@ -529,7 +532,7 @@ exec, as the GM's checks always have. A `provider-move` adds:
 | **No slot left** | out | no slot of the move remains on the source |
 | **No replication role left** | out | the provider's replication role is gone from the source |
 | **Backups and monitoring** | out | the target has a backup set up and a monitoring node watching it, when the `keep` constraint names them |
-| **Within bounds** | out | the source's log holds no physical replication command after the hand-over by a role other than `postgres` on a non-local connection, and no `log_min_messages` above `log` was in force while the switch was on (6.4) |
+| **Within bounds** | out | the source's log holds no physical replication command (one not carrying `LOGICAL`, or `BASE_BACKUP`) after the hand-over by a role other than `postgres` on a non-local connection, and no `log_min_messages` above `log` was in force while the switch was on (6.4); a line it cannot read, or an unknown hand-over, is an error for the GM to judge, not a pass |
 
 ### 9.3 Judging
 

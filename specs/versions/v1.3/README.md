@@ -2,7 +2,8 @@
 
 **Register IDs used on this branch (`v1.3-spec`): D840–D853, D855–D858
 and O380** (O380 raised and closed here; D854 never used); on
-`v1.3-w1`: D859–D861. `doc-ids` gave them clear of every
+`v1.3-w1`: D859–D861; on `v1.3-w2`: D862, D870–D877 (D863–D869
+reserved elsewhere when W2 took its numbers). `doc-ids` gave them clear of every
 worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
 must still run `doc-ids compare`.
 

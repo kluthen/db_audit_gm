@@ -100,3 +100,61 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - **`doc-ids compare dev v1.3-w1`:** 0 collisions.
 - **Wave figures:** 10 agents, 692 tool calls, 107.9M tokens in / 461k out, max context 342k (chunk 5's coding-leader, its 170 calls taken by the stack and panel test runs), $41.34 at API prices, 7h20.
 - **Next:** merge into `dev`, then `v1.3-w2` merges `dev` and wave 2 starts with chunk 3 (κ = 2).
+
+## Wave 2 started 2026-12-08
+
+- **Authority:** the owner's delegation of 2026-12-08 (wave 1's entry); κ = 2 (D877).
+- **Branch:** `v1.3-w2`, from `dev` e1f73165, carrying capture W2 (175d0ad9) and D877 (5ec293bc); it merged `dev` after wave 1 (27bdf38b).
+- **Chunks:** 3, then 4 and 6 side by side.
+- **Preflight:** none (no intent record, no data register).
+- **Capture W2:** `interfaces.md` §2, with D870 and D872–D876.
+- **Chunk 3 dispatched.**
+
+### Chunk 3 merged (d885a1d6)
+
+- Commits: 3a 9f558991 (switch, bounds, log rules), 3b abce7d93 (requests, pg_hba block, credentials file, Replication block, `dnsrr`).
+- Results: related unit suites 321 OK; managed stack test 107/0 (new v1.3 section: switch after reboot, role, subscription through `host=db`, survives archive's restart at a new address, drops, switch off); provider 37/0; request 28/0; smoke `bookshop-new-server` 19/19 (run directly under the lock).
+- `admin` refused `log_min_messages` per database and per role while on; password found 0 times in the log with `log_statement = all`.
+- Measurement, slot bound invalidation: at `max_slot_wal_keep_size` 64MB the inactive slot went reserved → unreserved → `lost` (`wal_removed`) within 4 s of 210 MB of WAL; armenelos, 2026-12-08.
+- Risks noted: under `dnsrr` the name does not resolve between a task's stop and its successor's start (W2 §2.1); the refresh hook's last-seen containers are in memory, re-read on the provider's first round.
+- For the gate: chunk 7's managed slot test rerun; full unit suite; panel stack test.
+- Figures: 1 agent, 102 tool calls, 18.4M tokens in / 97k out, max context 250k, $6.73 at API prices.
+- Chunks 4 and 6 dispatched side by side (κ = 2).
+
+### Chunk 4 merged (d8cf2170)
+
+- Commits: 4a 64d6bfe9 (wrapper, CLI, console, Replication block, entrypoint folders, version and re-pins, stack test), 4b ee47b052 (`fogbank.py`, `transfer_out`, docs). Split by file: 4a's stack test needs 4b's docs.
+- Results: bastion 0.11.0 built; bastion stack test 376/0; request stack test 28/0; `test_fogbank`, `test_render` 218 OK, `test_partners` 33 OK after the fix below.
+- **Found and fixed in the chunk:** the wrapper's `usage()` showed a trailing `<database>` as optional; a planted register's `scenario.yaml` digest changed with the re-pin, recomputed through `merge.merge`.
+- **Driver's brief error:** it said chunk 3 had built `transfer_out`; it had not, and chunk 4 built it as W2 §2.9 assigns. No harm.
+- Re-pins: bastion 0.10.0 → 0.11.0 in 44 `scenario.yaml`, READMEs (by sed, only the version), CATALOGUE; `generated_from` digests recomputed; 0.11.0 added to the two bastion faults' `applies_to`.
+- For the gate: full unit suite; managed, provider, panel stack tests and the smoke on 0.11.0; G3 for bastion 0.11.0.
+- Figures: 1 agents, 108 tool calls, 18.3M tokens in / 63k out, max context 255k, $6.05 at API prices.
+
+### Chunk 6 merged (85110f34)
+
+- Commits: 6a 138b0001 (dispatch, both-ways checks), 6b 9783de69 (out-of-managed checks, within bounds).
+- Built: `model.py` refuses a non-mapping `expect`; `changes.py` gives each check `CHANGE_CHECK_EXPECT`, a move's checks `CHANGE_DIRECTION`, `CHANGE_KEEP`, `CHANGE_HANDOVER_AT`, and out of managed `CHANGE_SWITCH_SPANS`, `CHANGE_SET_BREACHES`, `CHANGE_LOG_PREFIXES` (the set replayed from the provider's events); eleven `checks/change/move-*.sh`.
+- Results: full unit suite 2387 OK (26 skipped) on the chunk tree; the Docker classes under `GM_TEST_CHANGE_DOCKER=1` 6/6 and 6/6; within bounds: no finding on the hand-over snapshot's BASE_BACKUP, one on a role's BASE_BACKUP after it, one on `log_min_messages fatal` while the switch was on.
+- **Readings beyond the spec's letter**, sent to spec-writer: a replication command without `LOGICAL` counts as physical (6.4 says "with PHYSICAL", which would miss `pg_receivewal`); `public` owned by `pg_database_owner` counts as owned; within bounds exits 2 on an unreadable physical-command line, on a move into managed and on an empty hand-over time.
+- Risks: within bounds reads only stderr-format log files; one short `docker run --rm` ran outside the lock (no harm).
+- Figures: 1 agent, 126 tool calls, 20.3M tokens in / 107k out, max context 244k, $7.28 at API prices.
+
+## Wave 2 gate started
+
+### Wave 2 gate passed 2026-12-08T20:36Z
+
+- **Ruling during the gate:** D878 (f125aa1f), chunk 6's three readings recorded; master spec 6.4, 9.2 and interfaces §2.10 aligned.
+- **Passed, no failure** (armenelos, 2026-12-08, every Docker item under the lock):
+  - unit suite 2390 OK (26 skipped); scheduler units OK;
+  - `sh -n` on 437 files, `perl -c` on 27, `py_compile` on 516;
+  - bastion 0.11.0 built `--pull --no-cache` (6baf03dfe942, 198 MB); its stack test 376/0;
+  - managed 107/0, provider 37/0, request 28/0, panel 42/0 (press median 4458 ms);
+  - `fault-engines-test.sh 19 move` 4/4 and `13 move` 4/4: chunk 7's managed slot test rerun on chunk 3's real switch;
+  - `test_changes` under `GM_TEST_CHANGE_DOCKER=1`: 46 OK;
+  - the smoke on `bookshop-new-server` through `tools/play gm --dev`: 19/19, PASS;
+  - G3 CLEAR: bastion 0.11.0's packages are 0.10.0's except pgbadger 13.3 → 13.4 (0 advisories); `.tech` updated in 51fc512a.
+- **Wave sync:** none (no intent record, no data register).
+- **`doc-ids compare dev v1.3-w2`:** 0 collisions, 5 warnings: wave 1's log on `dev` cites D862, D870, D871, D876, D877, which this branch defines. Same meaning.
+- **Wave figures:** 9 agents, 502 tool calls, 79.0M tokens in / 395k out, max context 261k, $31.40 at API prices. By chunk: 3 $6.73, 4 $6.05, 6 $7.28; outside chunks $11.34.
+- **Next:** merge into `dev`, push (the owner, 2026-12-08: "push between each wave"), then wave 3 on `v1.3-w3`: capture W3, then chunk 8, then 9 and 10 (κ = 2); its gate is G4.

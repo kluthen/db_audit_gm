@@ -327,7 +327,7 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-monitoring")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.10.0", "catalog"),
+            "bastion": ("bastion", "0.11.0", "catalog"),
             "db": ("postgres", "0.8.0", "catalog"),
             "prometheus": ("prometheus", "0.2.3", "catalog"),
             "exporter": ("postgres-exporter", "0.2.2", "catalog"),
@@ -394,7 +394,7 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-load")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.10.0", "catalog"),
+            "bastion": ("bastion", "0.11.0", "catalog"),
             "db": ("postgres", "0.8.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
             "producer": ("scheduler", "0.6.0", "catalog"),
@@ -3002,7 +3002,7 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.10.0"), "db": ("postgres", "0.8.0"),
+            "bastion": ("bastion", "0.11.0"), "db": ("postgres", "0.8.0"),
             "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.6.0"),
             "consumer": ("scheduler", "0.6.0"), "reporting": ("postgres", "0.8.0"),
             "bi": ("scheduler", "0.6.0"), "crm": ("scheduler", "0.6.0"),
@@ -3187,7 +3187,7 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         def edit(d):
             d["id"] = fid
             d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.8.0"]},
-                                          {"id": "bastion", "versions": ["0.10.0"]}]
+                                          {"id": "bastion", "versions": ["0.11.0"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
                                                "change": "random_page_cost = 4.0"}]
@@ -4870,7 +4870,7 @@ class TestRegisterRefusals(RegisterCopyTest):
         def fault(d):
             d["id"] = "fixture-register-change"
             d["family"] = "security"
-            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.10.0"]}]
+            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.11.0"]}]
             d["injection"]["seed_changes"] = [{"file": "data-register.md",
                                                "change": "the handout as the skill wrote it"}]
         self.edit_yaml("faults/fixture-register-change/fault.yaml", fault)
@@ -6928,7 +6928,7 @@ class TestEnginePinRefusals(EnginesCopyTest):
         def edit(d):
             self.node(d, "bastion")["brick"]["engine"] = "11"
         self.edit_yaml(self.S, edit)
-        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.10.0 declares "
+        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.11.0 declares "
                            "no engines: its one engine is 10.0")
 
     def test_implicit_engine_pinned_explicitly(self):
@@ -6980,7 +6980,7 @@ class TestEnginePinRefusals(EnginesCopyTest):
         def edit(d):
             self.node(d, "bastion")["brick"]["pair"] = "19"
         self.edit_yaml(self.S, edit)
-        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.10.0 declares no engines")
+        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.11.0 declares no engines")
 
 
 class TestBrickEngineRefusals(EnginesCopyTest):
@@ -7466,6 +7466,19 @@ class TestProviderMove(MoveCopyTest):
                        "acceptable": {"diagnosis": "x", "proposal": "a staged move"}})
         change, = self.load().answer_key["changes"]
         self.assertEqual((change["from"], change["to"], change["direction"]), (None, None, None))
+
+    def test_a_check_entry_s_expect(self):
+        # v1.3 capture W2 §2.10: a mapping, kept as written; anything else refused
+        expect = {"roles": ["app"], "within": 30}
+        self.change(end_state=[{"script": "checks/moved.sh", "at_handover": 1,
+                                "expect": expect}])
+        change, = self.load().answer_key["changes"]
+        self.assertEqual(change["end_state"][0]["expect"], expect)
+        for bad in (["app"], "app", None):
+            with self.subTest(expect=bad):
+                self.change(end_state=[{"script": "checks/moved.sh", "at_handover": 1,
+                                        "expect": bad}])
+                self.assertRefused(f"{self.K}.end_state[0].expect: not a mapping")
 
     def test_ends_postgres_nodes(self):
         self.change(to={"node": "bastion", "engine": "19"}, egress=None)
