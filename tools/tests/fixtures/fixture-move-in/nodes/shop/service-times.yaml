@@ -1,0 +1,14 @@
+# Service times of Hartleaf Teas' order site and reporting tool (v0.6 master
+# spec 9.7; capture W1 item 9): the database's work for one call, in
+# seconds, lognormal (median, sigma of its logarithm), read by gmctl fill
+# from this folder, never a seed file, never on a node. Every key the node
+# runs.
+source: >-
+  estimated from brackwater-cycles-upgrade's keys of the same shape (its
+  rentals.create for orders.place, rentals.lookup for products.lookup and
+  orders.total, days.close for orders.report), to be measured in a longer run
+keys:
+  orders.place: {median: 0.0044, sigma: 0.1}
+  products.lookup: {median: 0.0012, sigma: 0.15}
+  orders.total: {median: 0.0019, sigma: 0.15}
+  orders.report: {median: 0.01, sigma: 0.15}

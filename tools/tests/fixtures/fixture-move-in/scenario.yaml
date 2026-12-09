@@ -1,0 +1,311 @@
+# scenario.yaml — fixture-move-in, a short provider move into managed (v1.3
+# build plan chunk 9; master spec 11, 18 item 10; capture W3 §3.2), built
+# from .claude/skills/scenario-format/templates/scenario.yaml and
+# scenarios/brackwater-cycles-upgrade. Authoritative, with gm/answer-key.yaml;
+# README.md is generated from both by the scenario-document skill,
+# player/panel.md by the control-panel skill.
+#
+# A tea shop's database moves from its own server, shop-db (PostgreSQL 19,
+# no provider), onto a Fogbank managed server, cloud-db (19, mem.m), ordered
+# last week and empty. One method accepted: logical replication, cloud-db
+# subscribing to shop-db. The shop's order site (shop, a scheduler node, the
+# only producer) is switched through the panel's cutover, credentials off:
+# the roles' password hashes travel with the globals, admin sets them. Two
+# traps from chunk 7's into-managed faults (a BYPASSRLS login, objects owned
+# by postgres) and two things to carry the target does not have yet: the
+# contractor's tuning and the preloaded pg_stat_statements. Small on
+# purpose: played in under 30 minutes, fake-aged, no monitoring, no domains,
+# no standby.
+
+# --- Scenario information --------------------------------------------
+id: fixture-move-in
+version: 0.1.0
+title: A tea shop's database moved from its own server onto a Fogbank managed server
+date: 2026-12-09
+origin: hand-written
+session_length_minutes: 30
+brief: brief.md
+background: >-
+  Hartleaf Teas sells loose-leaf tea online from a small warehouse. Its
+  order site, which a freelance developer wrote and runs, keeps its data in
+  a PostgreSQL 19 server, shop-db, in the warehouse office; a contractor
+  installed and tuned it in 2025, and the reporting tool reads the orders
+  of every region through its own login. The warehouse is moving and the
+  owner wants the database at Fogbank Cloud: last week they ordered a
+  managed server, cloud-db, PostgreSQL 19, empty. The move is today, the
+  order site down for no more than a few minutes, the contractor's tuning
+  and the query statistics kept. The data file creates the roles
+  shop_owner (owner of the tables, no login), shop_app (the order site's
+  login) and shop_report (the reporting tool's login), and the database
+  hartleaf; the brick's managed mode creates admin on cloud-db, Fogbank's
+  master user, not a superuser.
+
+# --- Aging and difficulty ---------------------------------------------
+aging:
+  minimum: 8h                       # T0 06:00, hand-over 14:00: a morning of orders; fake-aged
+  handover_at: "14:00"              # in a test (no real aging before the release gate)
+difficulty:
+  score: 5                          # its two fault instances, and its change worth three
+                                    # (v1.2 master spec 7.3)
+  level: easy
+
+# --- Fogbank Cloud (v1.1 master spec 10.1) -----------------------------
+provider:
+  account: Hartleaf Teas Ltd
+  budget:
+    monthly: 120                    # cloud-db alone, 78 € a month at mem.m with 20 GiB
+    currency: "€"
+  price_scale: 1
+
+# --- Control panel (v1.2 master spec 6.3, 6.5; v1.3 capture W3 §3.2) ---
+panel:
+  teams:
+    dev: Pell Digital, the order site's developer
+  use:
+    - template: cutover             # credentials off: into managed, the hashes travel
+      team: dev
+      apps: [shop]
+      source: {node: shop-db, label: "the warehouse server"}
+      target: {node: cloud-db, label: "the Fogbank managed server"}
+      maintenance: refuse
+
+# --- Topology ---------------------------------------------------------
+networks:
+  - name: backend
+    description: the order site's and the reporting tool's SQL, the players' SSH and SQL sessions
+
+nodes:
+  - name: bastion
+    brick:
+      id: bastion
+      version: 0.11.0                # the console, the fogbank CLI, the panel
+    role: bastion
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:                      # never a server (v1.1 master spec 6.6)
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 256M
+    published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
+    seed_files:
+      README.md: player/README.md
+      story.md: player/story.md
+      issues.md: player/issues.md
+      panel.md: player/panel.md
+    knobs: []
+
+  - name: shop-db
+    brick:
+      id: postgres
+      version: 0.8.0
+      engine: "19"
+    description: The shop's own database server in the warehouse office, PostgreSQL 19, tuned in 2025.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    seed_files:
+      postgresql.conf: nodes/shop-db/postgresql.conf
+      pg_hba.conf: nodes/shop-db/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 256MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 16MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 128MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/shop-db.sql
+      databases:
+        - name: hartleaf
+          owner: shop_owner
+          tables:
+            - name: products
+              description: 200 teas (id, name, price); primary key on id, an identity.
+            - name: orders
+              description: >-
+                3 000 orders (id, placed_at, region); primary key on id, an
+                identity; row level security, each region's managers seeing
+                their own, the order site all.
+            - name: order_lines
+              description: >-
+                9 000 lines (id, order_id, product_id, quantity); primary key
+                on id, an identity; foreign keys to orders and products.
+
+  - name: cloud-db
+    brick:
+      id: postgres
+      version: 0.8.0                # the managed mode (v1.1 master spec 7.2; v1.3 capture W1 §1.7)
+      engine: "19"
+    description: The Fogbank managed server the owner ordered last week, PostgreSQL 19, empty.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    provider:
+      kind: managed-db
+      type: mem.m                   # 0.5 CPU, 1 GiB: as shop-db's memory, sized by the story
+      storage:
+        size: 20G
+        class: standard
+      parameters:
+        set:                        # Fogbank's defaults at mem.m; no switch (into managed, a
+          shared_buffers: "{memory}/4"   # subscriber needs none: capture W3 §3.2 step 2)
+          work_mem: 4MB
+          maintenance_work_mem: 64MB
+          max_connections: 100
+          log_min_duration_statement: 500ms
+                                    # no extensions: pg_stat_statements is the players' to
+                                    # enable (to carry)
+    parameters: {}
+    published_ports: []
+    seed_files:                     # the provider's in managed mode: read-only, root-owned
+      postgresql.conf: nodes/cloud-db/postgresql.conf
+      pg_hba.conf: nodes/cloud-db/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 256MB              # {memory}/4 at mem.m
+        envelope: {min: 32MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+
+  - name: shop
+    brick:
+      id: scheduler
+      version: 0.6.0
+    description: The order site, Pell Digital's application, and Hartleaf's reporting tool.
+    role: producer
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters: {}
+    resources:
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 128M
+    published_ports: []
+    seed_files:
+      queries.yaml: nodes/shop/queries.yaml
+      jobs.yaml: nodes/shop/jobs.yaml
+      schedule.yaml: nodes/shop/schedule.yaml
+    knobs: []
+
+flows:
+  - from: bastion
+    to: shop-db
+    what: players' SSH and SQL sessions
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: cloud-db
+    what: the players' SQL sessions, as admin (the managed master user); no SSH
+    how: postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: shop
+    what: players' SSH sessions, read-only
+    how: ssh 22
+    cadence: interactive
+  - from: shop
+    to: shop-db
+    what: the order site's orders and look-ups as shop_app, the reporting tool's regional counts as shop_report
+    how: postgresql 5432
+    cadence: continuous, busiest 09:00-17:00
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:
+  - id: f1
+    fault:
+      id: move-role-superuser-attribute
+      version: 0.1.0
+    node: shop-db
+    parameters:
+      role: shop_report
+      attribute: BYPASSRLS
+      target: cloud-db
+    visibility: known
+  - id: f2
+    fault:
+      id: move-objects-owned-by-postgres
+      version: 0.1.0
+    node: shop-db
+    parameters:
+      database: hartleaf
+      tables: orders,order_lines
+      functions: order_total
+      target: cloud-db
+    visibility: known
+
+issues:
+  - id: I1
+    complaint: >-
+      Our database server is in the warehouse office, and the warehouse is
+      moving. Last week we ordered a managed database server at Fogbank
+      Cloud, cloud-db, PostgreSQL 19 like ours; it is empty. Move the
+      hartleaf database onto it today, between 14:10 and 14:30, with the
+      order site unable to take orders for five minutes at most and losing none,
+      and keep our contractor's tuning and the query statistics. Pell Digital
+      will freeze, stop and restart the order site on the new server when
+      you ask them through the control panel. Send us your plan, how you
+      would go back, and what you did.
+    expected_resolution: change
+    covers: [f1, f2]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 2
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    shop-db: host-1
+    cloud-db: host-1
+    shop: host-1
