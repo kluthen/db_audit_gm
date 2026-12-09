@@ -6,7 +6,9 @@ its streams, jobs, timeline, summaries and a reload) against a recording
 driver; the planned calls, the log's lines and the metrics endpoint's text
 are compared byte for byte with `replay/corpus.txt`, recorded from
 `scheduler` 0.3.0's code (the program before the fill was added). Every later
-change to the program keeps this test green.
+change to the program keeps this test green. Recorded again once, for v1.2
+(`scheduler` 0.5.0), when the minute lines gained `error_seconds=N`: the new
+recording, with that field removed, is byte for byte the old one.
 
 No database, no network, no real time: an event loop whose clock jumps to
 its next timer (VirtualLoop), the runner's and the log's `time` module

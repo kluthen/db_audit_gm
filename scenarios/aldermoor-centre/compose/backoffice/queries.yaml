@@ -159,9 +159,9 @@ queries:
   worktime.feed.read:
     sql: >-
       SELECT staff_id, count(*),
-             round(coalesce(sum(extract(epoch FROM ends_at - starts_at)) FILTER (WHERE kind <> 'on-call'), 0) / 3600, 2),
-             round(coalesce(sum(extract(epoch FROM clocked_out_at - clocked_in_at)), 0) / 3600, 2),
-             round(coalesce(sum(extract(epoch FROM clocked_out_at - clocked_in_at)) FILTER (WHERE kind = 'night'), 0) / 3600, 2),
+             round(coalesce(sum(extract(epoch FROM ends_at - starts_at)::numeric) FILTER (WHERE kind <> 'on-call'), 0) / 3600, 2),
+             round(coalesce(sum(extract(epoch FROM clocked_out_at - clocked_in_at)::numeric), 0) / 3600, 2),
+             round(coalesce(sum(extract(epoch FROM clocked_out_at - clocked_in_at)::numeric) FILTER (WHERE kind = 'night'), 0) / 3600, 2),
              count(*) FILTER (WHERE kind = 'on-call' AND clocked_in_at IS NOT NULL)
         FROM sched_shifts
        WHERE starts_at >= %(lo)s AND starts_at < %(hi)s
@@ -172,7 +172,7 @@ queries:
   # shifts on site)
   worktime.feed.rests:
     sql: >-
-      SELECT d.staff_id, d.id, p.id, round(extract(epoch FROM d.clocked_in_at - p.clocked_out_at) / 3600, 2)
+      SELECT d.staff_id, d.id, p.id, round(extract(epoch FROM d.clocked_in_at - p.clocked_out_at)::numeric / 3600, 2)
         FROM sched_shifts d
        CROSS JOIN sched_settings st
         JOIN LATERAL (SELECT q.id, q.clocked_out_at FROM sched_shifts q

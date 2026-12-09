@@ -44,7 +44,8 @@ v0.7's release gate passed on 2026-11-21 (D612–D615); how its questions
 were raised and closed is archived with them. Still open: O298,
 raised in v0.6's wave 4 and ruled at its G11 (D601), until a build
 touching the clinic loads pgaudit; and O305, OpenCode's live rerun,
-raised by the release gate's deferral (D614).
+raised by the release gate's deferral (D614), closed on 2026-12-07 with
+v1.0's gating list (D838).
 
 O11 (which engine versions first; how upgrade scenarios fit the budget)
 was resolved on 2026-11-24 by D645 and D650, on branch `v1.2-spec`:
@@ -188,7 +189,8 @@ owner; O269 and O270 were raised by G13 and placed at v0.5's close
 (D476). O251 and O269 were built in v0.6 and closed at its archive
 (D602).
 
-- **O249** (later, before the clinic is first played, v1.0 gating;
+- **O249** (later, before the clinic is first played; v1.0 gating's
+  list, which named it, dropped by D838;
   raised by D467) — The partner stubs' reference counters: the
   authority's `AMU<year>-NNNN` and the head office's `HO<YYYYMM>-NNNN`
   count the stub's own rows (`count(*) + 1`), empty at the load, so the
@@ -201,7 +203,8 @@ owner; O269 and O270 were raised by G13 and placed at v0.5's close
   reference. Refs: `purposes/vet-antimicrobial-use/` and
   `purposes/vet-head-office-figures/` (`material/receiver/`);
   [build plan](archive/v0.5/build-plan.md) release gate item 12.
-- **O270** (later, v1.0 gating's setup; raised by G13's finding 4,
+- **O270** (later, before the clinic is first played; v1.0 gating's
+  list, which named it, dropped by D838; raised by G13's finding 4,
   filed as ISS-002; D476) — The whole clinic's `load-data` takes about
   28 minutes (1671 s and 1652 s at G13), about 17 of them `partners-db`
   at its 0.5 CPU limit building vet-lab's partners' orders; meanwhile
@@ -269,7 +272,8 @@ Raised at v0.7's release gate and still open at its close (2026-11-22);
 v0.7's resolved questions, the game assistant's among them, are archived
 ([archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)).
 
-- **O305** (later, at v1.1's release gate, v1.0's gating carried there
+- **O305** (**closed**, D838: dropped with v1.0's gating list, no gate
+  owes it; was: later, at v1.1's release gate, v1.0's gating carried there
   by D674, or as soon as a live OpenCode model is
   available; raised by D614) — OpenCode's live rerun, deferred from
   v0.7's release gate: 7.7 in OpenCode on a live model (the assistant's
@@ -291,9 +295,12 @@ owner's, and none blocks the week's games, which are the GM's. O307,
 O308 and O309 were ruled the same day (D624, D623, D622). v1.0 was
 released on 2026-11-24 without a gate (D674): the week's evidence is
 judged against v1.1's release gate, and "v1.0's gate" below reads as
-that gate.
+that gate. The gating list was dropped on 2026-12-07 (D838), and with
+it the week's judgement: the four entries below are **closed** by it,
+each being only about that gating. Kept here, as written, until v1.0
+is archived.
 
-- **O306** (before the week's evidence is judged; raised by D621) —
+- **O306** (**closed**, D838; raised by D621) —
   D311 sets the stance check-list's form as a GM session played with
   verifier agents as `player`. Do junior DBAs as players, plus the
   owner's deliberate requests, stand in for the verifier agents on the
@@ -301,7 +308,7 @@ that gate.
   rows not reached go to a separate session, with verifier agents.
   Refs: [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
   item 1.
-- **O310** (after Friday's game; raised by D621) — May the owner ask
+- **O310** (**closed**, D838; raised by D621) — May the owner ask
   the players, after Friday's game and never before, for their report
   copies, their assistant transcripts, and one question ("did anything
   about the systems' history look odd to you?")? Default (proposed):
@@ -309,14 +316,14 @@ that gate.
   rests on the GM's side alone. Refs:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#3-evidence-what-is-kept-and-where)
   3.
-- **O311** (when v1.1's release gate is planned, D674; raised by D621)
+- **O311** (**closed**, D838: no gate owes an aged run; raised by D621)
   — Does the week's four real agings count as v1.0's aged run (D193),
   now the aged run of v1.1's gate, if it has one? Default
   (proposed): decided with v1.0's gate, the week's figures as its
   input. Refs:
   [gating-junior-week.md](versions/v1.0/gating-junior-week.md#7-beyond-the-list-what-the-week-also-shows)
   7.
-- **O312** (before Friday's session, 2026-11-27; raised by D621) — Ask
+- **O312** (**closed**, D838; raised by D621) — Ask
   for a confirmed restart on Friday, to exercise the restore of a
   hand-over snapshot with a standby (D397) on a non-clinic scenario? It
   costs the players game time. Default (proposed): no; a separate
@@ -469,7 +476,163 @@ written, until v1.1 is archived.
   narrowed to the tests. Refs:
   [master spec](versions/v1.1/master-spec.md#611-how-the-gm-sets-it-up-and-runs-it)
   6.11; [build plan](versions/v1.1/build-plan.md) chunks 8, 10.
+- **O335** (after v1.1, raised 2026-12-02 from chunk 11, D731) — A
+  managed server's knob envelope and its type. The envelope (the
+  brick's, sized for its default footprint: `shared_buffers` at most
+  256MB) bounds what a scenario plants and what a player sets, but a
+  resize writes a formula's value for the new type unchecked against it
+  (`{memory}/8` at `mem.xl` is 512MB), and a player cannot type that
+  value by hand. Default (proposed): on a `managed-db` server the
+  memory knobs' envelope scales with the type's memory (the brick's at
+  its default footprint), as a cloud's parameter limits do. Alternative:
+  hold a resize's formulas to the envelope and refuse past it. No v1.1
+  scenario is affected. Refs: [v1.1 master spec](versions/v1.1/master-spec.md#68-what-a-resize-does) 6.8.
+- **O354** (**closed**, D773; after v1.1, raised 2026-12-02 from G5,
+  D753; the proposed default taken, built in v1.2's chunk 3) — The
+  scheduler's side of D753. Its `scripts.call` catches the fill's own
+  `FillError` as the script's failure and logs it; v1.1 fails the fill
+  GM-side from that log line, so the brick keeps 0.4.0. Default
+  (proposed): at `scheduler`'s next version the fill re-raises its own
+  refusal, so the line is never written. That version is v1.2's 0.5.0
+  (chunk 3; its gate G6, for the owner). Refs:
+  [v1.2 build plan](versions/v1.2/build-plan.md#gates) G6;
+  [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
+- **O355** (after v1.1, raised 2026-12-02 from G5, D761) — The put-back
+  reload and checks judging runs. The starter packs say to move a job's
+  time, reload, see it run, then put it back and reload; v0.4's judged
+  moment (12.1) is raised to the runner's last reload, so that test run
+  never counts and a nightly job's fix reads too soon, undetermined at
+  the final answer (`tarnbeck-outdoor-shop`'s purpose faults; v1.1's
+  capacity check opts out, D761). Default (proposed): raise the moment
+  to the last reload that changed the job's query or script (the
+  `loaded` file's digests), not one that only moved its time. Refs:
+  [v0.4 master spec](versions/v0.4/master-spec.md) 12.1.
 
+## v1.2: the build
+
+- **O356** (v1.2, raised 2026-12-03 at wave 1's preflight, D777) — A
+  held job's due runs (`pause-jobs`, the cutover's Freeze): skipped, or
+  run once at release? Default (proposed, built by chunk 3): skipped,
+  never caught up, as cron would; a nightly report held past its hour
+  then misses that night. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2.
+- **O357** (v1.2, raised 2026-12-03 at wave 1's preflight, D777) — A
+  job due during a maintenance: skipped, or run and failing as calls
+  do? Default (proposed, built by chunk 3): skipped, `reason=maintenance`.
+  Refs: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#62-the-operations) §6.2.
+- **O358** (v1.2, raised 2026-12-03 at wave 1's preflight, D776) — May
+  players read a release folder on the scheduler node before it is
+  deployed? Default (proposed): no, it is the application team's; once
+  deployed it is the repository they read. Reading it early would let
+  players catch "the release still writes an old column" (trap
+  catalogue 2) before Start. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#52-release-folders) §5.2.
+- **O359** (v1.2, raised 2026-12-03 after chunk 1, owner's wording) —
+  The `cutover`'s player-visible texts chunk 1 wrote, no document giving
+  them: the confirm texts of Stop ("The application stops taking writes
+  now, until you start it again. Continue?"), Start ("The application
+  starts on `<target>` now. Continue?") and Roll back ("The application
+  goes back to `<source>` now. Continue?"); every button's `running`,
+  `done`, `failed` texts; the generic ones ("In progress since {time}",
+  "Done at {time}", "Failed at {time}"); and Start's and Roll back's
+  descriptions naming the labels for "the migrated database" and "the
+  old database". Default (proposed): keep them as built; a change is
+  an edit of `panelspec.py`, before chunk 7's page. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **O360** (v1.2, raised 2026-12-03 after chunk 1) — An issue answered
+  by a change (or a plan-only `propose`): are its covered traps checked
+  against their faults' resolution kinds, and is one covering nothing a
+  false alarm? As built: neither, the change being the answer, and
+  master spec 7.1's "zero or more" traps. Default (proposed): keep.
+  Refs: [panel-interfaces.md](versions/v1.2/panel-interfaces.md#4-the-answer-keys-panel-and-changes-as-loaded-chunk-1) §4.
+- **O361** (v1.2, raised 2026-12-03 after chunk 1) — A `cutover` given
+  a `new` release without a `legacy`: Roll back then leaves the new
+  release deployed against the source. Default (proposed): the loader
+  refuses `new` without `legacy`. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#35-the-cutover-templates-expansion) §3.5.
+- **O362** (v1.2, raised 2026-12-03 after chunk 3, D784) — Master spec
+  6.4 says a maintenance stops "the applications' calls"; as built it
+  gates stream calls only, so a scheduled job already running at
+  `maintenance-on` (a nightly batch) keeps writing, to the old node
+  until the repoint, inside the planned outage. Default (proposed): keep
+  as built (a migration job must run in the window), and the missions'
+  stories (chunks 14 to 16) schedule no writing job across the window,
+  or name it as a trap. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#64-the-log) §6.4.
+- **O363** (v1.2, raised 2026-12-03 after chunk 3, D786) — The measured
+  downtime counts whole seconds touched, from about 1.5 s above the
+  outage's length to about 2 s below it live (D810). Judged against a
+  budget with no tolerance, a play a second under the budget can read
+  over it, and one a second over can read within. Default (proposed): no
+  tolerance; budgets and best figures are stated in this count, the
+  best figures measured with it (chunk 12, G5), and the feedback says
+  the figure is whole seconds touched. Refs:
+  [master spec](versions/v1.2/master-spec.md#74-downtime-the-objective-measured) 7.4.
+- **O364** (v1.2, raised 2026-12-03 at wave 2's preflight, capture W2)
+  — A scheduled release falling due while its app is frozen: master
+  spec 7.5 says a freeze "holds" it, not whether it lands at the
+  unfreeze or never. Default (proposed, built by chunk 5): held, then
+  deployed at the first round after the unfreeze, as a real team
+  reschedules a release; a mission that closes its change may then
+  meet the release. Alternative: skipped for good, as a held job's runs
+  are (O356). Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#105-scheduled-handouts-and-releases) §10.5.
+
+## v1.1 + v1.2: the joint release test's findings
+
+Raised on 2026-12-06 from the joint release test (build plan
+[release gate](versions/v1.2/build-plan.md#release-gate)); each
+points to its entry in the
+[wave log](versions/v1.2/wave-log.md#release-test-started-2026-12-05-0800-utc).
+O373 was the owner's, closed after the release by D839; O374 to O379
+are for a later version, none holding the release.
+
+- **O373** (**closed**, D839: option (a), the window from the planned
+  hand-over, else the first; raised 2026-12-06 from game B) — A
+  change's window counts from the actual first hand-over (D778,
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#153-the-downtime-measure)
+  §15.3, §15.4), as the panel does, but brackwater's player texts give
+  it as clock times. Game B was handed over 1 min 47 s late, so an
+  outage the players kept to the story's 14:30 read `in_window: false`
+  (the GM did not penalise). Only `brackwater-cycles-upgrade` gives
+  clock times. Options: (a) count the window from the planned
+  hand-over (recommended by the release test); (b) no clock times in
+  player texts; (c) a tolerance. Refs: wave log, "Release test step 4:
+  game B played".
+- **O374** (later; raised 2026-12-06 from replay 1) —
+  `kilnworth-playhouse-standby`'s shop: `bookings.create` takes one seat
+  from a random other performance, and `days.close` totals the UTC day,
+  neither in the answer key (the player reported both). Default
+  (proposed): fix both in the scenario's domain code; the alternative is
+  to keep them as designed faults, in the answer key. Refs: wave log,
+  "Release test step 5: the short replays".
+- **O375** (later; raised 2026-12-06 from replay 2) —
+  `wrayholme-allotments-migration`'s mapping v2 phone rule is looser
+  than the GM's reference SQL: 30 free-text phones are arguable either
+  way, and `rows-match` failed on `members.phone`. Default (proposed):
+  align the mapping's wording and the reference SQL on one rule. Refs:
+  wave log, "Release test step 5: the short replays".
+- **O376** (later; raised 2026-12-06 from the replays) — Swarm's VIP and
+  load-balancer source addresses appear in what players read (logs,
+  `pg_stat_activity`) with nothing explaining them. Default (proposed):
+  a line in the players' generic documentation or the network overview
+  naming them. Refs: wave log, "Release test step 5: the short replays".
+- **O377** (later; raised 2026-12-06 from game A) — The bastion keeps
+  no web access log, so the GM can't tell which console pages the
+  players opened (no stated behaviour broken). Default (proposed): an
+  access log on the bastion's web front, readable by the GM only. Refs:
+  wave log, "Release test step 4: game A played".
+- **O378** (later; raised 2026-12-06 from game A's setup) — The
+  headless GM left a background job holding the docker lock, so its
+  `claude -p` run never returned; it did not recur once the GM was told
+  not to. Default (proposed): the GM's setup skill says no background
+  job outlives a step that holds the lock. Refs: wave log, "Release
+  test step 4: game A played".
+- **O379** (later; raised 2026-12-06 from game A) — The GM's temporary
+  copy of the scenario (`/tmp/v12test-game.*`, answer key inside, mode
+  700) was left on the host after teardown. Default (proposed): teardown
+  (or the GM's skill) removes any temporary copy it made. Refs: wave
+  log, "Release test step 5: the short replays".
 
 ## v1.2: closed, kept until v1.2 is archived
 
@@ -486,6 +649,20 @@ here as closed entries, as v0.7 kept O299, until v1.2's archive.
 - **O328** (closed by D673) — When does v1.2's build start? After the
   master spec's approval and v1.0's release. v1.0 is released, and v1.1
   builds first. The plan waits for the owner's word on timing.
+
+## v1.3: provider moves
+
+Raised when v1.3 was opened (D840); kept here as closed entries until
+v1.3 is archived.
+
+- **O380** (**closed**, D853: connections yes, commands on an open
+  logical walsender no, mitigated and judged; raised 2026-12-08 from the
+  owner's ruling on PM-Q5, D844) — Can a managed server's
+  `pg_hba.conf` let a logical walsender in while keeping physical
+  replication and base backups out, on the `postgres` brick's managed
+  mode? A prototype on PostgreSQL 19 answers it before the master
+  spec's approval. Refs:
+  [v1.3 master spec](versions/v1.3/master-spec.md#64-the-physical-path-that-remains-detected-judged-not-blocked) 6.4.
 
 ## v1.4: PL/pgSQL (consolidated)
 
@@ -548,3 +725,13 @@ the question concerns.
   self-sufficient scenario folder (D23). Pin by address and checksum and
   cache locally? Refs:
   [versions/README.md](versions/README.md#deferred-from-v05-d233-d237).
+- **O366** (v1.2, raised 2026-12-03 at wave 3's preflight, capture W3)
+  — Master spec 8.3 takes the expected figures from the reference
+  migration "at setup", 7.2 compares with the source "as it stood when
+  it stopped taking writes"; producers writing the legacy tables during
+  play make the two differ. Default (proposed, built by chunk 11): the
+  reference runs at setup and again at `gmctl check`, the check using
+  the last run. Alternative: setup only, the missions' legacy tables
+  kept static. Owner's call. Refs:
+  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#164-the-reference-migration-and-its-file) §16.4.
+

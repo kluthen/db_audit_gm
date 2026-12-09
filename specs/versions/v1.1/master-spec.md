@@ -32,6 +32,23 @@ spec D718) and the engine it needs (6.9; spec D724); the hold's refusal on a man
 when 7.6 has files to list (7.6, 12; spec D720); the log download form and
 the console's and CLI's request behaviour as built (8.3, 8.4; spec
 D721); the capacity fault's job at 02:00 (10.5, 12, 19; spec D722).
+After wave 3, on the owner's ruling: the request limits, a game option
+the GM sets at `fit` (6.11, 8.7, 11, 13, 14 item 13, 15; spec D727).
+From wave 4's chunk 11: the example as built, its settlement script
+holding the season's payments, its data about 0.27 GB and `f4` with no
+`target` (12; spec D730); `bookings`' `shared_buffers` `{memory}/8`, the
+format's example brought inside the brick's envelope, and a resize's
+formulas not held to it (6.8, 10.1, 12, 19; spec D731); the example's
+measured figures, measured at wave 4's gate (12; spec D732). From G5's
+second attempt: a server's storage use is its volume's own bytes (6.4,
+6.10; spec D751); `f1` kept in the tests' short play by a harness flag
+(19; spec D752); a fill's own refusal fails the fill, never a
+player-visible log line, amending v0.6 (6.9; spec D753); the capacity
+fault's job left out of the fill (6.9, 10.5; spec D754). From G5's
+third attempt: a new game's files start empty, the previous game's set
+aside (6.9; spec D760); the capacity fault fixed by a change to the job
+as well as by a resize (10.5; spec D761); one chunk owner at a time, as
+built (16; spec D703).
 
 The note below is the consolidation's, kept as written.
 
@@ -212,9 +229,8 @@ The [access model](access-model.md) states who may do what.
   - `game-master-setup`, `game-master-evaluation`, `scenario-document`;
 - `.claude/agents/game-assistant.md` and
   `.opencode/agents/game-assistant.md`.
-- `scenarios/skerrow-ferries-cloud/`. Its draft waits in
-  `specs/versions/v1.1/skerrow-ferries-cloud/` until the build moves it
-  (section 12).
+- `scenarios/skerrow-ferries-cloud/`, moved there from its draft under
+  `specs/versions/v1.1/` and completed by the build (section 12).
 - `tools/tests/`: the new and changed suites.
 
 ## 6. The provider
@@ -324,7 +340,10 @@ Each stateful server has one volume, with:
 - a **class**: v1.1 has one, `standard`, which sets no I/O limit.
 
 **The size is shown against use and billed, never enforced.** A server
-never runs out of its allocation, only of its host's disk. An allocation
+never runs out of its allocation, only of its host's disk. **Use** is
+the volume's own bytes, everything under its mount (data, WAL, logs),
+whatever host it is on; never the host filesystem the volume lives on
+(spec D751). An allocation
 far above use is a cost with nothing behind it on the host. Fogbank
 cannot shrink an allocation in place, as most clouds cannot.
 
@@ -414,7 +433,11 @@ It adds two checks.
    - Stop-first is mandatory for a stateful server: start-first would
      run two postmasters on one data directory (research L3).
    - On `managed-db`, the parameter set's formulas are recomputed for
-     the new type and written first (7.4).
+     the new type and written first (7.4). The recomputed value is held
+     to shared memory within half the new type's memory (step 6), not
+     to the brick's knob envelope, which bounds what a scenario plants
+     and a player sets: `{memory}/8` on `mem.xl` writes 512MB past a
+     256MB envelope (spec D731, O335).
 3. **The restart.** The container is replaced, and PostgreSQL restarts
    after a clean shutdown. The clients see about 9 seconds down (8.8 to
    9.0 s measured on the example's `archive`, `std.s` to `std.m` and
@@ -460,6 +483,9 @@ implementation's shift), shown in the console and kept for evaluation.
   ones, and recomputes the bill (9.2). The use figures start again from
   the new game's first sample. The players' changes are lost, like
   their other changes.
+- **A new game** fitted on a playground whose previous game is over
+  sets that game's events and usage files aside in the same way, so its
+  provider, its console and its checks read only its own (spec D760).
 - **Fake aging.**
   - The bill needs no history (9.2).
   - On a `managed-db` server the fill cannot use `ALTER SYSTEM`
@@ -475,6 +501,19 @@ implementation's shift), shown in the console and kept for evaluation.
     `ALTER SYSTEM` to turn them off. The deployment refuses it, naming
     the node, before it sends anything to the server (spec D719). No
     v1.1 scenario has one; a real-aged game is unaffected.
+  - A refusal of the fill's own inside a job's script (a statement it
+    cannot bind to the virtual instant) fails the fill: `gmctl fill`
+    reports `FAILED`, naming the node and the job, and the GM stops
+    before the clean restart, as on any failed fill. It is never
+    written as the script's error into a log players read. A script's
+    own failures (a database error, its exception) are logged as v0.6
+    has them. This amends [v0.6 master spec](../v0.6/master-spec.md)
+    9.4, step 5 (spec D753).
+  - A planted `capacity-undersized-server` instance's job is left out
+    of the fill: the fill runs with raised limits, so a run there would
+    complete and write the night the fault says is missing. The fill's
+    nights hold no run of it, no row and no out-of-memory kill; its
+    genuine runs are the tail's (10.5; spec D754).
   - The use figures have real samples only from the tail's start, and
     the pages say "use since `<the tail's start>`".
   - The real-aged game samples from deployment.
@@ -484,7 +523,8 @@ implementation's shift), shown in the console and kept for evaluation.
 - **What and when.** Every minute from deployment, per server: the
   cgroup's `memory.current`, `memory.max`, `memory.events`
   (`oom_kill`), `cpu.stat` (usage and throttled time), and the volume's
-  use (`df`).
+  use: `du -skx` on its mount path inside the container (6.4; spec
+  D751). A local Docker volume's `df` reads the host's filesystem.
 - **What is kept**, per server and game hour:
   - the average and peak CPU and memory, as a share of the type;
   - the out-of-memory kills;
@@ -497,7 +537,8 @@ implementation's shift), shown in the console and kept for evaluation.
 ### 6.11 How the GM sets it up and runs it
 
 - **`gmctl fit`** derives the resources (6.5) and checks the expected
-  fixes.
+  fixes. Its `--request-limits on|off` (default `off`) sets the game's
+  request limits (8.7).
 - **`gmctl render`:**
   - labels each server's service;
   - renders a `managed-db` node in the `postgres` brick's managed mode
@@ -966,6 +1007,61 @@ kind-agnostic, without building more than Fogbank's kind:
   when a player asks.
 - Both of its definitions change together.
 
+### 8.7 Request limits, a game option
+
+**The GM's choice, by the game's security risk** (spec D727). The
+players' requests are free by default. A game whose bastion is
+reachable beyond a trusted network, a VPS-hosted game reachable from
+the internet above all, turns the limits on, since each request makes
+work outside the bastion: the provider's queue, events, real resizes
+and reboots.
+
+- **Where it is set.** `gmctl fit --request-limits on|off`, default
+  `off`, recorded in `implementation.yaml`'s provider block and kept
+  for the game's life: a game restart keeps it; changing it is a new
+  `fit` and `render`. The scenario format gains no key: the choice
+  belongs to the game, not the scenario. A scenario without servers
+  refuses the flag `on`.
+- **What `on` turns on, together**, and none of it when `off`:
+  1. **The wrapper's pending limit.** `gm-fogbank-request` refuses a
+     new request when 16 of the players' requests are pending in the
+     spool (in `requests/` or `processing/`), counted under a lock with
+     the write, so concurrent calls cannot pass it. Nothing is written.
+  2. **The provider's per-server limit.** The provider refuses a
+     players' change (`resize`, `reboot`, `set-param`,
+     `enable-extension`) when 3 changes already wait in that server's
+     queue, the one in progress not counted. A log download never
+     queues and is never refused by it.
+  3. **The web front's rate limit**, as defence in depth: nginx's
+     `limit_req` on `POST /console/request` only, 12 a minute with a
+     burst of 6, answering 429. The request's page, a `GET` refreshed
+     every 3 seconds, is not limited.
+  4. **The form handler's origin check** (against cross-site request
+     forgery): a `POST` is refused when its `Sec-Fetch-Site` is present
+     and not `same-origin`, or its `Origin` is present and names
+     another host and port than the request's `Host`. A client sending
+     neither, `curl` on the bastion say, passes.
+- **The GM's requests** (origin `gm`) are never counted and never
+  refused by the limits.
+- **What the players see** when refused. Nothing changes and no request
+  is submitted, except under 2, where the refusal is the request's
+  event:
+
+| Limit | Console | CLI |
+|---|---|---|
+| 1 | the page "Request not submitted", status 429: "too many requests waiting (16); submit again once some are done" | the same text on stderr, exit 2 |
+| 2 | the request's page: "refused: busy: `<server>` has 3 changes waiting; submit again once one is done" | that outcome, exit 1 |
+| 3 | a static page in the console's style, status 429: "Too many requests: wait a minute, then submit again." | — (the CLI does not pass through the front) |
+| 4 | the page "Request not submitted", status 403: "this form must be sent from the Fogbank console" | — |
+
+- **The texts are the game's**, in the console's plain words, and
+  name no game, no GM and no option. The player documentation
+  (`/docs/fogbank`) says that a busy console may ask to wait, in one
+  line, whether the limits are on or not.
+- **The names** (the implementation's key, the bastion's variable and
+  file, the wrapper's exit) are [fogbank-interfaces.md](fogbank-interfaces.md)
+  §13's.
+
 ## 9. Pricing and the budget page
 
 ### 9.1 Prices
@@ -1083,7 +1179,8 @@ provider:
         class: standard            # the one class of v1.1
       parameters:                  # optional: managed-db only
         set:                       # the initial parameter set: setting -> value or formula
-          shared_buffers: "{memory}/4"
+          shared_buffers: "{memory}/8"   # 256MB at mem.l: computed at the type, inside the
+                                         # brick's envelope (10.4); {memory}/4 would be 512MB
         pending:                   # optional: static settings the provider applies after the
           shared_preload_libraries: "pg_stat_statements"   # first start, without rebooting
       extensions: [pg_stat_statements]   # optional: managed-db only, from the allowlist
@@ -1168,7 +1265,7 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 
 | Fault | Family | Applies to | Planted as | Resolutions | Reads `fixed` when |
 |---|---|---|---|---|---|
-| `capacity-undersized-server` | `capacity` | `scheduler` 0.4.0, `postgres` 0.6.0 | the server's `type` (`seed`) | `fix`, `report` | the type is one of `expected_types` or larger, and the named job's next run completed without an out-of-memory kill (judges runs) |
+| `capacity-undersized-server` | `capacity` | `scheduler` 0.4.0, `postgres` 0.6.0 | the server's `type` (`seed`) | `fix`, `report` | a run of the named job completed without an out-of-memory kill since the hand-over and the type's last change, whether the type was resized to one of `expected_types` or larger or the job changed to fit the type (judges runs; spec D761) |
 | `cost-idle-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 (`vm`) | a server nothing uses (`seed`) | `report`, `propose` | never in play: judged at the final answer, `present` expected |
 | `cost-oversized-server` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | a type far above peak use (`seed`) | `report`, `propose`, `fix` | the type is at most the instance's `target`, and peak use since (CPU and memory) stays under 90% of it with no out-of-memory kill, over at least one closed game hour: too soon before (spec D716) |
 | `cost-storage-over-allocated` | `cost` | `postgres` 0.6.0, `scheduler` 0.4.0 | an allocation far above use (`seed`) | `report`, `propose` | judged at the final answer: an allocation cannot shrink in place |
@@ -1185,6 +1282,9 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
     require it (spec D722), as `scheduler-batch-at-peak` fixes 12:00.
   - Its sizing is at the type's memory: a server has no swap (6.3;
     spec D718).
+  - In a fake game the fill leaves its job out (6.9; spec D754), a
+    documented limit in the fault's `gm.md`: the fill's nights show no
+    run of the job.
 - The `cost` faults need no aging. Their evidence is the bill and the
   use window as stated, with support `supported` and signature `none`.
 - `managed-pending-reboot` shows at once: `supported`, `none`.
@@ -1194,10 +1294,10 @@ Each has the full `fault.yaml` shape, its checks and its `gm.md`.
 | What | Change | Version |
 |---|---|---|
 | `postgres` | the managed mode of 7.2 to 7.7: the roles at initdb; the provider's root-owned configuration and its include; the secret `fogbank_admin_password`, declared `only_with_provider_kind: managed-db`; no player account, SSH or sudo wrapper in that mode; the stack test of 7.3's closed list and of `pg_cron`'s ownership; `docs/player.md` "Managed by Fogbank"; `docs/gm.md` "Managed mode" under Configuration | 0.6.0 |
-| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; the master user's password on the home's Access section and in `~/.pgpass`, in a game with a `managed-db` server (7.2); `/docs/fogbank`, the player documentation of the console and the CLI | 0.9.0 |
+| `bastion` | the console (renderer, pages, form handler on `fcgiwrap` as `www-data`), the `fogbank` CLI, the spool and `gm-fogbank-request`, `sudo` for the wrapper only, pgBadger; the home page's Sites entry; the master user's password on the home's Access section and in `~/.pgpass`, in a game with a `managed-db` server (7.2); `/docs/fogbank`, the player documentation of the console and the CLI; the request limits' bastion side, under the game's option (8.7: the wrapper's pending limit, nginx's rate limit, the form's origin check) | 0.9.0 |
 | `scheduler` | none | 0.4.0 |
-| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5); `render.py` (labels, managed mode, the bastion's initial state and price list); `localimpl.py` (the ratio, the provider's files, a secret's `only_with_provider_kind`, 7.2); `inject.py` (`load-data`'s step on a `managed-db` server, 7.2); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
-| Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget); `network-overview` (a server's kind and type in its sizing line) | — |
+| `tools/gm` | `fogbank.py`, `requests.py` and `provider.py` (new); `model.py` (10.4); `fit.py` (6.5; `--request-limits`, 8.7); `render.py` (labels, managed mode, the bastion's initial state and price list; the request limits' variable on the bastion, 8.7); `provider.py`'s per-server limit (8.7); `localimpl.py` (the ratio, the provider's files, a secret's `only_with_provider_kind`, 7.2); `inject.py` (`load-data`'s step on a `managed-db` server, 7.2); `deploy.py` and `teardown.py` (the unit); `__init__.py` (`gmctl provider`); the status output | — |
+| Skills | `scenario-format` (templates and checklist for 10); `game-master-setup` (the ratio, the request limits and when to turn them on, 8.7, the provider's unit, the hand-over naming the console); `game-master-evaluation` (the events file, `expected_types`, `saving`, 9.5); `scenario-document` (a "Fogbank Cloud" section: servers, types, storage, budget, the bill at the planted types and after the expected changes, the forecast at hand-over; [fogbank-interfaces.md](fogbank-interfaces.md) §12); `network-overview` (a server's kind and type in its sizing line) | — |
 | The game assistant, both dialects | 8.6 | — |
 
 **Dependencies.** Every image change goes through security-advisor's
@@ -1217,7 +1317,7 @@ appeared.
 
 | Server | Kind | Type | Storage | €/month | Plants |
 |---|---|---|---|---|---|
-| `bookings` | managed-db | `mem.l` | 200 GiB | 420 + 240 | oversized (target `mem.m`, saving 210); storage over-allocated (target 20 GiB, saving 216, hidden); `pg_stat_statements` pending reboot |
+| `bookings` | managed-db | `mem.l` | 200 GiB | 420 + 240 | oversized (target `mem.m`, saving 210); storage over-allocated (20 GiB proposed in the answer key, saving 216, hidden); `pg_stat_statements` pending reboot |
 | `old-bookings` | vm | `std.l` | 50 GiB | 180 + 60 | idle, a leftover from the migration (saving 240) |
 | `booking-app` | vm | `std.s` | 10 GiB | 45 + 12 | the load the use figures need |
 | `settlement` | vm | `std.s` | 10 GiB | 45 + 12 | undersized for its nightly job (expected `std.m` or `mem.s`) |
@@ -1234,20 +1334,38 @@ appeared.
   alerting on the settlement). Aging 16 h, hand-over 14:00.
 - **Generated files:** its scenario document only. It lists no domains,
   so it has no data register and no network overview.
-- **Where it lives until the build:** its draft (`scenario.yaml`, the
-  answer key, the brief and the GM's notes) waits under
-  `specs/versions/v1.1/skerrow-ferries-cloud/`, out of the loader's
-  reach. The build moves it to `scenarios/` once the format, the bricks
-  and the faults it pins exist, completes it, and from then on the
-  repository's load-every-scenario test loads it.
+- **Where it lives:** `scenarios/skerrow-ferries-cloud/`. Its draft
+  waited under `specs/versions/v1.1/`, out of the loader's reach, until
+  build plan chunk 11 moved and completed it; the repository's
+  load-every-scenario test loads it from then on.
 - `settlement` keeps the `transformer` role with no purpose: the loader
   checks that role only as a purpose's part.
 - **The settlement's job** `settle-payments` runs at 02:00 (10.5; spec
-  D722). With no swap (6.3; spec D718), a busy night passes 256 MiB and
-  stays well under 512 MiB; `booking-app`'s jobs, and the settlement's
-  others, fit `std.s`.
+  D722). It holds the season's payments in memory, to check the night's
+  captures for duplicates by the provider's reference and the card's
+  fingerprint, so it grows with the season: past 256 MiB first on
+  weekend nights, four weeks before the hand-over, and every night for
+  the last three. With no swap (6.3; spec
+  D718) it is killed at `std.s` and completes at `std.m` (peak 356 MiB
+  measured at 120 000 payments, spec D730). `booking-app`'s jobs, and
+  the settlement's others, fit `std.s`.
+- **`f1`** names the job's runner and key (`runner: settlement`, `key:
+  settlement.settle`; capture W3 §10.4, §10.7) and `aging_minimum: 5h`,
+  the first run at 02:00 plus an hour. **`f4`** has no `target`: the
+  fault's one parameter is the allocation; the 20 GiB is the answer
+  key's proposal.
+- **The data:** about 0.27 GB on `bookings` (120 000 bookings and their
+  payments, the card provider's responses most of it), about 30 MB on
+  `old-bookings`.
+- **`bookings`' parameter set** has `shared_buffers = {memory}/8`
+  (256MB at `mem.l`, 128MB at `mem.m`): the brick's envelope stops at
+  256MB (10.4; spec D731).
 - **`bookings`' seed** carries the brick's file logging, so its log
   files list and download (7.6; spec D720).
+- **Its measured figures** (`service-times.yaml` on `booking-app` and
+  `settlement`, `wal-rate.yaml` on `bookings` and `old-bookings`),
+  which `gmctl fill` and `clean-restart` need for a fake game, come from
+  a short real run at wave 4's gate, before its play (spec D732).
 
 ## 13. Testing in v1.1
 
@@ -1269,7 +1387,15 @@ appeared.
   ownership. The `vm` and plain modes run unchanged.
 - **`bastion` 0.9.0:** its stack test renders the console from a
   fixture state file, posts a form, and runs every CLI verb against a
-  fixture spool.
+  fixture spool. It runs the request limits both ways (8.7): with them
+  off, 17 pending requests are accepted, a cross-site form posts and no
+  429 comes; with them on, the 17th is refused, the nginx limit
+  answers 429 on `POST` and not on the request's page, and a cross-site
+  form is refused.
+- **The request limits' GM side:** unit tests of `fit`'s flag and its
+  record, `render`'s variable on the bastion only when on, and the
+  provider's busy refusal (players' origins only, never a log download
+  or a `gm` request, none when off).
 - **The loader:** every check of 10.4, both ways.
 - **The five faults:** each check, planted, reads `present`, and after
   its resolution reads `fixed`.
@@ -1305,13 +1431,16 @@ appeared.
 11. A scenario without `provider:` plays exactly as before: the
     regression smoke on `bookshop-new-server`.
 12. Release notes on v1.1's page.
+13. The request limits behave as 8.7 says, each of the four with the
+    game option on and none with it off, and the GM's requests are
+    never refused by them.
 
 ## 15. The release gate
 
 On `dev`, after the last wave's gate, each test under 30 minutes,
 Docker under the lock:
 
-- items 1 to 11 on the merged code;
+- items 1 to 11 and 13 on the merged code;
 - the full unit suite;
 - the bricks' stack tests;
 - the regression smoke;
@@ -1325,7 +1454,7 @@ Docker under the lock:
 
 - **When.** The build starts once v1.0 is released.
 - **Docker and concurrency.** Docker runs are serialised under the
-  project's lock, and at most two chunk owners are active at a time.
+  project's lock, and one chunk owner is active at a time (spec D703).
 - **No data preflight:** the repository keeps no data register.
 - **Dependency checks.** The bastion's new packages (`fcgiwrap` with
   `spawn-fcgi`, `sudo`, pgBadger) and the `postgres` rebuild go through
@@ -1408,14 +1537,17 @@ Read in the code at `1dae627` (research L1).
 - a forged use history for fake-aged games;
 - the managed variants of 7.8 beyond `managed-pending-reboot`.
 
-**Open questions:** none.
+**Open questions:** two, carried past v1.1: O335, whether a managed
+server's knob envelope should follow its type (6.8; spec D731); O354,
+the scheduler's side of a fill's own refusal (6.9; spec D753).
 
 **Left to the build:**
 
 - **The healthcheck timeout before a rollback**: 120 seconds, kept. A
-  clean restart on a database the example's size (`archive` at `mem.l`,
-  `shared_buffers` 1GB, 823 MB written) took 12 s to be available
-  (spec D710).
+  clean restart on a database larger than the example's (`archive` at
+  `mem.l`, `shared_buffers` 1GB, 823 MB written; the example's
+  `bookings` holds about 0.27 GB) took 12 s to be available (spec
+  D710).
 - **The state file's exact JSON shape**, fixed by the first wave that
   writes it, as an architecture capture.
 - **How `capacity-undersized-server` shows in a fake-aged game.**
@@ -1426,4 +1558,8 @@ Read in the code at `1dae627` (research L1).
     (10.5; spec D722), so a fake game whose tail misses 02:00 refuses
     the instance.
   - The tests' short play runs the job once by hand inside the tail,
-    through the GM's exec, as a recorded test-harness step.
+    through the GM's exec, as a recorded test-harness step. `render`'s
+    harness flag `--test-hand-run <id>[,<id>...]` keeps such an
+    instance selected, planted and checked while its `tail_covers` no
+    longer sizes the tail nor refuses it; the local implementation
+    records the override as `--test-leave-out`'s is (spec D752).

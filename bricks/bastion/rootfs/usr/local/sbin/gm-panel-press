@@ -1,0 +1,178 @@
+#!/usr/bin/perl
+# gm-panel-press: the `panel` kind's root wrapper, the only writer of its
+# request spool (v1.2 master spec 6.6; capture W2 §8.2, §8.3 and §8.5 of
+# specs/versions/v1.2/panel-interfaces.md; spec D769, D770, D789).
+# DO NOT TAMPER. Root-owned, read-only; allowed by /etc/sudoers.d/gm-player
+# to `player` (the `panel` CLI's press) and `www-data` (the panel's form
+# handler), with any arguments: this script checks every one of them
+# itself, and is the boundary between them and root.
+#
+#   sudo -n /usr/local/sbin/gm-panel-press <button> [<choice value>]
+#
+# It reads the panel's initial state, /opt/gm/panel/initial-state.json
+# (W2 §12.1), never the live state: absent, or `"panel": false`, the game
+# has no panel (exit 2). The button must be one of its buttons, a choice
+# given exactly when the button has one and one of its values; the request
+# carries the choice as {<choice name>: <value>}. The origin is the
+# caller's, from sudo: `cli` for player, `console` for www-data; anyone else
+# is refused. A well-formed press is one JSON file, its kind `panel`, its
+# verb `press`, written as requests/.<id>.tmp, then renamed
+# requests/<id>.json, in the root-owned spool /var/spool/panel (a link to
+# /run/spool/panel, made at each start in a game with a panel); its id is
+# printed, exit 0. A malformed press: the reason on stderr, exit 2,
+# nothing written. No spool, or a write that fails: the reason on stderr,
+# exit 1. With the game's request limits (the file
+# /run/panel/request-limits holding `on`, written by the entrypoint), the
+# presses pending in requests/ and processing/ are counted under an
+# exclusive flock on requests/, held until the rename: at 16 or more, the
+# reason on stderr, exit 3, nothing written.
+use strict;
+use warnings;
+use Encode ();
+use Fcntl qw(O_RDONLY O_WRONLY O_CREAT O_EXCL O_NOFOLLOW O_DIRECTORY S_ISDIR LOCK_EX);
+use JSON::PP ();
+use POSIX ();
+
+$ENV{PATH} = '/usr/sbin:/usr/bin:/sbin:/bin';
+umask 077;
+
+my $KIND = 'panel';
+my $VERB = 'press';
+my $SPOOL = '/var/spool/panel';
+my $INITIAL = '/opt/gm/panel/initial-state.json';
+my $MAX_BYTES = 4096;
+my $VALUE_MAX = 256;
+my %ORIGIN = (player => 'cli', 'www-data' => 'console');
+my $LIMITS_FILE = '/run/panel/request-limits';
+my $PENDING_LIMIT = 16;
+my $NAME = qr/\A[a-z0-9._-]{1,63}\z/;
+my $REQUEST_FILE = qr/\A[0-9]{8}T[0-9]{6}Z-[0-9a-f]{6}\.json\z/;
+
+sub malformed { print STDERR "$_[0]\n"; exit 2 }
+sub broken { print STDERR "$_[0]\n"; exit 1 }
+sub over_limit { print STDERR "$_[0]\n"; exit 3 }
+
+# limits_on: whether the game sets the request limits, read from the
+# entrypoint's root-owned file alone, never the environment.
+sub limits_on {
+    my @st = lstat $LIMITS_FILE;
+    return 0 unless @st && -f _ && $st[4] == 0;
+    open my $fh, '<', $LIMITS_FILE or return 0;
+    my $v = <$fh> // '';
+    close $fh;
+    return $v =~ /\Aon\n?\z/ ? 1 : 0;
+}
+
+# pending <dir>: the request files (<id>.json) in <dir>.
+sub pending {
+    my ($d) = @_;
+    opendir my $dh, $d or broken("cannot read $d: $!");
+    my $n = grep { $_ =~ $REQUEST_FILE } readdir $dh;
+    closedir $dh;
+    return $n;
+}
+
+# shown <text>: an argument as an error message may quote it, its
+# characters outside printable ASCII as `?`, cut at 64.
+sub shown {
+    my ($t) = @_;
+    $t =~ s/[^\x20-\x7e]/?/g;
+    $t = substr($t, 0, 64) . '...' if length $t > 64;
+    return $t;
+}
+
+# --- the caller ---------------------------------------------------------------
+my $user = $ENV{SUDO_USER} // '';
+malformed('gm-panel-press runs through sudo, for player or www-data only')
+    unless $< == 0 && $> == 0 && exists $ORIGIN{$user};
+my $origin = $ORIGIN{$user};
+
+# --- the panel (W2 §12.1): the initial state, root's own ------------------------
+my $panel;
+{
+    my @st = lstat $INITIAL;
+    if (@st && -f _ && $st[4] == 0 && open my $fh, '<:raw', $INITIAL) {
+        my $text = do { local $/; <$fh> };
+        close $fh;
+        $panel = eval { JSON::PP->new->utf8->decode($text) };
+    }
+}
+malformed('this game has no panel')
+    unless ref $panel eq 'HASH' && ($panel->{kind} // '') eq $KIND && JSON::PP::is_bool($panel->{panel})
+        && $panel->{panel} && ref $panel->{buttons} eq 'ARRAY';
+
+# --- the syntax (W2 §8.3) -------------------------------------------------------
+my @argv;
+for my $raw (@ARGV) {
+    my $bytes = $raw;
+    my $text = eval { Encode::decode('UTF-8', $bytes, Encode::FB_CROAK) };
+    malformed('an argument is not UTF-8 text') unless defined $text;
+    push @argv, $text;
+}
+malformed('usage: gm-panel-press <button> [<choice>]') if @argv < 1 || @argv > 2;
+my ($button_id, $value) = @argv;
+malformed("button '" . shown($button_id) . "' is not a name ([a-z0-9._-], 1 to 63 characters)")
+    unless $button_id =~ $NAME;
+my ($button) = grep { ref $_ eq 'HASH' && ($_->{id} // '') eq $button_id } @{ $panel->{buttons} };
+malformed("$button_id is not a button of this panel") unless $button;
+my $choice = ref $button->{choice} eq 'HASH' ? $button->{choice} : undef;
+malformed('this button takes a choice') if $choice && !defined $value;
+malformed('this button takes no choice') if !$choice && defined $value;
+my $args = '"button": ' . JSON::PP->new->encode($button_id);
+if ($choice) {
+    malformed("choice: 1 to $VALUE_MAX printable characters")
+        unless length $value >= 1 && length $value <= $VALUE_MAX && $value =~ /\A(?:[^\p{C}\p{Z}]|\x{20})+\z/;
+    my @values = grep { defined && !ref } @{ ref $choice->{values} eq 'ARRAY' ? $choice->{values} : [] };
+    malformed(shown($value) . ' is not a choice of this button') unless grep { $_ eq $value } @values;
+    my $name = $choice->{name} // '';
+    broken("$INITIAL: the choice of $button_id has no name") unless $name =~ $NAME;
+    my $json = JSON::PP->new->utf8;
+    $args .= ', "choice": {' . $json->encode($name) . ': ' . $json->encode($value) . '}';
+}
+
+# --- the request (W2 §8.2: these keys, in this order, and no other) -----------------
+my $json = JSON::PP->new->utf8->allow_nonref;
+my @t = gmtime;
+my $stamp = POSIX::strftime('%Y%m%dT%H%M%SZ', @t);
+open my $rand, '<:raw', '/dev/urandom' or broken("cannot read /dev/urandom: $!");
+read($rand, my $r, 3) == 3 or broken('cannot read /dev/urandom');
+close $rand;
+my $id = $stamp . '-' . unpack('H6', $r);
+my $file = '{' . join(', ',
+    '"kind": ' . $json->encode($KIND),
+    '"id": ' . $json->encode($id),
+    '"verb": ' . $json->encode($VERB),
+    '"args": {' . $args . '}',
+    '"origin": ' . $json->encode($origin),
+    '"written_at": ' . $json->encode(POSIX::strftime('%Y-%m-%dT%H:%M:%SZ', @t)),
+) . "}\n";
+malformed("the request is more than $MAX_BYTES bytes") if length $file > $MAX_BYTES;
+
+# --- the spool (W2 §8.4): root's own, or no write -------------------------------------
+my $dir = "$SPOOL/requests";
+my @st = lstat $dir;
+broken("no panel request spool here ($dir)") unless @st;
+broken("$dir is not root's own directory, mode 0700")
+    unless S_ISDIR($st[2]) && $st[4] == 0 && ($st[2] & 07777) == 0700;
+# The request limits (W2 §8.5): counted and written under one lock, so
+# concurrent calls cannot pass the limit; the lock goes with the handle.
+my $lock;
+if (limits_on()) {
+    sysopen($lock, $dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW) or broken("cannot open $dir: $!");
+    flock($lock, LOCK_EX) or broken("cannot lock $dir: $!");
+    over_limit("too many presses waiting ($PENDING_LIMIT); press again once some are done")
+        if pending($dir) + pending("$SPOOL/processing") >= $PENDING_LIMIT;
+}
+my $tmp = "$dir/.$id.tmp";
+sysopen(my $fh, $tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600)
+    or broken("cannot write $tmp: $!");
+my $ok = print {$fh} $file;
+$ok = close($fh) && $ok;
+unless ($ok && rename($tmp, "$dir/$id.json")) {
+    my $why = "$!";
+    unlink $tmp;
+    broken("cannot write $dir/$id.json: $why");
+}
+close $lock if $lock;
+print "$id\n";
+exit 0;

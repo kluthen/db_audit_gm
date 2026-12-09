@@ -1,0 +1,9 @@
+# The WAL rate of node db (v0.6 master spec 9.9 fix 4; capture W2 item 11):
+# gmctl clean-restart pads a fake game's WAL to a day's worth, 24 times
+# bytes_per_hour. Beside the node's seed files, never mapped into it.
+source: >-
+  estimated: the members' site writes one small row per sign-in (about four
+  a minute at its evening peak, a third of that over the day) and the
+  server's own idle trickle, about 1 MB an hour, beside it; to be measured
+  in a short fake game of this scenario
+bytes_per_hour: 1500000

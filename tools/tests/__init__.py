@@ -43,6 +43,16 @@ class ScenarioCopyTest(unittest.TestCase):
                             lambda endpoint=None: FakeDocker.from_environment(endpoint))
         engine.start()
         self.addCleanup(engine.stop)
+        # gmctl called in-process without a `systemd` (deploy, teardown,
+        # restart...) gets this test's FakeSystemd, never the user's manager:
+        # a game with a panel would otherwise install a real
+        # dbagm-<game>_panel unit that outlives the test.
+        from tools.gm import aging
+        from tools.tests.test_aging import FakeSystemd
+        default_manager = FakeSystemd(self.tmp / "default-manager")
+        manager = mock.patch.object(aging, "Systemd", lambda *a, **kw: default_manager)
+        manager.start()
+        self.addCleanup(manager.stop)
 
     def fake_engine(self, missing=(), unreachable=False):
         """The engine `fit` reads, in-process or through run_gmctl, for this test."""

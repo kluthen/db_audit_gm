@@ -19,9 +19,31 @@ lines) and counted under `<key>/<name>`, apart from the run's own count. Before 
 waits, bounded (NAME_WAIT), for every HTTP connection's target name to
 resolve (v0.4's lesson, spec D305): a `wait` line says it waited and how
 it ended; it runs at the bound whether the names resolve or not.
+
+v1.2 (master spec 6.4; panel-interfaces.md 6): live operations on
+request, through the control socket (gm_scheduler.control): a job run now
+(`trigger=request` on its run lines), streams paused (no call; their key
+lines go on at calls=0), jobs held (`skip ... reason=held`), a maintenance
+(`refuse`: every stream call fails at once; `hold`: every stream call
+waits for its end, failing after the timeout; due job runs are skipped,
+`reason=maintenance`), the freeze, a release deployed (the wrapper puts
+its files in place; the program reloads them), a connection repointed (its
+host changed in place, port and database kept: the pools on it close, busy
+sessions after their call, and new sessions go to the new node). The live
+state is kept in the state directory and read again at start, the
+repointed connections applied to the schedule then.
+
+v1.3 (capture W1 §1.6): a password staged for a connection and a node
+(control `stage-password`, and the `staged` lines of standard input at a
+start), kept in memory only. The password a connection uses on a node,
+`resolve`: the one staged for it, else the one it last used there, else
+its current one. A repoint takes it; a run on request's `--on` takes it
+for the run alone; at a start each SQL connection takes the one staged for
+the node it points at, else its role's.
 """
 
 import asyncio
+import copy
 import os
 import signal
 import socket
@@ -31,6 +53,7 @@ import time
 import yaml
 
 from . import ConfigError
+from . import control
 from .cron import Cron
 from .drivers import DriverError
 from .generators import Sequences
@@ -241,9 +264,11 @@ async def run_plan(session, plan):
 
 
 class Scheduler:
-    def __init__(self, cfg, schedule, passwords, log, hostname=None, credentials=None):
+    def __init__(self, cfg, schedule, passwords, log, hostname=None, credentials=None, staged=None):
         self.cfg, self.schedule, self.passwords, self.log = cfg, schedule, passwords, log
         self.credentials = credentials or {}
+        self.staged = {}              # (connection, node) -> the password staged (v1.3)
+        self.last_used = {}           # (connection, node) -> the password it last used there
         self.hostname = hostname or socket.gethostname()
         self.stats = Stats()
         self.stats.start_time = time.time()
@@ -260,6 +285,24 @@ class Scheduler:
         self.job_pools = {}
         self.all_pools = []
         self.ctx = Context(Sequences(os.path.join(cfg["state"], "sequences.json") if cfg.get("state") else None))
+        self.live = control.LiveState.load(control.state_path(cfg))
+        self._gate = None             # the maintenance hold's event, set at maintenance-off
+        self.origin_hosts = {name: c.host for name, c in schedule.connections.items()}
+        for name, node in sorted(self.live.repointed.items()):
+            if name in schedule.connections:
+                schedule.connections[name].host = node
+            else:
+                print(f"gm-scheduler: repointed connection {name} is not in the schedule; left aside",
+                      file=sys.stderr, flush=True)
+        for (name, node), password in sorted((staged or {}).items()):
+            c = schedule.connections.get(name)
+            if c is None or c.http:
+                print(f"gm-scheduler: a password is staged for {name}, not an SQL connection of the "
+                      "schedule; left aside", file=sys.stderr, flush=True)
+                continue
+            self.staged[(name, node)] = password
+            if node == c.host:
+                c.password = password
 
     # --- files ---------------------------------------------------------------
     def load_files(self):
@@ -316,7 +359,19 @@ class Scheduler:
         (HTTP; None for a public endpoint)."""
         if c.http:
             return self.credentials.get(c.credential) if c.credential else None
-        return self.passwords.get(c.role)
+        return c.password if c.password is not None else self.passwords.get(c.role)
+
+    def resolve(self, c, node):
+        """(rule, password) a connection takes on `node` (capture W1 §1.6):
+        `staged`, the one staged for it; `last`, the one it last used there;
+        `current`, the one it uses now. The password as Connection.password
+        holds it (None: its role's); HTTP connections keep theirs."""
+        if not c.http:
+            if (c.name, node) in self.staged:
+                return "staged", self.staged[(c.name, node)]
+            if (c.name, node) in self.last_used:
+                return "last", self.last_used[(c.name, node)]
+        return "current", c.password
 
     def pool_for(self, pools, name):
         pool = pools.get(name)
@@ -327,16 +382,50 @@ class Scheduler:
             self.all_pools.append(pool)
         return pool
 
+    async def repoint(self, name, node):
+        """Points connection `name` at `node`, port and database kept, with
+        the password `resolve` gives (the one it leaves recorded as last
+        used on the node it leaves): when the host or the password changes,
+        its pools close (idle sessions now, busy ones after their call) and
+        the next session opens on `node`. Back on the schedule's own host,
+        the connection is no longer repointed. Returns (changed, rule)."""
+        c = self.schedule.connections[name]
+        rule, password = self.resolve(c, node)
+        old_host, old_secret = c.host, self.secret_for(c)
+        if not c.http:
+            if node != old_host:
+                self.last_used[(name, old_host)] = c.password
+            c.password = password
+        c.host = node
+        changed = node != old_host or self.secret_for(c) != old_secret
+        if node == self.origin_hosts.get(name):
+            self.live.repointed.pop(name, None)
+        else:
+            self.live.repointed[name] = node
+        self.live.save()
+        if changed:
+            for pool in list(self.all_pools):
+                if pool.connection is c:
+                    # a call that took this pool before the repoint (held by a hold
+                    # maintenance, or waiting for a session) opens its session on the
+                    # new host: with the password that goes with it
+                    pool.password = self.secret_for(c)
+                    if not pool.closing:
+                        await pool.close()
+            self.all_pools = [p for p in self.all_pools if not p.closing or p.size_open()]
+        return changed, rule
+
     async def close_pools(self):
         pools, self.all_pools = self.all_pools, []
         for pool in pools:
             await pool.close_all()
 
-    def make_plan(self, key, rng, connection=None):
+    def make_plan(self, key, rng, connection=None, entry=None):
         """The plan of one call of `key` on `connection` (a name), drawn now
         (so the draws keep their order); returns (plan, None) or (None,
-        error message)."""
-        entry = self.repo.get(key) if key in self.repo else None
+        error message). `entry`: the key's entry with a run's own options."""
+        if entry is None:
+            entry = self.repo.get(key) if key in self.repo else None
         if entry is None:
             return None, "the key is not in queries.yaml"
         if entry.kind == "script":
@@ -360,7 +449,38 @@ class Scheduler:
         fields += [(field, code), ("message", message)]
         self.log.write("error", *fields)
 
+    # --- the maintenance ---------------------------------------------------------
+    def open_gate(self):
+        """maintenance-off: the held calls proceed."""
+        gate, self._gate = self._gate, None
+        if gate is not None:
+            gate.set()
+
+    async def maintenance_refusal(self):
+        """None when a stream's call may go (at once, or once a `hold`
+        maintenance ends); the error's message when the maintenance refuses
+        it (`refuse`) or held it past its timeout (`hold`)."""
+        while True:
+            mode = self.live.maintenance
+            if mode is None:
+                return None
+            if mode == "refuse":
+                return "application in maintenance"
+            timeout = self.live.timeout
+            if self._gate is None:
+                self._gate = asyncio.Event()
+            try:
+                await asyncio.wait_for(self._gate.wait(), timeout)
+            except asyncio.TimeoutError:
+                return f"application in maintenance (held {timeout:g}s)"
+
     async def call(self, key, plan, pool, started):
+        if self.live.maintenance is not None:
+            refusal = await self.maintenance_refusal()
+            if refusal is not None:
+                self.stats.record(key, time.monotonic() - started, True, time.time())
+                self.record_error(key, "-", refusal)
+                return
         error = None
         try:
             async with pool.session() as session:
@@ -394,7 +514,9 @@ class Scheduler:
             at, need = next_arrival(t, need, rate_at, max(limit, t))
             await sleep_until(at)
             t = at
-            if need == 0.0:
+            if need == 0.0 and stream.initial_key in self.live.paused:
+                need = draw_need(rng, stream.arrivals)   # paused: no call, its minutes go on at calls=0
+            elif need == 0.0:
                 await slots.acquire()
                 now = time.time()
                 if now - at > 1.0:
@@ -439,8 +561,16 @@ class Scheduler:
             self.fire_job(job, nxt)
 
     def fire_job(self, job, due):
-        """Starts a run of `job` due at `due`, or skips it while the previous
-        run still goes (never queued). Returns the run's task or None."""
+        """Starts a run of `job` due at `due`, or skips it while the job is
+        held (never caught up at its release, O356), during a maintenance
+        (O357) or while the previous run still goes (never queued). Returns
+        the run's task or None."""
+        reason = ("held" if job.name in self.live.held
+                  else "maintenance" if self.live.maintenance is not None else None)
+        if reason is not None:
+            self.stats.job_skip(job.key, job.name, reason)
+            self.log.write("skip", ("job", job.name), ("key", job.key), ("at", instant(due)), ("reason", reason))
+            return None
         running = self.job_running.get(job.name)
         if running is not None and not running.done():
             self.stats.job_skip(job.key, job.name, "still-running")
@@ -451,27 +581,62 @@ class Scheduler:
         self.job_running[job.name] = task
         return task
 
-    async def job_run(self, job, due):
+    async def request_run(self, job, options=None, hosts=None):
+        """A run of `job` now, on request (control `run-job`): as its
+        fixed-time run, `trigger=request` on its lines, never skipped for a
+        hold or a maintenance; `options` merged into its key's for this run,
+        `hosts` ({connection: node}) pointing its connections elsewhere for
+        this run. Returns how it ended: ok, error or skipped."""
+        task = self.spawn(self.job_run(job, time.time(), "request", options, hosts), self.calls)
+        self.job_running[job.name] = task
+        return await task
+
+    def run_entry(self, job, options):
         entry = self.repo.get(job.key) if job.key in self.repo else None
+        if entry is not None and options:
+            entry = copy.copy(entry)
+            entry.options = {**entry.options, **options}
+        return entry
+
+    def moved(self, cname, hosts):
+        """The schedule's connection `cname`, or a copy on another node for
+        one run (`hosts`: {connection: node}), port and database kept."""
+        c = self.schedule.connections[cname]
+        if hosts and cname in hosts:
+            node = hosts[cname]
+            password = self.resolve(c, node)[1]
+            c = copy.copy(c)
+            c.host = node
+            c.password = password
+        return c
+
+    async def job_run(self, job, due, trigger=None, options=None, hosts=None):
+        tail = (("trigger", trigger),) if trigger else ()
+        entry = self.run_entry(job, options)
         if entry is not None and entry.kind == "script" and job.connections is not None:
-            return await self.script_run(job, entry, due)
+            return await self.script_run(job, entry, due, tail, hosts)
         rng = derive(self.schedule.seed, self.hostname, f"job:{job.name}:{int(due)}", self.started)
-        pool = self.pool_for(self.job_pools.setdefault(job.name, {}), job.connection)
+        if hosts and job.connection in hosts:
+            c = self.moved(job.connection, hosts)
+            pool = Pool(c, self.secret_for(c), self.hostname)
+            self.all_pools.append(pool)
+        else:
+            pool = self.pool_for(self.job_pools.setdefault(job.name, {}), job.connection)
         started = time.monotonic()
-        plan, problem = self.make_plan(job.key, rng)
+        plan, problem = self.make_plan(job.key, rng, entry=entry)
         if plan is None:
             self.stats.job_run(job.key, job.name)
-            self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "start"))
+            self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "start"), *tail)
             self.stats.record(job.key, 0.0, True, time.time())
             self.record_error(job.key, "-", problem, job=job.name)
             self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "end"), ("status", "error"),
-                           ("ms", "0.0"))
-            return
+                           ("ms", "0.0"), *tail)
+            return "error"
         try:
             async with pool.session() as session:
                 self.stats.job_run(job.key, job.name)
                 self.stats.touch({job.key}, time.time())
-                self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "start"))
+                self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "start"), *tail)
                 error, rows = None, 0
                 try:
                     rows = await run_plan(session, plan)
@@ -481,18 +646,23 @@ class Scheduler:
                 self.stats.record(job.key, latency, error is not None, time.time())
                 if error is None:
                     self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "end"), ("status", "ok"),
-                                   ("rows", rows), ("ms", f"{latency * 1000:.1f}"))
-                else:
-                    self.record_error(job.key, error.code, error.message, job=job.name)
-                    self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "end"),
-                                   ("status", "error"), ("sqlstate", error.code), ("ms", f"{latency * 1000:.1f}"))
+                                   ("rows", rows), ("ms", f"{latency * 1000:.1f}"), *tail)
+                    return "ok"
+                self.record_error(job.key, error.code, error.message, job=job.name)
+                self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "end"),
+                               ("status", "error"), ("sqlstate", error.code), ("ms", f"{latency * 1000:.1f}"), *tail)
+                return "error"
         except DriverError as exc:
             if not exc.connect:
                 raise
             self.stats.job_skip(job.key, job.name, "connection-refused")
             self.record_error(job.key, exc.code, exc.message, job=job.name)
             self.log.write("skip", ("job", job.name), ("key", job.key), ("at", instant(due)),
-                           ("reason", "connection-refused"))
+                           ("reason", "connection-refused"), *tail)
+            return "skipped"
+        finally:
+            if hosts and job.connection in hosts:
+                await pool.close_all()
 
     def declare_http_series(self):
         """Every script job's HTTP connection has its series, `<key>/<name>`,
@@ -518,25 +688,29 @@ class Scheduler:
                 pass  # the loop is gone: the program is stopping
         return on_call
 
-    async def script_run(self, job, entry, due):
+    async def script_run(self, job, entry, due, tail=(), hosts=None):
         """One run of a script key's job: its connections opened in a worker
         thread, then the call in another; the same run, skip and error
         lines as any job's (master spec 7.1); its HTTP calls logged and
-        counted on their own (v0.5)."""
+        counted on their own (v0.5). Returns ok, error or skipped."""
         started = time.monotonic()
+        schedule = self.schedule
+        if hosts:
+            schedule = copy.copy(self.schedule)
+            schedule.connections = {n: self.moved(n, hosts) for n in self.schedule.connections}
         try:
-            conns = await scripts.in_thread(scripts.open_connections, job.connections, self.schedule,
+            conns = await scripts.in_thread(scripts.open_connections, job.connections, schedule,
                                             self.passwords, self.hostname, self.credentials,
                                             self.http_recorder(job), name=f"gm-script-{job.name}")
         except DriverError as exc:
             self.stats.job_skip(job.key, job.name, "connection-refused")
             self.record_error(job.key, exc.code, exc.message, job=job.name)
             self.log.write("skip", ("job", job.name), ("key", job.key), ("at", instant(due)),
-                           ("reason", "connection-refused"))
-            return
+                           ("reason", "connection-refused"), *tail)
+            return "skipped"
         self.stats.job_run(job.key, job.name)
         self.stats.touch({job.key}, time.time())
-        self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "start"))
+        self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "start"), *tail)
         name = job.name
         outcome = await scripts.in_thread(scripts.call, entry.fn, conns, entry.options,
                                           lambda text: self.log.write_script(name, text),
@@ -546,12 +720,13 @@ class Scheduler:
         ms = f"{latency * 1000:.1f}"
         if outcome.ok:
             self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "end"), ("status", "ok"),
-                           ("rows", outcome.rows), ("ms", ms))
-            return
+                           ("rows", outcome.rows), ("ms", ms), *tail)
+            return "ok"
         self.record_error(job.key, outcome.value if outcome.field == "sqlstate" else "-", outcome.message,
                           job=job.name)
         self.log.write("run", ("job", job.name), ("key", job.key), ("phase", "end"), ("status", "error"),
-                       (outcome.field, outcome.value), ("ms", ms))
+                       (outcome.field, outcome.value), ("ms", ms), *tail)
+        return "error"
 
     # --- summaries -------------------------------------------------------------
     def current_keys(self):
@@ -632,6 +807,11 @@ class Scheduler:
         loop.add_signal_handler(signal.SIGHUP, self.reload)
         m = self.cfg["metrics"]
         server = await serve_metrics(self.stats, m["listen"], int(m["port"]), m["path"])
+        try:
+            control_server = await control.serve(control.Controller(self), control.socket_path(self.cfg))
+        except OSError as exc:
+            control_server = None
+            print(f"gm-scheduler: no control socket: {exc}", file=sys.stderr, flush=True)
         t0 = self.read_marker()
         for key in self.schedule.keys():
             self.stats.declare(key)
@@ -647,6 +827,8 @@ class Scheduler:
         await self.stop_event.wait()
         self.log.write("state", ("state", "stopping"))
         server.close()
+        if control_server is not None:
+            control_server.close()
         for task in list(self.tasks) + list(self.calls):
             task.cancel()
         await asyncio.gather(*self.tasks, *self.calls, return_exceptions=True)
@@ -659,12 +841,13 @@ def run(cfg, data, hostname=None):
     log = Log(cfg["log"])
     try:
         from .schedule import read_schedule
-        schedule, passwords, credentials = read_schedule(data)
+        staged = {}
+        schedule, passwords, credentials = read_schedule(data, staged)
     except ConfigError as exc:
         print(f"gm-scheduler: the schedule on standard input is not valid: {exc}", file=sys.stderr, flush=True)
         log.write("fatal", ("message", "the schedule is not valid; the game master reads why in the container's log"))
         return EXIT_INPUT
-    sched = Scheduler(cfg, schedule, passwords, log, hostname, credentials)
+    sched = Scheduler(cfg, schedule, passwords, log, hostname, credentials, staged)
     try:
         sched.repo, sched.jobs = sched.load_files()
     except ConfigError as exc:

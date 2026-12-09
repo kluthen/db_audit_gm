@@ -24,7 +24,7 @@ use utf8;
 use lib '/usr/local/lib/gm';
 use Fogbank qw(
     state_path load_state valid_name type_of money signed_money share gtime gday gib
-    storage_used seconds memory_size event_detail events_newest
+    storage_used seconds memory_size event_detail events_newest replication_words transfer_out_words
 );
 
 my $OUT = $ENV{GM_CONSOLE_DIR} || '/run/web-front/www/console';
@@ -365,11 +365,54 @@ ${rows}</tbody>
 </table>
 HTML
         $out .= "</section>\n";
+        $out .= replication_section($s);
     }
 
     $out .= request_forms($state, $s) if ($s->{write_policy} // '') eq 'fixable';
     $out .= "<section id=\"events\">\n<h2>Events</h2>\n" . events_table($state, $s->{name}) . "</section>\n";
     return $out;
+}
+
+# A managed server's Replication block (v1.3 master spec 6.5; capture W2
+# §2.7, §2.9 of specs/versions/v1.3/interfaces.md): the switch, the slot
+# bounds in force, the replication roles, the slots.
+sub replication_section {
+    my ($s) = @_;
+    my $r = replication_words($s);
+    my $out = "<section id=\"replication\">\n<h2>Replication</h2>\n";
+    return $out . "<p>Not reported yet.</p>\n</section>\n" unless $r;
+    $out .= '<p>Logical replication: <strong>' . h($r->{switch}) . "</strong></p>\n";
+    if (@{ $r->{bounds} }) {
+        $out .= "<p>Slot bounds in force:</p>\n<ul>\n"
+            . join('', map { sprintf "<li><code>%s = %s</code> %s</li>\n", h($_->[0]), h($_->[1]), h($_->[2]) }
+                   @{ $r->{bounds} })
+            . "</ul>\n";
+    }
+    my $rows = join '', map {
+        sprintf "<tr><td><code>%s</code></td><td><code>%s</code></td><td><code>%s</code></td><td>%s</td></tr>\n",
+            map { h($_) } @$_
+    } @{ $r->{roles} };
+    $out .= "<h3>Replication roles</h3>\n";
+    $out .= @{ $r->{roles} } ? <<HTML : "<p>No replication role.</p>\n";
+<table>
+<thead><tr><th>Role</th><th>Database</th><th>Destination</th><th>In use</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+    $rows = join '', map {
+        sprintf "<tr><td><code>%s</code></td><td>%s</td><td><code>%s</code></td><td>%s</td><td class=\"num\">%s</td><td>%s</td></tr>\n",
+            map { h($_) } @$_
+    } @{ $r->{slots} };
+    $out .= "<h3>Slots</h3>\n";
+    $out .= @{ $r->{slots} } ? <<HTML : "<p>No replication slot.</p>\n";
+<table>
+<thead><tr><th>Slot</th><th>Type</th><th>Database</th><th>Active</th><th class="num">Retained WAL</th><th>Status</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+HTML
+    return $out . "</section>\n";
 }
 
 # The forms of a `fixable` server (master spec 8.3; W2 §4.3): resize,
@@ -424,6 +467,24 @@ sub request_forms {
                 . qq{<span class="note">into <code>~/fogbank-logs/$name/</code> on the bastion</span>\n},
                 'Download');
         }
+        # v1.3 (W2 §2.4, §2.9): the replication role, its drop, a slot's drop.
+        $out .= $form->('replication-role',
+            qq{<label>Database <input name="database" $pattern></label>\n}
+            . qq{<label>Destination node <input name="destination" $pattern></label>\n}
+            . qq{<span class="note">its credentials land in <code>~/fogbank/$name/</code> on the bastion</span>\n},
+            'Create the replication role');
+        $out .= $form->('drop-replication-role',
+            qq{<label>Database <input name="database" $pattern></label>\n}, 'Drop the replication role');
+        my $r = ref $m->{replication} eq 'HASH' ? $m->{replication} : {};
+        my @slots = grep { ref $_ eq 'HASH' && valid_name($_->{slot}) }
+                    @{ ref $r->{slots} eq 'ARRAY' ? $r->{slots} : [] };
+        $out .= $form->('drop-slot',
+            (@slots
+                ? qq{<label>Slot <select name="slot" required>\n}
+                  . join('', map { sprintf qq{<option value="%s">%s</option>\n}, $_->{slot}, $_->{slot} } @slots)
+                  . qq{</select></label>\n}
+                : qq{<label>Slot <input name="slot" $pattern></label>\n}),
+            'Drop the slot');
     }
     return $out . "</section>\n";
 }
@@ -438,6 +499,11 @@ sub types_page {
             h($t->{name}), h($t->{label}), h($t->{cpu} // "\x{2014}"), h(memory_size($t->{memory_mib})),
             h(money($monthly->{vm}, $cur)), h(money($monthly->{'managed-db'}, $cur));
     }
+    my $egress = transfer_out_words($state);
+    $egress = defined $egress
+        ? "<section id=\"transfer-out\">\n<h2>Data transfer out</h2>\n<p>" . h($egress)
+          . ". Data moved off Fogbank is priced per GiB; into Fogbank, and between two Fogbank servers, it is free.</p>\n</section>"
+        : '';
     my $storage = '';
     for my $c (grep { ref $_ eq 'HASH' } @{ $state->{storage} }) {
         $storage .= sprintf "<tr><td>%s</td><td class=\"num\">%s</td></tr>\n", h($c->{class}),
@@ -462,6 +528,7 @@ ${rows}</tbody>
 ${storage}</tbody>
 </table>
 </section>
+$egress
 HTML
 }
 
@@ -564,6 +631,10 @@ HTML
         $rows .= sprintf "<tr><td>%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td><td class=\"num\">%s</td></tr>\n",
             ucfirst $d, h(money($v->{monthly}, $cur)), h(money($v->{spend}, $cur)), h(money($v->{forecast}, $cur));
     }
+    # v1.3 (master spec 8; W2 §2.9): data transfer out, its rate, never metered.
+    my $egress = ref $state->{transfer_out} eq 'HASH' ? $state->{transfer_out}{per_gib} : undef;
+    $rows .= sprintf "<tr><td>Data transfer out</td><td class=\"num\">%s a GiB</td><td class=\"num\" colspan=\"2\">none recorded this period</td></tr>\n",
+        h(money($egress, $cur)) if defined $egress && !ref $egress;
     $out .= <<HTML;
 <section id="by-dimension">
 <h2>By dimension</h2>

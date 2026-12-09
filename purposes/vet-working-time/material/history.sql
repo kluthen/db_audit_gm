@@ -33,10 +33,10 @@ SELECT g::date AS day, ((g::date + 1) + time '09:30') AT TIME ZONE s.tz AS start
 
 CREATE TEMP TABLE h_days AS
 SELECT x.day, x.staff_id, v.name AS staff_name, count(*)::int AS shifts,
-       round(coalesce(sum(extract(epoch FROM x.ends_at - x.starts_at)) FILTER (WHERE x.kind <> 'on-call'), 0) / 3600, 2)
+       round(coalesce(sum(extract(epoch FROM x.ends_at - x.starts_at)::numeric) FILTER (WHERE x.kind <> 'on-call'), 0) / 3600, 2)
          AS planned_hours,
-       round(coalesce(sum(extract(epoch FROM x.clocked_out_at - x.clocked_in_at)), 0) / 3600, 2) AS worked_hours,
-       round(coalesce(sum(extract(epoch FROM x.clocked_out_at - x.clocked_in_at)) FILTER (WHERE x.kind = 'night'), 0)
+       round(coalesce(sum(extract(epoch FROM x.clocked_out_at - x.clocked_in_at)::numeric), 0) / 3600, 2) AS worked_hours,
+       round(coalesce(sum(extract(epoch FROM x.clocked_out_at - x.clocked_in_at)::numeric) FILTER (WHERE x.kind = 'night'), 0)
              / 3600, 2) AS night_hours,
        count(*) FILTER (WHERE x.kind = 'on-call' AND x.clocked_in_at IS NOT NULL)::int AS call_outs
   FROM h_shifts x JOIN h_feeds f USING (day)
@@ -45,7 +45,7 @@ SELECT x.day, x.staff_id, v.name AS staff_name, count(*)::int AS shifts,
 
 CREATE TEMP TABLE h_rests AS
 SELECT d.day, d.staff_id, d.id AS shift_id, p.id AS previous_shift_id,
-       round(extract(epoch FROM d.clocked_in_at - p.clocked_out_at) / 3600, 2) AS rest_hours
+       round(extract(epoch FROM d.clocked_in_at - p.clocked_out_at)::numeric / 3600, 2) AS rest_hours
   FROM h_shifts d JOIN h_feeds f USING (day)
  CROSS JOIN h_settings s
   JOIN LATERAL (SELECT q.id, q.clocked_out_at FROM h_shifts q

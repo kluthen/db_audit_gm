@@ -17,7 +17,8 @@ use warnings;
 
 my %docs = ('README.md' => 'readme', 'story.md' => 'story', 'issues.md' => 'issues',
             'data-policy.md' => 'data-policy', 'partners.md' => 'partners',
-            'data-register.md' => 'data-register', 'network-overview.md' => 'network-overview');
+            'data-register.md' => 'data-register', 'network-overview.md' => 'network-overview',
+            'mapping-v1.md' => 'mapping-v1');
 my %status;
 if (@ARGV && $ARGV[0] ne '') {
     open(my $fh, '<', $ARGV[0]) or die "html-ids: $ARGV[0]: $!\n";

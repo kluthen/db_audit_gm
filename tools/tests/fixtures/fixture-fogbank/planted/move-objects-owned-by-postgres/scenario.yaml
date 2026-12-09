@@ -1,0 +1,16 @@
+# Overlay of fixture-fogbank for move-objects-owned-by-postgres (v1.3 build
+# plan chunk 7), merged by planted/merge.py after move-source: two tables
+# and a function of archive's shop given to postgres; db the target.
+# Hidden.
+fault_instances:
+  - id: m4
+    fault:
+      id: move-objects-owned-by-postgres
+      version: 0.1.0
+    node: archive
+    parameters:
+      database: shop
+      tables: orders,order_lines
+      functions: order_total
+      target: db
+    visibility: hidden

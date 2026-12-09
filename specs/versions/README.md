@@ -1,7 +1,7 @@
 # Roadmap
 
 The versions from the first milestone to the first release and beyond, as
-set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), and v1.4 and v1.5 on 2026-12-02 (D734, D735). Each version has its own page; a version's
+set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), v1.4 and v1.5 on 2026-12-02 (D734, D735), and v1.3 opened on 2026-12-08 (D840). Each version has its own page; a version's
 master spec lands in its folder when it is consolidated, and its page
 says when the owner approves it. Everything after
 v0.1 is draft.
@@ -15,12 +15,16 @@ v0.1 is draft.
 | [v0.5](v0.5/README.md) | Domain definition, the veterinary clinic franchise the worked example (D233): a procedure for defining a domain (D235), the clinic's domains (data models, producer profiles, scheduler scripts, purposes; D192) with its richer governance, round trips, and the bricks, faults, topology and monitoring it needs (D238), brick options among them, for `postgres` only (D236, D262); a post-mortem collection begun beside it (D234) | released 2026-11-14: release gate passed on 2026-11-13, G15 cleared (D475); merged into `main` (`a56e5ac`); its long-running checks [v1.0 gating](#v10-gating) (D314); [master spec](v0.5/master-spec.md) and [access model](v0.5/access-model.md); [release notes](v0.5/README.md#release-notes); working record archived in [archive/v0.5/](../archive/v0.5/README.md) |
 | [v0.6](v0.6/README.md) | The bastion as the players' main activity point: one game's web front with a home page linking every site (D480), a documentation website, the network overview handout (D483), general-use tooling; moved in from v0.5 (D233); no front above several games, no reporting tool (D480, D481). Fake aging, a second aging mode for quick games beside real aging (D489–D493; [master spec](v0.6/master-spec.md#9-fake-aging) 9) | released 2026-11-20: release gate passed, G11 cleared (D599–D601); merged into `main` (`fceda75`); its long-running checks [v1.0 gating](#v10-gating) (D509, D597, D598); [master spec](v0.6/master-spec.md) and [access model](v0.6/access-model.md); [release notes](v0.6/README.md#release-notes); working record archived in [archive/v0.6/](../archive/v0.6/README.md) |
 | [v0.7](v0.7/README.md) | The game assistant, a player-side helper with the player's access and no background, a coach (D545–D554); the GM and the assistant as agents for Claude Code and OpenCode (D559–D561); the repository played from in game mode, the GM's memory kept clean (D555–D557) | released 2026-11-22: `main` `530ca24`, the first game-mode `main`, published from `dev` `1463c44` and pushed (D616); release gate passed 2026-11-21 on `v0.7-rg` (D612–D615), merged into `dev` (`8877a20`); OpenCode's live rerun deferred, a [v1.0 gating](#v10-gating) candidate (D614, O305); [master spec](v0.7/master-spec.md) and [access model](v0.7/access-model.md) approved 2026-11-19 (D574); [release notes](v0.7/README.md#release-notes); working record archived in [archive/v0.7/](../archive/v0.7/README.md) |
-| [v1.0](v1.0/README.md) | First release: the full pipeline scenario, reached through v0.2–v0.7 | released 2026-11-24 on the owner's word: tag `v1.0` on `main` `2a310a4`, published from `dev` `1dae627` (D674); v0.1–v0.7 plus the bastion's open access, `bastion` 0.8.0 (D675), and the game assistant's revision (D676); no master spec, build plan or gate of its own, its [gating](#v10-gating) carried to v1.1's release gate; [release notes](v1.0/README.md#release-notes); archive after the junior week (2026-11-27) |
+| [v1.0](v1.0/README.md) | First release: the full pipeline scenario, reached through v0.2–v0.7 | released 2026-11-24 on the owner's word: tag `v1.0` on `main` `2a310a4`, published from `dev` `1dae627` (D674); v0.1–v0.7 plus the bastion's open access, `bastion` 0.8.0 (D675), and the game assistant's revision (D676); no master spec, build plan or gate of its own, its [gating](#v10-gating) carried to v1.1's release gate, then dropped (D838); [release notes](v1.0/README.md#release-notes); archive after the junior week (2026-11-27) |
 | [v1.1](v1.1/README.md) | Fogbank Cloud, the fictional cloud provider: servers with types, a managed database, the console and its budget page, capacity and cost faults (D625, D643) | master spec, access model and build plan approved 2026-11-24 (D678); building, wave by wave, from `dev` |
-| [v1.2](v1.2/README.md) | Several versions of a tool (a brick's engines, PostgreSQL 13 first), the players' control panel (requests to the customer's teams, buttons the GM's choice), change missions (measured downtime; replication set-up, a major upgrade, a schema-to-schema migration) (D644–D673, D677) | [master spec](v1.2/master-spec.md) and [access model](v1.2/access-model.md) approved 2026-11-24 (D670), kept as approved (D677); builds after v1.1, its build plan not written (D673; [overlaps with v1.1](v1.2/README.md#v12-against-v11-overlaps-and-changes-proposed-to-v12)) |
-| v1.3 | Provider moves are to be discussed there (D677) | not opened |
-| v1.4 | PL/pgSQL, an optional module at the GM's or the initiator's choice (D734, D736): server-side code in the customer's systems, as usage (players meet it, read it, measure it, edit or create some to fix things, D738) and as failure points, planted as faults; trusted languages only, Oracle-heritage code in its trusted forms (D737); tests short, on the short traps (D739); a full scenario around it later | **consolidated 2026-12-02, awaiting the owner's approval**, on branch `v1.4-spec`: [v1.4's page](v1.4/README.md), its master spec, access model and trap catalogue (D885–D888, D756–D758, O336 closed); builds after v1.2; no build plan yet |
-| v1.5 | Other databases and data-pipeline tools: MySQL (designed in [v1.2](v1.2/master-spec.md) 14, D654, D672), TimescaleDB and columnar databases (from D47's list), Kafka and the like, dbt and the like (D735) | not opened; research on branch `research/v1.5-engines` |
+| [v1.2](v1.2/README.md) | Several versions of a tool (a brick's engines, PostgreSQL 13 first), the players' control panel (requests to the customer's teams, buttons the GM's choice), change missions (measured downtime; replication set-up, a major upgrade, a schema-to-schema migration) (D644–D673, D677) | [master spec](v1.2/master-spec.md) and [access model](v1.2/access-model.md) approved 2026-11-24 (D670), kept as approved (D677); builds after v1.1; its overlaps re-read against v1.1 as built (D766–D772) and its [build plan](v1.2/build-plan.md) drafted 2026-12-03, awaiting the owner's approval |
+| [v1.3](v1.3/README.md) | Provider moves: a live database moved between self-managed PostgreSQL and Fogbank's managed database, either way, as a change mission; Fogbank's way out by logical replication behind a switch and a provider-made replication role; the application team's new password through the panel; egress as a planning figure (D677, D840–D853, D855) | opened 2026-12-08 on the owner's ruling (D840–D852); [master spec](v1.3/master-spec.md), [access model](v1.3/access-model.md) and [trap catalogue](v1.3/trap-catalogue.md) consolidated the same day on branch `v1.3-spec`, approved under the owner's delegation (D856, D857); builds first (D851); its [build plan](v1.3/build-plan.md) approved under the owner's delegation (D858) |
+| [v1.4](v1.4/README.md) | PL/pgSQL, an optional module at the GM's or the initiator's choice (D734, D736): server-side code in the customer's systems, as usage (players meet it, read it, measure it, edit or create some to fix things, D738) and as failure points, planted as faults; trusted languages only, Oracle-heritage code in its trusted forms (D737); tests short, on the short traps (D739); a full scenario around it later | **consolidated 2026-12-02, awaiting the owner's approval**, on branch `v1.4-spec`: [v1.4's page](v1.4/README.md), its master spec, access model and trap catalogue (D885–D888, D756–D758, O336 closed); **builds after v1.3** (D851): `dev` merged in on 2026-12-09 and the spec brought in line with v1.3 as built; no build plan yet |
+| v1.5 | Data pipelines around PostgreSQL (research `research/v1.5-engines`) | master spec consolidated on branch `v1.5-spec`, awaiting the owner's approval; **builds after v1.4** and rebases on v1.3 (D851) |
+
+**Build order (D851)**: v1.3, then v1.4, then v1.5. The v1.5 page and
+its decisions live on its branch until it rebases on v1.3; v1.4's
+arrive with branch `v1.4-spec`.
 
 **Beyond v1.0**:
 
@@ -113,10 +117,10 @@ replications, etc)."
 
 | Exercise | What the players do | Builds on |
 |---|---|---|
-| **A report on a spawned instance** | "run March's report now" on an instance spawned for the occasion, so the live setup is barely disturbed; possibly in v0.6, more probably v1.0 or after (D269); from v1.2 run on demand through the control panel on a node the scenario names, the spawned instance waiting for the provider (D665) | v0.5's periodic reports, their past periods planted (D265) |
+| **A report on a spawned instance** | "run March's report now" on an instance spawned for the occasion, so the live setup is barely disturbed; possibly in v0.6, more probably v1.0 or after (D269); from v1.2 run on demand through the control panel on a node the scenario names, the spawned instance waiting for the provider (D665), now for server lifecycle, a later version of its own (D852) | v0.5's periodic reports, their past periods planted (D265) |
 | **Major-version upgrades** | PostgreSQL from one major version to the next | v1.2: PostgreSQL 13 to 19, four methods, the pair image for `pg_upgrade` (D645, D656) |
 | **Hotfixes** | applying a minor release or a patch to a running setup | the bricks' pinned versions (formats.md, "Versions and pins"); after v1.2's engines |
-| **Moving providers** | migrating a database from one provider to another | the fictional cloud provider (D205, above): its managed database one end of a move, a self-hosted `postgres` node the other; the provider comes in v1.1 (branch `v1.1-fogbank-spec`); provider moves to be discussed at v1.3 (D671, D677; research `research/fake-cloud`, `specs/research/fake-cloud/`) |
+| **Moving providers** | migrating a database from one provider to another | the fictional cloud provider (D205, above): its managed database one end of a move, a self-hosted `postgres` node the other; the provider comes in v1.1 (branch `v1.1-fogbank-spec`); provider moves are [v1.3](v1.3/README.md), both directions, the target pre-provisioned and the source retired by a report (D671, D677, D840–D843; research `research/provider-moves`, `specs/research/provider-moves/`) |
 | **Setting up replication** | building a standby and its replication themselves | v0.5's replication, a standby mode of `postgres` the seed sets up (D250); setting it up becomes the exercise; v1.2's first change mission (D651) |
 
 The spawned instance and the provider meet: once a node's type and
@@ -197,8 +201,9 @@ standing item of every release gate (D193). v0.3's gate ran one, and it
 passed. None is planned before v1.0; whether v1.0's gate has one is
 decided when that gate is planned. In the owner's words: "it need to
 stay ponctual and not a regular thing. it takes too much time." v1.0
-was released without a gate of its own (D674): the question is v1.1's
-release gate's now (O311).
+was released without a gate of its own (D674), and its gating list,
+carried to v1.1's release gate, was dropped on 2026-12-07 (D838,
+closing O311): no aged run is owed.
 
 The gates of v0.4, v0.5 and v0.6 rely on the shorter checks, as v0.3
 defines them ([master spec](v0.3/master-spec.md) 11 and 8.5): the smoke
@@ -224,6 +229,12 @@ is not run in v0.5. Its long-running checks join the list below, under
 "v0.5's additions".
 
 ### v1.0 gating
+
+**Dropped on 2026-12-07** (D838, the owner: "drop the v1.0 gating
+list"): v1.1's release gate, the joint test with v1.2, ran none of the
+items below, and no later gate owes them. O305, O306 and O310–O312 are
+closed with it; O232, O249 and O270 stay open on their own triggers.
+The list is kept below as the record of what was dropped.
 
 **Carried to v1.1's release gate** (D674): v1.0 was tagged on the
 owner's word on 2026-11-24 with none of the checks below run and the

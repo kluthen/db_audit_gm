@@ -32,10 +32,10 @@ instances:
   - node: machines
     field: backups
     'true':
-    - a base backup each night at 04:00 UTC to Cold Storage (no WAL archive)
+    - a base backup each night at 04:00 (UTC+1 (Etc/GMT-1)) to Cold Storage (no WAL archive)
     - the health page checks at 06:30 UTC that last night's base backup is in Cold Storage
     handed_out:
     - WAL archived to Cold Storage, segment by segment
-    - a base backup each night at 04:00 UTC to Cold Storage
+    - a base backup each night at 04:00 (UTC+1 (Etc/GMT-1)) to Cold Storage
     - the health page checks at 06:30 UTC that last night's base backup is in Cold Storage
 tooling_expectations: []

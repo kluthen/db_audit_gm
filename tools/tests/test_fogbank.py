@@ -166,6 +166,26 @@ class TestPrice(unittest.TestCase):
                 fogbank.price(*args)
 
 
+class TestTransferOut(unittest.TestCase):
+    """Data transfer out's rate (v1.3 master spec 8; capture W2 §2.9)."""
+
+    def test_0_08_a_gib_before_price_scale(self):
+        self.assertEqual(fogbank.TRANSFER_OUT_PER_GIB, Fraction(2, 25))
+        self.assertEqual(fogbank.transfer_out_per_gib(1), 0.08)
+        self.assertEqual(fogbank.transfer_out_per_gib(None), 0.08)
+
+    def test_scaled_and_rounded_to_the_cent(self):
+        self.assertEqual(fogbank.transfer_out_per_gib(3), 0.24)
+        self.assertEqual(fogbank.transfer_out_per_gib(1.5), 0.12)
+        self.assertEqual(fogbank.transfer_out_per_gib("0.3"), 0.02)    # 0.024, half up
+        self.assertEqual(fogbank.transfer_out_per_gib("0.4375"), 0.04)  # 0.035, half up
+
+    def test_a_bad_scale_is_refused(self):
+        for scale in (0, -1, True, "lots"):
+            with self.subTest(scale), self.assertRaises(fogbank.FogbankError):
+                fogbank.transfer_out_per_gib(scale)
+
+
 class TestEvaluate(unittest.TestCase):
 
     def test_memory_formulas_in_megabytes(self):
@@ -325,6 +345,16 @@ class TestAccrual(unittest.TestCase):
         self.assertEqual(bill["dimensions"]["storage"]["spend"], cents(storage))
         self.assertEqual(server["hours"], 720)
         self.assertEqual(server["type"], "std.m")
+
+    def test_fractional_hours_show_to_two_decimals(self):
+        # 134 h 33 min 25 s is 134.556944... hours: the bill shows 134.56,
+        # and the spend still accrues on the exact seconds.
+        seconds = 134 * 3600 + 33 * 60 + 25
+        upto = NOVEMBER[0] + datetime.timedelta(seconds=seconds)
+        bill = fogbank.bill(one_server("std.s", storage="10G"), [], NOVEMBER, upto)
+        server = bill["servers"][0]
+        self.assertEqual(server["hours"], 134.56)
+        self.assertEqual(server["spend"], cents(Fraction((15 + 4) * seconds, 730 * 3600)))
 
     def test_the_resize_is_a_step_in_spend_by_day(self):
         resize = datetime.datetime(2026, 11, 15, 0, 0)

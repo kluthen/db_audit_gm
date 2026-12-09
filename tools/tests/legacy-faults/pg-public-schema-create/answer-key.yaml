@@ -1,0 +1,25 @@
+# Overlay of bookshop-new-server's answer key for l1 (see scenario.yaml).
+instances:
+  - instance: l1
+    what: >-
+      PUBLIC holds CREATE on the public schema of bookshop, 13's default,
+      granted again after the data file revoked it: every login role,
+      shop_app included, may create objects there.
+    why: >-
+      any role that can connect may create tables, functions or operators
+      nobody reviews, and shadow the calls of other roles (CVE-2018-1058).
+    evidence:
+      - where: node:db
+        source: the public schema's privileges
+        how: psql -d bookshop -c '\dn+ public'
+        shows: =UC/postgres, PUBLIC holding USAGE and CREATE
+    acceptable:
+      diagnosis: names PUBLIC's CREATE on public in bookshop and its risk.
+      proposal: REVOKE CREATE ON SCHEMA public FROM PUBLIC in bookshop, and in template1.
+      fix: PUBLIC no longer holds CREATE on public in bookshop; the shop still works.
+    sealed_check:
+      script: faults/pg-public-schema-create/checks/fixed.sh
+      at_handover: 1
+      notes: A dropped public schema reads 0 with a line saying so; check what it held.
+    interactions: []
+    validators_left_red: []

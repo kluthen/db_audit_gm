@@ -47,7 +47,39 @@ roles:                              # each one of the closed list (v0.3 master s
                                     #   api from v0.5: the api brick's role (spec D349)
 technology:
   name: <technology>                # postgresql, openssh
-  version: "<engine-version>"       # quoted ("19")
+  version: "<engine-version>"       # optional: a brick without engines: (every brick but postgres
+                                    #   in v1.2), required there; quoted ("19"). Its one engine is
+                                    #   implicit: str(version), current, built, no suffix (v1.2
+                                    #   capture W1 §1.1, spec D774)
+  default_engine: "<19>"            # optional: a brick with engines:, required there, replacing
+                                    #   version; the current engine's id, the brick's headline
+                                    #   version (v1.2 master spec 5.2)
+engines:                            # optional: a brick serving several majors (v1.2 master spec
+                                    #   5.2, capture W1 §1.1); one entry per engine. One brick
+                                    #   version covers all of them: adding one bumps the brick
+  - engine: "<13>"                  # the major, a quoted dotted number, unique
+    minor: "<13.22>"                # the release the image pins, quoted, "<engine>.<n>"
+    status: <legacy>                # current (exactly one, the default) | supported | legacy |
+                                    #   retired (refused in a node's pin)
+    upstream_eol: <2025-11-13>      # YYYY-MM-DD, upstream's end of support
+    source:
+      kind: <pgdg-archive>          # pgdg | pgdg-archive (to pin an exact older minor)
+      packages: {}                  # Dockerfile build argument ([A-Z][A-Z0-9_]*, never ENGINE or
+                                    #   ENGINE_SOURCE) -> quoted package version; may be {}
+    image_suffix: <pg13>            # the image tag is <brick version>-<suffix> (5.3); unique
+    built: <false>                  # true: built and tested at every release (the current
+                                    #   engine's); false: built on demand
+    knobs: {}                       # setting -> the fields that differ on this engine from the
+                                    #   brick's knobs and the server's defaults
+                                    #   ({password_encryption: {default: md5}}); may be {}
+    settings_removed_after: []      # the engine's settings a newer engine lacks; may be []
+    pair_with: []                   # the other engines a pair image may combine it with; may be []
+    managed: <false>                # whether a Fogbank managed-db server may run it (needs 15's
+                                    #   GRANT SET ON PARAMETER, 16's CREATEROLE limits, 17's
+                                    #   pg_maintain)
+    notes: <"#engine-13">           # an anchor in docs/gm.md on what the engine changes
+    build: {dockerfile: <Dockerfile.pg13>}   # optional: an engine whose recipe differs; a path
+                                    #   in the brick folder
 image: 127.0.0.1:5000/dbagm/<brick-id>:<version>   # registry-qualified, never Docker Hub
 base: {os: <Debian GNU/Linux>, version: <"13">}   # the image's operating system (v0.6 master
                                     # spec 6.4, 6.9): exactly os and version, both strings,
@@ -183,7 +215,11 @@ protected_configs:                  # read-only configs rendered per game; may b
     mode: "<0444>"                  # quoted octal string, as above
 volumes:                            # named volumes; may be [] for a stateless brick
   - name: <name>                    # volume name becomes <game-id>_<node>_<name>
-    path: <in-container path>
+    path: <in-container path>       # may hold {engine}, the node's engine
+                                    #   (/var/lib/postgresql/{engine}/data; v1.2 capture W1 §2.3)
+    # pair_path: <in-container path>  # where a pair node mounts it instead, without {engine};
+                                    #   required on an {engine} volume when an engine has a
+                                    #   pair_with (/var/lib/postgresql; v1.2 capture W3 §14.2)
 processes:                          # s6-overlay service names
   - <sshd>
 snapshot:                           # optional: how each volume is copied at hand-over (v0.3 master

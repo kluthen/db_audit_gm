@@ -3,7 +3,9 @@
 Raw notes taken during the week (2026-11-23 to 27), the owner's comments
 and what the dev session saw, to be parsed after the week into issues,
 decisions and the gating digest ([gating-junior-week.md](gating-junior-week.md)).
-Not a register: nothing here is settled until it is parsed.
+Not a register: nothing here is settled until it is parsed. v1.0's
+gating list was dropped on 2026-12-07 (D838): no gating digest is
+owed, and the notes feed issues and decisions only.
 
 ## Monday 2026-11-23, Pellow Leisure, new server (static)
 

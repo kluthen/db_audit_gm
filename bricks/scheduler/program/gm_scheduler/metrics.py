@@ -4,6 +4,10 @@ endpoint (master spec 7.1; capture W1 item 7; names: W1-y).
 A call counts in the UTC minute it ends in. A key appears in a minute's
 summary when a stream had it as its key during that minute (zeros
 included) or a call of it ended in that minute (a job's run included).
+v1.2 (master spec 7.4; panel-interfaces.md 6.4): every `summary` and
+`key` line ends with `error_seconds=N`, the seconds of that minute (0 to
+60) in which at least one of its calls ended in error; the summary's
+counts a second once whatever the keys.
 
 Endpoint: HTTP on port 9120, `GET /metrics`, Prometheus text format 0.0.4:
 
@@ -60,7 +64,7 @@ class KeyTotals:
 class Stats:
     def __init__(self):
         self.totals = {}
-        self.minutes = {}       # minute start -> {key: [calls, errors, [latencies]]}
+        self.minutes = {}       # minute start -> {key: [calls, errors, [latencies], {error seconds}]}
         self.touched = {}       # minute start -> {keys}
         self.job_runs = {}      # (key, job) -> n
         self.job_skips = {}     # (key, job, reason) -> n
@@ -85,10 +89,12 @@ class Stats:
         for i, b in enumerate(BUCKETS):
             if latency <= b:
                 t.buckets[i] += 1
-        m = self.minutes.setdefault(minute_start(ts), {}).setdefault(key, [0, 0, []])
+        m = self.minutes.setdefault(minute_start(ts), {}).setdefault(key, [0, 0, [], set()])
         m[0] += 1
         m[1] += 1 if error else 0
         m[2].append(latency)
+        if error:
+            m[3].add(int(ts))
 
     def job_run(self, key, job):
         self.declare(key)
@@ -110,15 +116,18 @@ class Stats:
         label = minute_label(minute)
         total_calls = sum(v[0] for v in per_key.values())
         total_errors = sum(v[1] for v in per_key.values())
+        error_seconds = set().union(*(v[3] for v in per_key.values()))
         lines = [("summary", [("minute", label), ("keys", len(keys)),
-                              ("calls", total_calls), ("errors", total_errors)])]
+                              ("calls", total_calls), ("errors", total_errors),
+                              ("error_seconds", len(error_seconds))])]
         for key in sorted(keys):
-            calls, errors, lat = per_key.get(key, [0, 0, []])
+            calls, errors, lat, seconds = per_key.get(key, [0, 0, [], set()])
             lat = sorted(lat)
             lines.append(("key", [("minute", label), ("key", key), ("calls", calls), ("errors", errors),
                                   ("p50_ms", fmt_ms(percentile(lat, 50))),
                                   ("p95_ms", fmt_ms(percentile(lat, 95))),
-                                  ("p99_ms", fmt_ms(percentile(lat, 99)))]))
+                                  ("p99_ms", fmt_ms(percentile(lat, 99))),
+                                  ("error_seconds", len(seconds))]))
         return lines
 
     def prometheus(self):

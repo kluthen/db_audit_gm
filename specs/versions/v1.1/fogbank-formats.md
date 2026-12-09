@@ -7,7 +7,7 @@ what [fogbank-cloud.md](fogbank-cloud.md),
 [fogbank-managed-db.md](fogbank-managed-db.md) and
 [fogbank-console.md](fogbank-console.md) need of the formats, written so
 the example scenario
-[`skerrow-ferries-cloud`](skerrow-ferries-cloud/scenario.yaml)
+[`skerrow-ferries-cloud`](../../../scenarios/skerrow-ferries-cloud/scenario.yaml)
 can use it. At consolidation it becomes the master spec's format
 section, and the `scenario-format` skill's templates follow at the build.
 

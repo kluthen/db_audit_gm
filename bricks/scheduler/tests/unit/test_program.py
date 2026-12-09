@@ -393,8 +393,9 @@ class TestProgram(ProgramRun):
             self.assertLessEqual(calendar.timegm(time.strptime(summary[:20], "%Y-%m-%dT%H:%M:%SZ")) - boundary, 10)
             keys = [l for l in log if f" key minute={minute} " in l]
             self.assertEqual([l.split(" key=")[1].split()[0] for l in keys], ["orders.insert-v2", "slow.hold"])
-            self.assertRegex(keys[0], r"calls=[1-9][0-9]* errors=0 p50_ms=[0-9.]+ p95_ms=[0-9.]+ p99_ms=[0-9.]+$")
-            self.assertRegex(keys[1], r"key=slow.hold calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=-$")
+            self.assertRegex(keys[0], r"calls=[1-9][0-9]* errors=0 p50_ms=[0-9.]+ p95_ms=[0-9.]+ p99_ms=[0-9.]+ "
+                                      r"error_seconds=0$")
+            self.assertRegex(keys[1], r"key=slow.hold calls=0 errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0$")
             m = self.metrics()
             self.assertIn("scheduler_running 1\n", m)
             self.assertRegex(m, r'scheduler_calls_total\{key="orders.insert-v2"\} [1-9]')

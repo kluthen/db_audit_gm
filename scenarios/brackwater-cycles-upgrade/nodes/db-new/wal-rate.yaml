@@ -1,0 +1,7 @@
+# The WAL rate of node db-new (v0.6 master spec 9.9 fix 4; capture W2 item 11):
+# gmctl clean-restart pads a fake game's WAL to a day's worth, 24 times
+# bytes_per_hour. Beside the node's seed files, never mapped into it.
+source: >-
+  estimated: db-new is empty and takes no writes before the hand-over, so
+  its WAL is the server's own idle trickle (about 1 MB an hour); not measured
+bytes_per_hour: 1000000

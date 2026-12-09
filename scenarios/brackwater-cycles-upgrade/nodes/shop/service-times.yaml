@@ -1,0 +1,19 @@
+# Service times of Brackwater Cycles' hire site (v0.6 master spec 9.7;
+# capture W1 item 9): the database's work for one call, in seconds,
+# lognormal (median, sigma of its logarithm), read by gmctl fill from this
+# folder, never a seed file, never on a node. Every key the node runs, its
+# streams' and its jobs'; stock.recount's median is less its transaction's
+# 20 s hold (queries.yaml).
+source: >-
+  medians measured in the 15-minute real tail of a short fake game of this
+  scenario (v1.2 chunk 15's scripted run, armenelos, 2026-12-04 15:45 to
+  16:00 UTC): the median of each key's per-minute p50 (stock.recount's less
+  its 20 s hold); sigmas, and days.close (no run in the tail), estimated
+  from skerrow-ferries-cloud's booking-app keys of the same shape (v1.1 wave
+  4's gate, run A), to be measured in a longer run
+keys:
+  rentals.create: {median: 0.0044, sigma: 0.1}
+  rentals.lookup: {median: 0.0019, sigma: 0.15}
+  bikes.search: {median: 0.0012, sigma: 0.15}
+  days.close: {median: 0.02, sigma: 0}
+  stock.recount: {median: 0.030, sigma: 0}

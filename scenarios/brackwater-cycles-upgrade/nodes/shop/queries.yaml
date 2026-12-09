@@ -1,0 +1,53 @@
+# Query repository of Brackwater Cycles' hire site (master spec 7.1;
+# template: .claude/skills/scenario-format/templates/queries.yaml).
+queries:
+  rentals.create:                    # a booking: the rental, then the station's count, one transaction
+    transaction: {isolation: read committed}
+    steps:
+      - sql: >-
+          INSERT INTO rentals (bike_id, customer_id, starts_at, hours, price)
+          VALUES (%(bike)s, %(customer)s, %(now)s, %(hours)s, %(hours)s * 8.50)
+        params:
+          bike: {int: [1, 240]}
+          customer: {int: [1, 4000]}
+          now: {now: utc}
+          hours: {int: [1, 6]}
+      - sql: >-
+          UPDATE stock SET available = greatest(available - 1, 0)
+          WHERE station_id = %(station)s AND model = %(model)s
+        params:
+          station: {int: [1, 4]}
+          model: {choice: [city, trekking, e-bike, tandem]}
+  rentals.lookup:                    # a customer's rentals
+    - sql: >-
+        SELECT id, bike_id, starts_at, hours, price FROM rentals
+        WHERE customer_id = %(customer)s ORDER BY starts_at DESC LIMIT 20
+      params: {customer: {int: [1, 4000]}}
+      weight: 1
+  bikes.search:                      # what a station has
+    - sql: >-
+        SELECT s.name, k.model, k.available FROM stock k JOIN stations s ON s.id = k.station_id
+        WHERE k.station_id = %(station)s
+      params: {station: {int: [1, 4]}}
+      weight: 3
+    - sql: SELECT id, model, hourly FROM bikes WHERE station_id = %(station)s AND model = %(model)s
+      params:
+        station: {int: [1, 4]}
+        model: {choice: [city, trekking, e-bike, tandem]}
+      weight: 1
+  days.close:                        # the night's totals
+    sql: >-
+      INSERT INTO daily_totals (day, rentals, revenue)
+      SELECT current_date - 1, count(*), coalesce(sum(price), 0) FROM rentals
+      WHERE starts_at >= current_date - 1 AND starts_at < current_date
+      ON CONFLICT (day) DO NOTHING
+  stock.recount:                     # the stations' counts, from the bikes not out on hire
+    transaction: {isolation: read committed, hold: 20s}
+    steps:
+      - sql: >-
+          UPDATE stock k SET available = c.n, counted_at = now()
+          FROM (SELECT b.station_id, b.model, count(*) AS n FROM bikes b
+                WHERE NOT EXISTS (SELECT 1 FROM rentals r WHERE r.bike_id = b.id
+                                  AND now() BETWEEN r.starts_at AND r.starts_at + r.hours * interval '1 hour')
+                GROUP BY b.station_id, b.model) c
+          WHERE k.station_id = c.station_id AND k.model = c.model

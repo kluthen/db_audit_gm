@@ -1,0 +1,254 @@
+#!/usr/bin/perl
+# render-panel (DO NOT TAMPER): the control panel's page and the home's
+# announcements (v1.2 master spec 6.6, 7; access model 7; capture W2 §9 of
+# specs/versions/v1.2/panel-interfaces.md), run as root by the s6 service
+# `panel`. From the state file /run/panel/state.json, which holds nothing
+# the players may not see, it writes:
+#   /run/web-front/www/panel/index.html   /panel/, in a game with a panel
+#       (its `"panel": true`): one card per team, its buttons with their
+#       label and description, greyed with the reason when not available,
+#       a confirmation asked once, a choice from its list; the team's
+#       running action with its text, start time and a spinner; above
+#       them the state and since when, below them the history;
+#   /run/web-front/www/index.html         the home, from the entrypoint's
+#       copy /run/gm/home.html, the scheduled handouts delivered announced
+#       at its top in place of its marker (none: the copy unchanged);
+# each through a temporary file moved into place, root:www-data 0440.
+#   render-panel          renders once; exit 1 when it cannot
+#   render-panel --loop   renders, then again at every change of the state
+#                         file (polled each second) and every 60 s (the
+#                         service's mode)
+# GM_PANEL_STATE, GM_WEB_WWW, GM_HOME_TEMPLATE and GM_PAGES_SH point
+# elsewhere for a test run off the bastion; the service sets none of them.
+use strict;
+use warnings;
+use utf8;
+use lib '/usr/local/lib/gm';
+use Panel qw(
+    state_path load_state has_panel valid_name team_named gtime hhmm choice_text origin_words
+    status_words history_newest
+);
+
+my $WWW = $ENV{GM_WEB_WWW} || '/run/web-front/www';
+my $HOME_TEMPLATE = $ENV{GM_HOME_TEMPLATE} || '/run/gm/home.html';
+my $PAGES = $ENV{GM_PAGES_SH} || '/usr/local/lib/gm/pages.sh';
+my $MARKER = "<!-- gm:announcements -->\n";
+my $WWW_GID = getgrnam('www-data');
+my $PERIOD = 60;
+my $REFRESH = 15;      # seconds, the page's own reload while an action runs
+
+# The panel's own rules, after the bastion's stylesheet (pages.sh).
+my $CSS = <<'CSS';
+header.console nav { margin: 0.4rem 0 0; }
+header.console nav a { margin-right: 1rem; }
+header.console nav a[aria-current] { color: var(--fg); font-weight: 600; text-decoration: none; }
+p.state { font-size: 1.15rem; font-weight: 600; }
+div.button { border-top: 1px solid var(--line); padding: 0.4rem 0 0.6rem; }
+div.button h3 { margin: 0.5rem 0 0.2rem; }
+div.button p { margin: 0.2rem 0; }
+div.button form { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0.4rem 0; }
+div.button button, div.button select, details.confirm summary { font: inherit; }
+div.button button[disabled] { opacity: 0.5; cursor: not-allowed; }
+details.confirm summary { cursor: pointer; display: inline-block; padding: 0.1rem 0.6rem;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--code); }
+details.confirm p.confirm { font-weight: 600; }
+.reason, .once { color: var(--muted); }
+p.running { font-weight: 600; }
+.spinner { display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.4em; vertical-align: -0.1em;
+  border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+CSS
+
+sub h {
+    my ($s) = @_;
+    $s = '' unless defined $s;
+    $s =~ s/&/&amp;/g;
+    $s =~ s/</&lt;/g;
+    $s =~ s/>/&gt;/g;
+    $s =~ s/"/&quot;/g;
+    return $s;
+}
+
+# The head and foot of a page, from pages.sh (the bastion's style).
+sub frame {
+    open my $fh, '-|', 'sh', '-c', '. "$1" && page_open "$2" "" "$3" && printf "@@BODY@@\n" && page_close',
+        'sh', $PAGES, h("Control panel"), $CSS
+        or die "cannot run pages.sh: $!\n";
+    my $text = do { local $/; <$fh> };
+    close $fh or die "pages.sh failed\n";
+    utf8::decode($text);
+    my ($open, $close) = split /\@\@BODY\@\@\n/, $text, 2;
+    die "pages.sh gave no page\n" unless defined $close;
+    return ($open, $close);
+}
+
+sub put_file {
+    my ($path, $html) = @_;
+    my $tmp = "$path.tmp";
+    open my $fh, '>:encoding(UTF-8)', $tmp or die "cannot write $tmp: $!\n";
+    print {$fh} $html or die "cannot write $tmp: $!\n";
+    close $fh or die "cannot write $tmp: $!\n";
+    if ($> == 0) {
+        chown 0, $WWW_GID // 0, $tmp or die "cannot chown $tmp: $!\n";
+    }
+    chmod 0440, $tmp or die "cannot chmod $tmp: $!\n";
+    rename $tmp, $path or die "cannot move $tmp: $!\n";
+}
+
+# --- the page's parts ---------------------------------------------------------
+sub state_section {
+    my ($state) = @_;
+    my $s = $state->{state};
+    my $out = '';
+    if (ref $s eq 'HASH') {
+        my $since = defined $s->{since} && !ref $s->{since} ? ', since ' . h(gtime($s->{since})) : '';
+        $out .= qq{<section id="state">\n<h2>State</h2>\n<p class="state">} . h($s->{name}) . "$since</p>\n";
+    } else {
+        $out .= qq{<section id="state">\n<h2>State</h2>\n};
+    }
+    $out .= $state->{accepting}
+        ? "<p class=\"note\">Each team takes one request at a time. A greyed button says why it is not available.</p>\n"
+        : "<p class=\"note\">The panel takes no request now.</p>\n";
+    return "$out</section>\n";
+}
+
+# button_html <button>: its card part: the label and description, then the
+# form when available (a choice from its list; a confirmation asked once,
+# opened before the form), else the greyed button and the reason.
+sub button_html {
+    my ($b) = @_;
+    my $id = $b->{id};
+    my $label = h($b->{label} // $id);
+    my $out = sprintf qq{<div class="button" id="button-%s">\n<h3>%s</h3>\n<p>%s</p>\n}, $id, $label,
+        h($b->{description});
+    $out .= qq{<p class="once">Asked once only.</p>\n} unless $b->{repeatable};
+    unless ($b->{available}) {
+        $out .= qq{<p><button type="button" disabled>$label</button> <span class="reason">Not available: }
+            . h($b->{reason} // '') . "</span></p>\n";
+        return "$out</div>\n";
+    }
+    my $fields = qq{<input type="hidden" name="kind" value="panel">\n}
+        . qq{<input type="hidden" name="verb" value="press">\n}
+        . qq{<input type="hidden" name="button" value="$id">\n};
+    my $c = $b->{choice};
+    if (ref $c eq 'HASH') {
+        my @values = grep { defined && !ref } @{ ref $c->{values} eq 'ARRAY' ? $c->{values} : [] };
+        $fields .= sprintf qq{<label>%s <select name="choice" required>\n%s</select></label>\n},
+            h($c->{label} // $c->{name}), join '', map { sprintf qq{<option value="%s">%s</option>\n}, h($_), h($_) } @values;
+    }
+    my $confirm = defined $b->{confirm} && !ref $b->{confirm} && $b->{confirm} ne '' ? $b->{confirm} : undef;
+    my $form = qq{<form method="post" action="/panel/request">\n$fields}
+        . sprintf(qq{<button type="submit">%s</button>\n</form>\n}, $confirm ? "Confirm: $label" : $label);
+    $out .= $confirm
+        ? qq{<details class="confirm">\n<summary>$label</summary>\n<p class="confirm">} . h($confirm) . "</p>\n$form</details>\n"
+        : $form;
+    return "$out</div>\n";
+}
+
+sub team_section {
+    my ($state, $t) = @_;
+    my $tid = $t->{id} // '';
+    my $out = sprintf qq{<section id="team-%s" class="team">\n<h2>%s</h2>\n}, h($tid), h($t->{name} // $tid);
+    for my $r (grep { ($_->{team} // '') eq $tid } @{ $state->{running} }) {
+        $out .= qq{<p class="running"><span class="spinner" aria-hidden="true"></span>} . h($r->{text})
+            . ' <span class="note">(started ' . h(hhmm($r->{since})) . ")</span></p>\n";
+    }
+    my @buttons = grep { ($_->{team} // '') eq $tid && valid_name($_->{id}) } @{ $state->{buttons} };
+    $out .= @buttons ? join('', map { button_html($_) } @buttons) : "<p>No request offered.</p>\n";
+    return "$out</section>\n";
+}
+
+sub history_section {
+    my ($state) = @_;
+    my @h = history_newest($state);
+    my $out = qq{<section id="history">\n<h2>History</h2>\n};
+    return "$out<p>No request yet.</p>\n</section>\n" unless @h;
+    my $rows = join '', map {
+        my $t = team_named($state, $_->{team});
+        sprintf "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>\n",
+            h(gtime($_->{at})), h($t ? $t->{name} : ($_->{team} // "\x{2014}")), h($_->{label} // $_->{button} // "\x{2014}"),
+            h(choice_text($_->{choice}) || "\x{2014}"), h(origin_words($_->{origin})), h(status_words($_->{status})),
+            h($_->{text}), h(defined $_->{ended_at} ? gtime($_->{ended_at}) : "\x{2014}")
+    } @h;
+    return $out . <<HTML;
+<table>
+<thead><tr><th>Asked</th><th>Team</th><th>Request</th><th>Choice</th><th>From</th><th>Status</th><th>Answer</th><th>Completed</th></tr></thead>
+<tbody>
+${rows}</tbody>
+</table>
+</section>
+HTML
+}
+
+sub panel_page {
+    my ($state) = @_;
+    my ($open, $close) = frame();
+    $open =~ s{</head>}{<meta http-equiv="refresh" content="$REFRESH">\n</head>} if @{ $state->{running} };
+    my $body = <<'HTML';
+<header class="console">
+<h1>Control panel</h1>
+<p>Ask the customer's teams to act. Each team says what it does and when it is done.</p>
+<nav class="console">
+<a href="/panel/" aria-current="page">Control panel</a>
+<a href="/docs/panel">How the panel works</a>
+<a href="/docs/panel-game">This game's panel</a>
+</nav>
+</header>
+HTML
+    $body .= state_section($state);
+    $body .= team_section($state, $_) for @{ $state->{teams} };
+    $body .= history_section($state);
+    $body .= sprintf qq{<p class="updated">As of %s, the customer's time.</p>\n}, h(gtime($state->{now}));
+    return $open . $body . $close;
+}
+
+# announcements <state>: the home's section of the scheduled handouts
+# delivered, newest first; '' when there is none.
+sub announcements {
+    my ($state) = @_;
+    my @a = reverse grep { defined $_->{announce} && !ref $_->{announce} } @{ $state->{handouts} };
+    return '' unless @a;
+    my $items = join '', map {
+        sprintf "<li><strong>%s</strong> %s</li>\n", h(gtime($_->{at})), h($_->{announce})
+    } @a;
+    return qq{<section id="announcements">\n<h2>Announcements</h2>\n<ul>\n$items</ul>\n</section>\n};
+}
+
+# --- render -------------------------------------------------------------------
+sub render {
+    my $state = load_state();
+    if (has_panel($state) && -d "$WWW/panel") {
+        put_file("$WWW/panel/index.html", panel_page($state));
+    }
+    if (open my $fh, '<:encoding(UTF-8)', $HOME_TEMPLATE) {
+        my $home = do { local $/; <$fh> };
+        close $fh;
+        my $section = announcements($state);
+        $home =~ s/\Q$MARKER\E/$section/;
+        put_file("$WWW/index.html", $home);
+    }
+}
+
+sub signature {
+    my @st = stat state_path();
+    return @st ? join(':', @st[0, 1, 7, 9]) : '';
+}
+
+$| = 1;
+if (@ARGV && $ARGV[0] eq '--loop') {
+    while (1) {
+        my $seen = signature();
+        if ($seen ne '') {
+            eval { render(); 1 } or print "render-panel: $@";
+        }
+        for (1 .. $PERIOD) {
+            sleep 1;
+            last if signature() ne $seen;
+        }
+    }
+}
+die "usage: render-panel [--loop]\n" if @ARGV;
+eval { render(); 1 } or do { print STDERR "render-panel: $@"; exit 1 };
+exit 0;

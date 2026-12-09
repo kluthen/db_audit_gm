@@ -34,14 +34,22 @@ virtual clock from the virtual T0 to the anchor:
      is off, the naptime is a GM-marked line of the provider's include
      (`managed.gm_lines_script`), its restore the line's removal, a root
      script (spec D694);
-  4. the program: its JSON on standard input, a `PAUSE <instant>` at each
+  4. the program: its JSON on standard input (a planted
+     `capacity-undersized-server` instance's job left out of its runner's
+     jobs.yaml, v1.1 master spec 6.9, 10.5, spec D754: the fill's nights
+     hold no run of it), a `PAUSE <instant>` at each
      `state` fault instance's virtual planting (its inject scripts run
      unchanged on their nodes with fix 11's session means at the pause's
      virtual instant, PGOPTIONS; recorded under `plantings.<id>`, attempt
      `by: fill` at the real instant with `virtual_at`, `planted_at` the
      virtual instant; then the cover's look again: a routine the planting
      replaced or added is covered), then `DONE` or `FAILED`;
-  5. the outputs: each node's log lines appended to its
+  5. the outputs, after the fill's own refusals are looked for: a run line
+     carrying `error=FillError` on any node (a statement a job's script
+     could not bind to the virtual instant) fails the fill, naming the node
+     and the job, before any log is appended (v1.1 master spec 6.9, spec
+     D753: never a line in a log players read); then each node's log lines
+     appended to its
      `/var/log/scheduler/scheduler.log`, its sequences' positions installed
      for the tail's program, its metrics record kept in
      `local/<playground>/fill/<node>.metrics.jsonl` (read by `gmctl
@@ -168,7 +176,9 @@ QUIET_SETTINGS = tuple((m.group(1), m.group(2).strip("'"))
 # then one statement per collector, of the same catalog views. On 17 and
 # later the slots' query reads the newer columns; `stat_replication`'s
 # reads the sender's pid, `settings`' each one's pending_restart.
-# `--collector.stat_statements` adds the last.
+# `--collector.stat_statements` adds the last. EXPORTER_SQL is the newest
+# engine's (19); exporter_sql(major) gives an older one's (v1.2 master spec
+# 5.5): a view the engine lacks is left out, never invented.
 EXPORTER_SQL = (
     "SELECT pg_catalog.version()",
     "SELECT pg_catalog.current_database(), pg_catalog.to_regproc('aurora_version') IS NOT NULL",
@@ -192,6 +202,17 @@ EXPORTER_SQL = (
     "SELECT * FROM pg_catalog.pg_stat_user_tables",
     "SELECT * FROM pg_catalog.pg_statio_user_tables",
     "SELECT * FROM pg_catalog.pg_stat_wal",
+)
+# The views and columns the newest engine's scrape reads that came later
+# than 13: (the statement, its first major, its form below that major or
+# None, the statement left out).
+EXPORTER_SINCE = (
+    ("SELECT * FROM pg_catalog.pg_stat_checkpointer", 17, None),
+    ("SELECT * FROM pg_catalog.pg_stat_wal", 14, None),
+    ("SELECT slot_name, slot_type, active, safe_wal_size, wal_status, conflicting, inactive_since, "
+     "failover, synced FROM pg_catalog.pg_replication_slots", 17,
+     "SELECT slot_name, slot_type, active, safe_wal_size, wal_status "
+     "FROM pg_catalog.pg_replication_slots"),
 )
 STAT_STATEMENTS_COLLECTOR = "--collector.stat_statements"
 STAT_STATEMENTS_SQL = ("SELECT userid, dbid, queryid, calls, total_exec_time, rows "
@@ -389,11 +410,41 @@ def scrape_interval(prometheus, target):
     return None
 
 
+def engine_major(scenario, impl, node):
+    """The major of `node`'s engine (v1.2 master spec 5.5): the engine its
+    pin records, else its brick's default; None for a brick without
+    `engines:` (the newest engine's views)."""
+    pin = impl["nodes"][node].get("brick")
+    engine = pin.get("engine") if isinstance(pin, dict) else None
+    if engine is None:
+        brick = scenario.bricks.get(node)
+        data = brick.data if brick is not None else None
+        if not model.has_engines(data):
+            return None
+        engine = model.default_engine(data)
+    return None if engine is None else model.engine_key(engine)[0]
+
+
+def exporter_sql(major):
+    """The statements of one scrape on an engine of `major` (None: the
+    newest, EXPORTER_SQL)."""
+    since = {sql: (first, older) for sql, first, older in EXPORTER_SINCE}
+    out = []
+    for sql in EXPORTER_SQL:
+        first, older = since.get(sql, (None, None))
+        if major is not None and first is not None and major < first:
+            if older is not None:
+                out.append(older)
+            continue
+        out.append(sql)
+    return out
+
+
 def exporter_visits(scenario, playground, impl, pg_nodes):
     """Fix 9: each `postgres-exporter` node's sessions at its scrape
     interval, as Prometheus' jobs scrape it, without the password: [{name,
-    target, role, every, sql}]. An exporter no Prometheus scrapes opens
-    none."""
+    target, role, every, sql}], the statements its database's engine
+    answers (exporter_sql). An exporter no Prometheus scrapes opens none."""
     proms = [_yaml(_seed_text(scenario, playground, n, PROMETHEUS_YML), PROMETHEUS_YML)
              for n in _nodes(scenario, impl, PROMETHEUS_BRICK)]
     visits = []
@@ -407,7 +458,7 @@ def exporter_visits(scenario, playground, impl, pg_nodes):
                  if s]
         if not every:
             continue
-        sql = list(EXPORTER_SQL)
+        sql = exporter_sql(engine_major(scenario, impl, host))
         if STAT_STATEMENTS_COLLECTOR in (conf.get("COLLECTORS") or "").split():
             sql.append(STAT_STATEMENTS_SQL)
         visits.append({"name": EXPORTER_APPLICATION, "target": f"{host}:{port}/{database}",
@@ -432,6 +483,7 @@ class FillPlan:
     overrides: dict                 # {node: {connection: {target, pool}}}
     sessions: dict                  # {(postgres node, database): sorted roles}
     visits: list                    # exporter_visits' entries, no password
+    omitted: dict = field(default_factory=dict)     # {runner: [job]} the fill leaves out (D754)
 
 
 def _instant(value, what):
@@ -525,6 +577,45 @@ def queue_plan(scenario, impl, playground, vt0, anchor, pauses, scheduler_nodes)
     return out
 
 
+# A planted capacity-undersized-server instance's job is left out of the fill
+# on its runner (v1.1 master spec 6.9, 10.5; spec D754): the fill's raised
+# limits would let it complete and write the night the fault says is
+# missing. Its genuine runs are the tail's.
+CAPACITY_UNDERSIZED = "capacity-undersized-server"
+
+
+def omitted_jobs(scenario, impl, jobs_of):
+    """{runner: [job]}: each selected `capacity-undersized-server` instance's
+    `job` on its `runner` (fault_instances: the harness's and the refused
+    ones not planted, so not left out). `jobs_of`: {scheduler node: its
+    jobs.yaml as loaded}. GmError when the runner is no scheduler node of
+    the game or its jobs.yaml has no such job (nothing to leave out: the
+    job would run in the fill)."""
+    out = {}
+    for inst, fault in fault_instances(scenario, impl):
+        if fault.id != CAPACITY_UNDERSIZED:
+            continue
+        params = inst.get("parameters") or {}
+        runner, job = params.get("runner"), params.get("job")
+        names = [j.get("name") for j in (jobs_of.get(runner) or {}).get("jobs") or []
+                 if isinstance(j, dict)]
+        if runner not in jobs_of or job not in names:
+            raise GmError(f"fault instance {inst['id']} ({CAPACITY_UNDERSIZED}): no job {job!r} in "
+                          f"scheduler node {runner!r}'s {JOBS_FILE}: the fill cannot leave it out")
+        out.setdefault(runner, [])
+        if job not in out[runner]:
+            out[runner].append(job)
+    return out
+
+
+def without_jobs(text, names, where):
+    """A jobs.yaml's text without the jobs named `names`."""
+    doc = _yaml(text, where)
+    doc["jobs"] = [j for j in doc.get("jobs") or []
+                   if not (isinstance(j, dict) and j.get("name") in names)]
+    return yaml.safe_dump(doc, sort_keys=False, default_flow_style=False, width=100)
+
+
 def plan_fill(scenario, impl, st, playground, record, poolers, now):
     """The fill's plan from the game's files (and the poolers' live
     pgbouncer.ini, parsed): every refusal before anything changes."""
@@ -542,11 +633,12 @@ def plan_fill(scenario, impl, st, playground, record, poolers, now):
         raise GmError("the game has no scheduler node: nothing to fill")
     pg_nodes = [n["name"] for n in _nodes(scenario, impl, model.POSTGRES_BRICK)
                 if localimpl.standby_of(n) is None]
-    service_times, overrides, sessions = {}, {}, {}
+    service_times, overrides, sessions, jobs_of = {}, {}, {}, {}
     for n in sched:
         name = n["name"]
         schedule = _yaml(_seed_text(scenario, playground, n, SCHEDULE_FILE), f"{name}'s schedule")
         jobs = _yaml(_seed_text(scenario, playground, n, JOBS_FILE), f"{name}'s {JOBS_FILE}")
+        jobs_of[name] = jobs
         service_times[name] = read_service_times(scenario, name, schedule_keys(schedule, jobs))
         overrides[name], used = connection_plan(name, schedule, pg_nodes, poolers)
         for pg, database, role in used:
@@ -558,16 +650,39 @@ def plan_fill(scenario, impl, st, playground, record, poolers, now):
         queue=queue_plan(scenario, impl, playground, vt0, anchor, pauses, sched),
         service_times=service_times, overrides=overrides,
         sessions={k: sorted(v) for k, v in sorted(sessions.items())},
-        visits=exporter_visits(scenario, playground, impl, pg_nodes))
+        visits=exporter_visits(scenario, playground, impl, pg_nodes),
+        omitted=omitted_jobs(scenario, impl, jobs_of))
+
+
+# A fill's own refusal inside a job's script (v1.1 master spec 6.9, spec
+# D753): the program logs it as the script's error, `error=FillError` on the
+# run's end line; gmctl fill fails on it rather than append it to a log
+# players read. The scheduler's side is O354's.
+FILL_REFUSAL = "error=FillError"
+
+
+def fill_refusals(log):
+    """[(virtual instant, job)]: each run line of a fill log carrying
+    FILL_REFUSAL."""
+    out = []
+    for line in (log or "").splitlines():
+        parts = line.split()
+        if len(parts) > 2 and parts[1] == "run" and FILL_REFUSAL in parts[2:]:
+            job = next((p[4:] for p in parts[2:] if p.startswith("job=")), "?")
+            out.append((parts[0], job))
+    return out
 
 
 def node_paths(plan, node):
     """Where the program reads and writes a node's files in the fill
     node's container: the fill node's own files in place, the others'
-    copies under WORK."""
+    copies under WORK; a runner's jobs.yaml without the jobs the fill
+    leaves out (plan.omitted) under WORK."""
     own = node == plan.fill_node
     repo = REPOSITORY if own else f"{WORK}/nodes/{node}/repository"
     jobs = f"{JOBS}/{JOBS_FILE}" if own else f"{WORK}/nodes/{node}/jobs/{JOBS_FILE}"
+    if node in plan.omitted:
+        jobs = f"{WORK}/omitted/{node}/{JOBS_FILE}"
     return {"repository": repo, "jobs": jobs, "log": f"{WORK}/out/{node}.log",
             "metrics": f"{WORK}/out/{node}{METRICS_SUFFIX}",
             "sequences": f"{WORK}/state/{node}/sequences.json"}
@@ -685,13 +800,14 @@ def settings_plan(node, survey, sessions, held=(), system=True):
     return UNSEEN_SQL + "\n".join(sql) + "\n", items
 
 
-def managed_settings_plan(node, survey, held=()):
+def managed_settings_plan(node, survey, paths, held=()):
     """(root's script, [quiet item]): a managed-db server's settings for the
     fill (v1.1 master spec 6.9; spec D694), where ALTER SYSTEM is off: the
     naptime as a GM-marked line of the provider's include, through
     managed.py's writer, restored by its removal. pg_cron's launches and
     archiving have no such means here (their settings are never
-    modifiable on a managed server): a survey needing them off refuses."""
+    modifiable on a managed server): a survey needing them off refuses.
+    `paths`: the server's `(bin, data)` (localimpl.pg_paths)."""
     settings = survey["settings"]
     archiving = settings.get("archive_mode") in ("on", "always") and (
         settings.get("archive_command") not in (None, "", "(disabled)")
@@ -704,8 +820,8 @@ def managed_settings_plan(node, survey, held=()):
             "how": f"autovacuum_naptime = '{NAPTIME}', a GM-marked line of "
                    f"{managed.PARAMS_PATH} (spec D694)", "left_off": False,
             "restore": {"user": "root",
-                        "script": managed.gm_lines_removal_script(["autovacuum_naptime"])}}
-    return managed.gm_lines_script({"autovacuum_naptime": NAPTIME}), [item]
+                        "script": managed.gm_lines_removal_script(["autovacuum_naptime"], paths)}}
+    return managed.gm_lines_script({"autovacuum_naptime": NAPTIME}, paths), [item]
 
 
 def held_whats(st, node):
@@ -893,7 +1009,8 @@ class FillRun:
             sql, items = settings_plan(pg, survey, sessions, held, system=not is_managed)
             script = None
             if is_managed:
-                script, more = managed_settings_plan(pg, survey, held)
+                script, more = managed_settings_plan(
+                    pg, survey, localimpl.pg_paths(self.impl, pg, self.scenario), held)
                 items += more
             self.quiet += items
             self.record(quiet=self.quiet)
@@ -968,8 +1085,10 @@ class FillRun:
 
     def stage_files(self, sequences=None):
         """The other scheduler nodes' repository and jobs, copied into WORK on
-        the fill node (again before each GO: a planting may change them);
-        with `sequences`, the folders and each node's sequences' state."""
+        the fill node (again before each GO: a planting may change them),
+        and each runner's jobs.yaml without the jobs the fill leaves out
+        (plan.omitted, spec D754); with `sequences`, the folders and each
+        node's sequences' state."""
         fill = self.plan.fill_node
         if sequences is not None:
             _check(self.nodes.run(fill, "root", stdin=f"set -eu\nrm -rf {WORK}\n"
@@ -994,6 +1113,14 @@ class FillRun:
                                   argv=("sh", "-c", f"rm -rf {dest} && mkdir -p {dest} && "
                                                     f"tar -C {dest} -xf -")),
                    f"node {fill}: {node}'s repository and jobs")
+        for node, names in self.plan.omitted.items():
+            r = _check(self.nodes.run(node, "root", argv=("cat", f"{JOBS}/{JOBS_FILE}")),
+                       f"node {node}: its {JOBS_FILE}")
+            text = without_jobs(_text(r), names, f"node {node}'s {JOBS_FILE}")
+            dest = posixpath.dirname(node_paths(self.plan, node)["jobs"])
+            _check(self.nodes.run(fill, "root", stdin=text, argv=(
+                "sh", "-c", f"set -eu; mkdir -p {dest}; cat > {dest}/{JOBS_FILE}")),
+                f"node {fill}: {node}'s {JOBS_FILE} without {', '.join(names)} (spec D754)")
 
     def plant(self, at):
         """The pause at virtual `at`: each instance due there, its inject run
@@ -1053,10 +1180,20 @@ class FillRun:
         fill = self.plan.fill_node
         fdir = Path(self.ldir) / FILL_DIR
         fdir.mkdir(parents=True, exist_ok=True)
+        logs, refusals = {}, []
         for node in self.plan.nodes:
             paths = node_paths(self.plan, node)
-            log = _check(self.nodes.run(fill, "root", argv=("cat", paths["log"])),
-                         f"node {fill}: {node}'s fill log")
+            logs[node] = _check(self.nodes.run(fill, "root", argv=("cat", paths["log"])),
+                                f"node {fill}: {node}'s fill log")
+            refusals += [f"node {node}: job {job} at virtual {at}"
+                         for at, job in fill_refusals(_text(logs[node]))]
+        if refusals:
+            raise GmError(f"the fill's own refusal ({FILL_REFUSAL}) in a job's script, a "
+                          f"statement it could not bind to the virtual instant: "
+                          f"{'; '.join(refusals)}")
+        for node in self.plan.nodes:
+            paths = node_paths(self.plan, node)
+            log = logs[node]
             _check(self.nodes.run(node, "root", stdin=log.stdout,
                                   argv=("sh", "-c", f"cat >> {SCHEDLOG}")),
                    f"node {node}: appending to {SCHEDLOG}")

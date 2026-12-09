@@ -22,6 +22,26 @@ paths beside v1.1's (6.6, 9); the security items after v1.1's checks
 (10, 13); v1.1 named (2, 16). The front's open access since `bastion`
 0.8.0 written in (6.6, 13; spec D685).
 
+Amended on 2026-12-03, before its build plan, against v1.1 as built
+(spec D766–D772, under D679's delegation): the press log in the events'
+form `requests.py` writes (6.7); the panel kind's paths and origins
+(6.6, 6.7); v1.1's request front shared by both kinds (6.6); the
+request limits option covering the panel (6.6); the loop's lifecycle,
+and its scheduled deliveries (6.6, 7.5); a domain's engine range (5.4,
+9).
+
+Amended on 2026-12-05, at wave 4's gate (spec D831): the assistant
+learns a node's version from the handouts or the players, never from
+the node, as v0.7's trust line has it (2, 5.6, 11, 15 item 10).
+
+Amended on 2026-12-05, after wave 4's merge (spec D836): an engine or
+tool run old or end-of-life on purpose carries its inherent risk,
+accepted by the owner, within limits (10).
+
+Amended on 2026-12-07, after the release (spec D839, the owner's
+ruling on O373): a change's window counts from the planned hand-over,
+else the first (7.4).
+
 The document was consolidated on 2026-11-24 on the owner's word
 ("agreed to your recomendations. I'll you have the spec writer crunch
 this and prepare a proper v1.2"), from the research record
@@ -104,8 +124,9 @@ reducing downtime is the goal.
     revised mapping arriving during the game.
 - **Security** (section 10): the dependency checks of the new
   technologies, and the exposure class in `.tech`.
-- **The game assistant** (section 11), which reads the node's version,
-  learns the panel from the players' pages, and never presses a button.
+- **The game assistant** (section 11), which learns the node's version
+  from the handouts or the players, learns the panel from the players'
+  pages, and never presses a button.
 - **The specs and skills** (section 12):
   - `formats.md`;
   - the format, setup and scenario-document skills;
@@ -289,6 +310,12 @@ for later with moving providers (section 16).
   faults: `public` writable by everyone (before 15), MD5 password
   hashes as the default (13), settings later removed. They carry
   `engines: "<15"` and the like.
+- **A domain has an engine range too** (spec D772). `domain.yaml` gains
+  an optional `engines:`, as a fault's, and the loader refuses a domain
+  on a node whose engine is outside it. Without it the domain loads on
+  every engine. A domain whose schema uses a newer feature (`shop`
+  grants `MAINTAIN`, from 17) either declares its range or has that
+  part made engine-aware.
 
 ### 5.5 PostgreSQL 13
 
@@ -336,12 +363,13 @@ What the brick needs for it:
 
 ### 5.6 What players and agents see
 
-- **The network overview's System line** reads the node's engine
-  ("PostgreSQL 13.23 on Debian 13"). Its skill reads the pin as well as
-  the brick.
+- **The network overview's Applications line** reads the node's
+  engine ("PostgreSQL 13", the pin's major); its System line stays the
+  node's OS (spec D824). Its skill reads the pin as well as the brick.
 - **The bastion's pages and the documentation site** name only the
   engines in play in the game. The catalogue is the GM's.
-- **The game assistant** reads the version from the node (section 11).
+- **The game assistant** learns a node's version from the overview,
+  the handouts or the players, never from the node itself (section 11).
 
 ### 5.7 The engine catalogue
 
@@ -578,15 +606,38 @@ Its defaults, each changeable per scenario:
   2. The panel's GM-side loop claims it through the exec verb, with
      v1.1's claim protocol and claim-and-state library. The loop is
      one per game, a systemd user unit of its own
-     (`dbagm-<game>_panel`) started at the hand-over. It runs in any
-     game with a panel, with or without Fogbank servers, and never
-     inside the provider's loop.
+     (`dbagm-<game>_panel`), installed and started as the provider's
+     unit is (at deployment, running once the game is deployed, the
+     same restart, clean-restart and teardown steps); presses are
+     refused "not available" before the hand-over, as the provider
+     refuses requests then (spec D771). It runs in any game with a
+     panel, a scheduled handout or a scheduled release, with or
+     without Fogbank servers, and never inside the provider's loop.
   3. The loop runs the actions and writes the state file back, which a
      root s6 service on the bastion renders into the page, as v1.1's
      console is rendered.
 
   This adds no door into the infrastructure plane, and v1.2 builds no
   web handler of its own.
+- **The panel kind on v1.1's layout** (spec D768): its spool is
+  `/var/spool/panel`, a link to `/run/spool/panel` on the bastion's
+  `run` volume; its state file `/run/panel/state.json`; its events file
+  `panel-events.yaml`; a press carries v1.1's origins, `cli` from the
+  CLI and `console` from the web front's form, and never `gm`: the GM
+  never presses.
+- **One request front for both kinds** (spec D769). v1.1's form handler,
+  its `fcgiwrap` service, the entrypoint's spools, the sudoers file and
+  the request limits' file were built for Fogbank alone; `bastion`
+  0.10.0 makes each serve every kind present in the game: the handler
+  at `/panel/request` as at `/console/request`, `fcgiwrap` running when
+  either kind is present, one sudoers line per wrapper and caller, and
+  each kind's limits file in its own `/run/<kind>/`.
+- **The request limits** (v1.1 master spec 8.7) cover the panel kind
+  (spec D770): when the game sets them, `gm-panel-press` has the
+  pending limit, the front's rate limit and origin check cover
+  `/panel/request`, and `gmctl fit --request-limits on` is accepted in
+  a game with a panel and no Fogbank servers. Off by default, as for
+  Fogbank.
 - **The `panel` CLI**, on the bastion, as v1.1's `fogbank` CLI is:
   - `panel state`: the state and since when, each button's
     availability, the running actions;
@@ -601,19 +652,28 @@ Its defaults, each changeable per scenario:
 ### 6.7 The press log and the state file
 
 **The press log** is GM-side, `panel-events.yaml` in the game's local
-implementation, in the form of v1.1's `provider-events.yaml`: an
-append-only YAML file, one mapping per event. Every event carries `at`
-(UTC), `scenario` (scenario time) and `event`. The events:
+implementation, written through v1.1's `requests.py` exactly as
+`provider-events.yaml` is (spec D767): one event per line, each with
+`seq` and `at` (game time, the customer's zone, which is the scenario
+time); a request's `written_at` keeps the real instant. The events:
 
-- `press`: `button`, `team`, `from` (the state), `choice`, and
-  `valid_when` (each check's exit code and reason);
-- `action`: `button`, `action`, `status` (`started`, `done` or
-  `failed`), and `outage` (`start` or `end`) where the action marks
-  one;
-- `state`: the new state;
-- `refused`: `button`, `from`, `reason`.
+- the library's own: `request` (a press claimed: `verb` `press`,
+  `origin`, `args` `button` and `choice`) and `outcome` (`done` when
+  the press is accepted, with the `running` text as its message, or
+  `refused` with the reason: a greyed button, a stale or duplicate
+  press, a malformed one);
+- the panel's, appended through the library after an accepted press:
+  `press` (`button`, `team`, `from` the state, `choice`, and
+  `valid_when`, each check's exit code and reason), `action`
+  (`button`, `action`, `status` `started`, `done` or `failed`, and
+  `outage` `start` or `end` where the action marks one) and `state`
+  (the new state).
 
-**The state file** is on the bastion, `/run/gm/panel/state.json`,
+An action started and left without an end by a loop stop is marked
+`failed`, "interrupted", at the loop's next start, and never re-run, as
+v1.1 never applies a request twice (spec D702).
+
+**The state file** is on the bastion, `/run/panel/state.json`,
 player-readable. It holds:
 
 - the state and since when;
@@ -793,7 +853,7 @@ the players' own figure.
 | **Failed queries and jobs** | the sum of errors; jobs' error runs |
 | **Read unavailability** | the consumers' logs |
 | **Lost writes** | the end state: every row the source accepted before it stopped taking writes is in the target, and no write succeeded on the old node after the cutover |
-| **The window** | the outage's first and last error against the window |
+| **The window** | the outage's first and last error against the window, which counts from the planned hand-over fixed at render, else the first hand-over (spec D839); scheduled handouts and releases keep the first hand-over |
 
 - **The scheduler's minute line gains a per-second error count**, so a
   ten-second cutover is told from a fifty-second one. The minute line
@@ -835,7 +895,8 @@ the players' own figure.
 - **Scheduled handouts and releases**: files delivered on the bastion
   at a scenario time during play and announced on the home page, and
   application releases at a scenario time, which a freeze holds. Both
-  are declared in `scenario.yaml`.
+  are declared in `scenario.yaml`, and the panel's loop delivers both
+  (spec D771), in a game with or without buttons.
 
 ## 8. The mission kinds of v1.2
 
@@ -844,6 +905,20 @@ the players' own figure.
 The target is an empty standby node. The end state is a streaming
 standby with its slot, its `primary_conninfo` and its monitoring. It
 needs no engine axis and no panel. It is the first change mission.
+The players build the standby with the wrapper `gm-pg-basebackup`, on
+the node the scenario marks for it (access model 6, `marked-node`;
+spec D820).
+
+- **The monitoring** is a change check when the scenario has a
+  monitoring node watching the primary; without one it is judged in the
+  report: how the players will watch the standby's lag and the slot
+  (spec D829).
+- **A standby's `max_connections`, `max_worker_processes`,
+  `max_wal_senders`, `max_prepared_transactions` and
+  `max_locks_per_transaction`** must be at least its primary's, or it
+  does not start (PostgreSQL's rule). A mission may seed the empty node
+  below its primary as a teaching point, the first build then failing
+  to start; it is no fault and no finding (spec D829).
 
 ### 8.2 PostgreSQL major upgrade (13 to 19)
 
@@ -907,8 +982,9 @@ Both sides run PostgreSQL 19.
     Markdown.
 - **The topology**: the legacy node, loaded and aged; the target node,
   the new schema installed and empty (the application team installed
-  it); the application on the legacy schema; its new release ready, as
-  a release folder.
+  it); the application on the legacy schema; and, when the mission has
+  a cutover through the panel, its new release ready as a release
+  folder (spec D827).
 - **The work**:
   - The mapping's rows cover renamed columns, type changes (a date
     stored as text in a local format, a validity rule whose format
@@ -975,6 +1051,7 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
 - **Versions and pins**: a node's brick pin gains `engine`. One brick
   version covers all its engines, and a new engine bumps the brick.
 - **Fault definitions**: `applies_to.bricks[].engines`.
+- **Domain definitions**: an optional `engines:` (section 5.4).
 - **An engine entry's `managed`** (section 5.2), which the loader reads
   for a `managed-db` server.
 - **The scenario**:
@@ -1034,12 +1111,38 @@ traps are in [trap-catalogues.md](trap-catalogues.md) 3.
   likely affected by 2026's code-execution and pgcrypto issues. It is
   internal game content, reachable only by trusted players on the
   overlay.
+- **Old and end-of-life versions on purpose** (spec D836): an engine or
+  tool the game runs at an old or end-of-life version on purpose
+  carries the security risk inherent in that version, accepted by the
+  owner, because it is a real case DBAs meet. PostgreSQL 13 is the
+  first; the same holds for any older version of any tool later. Its
+  limits:
+  - **On purpose only**: a version the game chose, such as an engine
+    in a brick's `engines:` with its end of life in the engine
+    catalogue. A package left behind by an image not rebuilt is not
+    covered: rebuilding fixes it.
+  - **The old component only**: the rest of its image stays current
+    and is rebuilt like every other image.
+  - **Internal only**: on a node that publishes no port and that no
+    web route reaches. Nothing exposed (the bastion, what its front
+    serves or proxies, the hosts) runs an old version under this
+    ruling; the bastion's client tools stay current.
+  - **Out when exposed**: if such a component is ever reached by a web
+    route, gets a published port or becomes a `managed` server, the
+    acceptance lapses for it and the owner decides again.
+  - **A vulnerability reaching the host** is still flagged, whatever
+    the version.
+  - **Recorded in `.tech`** by the security-advisor, one acceptance
+    per component, with its reason and its review.
 
 ## 11. The game assistant
 
-- **It reads the node's version** (`SELECT version()`, the overview's
-  System line) and writes SQL for that version, no longer for
-  "PostgreSQL 19" alone.
+- **It learns the node's version** from what reaches it: the network
+  overview's Applications line (5.6), the handouts, or the players, whom
+  it asks for `SELECT version()` or the node's login message. It never
+  connects to the node itself: v0.7's trust line holds (no `psql`, no
+  `ssh` to a node, v0.7 master spec 6.3). It writes SQL for that
+  version, no longer for "PostgreSQL 19" alone.
 - **It learns the panel from the players' pages**, the generic one and
   the game's own, read as the player. It reads the panel's state, with
   `panel state` and `panel history` or the state file, to coach on
@@ -1175,7 +1278,9 @@ migration-tool prototype may run earlier, as research.
    - `.tech` carrying the PostgreSQL 13 entry and the exposure class,
      done by the security-advisor.
 10. **The game assistant's two definitions** updated together. A check
-    shows it reads a 13 node's version and declines to press a button.
+    shows that, asked a 13 node's version, it takes it from the handouts
+    or asks the players for it, never connecting to the node, and
+    writes for that version; and that it declines to press a button.
 11. **The specs, skills and `gm-stance.md`** updated (section 12).
 
 ## 16. Deferred, and settled

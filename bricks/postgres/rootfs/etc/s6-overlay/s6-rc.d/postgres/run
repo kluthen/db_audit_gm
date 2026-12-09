@@ -4,7 +4,11 @@
 # reserved_connections is the GM's connection reserve (v0.3 master spec
 # 7.3): set here, on the command line, which neither postgresql.conf nor
 # ALTER SYSTEM overrides; the GM check role gm_check holds
-# pg_use_reserved_connections (gm-entrypoint, docs/gm.md).
+# pg_use_reserved_connections (gm-entrypoint, docs/gm.md). Below 16, which
+# has neither, the GM's sealed checks connect as postgres into the
+# superuser slots (check-psql): superuser_reserved_connections is the
+# players' to set, but never below the reserve, which the command line
+# then sets (v1.2 master spec 5.5; docs/gm.md, "Engine 13").
 # The out-of-memory victim (master spec 7.2, 16.3): every process the
 # postmaster forks writes PG_OOM_ADJUST_VALUE into its own
 # PG_OOM_ADJUST_FILE, raising its score by 300 thousandths of the
@@ -13,13 +17,33 @@
 # killer ends a backend before any of them.
 # PATH: what archive_command and the server's other shell commands find
 # (vault-post in /usr/local/bin), set here, not inherited (s6 gives its
-# services a minimal environment).
-export PATH=/usr/local/bin:/usr/bin:/bin:/usr/lib/postgresql/19/bin
+# services a minimal environment). The engine's major: the image's
+# PG_MAJOR, as s6-overlay keeps the container's environment (v1.2 capture
+# W1 §2.3).
+exec 2>&1
+PG_MAJOR=$(cat /run/s6/container_environment/PG_MAJOR 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) echo "postgres/run: the container's environment names no engine (PG_MAJOR)"; exit 1 ;;
+esac
+export PATH=/usr/local/bin:/usr/bin:/bin:/usr/lib/postgresql/$PG_MAJOR/bin
+PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
+PGDATA=/var/lib/postgresql/$PG_MAJOR/data
+GM_RESERVE=2                # the GM's connection reserve, also in gm-restart-db
+if [ "$PG_MAJOR" -ge 16 ]; then
+    reserve="reserved_connections=$GM_RESERVE"
+else
+    sup=$(/command/s6-setuidgid postgres "$PGBIN/postgres" -D "$PGDATA" \
+        -c config_file=/etc/postgresql/postgresql.conf -c hba_file=/etc/postgresql/pg_hba.conf \
+        -C superuser_reserved_connections 2>/dev/null) || sup=
+    case $sup in
+        ''|*[!0-9]*) reserve="superuser_reserved_connections=$GM_RESERVE" ;;  # the start reports why
+        *) if [ "$sup" -ge "$GM_RESERVE" ]; then reserve=; else reserve="superuser_reserved_connections=$GM_RESERVE"; fi ;;
+    esac
+fi
 export PG_OOM_ADJUST_FILE=/proc/self/oom_score_adj
 export PG_OOM_ADJUST_VALUE=300
-exec 2>&1
-exec /command/s6-setuidgid postgres /usr/lib/postgresql/19/bin/postgres \
-    -D /var/lib/postgresql/19/data \
+exec /command/s6-setuidgid postgres "$PGBIN/postgres" \
+    -D "$PGDATA" \
     -c config_file=/etc/postgresql/postgresql.conf \
     -c hba_file=/etc/postgresql/pg_hba.conf \
-    -c reserved_connections=2
+    ${reserve:+-c "$reserve"}

@@ -1,0 +1,15 @@
+# Service times of Wrayholme Allotment Society's members' site (v0.6 master
+# spec 9.7; capture W1 item 9): the database's work for one call, in
+# seconds, lognormal (median, sigma of its logarithm), read by gmctl fill
+# from this folder, never a seed file, never on a node. Every key the node
+# runs.
+source: >-
+  estimated from brackwater-cycles-upgrade's keys of the same shape (v1.2
+  chunk 15's measured tail: an indexed look-up and an insert, about 2 to 5
+  ms), tenancies.lookup's sum over a member's payments without an index on
+  payments.tenancy_id (a scan of 20 000 rows) set higher; to be measured in
+  a longer run
+keys:
+  members.login: {median: 0.004, sigma: 0.1}
+  tenancies.lookup: {median: 0.008, sigma: 0.2}
+  plots.search: {median: 0.0015, sigma: 0.15}

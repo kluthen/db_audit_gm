@@ -3,7 +3,8 @@
 Status: companion of the [master spec](master-spec.md) (section 6.8),
 consolidated 2026-11-24, approved by the owner with it the same day.
 Amended the same day (spec D679): the panel listed under Sites, and
-the `panel` command.
+the `panel` command. Amended 2026-12-03 (spec D794): Part 3's held
+job as the generator prints it.
 
 This document holds the text the players read:
 
@@ -137,7 +138,7 @@ Copied into a game's page under the team that offers the cutover. The
 ## Part 3 — Example of a generated game page
 
 For a scenario declaring the `cutover` template (from `records` to
-`records-new`, the nightly report held) and a "Run a monthly report
+`records-new`, the job `reports/nightly-report` held) and a "Run a monthly report
 now" button for the reporting team.
 
 ### This game's control panel
@@ -149,7 +150,7 @@ records-new and `<source>` = records)*
 
 | Button | Available | Confirms | Again? |
 |---|---|---|---|
-| Freeze changes (holds: the nightly report) | Not started | no | no |
+| Freeze changes (holds: reports/nightly-report) | Not started | no | no |
 | Stop the application | Frozen | yes | no |
 | Start the application on records-new | Application stopped | yes | no |
 | Roll back to records | Application stopped; Running on records-new | yes | after a new Stop |

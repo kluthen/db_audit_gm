@@ -1,0 +1,15 @@
+#!/bin/sh
+# s6 service `panel` (DO NOT TAMPER): the control panel's page and the
+# home's announcements (v1.2 master spec 6.6; capture W2 §9), as root:
+# render-panel writes /panel/ under /run/web-front/www/panel/ in a game with
+# a panel, and the home with the scheduled handouts delivered, from the
+# state file /run/panel/state.json, then again at every change of the file
+# and every 60 seconds. Without the panel's initial state (a game with
+# neither a panel nor a scheduled handout) it asks s6 not to restart it and
+# exits: no /panel/ page exists, the home is the entrypoint's.
+exec 2>&1
+if [ ! -f /opt/gm/panel/initial-state.json ]; then
+    s6-svc -O .
+    exit 0
+fi
+exec /usr/local/lib/gm/render-panel --loop

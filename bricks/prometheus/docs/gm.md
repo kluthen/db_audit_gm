@@ -2,12 +2,12 @@
 
 GM documentation of the `prometheus` brick (`brick.yaml`, v0.2 master
 spec 7 and 7.2; required sections: v0.2 master spec 6.2). Never shipped
-to players. Brick version 0.2.2, expected to evolve as games are played.
+to players. Brick version 0.2.3, expected to evolve as games are played.
 
 ## Purpose
 
 Prometheus 3.16.0 on Debian 13 (trixie), with an SSH server for the
-players, in the image `127.0.0.1:5000/dbagm/prometheus:0.2.2`. It fills
+players, in the image `127.0.0.1:5000/dbagm/prometheus:0.2.3`. It fills
 the role `monitoring`: the node that scrapes and keeps the game's
 metrics, which the players audit as the customer's monitoring and read
 through its UI, and which a Grafana node queries. The GM picks it for
@@ -42,7 +42,7 @@ The image:
   commands `sh`, `perl`, `du`, `df`, `s6-svstat`), which `postgres` and
   `bastion` 0.4.0, `postgres-exporter` and `grafana` 0.2.0, and this brick
   do.
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus`.
+- **Build**: `docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.3 bricks/prometheus`.
 - **How many**: one per scenario. Prometheus and Grafana always keep
   separate nodes.
 - **Next to which node**: any host; it reaches its scrape targets by node
@@ -539,7 +539,8 @@ How each volume is copied at hand-over (`snapshot:` in `brick.yaml`):
 
 Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59). This list is every catalog fault (`faults/`) whose `applies_to`
-names `prometheus` `0.2.2`, and no other; all also name `0.1.0`, `0.2.0` and `0.2.1`.
+names `prometheus` `0.2.3`, and no other; all also name `0.1.0`, `0.2.0`,
+`0.2.1` and `0.2.2`.
 
 | Fault | Kind | What it needs from the brick |
 |---|---|---|

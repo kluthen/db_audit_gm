@@ -88,11 +88,68 @@
 #     provider rewrites re-rendered within seconds; after a restart, /run
 #     holds the initial state again; pgBadger, as player, on a fixture log
 #     (tests/fixtures/pgbadger-sample.log) into ~/reports/.
+#   - 0.9.0, the request limits (v1.1 master spec 8.7; interfaces §13.2):
+#     off, 17 pending requests written, a form with a foreign Origin posts,
+#     no POST gets 429; with GM_REQUEST_LIMITS=on (docker service update),
+#     the flag file, 20 concurrent requests of which 16 written and 4
+#     refused with exit 3, the 17th refused (exit 3, nothing written), the
+#     CLI's exit 2 and the form's 429 with the text, a foreign Origin,
+#     `Origin: null` or a cross-site Sec-Fetch-Site 403 before any wrapper
+#     runs, a burst of POSTs past 12 a minute plus 6 nginx's 429 page while
+#     the request's page (GET) is never limited; any other value stops the
+#     start; then off again.
+#   - 0.10.0 (v1.2 master spec 6.6; access model 7; capture W2 §8.3 to
+#     §8.5 and §9): in the games above, no panel: no /run/panel, no spool,
+#     /panel/request 404, `panel` and the wrapper say the game has no
+#     panel; sudo -n -l lists both wrappers in every game. Then a game with
+#     a panel and no Fogbank server (tests/fixtures/panel-state.json, a
+#     render's initial state, mounted in place of Fogbank's): the state
+#     copied, the spool, fcgiwrap up for the panel alone; gm-panel-press's
+#     refusals before the spool (an unknown button, a choice missing, extra
+#     or off its list, a bad name, no sudo); presses from the CLI and the
+#     form, each one file the claim's syntax takes, origin cli or console,
+#     a choice as {month: <value>}; the CLI and the request's page waiting
+#     for the press's history entry written by hand as the loop would
+#     (running, done, refused); the form's refusals (another kind, a
+#     malformed press shown with the wrapper's reason); `panel state` and
+#     `panel history`; the request limits off and on for the panel alone
+#     (16 pending, exit 3, the CLI's exit 2, 429, the origin check, nginx's
+#     zone panel_request and its 429 page). Then the page /panel/ from the
+#     initial state (every button greyed, the reason) and from a loop's
+#     state written by hand (tests/fixtures/panel-state-loop.json: the
+#     state and since when, a running action with its spinner, a busy
+#     team's buttons greyed, a choice and a confirmation, the history), the
+#     home's Sites entry and Tools' /docs/panel and /docs/panel-game (the
+#     optional seed file panel.md, tests/fixtures/panel.md), a scheduled
+#     handout announced at the home's top, and a route named panel refused;
+#     before the panel, no Control panel on the home, /panel/ and
+#     /docs/panel 404, the panel service down.
+#   - 0.10.0, a schema mission's handouts (v1.2 master spec 8.3; W3 §16.2;
+#     spec D806): in the games above, no mapping-v1.md, legacy-schema.sql
+#     or target-schema.sql, no /docs/mapping-v1; with the panel, the three
+#     optional seed files mounted (tests/fixtures/mapping-v1.md,
+#     legacy-schema.sql, target-schema.sql) and the starter marker removed:
+#     the three in the home, /docs/mapping-v1 rendered (its link to
+#     mapping-v1.md rewritten) and linked under Documents after the issues,
+#     no page for the .sql files.
+#   - 0.11.0 (v1.3 master spec 6.5, 7, 8; capture W2 §2.9 of
+#     specs/versions/v1.3/interfaces.md): ~/panel/, ~/panel/app-passwords/
+#     and ~/fogbank/ made player 0700, their content kept by a new
+#     container; the fixture's Replication block on bookings' page and in
+#     `fogbank show`; data transfer out's rate in `fogbank types`, the
+#     console's types and the budget's "By dimension"; the wrapper's three
+#     new verbs (usage and names refused before the spool, a well-formed
+#     request of each the claim's syntax takes); the CLI's
+#     replication-role and drop-slot waiting for their outcome; the
+#     console's three forms (drop-slot's list of the state's slots) and
+#     one posted; /docs/fogbank's Replication and "Leaving Fogbank",
+#     /docs/panel's password drop, /docs/bricks/bastion's out-of-bounds
+#     rule.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), both images built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 # debian:13-slim (the stub's image), an OpenSSH client (8.4 or later) and
 # curl on this host, and free TCP ports GMTEST_BASTION_PORT (default 22222)
 # and GMTEST_BASTION_WEB_PORT (default 28080).
@@ -103,8 +160,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PG_FIXTURES=$HERE/../../postgres/tests/fixtures
 STARTER=$HERE/fixtures/starter
 STACK=gmtest-bastion
-IMAGE=127.0.0.1:5000/dbagm/bastion:0.9.0
-PG_IMAGE=127.0.0.1:5000/dbagm/postgres:0.6.0
+IMAGE=127.0.0.1:5000/dbagm/bastion:0.11.0
+PG_IMAGE=127.0.0.1:5000/dbagm/postgres:0.8.0
 BASTION=${STACK}_bastion
 DB=${STACK}_db
 NET=${STACK}_net
@@ -114,9 +171,11 @@ PORT=${GMTEST_BASTION_PORT:-22222}
 WPORT=${GMTEST_BASTION_WEB_PORT:-28080}
 export GMTEST_BASTION_PORT=$PORT GMTEST_BASTION_WEB_PORT=$WPORT
 LABEL=dbagm.test=chunk3-bastion
-CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream fogbank_state"
+CONFIGS="starter_readme starter_story starter_issues starter_policy starter_partners starter_register starter_overview doc_bastion doc_postgres seed_postgresql_conf seed_pg_hba_conf envelopes stub_upstream fogbank_state panel_state starter_panel starter_mapping starter_legacy starter_target"
 SECRETS="player_ssh_key player_ssh_pubkey dba_password tools_password monitoring_password http_demo_customer fogbank_admin_password"
 FOGBANK_STATE=$HERE/fixtures/fogbank-state.json
+PANEL_STATE=$HERE/fixtures/panel-state.json
+PANEL_LOOP_STATE=$HERE/fixtures/panel-state-loop.json
 VOLUMES="bastion_home bastion_hostkeys bastion_run db_pgdata db_pgconf db_home db_gmstate db_pglog db_run db_cronspool"
 
 failures=0
@@ -208,6 +267,11 @@ docker config create -l "$LABEL" "${STACK}_seed_pg_hba_conf" "$PG_FIXTURES/pg_hb
 docker config create -l "$LABEL" "${STACK}_envelopes" "$PG_FIXTURES/envelopes.conf" >/dev/null
 docker config create -l "$LABEL" "${STACK}_stub_upstream" "$HERE/fixtures/stub-upstream.pl" >/dev/null
 docker config create -l "$LABEL" "${STACK}_fogbank_state" "$FOGBANK_STATE" >/dev/null
+docker config create -l "$LABEL" "${STACK}_panel_state" "$PANEL_STATE" >/dev/null
+docker config create -l "$LABEL" "${STACK}_starter_panel" "$HERE/fixtures/panel.md" >/dev/null
+docker config create -l "$LABEL" "${STACK}_starter_mapping" "$HERE/fixtures/mapping-v1.md" >/dev/null
+docker config create -l "$LABEL" "${STACK}_starter_legacy" "$HERE/fixtures/legacy-schema.sql" >/dev/null
+docker config create -l "$LABEL" "${STACK}_starter_target" "$HERE/fixtures/target-schema.sql" >/dev/null
 
 docker secret create -l "$LABEL" "${STACK}_player_ssh_key" "$tmp/id" >/dev/null
 docker secret create -l "$LABEL" "${STACK}_player_ssh_pubkey" "$tmp/id.pub" >/dev/null
@@ -384,9 +448,17 @@ fp_db2=$(pb "ssh-keyscan -T 5 -t ed25519 db 2>/dev/null | ssh-keygen -lf - | cut
 u=$(pb ssh db id -un 2>&1)
 [ "$u" = player ] && pass "ssh db still works after the node replacement" || fail "ssh db after replacement: $u"
 
+# ~/panel/, ~/panel/app-passwords/ and ~/fogbank/ (0.11.0; W2 §2.9).
+m=$(gm stat -c '%a %U:%G' /home/player/panel /home/player/panel/app-passwords /home/player/fogbank | tr '\n' ' ')
+[ "$m" = "700 player:player 700 player:player 700 player:player " ] \
+    && pass "~/panel/, ~/panel/app-passwords/ and ~/fogbank/ made, player 0700 ($m)" \
+    || fail "the players' panel and fogbank folders: $m"
 # --- bastion replaced: host key, home and edits kept ------------------------------
 fp=$(hostkey)
 pb "echo 'my notes' >> README.md" || fail "player edits README.md"
+pb "mkdir -p ~/panel/app-passwords/db-new && printf 'Choose-Your-Own-1\n' > ~/panel/app-passwords/db-new/app_rw \
+    && chmod 600 ~/panel/app-passwords/db-new/app_rw && mkdir -p ~/fogbank/bookings && chmod 755 ~/fogbank" \
+    || fail "player writes in ~/panel/app-passwords/ and ~/fogbank/"
 pb "echo 'player edit of the story' >> story.md" || fail "player edits story.md"
 info "replacing the bastion (docker service update --force)"
 docker service update --force --detach "$BASTION" >/dev/null 2>&1
@@ -404,6 +476,10 @@ w=$(pb cat report.md 2>&1)
 [ "$w" = "audit notes" ] && pass "~/report.md kept in a new container" || fail "report.md after replacement: $w"
 w=$(pb tail -n 1 README.md 2>&1)
 [ "$w" = "my notes" ] && pass "player's starter-pack edits kept (not copied again)" || fail "README.md after replacement: $w"
+w=$(pb "cat ~/panel/app-passwords/db-new/app_rw; stat -c '%a' ~/fogbank; ls ~/fogbank" 2>&1 | tr '\n' ' ')
+[ "$w" = "Choose-Your-Own-1 755 bookings " ] \
+    && pass "~/panel/app-passwords/ and ~/fogbank/ kept as the players left them by a new container ($w)" \
+    || fail "the players' folders after replacement: $w"
 u=$(pb ssh db id -un 2>&1)
 [ "$u" = player ] && pass "inner hop works from the new bastion" || fail "ssh db from new bastion: $u"
 out=$(pb gm-validate 2>&1); rc=$?
@@ -558,6 +634,10 @@ if [ "$code" = 200 ] && grep -q '<h2 id="the-game-assistant">The game assistant<
 else
     fail "/docs/bricks/bastion: $code $(grep -e '<h2' "$tmp/b")"
 fi
+grep -q '<h2 id="out-of-bounds">Out of bounds</h2>' "$tmp/b" \
+    && grep -qF 'A physical replication command against a Fogbank managed' "$tmp/b" \
+    && pass "/docs/bricks/bastion: \"Out of bounds\", the physical replication rule (0.11.0)" \
+    || fail "/docs/bricks/bastion: no out-of-bounds rule"
 bad=
 for p in /docs/bricks/api /docs/bricks/scheduler /docs/nothing /docs/ /docs/readme.html /docs/bricks/; do
     code=$(page "$p")
@@ -675,6 +755,22 @@ code=$(web -X POST -d 'kind=fogbank&verb=reboot&server=db' "$URL/console/request
 w=$(docker exec -u player "$B" sudo -n /usr/local/sbin/gm-fogbank-request reboot db 2>&1); rc=$?
 [ "$rc" = 1 ] && [ "$w" = "no Fogbank request spool here (/var/spool/fogbank/requests)" ] \
     && pass "without the initial state: the wrapper finds no spool, exit 1" || fail "wrapper with no spool: exit $rc: $w"
+# No control panel either (0.10.0; access model 7): no /run/panel, no
+# spool, /panel/request 404, the CLI and the wrapper say so.
+code=$(web -X POST -d 'kind=panel&verb=press&button=x' "$URL/panel/request")
+c2=$(web "$URL/panel/"); c3=$(web "$URL/docs/panel")
+st=$(gm /command/s6-svstat -o up,wantedup /run/service/panel 2>&1)
+web "$URL/" >/dev/null
+[ "$code" = 404 ] && [ "$c2" = 404 ] && [ "$c3" = 404 ] && [ "$st" = "false false" ] && ! docker exec "$B" test -e /run/panel \
+    && ! grep -qi -e 'control panel' -e '/panel' -e 'announcements' "$tmp/b" \
+    && pass "without a panel: the panel service down ($st), no /run/panel, /panel/, /panel/request and /docs/panel 404, nothing of it on the home" \
+    || fail "without a panel: panel service $st, /panel/request $code, /panel/ $c2, /docs/panel $c3"
+w=$(pb panel state 2>&1); rc=$?
+[ "$rc" = 1 ] && [ "$w" = "panel: this game has no panel" ] \
+    && pass "without a panel: panel state exits 1 ($w)" || fail "panel without a panel: exit $rc: $w"
+w=$(docker exec -u player "$B" sudo -n /usr/local/sbin/gm-panel-press cutover-stop 2>&1); rc=$?
+[ "$rc" = 2 ] && [ "$w" = "this game has no panel" ] \
+    && pass "without a panel: gm-panel-press refuses, exit 2 ($w)" || fail "gm-panel-press without a panel: exit $rc: $w"
 users=$(gm ps -o user= -C nginx | sort -u | tr '\n' ' ')
 [ "$users" = "www-data " ] && pass "nginx runs as www-data" || fail "nginx users: $users"
 m=$(gm stat -c '%a %U:%G' /run/web-front /run/web-front/nginx.conf /run/web-front/www/index.html | tr '\n' ' ')
@@ -791,7 +887,8 @@ if B4=$(wait_healthy "$BASTION" "$B"); then
 else
     fail "bastion without a data policy, partners or register did not become healthy"
 fi
-for f in data-policy.md partners.md data-register.md network-overview.md; do
+for f in data-policy.md partners.md data-register.md network-overview.md \
+         mapping-v1.md legacy-schema.sql target-schema.sql; do
     check "no $f in the starter pack" sh -c "! docker exec $B test -e /opt/gm/starter/$f"
     check "no ~/$f in the home" sh -c "! docker exec $B test -e /home/player/$f"
 done
@@ -815,7 +912,8 @@ done
 [ -z "$dead" ] && pass "no dead link on that home (each answers 200; /other/ is the down route)" \
     || fail "dead links:$dead"
 bad=
-for p in /docs/data-policy /docs/partners /docs/data-register /docs/network-overview; do
+for p in /docs/data-policy /docs/partners /docs/data-register /docs/network-overview \
+         /docs/mapping-v1 /docs/legacy-schema /docs/target-schema; do
     code=$(web "$URL$p")
     [ "$code" = 404 ] || bad="$bad $p:$code"
 done
@@ -868,17 +966,25 @@ fb_page() {  # fb_page <path> <description> <fixed string...>: 200, HTML in UTF-
 fb_page /console/ "Servers: both servers, their kind, type, zone, storage, status, monthly price" \
     '<a href="/console/servers/bookings">bookings</a></td><td>managed-db</td><td>Memory, size M: 0.5 vCPU, 1 GiB <code>mem.m</code></td><td>host-1</td><td>200G standard</td><td>available</td><td class="num">450.00 €</td>' \
     '<a href="/console/servers/old-bookings">old-bookings</a></td><td>vm</td>' '240.00 €'
-fb_page /console/servers/bookings "a managed-db server: its figures, use, hours, parameter set, extensions, log files, events" \
+fb_page /console/servers/bookings "a managed-db server: its figures, use, hours, parameter set, extensions, log files, replication, events" \
     '450.00 €: compute 210.00 €, storage 240.00 €' 'average 8.1%, peak 31.2%' '1.4 GiB of 200 GiB (0.7%)' \
     '<td>2026-11-24 15:00</td><td><code>mem.m</code></td><td class="num">30</td>' \
     '<td><code>shared_buffers</code></td><td><code>{memory}/4</code></td><td><code>256MB</code></td><td>static</td><td>applied</td>' \
-    'pg_stat_statements' 'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m'
+    'pg_stat_statements' 'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m' \
+    '<section id="replication">' '<p>Logical replication: <strong>on</strong></p>' \
+    '<li><code>max_slot_wal_keep_size = 51200MB</code> (default)</li>' \
+    '<li><code>idle_replication_slot_timeout = 2d</code> (set)</li>' \
+    '<tr><td><code>fogbank_repl_appdb</code></td><td><code>appdb</code></td><td><code>bookings-own</code></td><td>yes</td></tr>' \
+    '<tr><td><code>repat_sub</code></td><td>logical</td><td><code>appdb</code></td><td>yes</td><td class="num">1.5 MiB</td><td>reserved</td></tr>' \
+    '<tr><td><code>old_sub</code></td><td>logical</td><td><code>appdb</code></td><td>no</td><td class="num">—</td><td>lost</td></tr>'
 fb_page /console/servers/old-bookings "a vm server: its figures and use, no managed part, no event" \
     '240.00 €: compute 180.00 €, storage 60.00 €' '1.1 GiB of 50 GiB (2.2%)' 'No event yet.'
-check "/console/servers/old-bookings: no parameter set on a vm server" sh -c "! grep -q 'id=\"parameters\"' $tmp/b"
-fb_page /console/types "Types and prices: the ladder, each kind's monthly price, storage's" \
+check "/console/servers/old-bookings: no parameter set, no replication on a vm server" \
+    sh -c "! grep -q -e 'id=\"parameters\"' -e 'id=\"replication\"' $tmp/b"
+fb_page /console/types "Types and prices: the ladder, each kind's monthly price, storage's, data transfer out's" \
     '<td><code>mem.m</code></td><td>Memory, size M: 0.5 vCPU, 1 GiB</td><td class="num">0.5</td><td class="num">1 GiB</td><td class="num">120.00 €</td><td class="num">210.00 €</td>' \
-    '<td>standard</td><td class="num">1.20 €</td>'
+    '<td>standard</td><td class="num">1.20 €</td>' \
+    'Data transfer out (leaving Fogbank): 0.24 € a GiB, not metered.'
 fb_page /console/events "Events: every request, outcome and status, newest first" \
     'resize type mem.m (origin cli)' 'modifying: resizing from mem.l to mem.m' 'done: resized from mem.l to mem.m'
 w=$(grep -o '<td>[a-z]*</td><td>[^<]*\(<code>[^<]*</code>\)\?</td><td>[a-z]' "$tmp/b" | sed 's/^<td>\([a-z]*\)<.*/\1/' | tr '\n' ' ')
@@ -889,6 +995,7 @@ fb_page /console/budget "Budget: header, bar, by day, by server (sortable), by d
     '<td>2026-11-01</td>' '<td>2026-11-24</td>' '<table class="sortable">' \
     '<td class="num" data-sort="512.95">512.95 €</td><td class="num" data-sort="606.96">606.96 €</td>' \
     '<tr><td>Compute</td><td class="num">390.00 €</td><td class="num">466.31 €</td><td class="num">547.78 €</td></tr>' \
+    '<tr><td>Data transfer out</td><td class="num">0.24 € a GiB</td><td class="num" colspan="2">none recorded this period</td></tr>' \
     '<td class="num">-210.00 €</td>'
 grep -qi -e 'recommend' -e 'badge' "$tmp/b" && fail "/console/budget: advice on the page" \
     || pass "/console/budget: no badge, no recommendation"
@@ -928,7 +1035,11 @@ else
 fi
 code=$(web "$URL/docs/fogbank")
 [ "$code" = 200 ] && grep -qF 'Fogbank Cloud' "$tmp/b" && grep -qF 'fogbank servers' "$tmp/b" \
-    && pass "/docs/fogbank: the console's and the CLI's documentation" || fail "/docs/fogbank: $code"
+    && grep -qF '<h2 id="replication">Replication</h2>' "$tmp/b" && grep -qF 'fogbank drop-slot' "$tmp/b" \
+    && grep -qF '~/fogbank/&lt;server&gt;/replication-&lt;database&gt;' "$tmp/b" \
+    && grep -qF '<h2 id="leaving-fogbank">Leaving Fogbank</h2>' "$tmp/b" && grep -qF 'The exit waiver' "$tmp/b" \
+    && pass "/docs/fogbank: the console's and the CLI's documentation, Replication and Leaving Fogbank (0.11.0)" \
+    || fail "/docs/fogbank: $code"
 # ~/.pgpass: dba's line, then admin's for each managed-db server (W2 §8).
 { cat "$tmp/pgpass.dba"; printf 'bookings:*:*:admin:%s\n' "$(pgpass_escape "$ADMIN_PASSWORD")"; } > "$tmp/pgpass.admin"
 gm cat /home/player/.pgpass > "$tmp/pgpass"
@@ -955,14 +1066,20 @@ fb_cli servers -- 'Fogbank servers — Skerrow Ferries Ltd' \
     'old-bookings  vm' 'Figures for 2026-11-24 15:30, game time.'
 fb_cli show bookings -- 'Server bookings' 'Monthly price  450.00 €: compute 210.00 €, storage 240.00 €' \
     'average 8.1%, peak 31.2%' 'shared_buffers  {memory}/4' 'pg_stat_statements' \
-    'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m'
+    'postgresql-2026-11-24_000000.log' 'done: resized from mem.l to mem.m' \
+    'Logical replication: on' '  max_slot_wal_keep_size = 51200MB (default)' \
+    '  idle_replication_slot_timeout = 2d (set)' 'fogbank_repl_appdb  appdb     bookings-own  yes' \
+    'repat_sub  logical  appdb     yes          1.5 MiB  reserved' \
+    'old_sub    logical  appdb     no                 —  lost'
 fb_cli show old-bookings -- 'Server old-bookings' '240.00 €: compute 180.00 €, storage 60.00 €'
-fb_cli types -- 'Fogbank types and prices' '120.00 €            210.00 €' 'standard   1.20 €'
+fb_cli types -- 'Fogbank types and prices' '120.00 €            210.00 €' 'standard   1.20 €' \
+    'Data transfer out (leaving Fogbank): 0.24 € a GiB, not metered.'
 fb_cli events -- 'Fogbank events, newest first' 'modifying: resizing from mem.l to mem.m' \
     'resize type mem.m (origin cli)'
 fb_cli events old-bookings -- 'Fogbank events of old-bookings, newest first' 'No event yet.'
 fb_cli budget -- 'Fogbank budget — Skerrow Ferries Ltd' 'Spend to date   699.53 €' 'Forecast        843.67 €' \
-    'Status          at risk' 'Compute    390.00 €  466.31 €  547.78 €' '-210.00 €'
+    'Status          at risk' 'Compute                390.00 €                   466.31 €  547.78 €' \
+    'Data transfer out  0.24 € a GiB  none recorded this period         —' '-210.00 €'
 fb_cli params bookings -- 'Parameter set of bookings' 'shared_buffers  {memory}/4  256MB          static   applied' \
     'No setting pending a reboot.'
 fb_cli logs bookings -- 'Log files of bookings, oldest first' 'postgresql-2026-11-24_000000.log  48213  2026-11-24 15:00'
@@ -987,11 +1104,13 @@ WRAPPER=/usr/local/sbin/gm-fogbank-request
 SPOOL=/run/spool/fogbank
 spool_files() { gm sh -c "ls -A $SPOOL/requests $SPOOL/processing" | grep -v -e '^/' -e '^$' | tr '\n' ' '; }
 # sudo (D684): player and www-data may run the wrapper, nothing else.
+# 0.10.0 (spec D769): one line per wrapper and caller, in every game.
+WRAPPERS="(root) NOPASSWD: $WRAPPER|(root) NOPASSWD: /usr/local/sbin/gm-panel-press|"
 w=$(pb sudo -n -l 2>&1 | sed -n '/may run the following commands/,$p' | sed 1d | sed 's/^ *//' | tr '\n' '|')
-[ "$w" = "(root) NOPASSWD: $WRAPPER|" ] && pass "sudo -n -l as player: the wrapper alone ($w)" \
+[ "$w" = "$WRAPPERS" ] && pass "sudo -n -l as player: the two wrappers alone ($w)" \
     || fail "sudo -n -l as player: $(pb sudo -n -l 2>&1 | tr '\n' '|')"
 w=$(gm sudo -l -U www-data 2>&1 | sed -n '/may run the following commands/,$p' | sed 1d | sed 's/^ *//' | tr '\n' '|')
-[ "$w" = "(root) NOPASSWD: $WRAPPER|" ] && pass "sudo -l -U www-data: the wrapper alone" || fail "www-data's sudo: $w"
+[ "$w" = "$WRAPPERS" ] && pass "sudo -l -U www-data: the two wrappers alone" || fail "www-data's sudo: $w"
 w="$(gm id -nG player)|$(gm id -nG www-data)|$(gm getent group sudo | cut -d: -f4)"
 [ "$w" = "player|www-data|" ] && pass "player in group player alone, www-data in www-data alone, the group sudo has no member" \
     || fail "groups (player|www-data|sudo's members): $w"
@@ -1037,7 +1156,7 @@ wrap_err() {  # wrap_err <reason> <argument...>: as player, through sudo
         fail "wrapper $*: exit $rc, [$out], spool [$(spool_files)]"
     fi
 }
-wrap_err 'no verb: resize, reboot, set-param, enable-extension, download-log'
+wrap_err 'no verb: resize, reboot, set-param, enable-extension, download-log, replication-role, drop-replication-role, drop-slot'
 wrap_err 'params is not a verb of fogbank' params bookings
 wrap_err 'apply is not a verb of fogbank' apply bookings mem.l
 wrap_err "'RESIZE' is not a verb of fogbank" RESIZE bookings mem.l
@@ -1053,6 +1172,15 @@ wrap_err "server '-n -e /etc/shadow' is not a name ([a-z0-9._-], 1 to 63 charact
 wrap_err "type 'mem.l;id' is not a name ([a-z0-9._-], 1 to 63 characters)" resize bookings 'mem.l;id'
 wrap_err "file '../../etc/passwd' is not a name ([a-z0-9._-], 1 to 63 characters)" download-log bookings ../../etc/passwd
 wrap_err "database '' is not a name ([a-z0-9._-], 1 to 63 characters)" enable-extension bookings pg_trgm ''
+# 0.11.0's three verbs (W2 §2.9): their arguments, each a name.
+wrap_err 'usage: replication-role <server> <database> <destination>' replication-role bookings appdb
+wrap_err 'usage: replication-role <server> <database> <destination>' replication-role bookings appdb db-new x
+wrap_err 'usage: drop-replication-role <server> <database>' drop-replication-role bookings
+wrap_err 'usage: drop-slot <server> <slot>' drop-slot bookings
+wrap_err 'usage: drop-slot <server> <slot>' drop-slot bookings a b
+wrap_err "destination 'db-new;id' is not a name ([a-z0-9._-], 1 to 63 characters)" replication-role bookings appdb 'db-new;id'
+wrap_err "database 'AppDB' is not a name ([a-z0-9._-], 1 to 63 characters)" drop-replication-role bookings AppDB
+wrap_err "slot 'repat sub' is not a name ([a-z0-9._-], 1 to 63 characters)" drop-slot bookings 'repat sub'
 long=$(printf 'a%.0s' $(seq 1 64))
 wrap_err "server '$long...' is not a name ([a-z0-9._-], 1 to 63 characters)" reboot "${long}a"
 wrap_err "value: 1 to 256 printable characters" set-param bookings work_mem ''
@@ -1105,6 +1233,15 @@ data=$(claim_check "$id")
 printf '%s\n' "$data" | grep -qF '"verb": "download-log", "args": {"server": "bookings", "file": "postgresql-2026-11-24_000000.log"}, "origin": "console"' \
     && pass "from www-data: origin console" || fail "www-data's request: $data"
 gm rm -f "$SPOOL/requests/$id.json"
+for req in 'replication-role bookings appdb bookings-own|"verb": "replication-role", "args": {"server": "bookings", "database": "appdb", "destination": "bookings-own"}' \
+           'drop-replication-role bookings appdb|"verb": "drop-replication-role", "args": {"server": "bookings", "database": "appdb"}' \
+           'drop-slot bookings old_sub|"verb": "drop-slot", "args": {"server": "bookings", "slot": "old_sub"}'; do
+    id=$(asp ${req%%|*})
+    data=$(claim_check "$id")
+    printf '%s\n' "$data" | grep -qF "${req#*|}, \"origin\": \"cli\"" \
+        && pass "${req%% *}: one file the claim's syntax takes (0.11.0)" || fail "${req%%|*}: $data"
+    gm rm -f "$SPOOL/requests/$id.json"
+done
 # outcome_in_state <id> <verb> <server> <outcome> <message>: the request's
 # request and outcome events appended to the state, as the provider writes it.
 outcome_in_state() {
@@ -1158,6 +1295,39 @@ data=$(claim_check "$id")
 kill "$cli" 2>/dev/null; wait "$cli" 2>/dev/null
 printf '%s\n' "$data" | grep -qF '"verb": "download-log", "args": {"server": "bookings", "file": "postgresql-2026-11-24_000000.log"}, "origin": "cli"' \
     && pass "fogbank logs --download: the wrapper's download-log" || fail "logs --download: $data"
+gm rm -f "$SPOOL/requests/$id.json"
+# 0.11.0's write verbs (W2 §2.4, §2.9): submitted, then their outcome.
+fb_err 2 'fogbank: usage: replication-role <server> <database> <destination>' replication-role bookings appdb
+pb fogbank replication-role bookings appdb bookings-own > "$tmp/cli.out" 2>&1 &
+cli=$!
+if id=$(first_request); then
+    data=$(claim_check "$id")
+    outcome_in_state "$id" replication-role bookings done \
+        'fogbank_repl_appdb created for bookings-own; its credentials are in ~/fogbank/bookings/replication-appdb'
+fi
+wait "$cli"; rc=$?
+w=$(tr '\n' '|' < "$tmp/cli.out")
+[ "$rc" = 0 ] && [ "$w" = "submitted: request $id|done: fogbank_repl_appdb created for bookings-own; its credentials are in ~/fogbank/bookings/replication-appdb|" ] \
+    && printf '%s\n' "$data" | grep -qF '"verb": "replication-role", "args": {"server": "bookings", "database": "appdb", "destination": "bookings-own"}, "origin": "cli"' \
+    && pass "fogbank replication-role: submitted, then its outcome, exit 0" || fail "fogbank replication-role: exit $rc: $w $data"
+gm rm -f "$SPOOL/requests/$id.json"
+pb fogbank drop-slot bookings repat_sub > "$tmp/cli.out" 2>&1 &
+cli=$!
+if id=$(first_request); then
+    outcome_in_state "$id" drop-slot bookings refused 'repat_sub is active'
+fi
+wait "$cli"; rc=$?
+w=$(tr '\n' '|' < "$tmp/cli.out")
+[ "$rc" = 1 ] && [ "$w" = "submitted: request $id|refused: repat_sub is active|" ] \
+    && pass "fogbank drop-slot refused: its outcome, exit 1" || fail "fogbank drop-slot refused: exit $rc: $w"
+gm rm -f "$SPOOL/requests/$id.json"
+pb fogbank drop-replication-role bookings appdb > "$tmp/cli.out" 2>&1 &
+cli=$!
+id=$(first_request)
+data=$(claim_check "$id")
+kill "$cli" 2>/dev/null; wait "$cli" 2>/dev/null
+printf '%s\n' "$data" | grep -qF '"verb": "drop-replication-role", "args": {"server": "bookings", "database": "appdb"}, "origin": "cli"' \
+    && pass "fogbank drop-replication-role: the wrapper's drop-replication-role" || fail "drop-replication-role: $data"
 gm rm -f "$SPOOL/requests/$id.json"
 # The form handler (master spec 8.3; D683, D713): fcgiwrap as www-data on
 # its unix socket, nothing as root, no TCP port of its own.
@@ -1233,12 +1403,26 @@ code=$(web "$URL/console/request/x")
 # The server page offers the forms on a fixable server (W2 §4.3).
 web "$URL/console/servers/bookings" >/dev/null
 w=$(grep -o '<input type="hidden" name="verb" value="[a-z-]*">' "$tmp/b" | sed 's/.*value="\(.*\)">/\1/' | tr '\n' ' ')
-[ "$w" = "resize reboot set-param enable-extension download-log " ] \
+[ "$w" = "resize reboot set-param enable-extension download-log replication-role drop-replication-role drop-slot " ] \
     && grep -qF '<form class="request" method="post" action="/console/request">' "$tmp/b" \
     && grep -qF '<option value="std.l">std.l: Standard, size L: 1 vCPU, 1 GiB</option>' "$tmp/b" \
     && ! grep -qF '<option value="mem.m">' "$tmp/b" \
-    && pass "bookings' page: the forms of a managed-db server ($w), its current type not offered" \
+    && grep -qF '<label>Destination node <input name="destination" pattern="[a-z0-9._\-]{1,63}" maxlength="63" required></label>' "$tmp/b" \
+    && grep -qF '<option value="repat_sub">repat_sub</option>' "$tmp/b" && grep -qF '<option value="old_sub">old_sub</option>' "$tmp/b" \
+    && pass "bookings' page: the forms of a managed-db server ($w), its current type not offered, the slots listed" \
     || fail "bookings' forms: $w"
+# A form of 0.11.0's (W2 §2.9): the same file as the CLI's, origin console.
+code=$(form --data-urlencode kind=fogbank --data-urlencode verb=replication-role --data-urlencode server=bookings \
+    --data-urlencode database=appdb --data-urlencode destination=bookings-own)
+loc=$(sed -n 's/^Location: *\([^[:space:]]*\).*/\1/ip' "$tmp/h")
+id=${loc##*id=}
+data=$(claim_check "$id")
+[ "$code" = 303 ] \
+    && printf '%s\n' "$data" | grep -qF '"verb": "replication-role", "args": {"server": "bookings", "database": "appdb", "destination": "bookings-own"}, "origin": "console"' \
+    && pass "the replication-role form posts its request, origin console" || fail "the replication-role form: $code, $data"
+gm rm -f "$SPOOL/requests/$id.json"
+form_err 400 'destination is not a name ([a-z0-9._-], 1 to 63 characters)' -d 'kind=fogbank&verb=replication-role&server=bookings&database=appdb&destination=..%2Fx'
+form_err 400 'drop-slot needs its slot' -d 'kind=fogbank&verb=drop-slot&server=bookings'
 web "$URL/console/servers/old-bookings" >/dev/null
 w=$(grep -o '<input type="hidden" name="verb" value="[a-z-]*">' "$tmp/b" | sed 's/.*value="\(.*\)">/\1/' | tr '\n' ' ')
 [ "$w" = "resize reboot " ] && pass "old-bookings' page: a vm server's forms ($w)" || fail "old-bookings' forms: $w"
@@ -1289,6 +1473,563 @@ gm cat /run/fogbank/state.json | cmp -s - "$FOGBANK_STATE" && [ "$(web "$URL/con
     || fail "after a restart: the state or the pages not the initial state's"
 out=$(pb gm-validate 2>&1); rc=$?
 [ "$rc" -eq 0 ] && pass "gm-validate green with Fogbank servers" || fail "validator with Fogbank: exit $rc: $out"
+
+# --- the request limits, a game option (0.9.0; master spec 8.7; interfaces
+# §13.2): off, nothing limited; on, the wrapper's 16 pending, the CLI's
+# exit 2, the form's 429 and origin check, nginx's limit on POST alone.
+pending_count() { gm sh -c "ls -A $SPOOL/requests $SPOOL/processing" | grep -c '\.json$'; }
+empty_spool() { gm sh -c "rm -f $SPOOL/requests/* $SPOOL/processing/*"; }
+SAME="http://127.0.0.1:$WPORT"
+LIMIT_TEXT='too many requests waiting (16); submit again once some are done'
+FOREIGN_TEXT='this form must be sent from the Fogbank console'
+NGINX_TEXT='Too many requests: wait a minute, then submit again.'
+# Off (this container: no GM_REQUEST_LIMITS).
+w=$(gm grep -c limit_req /run/web-front/nginx.conf || true)
+! gm test -e /run/fogbank/request-limits && [ "$w" = 0 ] \
+    && pass "limits off: no /run/fogbank/request-limits, no limit_req in nginx.conf" \
+    || fail "limits off: the flag file or limit_req present ($w)"
+empty_spool
+bad=0
+for n in $(seq 1 17); do asp reboot bookings >/dev/null 2>&1 || bad=$((bad + 1)); done
+w=$(pending_count)
+[ "$bad" = 0 ] && [ "$w" = 17 ] && pass "limits off: 17 pending requests written" \
+    || fail "limits off: $bad refused, $w pending"
+code=$(form -H 'Origin: http://elsewhere.example' -H 'Sec-Fetch-Site: cross-site' \
+    -d 'kind=fogbank&verb=reboot&server=bookings')
+w=$(pending_count)
+[ "$code" = 303 ] && [ "$w" = 18 ] && pass "limits off: a form with a foreign Origin and Sec-Fetch-Site cross-site posts (303)" \
+    || fail "limits off: the foreign form $code, $w pending"
+empty_spool
+codes=
+for n in $(seq 1 25); do codes="$codes $(form -d 'kind=panel')"; done
+case $codes in
+    *429*) fail "limits off: a POST got 429 ($codes)" ;;
+    *) pass "limits off: 25 POSTs at once, none 429" ;;
+esac
+# On: the variable as render passes it; the container restarted.
+info "restarting the bastion with GM_REQUEST_LIMITS=on"
+docker service update --detach --env-add GM_REQUEST_LIMITS=on "$BASTION" >/dev/null 2>&1
+if B7=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with the request limits on healthy ($B7)"
+    B=$B7
+else
+    fail "bastion with the request limits on not healthy"
+fi
+m=$(gm stat -c '%a %U:%G' /run/fogbank/request-limits 2>&1)
+[ "$m" = "444 root:root" ] && [ "$(gm cat /run/fogbank/request-limits)" = on ] \
+    && gm grep -q 'limit_req zone=fogbank_request burst=6 nodelay;' /run/web-front/nginx.conf \
+    && gm grep -q 'limit_req_zone $fogbank_request_limit zone=fogbank_request:1m rate=12r/m;' /run/web-front/nginx.conf \
+    && pass "limits on: /run/fogbank/request-limits root 0444 holding on, nginx's limit_req" \
+    || fail "limits on: the flag file ($m) or nginx's limit missing"
+# The wrapper: 20 at once from an empty spool, the count under the lock.
+empty_spool
+for n in $(seq 1 20); do
+    (asp reboot bookings >/dev/null 2>"$tmp/race.$n"; echo $? > "$tmp/race.$n.rc") &
+done
+wait
+ok=0; over=0
+for n in $(seq 1 20); do
+    case $(cat "$tmp/race.$n.rc") in
+        0) ok=$((ok + 1)) ;;
+        3) grep -qxF "$LIMIT_TEXT" "$tmp/race.$n" && over=$((over + 1)) ;;
+    esac
+done
+w=$(pending_count)
+[ "$ok" = 16 ] && [ "$over" = 4 ] && [ "$w" = 16 ] \
+    && pass "limits on: 20 concurrent requests, 16 written, 4 refused with exit 3 (the count under the lock)" \
+    || fail "limits on: concurrent: $ok written, $over over the limit, $w pending"
+gm sh -c "for f in \$(ls $SPOOL/requests | head -n 8); do mv $SPOOL/requests/\$f $SPOOL/processing/; done"
+out=$(asp reboot bookings 2>&1 >/dev/null); rc=$?
+w=$(pending_count)
+[ "$rc" = 3 ] && [ "$out" = "$LIMIT_TEXT" ] && [ "$w" = 16 ] \
+    && pass "limits on: the 17th pending (8 in processing/) refused, exit 3, nothing written ($out)" \
+    || fail "limits on: the 17th: exit $rc [$out], $w pending"
+out=$(asp reboot nowhere/x 2>&1 >/dev/null); rc=$?
+[ "$rc" = 2 ] && pass "limits on: a malformed request still exit 2" || fail "limits on: malformed: $rc $out"
+out=$(timeout 30 ssh $SSH_OPTS player@127.0.0.1 fogbank reboot bookings </dev/null 2>&1); rc=$?
+w=$(pending_count)
+[ "$rc" = 2 ] && [ "$out" = "fogbank: $LIMIT_TEXT" ] && [ "$w" = 16 ] \
+    && pass "limits on: fogbank reboot over the limit: the text, exit 2, nothing submitted" \
+    || fail "limits on: fogbank over the limit: exit $rc [$out], $w pending"
+code=$(form -H "Origin: $SAME" -H 'Sec-Fetch-Site: same-origin' -d 'kind=fogbank&verb=reboot&server=bookings')
+w=$(pending_count)
+[ "$code" = 429 ] && grep -qF "<p class=\"outcome\">$LIMIT_TEXT</p>" "$tmp/b" \
+    && grep -qF '<h2>Request not submitted</h2>' "$tmp/b" && [ "$w" = 16 ] \
+    && pass "limits on: the form over the limit: 429, Request not submitted, the text" \
+    || fail "limits on: the form over the limit: $code, $(grep -o '<p class="outcome">.*</p>' "$tmp/b"), $w pending"
+empty_spool
+# The form handler's origin check: 403 before any wrapper runs.
+for hdr in 'Origin: http://elsewhere.example' 'Origin: null' "Origin: http://127.0.0.1:$((WPORT + 1))" \
+           'Sec-Fetch-Site: cross-site' 'Sec-Fetch-Site: same-site'; do
+    form_err 403 "$FOREIGN_TEXT" -H "$hdr" -d 'kind=fogbank&verb=reboot&server=bookings'
+done
+code=$(form -H "Origin: HTTP://127.0.0.1:$WPORT" -H 'Sec-Fetch-Site: same-origin' \
+    -d 'kind=fogbank&verb=reboot&server=bookings')
+w=$(pending_count)
+[ "$code" = 303 ] && [ "$w" = 1 ] && pass "limits on: a same-origin form posts (303)" \
+    || fail "limits on: the same-origin form: $code, $w pending"
+empty_spool
+# nginx: a burst of POSTs past 12 a minute plus 6 gets 429 and the static
+# page; the request's page (GET) never does.
+sleep 30
+codes=
+for n in $(seq 1 25); do codes="$codes $(form -d 'kind=panel')"; done
+n429=$(printf '%s\n' $codes | grep -c '^429$' || true)
+form -d 'kind=panel' >/dev/null
+if [ "$n429" -ge 10 ] && grep -qF "<p class=\"outcome\">$NGINX_TEXT</p>" "$tmp/b" \
+   && grep -qF '<h1>Fogbank console</h1>' "$tmp/b" && [ -z "$(spool_files)" ]; then
+    pass "limits on: a burst of 25 POSTs, $n429 refused by nginx with 429 and its page"
+else
+    fail "limits on: the burst: codes$codes; $(grep -o '<p class="outcome">.*</p>' "$tmp/b")"
+fi
+codes=
+for n in $(seq 1 25); do codes="$codes $(web "$URL/console/request?kind=fogbank&id=20261124T150202Z-000000")"; done
+case $codes in
+    *429*) fail "limits on: a GET of the request's page got 429 ($codes)" ;;
+    *) pass "limits on: 25 GETs of the request's page right after, none 429" ;;
+esac
+# Any other value stops the start; then off again, as before.
+info "GM_REQUEST_LIMITS=yes"
+docker service update --detach --env-add GM_REQUEST_LIMITS=yes "$BASTION" >/dev/null 2>&1
+i=0; found=0
+while [ "$i" -lt 90 ]; do
+    if docker service logs "$BASTION" 2>&1 \
+        | grep -qF "gm-entrypoint: fatal: GM_REQUEST_LIMITS: 'yes' is not on (or absent)"; then
+        found=1; break
+    fi
+    sleep 3; i=$((i + 3))
+done
+[ "$found" = 1 ] && pass "GM_REQUEST_LIMITS=yes: the start refused" || fail "no refusal of GM_REQUEST_LIMITS=yes in the logs"
+info "removing GM_REQUEST_LIMITS"
+docker service update --detach --env-rm GM_REQUEST_LIMITS "$BASTION" >/dev/null 2>&1
+if B8=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion without the request limits healthy again ($B8)"
+    B=$B8
+else
+    fail "bastion without the request limits not healthy again"
+fi
+
+# --- the control panel (0.10.0; v1.2 master spec 6.6; access model 7;
+# capture W2 §8.3 to §8.5 and §9): a game with a panel and no Fogbank
+# server, render's initial state mounted in place of Fogbank's. No loop
+# here (chunk 5's): the presses stay in the spool, and the state is written
+# by hand as the loop would write it (W2 §9.1: whole, through a rename).
+# With it, a schema mission's three seed files (W3 §16.2), the starter
+# marker removed so this start copies them.
+info "a game with a control panel and no Fogbank server: the panel's initial state mounted"
+gm rm -f /home/player/.gm-starter-copied
+docker service update --detach --config-rm "${STACK}_fogbank_state" \
+    --config-add "source=${STACK}_panel_state,target=/opt/gm/panel/initial-state.json,uid=0,gid=0,mode=0444" \
+    --config-add "source=${STACK}_starter_panel,target=/opt/gm/starter/panel.md,uid=0,gid=0,mode=0444" \
+    --config-add "source=${STACK}_starter_mapping,target=/opt/gm/starter/mapping-v1.md,uid=0,gid=0,mode=0444" \
+    --config-add "source=${STACK}_starter_legacy,target=/opt/gm/starter/legacy-schema.sql,uid=0,gid=0,mode=0444" \
+    --config-add "source=${STACK}_starter_target,target=/opt/gm/starter/target-schema.sql,uid=0,gid=0,mode=0444" \
+    "$BASTION" >/dev/null 2>&1
+if B9=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with a control panel healthy ($B9)"
+    B=$B9
+else
+    fail "bastion with a control panel did not become healthy"
+fi
+WRAPPER=/usr/local/sbin/gm-panel-press
+SPOOL=/run/spool/panel
+m=$(gm stat -c '%a %U:%G' /run/panel /run/panel/state.json | tr '\n' ' ')
+[ "$m" = "755 root:root 444 root:root " ] && gm cat /run/panel/state.json | cmp -s - "$PANEL_STATE" \
+    && ! docker exec "$B" test -e /run/fogbank && ! docker exec "$B" test -e /run/spool/fogbank \
+    && pass "the panel's initial state copied whole to /run/panel/state.json ($m); no Fogbank state or spool" \
+    || fail "the panel's state file: $m"
+check "player cannot write the panel's state file" sh -c "! timeout 30 ssh $SSH_OPTS player@127.0.0.1 'echo {} > /run/panel/state.json' </dev/null"
+m=$(gm stat -c '%a %U:%G' $SPOOL $SPOOL/requests $SPOOL/processing | tr '\n' ' ')
+[ "$m" = "700 root:root 700 root:root 700 root:root " ] && [ "$(gm readlink /var/spool/panel)" = "$SPOOL" ] \
+    && [ -z "$(spool_files)" ] \
+    && pass "the panel's spool root's own 0700, empty, /var/spool/panel -> $SPOOL ($m)" \
+    || fail "the panel's spool: $m, link $(gm readlink /var/spool/panel)"
+st=$(gm /command/s6-svstat -o up,wantedup /run/service/fcgiwrap 2>&1)
+m=$(gm stat -c '%a %U:%G %F' /run/fcgiwrap/fcgiwrap.sock 2>&1)
+[ "$st" = "true true" ] && [ "$m" = "660 root:www-data socket" ] \
+    && pass "fcgiwrap up for the panel alone ($st), its socket $m" || fail "fcgiwrap with the panel: $st, $m"
+w=$(pb sudo -n -l 2>&1 | sed -n '/may run the following commands/,$p' | sed 1d | sed 's/^ *//' | tr '\n' '|')
+[ "$w" = "$WRAPPERS" ] && pass "sudo -n -l as player with a panel: the two wrappers ($w)" || fail "sudo -n -l with a panel: $w"
+bad=
+for u in player www-data; do
+    for c in "ls $SPOOL" "ls /var/spool/panel/requests" "touch $SPOOL/requests/x.json" "mkdir $SPOOL/x"; do
+        docker exec -u "$u" "$B" sh -c "$c" >/dev/null 2>&1 && bad="$bad [$u: $c]"
+    done
+done
+[ -z "$bad" ] && pass "neither player nor www-data can read or write the panel's spool" || fail "the panel's spool reached:$bad"
+w=$(docker exec -u player "$B" $WRAPPER cutover-stop 2>&1); rc=$?
+[ "$rc" = 2 ] && [ -z "$(spool_files)" ] && pass "gm-panel-press run without sudo refuses, exit 2 ($w)" \
+    || fail "gm-panel-press without sudo: exit $rc: $w"
+# The wrapper's refusals (W2 §8.3, §9.3): exit 2, the reason, nothing written.
+wrap_err 'usage: gm-panel-press <button> [<choice>]'
+wrap_err 'usage: gm-panel-press <button> [<choice>]' run-monthly-report 2026-11 x
+wrap_err 'nope is not a button of this panel' nope
+wrap_err "button 'Cutover-Stop' is not a name ([a-z0-9._-], 1 to 63 characters)" Cutover-Stop
+wrap_err "button '../etc' is not a name ([a-z0-9._-], 1 to 63 characters)" ../etc
+wrap_err 'this button takes a choice' run-monthly-report
+wrap_err 'this button takes no choice' cutover-stop now
+wrap_err '2025-01 is not a choice of this button' run-monthly-report 2025-01
+wrap_err 'choice: 1 to 256 printable characters' run-monthly-report "$(printf '2026-11\t')"
+# Well-formed presses: one file each, the claim's syntax (requests.py).
+id=$(asp run-monthly-report 2026-10); rc=$?
+files=$(spool_files)
+data=$(claim_check "$id")
+m=$(gm stat -c '%a %U:%G' "$SPOOL/requests/$id.json" 2>&1)
+printf '%s\n' "$data" | grep -qF '"kind": "panel"' \
+    && printf '%s\n' "$data" | grep -qF '"verb": "press", "args": {"button": "run-monthly-report", "choice": {"month": "2026-10"}}, "origin": "cli"' \
+    && [ "$rc" = 0 ] && [ "$files" = "$id.json " ] && [ "$m" = "600 root:root" ] \
+    && pass "a press: one file $id.json, root 0600, kind panel, the choice as {month: 2026-10}, origin cli, the claim's syntax" \
+    || fail "a press: exit $rc, files [$files], mode $m, $data"
+gm rm -f "$SPOOL/requests/$id.json"
+id=$(docker exec -u www-data "$B" sudo -n $WRAPPER cutover-stop)
+data=$(claim_check "$id")
+printf '%s\n' "$data" | grep -qF '"verb": "press", "args": {"button": "cutover-stop"}, "origin": "console"' \
+    && pass "a press from www-data: no choice, origin console" || fail "www-data's press: $data"
+gm rm -f "$SPOOL/requests/$id.json"
+# panel_in_state <id> <button> <status> <text> [<choice value>]: the press's
+# history entry appended, or its status and text replaced, as the loop
+# writes them (W2 §9.2).
+panel_in_state() {
+    gm sh -c "jq -c --arg id '$1' --arg b '$2' --arg st '$3' --arg t '$4' --arg c '${5:-}' '
+        (.buttons[] | select(.id == \$b)) as \$btn
+        | if any(.history[]; .request == \$id)
+          then .history |= map(if .request == \$id then .status = \$st | .text = \$t
+                               | .ended_at = (if \$st == \"running\" then null else \"2026-12-02T14:05:00+00:00\" end)
+                               else . end)
+          else .history += [{request: \$id, at: \"2026-12-02T14:02:03+00:00\", button: \$b, team: \$btn.team,
+                             label: \$btn.label, choice: (if \$c == \"\" then null else {(\$btn.choice.name): \$c} end),
+                             origin: \"cli\", status: \$st, text: \$t,
+                             ended_at: (if \$st == \"running\" then null else \"2026-12-02T14:02:03+00:00\" end)}]
+          end
+        ' /run/panel/state.json > /run/panel/.state.json.tmp && chmod 0444 /run/panel/.state.json.tmp \
+        && mv -f /run/panel/.state.json.tmp /run/panel/state.json"
+}
+# The CLI's press (master spec 6.6): "pressed", then the history entry's
+# text; exit 0 accepted, 1 refused, 2 malformed with nothing written.
+pb panel press cutover-stop > "$tmp/cli.out" 2>&1 &
+cli=$!
+if id=$(first_request); then
+    sleep 2
+    panel_in_state "$id" cutover-stop running 'Stopping the application since 14:02'
+fi
+wait "$cli"; rc=$?
+w=$(tr '\n' '|' < "$tmp/cli.out")
+[ "$rc" = 0 ] && [ "$w" = "pressed: request $id|Stopping the application since 14:02|" ] \
+    && pass "panel press: pressed, then its running text from the state, exit 0 ($w)" || fail "panel press: exit $rc: $w"
+gm rm -f "$SPOOL/requests/$id.json"
+pb panel press run-monthly-report 2026-11 > "$tmp/cli.out" 2>&1 &
+cli=$!
+if id=$(first_request); then
+    data=$(claim_check "$id")
+    panel_in_state "$id" run-monthly-report refused 'not available: the panel opens at the hand-over' 2026-11
+fi
+wait "$cli"; rc=$?
+w=$(tr '\n' '|' < "$tmp/cli.out")
+[ "$rc" = 1 ] && [ "$w" = "pressed: request $id|not available: the panel opens at the hand-over|" ] \
+    && printf '%s\n' "$data" | grep -qF '"args": {"button": "run-monthly-report", "choice": {"month": "2026-11"}}, "origin": "cli"' \
+    && pass "panel press with a choice, refused: its text, exit 1" || fail "panel press refused: exit $rc: $w; $data"
+gm rm -f "$SPOOL/requests/$id.json"
+pfail() {  # pfail <exit> <first line> <verb...>: the CLI's error, nothing in the spool
+    want=$1; line=$2; shift 2
+    out=$(pb panel "$@" 2>&1); rc=$?
+    [ "$rc" = "$want" ] && [ "$(printf '%s\n' "$out" | head -n 1)" = "$line" ] && [ -z "$(spool_files)" ] \
+        && pass "panel $*: exit $rc ($line)" || fail "panel $*: exit $rc: $out"
+}
+pfail 2 'panel: nope is not a button of this panel' press nope
+pfail 2 'panel: this button takes a choice' press run-monthly-report
+pfail 2 'panel: usage: press <button> [<choice>]' press
+pfail 2 "panel: unknown verb 'stop'" stop
+pfail 2 'panel: state takes no argument' state x
+# The read verbs: the state, each button's availability, the history.
+out=$(pb panel state 2>&1); rc=$?
+miss=
+for s in 'State: Not started' 'Presses are not taken now.' 'Application team' 'Reporting team' \
+         'run-monthly-report takes a choice, month: 2026-11, 2026-10, 2026-09' 'Nothing running.' \
+         "As of 2026-12-02 13:00, the customer's time."; do
+    printf '%s\n' "$out" | grep -qF -- "$s" || miss="$miss [$s]"
+done
+printf '%s\n' "$out" | grep -Eq '^cutover-stop +Stop the application +no: the panel opens at the hand-over$' \
+    || miss="$miss [cutover-stop's row]"
+[ "$rc" = 0 ] && [ -z "$miss" ] && pass "panel state: the state, each button's availability and reason" \
+    || fail "panel state: exit $rc, missing:$miss: $out"
+out=$(pb panel history 2>&1); rc=$?
+miss=
+for s in 'Control panel: the presses, newest first' 'Stopping the application since 14:02'; do
+    printf '%s\n' "$out" | grep -qF -- "$s" || miss="$miss [$s]"
+done
+first=$(printf '%s\n' "$out" | sed -n 4p)
+[ "$rc" = 0 ] && [ -z "$miss" ] \
+    && printf '%s\n' "$first" | grep -Eq '^2026-12-02 14:02 +run-monthly-report +Reporting team +2026-11 +the command +refused +not available: the panel opens at the hand-over +2026-12-02 14:02$' \
+    && pass "panel history: the presses newest first, with their answers" || fail "panel history: exit $rc, missing:$miss: $out"
+# The form (W2 §8.4): /panel/request, kind panel alone, the same handler.
+form() {  # form <curl options...>: a POST to /panel/request
+    web -X POST "$@" "$URL/panel/request"
+}
+before=$(sudo_calls)
+code=$(form --data-urlencode kind=panel --data-urlencode verb=press --data-urlencode button=cutover-freeze)
+loc=$(sed -n 's/^Location: *\([^[:space:]]*\).*/\1/ip' "$tmp/h")
+id=${loc##*id=}
+data=$(claim_check "$id")
+[ "$code" = 303 ] && [ "$loc" = "/panel/request?kind=panel&id=$id" ] && [ "$(spool_files)" = "$id.json " ] \
+    && printf '%s\n' "$data" | grep -qF '"verb": "press", "args": {"button": "cutover-freeze"}, "origin": "console"' \
+    && [ "$(sudo_calls)" = $((before + 1)) ] \
+    && pass "a form press: 303 to its page, origin console, through sudo ($data)" \
+    || fail "the form press: $code, Location [$loc], spool [$(spool_files)], $data"
+code=$(web "$URL$loc")
+grep -qF '<p class="outcome">submitted</p>' "$tmp/b" && grep -qi '^Refresh: 3' "$tmp/h" && [ "$code" = 200 ] \
+    && grep -qF '<h1>Control panel</h1>' "$tmp/b" \
+    && pass "the press's page: submitted, refreshed" || fail "the press's page: $code $(grep outcome "$tmp/b")"
+panel_in_state "$id" cutover-freeze running 'Freezing changes since 14:02'
+code=$(web "$URL$loc")
+grep -qF '<p class="outcome">Freezing changes since 14:02</p>' "$tmp/b" && grep -qi '^Refresh: 3' "$tmp/h" \
+    && pass "then its running text, still refreshed" || fail "the press's running page: $code $(grep outcome "$tmp/b")"
+panel_in_state "$id" cutover-freeze done 'Changes frozen at 14:03'
+code=$(web "$URL$loc")
+grep -qF '<p class="outcome">Changes frozen at 14:03</p>' "$tmp/b" && ! grep -qi '^Refresh' "$tmp/h" \
+    && grep -qF '<a href="/panel/#button-cutover-freeze">Back to cutover-freeze</a>' "$tmp/b" \
+    && pass "then its done text, no longer refreshed" || fail "the press's done page: $code $(grep outcome "$tmp/b")"
+gm rm -f "$SPOOL/requests/$id.json"
+code=$(form -d 'kind=panel&verb=press&button=run-monthly-report&choice=2026-09')
+loc=$(sed -n 's/^Location: *\([^[:space:]]*\).*/\1/ip' "$tmp/h")
+data=$(claim_check "${loc##*id=}")
+[ "$code" = 303 ] && printf '%s\n' "$data" | grep -qF '"args": {"button": "run-monthly-report", "choice": {"month": "2026-09"}}, "origin": "console"' \
+    && pass "a form press with its choice" || fail "a form press with a choice: $code $data"
+gm rm -f "$SPOOL/requests/${loc##*id=}.json"
+form_err 400 'fogbank is not a kind of request here' -d 'kind=fogbank&verb=reboot&server=bookings'
+form_err 400 'press needs its button' -d 'kind=panel&verb=press'
+form_err 400 'button is not a name ([a-z0-9._-], 1 to 63 characters)' -d 'kind=panel&verb=press&button=..%2Fetc'
+form_err 400 'choice: 1 to 256 printable characters' -d 'kind=panel&verb=press&button=run-monthly-report&choice=a%0Ab'
+form_err 400 'server is not a field of press' -d 'kind=panel&verb=press&button=cutover-stop&server=db'
+form_err 400 'reboot is not a verb of panel' -d 'kind=panel&verb=reboot&button=cutover-stop'
+# A malformed press reaches the wrapper (a name, a value) and is refused
+# there, before the spool, its reason shown (access model 7).
+for t in 'nope is not a button of this panel|button=nope' \
+         '2025-01 is not a choice of this button|button=run-monthly-report&choice=2025-01' \
+         'this button takes no choice|button=cutover-stop&choice=now'; do
+    reason=${t%%|*}
+    code=$(form -d "kind=panel&verb=press&${t#*|}")
+    [ "$code" = 400 ] && grep -qF "<p class=\"outcome\">$reason</p>" "$tmp/b" && [ -z "$(spool_files)" ] \
+        && pass "form press refused by the wrapper (400): $reason" \
+        || fail "form ${t#*|}: $code, $(grep -o '<p class="outcome">.*</p>' "$tmp/b"), spool [$(spool_files)]"
+done
+code=$(web -X POST -d 'kind=fogbank&verb=reboot&server=bookings' "$URL/console/request")
+c2=$(web "$URL/panel/request?kind=fogbank&id=20261202T140201Z-0c41aa")
+[ "$code" = 404 ] && [ "$c2" = 404 ] && pass "no Fogbank here: /console/request 404, a fogbank request's page under /panel/ 404" \
+    || fail "/console/request $code, /panel/request?kind=fogbank $c2"
+# The request limits for the panel alone (W2 §8.5): off, then on.
+empty_spool
+bad=0
+for n in $(seq 1 17); do asp cutover-stop >/dev/null 2>&1 || bad=$((bad + 1)); done
+w=$(pending_count)
+code=$(form -H 'Origin: http://elsewhere.example' -H 'Sec-Fetch-Site: cross-site' -d 'kind=panel&verb=press&button=cutover-stop')
+[ "$bad" = 0 ] && [ "$w" = 17 ] && [ "$code" = 303 ] && ! gm test -e /run/panel/request-limits \
+    && pass "panel limits off: 17 pending presses, a foreign form posts (303), no flag file" \
+    || fail "panel limits off: $bad refused, $w pending, the foreign form $code"
+empty_spool
+info "restarting the bastion with a panel and GM_REQUEST_LIMITS=on"
+docker service update --detach --env-add GM_REQUEST_LIMITS=on "$BASTION" >/dev/null 2>&1
+if B10=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with a panel and the request limits on healthy ($B10)"
+    B=$B10
+else
+    fail "bastion with a panel and the request limits on not healthy"
+fi
+m=$(gm stat -c '%a %U:%G' /run/panel/request-limits 2>&1)
+zones=$(gm grep -o 'zone=[a-z_]*' /run/web-front/nginx.conf | sort -u | tr '\n' ' ')
+[ "$m" = "444 root:root" ] && [ "$(gm cat /run/panel/request-limits)" = on ] && ! gm test -e /run/fogbank \
+    && [ "$zones" = "zone=panel_request " ] \
+    && pass "panel limits on: /run/panel/request-limits ($m), nginx's zone panel_request alone" \
+    || fail "panel limits on: the flag $m, zones [$zones]"
+PLIMIT_TEXT='too many presses waiting (16); press again once some are done'
+empty_spool
+for n in $(seq 1 20); do
+    (asp cutover-stop >/dev/null 2>"$tmp/race.$n"; echo $? > "$tmp/race.$n.rc") &
+done
+wait
+ok=0; over=0
+for n in $(seq 1 20); do
+    case $(cat "$tmp/race.$n.rc") in
+        0) ok=$((ok + 1)) ;;
+        3) grep -qxF "$PLIMIT_TEXT" "$tmp/race.$n" && over=$((over + 1)) ;;
+    esac
+done
+w=$(pending_count)
+out=$(asp cutover-stop 2>&1); rc=$?
+[ "$ok" = 16 ] && [ "$over" = 4 ] && [ "$w" = 16 ] && [ "$rc" = 3 ] && [ "$out" = "$PLIMIT_TEXT" ] \
+    && [ "$(pending_count)" = 16 ] \
+    && pass "panel limits on: 20 concurrent presses, 16 written, 4 refused with exit 3; the 17th refused ($out)" \
+    || fail "panel limits on: $ok written, $over over, $w pending, the 17th exit $rc: $out"
+out=$(pb panel press cutover-stop 2>&1); rc=$?
+[ "$rc" = 2 ] && [ "$out" = "panel: $PLIMIT_TEXT" ] && [ "$(pending_count)" = 16 ] \
+    && pass "panel limits on: panel press over the limit, exit 2 ($out)" || fail "panel press over the limit: exit $rc: $out"
+code=$(form -d 'kind=panel&verb=press&button=cutover-stop')
+[ "$code" = 429 ] && grep -qF '<p class="outcome">too many presses waiting (16); press again once some are done</p>' "$tmp/b" \
+    && pass "panel limits on: the form's 429 with the wrapper's text" || fail "panel limits on: the form $code"
+empty_spool
+before=$(sudo_calls)
+for h in 'Origin: http://elsewhere.example' 'Origin: null' 'Sec-Fetch-Site: cross-site'; do
+    code=$(form -H "$h" -d 'kind=panel&verb=press&button=cutover-stop')
+    [ "$code" = 403 ] && grep -qF '<p class="outcome">this form must be sent from the control panel</p>' "$tmp/b" \
+        && pass "panel limits on: $h refused, 403" || fail "panel limits on: $h: $code"
+done
+[ "$(sudo_calls)" = "$before" ] && [ -z "$(spool_files)" ] && pass "panel limits on: no wrapper run for a foreign form" \
+    || fail "panel limits on: a foreign form ran the wrapper"
+code=$(form -H "Origin: http://127.0.0.1:$WPORT" -H 'Sec-Fetch-Site: same-origin' -d 'kind=panel&verb=press&button=cutover-stop')
+[ "$code" = 303 ] && [ "$(pending_count)" = 1 ] && pass "panel limits on: a same-origin press posts (303)" \
+    || fail "panel limits on: a same-origin press $code"
+empty_spool
+sleep 30
+codes=
+for n in $(seq 1 25); do codes="$codes $(form -d 'kind=fogbank')"; done
+n429=$(printf '%s\n' $codes | grep -c '^429$' || true)
+form -d 'kind=fogbank' >/dev/null
+if [ "$n429" -ge 10 ] && grep -qF '<p class="outcome">Too many presses: wait a minute, then press again.</p>' "$tmp/b" \
+   && grep -qF '<h1>Control panel</h1>' "$tmp/b" && [ -z "$(spool_files)" ]; then
+    pass "panel limits on: a burst of 25 POSTs, $n429 refused by nginx with 429 and the panel's page"
+else
+    fail "panel limits on: the burst: codes$codes; $(grep -o '<p class="outcome">.*</p>' "$tmp/b")"
+fi
+info "removing GM_REQUEST_LIMITS"
+docker service update --detach --env-rm GM_REQUEST_LIMITS "$BASTION" >/dev/null 2>&1
+if B11=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with a panel, without the request limits, healthy again ($B11)"
+    B=$B11
+else
+    fail "bastion with a panel, without the request limits, not healthy again"
+fi
+
+# --- the control panel's page, the home and its documentation (0.10.0;
+# v1.2 master spec 6.6, 6.8; access model 7; W2 §9, §12.3): rendered by the
+# s6 service `panel` from the initial state, then from a loop's state
+# written by hand (tests/fixtures/panel-state-loop.json, W2 §9.4's shape).
+st=$(gm /command/s6-svstat -o up,wantedup /run/service/panel 2>&1)
+i=0
+while [ "$i" -lt 30 ] && [ "$(web "$URL/panel/")" != 200 ]; do
+    sleep 1; i=$((i + 1))
+done
+m=$(gm stat -c '%a %U:%G' /run/web-front/www/panel /run/web-front/www/panel/index.html | tr '\n' ' ')
+[ "$st" = "true true" ] && [ "$m" = "750 root:www-data 440 root:www-data " ] \
+    && pass "the panel service up ($st), /panel/ written ($m)" || fail "the panel service: $st, $m"
+code=$(web "$URL/panel/")
+n=$(grep -c '<button type="button" disabled>' "$tmp/b")
+miss=
+for s in '<h1>Control panel</h1>' '<p class="state">Not started</p>' 'The panel takes no request now.' \
+         '<section id="team-app" class="team">' '<h2>Application team</h2>' '<h2>Reporting team</h2>' \
+         'Not available: the panel opens at the hand-over' '<h3>Stop the application</h3>' \
+         'The application team stops the application: no more writes reach its database.' \
+         '<a href="/docs/panel">How the panel works</a>' '<a href="/docs/panel-game">' \
+         '<p>No request yet.</p>' "As of 2026-12-02 13:00, the customer's time."; do
+    grep -qF -- "$s" "$tmp/b" || miss="$miss [$s]"
+done
+[ "$code" = 200 ] && [ "$n" = 3 ] && [ -z "$miss" ] && ! grep -q '<form' "$tmp/b" \
+    && grep -qi '^Content-Type: text/html; charset=utf-8' "$tmp/h" \
+    && pass "/panel/ from the initial state: two team cards, the three buttons greyed with the reason, no form" \
+    || fail "/panel/ from the initial state: $code, $n greyed, missing:$miss"
+c1=$(web "$URL/panel"); l1=$(sed -n 's/^Location: *\([^[:space:]]*\).*/\1/ip' "$tmp/h")
+c2=$(web "$URL/panel/nothing")
+[ "$c1" = 301 ] && [ "$l1" = /panel/ ] && [ "$c2" = 404 ] && pass "/panel redirected to /panel/, any other path under it 404" \
+    || fail "/panel: $c1 $l1; /panel/nothing: $c2"
+web "$URL/" >/dev/null
+w=$(homelinks "$tmp/b")
+section "$tmp/b" sites | grep -qF '<a href="/panel/">Control panel</a>' \
+    && printf '%s\n' "$w" | grep -qF '/docs/panel /docs/panel-game' && ! grep -qF 'gm:announcements' "$tmp/b" \
+    && ! grep -qF 'id="announcements"' "$tmp/b" \
+    && pass "the home: Control panel under Sites, /docs/panel then /docs/panel-game under Tools, no announcement ($w)" \
+    || fail "the home with a panel: $w"
+c2=$(web "$URL/docs/panel-game")
+grep -qF "control panel</h1>" "$tmp/b" && grep -qF 'Run a monthly report now' "$tmp/b"; w=$?
+code=$(web "$URL/docs/panel")
+[ "$code" = 200 ] && [ "$c2" = 200 ] && [ "$w" = 0 ] && grep -qF '<h1 id="the-control-panel">The control panel</h1>' "$tmp/b" \
+    && grep -qF 'How buttons behave' "$tmp/b" && grep -qF 'What the panel does not do' "$tmp/b" \
+    && grep -qF '<h2 id="leaving-a-password-for-a-team">Leaving a password for a team</h2>' "$tmp/b" \
+    && grep -qF '~/panel/app-passwords/&lt;target&gt;/&lt;role&gt;' "$tmp/b" \
+    && grep -qF 'is readable by others than player (chmod 600)' "$tmp/b" \
+    && pass "/docs/panel (the generic page, the password drop of 0.11.0) and /docs/panel-game (the seed file) served" \
+    || fail "/docs/panel $code, /docs/panel-game $c2"
+# A schema mission's handouts (v1.2 master spec 8.3; W3 §16.2; spec D806).
+ok=1
+for f in mapping-v1.md legacy-schema.sql target-schema.sql; do
+    [ "$(pb cat "$f" 2>&1)" = "$(cat "$HERE/fixtures/$f")" ] || ok=0
+done
+[ "$ok" = 1 ] && pass "mapping-v1.md, legacy-schema.sql and target-schema.sql copied into the home" \
+    || fail "the schema mission's handouts in the home"
+web "$URL/" >/dev/null
+w=$(homelinks "$tmp/b")
+section "$tmp/b" documents | grep -qF '<a href="/docs/mapping-v1">Mapping v1</a>' \
+    && printf '%s\n' "$w" | grep -qF '/docs/issues /docs/mapping-v1 /docs/bricks/' \
+    && ! printf '%s\n' "$w" | grep -q 'schema' \
+    && pass "the home: Mapping v1 under Documents, after the issues, nothing for the .sql files ($w)" \
+    || fail "the home with the schema handouts: $w"
+code=$(web "$URL/docs/mapping-v1")
+[ "$code" = 200 ] && grep -qF '<h1 id="mapping-v1">Mapping v1</h1>' "$tmp/b" \
+    && grep -qF '<a href="/docs/mapping-v1">this page</a>' "$tmp/b" \
+    && grep -qF '<td>placed_at</td>' "$tmp/b" \
+    && pass "/docs/mapping-v1 rendered from the seed file, its table, its link to mapping-v1.md rewritten" \
+    || fail "/docs/mapping-v1: $code $(grep -e '<h1' -e 'href' "$tmp/b" | head -5)"
+bad=
+for p in /docs/legacy-schema /docs/target-schema /docs/legacy-schema.sql /docs/target-schema.sql; do
+    code=$(web "$URL$p")
+    [ "$code" = 404 ] || bad="$bad $p:$code"
+done
+[ -z "$bad" ] && pass "no page for the .sql handouts (404)" || fail "the .sql handouts' pages:$bad"
+# A loop's write (W2 §9.1: whole, through a rename): the page and the
+# home follow within seconds.
+docker exec -i "$B" sh -c 'cat > /run/panel/.state.json.tmp && chmod 0444 /run/panel/.state.json.tmp \
+    && mv -f /run/panel/.state.json.tmp /run/panel/state.json' < "$PANEL_LOOP_STATE"
+i=0
+while [ "$i" -lt 15 ] && ! { web "$URL/panel/" >/dev/null; grep -qF 'Frozen, since 2026-12-02 13:58' "$tmp/b"; }; do
+    sleep 1; i=$((i + 1))
+done
+miss=
+for s in '<p class="state">Frozen, since 2026-12-02 13:58</p>' \
+         '<p class="running"><span class="spinner" aria-hidden="true"></span>Stopping the application since 14:02 <span class="note">(started 14:02)</span></p>' \
+         '<meta http-equiv="refresh" content="15">' \
+         '<button type="button" disabled>Stop the application</button> <span class="reason">Not available: Application team is busy</span>' \
+         '<p class="once">Asked once only.</p>' \
+         '<form method="post" action="/panel/request">' '<input type="hidden" name="button" value="run-monthly-report">' \
+         '<label>Month <select name="choice" required>' '<option value="2026-09">2026-09</option>' \
+         '<details class="confirm">' '<p class="confirm">The report runs on the reporting server now. Run it?</p>' \
+         '<button type="submit">Confirm: Run a monthly report now</button>' \
+         '<td>2026-10</td><td>the page</td><td>failed</td><td>The report for 2026-10 failed at 14:01</td><td>2026-12-02 14:01</td>' \
+         '<td>not available: already pressed</td>'; do
+    grep -qF -- "$s" "$tmp/b" || miss="$miss [$s]"
+done
+rows=$(sed -n '/<section id="history">/,/<\/section>/p' "$tmp/b" | grep -c '^<tr><td>')
+first=$(sed -n '/<section id="history">/,/<\/section>/p' "$tmp/b" | grep -m1 '^<tr><td>')
+n=$(grep -c '<button type="button" disabled>' "$tmp/b")
+[ "$i" -lt 15 ] && [ -z "$miss" ] && [ "$rows" = 4 ] && [ "$n" = 2 ] \
+    && printf '%s\n' "$first" | grep -qF 'Stopping the application since 14:02' \
+    && pass "a loop's state re-rendered within ${i} s: the state and since when, a running action with its spinner, a team's buttons greyed, a choice and a confirmation, the history newest first" \
+    || fail "the loop's state on /panel/: after ${i} s, $rows history rows, $n greyed, missing:$miss"
+web "$URL/" >/dev/null
+s=$(sections "$tmp/b")
+section "$tmp/b" announcements | grep -qF '<li><strong>2026-12-02 13:40</strong> The analysts sent a revised mapping: ~/mapping-v2.md</li>' \
+    && [ "${s%% *}" = announcements ] \
+    && pass "the home announces the scheduled handout delivered, at its top ($s)" || fail "the home's announcements: sections $s"
+out=$(pb panel state 2>&1)
+printf '%s\n' "$out" | grep -qF 'State: Frozen, since 2026-12-02 13:58' && printf '%s\n' "$out" | grep -qF 'Application team (busy)' \
+    && printf '%s\n' "$out" | grep -Eq '^2026-12-02 14:02 +Application team +cutover-stop +Stopping the application since 14:02$' \
+    && pass "panel state reads the loop's state: the state, the busy team, the running action" || fail "panel state: $out"
+# `panel` is the front's own: a route of that name stops the start.
+routes=$(docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' "$BASTION" \
+    | sed -n 's/^GM_WEB_ROUTES=//p')
+info "GM_WEB_ROUTES with a route named panel"
+docker service update --detach --env-add 'GM_WEB_ROUTES=panel=stub:9090' "$BASTION" >/dev/null 2>&1
+i=0; found=0
+while [ "$i" -lt 90 ]; do
+    if docker service logs "$BASTION" 2>&1 | grep -qF "gm-entrypoint: fatal: GM_WEB_ROUTES: /panel/ is the front's own"; then
+        found=1; break
+    fi
+    sleep 3; i=$((i + 3))
+done
+[ "$found" = 1 ] && pass "a route named panel: the start refused" || fail "no refusal of a route named panel in the logs"
+docker service update --detach --env-add "GM_WEB_ROUTES=$routes" "$BASTION" >/dev/null 2>&1
+if B12=$(wait_healthy "$BASTION" "$B"); then
+    pass "bastion with its routes back healthy ($B12)"
+    B=$B12
+else
+    fail "bastion with its routes back not healthy"
+fi
 
 # --- partners.md naming a credential with no secret: the container is refused -----
 info "partners.md back, its credential's secret not mounted"

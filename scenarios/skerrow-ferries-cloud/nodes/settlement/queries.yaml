@@ -1,0 +1,15 @@
+# Query repository of Skerrow Ferries' nightly settlement: the settlement
+# itself is a script (scripts/settle.py), written by the office manager; the
+# morning summary a plain query the accountant's spreadsheet reads back from
+# the log.
+queries:
+  settlement.settle:
+    script: scripts/settle.py:settle
+    options:
+      timezone: "{{customer_timezone}}"   # the company's day, for "the night before"
+  settlement.summary:
+    sql: >-
+      SELECT night, count(*) AS routes, sum(bookings) AS bookings, sum(amount) AS amount
+        FROM settlements
+       WHERE night >= current_date - 7
+       GROUP BY night ORDER BY night

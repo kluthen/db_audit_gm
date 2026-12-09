@@ -23,7 +23,11 @@ registry (§7).
   samples each server's cgroup and volume every minute (`provider-usage.
   yaml`, the state's `use`), and writes the bastion's state file back
   after any event, after each sampling round and once the bastion's
-  container changed, at most once a round.
+  container changed, at most once a round. When a change on a `managed-db`
+  server ends (its status leaves `modifying` or `rebooting`), the next
+  round reads its parameter state (`refresh_managed`) and writes the state
+  file, without waiting for the minute's sample and taking none (spec
+  D764).
 - **Resize** (master spec 6.8): the type of the ladder, then the live fit
   on the server's host (its reservations plus 10% headroom within the
   host's declared capacity, each limit within it); then `modifying`, the
@@ -40,6 +44,17 @@ registry (§7).
   swap included, and its rollback restores the previous one.
   `engine_floor_refusal` refuses a game with servers on an engine below API
   1.52 (Docker Engine 29.0), the field's first.
+- **The request limits** (master spec 8.7, interfaces §13.1), when `fit`
+  turned them on: a players' change that takes a turn is refused, never
+  queued, while QUEUE_LIMIT changes already wait for its server (the one
+  in progress not counted). The GM's requests and a log download never are.
+- **v1.3's replication** (master spec 6.2, 6.5; capture W2 §2.4, §2.5):
+  `replication-role`, `drop-replication-role` and `drop-slot` are
+  `managed.py`'s; each round, after `initialize`, the hook
+  `refresh_replication` keeps the destinations' addresses in a managed
+  server's `pg_hba.conf` current, for a server whose last state lists a
+  role, under the server's lock, which each change holds too: never during
+  a change.
 - **The unit** is installed by `deploy`, removed by `teardown`, replaced by
   a game restart (a new game id, a new events file) and restarted by a
   fake game's `clean-restart`, whose tail is where the use figures start.
@@ -81,6 +96,7 @@ STOP_GRACE = 60                 # seconds the loop waits for a change in flight 
 EXEC_TIMEOUT = 60
 APPLY_WAIT = 600                # seconds `apply` and `params` wait for the outcome by default
 RUNNING_WITHIN = 60             # seconds since its last round within which a loop is running
+QUEUE_LIMIT = 3                 # changes waiting per server, with the request limits (8.7)
 
 AVAILABLE, MODIFYING, REBOOTING, PENDING_REBOOT, FAILED = (
     "available", "modifying", "rebooting", "pending reboot", "failed")
@@ -97,6 +113,7 @@ NOT_PERMITTED = "not permitted on this server"
 NOT_AVAILABLE = "not available"
 NO_CAPACITY = "insufficient capacity in zone {zone}"
 ROLLED_BACK = "rolled back"
+BUSY = "busy: {server} has {limit} changes waiting; submit again once one is done"
 
 # Patched by the tests: no real wait.
 _sleep = time.sleep
@@ -130,12 +147,20 @@ ACTIONS = {
                                ("cli", "console")),
     "params":           Action("tools.gm.managed:set_params", ("managed-db",), True, True,
                                ("gm",)),
+    # v1.3: logical replication out of a managed server (master spec 6.5; capture W2 §2.4)
+    "replication-role": Action("tools.gm.managed:replication_role", ("managed-db",), True, True,
+                               ("cli", "console", "gm")),
+    "drop-replication-role": Action("tools.gm.managed:drop_replication_role", ("managed-db",),
+                                    True, True, ("cli", "console", "gm")),
+    "drop-slot":        Action("tools.gm.managed:drop_slot", ("managed-db",), True, True,
+                               ("cli", "console", "gm")),
 }
 
 HOOKS = {
     "initialize":    "tools.gm.managed:initialize",
     "server_state":  "tools.gm.managed:server_state",
     "before_resize": "tools.gm.managed:before_resize",
+    "refresh_replication": "tools.gm.managed:refresh_replication",   # v1.3 W2 §2.5
 }
 
 _RESOLVED = {}
@@ -484,13 +509,17 @@ def players_form(events):
 
 # --- Usage (master spec 6.10; W2 §4.5, §5.3) ---------------------------------------
 
+# Storage use is the volume's own bytes, `du` under its mount path in the
+# container; never `df`, which reads the host filesystem behind a local volume
+# (master spec 6.4; spec D751).
+
 SAMPLE_SCRIPT = """\
 cd /sys/fs/cgroup || exit 3
 printf 'memory_current %s\\n' "$(cat memory.current)"
 printf 'memory_max %s\\n' "$(cat memory.max)"
 while read -r k v; do case $k in oom_kill) echo "oom_kill $v";; esac; done < memory.events
 while read -r k v; do case $k in usage_usec|throttled_usec) echo "$k $v";; esac; done < cpu.stat
-if [ -n "$1" ]; then df -Pk "$1" | { read -r _; read -r _ _ used _; echo "df_used_kib $used"; }; fi
+if [ -n "$1" ]; then du -skx "$1" 2>/dev/null | { read -r used _; echo "du_used_kib $used"; }; fi
 """
 FIGURES = ("cpu_avg", "cpu_peak", "memory_avg", "memory_peak", "oom_kills", "throttled_seconds")
 
@@ -601,8 +630,11 @@ class Provider:
         self.spool = requests.Spool(KIND, self.ldir, self.bastion, self.now,
                                     runner or self._bastion_runner)
         self.st = localimpl.read_state(self.ldir) or {}
+        self.request_limits = localimpl.request_limits(self.impl)
         self.status = {name: AVAILABLE for name in self.servers}
         self.status_lock = threading.Lock()
+        self.server_locks = {name: threading.Lock() for name in self.servers}
+                                    # held around each change and refresh_replication (W2 §2.5)
         self.turns = set()          # the servers whose change is running
         self.deferred = {}          # server -> its status after the change's outcome event
         self.queues = {}
@@ -617,6 +649,7 @@ class Provider:
         self.use_since = self._recorded_use_since()
         self.initialized = set()
         self.managed = {}           # managed-db server -> the last server_state (W2 §4.6)
+        self.changes_ended = set()  # managed-db servers whose change ended since the last refresh
         self.bastion_container = None
         self.events_size = None
         self.state_due = True
@@ -647,9 +680,13 @@ class Provider:
             if server in self.turns and new not in IN_FLIGHT:
                 self.deferred[server] = (new, message)
                 return None
-            if self.status.get(server) == new:
+            old = self.status.get(server)
+            if old == new:
                 return None
             self.status[server] = new
+            if old in IN_FLIGHT and new not in IN_FLIGHT \
+                    and self.servers[server]["provider"]["kind"] == MANAGED_DB:
+                self.changes_ended.add(server)
         return self.spool.append_event({"event": "status", "request": None, "verb": None,
                                         "origin": None, SUBJECT: server, "status": new,
                                         "message": message})
@@ -699,12 +736,18 @@ class Provider:
 
     def route(self, request):
         """A claimed request: refused at once when the checks refuse it,
-        queued behind its server's changes when it takes a turn, run now
-        otherwise."""
+        or, with the request limits, when it is a players' change and its
+        server already has QUEUE_LIMIT changes waiting; queued behind its
+        server's changes when it takes a turn, run now otherwise."""
         try:
             action, server = self.precheck(request)
         except requests.Refusal as exc:
             self.spool.finish(request, requests.refused(str(exc)))
+            return
+        if action.turn and self.request_limits and request.origin in PLAYER_ORIGINS \
+                and self.queued(server) >= QUEUE_LIMIT:
+            self.spool.finish(request, requests.refused(
+                BUSY.format(server=server, limit=QUEUE_LIMIT)))
             return
         if action.turn:
             self.queue(server).put(request)
@@ -737,7 +780,8 @@ class Provider:
         with self.status_lock:
             self.turns.add(server)
         try:
-            self.spool.run(request, self)
+            with self.server_locks[server]:
+                self.spool.run(request, self)
         finally:
             with self.status_lock:
                 self.turns.discard(server)
@@ -842,7 +886,7 @@ class Provider:
             oom = figures.get("oom_kill", 0)
             throttled = figures.get("throttled_usec", 0) / 1e6
         memory = figures["memory_current"] / t.memory if "memory_current" in figures else None
-        storage = round(figures["df_used_kib"] / 1024 ** 2, 2) if "df_used_kib" in figures \
+        storage = round(figures["du_used_kib"] / 1024 ** 2, 2) if "du_used_kib" in figures \
             else None
         self.samples[server] = (result.container, mono, figures)
         hour = hour_of(now)
@@ -894,6 +938,25 @@ class Provider:
                     self.state_due = True
             except Exception as exc:
                 self.out(f"{KIND}: initialize {server}: {exc}")
+
+    def refresh_replication_round(self):
+        """Each managed server whose last state lists a replication role: its
+        destinations' addresses kept current (W2 §2.5), never during a change."""
+        hook = resolve(HOOKS["refresh_replication"])
+        if hook is None:
+            return
+        for server, state in list(self.managed.items()):
+            if not ((state or {}).get("replication") or {}).get("roles"):
+                continue
+            lock = self.server_locks[server]
+            if not lock.acquire(blocking=False):
+                continue                    # a change is running: a later round
+            try:
+                hook(self.context(server))
+            except Exception as exc:
+                self.out(f"{KIND}: refresh_replication {server}: {exc}")
+            finally:
+                lock.release()
 
     def managed_state(self, server, stype, fallback):
         hook = resolve(HOOKS["server_state"])
@@ -1037,12 +1100,20 @@ class Provider:
         for request in self.spool.claim():
             self.route(request)
         self.initialize_round()
+        self.refresh_replication_round()
         self.check_drift()
+        with self.status_lock:
+            ended, self.changes_ended = self.changes_ended, set()
         mono = _monotonic()
         if self.sampling_allowed() and (self.last_sample is None
                                         or mono - self.last_sample >= SAMPLE_PERIOD):
             self.last_sample = mono
             self.sample_round()
+            self.refresh_managed()
+            self.state_due = True
+        elif ended:
+            # a managed server's change ended (spec D764): its parameter state
+            # now, not at the next minute's sample, and no sample taken
             self.refresh_managed()
             self.state_due = True
         if self.bastion_changed():

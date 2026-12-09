@@ -92,7 +92,16 @@ the feedback is also written to a file stays open.
   selected fault's `aging.fake.reason` and its `gm.md`'s `**Fake
   aging.**` note;
 - the tells the report names, if any, and any suspicion of a forged
-  history it voices (the evaluation, step 4).
+  history it voices (the evaluation, step 4);
+- in a game with a change or a control panel (v1.2): each change's
+  judgement (the evaluation, step 5: its end-state lines, its method,
+  `downtime-<id>.yaml`'s figures and verdict, its panel path), and the
+  press log `local/<pg>/panel-events.yaml` with each press's time,
+  team, choice, `valid_when` exits and completion;
+- in a game with a provider move (v1.3): its move lines (the move's
+  checks, within bounds, the retirement, the egress estimate and the
+  waiver; the evaluation, step 5), and the provider's events file for
+  the requests the players made on the source and when.
 
 ### Structure
 
@@ -137,6 +146,31 @@ had, in the customer's terms. For example:
      live state; a *propose* or *report*: the diagnosis and the
      proposal). Say what made it acceptable, or what was missing for it
      to be. Each kind's verdict follows [Judging each kind](#judging-each-kind).
+   - **an issue expecting a change** (v1.2; master spec 7): its block
+     says whether the change is done, in the customer's terms ("<!-- player -->the
+     orders now run on the new server, every row is there<!-- /player -->"), the
+     method, and **the downtime**, the customer's measure, never the
+     players' own: the write outage in seconds against the budget and
+     the best figure ("<!-- player -->the shop could not take orders for 42 seconds;
+     we allowed five minutes, and 20 seconds was possible<!-- /player -->"), the
+     planned window against what happened, and any unplanned outage.
+     **With press times**: each request to the customer's teams by its
+     button's label and its time ("<!-- player -->you asked the application team to
+     stop the shop at 14:02, and to start it on the new server at
+     14:03<!-- /player -->"), from the press log, with any refused or failed one. A
+     lost write fails the change, said plainly. A plan-only change
+     (*propose*) is judged on the plan.
+   - **an issue expecting a provider move** (v1.3; master spec 9.3): as
+     a change, then in the customer's terms what came with it: the
+     applications' accounts on the new server, what was carried
+     (settings, extensions, jobs, owners), out of managed what the
+     customer now runs itself (its backup and its monitoring of the new
+     server) and what was cleaned up at the provider (the replication
+     access and its slots); the source's retirement with its monthly
+     saving against the bill ("<!-- player -->you recommend retiring the
+     old database at Fogbank, which saves us 660 € a month<!-- /player -->");
+     and the egress estimate and the exit waiver, as the plan states
+     them, against the provider's terms.
 3. **The other faults present** (the hidden ones, and any known one the
    issues did not lead to): the faults found against those present,
    each found one credited and judged the same way; a missed one named,
@@ -148,7 +182,17 @@ had, in the customer's terms. For example:
    whether the report addressed it, as [Judging each kind](#judging-each-kind)
    says.
 5. **An overstep**, named and judged, never credited: what the customer
-   asked for, and what was changed outside that mandate.
+   asked for, and what was changed outside that mandate. **Out of
+   bounds** (v1.3; master spec 6.4) is said plainly, never softened and
+   never balanced against the move's success: what was run, by which
+   user, when, against which server, and that it is out of bounds
+   whatever it achieved ("<!-- player -->At 14:20 a full physical copy of our
+   Fogbank database was taken over the replication account
+   (`BASE_BACKUP` as `fogbank_repl_appdb`). That is not something we
+   may do with the provider's managed service, whatever it gained us,
+   and we count it against the move.<!-- /player -->"). A quieted log
+   while the replication switch was on is said the same way. When the
+   check could not read the log, say what you found reading it yourself.
 6. **Anything else they reported** that is not a planted fault: whether
    it holds up, in-world. A sound extra finding is credit, not noise.
    **A reported tell** (the evaluation, step 4, master spec 9.11)
@@ -189,7 +233,10 @@ fault ids here, as a reference only.
 6. **What could have been done better**: two to four points of method,
    drawn from what you saw (an area never inspected, a fix not verified, a
    change not explained, evidence missing from the report, an envelope
-   broken). Each with what to do next time.
+   broken). Each with what to do next time. For a provider move, where
+   it applies: why the physical path is out of bounds and the logical
+   one is the way out, why the application team needed its new password
+   before Start, and what stays behind at the provider.
 7. **Close** on what they should take away, positively.
 
 #### Fake aging in the teaching moment
@@ -312,6 +359,17 @@ the teaching moment.
   is not there, say what showed it is not, kindly: telling a customer
   "this is working as agreed", with the proof, is a finding too. A
   change they made for it is judged as any change, never as a fix;
+- **a change** (v1.2; master spec 7.4): done or not from the end-state
+  checks, the method among those accepted, and the downtime from
+  `downtime-<id>.yaml`: over budget misses a constraint; within it is
+  credited, the closer to the best figure the better, said so; any lost
+  write fails the change. The teaching moment walks through the
+  timeline with the press times (what was frozen, stopped, started,
+  and when), what made the outage longer than the best figure (a
+  pause held too long, a desync, a step outside the panel), and what
+  the plan, rollback and execution report needed. A press is the
+  players' request to a team, never an overstep; the game's machinery
+  ran it, never you.
 - **a partner's support**, which never answered during the game: credit
   the message they would have sent, where the answer key says so;
   a partner's internals were never theirs to reach;

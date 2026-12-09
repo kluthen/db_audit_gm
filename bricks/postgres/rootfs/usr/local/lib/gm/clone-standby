@@ -30,10 +30,19 @@
 # empty or partial data directory: a failed setup); 2 for a usage error.
 # Diagnostics on standard error, progress on standard output.
 set -u
+# From /, which every user can enter: PostgreSQL's programs before 14 warn on
+# stderr when they cannot enter the caller's directory (a player's home).
+cd /
 PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
-PGBIN=/usr/lib/postgresql/19/bin
-PGDATA=/var/lib/postgresql/19/data
+# The engine's major (v1.2 capture W1 §2.3): the image's PG_MAJOR, as
+# s6-overlay keeps the container's environment, never the caller's.
+PG_MAJOR=$(cat /run/s6/container_environment/PG_MAJOR 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) echo "clone-standby: the container's environment names no engine (PG_MAJOR)" >&2; exit 1 ;;
+esac
+PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
+PGDATA=/var/lib/postgresql/$PG_MAJOR/data
 PASSFILE=/run/gm-replication/pgpass
 SERVICE=/run/service/postgres
 REPLICATION_ROLE=replicator

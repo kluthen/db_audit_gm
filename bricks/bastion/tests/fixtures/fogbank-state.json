@@ -20,7 +20,17 @@
                  "pending_reboot": [],
                  "extensions": [{"name": "pg_stat_statements", "database": null}],
                  "logs": [{"file": "postgresql-2026-11-24_000000.log", "bytes": 48213,
-                           "modified": "2026-11-24T15:00:02+00:00"}]}},
+                           "modified": "2026-11-24T15:00:02+00:00"}],
+                 "replication": {
+                   "switch": {"value": "on", "state": "applied"},
+                   "bounds": [{"name": "max_slot_wal_keep_size", "value": "51200MB", "source": "default"},
+                              {"name": "idle_replication_slot_timeout", "value": "2d", "source": "set"}],
+                   "roles": [{"role": "fogbank_repl_appdb", "database": "appdb",
+                              "destination": "bookings-own", "in_use": true}],
+                   "slots": [{"slot": "repat_sub", "type": "logical", "database": "appdb",
+                              "active": true, "retained_bytes": 1572864, "wal_status": "reserved"},
+                             {"slot": "old_sub", "type": "logical", "database": "appdb",
+                              "active": false, "retained_bytes": null, "wal_status": "lost"}]}}},
     {"name": "old-bookings", "kind": "vm", "type": "std.l", "zone": "host-1",
      "write_policy": "fixable",
      "storage": {"size": "50G", "gib": 50, "class": "standard", "used_gib": 1.1},
@@ -38,6 +48,7 @@
      "label": "Memory, size M: 0.5 vCPU, 1 GiB", "monthly": {"vm": 120.0, "managed-db": 210.0}}
   ],
   "storage": [{"class": "standard", "monthly_per_gib": 1.2}],
+  "transfer_out": {"per_gib": 0.24},
   "events": [
     {"seq": 1, "at": "2026-11-24T15:02:03+00:00", "event": "request",
      "request": "20261124T150202Z-3f9a1c", "verb": "resize", "origin": "cli",

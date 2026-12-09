@@ -1,0 +1,7 @@
+# Fixed-time operations of the Kilnworth Playhouse's box office, in scenario
+# time (master spec 7.1; template: .claude/skills/scenario-format/templates/jobs.yaml).
+jobs:
+  - name: close-day
+    key: days.close
+    connection: web
+    at: "30 1 * * *"

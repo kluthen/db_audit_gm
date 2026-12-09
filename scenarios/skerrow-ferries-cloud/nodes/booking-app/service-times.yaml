@@ -1,0 +1,21 @@
+# Service times of Skerrow Ferries' booking application (v0.6 master spec
+# 9.7; capture W1 item 9, W3 item 10): the database's work for one call, in
+# seconds, lognormal (median, sigma of its logarithm), read by gmctl fill
+# from this folder, never a seed file, never on a node. Every key the node
+# runs, its streams' and its jobs'. sigma 0 where each minute held one call
+# (no spread measured within a minute); bookings.create's median is less
+# its transaction's 2 s hold (queries.yaml).
+source: >-
+  v1.1 wave 4's gate, run A (a short real run of skerrow-ferries-cloud on
+  armenelos, 2026-12-02 10:39 to 11:00 UTC; the node is report-only, so the
+  copy's daily-manifest was moved to 10:58 UTC, inside the run's phase 2;
+  release-holds ran on its own at 10:45), the key lines from start-load,
+  10:40:07Z, to 11:00:02Z,
+  tools/fake_aging/calibration/skerrow-ferries-cloud-keys-booking-app-20261202T1100Z.txt
+  (the run: tools/fake_aging/calibration/skerrow-ferries-cloud-run-a-20261202T1039Z.txt)
+keys:
+  sailings.search: {median: 0.0012, sigma: 0.093}
+  bookings.create: {median: 0.015, sigma: 0}
+  bookings.lookup: {median: 0.0015, sigma: 0.16}
+  bookings.release-holds: {median: 0.017, sigma: 0}
+  sailings.manifest: {median: 0.011, sigma: 0}

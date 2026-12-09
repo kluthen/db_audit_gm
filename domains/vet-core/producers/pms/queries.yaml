@@ -494,7 +494,7 @@ queries:
                  LATERAL (SELECT c.section_id = 2 OR (a.species = 'horse' AND a.food_chain = 'food-producing') AS food,
                                  c.section_id = 2 AND coalesce(a.sex, 'female') = 'female' AS milk) AS f,
                  LATERAL (SELECT md.id, md.meat_withdrawal_days, md.milk_withdrawal_days,
-                                 split_part(md.name, ' ', -1) AS unit,
+                                 substring(md.name FROM '[^ ]*$') AS unit,
                                  ((hashint8extended(md.id, %(seed)s) & 7) + 1) / 2.0 AS dose,
                                  CASE WHEN c.kind = 'in-hospital'
                                       THEN (ARRAY[4, 4, 12, 12, 24])[1 + (hashint8extended(md.id, %(seed)s + 1) & 4095) %% 5]

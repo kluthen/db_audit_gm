@@ -514,6 +514,22 @@ class TestSchedule(unittest.TestCase):
             with self.assertRaises(ConfigError, msg=repr(bad)):
                 parse_input(bad)
 
+    def test_staged_passwords_in_the_framing(self):
+        """v1.3 capture W1 §1.6: `staged <connection> <node> <password>`
+        after the credentials, before `schedule`; dropped unless asked for."""
+        data = ("gm-scheduler-input 1\npassword shop_app s3cr3t\nstaged app db-2 N3w-pass!word\n"
+                "staged reports db-2 An0ther~one\nschedule\nseed: 1\n")
+        staged = {}
+        passwords, credentials, text = parse_input(data, staged)
+        self.assertEqual(staged, {("app", "db-2"): "N3w-pass!word", ("reports", "db-2"): "An0ther~one"})
+        self.assertEqual((passwords, text), ({"shop_app": "s3cr3t"}, "seed: 1\n"))
+        self.assertEqual(parse_input(data)[0], {"shop_app": "s3cr3t"})
+        for bad in ("staged app db-2 short", "staged app Db_2 N3w-pass!word", "staged app db-2 has:colon1",
+                    "staged app db-2", "staged App db-2 N3w-pass!word"):
+            with self.assertRaises(ConfigError, msg=bad) as cm:
+                parse_input(f"gm-scheduler-input 1\n{bad}\nschedule\nseed: 1\n", {})
+            self.assertNotIn("N3w-pass", str(cm.exception))
+
     def test_valid_schedule(self):
         s = parse_schedule(schedule_doc(), {"shop_app": "pw"})
         self.assertEqual(s.seed, 4815162342)
@@ -671,16 +687,18 @@ class TestSummaries(unittest.TestCase):
         lines = s.summary(m)
         t = ts("2026-10-24T09:15:00Z")
         text = [format_line(t, e, f) for e, f in lines]
-        self.assertEqual(text[0], "2026-10-24T09:15:00Z summary minute=2026-10-24T09:14Z keys=3 calls=41 errors=1")
+        self.assertEqual(text[0], "2026-10-24T09:15:00Z summary minute=2026-10-24T09:14Z keys=3 calls=41 errors=1 "
+                                  "error_seconds=1")
         self.assertEqual(text[1], "2026-10-24T09:15:00Z key minute=2026-10-24T09:14Z key=orders.idle calls=0 "
-                                  "errors=0 p50_ms=- p95_ms=- p99_ms=-")
+                                  "errors=0 p50_ms=- p95_ms=- p99_ms=- error_seconds=0")
         self.assertTrue(text[2].startswith("2026-10-24T09:15:00Z key minute=2026-10-24T09:14Z key=orders.insert "
                                            "calls=40 errors=1 p50_ms=4.8 p95_ms="))
         self.assertEqual(text[3], "2026-10-24T09:15:00Z key minute=2026-10-24T09:14Z key=orders.report calls=1 "
-                                  "errors=0 p50_ms=81.0 p95_ms=81.0 p99_ms=81.0")
+                                  "errors=0 p50_ms=81.0 p95_ms=81.0 p99_ms=81.0 error_seconds=0")
+        self.assertTrue(text[2].endswith(" error_seconds=1"), text[2])
         # the minute is forgotten; an empty minute still has its summary
         self.assertEqual(s.summary(m + 60), [("summary", [("minute", "2026-10-24T09:15Z"), ("keys", 0),
-                                                         ("calls", 0), ("errors", 0)])])
+                                                         ("calls", 0), ("errors", 0), ("error_seconds", 0)])])
 
     def test_percentiles(self):
         v = sorted(range(1, 101))

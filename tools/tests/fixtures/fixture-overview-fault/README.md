@@ -58,11 +58,11 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.9.0 | bastion | yes | backend | report-only |
+| `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.9.0 (pinned).
+- **Brick**: `bastion`, version 0.11.0 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -106,7 +106,7 @@ the header are the game's rule, never a deviation.
 
 | Node | Field | True | Handed out |
 |---|---|---|---|
-| `machines` | `backups` | a base backup each night at 04:00 UTC to Cold Storage (no WAL archive); the health page checks at 06:30 UTC that last night's base backup is in Cold Storage | WAL archived to Cold Storage, segment by segment; a base backup each night at 04:00 UTC to Cold Storage; the health page checks at 06:30 UTC that last night's base backup is in Cold Storage |
+| `machines` | `backups` | a base backup each night at 04:00 (UTC+1 (Etc/GMT-1)) to Cold Storage (no WAL archive); the health page checks at 06:30 UTC that last night's base backup is in Cold Storage | WAL archived to Cold Storage, segment by segment; a base backup each night at 04:00 (UTC+1 (Etc/GMT-1)) to Cold Storage; the health page checks at 06:30 UTC that last night's base backup is in Cold Storage |
 
 ## 4. Host topology it was designed for
 

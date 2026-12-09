@@ -1,0 +1,98 @@
+#!/bin/sh
+# gm-pg-switch: which cluster a pair node's service runs (v1.2 master spec
+# 8.2; capture W3 §14.3, §14.4). Usage, through sudo:
+#   sudo gm-pg-switch            prints active=<m> engines=<engine>,<pair> service=up|down
+#   sudo gm-pg-switch off        stops the service, the node serving nothing (not
+#                                recorded: a container restart starts the active cluster)
+#   sudo gm-pg-switch <major>    one of the two, its cluster initialised: stops the
+#                                service, makes <major> the active cluster, starts it
+#                                and waits for it to accept connections
+# DO NOT TAMPER. Root-owned, read-only; allowed by /etc/sudoers.d/gm-player
+# with any arguments, checked here. On a single-engine image it refuses.
+# The active cluster is /var/lib/gm-state/pg-active (root-owned volume
+# gmstate), read by gm-entrypoint at every start, and s6-overlay's copy of
+# the container's environment, PG_MAJOR, read by the run script and every
+# wrapper. Exit 0 done (serving, for a major), 1 not done (the server log
+# under /var/log/postgresql names why), 2 refused.
+set -u
+cd /
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+ENV_DIR=/run/s6/container_environment
+SERVICE=/run/service/postgres
+STATE=/var/lib/gm-state/pg-active
+PG_HOME=/var/lib/postgresql
+WAIT=60
+
+refuse() { printf 'gm-pg-switch: %s\n' "$*" >&2; exit 2; }
+PG_MAJOR=$(cat "$ENV_DIR/PG_MAJOR" 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) echo "gm-pg-switch: the container's environment names no engine (PG_MAJOR)" >&2; exit 1 ;;
+esac
+PG_PAIR=$(cat "$ENV_DIR/PG_PAIR" 2>/dev/null) || PG_PAIR=
+[ -n "$PG_PAIR" ] || refuse "this node carries one engine ($PG_MAJOR)"
+engine=
+for m in $(ls /usr/lib/postgresql); do
+    [ "$m" = "$PG_PAIR" ] || engine=$m
+done
+case $engine in
+    ''|*[!0-9]*) echo "gm-pg-switch: the image names no engine beside the pair $PG_PAIR" >&2; exit 1 ;;
+esac
+
+service_state() {
+    if [ "$(s6-svstat -o up "$SERVICE" 2>/dev/null)" = true ]; then echo up; else echo down; fi
+}
+status() { echo "active=$PG_MAJOR engines=$engine,$PG_PAIR service=$(service_state)"; }
+stop_service() {
+    s6-svc -wD -T $((WAIT * 1000)) -d "$SERVICE" 2>/dev/null
+    [ "$(service_state)" = down ]
+}
+
+if [ "$#" -eq 0 ]; then
+    status
+    exit 0
+fi
+[ "$#" -eq 1 ] || refuse "usage: sudo gm-pg-switch [off | $engine | $PG_PAIR]"
+case $1 in
+    off)
+        if stop_service; then
+            echo "gm-pg-switch: PostgreSQL $PG_MAJOR stopped; the node serves nothing (a container restart starts it again)."
+            status
+            exit 0
+        fi
+        echo "gm-pg-switch: PostgreSQL $PG_MAJOR did not stop within ${WAIT}s." >&2
+        exit 1 ;;
+    "$engine"|"$PG_PAIR") target=$1 ;;
+    *) refuse "$1 is not one of this node's engines: off, $engine or $PG_PAIR" ;;
+esac
+
+[ -s "$PG_HOME/$target/data/PG_VERSION" ] \
+    || refuse "$PG_HOME/$target/data holds no cluster (initialise it first: sudo gm-pg-upgrade initdb)"
+if [ "$target" = "$PG_MAJOR" ] && [ "$(service_state)" = up ] \
+   && pg_isready -q -h /run/postgresql -p 5432 -t 3; then
+    echo "gm-pg-switch: PostgreSQL $target is already the active cluster and serving."
+    status
+    exit 0
+fi
+
+stop_service || { echo "gm-pg-switch: PostgreSQL $PG_MAJOR did not stop within ${WAIT}s; nothing switched." >&2; exit 1; }
+umask 022
+printf '%s\n' "$target" > "$STATE.tmp" && mv -f "$STATE.tmp" "$STATE" \
+    || { echo "gm-pg-switch: could not record the active cluster" >&2; exit 1; }
+printf '%s\n' "$target" > "$ENV_DIR/PG_MAJOR" \
+    || { echo "gm-pg-switch: could not write the container's environment" >&2; exit 1; }
+PG_MAJOR=$target
+s6-svc -u "$SERVICE" || { echo "gm-pg-switch: could not start the postgres service" >&2; exit 1; }
+i=0
+while [ "$i" -lt "$WAIT" ]; do
+    sleep 1
+    i=$((i + 1))
+    if pg_isready -q -h /run/postgresql -p 5432 -t 2; then
+        echo "gm-pg-switch: PostgreSQL $target is the active cluster and accepting connections."
+        status
+        exit 0
+    fi
+done
+echo "gm-pg-switch: PostgreSQL $target is the active cluster but did not accept connections within ${WAIT}s." >&2
+echo "  Its server log under /var/log/postgresql/ says why." >&2
+exit 1

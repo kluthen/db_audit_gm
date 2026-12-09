@@ -1,0 +1,13 @@
+# Overlay of bookshop-new-server for pg-password-md5, a legacy-only fault
+# (v1.2 build plan chunk 8b; master spec 5.4): appended to a copy of the
+# scenario by tools/tests/fault-engines-test.sh (tools/tests/planted.py),
+# the copy's db pinned to 13, its seed change in nodes/db/postgresql.conf;
+# never read by the loader. Hidden.
+fault_instances:
+  - id: l2
+    fault:
+      id: pg-password-md5
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: hidden

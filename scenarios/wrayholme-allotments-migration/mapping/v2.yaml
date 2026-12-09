@@ -1,0 +1,62 @@
+# Mapping source v2 of wrayholme-allotments-migration (v1.2 master spec 8.3;
+# capture W3 §16.1): the analysts' revision, delivered during play
+# (scheduled handout mapping-v2, handover+10m). Against v1: joined → joined_on
+# added on members; fee_paid's rule changed (O and empty answered). email's
+# new type still contradicts the target. The reference migration runs this
+# source, the last. player/scheduled/mapping-v2.md is its handout, written by
+# `gmctl mapping render`.
+databases: {from: allotments, to: allotments}
+tables:
+  members:
+    new_table: society.members
+    key: [member_id]
+    rows:
+      - {old_field: id, old_type: integer, new_field: member_id, new_type: integer, notes: ""}
+      - {old_field: full_name, old_type: varchar(80), new_field: full_name, new_type: varchar(80), notes: ""}
+      - {old_field: email, old_type: varchar(120), new_field: email, new_type: varchar(150), notes: "",
+         sql: "email::varchar(120)"}
+      - {old_field: extra_info, old_type: text, new_field: phone, new_type: varchar(30),
+         notes: "the member's phone number, the key phone of extra_info",
+         sql: "CASE WHEN pg_input_is_valid(extra_info, 'jsonb') THEN coalesce(extra_info::jsonb ->> 'phone', extra_info::jsonb ->> 'Phone', extra_info::jsonb ->> 'phone_number') END"}
+      - {old_field: joined, old_type: text, new_field: joined_on, new_type: date, notes: "dd/mm/yyyy",
+         sql: "to_date(joined, 'DD/MM/YYYY')"}
+  plots:
+    new_table: society.plots
+    key: [plot_id]
+    rows:
+      - {old_field: id, old_type: integer, new_field: plot_id, new_type: integer, notes: ""}
+      - {old_field: site, old_type: varchar(20), new_field: site, new_type: varchar(20), notes: ""}
+      - {old_field: plot_no, old_type: integer, new_field: plot_no, new_type: integer, notes: ""}
+      - {old_field: size, old_type: "numeric(6,1)", new_field: size_m2, new_type: "numeric(6,1)", notes: "square metres"}
+      - {old_field: water, old_type: char(1), new_field: has_water, new_type: boolean, notes: "Y → true, N → false",
+         sql: "CASE water WHEN 'Y' THEN true WHEN 'N' THEN false END"}
+  plot_notes:
+    new_table: null
+    rows:
+      - {old_field: note, old_type: text, new_field: null, new_type: null,
+         notes: "not migrated: the new release keeps no plot notes"}
+  tenancies:
+    new_table: society.tenancies
+    key: [tenancy_id]
+    rows:
+      - {old_field: id, old_type: integer, new_field: tenancy_id, new_type: integer, notes: ""}
+      - {old_field: member_id, old_type: integer, new_field: member_id, new_type: integer, notes: ""}
+      - {old_field: plot_id, old_type: integer, new_field: plot_id, new_type: integer, notes: ""}
+      - {old_field: started, old_type: text, new_field: starts_on, new_type: date, notes: "dd/mm/yyyy",
+         sql: "CASE WHEN started ~ '^[0-9]{2}/[0-9]{2}/[0-9]{4}$' THEN to_date(started, 'DD/MM/YYYY') WHEN started ~ '^[0-9]{2}/[0-9]{2}/[0-9]{2}$' THEN to_date(started, 'MM/DD/YY') END"}
+      - {old_field: term, old_type: varchar(4), new_field: ends_on, new_type: date,
+         notes: "the first day plus the term (1Y one year, 6M six months, 2Y two years)",
+         sql: "(CASE WHEN started ~ '^[0-9]{2}/[0-9]{2}/[0-9]{4}$' THEN to_date(started, 'DD/MM/YYYY') WHEN started ~ '^[0-9]{2}/[0-9]{2}/[0-9]{2}$' THEN to_date(started, 'MM/DD/YY') END + CASE term WHEN '1Y' THEN interval '1 year' WHEN '6M' THEN interval '6 months' WHEN '2Y' THEN interval '2 years' END)::date"}
+      - {old_field: fee_paid, old_type: char(1), new_field: fee_paid, new_type: boolean,
+         notes: "Y or O → true (O: oui, from the years the books were kept in French); N or empty → false",
+         sql: "CASE fee_paid WHEN 'Y' THEN true WHEN 'O' THEN true WHEN 'N' THEN false WHEN '' THEN false END"}
+  payments:
+    new_table: society.payments
+    key: [payment_id]
+    rows:
+      - {old_field: id, old_type: integer, new_field: payment_id, new_type: integer, notes: ""}
+      - {old_field: tenancy_id, old_type: integer, new_field: tenancy_id, new_type: integer, notes: ""}
+      - {old_field: amount, old_type: "numeric(8,2)", new_field: amount, new_type: "numeric(8,2)", notes: "pounds"}
+      - {old_field: paid_on, old_type: date, new_field: paid_on, new_type: date, notes: ""}
+      - {old_field: method, old_type: varchar(10), new_field: method, new_type: varchar(10),
+         notes: "cash, cheque, transfer or card"}

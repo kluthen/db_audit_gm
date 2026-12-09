@@ -1,0 +1,11 @@
+# Schedule of Skerrow Ferries' nightly settlement: one connection, to the
+# bookings database as settlement; no traffic of its own (fixed-time jobs
+# only).
+intensity: 1.0
+connections:
+  ferries:
+    driver: sql/postgresql
+    target: bookings:5432/ferries
+    role: settlement
+    pool: {size: 1}
+streams: []

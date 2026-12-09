@@ -46,6 +46,21 @@ second check, the expected fixes: every type an answer key's
 `expected_types` names must fit on its server's host at set-up, beside the
 rest of the game (each type in turn, the other nodes as fitted); otherwise
 `fit` does not fit, naming the instance and the type.
+
+v1.1 master spec 8.7 (spec D727; interfaces §13.1): `--request-limits
+on|off` (default off) sets the game's request limits, written as
+`request_limits` in a scenario with servers, always; `on` in a scenario
+without servers is refused, nothing written. v1.2 (spec D770, capture W2
+§8.5): the key is top-level in `implementation.yaml`, written in a scenario
+with servers or a control panel; `on` is refused only with neither.
+
+v1.1 master spec 6.9 (spec D760; interfaces §5.2): a fit that gives the
+playground a new game id over a previous game's local implementation sets
+that game's provider files aside before it writes the new implementation:
+its events and usage files renamed under one stamp, as a restart does, its
+`provider-status.json` removed. A refit keeping the game id leaves them.
+v1.2 (capture W2 §10.1): the panel's press log the same way, and its
+`panel-status.json` removed (`panel.set_aside`).
 """
 
 import re
@@ -53,7 +68,7 @@ import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import localimpl
+from . import localimpl, model
 from .docker import (Docker, DockerError, EngineUnreachable, engine_name, inspect_image,
                      server_version, swarm_nodes)
 from .model import (DEFAULT_RESERVATION_RATIO, REPO_ROOT, GmError, format_size,
@@ -105,23 +120,39 @@ class ImageFootprint:
 
 
 def scenario_images(scenario):
-    """`(image, brick)` per distinct image of the scenario's nodes, in node order."""
+    """`(image, brick)` per distinct image of the scenario's nodes, in node
+    order: one per pin, keyed by model.image_key (capture W1 §2.1)."""
     out = {}
     for node in scenario.nodes:
         brick = scenario.bricks[node["name"]]
-        out.setdefault(str(brick.data["image"]), brick)
+        out.setdefault(model.image_key(brick), brick)
     return list(out.items())
 
 
-def build_command(docker, image, brick, catalog_root=REPO_ROOT):
-    """The command that builds `image` on the targeted engine, from the
-    catalog root (the brick's folder relative to it when inside it)."""
-    folder = Path(brick.dir).resolve()
+def _from_catalog(path, catalog_root):
+    path = Path(path).resolve()
     try:
-        folder = folder.relative_to(Path(catalog_root).resolve())
+        path = path.relative_to(Path(catalog_root).resolve())
     except ValueError:
         pass
-    return shlex.join(docker.command(["build", "-t", image, folder.as_posix()]))
+    return path.as_posix()
+
+
+def build_command(docker, image, brick, catalog_root=REPO_ROOT):
+    """The command that builds `image`, the pin of `brick` (the node's
+    Definition), on the targeted engine, from the catalog root (the
+    brick's folder relative to it when inside it): its tags, its engine's
+    Dockerfile overlay and build arguments (capture W1 §2.2). A brick
+    without engines: builds as before, `docker build -t <image> <folder>`."""
+    args = ["build"]
+    for tag in [image] + [t for t in model.image_tags(brick) if t != image]:
+        args += ["-t", tag]
+    dockerfile = model.image_dockerfile(brick)
+    if dockerfile is not None:
+        args += ["-f", _from_catalog(dockerfile, catalog_root)]
+    for name, value in model.image_build_args(brick):
+        args += ["--build-arg", f"{name}={value}"]
+    return shlex.join(docker.command(args + [_from_catalog(brick.dir, catalog_root)]))
 
 
 def image_footprint(scenario, docker, catalog_root=REPO_ROOT):
@@ -274,7 +305,7 @@ def placed_capacity_check(scenario, declared, placement, images, engine):
         name = host.get("name")
         nodes = [n for n in scenario.nodes
                  if len(hosts) == 1 or placement[n["name"]] == name]
-        wanted = {str(scenario.bricks[n["name"]].data["image"]) for n in nodes}
+        wanted = {model.image_key(scenario.bricks[n["name"]]) for n in nodes}
         held = count_images([im for im in images if im.name in wanted],
                             engine if len(hosts) == 1 else name)
         checks.append(HostCheck(host, [n["name"] for n in nodes],
@@ -308,6 +339,23 @@ def parse_ratio(value):
         raise GmError(f"--reservation-ratio {value}: give a number above 0 and at most 1 (a "
                       "server's reservations are its type's limits times it); nothing written")
     return int(ratio) if ratio == 1 else ratio
+
+
+REQUEST_LIMITS_VALUES = {"on": True, "off": False}
+NO_SERVERS_FOR_LIMITS = ("--request-limits: this scenario has no Fogbank servers and no "
+                         "control panel")
+
+
+def parse_request_limits(value):
+    """`--request-limits` (`on`, `off`, or a bool; None: off) as a bool
+    (master spec 8.7); GmError otherwise."""
+    if value is None:
+        return False
+    if isinstance(value, bool):
+        return value
+    if value not in REQUEST_LIMITS_VALUES:
+        raise GmError(f"--request-limits {value}: give on or off; nothing written")
+    return REQUEST_LIMITS_VALUES[value]
 
 
 def expected_fixes(scenario):
@@ -383,6 +431,7 @@ class FitResult:
     report: CapacityReport
     game_id: str = None
     reservation_ratio: float = None     # in a scenario with servers (master spec 6.5)
+    request_limits: bool = None         # with servers or a panel (master spec 8.7; W2 §8.5)
 
     def text(self):
         pg = self.playground
@@ -412,6 +461,9 @@ class FitResult:
         if self.reservation_ratio is not None:
             out.append(f"Servers: limits their types', reservations {self.reservation_ratio:g} "
                        "of them (--reservation-ratio)")
+        if self.request_limits is not None:
+            out.append(f"Request limits: {'on' if self.request_limits else 'off'} "
+                       "(--request-limits)")
         out.append(f"Capacity check (headroom {HEADROOM:.0%} of capacity, nothing recomputed):")
         out += [f"  {line}" for line in self.report.lines]
         if self.ok:
@@ -792,11 +844,24 @@ def _game_to_keep(ldir, scenario_id):
     return state.get("game_id")
 
 
+def set_aside_provider_files(ldir):
+    """A new game over a previous game's local implementation sets that
+    game's provider files aside, as a restart does (master spec 6.9; W2
+    §5.2; spec D760): its events and usage files renamed under one stamp
+    by `provider.rotate_events()`, its `provider-status.json` removed, so
+    the new game's provider, console and checks read only its own."""
+    from . import panel, provider       # provider imports fit
+    provider.rotate_events(ldir)
+    (Path(ldir) / provider.STATUS_FILE).unlink(missing_ok=True)
+    panel.set_aside(ldir)
+
+
 def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=None,
         catalog_root=REPO_ROOT, docker=None, hosts=None, mapping=None, overlay_range=None,
-        reservation_ratio=None):
+        reservation_ratio=None, request_limits=None):
     """Load and check the scenario, its servers' resources derived at
-    `reservation_ratio` (`--reservation-ratio`, default 0.5), declare the
+    `reservation_ratio` (`--reservation-ratio`, default 0.5), the game's
+    `request_limits` (`--request-limits`, default off), declare the
     playground (`hosts`, `mapping` and `overlay_range`: the `--host`, `--map` and
     `--overlay-range` options), read the images from the
     manager's engine (`docker`, by default the declared manager's), place
@@ -812,7 +877,12 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     ldir = localimpl.local_dir(scenario_dir, playground)
     ratio = parse_ratio(DEFAULT_RESERVATION_RATIO if reservation_ratio is None
                         else reservation_ratio)
+    limits = parse_request_limits(request_limits)
     scenario = load_scenario(scenario_dir, catalog_root, ratio)
+    servers = any(is_server(n) for n in scenario.nodes)
+    limited = servers or localimpl.has_panel(scenario)
+    if limits and not limited:
+        raise GmError(f"{NO_SERVERS_FOR_LIMITS}; nothing written")
     unsupported = localimpl.check_supported(scenario)
     if unsupported:
         raise GmError("cannot fit this scenario: " + "; ".join(unsupported))
@@ -837,10 +907,10 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
     report.lines += fix_lines
     report.problems += fix_problems
     report.ok = not report.problems
-    servers = any(is_server(n) for n in scenario.nodes)
     result = FitResult(ok=report.ok, scenario_id=scenario.id, playground=declared,
                        local_dir=ldir, report=report,
-                       reservation_ratio=ratio if servers else None)
+                       reservation_ratio=ratio if servers else None,
+                       request_limits=limits if limited else None)
     state = localimpl.read_state(ldir)
     if not report.ok:
         if keep is not None and state and state.get("stage") != localimpl.FAILED:
@@ -856,7 +926,9 @@ def fit(scenario_dir, playground, endpoint=None, cpu=None, memory=None, disk=Non
         created = previous.get("created_at") or now
     snapshot_fit = {"fits": report.snapshot_fits, "why": report.snapshot_why}
     impl = localimpl.build_implementation(scenario, playground, game_id, created, placement,
-                                          snapshot_fit, ratio)
+                                          snapshot_fit, ratio, limits)
+    if keep is None and state is not None:
+        set_aside_provider_files(ldir)
     localimpl.write_implementation(ldir, impl)
     if keep is not None and state is not None:
         localimpl.set_stage(ldir, "fitted", now)

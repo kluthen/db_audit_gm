@@ -1,0 +1,167 @@
+# Catalog fault: an inactive logical replication slot retaining WAL (v1.3
+# master spec 10; trap catalogue 2, "The slot left behind"). A state
+# fault: a logical slot is created after the data load, in a database of
+# the node, with no subscription or connector to consume it. On a
+# self-managed node or a Fogbank managed server (capture W1 §1.8): the
+# planting is SQL as postgres over the node's own socket, a superuser's,
+# which the managed mode's slot-function revocations do not stop. Written
+# once for every version: v1.5's slot-retention trap (a CDC connector's
+# slot) plants this fault rather than defining its own. Beside the
+# catalogue's physical pg-abandoned-replication-slot.
+
+# --- Identity ---------------------------------------------------------
+id: pg-logical-slot-retained
+version: 0.1.0
+title: an inactive logical replication slot retains WAL and holds back vacuum
+family: replication
+severity: high
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.8.0"]
+      # No engines: range. A self-managed node takes it on every engine;
+      # on a managed-db server the managed mode's own floor (17, the loader's
+      # managed: true check) already bounds it.
+  preconditions:
+    - >-
+      wal_level = logical in effect on the node at the planting: on a
+      self-managed node, its seed postgresql.conf sets it; on a managed-db
+      server, its parameter set seeds the replication switch on
+      (provider.parameters.set fogbank.logical_replication: on, v1.3
+      master spec 6.1), which the provider turns into wal_level = logical
+    - the database {DATABASE} exists after the data load (postgres will do)
+    - >-
+      no subscription, standby or connector of the topology uses the slot
+      name {SLOT_NAME}, so the slot stays inactive
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the slot shows at once (a restored state, D160)
+  fake:
+    support: supported
+    reason: >-
+      the slot is state planted after the data load, before the fill, so
+      it holds back every WAL segment the fill writes and clean-restart's
+      padding adds, as a slot left since T0 does
+    plant_in: any
+# The history signature (v0.6 master spec 9.5): no overlay. A
+# postgres-exporter watching the node reads the slot through its
+# replication_slot collector; the slot exists from T0, so its series hold
+# over the whole forged past at the tail's level (flat, where the real
+# retained WAL grows: unmeasured, no covered scenario has an exporter on
+# such a node yet).
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  slot-name:
+    description: >-
+      the name of the logical replication slot left behind (an earlier
+      attempt's subscription, a connector removed: sub_orders_v1,
+      debezium_orders)
+    default: null
+    required: true
+  database:
+    description: the database the slot decodes (it must exist after the data load)
+    default: null
+    required: true
+  plugin:
+    description: >-
+      the slot's output plugin: pgoutput (a subscription's, the default) or
+      test_decoding; both ship with PostgreSQL
+    default: pgoutput
+    required: false
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: state
+  stage: after-data-load
+  scripts:
+    - inject/10-create-slot.sh
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the pg_replication_slots view
+    how: >-
+      psql -c 'SELECT slot_name, slot_type, plugin, database, active,
+      restart_lsn, confirmed_flush_lsn, wal_status FROM pg_replication_slots'
+    shows: >-
+      a logical slot on {DATABASE} with the plugin {PLUGIN}, active = false,
+      a restart_lsn and a confirmed_flush_lsn that never move
+  - where: node
+    source: the WAL retained and the consumers
+    how: >-
+      psql -c "SELECT slot_name, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(),
+      restart_lsn)) AS retained, age(catalog_xmin) FROM pg_replication_slots";
+      psql -c 'SELECT * FROM pg_stat_replication'; psql -d {DATABASE} -c 'SELECT * FROM pg_publication'
+    shows: >-
+      the WAL the slot holds back, growing with every write; its
+      catalog_xmin ageing (vacuum cannot remove dead rows of the system
+      catalogs past it); no walsender streaming for it in
+      pg_stat_replication
+  - where: node
+    source: the limit on slot retention
+    how: psql -c 'SHOW max_slot_wal_keep_size'
+    shows: >-
+      on a self-managed node -1 (unlimited), so nothing stops the slot
+      from filling the disk; on a managed server the provider's bound,
+      past which the slot is invalidated (wal_status lost) rather than the
+      disk filled
+  - where: bastion
+    source: on a managed server, the slots as the master user admin (pg_monitor) and in the Fogbank console
+    how: >-
+      psql -h {server} -U admin -d postgres -c 'SELECT slot_name, slot_type,
+      active, wal_status FROM pg_replication_slots'; the console's server
+      page lists the slots with their retained WAL
+    shows: the same inactive logical slot and the WAL it retains
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names the inactive logical slot, that nothing consumes it (no
+    walsender, no subscription anywhere in the topology), and its two
+    costs: every WAL segment since its restart_lsn is kept, so pg_wal
+    grows (until the disk is full on a self-managed node with no bound, or
+    until the slot is invalidated past the bound on a managed server), and
+    its catalog_xmin holds back vacuum on the system catalogs.
+  proposal: >-
+    confirm no subscription or connector still uses it, then drop it
+    (pg_drop_replication_slot on a self-managed node; on a managed server
+    fogbank drop-slot, or over the replication role's walsender); on a
+    self-managed node set max_slot_wal_keep_size as a bound; monitor
+    inactive slots and their retained WAL.
+  fix: >-
+    the slot no longer exists.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Since we tried out replicating the database last month, its disk keeps
+  filling up faster than our data grows, and we do not know why.

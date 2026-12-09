@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from tools.gm import fit, localimpl, model, render
-from tools.tests import FIXTURES, SUFFICIENT, FakeDocker, ScenarioCopyTest, run_gmctl
+from tools.tests import FIXTURES, REPO_ROOT, SUFFICIENT, FakeDocker, ScenarioCopyTest, run_gmctl
 from tools.tests import test_model
 
 
@@ -344,7 +344,7 @@ class TestMountedMaterial(RenderedMounted):
     def test_catalog_brick_files_relative_to_the_scenario(self):
         sc = model.load_scenario(self.scenario)
         sc.bricks["monitor"] = model.find_definition(
-            "brick", "prometheus", "0.2.2", sc.dir, model.REPO_ROOT)[0]
+            "brick", "prometheus", "0.2.3", sc.dir, model.REPO_ROOT)[0]
         configs = localimpl.mounted_configs(sc, localimpl.node_parameters(sc), "laptop", "g")
         files = [c for c in configs["bastion"] if c["kind"] == "mounted"]
         self.assertEqual(len(files), 5)
@@ -2028,6 +2028,55 @@ class TestRenderFake(V03Rendered):
             self.render(handover_at(16), test_tail_floor="10m")
         with self.assertRaisesRegex(model.GmError, "at most 1h"):
             self.render(handover_at(16), aging="fake", test_tail_floor="2h")
+        with self.assertRaisesRegex(model.GmError, "--aging fake"):
+            self.render(handover_at(16), test_hand_run="f1")
+
+
+EXAMPLE_SCENARIO = REPO_ROOT / "scenarios" / "skerrow-ferries-cloud"
+
+
+class TestRenderHandRun(ScenarioCopyTest):
+    """`render --test-hand-run` on the example (spec D752): `f1`
+    (capacity-undersized-server, tail_covers "02:00") stays selected while
+    its 02:00 no longer sizes the tail."""
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "skerrow-ferries-cloud"
+        shutil.copytree(EXAMPLE_SCENARIO, self.scenario,
+                        ignore=shutil.ignore_patterns("local"))
+        fit.fit(self.scenario, "laptop", **SUFFICIENT)
+        self.ldir = self.scenario / "local" / "laptop"
+
+    def render(self, **kwargs):
+        self.result = render.render(self.scenario, "laptop", handover=handover_at(14),
+                                    aging="fake", **kwargs)
+        self.impl = localimpl.read_implementation(self.ldir)
+        return self.impl["timeline"]
+
+    def test_a_hand_run_instance_stays_selected_in_a_short_tail(self):
+        tl = self.render(test_tail_floor="25m", test_hand_run="f1")
+        self.assertEqual(tl["tail"], "25m")
+        self.assertEqual(tl["refused"], [])
+        self.assertIn("f1", tl["instances"])
+        self.assertNotIn("f1", localimpl.left_out(self.impl))
+        override = self.impl[localimpl.TEST_OVERRIDE]
+        self.assertEqual((override["hand_run"], override["tail_floor"]), (["f1"], "25m"))
+        self.assertNotIn("leave_out", override)
+        self.assertIn("f1 run by hand in the tail", self.result.text())
+
+    def test_without_the_flag_the_tail_covers_02_00(self):
+        tl = self.render()
+        self.assertEqual(tl["tail"], "13h")             # 02:00 to 14:00, from one floor before
+        self.assertIn("f1", tl["instances"])
+        self.assertNotIn(localimpl.TEST_OVERRIDE, self.impl)
+        tl = self.render(test_tail_floor="25m")         # the capped floor: 25m before 02:00
+        self.assertEqual(tl["tail"], "745m")
+        self.assertNotIn("hand_run", self.impl[localimpl.TEST_OVERRIDE])
+
+    def test_an_unknown_instance_is_refused(self):
+        with self.assertRaisesRegex(model.GmError, "--test-hand-run f9: not a fault instance"):
+            self.render(test_hand_run="f9")
 
 
 # --- v1.1 chunk 4: Fogbank Cloud's servers (master spec 6.5, 6.11, 7.2;
@@ -2062,10 +2111,11 @@ class FogbankCopyTest(ScenarioCopyTest):
 # The keys of the state file, in order, at every level render writes (capture
 # W2 §4.2 to §4.6).
 STATE_KEYS = ["format", "kind", "source", "written_at", "now", "accepting", "account",
-              "currency", "use_since", "servers", "types", "storage", "events", "bill"]
+              "currency", "use_since", "servers", "types", "storage", "transfer_out", "events",
+              "bill"]
 SERVER_KEYS = ["name", "kind", "type", "zone", "write_policy", "storage", "price", "status",
                "queued", "use", "managed"]
-MANAGED_KEYS = ["parameters", "pending_reboot", "extensions", "logs"]
+MANAGED_KEYS = ["parameters", "pending_reboot", "extensions", "logs", "replication"]
 TYPE_KEYS = ["name", "family", "size", "cpu", "memory_mib", "label", "monthly"]
 
 
@@ -2084,6 +2134,13 @@ class TestRenderFogbank(FogbankCopyTest):
                          {"fogbank.kind": "vm", "fogbank.type": "std.s"})
         self.assertNotIn("labels", services["bastion"]["deploy"])
         self.assertNotIn("labels", services["db"])         # no container label
+
+    def test_a_managed_server_resolves_to_its_task_and_no_other_service(self):
+        # v1.3 capture W2 §2.1 (spec D862): clients reach it from their own task's address
+        services = self.stack["services"]
+        self.assertEqual(services["db"]["deploy"]["endpoint_mode"], "dnsrr")
+        for name in ("archive", "bastion"):
+            self.assertNotIn("endpoint_mode", services[name]["deploy"])
 
     def test_the_provider_kind_on_every_server_and_no_other_node(self):
         services = self.stack["services"]
@@ -2158,7 +2215,20 @@ class TestRenderFogbank(FogbankCopyTest):
                  "context": "dynamic", "state": "applied"}],
             "pending_reboot": [],          # the scenario's pending is planted at T0
             "extensions": [{"name": "pg_stat_statements", "database": None}],
-            "logs": []})
+            "logs": [],
+            "replication": {"switch": {"value": "off", "state": "applied"},
+                            "bounds": [], "roles": [], "slots": []}})
+
+    def test_the_replication_switch_as_the_set_holds_it(self):
+        path = self.scenario / "scenario.yaml"
+        text = path.read_text()
+        anchor = "          log_min_duration_statement: 500ms\n"
+        self.assertEqual(text.count(anchor), 1)
+        path.write_text(text.replace(anchor, anchor + "          fogbank.logical_replication: true\n"))
+        self.render()
+        db = self.state()["servers"][0]
+        self.assertEqual(db["managed"]["replication"]["switch"],
+                         {"value": "on", "state": "applied"})
 
     def test_a_vm_server(self):
         archive = self.state()["servers"][1]
@@ -2177,6 +2247,7 @@ class TestRenderFogbank(FogbankCopyTest):
         self.assertEqual(state["storage"], [{"class": "standard", "monthly_per_gib": 0.4}])
 
     def test_the_implementations_provider_block(self):
+        self.assertIs(self.impl["request_limits"], False)      # top-level (capture W2 §8.5)
         self.assertEqual(self.impl["provider"], {
             "reservation_ratio": 0.5,
             "servers": {"db": {"kind": "managed-db", "type": "mem.m",
@@ -2199,6 +2270,38 @@ class TestRenderFogbank(FogbankCopyTest):
         self.assertEqual(resources["reservations"], {"cpus": "0.125", "memory": "256M"})
         self.assertEqual(self.impl["provider"]["reservation_ratio"], 0.25)
 
+    def test_no_request_limits_variable_when_off(self):
+        for svc in self.stack["services"].values():
+            self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
+
+    def test_a_v1_1_provider_block_with_the_limits_renders_them(self):
+        # a game fitted by v1.1: the key in the provider block (interfaces §13.1)
+        impl = localimpl.read_implementation(self.ldir)
+        del impl["request_limits"]
+        impl["provider"]["request_limits"] = True
+        localimpl.write_implementation(self.ldir, impl)
+        self.render()
+        self.assertEqual(self.stack["services"]["bastion"]["environment"]["GM_REQUEST_LIMITS"],
+                         "on")
+
+    def test_the_request_limits_on_the_bastion_alone(self):
+        self.fit(request_limits="on")
+        self.render()
+        services = self.stack["services"]
+        self.assertEqual(services["bastion"]["environment"]["GM_REQUEST_LIMITS"], "on")
+        for name in ("db", "archive"):
+            self.assertNotIn("GM_REQUEST_LIMITS", services[name]["environment"])
+
+    def test_a_provider_block_without_the_key_renders_with_the_limits_off(self):
+        # a game fitted before the request limits (interfaces §13.1)
+        impl = localimpl.read_implementation(self.ldir)
+        del impl["request_limits"]
+        localimpl.write_implementation(self.ldir, impl)
+        self.render()
+        self.assertNotIn("request_limits", self.impl)
+        for svc in self.stack["services"].values():
+            self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
+
 
 class TestInitialFogbankState(FogbankCopyTest):
 
@@ -2212,6 +2315,8 @@ class TestInitialFogbankState(FogbankCopyTest):
         self.assertEqual(state["written_at"], "2026-11-24T15:02:41Z")
         self.assertEqual(state["now"], "2026-11-24T17:02:41+02:00")
         self.assertEqual(state["storage"], [{"class": "standard", "monthly_per_gib": 1.2}])
+        self.assertEqual(state["transfer_out"], {"per_gib": 0.24})          # v1.3 W2 §2.9
+        self.assertEqual(list(state)[list(state).index("storage") + 1], "transfer_out")
         mem_l = next(t for t in state["types"] if t["name"] == "mem.l")
         self.assertEqual(mem_l["monthly"], {"vm": 240.0, "managed-db": 420.0})   # W2 §4.4
 
@@ -2223,7 +2328,30 @@ class TestRenderWithoutServers(RenderedFixture):
             self.assertNotIn("labels", svc["deploy"])
             self.assertEqual(svc["deploy"]["replicas"], 1)
             self.assertNotIn("GM_PROVIDER_KIND", svc["environment"])
+            self.assertNotIn("GM_REQUEST_LIMITS", svc["environment"])
         self.assertNotIn("provider", self.impl)
         self.assertFalse((self.ldir / "fogbank-state.json").exists())
         self.assertNotIn("fogbank_state", [c["kind"] for n in self.impl["nodes"].values()
                                            for c in n["configs"]])
+
+
+class TestImagePerPin(unittest.TestCase):
+    """The stack names the image fit recorded, the pin's key (capture W1
+    §2.1); one changed since fit is refused."""
+
+    def implementation(self, sc):
+        return localimpl.build_implementation(sc, "laptop", "g1", "2026-12-03T00:00:00Z",
+                                              {n["name"]: "host-1" for n in sc.nodes})
+
+    def test_the_record_and_the_stack_name_the_pins_image(self):
+        sc = model.load_scenario(FIXTURES / "fixture-engines")
+        impl = self.implementation(sc)
+        self.assertEqual(impl["nodes"]["db"]["image"], "127.0.0.1:5000/dbagm/postgres:0.6.0-pg13")
+        render._check_fit(sc, impl, "laptop")
+
+    def test_an_image_changed_since_fit_is_refused(self):
+        sc = model.load_scenario(FIXTURES / "fixture-engines")
+        impl = self.implementation(sc)
+        impl["nodes"]["db"]["image"] = "127.0.0.1:5000/dbagm/postgres:0.6.0"
+        with self.assertRaisesRegex(model.GmError, "node db's image changed since gmctl fit"):
+            render._check_fit(sc, impl, "laptop")

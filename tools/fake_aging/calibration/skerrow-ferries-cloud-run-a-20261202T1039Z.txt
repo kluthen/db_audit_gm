@@ -1,0 +1,107 @@
+command: v1.1 wave 4 gate, the example's measured figures (build plan "How the example's figures are measured", spec D732), a short real run of skerrow-ferries-cloud (flock /tmp/dbagm-docker.lock systemd-inhibit --what=sleep:idle:handle-lid-switch sh run-cal.sh), the scenario read from the throwaway worktree /home/bastien/work/db_audit_gm-wt/v1.1-cal (v1.1-w4 at 43759bdc, booking-app's daily-manifest moved from 30 5 * * * to 58 22 * * *, company time, uncommitted, worktree removed after), every command the wave worktree's: gmctl fit (one host, armenelos, 4 CPU / 4G / 20G), render --handover 2026-12-03T02:00Z (real; shift +12, T0 at 22:40 company time), deploy, load-data, inject, calibrate.py wal --mark (bookings, old-bookings), start-load; phase 1, the scenario's load, 15.5 min; wal --from-mark; phase 2: provider apply settlement std.m, settlement's two jobs moved to 10:57 and 10:58 UTC through gm-reload-scheduler, the manifest at 10:58 UTC, release-holds on its own; calibrate.py keys (booking-app, settlement) since start-load; teardown
+commit: 43759bdc (with the copy's moved manifest)
+start: 2026-12-02T10:39:40Z (lock acquired at once)
+wall time: 1233 s, deployment and teardown included
+
+10:39:40Z +0s start (lock held)
+10:39:40Z +0s hand-over 2026-12-03T02:00Z, shift 12 h; daily-manifest at '58 22 * * *' (company) = 10:58 UTC
+10:39:40Z +0s fit (one host, armenelos, 4 CPU / 4G / 20G)
+  node settlement: limits cpu 0.25 ok, memory 256M ok
+  snapshot: copies 5.42G (reservations 5.12G + growth 304M over 16h of aging) after the game's 8.08G = 13.5G of 20G: fits
+  expected fix f1: settlement at std.m on armenelos: cpu: reservations 1.475 + headroom 0.4 = 1.875 of 4, limit 0.5: ok; memory: reservations 1.94G + headroom 409.6M = 2.34G of 4G, limit 512M: ok
+  expected fix f1: settlement at mem.s on armenelos: cpu: reservations 1.35 + headroom 0.4 = 1.75 of 4, limit 0.25: ok; memory: reservations 1.94G + headroom 409.6M = 2.34G of 4G, limit 512M: ok
+Result: fits. Game id skerrow-ferries-cloud-ct5ra5.
+Wrote /home/bastien/work/db_audit_gm-wt/v1.1-cal/scenarios/skerrow-ferries-cloud/local/v11test-cal/implementation.yaml and state.yaml (stage fitted).
+10:39:41Z +1s game id skerrow-ferries-cloud-ct5ra5
+10:39:41Z +1s render --handover 2026-12-03T02:00Z (real)
+  /home/bastien/work/db_audit_gm-wt/v1.1-cal/scenarios/skerrow-ferries-cloud/local/v11test-cal/rendered/settlement/queries.yaml
+  /home/bastien/work/db_audit_gm-wt/v1.1-cal/scenarios/skerrow-ferries-cloud/local/v11test-cal/rendered/settlement/jobs.yaml
+  /home/bastien/work/db_audit_gm-wt/v1.1-cal/scenarios/skerrow-ferries-cloud/local/v11test-cal/fogbank-state.json
+  planned hand-over 2026-12-03T02:00:00Z, shift +12, customer's time zone UTC+12 (Etc/GMT-12)
+  warning: the planned hand-over 2026-12-03T02:00:00Z is before 2026-12-03T02:39:41Z, the earliest hand-over this game could have if the load started now
+Stage rendered.
+10:39:41Z +1s deploy
+  20 configs and 11 secrets created, labelled dbagm.game=skerrow-ferries-cloud-ct5ra5
+  stack skerrow-ferries-cloud-ct5ra5: 5 services healthy (skerrow-ferries-cloud-ct5ra5_bastion, skerrow-ferries-cloud-ct5ra5_bookings, skerrow-ferries-cloud-ct5ra5_old-bookings, skerrow-ferries-cloud-ct5ra5_booking-app, skerrow-ferries-cloud-ct5ra5_settlement)
+  node bastion: port 2222 on the swarm host (container port 22)
+  node bastion: port 8080 on the swarm host (container port 8080)
+  Fogbank provider: unit dbagm-skerrow-ferries-cloud-ct5ra5_provider.service started (gmctl provider status)
+Stage deployed.
+Game skerrow-ferries-cloud-ct5ra5
+  playground: v11test-cal (local engine)
+  stage: deployed
+  history:
+    2026-12-02T10:39:41Z  fitted
+10:39:49Z +9s load-data
+  old-bookings: data/old-bookings.sql
+  bookings: admin owns ferries; granted accountant, booking_app, settlement, skerrow with admin option
+  bookings: password set from its secret for role(s) booking_app, settlement
+  bookings: gm_check granted CONNECT on every database
+  old-bookings: gm_check granted CONNECT on every database
+Stage data-loaded.
+10:40:00Z +20s inject
+  f1: seed-file fault, planted by the seed files; nothing to run
+  f2: seed-file fault, planted by the seed files; nothing to run
+  f3: seed-file fault, planted by the seed files; nothing to run
+  f4: seed-file fault, planted by the seed files; nothing to run
+  f5: seed-file fault, planted by the seed files; nothing to run
+Stage injected.
+bookings: wal_bytes 267055797 at 2026-12-02T10:40:01Z (marked)
+old-bookings: wal_bytes 44073196 at 2026-12-02T10:40:01Z (marked)
+10:40:01Z +21s start-load
+Game skerrow-ferries-cloud-ct5ra5: starting the load at 2026-12-02T10:40:01Z.
+  booking-app: running since 2026-12-02T10:40:03Z
+  settlement: running since 2026-12-02T10:40:05Z
+Load started: T0 2026-12-02T10:40:01Z. Stage load-started.
+Early check scheduled at 2026-12-02T19:40:00Z (timer dbagm-skerrow-ferries-cloud-ct5ra5_early-check).
+10:40:07Z +27s phase 1: the scenario's load (since 2026-12-02T10:40:07Z)
+bookings: wal_bytes 267055797 at 2026-12-02T10:40:01Z to 267622095 at 2026-12-02T10:55:37Z (15.6 min)
+bytes_per_hour: 2177484
+recorded: tools/fake_aging/calibration/skerrow-ferries-cloud-wal-bookings-20261202T1055Z.txt
+old-bookings: wal_bytes 44073196 at 2026-12-02T10:40:01Z to 44583523 at 2026-12-02T10:55:37Z (15.6 min)
+bytes_per_hour: 1962257
+recorded: tools/fake_aging/calibration/skerrow-ferries-cloud-wal-old-bookings-20261202T1055Z.txt
+10:55:37Z +957s phase 2: the jobs
+request 20261202T105538Z-c6d0d3: done: resized from std.s to std.m
+10:55:51Z +971s settlement's jobs moved: settle-payments '57 10 * * *', settlement-summary '58 10 * * *' (UTC)
+gm-reload-scheduler: reloaded queries.yaml, builders/, scripts/ and jobs.yaml.
+gm-reload-scheduler: fixed-time operations (UTC):
+  settle-payments: next run 2026-12-02T10:57:00Z
+  settlement-summary: next run 2026-12-02T10:58:00Z
+11:00:02Z +1222s keys
+node booking-app; key lines 2026-12-02T10:40:07Z to end
+key                            min   calls errors  share    p50 s  hold s   median sigma
+bookings.create                 19       2      0  0.000   2.0152     2.0   0.0149     -
+bookings.lookup                 19      28      0  0.000   0.0019     0.0   0.0015  0.16
+bookings.release-holds           1       1      0  0.000   0.0177     0.0   0.0173     -
+sailings.manifest                1       1      0  0.000   0.0112     0.0   0.0108     -
+sailings.search                 19      77      0  0.000   0.0016     0.0   0.0012  0.09
+service-times.yaml keys (median/sigma, seconds):
+  bookings.create: {median: 0.015, sigma: 0}
+  bookings.lookup: {median: 0.0015, sigma: 0.16}
+  bookings.release-holds: {median: 0.017, sigma: 0}
+  sailings.manifest: {median: 0.011, sigma: 0}
+  sailings.search: {median: 0.0012, sigma: 0.093}
+recorded: tools/fake_aging/calibration/skerrow-ferries-cloud-keys-booking-app-20261202T1100Z.txt
+node settlement; key lines 2026-12-02T10:40:07Z to end
+key                            min   calls errors  share    p50 s  hold s   median sigma
+settlement.settle                1       1      0  0.000   6.4868     0.0   6.4864     -
+settlement.summary               1       1      0  0.000   0.0140     0.0   0.0136     -
+service-times.yaml keys (median/sigma, seconds):
+  settlement.settle: {median: 6.5, sigma: 0}
+  settlement.summary: {median: 0.014, sigma: 0}
+recorded: tools/fake_aging/calibration/skerrow-ferries-cloud-keys-settlement-20261202T1100Z.txt
+Game skerrow-ferries-cloud-ct5ra5: Fogbank provider
+  provider: running, last round 2026-12-02T11:00:00Z; players' requests not open yet
+    bookings (managed-db): mem.l, pending reboot
+    old-bookings (vm): std.l, available
+    booking-app (vm): std.s, available
+    settlement (vm): std.m, available
+    bill: 1059.0 € a month; spend 65.29 €, forecast 1076.42 € of a budget of 850 € (over)
+  GM-side requests not yet claimed: none
+11:00:03Z +1223s done
+11:00:03Z +1223s teardown
+Teardown of game skerrow-ferries-cloud-ct5ra5: removed 5 services, 1 networks, 20 configs, 11 secrets, 31 volumes; nothing carrying its label is left.
+Host timers removed: dbagm-skerrow-ferries-cloud-ct5ra5_provider.service, dbagm-skerrow-ferries-cloud-ct5ra5_early-check.service, dbagm-skerrow-ferries-cloud-ct5ra5_early-check.timer; none of the game's systemd units is left.
+Recorded in state.yaml: torn down at 2026-12-02T11:00:13Z, from stage load-started: v1.1 wave 4 gate: the example's measured figures, done.
+11:00:13Z +1233s end; wall time 1233 s

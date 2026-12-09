@@ -1,0 +1,11 @@
+# Fixed-time operations of Brackwater Cycles' hire site, in scenario time
+# (master spec 7.1; template: .claude/skills/scenario-format/templates/jobs.yaml).
+jobs:
+  - name: close-day
+    key: days.close
+    connection: web
+    at: "30 1 * * *"
+  - name: stock-recount
+    key: stock.recount
+    connection: web
+    at: "*/5 7-20 * * *"

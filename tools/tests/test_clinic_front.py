@@ -68,7 +68,7 @@ class TestFault(unittest.TestCase):
         self.assertEqual([c["file"] for c in data["injection"]["seed_changes"]],
                          ["network-overview.md"])
         self.assertNotIn("lines", data["injection"]["seed_changes"][0])
-        self.assertEqual(data["applies_to"]["bricks"], [{"id": "bastion", "versions": ["0.6.0", "0.7.0", "0.8.0", "0.9.0"]}])
+        self.assertEqual(data["applies_to"]["bricks"], [{"id": "bastion", "versions": ["0.6.0", "0.7.0", "0.8.0", "0.9.0", "0.10.0", "0.11.0"]}])
         self.assertEqual([r["kind"] for r in data["resolutions"]], ["propose"])
         self.assertEqual(sorted(data["parameters"]), ["claimed", "node"])
 
@@ -125,12 +125,13 @@ class TestOverviewFault(unittest.TestCase):
         """The handout differs from the clinic's exactly where overview_diff
         says: its handed_out lines, put back to true in the node's entry,
         give the clinic's handout; the true lines are the clinic's true
-        overview's."""
+        overview's as handed over (the fixture's handout and diff carry the
+        time zone filled, as its short test reads them on the bastion)."""
         diff = instance(FX_FAULT, "n5")["overview_diff"][0]
         true = model.register_diff_true(diff)
         clinic_entry = next(e for e in load(CLINIC / "gm" / "network-overview.yaml")["entries"]
                             if e["node"] == diff["node"])
-        self.assertEqual(true, [b["line"] for b in clinic_entry["backups"]])
+        self.assertEqual(true, [handed_over(b["line"]) for b in clinic_entry["backups"]])
         planted = text(FX_FAULT / "player" / "network-overview.md")
         old = "- **Backups**:\n" + "".join(f"  - {line}\n" for line in diff["handed_out"])
         new = "- **Backups**:\n" + "".join(f"  - {line}\n" for line in true)

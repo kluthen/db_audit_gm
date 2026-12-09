@@ -1,0 +1,199 @@
+#!/usr/bin/perl
+# panel (DO NOT TAMPER): the control panel's CLI on the bastion, as
+# `player` (v1.2 master spec 6.6; access model 7; capture W2 §8.3 and §9 of
+# specs/versions/v1.2/panel-interfaces.md), as v1.1's `fogbank` CLI is.
+# Its read verbs read the state file /run/panel/state.json, as the page
+# does; the game assistant may run them:
+#   panel state      the state and since when, each button's availability,
+#                    the running actions
+#   panel history    the presses and their answers, newest first
+# Its press goes through the panel's root wrapper, `sudo -n
+# /usr/local/sbin/gm-panel-press` (W2 §8.3), the only way into the spool,
+# prints "pressed", then waits up to 60 s for the press's entry in the
+# state's history and prints its text; the players' alone:
+#   panel press <button> [<choice>]
+# Exit status: 0 (a press: accepted, running or done), 1 when the game has
+# no panel or the state cannot be read, or a press is refused or failed or
+# not answered within 60 s, 2 on a usage error or a press the wrapper
+# refuses with nothing written: malformed (its exit 2) or over the game's
+# request limits (its exit 3; W2 §8.5).
+use strict;
+use warnings;
+use utf8;
+use IPC::Open3 ();
+use Symbol ();
+use lib '/usr/local/lib/gm';
+use Panel qw(
+    load_state has_panel team_named gtime choice_text origin_words status_words
+    history_newest
+);
+
+binmode STDOUT, ':encoding(UTF-8)';
+binmode STDERR, ':encoding(UTF-8)';
+
+my $USAGE = <<'USAGE';
+usage: panel <verb> [arguments]
+  state                     the panel's state and since when, each button's
+                            availability, the actions running
+  history                   the presses and the teams' answers, newest first
+  press <button> [<choice>] ask a team to act, as the page's button does, and
+                            wait up to 60 seconds for the team's answer
+The page shows the same at /panel/ on the bastion's web site.
+USAGE
+
+my $WRAPPER = '/usr/local/sbin/gm-panel-press';
+my $WAIT = 60;          # seconds a press waits for its answer (master spec 6.6)
+my $NO_PANEL = 'this game has no panel';
+
+sub usage_error {
+    my ($msg) = @_;
+    print STDERR "panel: $msg\n$USAGE";
+    exit 2;
+}
+
+sub fail {
+    my ($msg) = @_;
+    print STDERR "panel: $msg\n";
+    exit 1;
+}
+
+sub dash { my ($v) = @_; return defined $v && !ref $v && $v ne '' ? $v : "\x{2014}" }
+
+# table <columns> <rows>: aligned columns.
+sub table {
+    my ($cols, $rows) = @_;
+    my @w = map { length } @$cols;
+    for my $r (@$rows) {
+        for my $i (0 .. $#$cols) { my $l = length dash($r->[$i]); $w[$i] = $l if $l > $w[$i] }
+    }
+    my $line = sub {
+        my @cells = @_;
+        (my $text = join '  ', map { sprintf '%-*s', $w[$_], $cells[$_] } 0 .. $#$cols) =~ s/\s+\z//;
+        return "$text\n";
+    };
+    my $out = $line->(@$cols);
+    $out .= $line->(map { dash($_) } @$_) for @$rows;
+    return $out;
+}
+
+sub footer {
+    my ($state) = @_;
+    return sprintf "\nAs of %s, the customer's time.\n", gtime($state->{now});
+}
+
+sub team_name {
+    my ($state, $id) = @_;
+    my $t = team_named($state, $id);
+    return $t && defined $t->{name} ? $t->{name} : dash($id);
+}
+
+# --- the verbs ----------------------------------------------------------------
+sub do_state {
+    my ($state, $args) = @_;
+    usage_error('state takes no argument') if @$args;
+    my $out = "Control panel\n\n";
+    my $s = $state->{state};
+    if (ref $s eq 'HASH') {
+        $out .= sprintf "State: %s%s\n", dash($s->{name}),
+            defined $s->{since} && !ref $s->{since} ? ', since ' . gtime($s->{since}) : '';
+    }
+    $out .= $state->{accepting} ? "Presses are taken.\n" : "Presses are not taken now.\n";
+    for my $t (@{ $state->{teams} }) {
+        my @buttons = grep { ($_->{team} // '') eq ($t->{id} // '') } @{ $state->{buttons} };
+        $out .= sprintf "\n%s%s\n", dash($t->{name}), $t->{busy} ? ' (busy)' : '';
+        unless (@buttons) { $out .= "No button.\n"; next }
+        $out .= table([qw(BUTTON LABEL AVAILABLE)], [map {
+            [$_->{id}, $_->{label}, $_->{available} ? 'yes' : 'no: ' . dash($_->{reason})]
+        } @buttons]);
+        for my $b (@buttons) {
+            my $c = $b->{choice};
+            next unless ref $c eq 'HASH';
+            my @v = grep { defined && !ref } @{ ref $c->{values} eq 'ARRAY' ? $c->{values} : [] };
+            $out .= sprintf "%s takes a choice, %s: %s\n", $b->{id}, lc dash($c->{label}), join(', ', @v);
+        }
+    }
+    my @running = @{ $state->{running} };
+    $out .= "\nRunning\n";
+    $out .= @running ? table([qw(SINCE TEAM BUTTON WHAT)], [map {
+        [gtime($_->{since}), team_name($state, $_->{team}), $_->{button}, $_->{text}]
+    } @running]) : "Nothing running.\n";
+    return $out . footer($state);
+}
+
+sub do_history {
+    my ($state, $args) = @_;
+    usage_error('history takes no argument') if @$args;
+    my @h = history_newest($state);
+    my $out = "Control panel: the presses, newest first\n\n";
+    $out .= @h ? table([qw(AT BUTTON TEAM CHOICE FROM STATUS ANSWER ENDED)], [map {
+        [gtime($_->{at}), $_->{button}, team_name($state, $_->{team}), choice_text($_->{choice}),
+         origin_words($_->{origin}), status_words($_->{status}), $_->{text},
+         defined $_->{ended_at} ? gtime($_->{ended_at}) : undef]
+    } @h]) : "No press yet.\n";
+    return $out . footer($state);
+}
+
+# press <state> <button> [<choice>]: the press through the wrapper by sudo
+# (a list exec, no shell), "pressed", then the press's history entry, read
+# from the state file each second for up to $WAIT seconds. Never returns.
+sub do_press {
+    my ($state, $args) = @_;
+    usage_error('usage: press <button> [<choice>]') if @$args < 1 || @$args > 2;
+    my ($in, $out, $err) = (undef, undef, Symbol::gensym());
+    my $pid = eval { IPC::Open3::open3($in, $out, $err, '/usr/bin/sudo', '-n', $WRAPPER, @$args) };
+    fail("cannot run sudo: $@") unless $pid;
+    close $in;
+    my ($said, $why) = do { local $/; (readline($out) // '', readline($err) // '') };
+    waitpid $pid, 0;
+    my $rc = $? & 127 ? 1 : $? >> 8;
+    utf8::decode($why);
+    my ($id) = $said =~ /\A([0-9]{8}T[0-9]{6}Z-[0-9a-f]{6})\n\z/;
+    unless ($rc == 0 && defined $id) {
+        $why =~ s/\s+\z//;
+        $why = "the press could not be made (exit $rc)" if $why eq '';
+        print STDERR "panel: $why\n";
+        exit($rc == 2 || $rc == 3 ? 2 : 1);
+    }
+    local $| = 1;
+    print "pressed: request $id\n";
+    my $deadline = time + $WAIT;
+    while (1) {
+        my $now = eval { load_state() };
+        if ($now) {
+            my ($entry) = grep { ($_->{request} // '') eq $id } @{ $now->{history} };
+            if ($entry) {
+                print dash($entry->{text}), "\n";
+                exit(($entry->{status} // '') =~ /\A(?:running|done)\z/ ? 0 : 1);
+            }
+        }
+        last if time >= $deadline;
+        sleep 1;
+    }
+    print STDERR "panel: no answer within $WAIT s; the press stays waiting, and "
+        . "`panel history` shows the team's answer when it comes\n";
+    exit 1;
+}
+
+my %VERBS = (state => \&do_state, history => \&do_history, press => \&do_press);
+
+my ($verb, @args) = @ARGV;
+if (!defined $verb) {
+    print STDERR $USAGE;
+    exit 2;
+}
+if ($verb eq 'help' || $verb eq '-h' || $verb eq '--help') {
+    print $USAGE;
+    exit 0;
+}
+usage_error("unknown verb '$verb'") unless $VERBS{$verb};
+# A game without a panel shows nothing of it (access model 7): no state
+# file, or one whose `panel` is false (scheduled handouts alone).
+my $state = eval { load_state() };
+unless ($state) {
+    fail($NO_PANEL) unless -e Panel::state_path();
+    (my $why = $@) =~ s/\s+\z//;
+    fail($why);
+}
+fail($NO_PANEL) unless has_panel($state);
+print $VERBS{$verb}->($state, \@args);
+exit 0;

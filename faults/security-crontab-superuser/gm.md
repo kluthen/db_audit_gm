@@ -5,7 +5,8 @@ daemon, master spec 7.2) runs `psql` over the local socket with no role:
 cron runs it as OS user `postgres`, and peer authentication logs it in as
 the superuser `postgres`. The customer role prepared for it (parameter
 `role`: in `tarnbeck-outdoor-campaign`, `shop_refresh` with `MAINTAIN` on
-`popular_products`) exists, its password is in the password file the
+`popular_products`, or before PostgreSQL 17 membership in `shop_mv`, the
+view's owner) exists, its password is in the password file the
 crontab's `PGPASSFILE` line names, and the entry never uses it (16.2, f6).
 
 **Writing it into a scenario.**

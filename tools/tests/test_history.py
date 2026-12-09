@@ -359,6 +359,37 @@ def night_over_day(points):
     return increase(points, NIGHT[0] + 600) / increase(points, NIGHT[1] + 600)
 
 
+class TestEngine13(unittest.TestCase):
+    """v1.2 master spec 5.5: on 13 the exporter's bgwriter collector reads
+    `pg_stat_bgwriter`'s older columns, and 13 has no `pg_stat_wal`,
+    `pg_stat_checkpointer` or `pg_stat_io`."""
+
+    NAMES = ("pg_stat_bgwriter_checkpoints_timed_total", "pg_stat_bgwriter_checkpoints_req_total",
+             "pg_stat_bgwriter_buffers_checkpoint_total", "pg_stat_bgwriter_buffers_backend_total",
+             "pg_stat_bgwriter_buffers_backend_fsync_total", "pg_stat_bgwriter_buffers_alloc_total")
+
+    def test_13s_bgwriter_counters_reset_at_the_restart(self):
+        samples = [[R + 5 + STEP * i, 1000 + 3 * i] for i in range(40)]
+        for name in self.NAMES:
+            self.assertEqual(history.classify({"__name__": name, **PG}, samples, {}, R),
+                             "counter_reset", name)
+        reset = [[R + 5 + STEP * i, R - 30] for i in range(40)]
+        self.assertEqual(history.classify({"__name__": "pg_stat_bgwriter_stats_reset_total", **PG},
+                                          reset, {}, R), "ts_start")
+
+    def test_a_counter_the_tail_lacks_is_never_forged(self):
+        t = tail()
+        t["series"] += [tail_series({"__name__": name, **PG}, [1000 + 3 * i for i in range(40)])
+                        for name in self.NAMES]
+        c = history.Composer(VT0, R, t, metrics=metrics(),
+                             scheduler_instances={"producer": "producer:9120"},
+                             selection=[], shift=SHIFT, seed=7)
+        names = {lb["__name__"] for lb, _ in c.compose()}
+        self.assertTrue(set(self.NAMES) <= names)
+        self.assertEqual([n for n in names if n.startswith(("pg_stat_wal_", "pg_stat_checkpointer_",
+                                                             "pg_stat_io_"))], [])
+
+
 class TestDrivers(unittest.TestCase):
 
     def compose(self, metrics, drivers=DRIVERS, selection=()):

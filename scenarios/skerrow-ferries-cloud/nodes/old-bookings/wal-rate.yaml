@@ -1,0 +1,11 @@
+# The WAL rate of node old-bookings (v0.6 master spec 9.9 fix 4; capture W2
+# item 11, W3 item 10): gmctl clean-restart pads a fake game's WAL to a day's
+# worth, 24 times bytes_per_hour. Beside the node's seed files, never mapped
+# into it. Unscaled: nothing connects to it, its WAL is the idle server's own.
+source: >-
+  v1.1 wave 4's gate, run A (a short real run of skerrow-ferries-cloud on
+  armenelos, 2026-12-02), tools/fake_aging/calibration/skerrow-ferries-cloud-wal-old-bookings-20261202T1055Z.txt:
+  pg_stat_wal.wal_bytes 44073196 after the data load and the plantings
+  (10:40:01Z) to 44583523 at 10:55:37Z, 15.6 minutes with no client, the
+  data load excluded
+bytes_per_hour: 1962257    # WAL the node writes in an hour, measured

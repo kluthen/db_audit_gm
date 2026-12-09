@@ -1,0 +1,28 @@
+# Query repository of Wrayholme Allotment Society's members' site (master
+# spec 7.1; template: .claude/skills/scenario-format/templates/queries.yaml).
+# It reads the members' tables and writes only logins, which the mapping
+# leaves behind (v1.2 build plan, chunk 16: the mapped tables take no
+# writes during play).
+queries:
+  members.login:                     # a member signs in: the page's details, then the login recorded
+    transaction: {isolation: read committed}
+    steps:
+      - sql: SELECT id, full_name, email FROM members WHERE id = %(member)s
+        params:
+          member: {int: [1, 3000]}
+      - sql: INSERT INTO logins (member_id, page) VALUES (%(member)s, %(page)s)
+        params:
+          member: {int: [1, 3000]}
+          page: {choice: [home, my-plot, payments, waiting-list]}
+  tenancies.lookup:                  # a member's tenancies and what they paid
+    - sql: >-
+        SELECT t.id, t.plot_id, t.started, t.term, t.fee_paid,
+               (SELECT coalesce(sum(p.amount), 0) FROM payments p WHERE p.tenancy_id = t.id) AS paid
+          FROM tenancies t WHERE t.member_id = %(member)s ORDER BY t.id DESC LIMIT 10
+      params: {member: {int: [1, 3000]}}
+      weight: 2
+  plots.search:                      # the plots of a site
+    - sql: SELECT id, plot_no, size, water FROM plots WHERE site = %(site)s ORDER BY plot_no
+      params:
+        site: {choice: [North Field, Riverside, Mill Lane, Orchard]}
+      weight: 1

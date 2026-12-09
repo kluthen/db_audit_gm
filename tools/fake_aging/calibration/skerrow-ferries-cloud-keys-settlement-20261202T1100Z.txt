@@ -1,0 +1,12 @@
+command: tools/fake_aging/calibrate.py /home/bastien/work/db_audit_gm-wt/v1.1-cal/scenarios/skerrow-ferries-cloud keys --node settlement --playground v11test-cal --since 2026-12-02T10:40:07Z --record keys-settlement
+commit: 43759bdc
+start: 2026-12-02T11:00:02Z
+wall time: 0 s
+
+node settlement; key lines 2026-12-02T10:40:07Z to end
+key                            min   calls errors  share    p50 s  hold s   median sigma
+settlement.settle                1       1      0  0.000   6.4868     0.0   6.4864     -
+settlement.summary               1       1      0  0.000   0.0140     0.0   0.0136     -
+service-times.yaml keys (median/sigma, seconds):
+  settlement.settle: {median: 6.5, sigma: 0}
+  settlement.summary: {median: 0.014, sigma: 0}

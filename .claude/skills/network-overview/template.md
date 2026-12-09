@@ -52,6 +52,8 @@ entries:                            # one per customer node: 8.1's groups in ord
     applications: <PostgreSQL 19; preloaded: pg_stat_statements, pg_cron; options: monitoring;
       report tools: pgbadger; cron>
     sizing: <CPU 1 (0.5 reserved), memory 1G (512M reserved), disk 2.25G>
+                                    # a Fogbank server (v1.1): <Fogbank managed-db server, type
+                                    # `mem.l` (1 vCPU, 2 GiB), storage 200G allocated>
     databases:                      # [] but on a database server (a standby: [])
       - database: <clinic>
         holds: <the medical record, the wards and the agenda>   # one line
@@ -82,7 +84,10 @@ entries:                            # one per customer node: 8.1's groups in ord
       - task: <close-lab-statements>   # a job's name, a crontab entry's description, a pg_cron
                                     # job's name
         when: <0 4 1 * *>
-        zone: <UTC>                 # UTC for jobs and crontabs; {{customer_timezone}} for pg_cron
+        zone: <UTC>                 # {{customer_timezone}} for pg_cron, and, when the scenario
+                                    # has a scheduler node, for jobs and a postgres node's crontab
+                                    # (render shifts their scenario-time hours to UTC); UTC for
+                                    # any other crontab, and in a scenario without one
         what: <one line>
         source: <jobs>              # jobs | crontab | pg_cron | purpose
     backups:                        # what protects the node's data, or the one item none

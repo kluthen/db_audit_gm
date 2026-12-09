@@ -1,0 +1,16 @@
+# Fixed-time jobs of Skerrow Ferries' booking application, in scenario time
+# (render writes them in UTC); skerrow-ferries-cloud's, with the vendor's
+# seats recount (skerrow-ferries-repatriation).
+jobs:
+  - name: release-holds
+    key: bookings.release-holds
+    connection: ferries
+    at: "*/15 * * * *"
+  - name: daily-manifest
+    key: sailings.manifest
+    connection: ferries
+    at: "30 5 * * *"
+  - name: seats-recount
+    key: sailings.seats-recount
+    connection: ferries
+    at: "*/5 * * * *"

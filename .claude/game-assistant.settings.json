@@ -7,10 +7,21 @@
     "scenario-format": "off",
     "scenario-document": "off",
     "data-register": "off",
-    "network-overview": "off"
+    "network-overview": "off",
+    "control-panel": "off"
   },
   "autoMemoryEnabled": false,
   "permissions": {
-    "deny": ["Bash(psql:*)", "Bash(docker:*)", "Bash(tools/gmctl:*)"]
+    "deny": [
+      "Bash(psql:*)", "Bash(docker:*)", "Bash(tools/gmctl:*)",
+      "Bash(*fogbank resize*)", "Bash(*fogbank reboot*)",
+      "Bash(*fogbank set-param*)", "Bash(*fogbank enable-extension*)",
+      "Bash(*fogbank logs*--download*)",
+      "Bash(*fogbank replication-role*)",
+      "Bash(*fogbank drop-replication-role*)", "Bash(*fogbank drop-slot*)",
+      "Bash(*gm-fogbank-request*)",
+      "Bash(*panel press*)", "Bash(*gm-panel-press*)",
+      "Bash(*fogbank/*/replication-*)", "Bash(*panel/app-passwords*)"
+    ]
   }
 }

@@ -1,0 +1,15 @@
+# The WAL rate of node bookings (v0.6 master spec 9.9 fix 4; capture W2
+# item 11, W3 item 10): gmctl clean-restart pads a fake game's WAL to a day's
+# worth, 24 times bytes_per_hour. Beside the node's seed files, never mapped
+# into it. Scaled to the day's mean: the measured rate x 0.479 (the mean of
+# booking-app's travellers shape over its 24 hours) / 0.2 (the shape at the
+# window's company hours, 22 and 23, the aging's start).
+source: >-
+  v1.1 wave 4's gate, run A (a short real run of skerrow-ferries-cloud on
+  armenelos, 2026-12-02), tools/fake_aging/calibration/skerrow-ferries-cloud-wal-bookings-20261202T1055Z.txt:
+  pg_stat_wal.wal_bytes 267055797 after the data load and the plantings
+  (10:40:01Z) to 267622095 at 10:55:37Z, 15.6 minutes of the scenario's load
+  from its start, at 22:40 to 22:55 company time (the travellers shape 0.2;
+  release-holds' 22:45 run included), the data load excluded: measured
+  2177484 bytes an hour, scaled 2177484 x 0.479 / 0.2 = 5215074
+bytes_per_hour: 5215074    # WAL the node writes in an hour at the day's mean load, measured and scaled

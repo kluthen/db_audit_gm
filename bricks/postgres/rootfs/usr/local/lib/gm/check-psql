@@ -22,6 +22,18 @@
 # pg_use_reserved_connections, so it connects inside the GM's reserve
 # when ordinary roles have taken every other slot.
 #
+# Below 16 (13; v1.2 master spec 5.5, docs/gm.md "Engine 13"), which has
+# no pg_use_reserved_connections, the local form connects as postgres
+# over the socket (the GM's `local all postgres peer` line) into the
+# superuser slots, which ordinary roles cannot take, with the startup
+# option role=gm_check: the check runs with gm_check's rights
+# (current_user gm_check), application_name gm_check. Below 14, which has
+# no pg_read_all_data, it first gives gm_check, in every database taking
+# connections, USAGE on the schemas and SELECT on the relations it cannot
+# read yet (none on a standby, which replicates its primary's), in a
+# session that logs no statement. `--node` stays gm_check's own login
+# over the network, outside any reserve on such a node.
+#
 # Exit status: psql's (0 done, 1 psql error, 2 connection failed or
 # lost, 3 script error under ON_ERROR_STOP); 2 too when the helper cannot
 # run (not root, the secret missing, no password file, `--node` without a
@@ -30,9 +42,49 @@ set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 SECRET=/opt/gm/secrets/gm_check_password
-PSQL=/usr/lib/postgresql/19/bin/psql
 
 fail() { printf 'check-psql: %s\n' "$*" >&2; exit 2; }
+# The engine's major (v1.2 capture W1 §2.3): the image's PG_MAJOR, as
+# s6-overlay keeps the container's environment, never the caller's.
+PG_MAJOR=$(cat /run/s6/container_environment/PG_MAJOR 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) fail "the container's environment names no engine (PG_MAJOR)" ;;
+esac
+PSQL=/usr/lib/postgresql/$PG_MAJOR/bin/psql
+# as_postgres <command...>: as postgres, with nothing of the caller's
+# environment.
+as_postgres() {
+    runuser -u postgres -- env -i PATH=/usr/bin:/bin HOME=/var/lib/postgresql LANG=C.UTF-8 "$@"
+}
+# grant_read_rights: below 14, the grants standing for pg_read_all_data.
+grant_read_rights() {
+    dbs=$(as_postgres "$PSQL" -X -w -q -A -t -h /run/postgresql -p 5432 -d postgres -v ON_ERROR_STOP=1 \
+        -c "SELECT datname FROM pg_catalog.pg_database WHERE datallowconn AND NOT datistemplate AND NOT pg_catalog.pg_is_in_recovery() ORDER BY 1") \
+        || return 1
+    printf '%s\n' "$dbs" | while IFS= read -r db; do
+        [ -n "$db" ] || continue
+        conn="dbname='$(printf '%s' "$db" | sed "s/[\\\\']/\\\\&/g")'"
+        as_postgres PGOPTIONS='-c log_statement=none -c log_min_duration_statement=-1 -c log_duration=off -c pgaudit.log=none -c search_path=pg_catalog,pg_temp' \
+            "$PSQL" -X -w -q -A -t -h /run/postgresql -p 5432 -v ON_ERROR_STOP=1 -d "$conn" -c "
+DO \$gm\$
+DECLARE r record;
+BEGIN
+    FOR r IN SELECT n.oid::regnamespace AS s FROM pg_namespace n
+              WHERE n.nspname !~ '^pg_(toast|temp_|toast_temp_)'
+                AND NOT has_schema_privilege('gm_check', n.oid, 'USAGE') LOOP
+        EXECUTE format('GRANT USAGE ON SCHEMA %s TO gm_check', r.s);
+    END LOOP;
+    FOR r IN SELECT c.oid::regclass AS t, c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+                AND n.nspname !~ '^pg_(toast|temp_|toast_temp_)'
+                AND NOT has_table_privilege('gm_check', c.oid, 'SELECT') LOOP
+        EXECUTE format(CASE WHEN r.relkind = 'S' THEN 'GRANT SELECT ON SEQUENCE %s TO gm_check'
+                            ELSE 'GRANT SELECT ON TABLE %s TO gm_check' END, r.t);
+    END LOOP;
+END
+\$gm\$" || printf 'check-psql: warning: could not give gm_check its read rights in database %s\n' "$db" >&2
+    done
+}
 
 [ "$(id -u)" = 0 ] || fail "run as root"
 host=/run/postgresql
@@ -70,4 +122,12 @@ if [ -n "$timeout" ]; then
     PGCONNECT_TIMEOUT=$timeout
     export PGCONNECT_TIMEOUT
 fi
-"$PSQL" -X -w -h "$host" -p 5432 -U gm_check "$@"
+if [ "$PG_MAJOR" -lt 16 ] && [ -z "$timeout" ]; then
+    if [ "$PG_MAJOR" -lt 14 ]; then
+        grant_read_rights || printf 'check-psql: warning: could not list the databases to give gm_check its read rights\n' >&2
+    fi
+    as_postgres PGOPTIONS='-c role=gm_check' PGAPPNAME=gm_check \
+        "$PSQL" -X -w -h /run/postgresql -p 5432 -U postgres "$@"
+else
+    "$PSQL" -X -w -h "$host" -p 5432 -U gm_check "$@"
+fi

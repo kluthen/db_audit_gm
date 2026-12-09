@@ -1,0 +1,15 @@
+# Overlay of fixture-fogbank for move-role-superuser-attribute (v1.3 build
+# plan chunk 7), merged by planted/merge.py after move-source: the
+# reporting login on archive, the source, given BYPASSRLS; db the target.
+# Hidden.
+fault_instances:
+  - id: m3
+    fault:
+      id: move-role-superuser-attribute
+      version: 0.1.0
+    node: archive
+    parameters:
+      role: shop_report
+      attribute: BYPASSRLS
+      target: db
+    visibility: hidden

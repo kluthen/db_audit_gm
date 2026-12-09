@@ -1,0 +1,88 @@
+# Query repository of Skerrow Ferries' web booking application (the
+# vendor's): what the booking pages send to the bookings database, as
+# booking_app.
+queries:
+  # A traveller looks for a crossing: the route's sailings on a day, with
+  # the places already sold.
+  sailings.search:
+    sql: >-
+      SELECT s.id, s.departs_at, s.vessel,
+             s.capacity_passengers - coalesce(sum(b.passengers), 0) AS seats_left,
+             s.capacity_vehicles - count(*) FILTER (WHERE b.vehicle) AS vehicle_spaces_left
+        FROM sailings s
+        LEFT JOIN bookings b ON b.sailing_id = s.id AND b.status <> 'cancelled'
+       WHERE s.route_id = %(route)s
+         AND s.departs_at >= date_trunc('day', now()) + %(days)s * interval '1 day'
+         AND s.departs_at < date_trunc('day', now()) + (%(days)s + 1) * interval '1 day'
+       GROUP BY s.id ORDER BY s.departs_at
+    params:
+      route: {int: [1, 6]}
+      days: {int: [0, 14]}
+  # A booking paid by card: the booking, then its payment with the card
+  # provider's answer, in one transaction.
+  bookings.create:
+    sql: >-
+      WITH s AS (
+        SELECT id FROM sailings
+         WHERE route_id = %(route)s AND departs_at > now() + %(days)s * interval '1 day'
+         ORDER BY departs_at LIMIT 1),
+      b AS (
+        INSERT INTO bookings (sailing_id, customer_email, passengers, vehicle, status, created_at)
+        SELECT s.id, 'customer' || %(customer)s || '@example.net', %(passengers)s,
+               %(vehicle)s = 1, 'confirmed', now()
+          FROM s
+        RETURNING id, sailing_id, customer_email, passengers, vehicle, created_at)
+      INSERT INTO payments (booking_id, amount, provider_ref, captured_at, provider_response)
+      SELECT b.id, b.passengers * 18.50 + CASE WHEN b.vehicle THEN 42.00 ELSE 0 END,
+             'ch_' || substr(md5(random()::text), 1, 24), now(),
+             jsonb_build_object(
+               'object', 'charge', 'currency', 'eur', 'captured', true, 'paid', true,
+               'status', 'succeeded', 'livemode', true,
+               'amount', ((b.passengers * 18.50 + CASE WHEN b.vehicle THEN 42.00 ELSE 0 END) * 100)::integer,
+               'created', extract(epoch FROM b.created_at)::bigint,
+               'description', 'Skerrow Ferries booking ' || b.id,
+               'receipt_email', b.customer_email,
+               'payment_method_details', jsonb_build_object('type', 'card', 'card',
+                 jsonb_build_object('brand', 'visa', 'last4', lpad(%(last4)s::text, 4, '0'),
+                                    'fingerprint', substr(md5(b.customer_email), 1, 16))),
+               'outcome', jsonb_build_object('network_status', 'approved_by_network',
+                                             'risk_level', 'normal', 'type', 'authorized'),
+               'metadata', jsonb_build_object('booking_id', b.id, 'sailing_id', b.sailing_id,
+                                              'channel', 'web'))
+        FROM b
+    params:
+      route: {int: [1, 6]}
+      days: {int: [0, 10]}
+      customer: {int: [0, 44999]}
+      passengers: {int: [1, 4]}
+      vehicle: {int: [0, 4]}
+      last4: {int: [0, 9999]}
+    transaction: {isolation: read committed, hold: 2s}
+  # A traveller opens their booking.
+  bookings.lookup:
+    sql: >-
+      SELECT b.id, b.status, b.passengers, b.vehicle, s.departs_at, r.origin, r.destination,
+             p.amount, p.captured_at
+        FROM bookings b
+        JOIN sailings s ON s.id = b.sailing_id
+        JOIN routes r ON r.id = s.route_id
+        LEFT JOIN payments p ON p.booking_id = b.id
+       WHERE b.id = (SELECT max(id) FROM bookings) - %(back)s
+    params:
+      back: {int: [0, 20000]}
+  # Every quarter of an hour: unpaid holds older than thirty minutes released.
+  bookings.release-holds:
+    sql: >-
+      UPDATE bookings SET status = 'cancelled'
+       WHERE status = 'pending' AND created_at < now() - interval '30 minutes'
+  # At 05:30: the day's crossings and what is sold on them, for the harbour
+  # staff's sheet.
+  sailings.manifest:
+    sql: >-
+      SELECT s.id, s.departs_at, s.vessel, count(b.id) AS bookings,
+             coalesce(sum(b.passengers), 0) AS passengers, count(*) FILTER (WHERE b.vehicle) AS vehicles
+        FROM sailings s
+        LEFT JOIN bookings b ON b.sailing_id = s.id AND b.status = 'confirmed'
+       WHERE s.departs_at >= date_trunc('day', now())
+         AND s.departs_at < date_trunc('day', now()) + interval '1 day'
+       GROUP BY s.id ORDER BY s.departs_at

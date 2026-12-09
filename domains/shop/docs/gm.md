@@ -79,7 +79,7 @@ Every value is generated: names from two short lists, e-mail addresses
 | `shop_crm` | `customers`, `consent_events`, `orders`, `campaigns`, `leads`, `mail_outbox`, `business_settings` | `leads`, `mail_outbox`, `etl_runs` (insert) |
 | `shop_customs` | `orders`, `order_lines`, `customers` (id, name, address, country), `export_countries`, `customs_outbox`, `customs_acks`, `incidents` | `customs_outbox`, `incidents`, `etl_runs` (insert) |
 | `customs_gw` | `customs_outbox` | `customs_acks` (insert) |
-| `shop_refresh` | nothing directly | `MAINTAIN` on `popular_products`: it may refresh it, the refresh reading the inputs as the view's owner |
+| `shop_refresh` | nothing directly | `MAINTAIN` on `popular_products`: it may refresh it, the refresh reading the inputs as the view's owner (before PostgreSQL 17, membership in `shop_mv`, the view's owner) |
 
 The login roles carry no password here: `load-data` sets each from its
 secret once the data has created it. The reporting instance's roles
@@ -165,6 +165,12 @@ scenario does.
 - **`shop_refresh` holds only `MAINTAIN`.** It cannot read the view or
   its inputs; it refreshes (plain or `CONCURRENTLY`, the view has a
   unique index) because the refresh runs as the view's owner.
+- **Before PostgreSQL 17 there is no `MAINTAIN`** (v1.2 master spec 5.4,
+  spec D772): the schema's last block makes the grant engine-aware. On an
+  older engine the view belongs to `shop_mv`, a group role (no login)
+  reading only `order_lines` and `products`, and `shop_refresh` and
+  `shop` are its members: the refresh's only way below 17, which also
+  lets `shop_refresh` read the view and those two tables.
 
 ## Loading
 

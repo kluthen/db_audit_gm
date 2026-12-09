@@ -15,11 +15,12 @@ CLAUDE_AGENT = REPO_ROOT / ".claude" / "agents" / "game-master.md"
 OPENCODE_AGENT = REPO_ROOT / ".opencode" / "agents" / "game-master.md"
 SKILLS = REPO_ROOT / ".claude" / "skills"
 
-# Capture W2 items 1 and 3: the four workflow skills, then the four helpers.
+# Capture W2 items 1 and 3: the four workflow skills, then the five helpers
+# (control-panel from v1.2, spec D816).
 WORKFLOWS = ("game-master-setup", "game-master-restart",
              "game-master-evaluation", "game-master-feedback")
 HELPERS = ("scenario-format", "scenario-document", "data-register",
-           "network-overview")
+           "network-overview", "control-panel")
 
 
 def split_definition(path):

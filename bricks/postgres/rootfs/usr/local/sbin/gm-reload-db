@@ -7,10 +7,19 @@
 # the reload as `postgres`, then lists what PostgreSQL found wrong in the
 # configuration files (bad values, settings that need a restart).
 set -u
+# From /, which every user can enter: PostgreSQL's programs before 14 warn on
+# stderr when they cannot enter the caller's directory (a player's home).
+cd /
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
-PGBIN=/usr/lib/postgresql/19/bin
-PGDATA=/var/lib/postgresql/19/data
+# The engine's major (v1.2 capture W1 §2.3): the image's PG_MAJOR, as
+# s6-overlay keeps the container's environment, never the caller's.
+PG_MAJOR=$(cat /run/s6/container_environment/PG_MAJOR 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) echo "gm-reload-db: the container's environment names no engine (PG_MAJOR)" >&2; exit 1 ;;
+esac
+PGBIN=/usr/lib/postgresql/$PG_MAJOR/bin
+PGDATA=/var/lib/postgresql/$PG_MAJOR/data
 
 if [ "$#" -ne 0 ]; then
     echo "usage: sudo gm-reload-db (no arguments)" >&2
@@ -57,11 +66,13 @@ fi
 echo "gm-reload-db: reload signal sent to PostgreSQL."
 sleep 1
 
+# pg_hba_file_rules has file_name from 16; below, the one hba_file.
+if [ "$PG_MAJOR" -ge 16 ]; then hba_file_name=file_name; else hba_file_name="current_setting('hba_file')"; fi
 problems=$(as_postgres psql -X -w -q -A -t -h /run/postgresql -p 5432 -d postgres -c "
 SELECT sourcefile || ':' || sourceline || ': ' || name || ': ' || error
   FROM pg_file_settings WHERE error IS NOT NULL
 UNION ALL
-SELECT file_name || ':' || line_number || ': ' || error
+SELECT $hba_file_name || ':' || line_number || ': ' || error
   FROM pg_hba_file_rules WHERE error IS NOT NULL" 2>&1) || {
     echo "gm-reload-db: could not query PostgreSQL to check the files: $problems" >&2
     exit 0

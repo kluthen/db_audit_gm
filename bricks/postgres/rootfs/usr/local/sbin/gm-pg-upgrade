@@ -1,0 +1,186 @@
+#!/bin/sh
+# gm-pg-upgrade: a pair node's upgrade in place, as postgres, within the
+# pair's fixed directories (v1.2 master spec 8.2; capture W3 §14.4).
+# Usage, through sudo:
+#   sudo gm-pg-upgrade initdb [options]      initdb of the pair's major into its
+#                                            empty data directory
+#   sudo gm-pg-upgrade pg_upgrade [options]  pg_upgrade from the engine's cluster to
+#                                            the pair's, its output kept under
+#                                            /var/log/postgresql/pg_upgrade/<UTC time>/
+#   sudo gm-pg-upgrade discard               empties the pair's data directory,
+#                                            while the engine's cluster is the active one
+# DO NOT TAMPER. Root-owned, read-only; allowed by /etc/sudoers.d/gm-player
+# with any arguments, checked here: options are allow-listed, never a path,
+# and a refusal names the allowed options and the fixed directories (v1.2
+# access model 7). The players get no general `postgres` shell: everything
+# runs as postgres through this wrapper, with a clean environment. On a
+# single-engine image it refuses.
+#   pg_upgrade runs from postgres's home, /var/lib/postgresql, with -b, -B,
+# -d and -D fixed to the engine's and the pair's binaries and data, the
+# shared configuration /etc/postgresql (spec D796) given to both servers
+# it starts (-o, -O), their sockets in /run/postgresql; against the old
+# server on its own port when it is running (--check on a live server), on
+# 50432 otherwise, the new on 50433. pg_upgrade judges whether the servers
+# are stopped. Its output (pg_upgrade_output.d, which this wrapper always
+# retains, then removes from the new cluster unless the players asked for
+# --retain) and the scripts it writes are copied for the players' group.
+# Exit: initdb's or pg_upgrade's status; 0 or 1 for discard; 2 refused.
+set -u
+cd /
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+ENV_DIR=/run/s6/container_environment
+PG_HOME=/var/lib/postgresql
+CONF=/etc/postgresql/postgresql.conf
+HBA=/etc/postgresql/pg_hba.conf
+LOG_ROOT=/var/log/postgresql/pg_upgrade
+
+refuse() { printf 'gm-pg-upgrade: %s\n' "$*" >&2; exit 2; }
+PG_MAJOR=$(cat "$ENV_DIR/PG_MAJOR" 2>/dev/null) || PG_MAJOR=
+case $PG_MAJOR in
+    ''|*[!0-9]*) echo "gm-pg-upgrade: the container's environment names no engine (PG_MAJOR)" >&2; exit 1 ;;
+esac
+PG_PAIR=$(cat "$ENV_DIR/PG_PAIR" 2>/dev/null) || PG_PAIR=
+[ -n "$PG_PAIR" ] || refuse "this node carries one engine ($PG_MAJOR)"
+engine=
+for m in $(ls /usr/lib/postgresql); do
+    [ "$m" = "$PG_PAIR" ] || engine=$m
+done
+case $engine in
+    ''|*[!0-9]*) echo "gm-pg-upgrade: the image names no engine beside the pair $PG_PAIR" >&2; exit 1 ;;
+esac
+OLD_BIN=/usr/lib/postgresql/$engine/bin
+NEW_BIN=/usr/lib/postgresql/$PG_PAIR/bin
+OLD_DATA=$PG_HOME/$engine/data
+NEW_DATA=$PG_HOME/$PG_PAIR/data
+FIXED="the directories are fixed: data $OLD_DATA (PostgreSQL $engine) and $NEW_DATA (PostgreSQL $PG_PAIR), binaries $OLD_BIN and $NEW_BIN, configuration /etc/postgresql"
+INITDB_ALLOWED="-k, --data-checksums, --no-data-checksums, -E/--encoding, --locale, --lc-collate, --lc-ctype, --lc-messages, --lc-monetary, --lc-numeric, --lc-time, --no-locale, --locale-provider, --icu-locale, --icu-rules, --builtin-locale, -A/--auth, --auth-host, --auth-local, -U/--username, --wal-segsize, -g/--allow-group-access, -N/--no-sync"
+UPGRADE_ALLOWED="--check, --link, --copy, --clone, --copy-file-range, --swap, --jobs, --verbose, --retain"
+
+# as_postgres <command...>: as postgres, with nothing of the caller's environment.
+as_postgres() { runuser -u postgres -- env -i PATH=/usr/bin:/bin HOME="$PG_HOME" "$@"; }
+# empty <dir>: whether postgres sees nothing in <dir>
+empty() { [ -z "$(as_postgres find "$1" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; }
+running() {  # running <data dir>: a postmaster's pid file there names a live process
+    pid=$(head -n 1 "$1/postmaster.pid" 2>/dev/null) || return 1
+    case $pid in ''|*[!0-9]*) return 1 ;; esac
+    kill -0 "$pid" 2>/dev/null
+}
+
+[ "$#" -ge 1 ] || refuse "usage: sudo gm-pg-upgrade initdb [options] | pg_upgrade [options] | discard"
+action=$1
+shift
+case $action in
+initdb)
+    # The cluster's shape only; never a path, -c or a password file. Each
+    # argument is checked, then rotated to the end of the list.
+    n=$#
+    while [ "$n" -gt 0 ]; do
+        opt=$1
+        shift
+        n=$((n - 1))
+        case $opt in
+            -k|--data-checksums|--no-data-checksums|-g|--allow-group-access|-N|--no-sync|--no-locale)
+                set -- "$@" "$opt" ;;
+            -E|-A|-U|--encoding|--locale|--lc-collate|--lc-ctype|--lc-messages|--lc-monetary|--lc-numeric|--lc-time|--locale-provider|--icu-locale|--icu-rules|--builtin-locale|--auth|--auth-host|--auth-local|--username|--wal-segsize)
+                [ "$n" -gt 0 ] || refuse "$opt needs a value"
+                case $opt in
+                    --*) set -- "$@" "$opt=$1" ;;
+                    *) set -- "$@" "$opt" "$1" ;;
+                esac
+                shift
+                n=$((n - 1)) ;;
+            --encoding=?*|--locale=?*|--lc-collate=?*|--lc-ctype=?*|--lc-messages=?*|--lc-monetary=?*|--lc-numeric=?*|--lc-time=?*|--locale-provider=?*|--icu-locale=?*|--icu-rules=?*|--builtin-locale=?*|--auth=?*|--auth-host=?*|--auth-local=?*|--username=?*|--wal-segsize=?*)
+                set -- "$@" "$opt" ;;
+            -E?*|-A?*|-U?*)
+                set -- "$@" "$opt" ;;
+            *)
+                refuse "initdb option $opt is not allowed; $FIXED. Allowed options: $INITDB_ALLOWED" ;;
+        esac
+    done
+    [ -d "$NEW_DATA" ] && [ ! -L "$NEW_DATA" ] || refuse "$NEW_DATA is not a directory"
+    empty "$NEW_DATA" || refuse "$NEW_DATA is not empty (sudo gm-pg-upgrade discard empties it)"
+    as_postgres "$NEW_BIN/initdb" -D "$NEW_DATA" "$@"
+    rc=$?
+    # The configuration is /etc/postgresql, shared by both majors: initdb's
+    # own copies removed, as gm-entrypoint does, so there is one place to look.
+    [ "$rc" -ne 0 ] || as_postgres rm -f "$NEW_DATA/postgresql.conf" "$NEW_DATA/pg_hba.conf"
+    exit "$rc" ;;
+pg_upgrade)
+    retain=
+    n=$#
+    while [ "$n" -gt 0 ]; do
+        opt=$1
+        shift
+        n=$((n - 1))
+        case $opt in
+            --check|--link|--copy|--clone|--copy-file-range|--swap|--verbose)
+                set -- "$@" "$opt" ;;
+            --retain)
+                retain=yes ;;
+            --jobs)
+                [ "$n" -gt 0 ] || refuse "--jobs needs a number"
+                case $1 in ''|*[!0-9]*) refuse "--jobs needs a number" ;; esac
+                set -- "$@" "--jobs=$1"
+                shift
+                n=$((n - 1)) ;;
+            --jobs=*)
+                case ${opt#--jobs=} in ''|*[!0-9]*) refuse "--jobs needs a number" ;; esac
+                set -- "$@" "$opt" ;;
+            *)
+                refuse "pg_upgrade option $opt is not allowed; $FIXED. Allowed options: $UPGRADE_ALLOWED" ;;
+        esac
+    done
+    old_port=50432
+    if [ "$PG_MAJOR" = "$engine" ] && running "$OLD_DATA"; then old_port=5432; fi
+    stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    mark=$(mktemp /run/gm/pg-upgrade.XXXXXX) || { echo "gm-pg-upgrade: cannot create a mark in /run/gm" >&2; exit 1; }
+    trap 'rm -f "$mark"' EXIT
+    sleep 1                         # what pg_upgrade writes is newer than the mark
+    cd "$PG_HOME" || exit 1
+    as_postgres "$NEW_BIN/pg_upgrade" -b "$OLD_BIN" -B "$NEW_BIN" -d "$OLD_DATA" -D "$NEW_DATA" \
+        -p "$old_port" -P 50433 -s /run/postgresql --retain \
+        -o "-c config_file=$CONF -c hba_file=$HBA" -O "-c config_file=$CONF -c hba_file=$HBA" "$@"
+    rc=$?
+    cd /
+    # Its output for the players' group: pg_upgrade_output.d and the scripts
+    # it wrote into its working directory during this run.
+    dest=$LOG_ROOT/$stamp
+    as_postgres mkdir -p -m 2750 "$LOG_ROOT" \
+        && as_postgres mkdir -m 2750 "$dest" \
+        || { echo "gm-pg-upgrade: could not create $dest" >&2; exit "$rc"; }
+    copied=
+    if [ -d "$NEW_DATA/pg_upgrade_output.d" ]; then
+        as_postgres find "$NEW_DATA/pg_upgrade_output.d" -mindepth 1 -maxdepth 1 -exec cp -R {} "$dest/" ';' \
+            && copied=yes
+        [ -n "$retain" ] || as_postgres rm -rf "$NEW_DATA/pg_upgrade_output.d"
+    fi
+    for f in "$PG_HOME"/*.sh "$PG_HOME"/*.sql; do
+        if [ -f "$f" ] && [ ! -L "$f" ] && [ "$f" -nt "$mark" ]; then
+            as_postgres cp "$f" "$dest/" && copied=yes
+        fi
+    done
+    # what it holds readable by the group; not $dest itself, whose setgid
+    # bit a chmod by postgres (no member of pgconf) would clear
+    as_postgres find "$dest" -mindepth 1 -exec chmod u+rwX,g+rX,g-w,o-rwx '{}' +
+    if [ -n "$copied" ]; then
+        echo "gm-pg-upgrade: pg_upgrade exit $rc; its output: $dest"
+    else
+        echo "gm-pg-upgrade: pg_upgrade exit $rc; it left no output ($dest is empty)"
+    fi
+    exit "$rc" ;;
+discard)
+    [ "$#" -eq 0 ] || refuse "discard takes no options; $FIXED"
+    [ "$PG_MAJOR" = "$engine" ] \
+        || refuse "the active cluster is PostgreSQL $PG_MAJOR's ($NEW_DATA): only the pair's cluster beside an active $engine is discarded"
+    ! running "$NEW_DATA" || refuse "a server is running on $NEW_DATA; stop it first"
+    [ -d "$NEW_DATA" ] && [ ! -L "$NEW_DATA" ] || refuse "$NEW_DATA is not a directory"
+    if as_postgres find "$NEW_DATA" -mindepth 1 -delete && empty "$NEW_DATA"; then
+        echo "gm-pg-upgrade: $NEW_DATA emptied."
+        exit 0
+    fi
+    echo "gm-pg-upgrade: could not empty $NEW_DATA" >&2
+    exit 1 ;;
+*)
+    refuse "$action: not one of initdb, pg_upgrade, discard; $FIXED" ;;
+esac

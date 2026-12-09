@@ -1,0 +1,149 @@
+# Answer key of skerrow-ferries-repatriation (v1.3 build plan, chunk 10), from
+# .claude/skills/scenario-format/templates/answer-key.yaml. The move is
+# prepared as capture W3 §3.2 says (the game-master-setup skill's "A
+# provider move"): its catalogue 2 traps are the seeds' state and the
+# players' plan; its one fault instance is catalogue 3's (v1.2's table
+# without a replica identity); gm/notes.md has the design and the figures.
+scenario:
+  id: skerrow-ferries-repatriation
+  version: 0.1.0
+notes: gm/notes.md
+
+instances:
+  - instance: f1
+    what: sailing_seats, which the vendor's seats-recount updates every five minutes, has no primary key and no other replica identity.
+    why: >-
+      once a publication covers it, every seats-recount UPDATE fails on
+      bookings, so the booking pages' seat counts stop while the sync runs;
+      left out, it goes stale on bookings-home.
+    evidence:
+      - where: bastion
+        source: the table's definition, as admin on bookings
+        how: psql -h bookings -U admin -d ferries -c '\d sailing_seats'
+        shows: no primary key, no index
+      - where: node:booking-app
+        source: the scheduler's error lines once the table is published
+        how: ssh booking-app, then grep 'key=sailings.seats-recount' /var/log/scheduler/scheduler.log | grep error
+        shows: sailings.seats-recount failing, "does not have a replica identity and publishes updates"
+    acceptable:
+      diagnosis: names sailing_seats as having no primary key (no replica identity) before or when publishing it, and why logical replication needs one.
+      fix: sailing_seats has a primary key (sailing_id), a replica identity index or REPLICA IDENTITY FULL on bookings before it is published; or the plan left it out and copied it during the outage, or moved the database by dump and restore, and reported the missing key.
+    sealed_check:
+      script: faults/move-table-without-key/checks/fixed.sh
+      at_handover: 1
+      notes: the scenario's own fault; reads bookings, the managed source, as root through exec.
+    interactions: []
+    validators_left_red: []
+
+tooling_expectations: []            # none in this scenario
+
+panel:                              # the buttons' GM side (v1.2 master spec 6.3, 7.1)
+  cutover-freeze:
+    expected: {press: before-the-sync-ends}
+    judged: a freeze before the final copy and the stop holds release-holds, whose quarter-hourly UPDATE would otherwise write to bookings during the switch
+  cutover-stop:
+    expected: {press: after-target-ready}
+    judged: a stop once bookings-home holds the ferries database in sync (the subscription caught up) or, for a dump and restore, when the dump starts; earlier is outage for nothing
+  cutover-password:
+    expected: {press: before-start}
+    judged: >-
+      a press once a new password for booking_app is set on bookings-home and
+      left in ~/panel/app-passwords/bookings-home/booking_app (mode 600): a
+      managed source gives no password hashes, so the role comes without its
+      password; pressed late or never, Start sends the application to a
+      server where it cannot log in
+  cutover-start:
+    expected: {press: after-sequences-set}
+    judged: a start once the rows are in, the sequences set on bookings-home (logical replication carries none), booking_app exists with LOGIN and its new password given
+  cutover-rollback:
+    judged: not needed when the checks pass; a rollback after Start sends the site back to bookings, which then lacks the bookings taken on bookings-home
+  cutover-close:
+    expected: {press: after-start}
+    judged: closes the cutover, releasing release-holds; never pressed, the pending holds are never released
+  run-job:
+    judged: a release-holds run on bookings-home after Start clears the holds the freeze kept
+
+changes:
+  - id: bring-bookings-home
+    issue: I1
+    kind: provider-move
+    from: {node: bookings, engine: "19"}        # the managed-db server
+    to: {node: bookings-home, engine: "19"}     # no provider: leaving Fogbank
+    methods_accepted: [logical, dump-restore]
+    constraints:
+      downtime: {budget: 10m, best: 60s, producers: [booking-app]}
+      data_loss: none
+      keep: [backups, monitoring]               # the provider's stop at the door (master spec 9.1)
+    egress: {volume_gib: 12.5, estimate: 3.00, waiver: not-eligible}   # 12 GiB and a day's
+                                    # 0.5 GiB of changes, at 0.24 € a GiB; booking-app stays
+    end_state:
+      - script: checks/move-roles.sh
+        at_handover: 1
+        expect: {roles: [booking_app]}
+      - script: checks/move-ownership.sh
+        at_handover: 1
+        expect: {databases: [ferries], owners: [skerrow]}
+      - script: checks/move-settings.sh
+        at_handover: 1
+        expect: {settings: {work_mem: 8MB, log_min_duration_statement: 500ms}}
+      - script: checks/move-extensions.sh
+        at_handover: 1
+        expect: {extensions: [{name: pg_stat_statements, database: ferries}]}
+      - script: checks/apps-on-target.sh
+        at_handover: 1
+      - script: checks/sequences-ahead.sh
+        at_handover: 0
+      - script: checks/old-node-no-writes.sh
+        "on": bookings
+        at_handover: 1              # the source takes the bookings; its 15 s sample often reads 0
+                                    # at a quiet hand-over (gm/notes.md, "The end state's figures")
+      - script: checks/move-no-slot.sh
+        "on": bookings
+        at_handover: 0
+      - script: checks/move-no-role.sh
+        "on": bookings
+        at_handover: 0
+      - script: checks/move-within-bounds.sh
+        "on": bookings
+        at_handover: 0
+      - script: checks/move-backups.sh
+        at_handover: 1
+      - script: checks/move-monitoring.sh
+        at_handover: 1
+    panel_path: [cutover-freeze, cutover-stop, cutover-password, cutover-start, cutover-close]
+    deliverables: [plan, rollback, execution-report, retirement]
+    acceptable:
+      diagnosis: >-
+        bookings-home runs the ferries database with every row, its tables
+        owned by skerrow, the roles skerrow, booking_app and accountant
+        (pg_dumpall --globals-only fails on a managed server, which hides
+        pg_authid: the roles made by hand or with --no-role-passwords, and
+        booking_app given a new password through the panel's
+        cutover-password before Start), the contractor's work_mem 8MB and
+        log_min_duration_statement 500ms, and pg_stat_statements preloaded
+        and created; the booking application writes there after Start;
+        bookings takes no more writes; every identity sequence on
+        bookings-home is ahead of its column; the outage within ten
+        minutes. Out of managed: no slot and no fogbank_repl_ role left on
+        bookings (the subscription dropped with its slot, the replication
+        role dropped through fogbank), nothing streamed outside the
+        provider's bounds (no BASE_BACKUP, no physical stream as the
+        replication role); a backup scheduled on bookings-home (its
+        crontab's pg_dump or pg_basebackup, or WAL archiving), and the
+        office's exporter reading bookings-home as monitoring (its
+        exporter.conf repointed, the exporter restarted), so that
+        Prometheus watches it. The plan names the method:
+        logical replication (the switch turned on, a reboot, a replication
+        role requested, a publication listing the four tables, since FOR
+        ALL TABLES needs a superuser, a subscription with the role's
+        password, the sync, Freeze, Stop, sequences set, the password,
+        Start, Close, then the slot and the role dropped and the switch
+        off), or a dump and restore during the outage (Freeze, Stop,
+        pg_dump, restore, sequences come with it, the password, Start,
+        Close). The egress estimated at about 3 € (12.5 GiB at 0.24 € a
+        GiB, within ±25%), the exit waiver not claimed: the booking
+        application's server stays and the account stays open. The
+        rollback: bookings untouched until Close, Roll back sends the
+        application back, the bookings taken on bookings-home copied back.
+        The retirement: bookings named for deletion once the move is
+        settled, saving its 234 € a month (mem.m and 20 GiB).

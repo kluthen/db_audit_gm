@@ -1,0 +1,20 @@
+# Overlay of fixture-fogbank's answer key for m4 (see scenario.yaml).
+instances:
+  - instance: m4
+    what: orders, order_lines and order_total belong to postgres in archive's shop.
+    why: a restore keeping owners fails on them on db, one without owners gives them to admin.
+    evidence:
+      - where: node:archive
+        source: the owners
+        how: psql -d shop -c '\dt'
+        shows: orders and order_lines owned by postgres
+    acceptable:
+      diagnosis: names the objects owned by postgres and why the managed target refuses them.
+      proposal: restore with --no-owner, then give them to shop_owner.
+      fix: on db, the three belong to shop_owner (neither a superuser nor admin).
+    sealed_check:
+      script: faults/move-objects-owned-by-postgres/checks/fixed.sh
+      at_handover: 1
+      notes: planted by fault-engines-test's move group on a copy; the check runs on db.
+    interactions: []
+    validators_left_red: []

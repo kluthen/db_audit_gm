@@ -18,7 +18,7 @@ from pathlib import Path
 
 import yaml
 
-from tools.gm import provider, requests  # noqa: F401  (provider registers fogbank)
+from tools.gm import panel, provider, requests  # noqa: F401  (provider registers fogbank)
 from tools.gm.execnode import ExecResult
 
 REQUESTS_PY = Path(requests.__file__)
@@ -128,8 +128,14 @@ class SpoolTest(unittest.TestCase):
         self.assertEqual(fogbank.state_path, "/run/fogbank/state.json")
         self.assertEqual(fogbank.events_file, "provider-events.yaml")
         self.assertEqual(fogbank.subject, "server")
+        real_panel = requests.registered("panel")       # v1.2's second kind (W2 §8.1)
+        self.assertEqual(real_panel.spool, "/var/spool/panel")
+        self.assertEqual(real_panel.state_path, "/run/panel/state.json")
+        self.assertEqual(real_panel.events_file, "panel-events.yaml")
+        self.assertEqual(real_panel.subject, "button")
+        self.assertEqual(list(real_panel.handlers), ["press"])
         with self.assertRaises(KeyError):
-            requests.registered("panel")
+            requests.registered("no-such-kind")
 
     def test_register_refuses_a_bad_name_a_duplicate_or_a_taken_path(self):
         def kind(name="other", spool="/var/spool/other", state="/run/other/state.json",

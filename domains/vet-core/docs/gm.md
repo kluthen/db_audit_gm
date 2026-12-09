@@ -88,6 +88,21 @@ pick): internal, free to change while the eighteen return the same rows.
 A part calls only the eighteen. `pg_temp.core_*` is reserved to the core
 (W2 item 0).
 
+**Their speed on every engine** (v1.2 spec D800). Before PostgreSQL 18,
+an SQL function called inside another SQL function is planned again at
+every call of the outer one; on 13 that made the key functions three
+times slower than on 19. So the `vc_*` helpers that a query cannot inline
+(those reading a `FROM`, and the set-returning ones) are PL/pgSQL running
+the same query, `#variable_conflict use_column` keeping an SQL function's
+name resolution, a scalar one returning its query's first row as an SQL
+function does; PL/pgSQL keeps its plans for the session. And
+`vc_shape(shape)` returns the shapes the functions use (`consult`,
+`stay`) as constants, computed once when `keys.sql` loads by
+`vc_shape_of(shape)`, the formula, any other shape computed by it. The
+rows are the same: the four key tables `load.sql` builds (`l_c`, `l_s`,
+`l_r`, `l_e`), hashed in id order at a fixed `load_epoch` and offset,
+are identical before and after, on 13 and on 19, and between them.
+
 ### The ranges
 
 The load writes these ids; each sequence resumes after its range, so an

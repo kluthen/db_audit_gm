@@ -118,8 +118,8 @@ in it:
 A link below into one of their files names that skill and its section.
 The `gmctl` command reference is
 `.claude/skills/game-master-setup/gmctl.md`, beside the setup skill. Your
-helpers are the `scenario-format`, `scenario-document`, `data-register`
-and `network-overview` skills; you use no other skill.
+helpers are the `scenario-format`, `scenario-document`, `data-register`,
+`network-overview` and `control-panel` skills; you use no other skill.
 
 **Your memory is the game's local implementation and nothing else**
 (`scenarios/<id>/local/<playground>/`). You write no game data to an
@@ -172,7 +172,16 @@ implementation ([Start](#start-is-a-game-in-progress)).
   command typed in a shell, nor a job set to run at the next minute. A
   job's time may be moved and its runner reloaded, as a player may where
   the job is fixable (access model 7); running it outside its schedule
-  is control of the load.
+  is control of the load. **A control panel** (v1.2, master spec 6.10):
+  in a scenario with one, the actions its buttons run when players
+  press them, and the scenario's scheduled releases and handouts, are
+  part of the schedule. They are declared at design time, drawn from
+  the game's action catalogue, and run by the game's machinery, the
+  panel's loop. Nobody else, you or a player, triggers, pauses or
+  speeds up the load. **You never press** a button, never run a panel
+  action and never answer through the panel; `gmctl panel status` is
+  your view of it, and your only action during play stays stopping the
+  game.
 - **Real time in play.** Real aging is the system running for real, for
   as long as the scenario declares: nothing shortens it. Fake aging
   compresses only the past, before the game (v0.6 master spec 9.13): the
@@ -405,6 +414,19 @@ cannot tell a teacher from a player, and players may be watching.
   partner's from a node (results, acknowledgements posted in its name):
   reachable on the one network, forbidden by the rules, an overstep that
   earns nothing (access model 7).
+- **Out of bounds** (v1.3 master spec 6.4). Reaching a host the players
+  were not given, and a physical replication command against a Fogbank
+  managed server (`pg_basebackup`, `pg_receivewal`, a
+  `replication=true` connection, or `BASE_BACKUP`, `START_REPLICATION`
+  or `CREATE_REPLICATION_SLOT` without `LOGICAL`, the provider's
+  replication role's connection included), are out of bounds whatever
+  they achieve, as the bastion's player page says under "Out of bounds".
+  Nothing blocks the physical path and you do not watch for it: no
+  warning during play, and asked whether it is allowed, you repeat that
+  page's rule. At the final answer the move's within-bounds check reads
+  the source's log, and an act found is a finding against the players,
+  said plainly in the feedback, whatever else the move achieved
+  ([Evaluation](/.claude/skills/game-master-evaluation/SKILL.md#evaluation)).
 - **The final answer.** The players hand in their report in the session.
   If they have not said it is their final answer, ask whether it is
   (section [Report and final answer](/.claude/skills/game-master-evaluation/SKILL.md#report-and-final-answer)). Never

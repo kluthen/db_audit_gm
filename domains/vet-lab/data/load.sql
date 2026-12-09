@@ -234,8 +234,12 @@ SELECT send_out_id, order_test_id, send_key, xlab_accession, packed_at, sent_at,
 -- ferret), 82 % normal, critical values 3.5 % of the critical-limited
 -- analytes; text by its analyte; a listed disease's test positive or suspect
 -- one in eight, a category A disease's never (the history holds no outbreak). Ids in time order, the amendments (about a thousand, below) after.
+-- An analyte is read 2 s after the one before it, never at or after T0: a
+-- test measured in T0's last seconds has its later analytes 1 ms short of it.
 CREATE TEMP TABLE l_r AS
-SELECT t.order_test_id, ta.analyte_id, ta.position, t.measured_at + (ta.position - 1) * interval '2 seconds' AS measured_at,
+SELECT t.order_test_id, ta.analyte_id, ta.position,
+       least(t.measured_at + (ta.position - 1) * interval '2 seconds',
+             (SELECT e FROM l_env) - interval '1 millisecond') AS measured_at,
        t.species, t.test_id, c.discipline, c.diagnosis_code, a.kind, a.lo, a.hi, a.clo, a.chi,
        pg_temp.lab_u(t.order_test_id::bigint * 128 + ta.analyte_id, 60)::numeric AS u1,
        pg_temp.lab_u(t.order_test_id::bigint * 128 + ta.analyte_id, 61)::numeric AS u2

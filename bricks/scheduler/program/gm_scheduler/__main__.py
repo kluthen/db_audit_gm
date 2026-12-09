@@ -26,6 +26,10 @@
                  functions (VCLOCK_DROP); with --cover, the query listing the
                  routines that pin their own search_path, each with its
                  cover and its restore (COVER_SQL)
+    control      as root, by /usr/local/sbin/gm-scheduler-control (v1.2): a
+                 live operation on the running program, its arguments after
+                 it (gm_scheduler.control); exits 0 done, 1 refused, 2 usage,
+                 3 unconfirmed
 
 Exit codes of the checks: 0 fine, 1 problems (one line each), 2 error.
 """
@@ -142,7 +146,20 @@ def cmd_write_policy():
     return 0
 
 
+def cmd_control(argv):
+    from . import control
+    try:
+        cfg = load_config(CONFIG_FILE)
+    except (OSError, ConfigError) as exc:
+        print(f"{control.ME}: {exc}", file=sys.stderr)
+        return control.EXIT_USAGE
+    return control.main(argv, cfg)
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["control"]:
+        return cmd_control(argv[1:])
     parser = argparse.ArgumentParser(prog="gm_scheduler")
     parser.add_argument("command", choices=("run", "check", "check-keys", "pending", "restore", "reloadable",
                                             "write-policy", "fill", "fill-sql"))

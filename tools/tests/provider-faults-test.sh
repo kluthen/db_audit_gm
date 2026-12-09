@@ -33,8 +33,8 @@
 # Under 30 minutes: it starts only between 35 and 48 minutes past an hour
 # (UTC), so db's resize lands before the next whole hour and f3 reads
 # fixed a minute after it. Needs: a swarm manager on the local engine;
-# the images 127.0.0.1:5000/dbagm/postgres:0.6.0, bastion:0.9.0 and
-# scheduler:0.4.0 built locally; the user's systemd manager. Run under the
+# the images 127.0.0.1:5000/dbagm/postgres:0.8.0, bastion:0.11.0 and
+# scheduler:0.6.0 built locally; the user's systemd manager. Run under the
 # Docker lock:
 #   flock /tmp/dbagm-docker.lock systemd-inhibit --what=sleep:idle:handle-lid-switch \
 #       sh tools/tests/provider-faults-test.sh
@@ -45,8 +45,8 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=stack
 NAME=v11test-provider-faults
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.6.0 127.0.0.1:5000/dbagm/bastion:0.9.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.4.0"
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.8.0 127.0.0.1:5000/dbagm/bastion:0.11.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.6.0"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 SSH_PORT=22625
@@ -123,14 +123,14 @@ bastion = next(n for n in sc["nodes"] if n["name"] == "bastion")
 for p in bastion["published_ports"]:
     if p["port"] == 22:
         p["default"] = port
-swap = {"f2": ("capacity-undersized-server", "export",
+swap = {"f2": ("capacity-undersized-server", "0.2.0", "export",
                {"type": "std.s", "runner": "export", "job": "nightly-export",
                 "key": "export.nightly"}),
-        "f3": ("cost-oversized-server", "db", {"type": "mem.m", "target": "mem.s"})}
+        "f3": ("cost-oversized-server", "0.1.0", "db", {"type": "mem.m", "target": "mem.s"})}
 for inst in sc["fault_instances"]:
     if inst["id"] in swap:
-        fid, node, params = swap[inst["id"]]
-        inst.update(fault={"id": fid, "version": "0.1.0"}, node=node, parameters=params)
+        fid, version, node, params = swap[inst["id"]]
+        inst.update(fault={"id": fid, "version": version}, node=node, parameters=params)
 (sdir / "scenario.yaml").write_text(yaml.safe_dump(sc, sort_keys=False))
 key = yaml.safe_load((sdir / "gm" / "answer-key.yaml").read_text())
 key["scenario"]["id"] = name

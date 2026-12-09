@@ -86,6 +86,11 @@ JUMP_TOLERANCE = 0.01               # a size gauge's step at the join, relative
 # process's own or a statistic clean-restart resets, so it resets there.
 RESET_KEEP = ("pg_stat_database_", "pg_stat_user_tables_", "pg_stat_user_indexes_",
               "pg_statio_", "pg_stat_all_", "pg_stat_sys_")
+# The counters by the exporter's names on every engine (v1.2 master spec
+# 5.5): 13's `pg_stat_bgwriter` carries the checkpoints and the backends'
+# writes 17 moved to `pg_stat_checkpointer` and `pg_stat_io`, and 13 has no
+# `pg_stat_wal`; a series is forged only from the tail, so a counter the
+# engine lacks is never invented.
 COUNTER_PREFIX = ("pg_stat_database_", "pg_stat_bgwriter_", "pg_stat_checkpointer_",
                   "pg_stat_archiver_", "pg_stat_statements_", "pg_stat_wal_", "pg_stat_io_",
                   "pg_stat_user_tables_", "pg_stat_user_indexes_", "pg_statio_")

@@ -30,11 +30,11 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), curl and
 # python3 (with PyYAML, as gmctl) on the host, and the bricks' images built:
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.6.0 bricks/postgres
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.9.0 bricks/bastion
-#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.2 bricks/prometheus
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1 bricks/postgres-exporter
-#   docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.0 bricks/grafana
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.3 bricks/prometheus
+#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2 bricks/postgres-exporter
+#   docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.1 bricks/grafana
 # Host ports 2222 and 8080 must be free (the bastion's published ports).
 # Usage: sh tools/tests/smoke-monitoring.sh        (from anywhere)
 set -eu
@@ -44,9 +44,9 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke-monitoring
 NODES="bastion db prometheus exporter grafana"
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.6.0 127.0.0.1:5000/dbagm/bastion:0.9.0
-127.0.0.1:5000/dbagm/prometheus:0.2.2 127.0.0.1:5000/dbagm/postgres-exporter:0.2.1
-127.0.0.1:5000/dbagm/grafana:0.4.0"
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.8.0 127.0.0.1:5000/dbagm/bastion:0.11.0
+127.0.0.1:5000/dbagm/prometheus:0.2.3 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2
+127.0.0.1:5000/dbagm/grafana:0.4.1"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 started=$(date +%s)

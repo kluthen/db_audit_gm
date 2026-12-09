@@ -62,6 +62,7 @@ capture W1, chunk 1 of `specs/versions/v1.1/build-plan.md`.
 | [templates/composition.yaml](templates/composition.yaml) | `scenarios/<id>/composition.yaml` | the composition record (from v0.5) |
 | [templates/merge.yaml](templates/merge.yaml) | `scenarios/<id>/merge.yaml` | the merge's resolutions (from v0.5) |
 | [templates/api.yaml](templates/api.yaml) | `scenarios/<id>/nodes/<node>/api.yaml`, and a domain's fragment `domains/<id>/producers/api/<node>/api.yaml` | an `api` node's endpoints and connections (from v0.5) |
+| [templates/mapping.yaml](templates/mapping.yaml) | `scenarios/<id>/mapping/v<n>.yaml` | a schema mission's mapping source, one per version (from v1.2) |
 | [templates/brick-gm.md](templates/brick-gm.md) | `bricks/<id>/docs/gm.md` | a brick's GM documentation (D56): the nine required sections |
 | [templates/layouts.md](templates/layouts.md) | — | the scenario, brick, fault, purpose and domain folders, and the script contracts |
 
@@ -88,7 +89,12 @@ Markers used in every template:
    seed files, data files, the classification with `governance:`,
    `inject/`, `checks/`, `material/`, docs; from v0.5 `composition.yaml`
    with `domains:`, `player/partners.md` with `third_parties:`, and the
-   data register's two files, generated).
+   data register's two files, generated; from v1.2 `player/panel.md`
+   with `panel:` (the `control-panel` skill), the files `scheduled:`
+   delivers and its release folders, and in a schema mission the
+   mapping sources `mapping/v<n>.yaml` with their handouts, written by
+   `gmctl mapping render <scenario>`, and the change checks it copies
+   from `checks/change/` into `gm/checks/`).
 4. **Check completeness** against the checklists below, by reading. The
    scripts check too: whenever a `gmctl` command loads a scenario, it
    checks the scenario, and every brick and fault it uses, against these
@@ -224,8 +230,9 @@ loader too:
   `{{customer_timezone}}`, and its fault definitions' aging minima are not
   counted (D160); its times stay UTC, as in v0.2.
 - **Difficulty**: `score` equals the number of fault instances (each
-  fault is worth 1; tooling expectations do not count); `level`, when
-  given, is `easy`, `normal` or `hard`.
+  fault is worth 1; tooling expectations do not count), plus three per
+  entry of the answer key's `changes:` (from v1.2, master spec 7.3);
+  `level`, when given, is `easy`, `normal` or `hard`.
 - **Planting moment** (`plant_at`): `T0` (the default: right after the
   data load, before the workload starts) or `handover-<N>h`, N a whole number
   of hours, at least 1, so never at or after hand-over. A moment other
@@ -261,7 +268,11 @@ loader too:
   master spec 7.3, D164) and `local all gm_check scram-sha-256` (the GM
   check role's access, so tightening the general `local` line keeps the
   sealed checks working, D171). An answer key citing the seed's line
-  numbers counts them.
+  numbers counts them. On a `managed-db` server (v1.3 master spec 6.2)
+  no `host`, `hostssl` or `hostnossl` line names `replication` in its
+  database field (comma lists included): no physical replication reaches
+  it over the network but through the provider's own `reject`; the
+  local line above stays required.
 - **Behavioural checks**: an answer-key instance has `window` (a
   duration) and `threshold` (a number) exactly when its fault's
   `sealed_check.behavioural` is true.
@@ -285,7 +296,20 @@ The rules from v0.2:
   every required fault parameter is set; a state fault's script item
   `{script, on: <parameter>}` runs on the node that parameter's value
   names, a node of the topology whose brick (at its version) the fault's
-  `applies_to` names (spec D459);
+  `applies_to` names (spec D459); from v1.2, the node's engine is inside
+  that entry's `engines:` range, when it has one (master spec 5.4);
+- **Engines** (v1.2 master spec 5.3; capture W1 §1.2): a node's brick pin
+  is `{id, version}` plus an optional `engine`, one of the brick's
+  engines (`engines:`), never a `retired` one, written as a quoted
+  string (`"13"`; an unquoted `13` is read as `"13"`); absent, the node
+  gets the brick's default engine, which the local implementation
+  records. A brick without `engines:` has one implicit engine,
+  `technology.version`; a pin naming another is refused. An optional
+  `pair` (a pair image) names a second engine listed in the engine's
+  `pair_with`; `engine` is the one served at the hand-over. A
+  `managed-db` server's engine sets `managed: true`; a `domains:` entry
+  places its domain only on nodes whose engine is inside the domain's
+  `engines:` range;
 - an instance is `known` exactly when an issue `covers` it; every `covers`
   id is a fault instance or a tooling expectation; an issue covering only
   expectations expects `report` or `propose`; expectation ids are unique
@@ -301,6 +325,11 @@ The rules from v0.2:
   check, and is judged at the final answer;
 - an issue's `expected_resolution` is one the covered faults list, under a
   write policy the target node has (for *fix*, the per-file policy above);
+  from v1.2 an issue may expect `change` (master spec 7.1): an entry of
+  the answer key's `changes:` names it, and the fault instances it
+  covers, zero or more, are the traps the change meets, whatever
+  resolutions they list; a plan-only change names an issue expecting
+  `propose`. Neither is a false alarm when it covers nothing;
 - `gm/answer-key.yaml` has exactly one entry per fault instance;
 - every answer-key evidence `where` is `bastion` (a shell on the bastion,
   `psql` from there included), `node:<name>` (a node of the topology
@@ -649,8 +678,8 @@ the loader too but the network overview's, which come with its checks:
   incident shows; a fault on a partner without `admitted:` is one the
   partner does not admit. The UTC instants are render's.
 - **Reserved routes**: a bastion's `web_routes` never names a route
-  `docs`, `reports` or `status`, the web front's own paths
-  (`model.RESERVED_WEB_ROUTES`).
+  `docs`, `reports`, `status`, `console` or `panel` (the last two from
+  v1.2), the web front's own paths (`model.RESERVED_WEB_ROUTES`).
 - **A seed-file fault's declared lines** (`seed_changes[].lines`, spec
   D510, D521): for each fault instance whose definition's `seed_changes`
   item carries `lines:`, each line, its `{NAME}` placeholders replaced
@@ -721,6 +750,19 @@ the loader too but the network overview's, which come with its checks:
     static settings only (`model.STATIC_SETTINGS`). Its `extensions` are
     on the allowlist (`pg_stat_statements`, `pg_cron`, `pgaudit`,
     `pg_buffercache`, `pgstattuple`, `pg_prewarm`).
+  - **v1.3's replication settings and log rules** (master spec 6.1,
+    6.4; capture W1 §1.2, §1.3), whatever the node's knobs:
+    `fogbank.logical_replication` (the switch, static: `set` or
+    `pending`) is `on` or `off`; `max_slot_wal_keep_size` (`set` only)
+    a size with a unit (`kB`, `MB`, `GB`, `TB`) from `64MB` to the
+    server's `storage.size`, never `-1`;
+    `idle_replication_slot_timeout` (`set` only) a time with a unit
+    (`s`, `min`, `h`, `d`) from `1h` to `7d`, on engine 18 or later
+    (`model.replication_setting_problem`); a `log_line_prefix` keeps a
+    timestamp (`%m` or `%t`) and the user (`%u`)
+    (`model.log_prefix_problem`); and when the switch is on in `set` or
+    `pending`, `log_min_messages` is at most `log`, in `set` and in the
+    seed `postgresql.conf` alike (`model.log_min_messages_problem`).
   - A provider fault's instance (`injection.kind: provider`) is on a
     server, and its parameters restate the node's fields: `type` its
     `provider.type`, `size` its `provider.storage.size`, `kind` its
@@ -734,6 +776,210 @@ the loader too but the network overview's, which come with its checks:
     exactly on a `cost` fault instance, a positive number, the monthly
     saving after `price_scale`; a `console:<page>` evidence location only
     in a scenario with servers, its page one of master spec 8.2's.
+- **The control panel** (v1.2, optional; master spec 6.3 to 6.5, 6.9;
+  capture W1 §3): `scenario.yaml`'s top-level `panel:` holds the
+  customer's `teams` (id -> in-world name), optionally `states`
+  (`initial` and the display `names`), templates under `use:` and the
+  scenario's own `buttons:`; `tools/gm/panelspec.py` expands it, and is
+  the only code reading it. The loader checks that:
+  - every button's `team` is declared; ids are unique, a template's
+    named `<template>-<button>` (`cutover-stop`);
+  - every field is one of 6.3's (`label`, `description`, at most one
+    `choice` (`name`, `label`, `values` a list or a computed token,
+    `last-<n>-months`, `-weeks`, `-years` with n from 1 to 24, `jobs`,
+    `jobs:<node>`), `valid_in`, `moves_to`, `repeatable`, `confirm`,
+    `actions`, `delay` (`<n>s` or `<n>m`), `ack` (`running`, `done`,
+    `failed`; `{time}` and `{<choice>}` the only placeholders));
+  - every action is in the catalogue (6.4) and its arguments name
+    existing scheduler nodes, `<node>/<job>`s of their `jobs.yaml` and
+    release folders (`releases/<release>/<node>/`, each holding a
+    `queries.yaml`); `{<choice>}` names the button's choice;
+  - every state is declared, and reached from `initial` through the
+    buttons' `valid_in` and `moves_to`; `initial` is set when there are
+    states;
+  - `cutover` (6.5): `team`, `apps` (scheduler nodes), `source` and
+    `target` (`{node, label}`, the same node for an in-place upgrade),
+    optional `maintenance` (`refuse`, `hold`), `releases` (`legacy`,
+    `new`), `held_jobs`, `override` (per button, a field replaced whole
+    or `{drop: true}`; the template's states no remaining button names
+    go with it), and from v1.3 `credentials` (`true` or `false`, the
+    default; master spec 7, capture W1 §1.4): `true` adds
+    `cutover-password` after Stop, running `set-app-password <apps>
+    <target>`, repeatable, valid in `not-started`, `frozen` and
+    `stopped` as far as those remain reached, and is refused when the
+    target is the source; `override.password` only with it. Without it
+    the buttons are v1.2's exactly. Its descriptions are the player text
+    of `control-panel-player.md` Part 2;
+  - `set-app-password <apps> <node>` (v1.3) is checked as
+    `repoint-apps`: at least one application, each a scheduler node
+    with a database connection, the last argument a node of the
+    topology, no option.
+  The answer key's `panel:` is keyed by declared buttons only, each with
+  optional `valid_when`, `expected` (a map) and `judged`. A `valid_when`
+  check is a path under `gm/`, or `{script: <path under gm/>, on:
+  <node>}`; a bare path runs on the `to.node` of the change whose
+  `panel_path` holds the button, else on the scenario's only `postgres`
+  node, and is refused with neither (capture W2 §11). The check runs as
+  root on its node before the actions, 20 s, recorded, never blocking.
+  A scenario with a panel maps its page, `panel.md: player/panel.md`, in
+  the bastion's `seed_files`; the loader refuses it otherwise. The
+  players' page and its spoiler lint are the `control-panel` skill's
+  (6.8).
+- **Changes** (v1.2, optional; master spec 7.1, 7.3; capture W1 §4): each
+  entry of the answer key's `changes:` has a unique `id`, the `issue` it
+  answers (expecting `change`, or `propose` for a plan-only change),
+  `kind` (`pg-major-upgrade`, `schema-mapping`, `replication-setup`,
+  `provider-move`),
+  `from` and `to` (`{node, engine}`, the node's pinned engine or its
+  pair; absent only on a plan-only change), non-empty
+  `methods_accepted`, optional `constraints` (`window` in
+  `handover+<N>m`, `downtime` with `budget`, `best` in seconds (or
+  `<n>s`, `<n>m`) and its scheduler `producers`, `data_loss: none`,
+  `keep`), `end_state` (sealed check entries, each `script` a file under
+  `gm/`; empty only on a plan-only change), optional `panel_path`
+  (declared buttons), `deliverables` (a non-empty subset of `plan`,
+  `rollback`, `execution-report`, `open-questions`) and `acceptable` (as
+  an instance's; `proposal` on a plan-only change). A `schema-mapping`
+  change needs `mapping/v1.yaml`; the mapping sources are
+  `mapping/v<n>.yaml`, numbered from 1 without a gap, each a map, from
+  which the players' Markdown handouts are rendered (master spec 8.3).
+  - **A `provider-move`** (v1.3 master spec 9.1, 12; capture W1 §1.1):
+    with both ends present, each a `postgres` node, exactly one a
+    `managed-db` server and the other self-managed (no `provider:`, or
+    a `vm`), so the move goes `into` or `out` of managed (a plan-only
+    move may omit both); each of `methods_accepted` one of
+    `dump-restore`, `logical`, `blue-green`; optional `egress`, only on a
+    move leaving Fogbank (from a Fogbank server to a node with no
+    `provider:`), exactly `volume_gib` (a positive number), `estimate`
+    (a number, 0 or more, after `price_scale`) and `waiver` (`eligible`
+    or `not-eligible`); `retirement` among the `deliverables` only when
+    `from.node` is a Fogbank server. On a move out of managed, `keep`'s
+    entries `backups` and `monitoring` are the ones its check reads.
+    Every change entry loads with `egress` and `direction` (`into`,
+    `out`, or null but on a `provider-move` with both ends).
+  - **A check entry's `expect:`** (v1.3, capture W2 §2.10, spec D876):
+    optional on any change check, a mapping, the check's own
+    expectation; the loader refuses one that is not a mapping and reads
+    nothing else of it, and each `move-*.sh` script checks its own keys
+    (exit 2 naming a missing one). The scenario document lists every
+    `expect:` under the end-state table.
+  - **A provider move is complete** (v1.3 master spec 9.4; capture W3
+    §3.2, spec D880 to D882; the `game-master-setup` skill's "A provider
+    move" gives the steps). The loader does not hold these rules; the
+    scenario document's Changes section prints a **Missing for a move**
+    line naming the missing `move-*.sh` checks, `keep` words and
+    `cutover-password`, and a scenario ready to deploy prints none. Flag
+    each one missing:
+    - **the ends**: one `managed-db` server (engine 17 or later) and one
+      self-managed `postgres` node, both in the topology, the target
+      pre-provisioned (empty but for what the story puts there; a
+      Fogbank target billed the whole period, its budget line checked);
+    - **the end state**: `move-roles.sh` and `move-ownership.sh` in
+      both directions; out of managed also `move-no-slot.sh`,
+      `move-no-role.sh`, `move-within-bounds.sh` (each `on:` the source),
+      `move-backups.sh` and `move-monitoring.sh`; `move-settings.sh`,
+      `move-extensions.sh`, and `move-jobs-scheduler.sh` (into) or
+      `move-jobs-cron.sh` (out) whenever the source has a tuned setting,
+      an extension or a job to carry; each with its `expect:` from the
+      story; a fault's planted slot the players may keep in
+      `move-no-slot.sh`'s `expect.except`;
+    - **out of managed**: `keep` naming `backups` and `monitoring`, and a
+      monitoring node and the target's crontab to meet them; the
+      `cutover` template with `credentials: true`, and a non-empty
+      `panel_path` holding `cutover-password` before `cutover-start`;
+      the applications' passwords on no handout;
+    - **the switch**: not named (off) in the source's parameter set at
+      the hand-over unless the story turned it on (then `on` in `set`,
+      `log_min_messages` at `log` or below); never named on a managed
+      target; `pg-logical-slot-retained` on a managed source needs it
+      `on` in `set`, so that fault and the switch-off trap are never on
+      one source;
+    - **egress**, on a move leaving Fogbank: the story states the
+      database's size and daily change volume; `volume_gib` the size
+      plus the change stream over the longest accepted method's sync, the
+      stream under a fifth of the size; `estimate` the document's rate's
+      figure to the cent; `waiver: eligible` only when every Fogbank
+      server is the source of a move leaving Fogbank and the story closes
+      the account within 60 days;
+    - **retirement**, on a Fogbank source: `retirement` in
+      `deliverables`, the source keeping its planted type (the saving
+      judged is its monthly bill at that type);
+    - **the location row**: only with a scenario-only fault definition
+      of its own and its planted test; else no foreign site in the story.
+  - **The downtime's two optional keys** (capture W3 §15.3, spec D797,
+    D812): `constraints.downtime.consumers`, a non-empty list of
+    scheduler nodes whose reads are measured (absent: the read figure is
+    not measured), and `degraded_p99_ms`, a positive number of
+    milliseconds above which a minute of a producer's calls counts as
+    degraded (absent: the degraded minutes are listed for the GM, not
+    judged). The budget judges the write figure alone, the largest
+    producer's.
+  - **The standard change checks** (capture W3 §15.2, spec D812):
+    `checks/change/` at the repository's root holds `engine.sh`,
+    `rows-match.sh`, `sequences-ahead.sh`, `extensions.sh`,
+    `standby-streams.sh`, `apps-on-target.sh` and
+    `old-node-no-writes.sh`, reading the change's variables
+    (`CHANGE_ID`, `CHANGE_KIND`, `CHANGE_FROM_NODE`,
+    `CHANGE_FROM_ENGINE`, `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE`,
+    `CHANGE_EXPECTED`, `CHANGE_STOPPED_AT`); a scenario copies the ones
+    it uses into its `gm/checks/`, as `end_state` paths are under `gm/`.
+    The budget is no script. From v1.3 (capture W2 §2.10) it also holds
+    the move's checks, each reading its entry's `expect:` and the move's
+    variables (`CHANGE_DIRECTION`, `CHANGE_KEEP`, `CHANGE_CHECK_EXPECT`,
+    `CHANGE_HANDOVER_AT`, `CHANGE_SWITCH_SPANS`, `CHANGE_SET_BREACHES`,
+    `CHANGE_LOG_PREFIXES`): on `to.node`, `move-roles.sh` (`{roles,
+    within}`), `move-ownership.sh` (`{databases, owners}`),
+    `move-settings.sh` (`{settings}`), `move-extensions.sh`
+    (`{extensions: [{name, database, or}]}`), `move-jobs-cron.sh`
+    (`{jobs: [{runs}]}`), `move-backups.sh` and `move-monitoring.sh`
+    (`{roles}`, optional; both "not required" when `keep` lacks the
+    word); `move-jobs-scheduler.sh` `on:` a scheduler node (`{jobs:
+    [{runs}]}`); `on:` the source, refusing anywhere else,
+    `move-no-slot.sh` (`{except}`, optional), `move-no-role.sh` and
+    `move-within-bounds.sh` (out of managed only; it reads stderr-format
+    logs only, and a physical command's line no prefix in force can read
+    is an error, never a pass). Their limits, which a scenario designs
+    around (each script's header says more):
+    - `old-node-no-writes.sh` runs only with `on: <the change's
+      from.node>` in its `end_state` entry, and refuses anywhere else;
+      it counts any write on the old node, a replication back into it
+      (a rollback path) included: a scenario that keeps one writes its
+      own check;
+    - `rows-match.sh` orders each table's checksums by
+      `CHANGE_EXPECTED`'s `key` (spec D809), the reference migration's;
+    - `apps-on-target.sh` counts the network sessions, other than the
+      check role's, whose `application_name` is set and is not a client
+      tool's: the scenario's applications set one (a scheduler does);
+    - `extensions.sh`, `sequences-ahead.sh` and `old-node-no-writes.sh`
+      read every database taking connections on the node, and
+      `rows-match.sh` the one holding every target table: a database the
+      change leaves alone counts too.
+  - **The mapping source** (capture W3 §16.1, spec D797), from
+    [templates/mapping.yaml](templates/mapping.yaml): the players'
+    columns of each row (`old_field`, `old_type`, `new_field`,
+    `new_type`, `notes`) under `tables.<legacy table>.rows`, with the
+    table's `new_table` (`<schema.table>`, or `null` when dropped), plus
+    the GM-only keys, never rendered: `databases` (`{from, to}`, the
+    legacy and target databases), a table's `key` (the checksums'
+    order, default the target's primary key), a row's `sql` (its
+    expression over the legacy row, default `<old_field>::<new_type>`)
+    and `added_tables` (a target table with no legacy one, its `key` and
+    rows, each with its `sql`). `gmctl mapping render <scenario>` writes
+    each source's handout at design, v1 to `player/mapping-v1.md`, each
+    later one to `player/scheduled/mapping-v<n>.md`, delivered by a
+    scheduled handout; never edited by hand, each ends with its source's
+    digest, and the loader refuses a stale one. A scenario with mapping
+    sources maps `mapping-v1.md: player/mapping-v1.md` in its bastion's
+    `seed_files` (spec D806); the schemas, `legacy-schema.sql:
+    player/legacy-schema.sql` and `target-schema.sql:
+    player/target-schema.sql`, are optional seed files of `bastion`
+    0.10.0, in the players' home only.
+- **Scheduled deliveries** (v1.2, optional; master spec 7.5; capture W1
+  §5): `scheduled:` holds `handouts` (`id`, `at`, `file` in the scenario
+  folder outside `gm/`, `name` delivered as `~player/<name>` and no
+  other delivery's, `announce`) and `releases` (`id`, `at`, `apps`
+  scheduler nodes, `release` with a folder per app); ids unique, `at`
+  written `handover+<N>m` (spec D778) and within the session.
 
 ### The scheduler's files (v0.3 master spec 7.1, v0.4 master spec 7.1)
 
@@ -850,6 +1096,23 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
   `/etc/os-release` has `NAME` and `VERSION_ID`, which the brick's stack
   test checks with `tools/tests/check-base.sh`. The network overview's
   **System** reads `<os> <version>`.
+- **Engines** (v1.2 master spec 5.2; capture W1 §1.1): a brick serving
+  several majors declares `engines:`, one entry per engine (`engine`,
+  `minor`, `status`, `upstream_eol`, `source` with its `kind` and its
+  `packages` keyed by Dockerfile build argument, `image_suffix`,
+  `built`, `knobs`, `settings_removed_after`, `pair_with`, `managed`,
+  `notes`, and an optional `build: {dockerfile}`), and
+  `technology.default_engine` instead of `technology.version`. Exactly
+  one entry is `current`, built, and it is the default; the others are
+  `supported`, `legacy` or `retired`. Engine ids are quoted dotted
+  numbers, unique, as are the suffixes. A volume path may hold
+  `{engine}`, replaced by the node's engine; such a volume also
+  declares `pair_path` (capture W3 §14.2) when one of the brick's
+  engines has a non-empty `pair_with`: a path without `{engine}`
+  (`postgres` 0.7.0: `/var/lib/postgresql`) where a pair node mounts it
+  instead, each engine's cluster in its `<engine>/data`. A brick without `engines:`
+  keeps `technology.version`, its one implicit engine. One brick
+  version covers all its engines: adding one bumps the brick.
 - **Roles**: each one of the closed list `bastion`, `producer`, `queue`,
   `database`, `pooler` (PgBouncer), `transformer`, `consumer`,
   `monitoring`, `backup`, `api`. A scenario node's `role` is one of its brick's.
@@ -861,7 +1124,9 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
   where their path, owner and mode stay, mounted only on a node choosing
   it; `roles`, created at initdb only there) and its `docs`, a section
   `docs/gm.md#option-<name>`, the level-3 heading "Option `<name>`" under
-  Configuration. `postgres` 0.5.0 declares one, `monitoring`.
+  Configuration. `postgres` 0.5.0 declares one, `monitoring`; 0.7.0 adds
+  `standby_build` beside it, the node the players may rebuild as a copy
+  of another server through `gm-pg-basebackup` (brings nothing).
 - **`no-access`** (v0.5 master spec 6.5, 10.2): listed in
   `write_policies` by every brick that may serve a third party (`api`,
   `scheduler`, `postgres`); its entrypoint then creates no `player`
@@ -993,6 +1258,12 @@ the contracts in [templates/layouts.md](templates/layouts.md). In
 particular (v0.2 master spec 6.4, v0.3 master spec 6.3 and 6.5, v0.4
 master spec 6.3 and 6.5):
 
+- **Engine range** (`applies_to.bricks[].engines`, optional, v1.2 master
+  spec 5.4): a list of engines (`["13", "14"]`) or comparisons joined by
+  commas (`">=15"`, `"<15"`, `">=13,<17"`; `>=`, `>`, `<=`, `<`,
+  `==`); absent, every engine of those versions. A fault reading a
+  newer engine's feature declares its range; a legacy-only fault
+  `"<15"` and the like.
 - **Family** (`family`): free text. From v0.4 a purpose fault is
   `data-flow` (duplicates, dropped records) or `rules` (a wrong zone, a
   wrong segment), and a governance or credential fault is `security`,
@@ -1143,8 +1414,10 @@ master spec 6.3 and 6.5):
   `check-psql` with the other node's name.
 - **Checks judging runs or triggers** (`sealed_check.judges`, from
   v0.4): `runs` or `triggers` for a check judging a purpose's runs or its
-  triggers since the judged moment; absent, the check judges the live
-  state, as in v0.3. Never together with `behavioural: true`. The check
+  triggers since the judged moment, or, from v1.1, the runs of the job
+  its instance names when the fault is no purpose fault (as
+  `capacity-undersized-server`; spec D733); absent, the check judges the
+  live state, as in v0.3. Never together with `behavioural: true`. The check
   gets `CHECK_SINCE` (the judged moment, a UTC instant) and
   `CHECK_THRESHOLD`; each instance's answer-key entry then states the
   same `judges` and a `threshold`, and no `window`.
@@ -1404,6 +1677,10 @@ checks what a script can decide, reading every file refusing duplicate
 keys. Capture W1 item 7 of `specs/versions/v0.5/wave-log.md` settles the
 keys. In particular:
 
+- `engines` (optional, v1.2 master spec 5.4, spec D772): the engines the
+  domain loads on, as a fault's `applies_to.bricks[].engines`; absent,
+  every engine. A schema using a newer feature (`shop` grants
+  `MAINTAIN`, from 17) declares its range or is made engine-aware.
 - `id` (the folder's name), `title`; no `version`. `purposes`: the ids of
   the purposes that fit (may be `[]`; each id's form is checked, not that
   the purpose exists yet).

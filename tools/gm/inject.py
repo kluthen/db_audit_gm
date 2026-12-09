@@ -107,7 +107,11 @@ behaviour is fixed by capture W3-A (`specs/versions/v0.1/wave-log.md`):
   (its entry's other database parts, `source` and each `source_<w>`, W4
   item 0) through foreign schemas `gm_src_<name>` (postgres_fdw, as `gm_check`
   with its secret) created for the session and dropped after, with the
-  extension when the session created it; their sessions unseen
+  extension when the session created it (before each such run, and each
+  coherence query, a source node whose engine is below 14, with no
+  `pg_read_all_data`, gives `gm_check` its read rights through the brick's
+  `check-psql`, as root, a `SELECT 1`: only what is missing is granted,
+  logging nothing; nothing on 14 and later; v1.2 spec D799); their sessions unseen
   (statement logging, pgaudit and pg_stat_statements off locally;
   `gm_check`'s role settings likewise on every source, set before and
   reset after); one reading `partners` from another node is refused
@@ -248,6 +252,12 @@ MAX_NAME = 63                       # PostgreSQL's identifier length
 # local session sets for itself (NO_LOG_SQL, NO_STATS_SQL, NO_AUDIT_SQL).
 # Set by postgres, the superuser-only ones (log_temp_files among them)
 # apply at gm_check's login, though gm_check could not SET them itself.
+# A source below 14 (no pg_read_all_data) gets gm_check's read rights from
+# the brick's own check-psql before each sourced run (v1.2 spec D799).
+CHECK_PSQL = "/usr/local/lib/gm/check-psql"
+READ_ALL_DATA_ENGINE = 14
+READ_RIGHTS_ARGV = (CHECK_PSQL, "-d", "postgres", "-A", "-t", "-q", "-v",
+                    "ON_ERROR_STOP=1", "-c", "SELECT 1")
 CHECK_ROLE_SETTINGS = (("log_statement", "none"), ("log_min_duration_statement", "-1"),
                        ("log_min_error_statement", "panic"), ("log_temp_files", "-1"),
                        ("pg_stat_statements.track", "none"), ("pgaudit.log", "none"))
@@ -768,13 +778,26 @@ def read_secret(ldir, secret):
     return password
 
 
+def md5_verifier(password, role):
+    """PostgreSQL's stored form of an MD5 password: `md5` and the hex MD5
+    of the password followed by the role's name, the name its only salt."""
+    return "md5" + hashlib.md5((password + role).encode("utf-8")).hexdigest()
+
+
 def password_sql(ldir, roles):
     """The SQL setting each role's password from its secret file in
-    `secrets/`, statement logging and pgaudit off for the session."""
+    `secrets/`, statement logging and pgaudit off for the session. Each
+    role's password is hashed as the server's `password_encryption` in
+    effect says (v1.2 master spec 5.4, fault pg-password-md5): both forms
+    computed here, never the password itself sent, an MD5 hash where the
+    setting is `md5` (13's default), else a SCRAM verifier."""
     lines = list(NO_LOG_SQL + NO_AUDIT_SQL)
     for role, secret in roles:
         password = read_secret(ldir, secret)
-        lines.append(f'ALTER ROLE "{role}" PASSWORD \'{scram_verifier(password)}\';')
+        lines.append(
+            "DO $gm$BEGIN IF pg_catalog.current_setting('password_encryption') = 'md5' THEN "
+            f'ALTER ROLE "{role}" PASSWORD \'{md5_verifier(password, role)}\'; ELSE '
+            f'ALTER ROLE "{role}" PASSWORD \'{scram_verifier(password)}\'; END IF; END$gm$;')
     return "\n".join(lines) + "\n"
 
 
@@ -947,6 +970,7 @@ class ComposedPlan:
     histories: list = field(default_factory=list)     # [SourcedRun]
     checks: list = field(default_factory=list)        # [CheckRun]
     composition: Path = None        # the record, rewritten after the check
+    below_read_all: list = field(default_factory=list)  # source nodes below 14 (spec D799)
 
     def reading_nodes(self):
         """{node: [database]} every derivation, history and check run reads."""
@@ -1264,7 +1288,23 @@ def composed_plan(scenario, impl, catalog_root=model.REPO_ROOT):
             if run.skipped:
                 run.sources = []
             plan.checks.append(run)
+    plan.below_read_all = [node for node in plan.reading_nodes()
+                           if engine_below(scenario, impl, node, READ_ALL_DATA_ENGINE)]
     return plan
+
+
+def engine_below(scenario, impl, node, major):
+    """Whether `node`'s engine is below `major`: the engine its pin records,
+    else its brick's default; never for a brick without `engines:`."""
+    pin = impl["nodes"][node].get("brick")
+    engine = pin.get("engine") if isinstance(pin, dict) else None
+    if engine is None:
+        brick = scenario.bricks.get(node)
+        data = brick.data if brick is not None else None
+        if not model.has_engines(data):
+            return False
+        engine = model.default_engine(data)
+    return engine is not None and model.engine_key(engine) < (major,)
 
 
 def survey_plan(scenario, impl):
@@ -1976,6 +2016,31 @@ def run_sourced(ldir, run, variables, docker, timeout=None, out=print, clock=Non
               password else [], env=clock.env if clock else None)
 
 
+def give_read_rights(ldir, run, below, docker, timeout=None, out=print):
+    """Before a sourced run (spec D799): each of its source nodes in `below`
+    (engine below 14, no pg_read_all_data) gives gm_check its read rights
+    through the brick's check-psql, as root, a `SELECT 1` (check-psql's
+    grants: only what is missing, in a session that logs nothing)."""
+    for node in dict.fromkeys(s.node for s in run.sources if s.node in below):
+        result = give_node_read_rights(ldir, node, docker, timeout=timeout)
+        out(f"{node} {CHECK_ROLE}'s read rights (below {READ_ALL_DATA_ENGINE}, check-psql as "
+            f"root): {'ok' if result.ok else f'exit {result.returncode}'}")
+        for line in (result.stderr or "").splitlines():
+            if line.strip():
+                out(f"    {line.rstrip()}")
+        if not result.ok:
+            raise GmError(f"giving {CHECK_ROLE} its read rights on {node}: check-psql exit "
+                          f"{result.returncode}: {psql_error_line(result)}")
+
+
+def give_node_read_rights(ldir, node, docker, timeout=None):
+    """One node's grant of gm_check's read rights (spec D799, D813): its
+    check-psql's `SELECT 1` as root; the ExecResult (GmError when it could
+    not be started)."""
+    return exec_node(ldir, node, "root", timeout=timeout, docker=docker,
+                     argv=list(READ_RIGHTS_ARGV))
+
+
 def run_check(ldir, run, docker, timeout=None, out=print):
     """One CheckRun: its query in a read-only transaction, unseen; an Outcome."""
     c = run.check
@@ -2047,12 +2112,16 @@ def composed_steps(ldir, plans, docker, result, timeout=None, out=print):
                   f"{node} {CHECK_ROLE} unseen, CONNECT on {', '.join(databases)}",
                   f"setting {CHECK_ROLE}'s role settings on {node}")
     for run in plan.derivations + plan.histories:
+        give_read_rights(ldir, run, plan.below_read_all, docker, timeout=timeout, out=out)
         run_sourced(ldir, run, variables, docker, timeout=timeout, out=out, clock=clock)
         (result.derived if run.kind == "derive" else result.histories).append(
             (run.owner, run.node, run.database))
     if plan.checks:
         run_at = localimpl.now_iso()
-        outcomes = [run_check(ldir, run, docker, timeout=timeout, out=out) for run in plan.checks]
+        outcomes = []
+        for run in plan.checks:
+            give_read_rights(ldir, run, plan.below_read_all, docker, timeout=timeout, out=out)
+            outcomes.append(run_check(ldir, run, docker, timeout=timeout, out=out))
         result.coherence = outcomes
         result.coherence_result = record_coherence(ldir, plan, run_at, outcomes)
         if result.coherence_result == coherence.FAIL:

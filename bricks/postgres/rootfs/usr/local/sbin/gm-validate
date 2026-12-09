@@ -4,6 +4,9 @@
 # The validator runs as `postgres`; its exit code is passed through
 # (0 green, 1 red with one line per broken rule, anything else an error).
 set -u
+# From /, which every user can enter: PostgreSQL's programs before 14 warn on
+# stderr when they cannot enter the caller's directory (a player's home).
+cd /
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 

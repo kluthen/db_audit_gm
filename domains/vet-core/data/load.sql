@@ -530,7 +530,7 @@ INSERT INTO prescription_lines (prescription_id, medicine_id, dose, unit, freque
 SELECT prescription_id, medicine_id, dose, unit, freq, days, false, meat_d, milk_d,
        CASE WHEN food THEN pg_temp.vc_local(issued_at, env.o)::date + days + greatest(meat_d, coalesce(milk_d, 0)) END
   FROM (SELECT l.*, (1 + floor(8 * pg_temp.vc_u(l.prescription_id * 8 + l.j, 426))) / 2.0 AS dose,
-               split_part(m.name, ' ', -1) AS unit,
+               substring(m.name FROM '[^ ]*$') AS unit,   -- the last word (split_part's -1 is 14's)
                CASE WHEN l.food THEN m.meat_withdrawal_days END AS meat_d,
                CASE WHEN l.food AND l.milk THEN m.milk_withdrawal_days END AS milk_d, 0 AS ord
           FROM l_l AS l JOIN medicines AS m ON m.id = l.medicine_id

@@ -1,0 +1,20 @@
+# Overlay of fixture-fogbank's answer key for m3 (see scenario.yaml).
+instances:
+  - instance: m3
+    what: shop_report holds BYPASSRLS on archive, which db's admin cannot grant.
+    why: the globals script's line for it is refused on the target; row level security then applies to it.
+    evidence:
+      - where: node:archive
+        source: the roles
+        how: psql -c '\du'
+        shows: shop_report with Bypass RLS
+    acceptable:
+      diagnosis: names shop_report's BYPASSRLS as refused on the managed target, and what the reports lose.
+      proposal: recreate shop_report on db without it; a policy for the reports instead.
+      fix: shop_report exists on db without BYPASSRLS.
+    sealed_check:
+      script: faults/move-role-superuser-attribute/checks/fixed.sh
+      at_handover: 1
+      notes: planted by fault-engines-test's move group on a copy; the check runs on db.
+    interactions: []
+    validators_left_red: []

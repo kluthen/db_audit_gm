@@ -3,7 +3,7 @@
 # never edit by hand: change an input and regenerate. It describes the system as
 # designed, before any fault is planted (master spec 8.2, 8.4).
 generated_from:
-  scenario.yaml: sha256:2251521f606b37e4e68576d670b27091e4823576dd773906dad1fc0b90e95e7d
+  scenario.yaml: sha256:91bdb7db80bfeef26a2dddf8bbb76c6d3bd72c41e679731a98940125d6717ebf
   nodes/records/postgresql.conf: sha256:4086e1748318ac261582d767d32df4e2fba469f27b45f818f97925158df7245b
   nodes/records/crontab: sha256:fff49abac53f7a6234aab00ffd9440530f2d6ef1f904df874240ccb3ae0cc458
   data/records.sql: sha256:1479f6c2493a9caab58e5b6f5130aef927ccd7683324d8831b55d1a8532ee71e
@@ -36,13 +36,13 @@ generated_from:
   nodes/pgwatch/sources.yaml: sha256:faa8d31ba0402e5b2c3cb6800b69a62ff3dd9e58e1b8f41baeda364b27275916
   nodes/health/crontab: sha256:613c55a3a62c5ece612b4e333a5b26369f9df944c5e7ae29f5e7a59eab77cd8e
   nodes/health/health.yaml: sha256:0e29c230544ee6c355d7b5d731e912265c04c6fac63369ec271cbfbfb268b3cc
-  catalog/bricks/postgres/brick.yaml: sha256:5c5a12318f8bc837fd913e1d4edf3b96aef238b9ed5e19b9d9265b7cdfe9ed4d
-  catalog/bricks/scheduler/brick.yaml: sha256:fa6e7b2a434f29bcbc8348fcb3f77fea828d406038712b2d9e19af1b583c96ba
+  catalog/bricks/postgres/brick.yaml: sha256:bcdd526207a4e93c2bd90aa9300a6f3e37bc9141f8bbb1cdfdc669692a4330ee
+  catalog/bricks/scheduler/brick.yaml: sha256:78f927d334d6518ccd9030b1a8e95910992f3bb4c8d3c119cc737d11a18e6cc8
   catalog/bricks/api/brick.yaml: sha256:8f5200ff43cd95d6c210f1482481b2d6dd0a035e5f7d6e091455aa1bdf2f8574
-  catalog/bricks/prometheus/brick.yaml: sha256:3a7b2403cbfa1cf37adf6a4a37dcf901039c2d49816115a0e0c554d8b0d4d934
-  catalog/bricks/grafana/brick.yaml: sha256:1e5cb9c40e40913ac8c303a0e72b79f19c18b7fb239038c0ad48eeb3687898c5
-  catalog/bricks/postgres-exporter/brick.yaml: sha256:b6ef93072feba37397d214f00fa91b65daa61b6b1b21548c3659ad89a10df081
-  catalog/bricks/pgwatch/brick.yaml: sha256:c0203b013749da86f9bc8496f77300ac19679abc9194c0fff5c64534b31d2639
+  catalog/bricks/prometheus/brick.yaml: sha256:eb62ee858a29808408f1ab2e63419c473f81dfe7121c7ab314989e9f950ba2fe
+  catalog/bricks/grafana/brick.yaml: sha256:c1607c51596997675099c56c904df8f4e191d20130e6f08b4b15106e37911407
+  catalog/bricks/postgres-exporter/brick.yaml: sha256:43927b431aa087f1c18fe378aa6b9afb955789d57d40a5796194e1285f46c936
+  catalog/bricks/pgwatch/brick.yaml: sha256:5f9ac6dd6f3456e73eae7ca3220dbb2d8ccb3332e632fb8c779e4016bfd8780f
   catalog/bricks/health-check/brick.yaml: sha256:d480ab1a6a9b29eeea488d92c90ce57f363df00460cb1879d5d97b9aa6376b0f
   catalog/domains/vet-core/data/overview.yaml: sha256:a283ac0d1d4fdd94be732d77917f2f7eb111b557762f8843d5469512ba2c42a2
   catalog/domains/vet-housing/data/overview.yaml: sha256:0aed8124d87fd42f407828bd18f4e7866b0834ff1461656761f2f602fc004c1e
@@ -85,7 +85,7 @@ generated_from:
   catalog/purposes/vet-portal-messages/purpose.yaml: sha256:1b828016fa21a360302abb350d937b10d818c29ad3c82e7b78de490ee682b7de
   catalog/purposes/vet-portal-messages/material/source/ddl.sql: sha256:6a40ead78789cf1246d000bf8238913f13dde485627c4c50b48ca2bdc45d9bd0
   player/partners.md: sha256:3bfa9368ffa48d73eeeeac91188c06d83eb322ea1f240d262353680c4b081740
-  gm/data-register.yaml: sha256:d0e59ae604d01600468aab7f7966d3c8a87f3394dd98df3c3afc94d178e8b010
+  gm/data-register.yaml: sha256:bf4f9bd9aeb51e5c8bc59e680fa5c550fbceffca5349fbff57815213115f92fa
   gm/answer-key.yaml: sha256:e7a34999256fae05265694667d582ba8aa822e09ae751a32a74c58f7cbbe1e48
   player/story.md: sha256:d1e5618422eed073bf17afabff066eab1991238a69ab21f292979a0ae139d521
 header:
@@ -253,7 +253,7 @@ entries:
   tasks:
   - task: the nightly base backup of records' databases to Cold Storage
     when: 30 3 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the nightly base backup of records' databases to Cold Storage
     source: crontab
   - task: portal.sessions.purge
@@ -267,7 +267,7 @@ entries:
   - kind: wal-archive
     line: WAL archived to Cold Storage, segment by segment
   - kind: base-backup
-    line: a base backup each night at 03:30 UTC to Cold Storage
+    line: a base backup each night at 03:30 ({{customer_timezone}}) to Cold Storage
   - kind: check
     line: the health page checks at 06:30 UTC that last night's base backup is in Cold Storage
 - node: standby
@@ -388,7 +388,7 @@ entries:
   tasks:
   - task: the nightly base backup of lab's databases to Cold Storage
     when: 45 3 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the nightly base backup of lab's databases to Cold Storage
     source: crontab
   - task: lab-critical-calls
@@ -400,7 +400,7 @@ entries:
   - kind: wal-archive
     line: WAL archived to Cold Storage, segment by segment
   - kind: base-backup
-    line: a base backup each night at 03:45 UTC to Cold Storage
+    line: a base backup each night at 03:45 ({{customer_timezone}}) to Cold Storage
   - kind: check
     line: the health page checks at 06:30 UTC that last night's base backup is in Cold Storage
 - node: machines
@@ -496,7 +496,7 @@ entries:
   tasks:
   - task: the nightly base backup of machines' databases to Cold Storage
     when: 0 4 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the nightly base backup of machines' databases to Cold Storage
     source: crontab
   - task: vitals-partitions
@@ -516,7 +516,7 @@ entries:
     source: pg_cron
   backups:
   - kind: base-backup
-    line: a base backup each night at 04:00 UTC to Cold Storage (no WAL archive)
+    line: a base backup each night at 04:00 ({{customer_timezone}}) to Cold Storage (no WAL archive)
   - kind: check
     line: the health page checks at 06:30 UTC that last night's base backup is in Cold Storage
 - node: pms
@@ -527,7 +527,7 @@ entries:
   description: The practice software, from its vendor, for the record, the agenda, the ward screens and
     the portal's desk.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.4.0
+  applications: the scheduler (gm-scheduler) 0.5.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (96M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -557,17 +557,17 @@ entries:
   tasks:
   - task: administrations-round
     when: 0 2,6,10,14,18,22 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the ward round every four hours: the doses due given, the next round''s doses planned'
     source: jobs
   - task: prescriptions-expire
     when: 15 0 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the night's expiry of prescriptions not dispensed in time
     source: jobs
   - task: rota-publish
     when: 0 12 * * 5
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the Friday rota: the seventh week ahead planned, the week after next published, its machine
       and theatre blocks booked'
     source: jobs
@@ -582,7 +582,7 @@ entries:
   description: The laboratory's information system, from its vendor, for the bench, the analysers, the
     results and the quality control.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.4.0
+  applications: the scheduler (gm-scheduler) 0.5.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -604,37 +604,37 @@ entries:
   tasks:
   - task: lab-qc-morning
     when: 45 6 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: every analyser's quality control before the bench opens
     source: jobs
   - task: lab-qc-night
     when: 15 21 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the on-call analysers' quality control before the night
     source: jobs
   - task: lab-release-round
     when: 0 11 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the pathologist''s round: validated results released, completed orders closed, charges billed'
     source: jobs
   - task: lab-release-round-14
     when: 0 14 * * 1,2,3,4,5,6
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the pathologist's early afternoon round, Monday to Saturday, as the late morning one
     source: jobs
   - task: lab-release-round-18
     when: 0 18 * * 1,2,3,4,5,6
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the pathologist's evening round, Monday to Saturday, as the late morning one
     source: jobs
   - task: lab-samples-dispose
     when: 0 6 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: samples past their keeping date disposed of as clinical waste
     source: jobs
   - task: lab-identity
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the centre's new orders completed with the animal's identity, from the clinic's lookup API
     source: jobs
   backups:
@@ -647,7 +647,7 @@ entries:
   activity: '[Node health](/grafana/d/node-health/node-health?var-node=ward&from=now-6h&to=now)'
   description: The ward service, from its vendor, which drives the displays on every box and stall.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.4.0
+  applications: the scheduler (gm-scheduler) 0.5.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -675,7 +675,7 @@ entries:
   description: The machines' feeds, from their vendors, for the imaging machines, the monitors and the
     biomedical equipment.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.4.0
+  applications: the scheduler (gm-scheduler) 0.5.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -703,19 +703,19 @@ entries:
   tasks:
   - task: mach-identity
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: new imaging worklist entries completed with the animal's and its owner's identity, from the
       clinic's lookup API
     source: jobs
   - task: mach-census
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the animals in hospital copied to the monitoring census from the clinic's lookup API, intensive
       care sessions opened and closed
     source: jobs
   - task: vitals-chart
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the anaesthesia and intensive care charts summarised from the monitors' readings
     source: jobs
   backups:
@@ -806,7 +806,7 @@ entries:
   description: The centre's integration jobs, for the lab orders and results, the send-outs, the other
     centres, the notifications, the imaging orders, the portal and the archive.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.4.0
+  applications: the scheduler (gm-scheduler) 0.5.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (96M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -901,21 +901,21 @@ entries:
   tasks:
   - task: post-lab-orders
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the analysis requests still requested whose consultation has closed, grouped by consultation
       and priority, each group posted as one order keyed C-(consultation)-(priority), and in one transaction
       after the calls the attempts recorded and the answered groups' requests sent
     source: purpose
   - task: fetch-lab-results
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the centre's tests released, not performed or cancelled since the watermark less a margin, read
       from lab-api's feed, each request copied once and moved to resulted or cancelled, the watermark
       advanced, and the requests unanswered past turnaround plus two hours escalated once
     source: purpose
   - task: deliver-practice-results
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the practices' deliveries due (an interim on a several-test order's first release, the final
       at its completion, one per amendment) with no acknowledged attempt, each posted to its own account's
       callback under its delivery_key, four at a time, an attempt five minutes after the last at most
@@ -923,7 +923,7 @@ entries:
     source: purpose
   - task: send-outs
     when: 0 16 * * 1,2,3,4,5
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the day''s send-outs: each test routed out whose sample is received and which has no send-out
       yet packed (a lab_send_outs row, its send_key one per test, a sent-out sample event) and posted
       to the external lab with the catalogue''s fields only, the external accession and due time kept
@@ -931,7 +931,7 @@ entries:
     source: purpose
   - task: chase-send-outs
     when: '*/15 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'acting 08:00 to 19:59 Monday to Saturday in the lab''s local time only (every 15 minutes, returning
       at once outside, spec D436): the send-outs not accepted posted again with their send_key, escalated
       once from 19:45 on their packing day; the accepted ones unanswered a working day past their due
@@ -939,7 +939,7 @@ entries:
     source: purpose
   - task: sync-exchanges
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the outbound requests not yet sent (POST /exchanges to the centre's hostname, with the animal's
       identity, its record's summary and its current owner's name and contact; sent once the call returns
       2xx), the inbound answers and reports not yet posted (POST /exchanges/{key}/answer and /report),
@@ -948,14 +948,14 @@ entries:
     source: purpose
   - task: chase-exchanges
     when: 0 9 * * 1,2,3,4,5
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'on working days, the outbound requests sent and unanswered: a working day after sending resent
       once with the same exchange_key, two working days after sending one ops.incidents row (kind unanswered,
       ref the key), once; each resend one ops.exchange_messages row, and one ops.runs row.'
     source: purpose
   - task: notify-vet
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the notifiable diagnoses (suspected or confirmed) recorded since the vet watermark with no notification,
       posted to the authority keyed vet- and the diagnosis id, with the disease, species, holding or keeper's
       name and address, the vet and the date, one ops.notifications row each; the unreferenced ones of
@@ -963,20 +963,20 @@ entries:
     source: purpose
   - task: notify-lab
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the lab's notifications not yet notified, every customer's, posted keyed lab- and the notification's
       id, one ops.notifications row each, the retries as notify-vet's; a referenced one's notified_at,
       channel and authority_ref written back; one ops.runs row.
     source: purpose
   - task: escalate-notifications
     when: '*/15 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'in each database, the notifications with no reference past their deadline, or rejected, and
       no incident: one ops.incidents row each, once; one ops.runs row in each database.'
     source: purpose
   - task: check-in
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the consultation bookings arrived since its watermark (less ten minutes) with no consultation
       carrying their id: each consultation opened in the core (scheduled, the booking''s section, its
       allocated vet, started at the arrival, booking_id), its ops.booking_consultations row, the run''s
@@ -984,7 +984,7 @@ entries:
     source: purpose
   - task: book-requests
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the imaging requests recorded since its watermark with no live booking, each booked on its study's
       machine by sched_free_slots (an urgent one at the machine's first free slot, a routine one within
       two working days); the inbound examinations accepted since then, booked as 28 000 + the exchange
@@ -993,13 +993,13 @@ entries:
     source: purpose
   - task: cancel-deceased
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the animals recorded died since its watermark: their future bookings still booked cancelled
       (reason deceased), the release trigger freeing their slots, with the run''s row.'
     source: purpose
   - task: post-imaging-orders
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the imaging requests still requested whose consultation has closed: one worklist entry each
       in pacs (accession I-4711 for request 4711, ids and the study''s procedure only, ON CONFLICT (accession)
       DO NOTHING) with the run''s ops.runs row there, committed first; then the requests sent in clinic
@@ -1007,7 +1007,7 @@ entries:
     source: purpose
   - task: fetch-imaging-reports
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: from pacs, the finals signed and the entries cancelled since their watermarks (less ten minutes);
       in one clinic transaction each final's copy in ops.imaging_results and its request resulted, each
       cancelled entry's request cancelled, each sent request past its turnaround with no final one ops.incidents
@@ -1015,7 +1015,7 @@ entries:
     source: purpose
   - task: ship-partitions
     when: 40 0-5 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'for vitals (vitals) and machine-readings (biomed), each day partition older than the window
       read from the settings: for the readings the day''s mach_readings_daily first, committed; the rows
       as NDJSON posted to cold storage''s POST /shipments (shipment id the type and the day, the same
@@ -1025,7 +1025,7 @@ entries:
     source: purpose
   - task: sync-portal-identity
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'from clinic, since the watermark (less two minutes): the owners registered, an account invited
       each with its invitation queued (random one-time link, kept hashed), an owner with an account never
       touched; the animals registered or dead, the ownerships started or ended, the herds whose keeper
@@ -1034,7 +1034,7 @@ entries:
     source: purpose
   - task: publish-records
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'from clinic, the consultations signed and the stays ended since the watermark: a document each,
       version 1 (C- or S- and the record''s id), its body the diagnoses'' labels and the prescriptions,
       or the stay''s dates and outcome, no free text; a document already published skipped by its reference
@@ -1042,7 +1042,7 @@ entries:
     source: purpose
   - task: publish-results
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'from lab, account 1''s order tests released and their results amended since the watermark:
       a document (T- and the test''s id) at the release (the values in force), a new version at each amendment,
       the former superseded; the pathologist''s name from clinic''s staff; in one portal transaction with
@@ -1050,7 +1050,7 @@ entries:
     source: purpose
   - task: queue-notices
     when: '*/5 * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the documents published since the watermark (less two minutes): one document-notice queued
       for each account that sees it (the current owner, a keeper granted access now, a herd''s keeper),
       active, its channel not none, once per document and account; in one portal transaction with the
@@ -1058,14 +1058,14 @@ entries:
     source: purpose
   - task: queue-reminders
     when: 0 9 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'at 09:00 local, the domestic animals and horses alive in the copy whose yearly due day is 14
       days ahead, whose current owner''s account is not closed and whose latest reminders event is a grant:
       one reminder per animal and due day, with its withdrawal link; with the run''s row.'
     source: purpose
   - task: send-messages
     when: '* * * * *'
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: the outbox's unsent rows, oldest first (reminders only from 08:00 to 20:00 local, their consent,
       owner, animal and account checked again), each posted to the messaging service with its message
       key, five seconds' timeout; 202 provider_id and sent_at; otherwise the attempt counted and retried
@@ -1084,7 +1084,7 @@ entries:
     use, the working time, the head office's figures and the practices' statements.
   site: the off-site room, at Lowmoor
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.4.0
+  applications: the scheduler (gm-scheduler) 0.5.0
   sizing: CPU 0.25 (0.1 reserved), memory 256M (192M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -1120,13 +1120,13 @@ entries:
   tasks:
   - task: copy-notifications
     when: 15 2 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'yesterday''s notifications (the customer''s local date), both databases, not yet copied: one
       regulatory_submissions row each in office (kind notifiable-disease), and one runs row.'
     source: purpose
   - task: feed-medicines-register
     when: 30 1 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'yesterday''s supplies (the customer''s local date): each dispensing and each dose given, with
       the product, its form and authorisation number, the batch, the quantity, the recipient (the owner''s
       name and address for a dispensing, the centre for a dose given) and the prescribing vet, read on
@@ -1134,40 +1134,40 @@ entries:
     source: purpose
   - task: feed-controlled-drugs
     when: 45 1 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: yesterday's movements of controlled medicines (dispensings and doses given, out of their batches;
       meds.controlled.read), one controlled_movements row each, once a day; one runs row.
     source: purpose
   - task: close-medicines-register
     when: 0 3 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'run daily, acting on the 1st only (the customer''s local date; any other day writes nothing):
       the past month''s extract from the register, per product its lines, quantity and checksum (meds.close.compute),
       once a month; one runs row.'
     source: purpose
   - task: balance-controlled-drugs
     when: 15 3 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'run daily, acting on the 1st only: each controlled batch''s past month, the opening (the previous
       closing, else the quantity received), the month''s movements and the closing (meds.balance.compute),
       signed by the centre''s senior vet, once a month; one runs row.'
     source: purpose
   - task: inventory-controlled-drugs
     when: 30 3 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'run daily, acting on 1 January only: each controlled batch''s stock at the year''s start, December''s
       closing (meds.inventory.compute), once a year; one runs row.'
     source: purpose
   - task: feed-antimicrobial-use
     when: 0 2 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'yesterday''s use of antimicrobials (the customer''s local date), doses given and dispensings,
       per species and ATCvet code, a herd treatment under its herd''s species: doses, dispensings, quantity,
       animals and herds treated (amu.feed.read on the standby), once a day; one runs row.'
     source: purpose
   - task: report-antimicrobial-use
     when: 0 4 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'run daily, acting on 15 January only (the customer''s local date; any other day writes nothing):
       last year''s report for each species due that day, summed from the daily rows (amu.report.compute),
       posted to the authority''s POST /amu-reports (up to three attempts); acknowledged, its reference
@@ -1175,7 +1175,7 @@ entries:
     source: purpose
   - task: feed-working-time
     when: 30 9 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'the shifts that started yesterday (the customer''s local date), every night shift clocked out
       by 09:30: per staff member the shifts, planned hours (on call excluded), hours worked as clocked
       (on call its call-out only), night hours, call-outs (worktime.feed.read, as sched_reports, the names
@@ -1184,14 +1184,14 @@ entries:
     source: purpose
   - task: close-working-time
     when: 0 5 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'run daily, acting on the 1st only (the customer''s local date; any other day writes nothing):
       each staff member''s past month from the daily rows, hours, night hours, call-outs, breaches, and
       the weekly average over the last four months (worktime.close.compute); one runs row.'
     source: purpose
   - task: feed-daily-figures
     when: 30 0 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'yesterday''s figures (the customer''s local date), one row per section and measure: per section
       of the centre the consultations begun per kind, the stays admitted and ended, the stays, the units
       occupied and the units in service at the day''s closing midnight (figures.feed.read on the standby);
@@ -1200,7 +1200,7 @@ entries:
     source: purpose
   - task: send-monthly-figures
     when: 0 5 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'run daily, acting on the 1st to the 5th only (the customer''s local date; any other day writes
       nothing): the past month''s figures per section and measure, summed from the daily rows (the turnaround
       the median of its days'', figures.send.compute) on its first run and kept, posted to the head office''s
@@ -1210,7 +1210,7 @@ entries:
     source: purpose
   - task: feed-lab-charges
     when: 30 2 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'yesterday''s charge events of the practices'' accounts (the customer''s local date): each charge
       made billable that day (its release''s date) and each voided that day, with its order, test, kind,
       amount, the order''s patient reference and client surname (charges.feed.read on the lab), once a
@@ -1218,7 +1218,7 @@ entries:
     source: purpose
   - task: close-lab-statements
     when: 0 4 * * *
-    zone: UTC
+    zone: '{{customer_timezone}}'
     what: 'run daily, acting on the 1st only (the customer''s local date; any other day writes nothing):
       each practice account''s statement for the past month from the feeder''s lines (charges.close.compute):
       the billable lines summed, less the month''s voids of charges stated, the bracket by the total (3

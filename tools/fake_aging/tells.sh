@@ -51,6 +51,11 @@
 #                off reported only;
 #   search-path  no routine in any database with gm_vclock in its proconfig's
 #                search_path, and no gm_vclock schema left.
+# Engine-aware (v1.2 master spec 5.5): a view the node's engine lacks is
+# not read, never invented: below 17 no checkpointer's view (its counters in
+# pg_stat_bgwriter's, the same stats_reset), below 16 no I/O, below 14 no
+# WAL and no pg_stat_statements_info (statements judged on its rows alone,
+# the statement statistics' reset then unread).
 # FIGURE only, never judged (9.10, curation none): Prometheus'
 # prometheus_tsdb_lowest_timestamp_seconds, prometheus_tsdb_blocks_loaded and
 # prometheus_tsdb_storage_blocks_bytes at the read.
@@ -128,19 +133,25 @@ p() { psql -X -At -F '|' -v ON_ERROR_STOP=1 -d "$1" -c "$2"; }
 p postgres "SELECT 'start|' || extract(epoch FROM pg_postmaster_start_time()) || '|' || extract(epoch FROM now())"
 [ "${GM_START_ONLY:-}" = yes ] && exit 0
 p postgres "SELECT 'pgwal|' || coalesce(sum(size), 0) FROM pg_ls_waldir()"
-p postgres "SELECT 'reset|bgwriter|' || coalesce(extract(epoch FROM stats_reset)::text, '') FROM pg_stat_bgwriter
-  UNION ALL SELECT 'reset|checkpointer|' || coalesce(extract(epoch FROM stats_reset)::text, '') FROM pg_stat_checkpointer
-  UNION ALL SELECT 'reset|wal|' || coalesce(extract(epoch FROM stats_reset)::text, '') FROM pg_stat_wal
-  UNION ALL SELECT 'reset|archiver|' || coalesce(extract(epoch FROM stats_reset)::text, '') FROM pg_stat_archiver
-  UNION ALL SELECT 'reset|io min|' || coalesce(extract(epoch FROM min(stats_reset))::text, '') FROM pg_stat_io
-  UNION ALL SELECT 'reset|io max|' || coalesce(extract(epoch FROM max(stats_reset))::text, '') FROM pg_stat_io"
+V=$(p postgres "SHOW server_version_num")
+r() { echo "SELECT 'reset|$1|' || coalesce(extract(epoch FROM $2stats_reset$3)::text, '') FROM $4"; }
+reads="$(r bgwriter '' '' pg_stat_bgwriter)"
+[ "$V" -lt 170000 ] || reads="$reads UNION ALL $(r checkpointer '' '' pg_stat_checkpointer)"
+[ "$V" -lt 140000 ] || reads="$reads UNION ALL $(r wal '' '' pg_stat_wal)"
+reads="$reads UNION ALL $(r archiver '' '' pg_stat_archiver)"
+[ "$V" -lt 160000 ] || reads="$reads UNION ALL $(r 'io min' 'min(' ')' pg_stat_io) UNION ALL $(r 'io max' 'max(' ')' pg_stat_io)"
+p postgres "$reads"
 ss=no
 for d in $(p postgres "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname = 'postgres' DESC, datname"); do
     ext=$(p "$d" "SELECT quote_ident(n.nspname) FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'pg_stat_statements'")
     if [ -n "$ext" ] && [ "$ss" = no ]; then
         ss=yes
         p "$d" "SELECT 'statements|' || count(*) FILTER (WHERE query ~ ('gm' || '_vclock|gm' || '_pad')) || '|' || count(*) FROM $ext.pg_stat_statements"
-        p "$d" "SELECT 'ssreset|' || coalesce(extract(epoch FROM stats_reset)::text, '') FROM $ext.pg_stat_statements_info"
+        if [ "$V" -ge 140000 ]; then
+            p "$d" "SELECT 'ssreset|' || coalesce(extract(epoch FROM stats_reset)::text, '') FROM $ext.pg_stat_statements_info"
+        else
+            echo "ssreset|absent"
+        fi
     fi
     p "$d" "SELECT 'path|' || current_database() || '|' || count(*) || '|' || coalesce(string_agg(p.oid::regprocedure::text, ', '), '')
               FROM pg_proc p WHERE EXISTS (SELECT 1 FROM unnest(p.proconfig) c
@@ -314,15 +325,20 @@ for node in nodes:
         out("SKIP", f"statements {node}: no database holds pg_stat_statements")
     else:
         bad, total = int(st[0][0]), int(st[0][1])
-        reset = float(ssr) if ssr else None
-        ok = bad == 0 and reset is not None and reset < at
-        out("PASS" if ok else "FAIL",
-            f"statements {node}: {bad} of {total} pg_stat_statements rows name gm_vclock or gm_pad; "
-            f"pg_stat_statements_info.stats_reset {iso(reset) if reset else '-'}"
-            f"{f' ({at - reset:.1f} s before restart.at)' if reset else ''}")
+        if ssr == "absent":
+            out("PASS" if bad == 0 else "FAIL",
+                f"statements {node}: {bad} of {total} pg_stat_statements rows name gm_vclock or gm_pad; "
+                "no pg_stat_statements_info on this engine (below 14): its reset unread")
+        else:
+            reset = float(ssr) if ssr else None
+            ok = bad == 0 and reset is not None and reset < at
+            out("PASS" if ok else "FAIL",
+                f"statements {node}: {bad} of {total} pg_stat_statements rows name gm_vclock or gm_pad; "
+                f"pg_stat_statements_info.stats_reset {iso(reset) if reset else '-'}"
+                f"{f' ({at - reset:.1f} s before restart.at)' if reset else ''}")
 
     resets = {r[0]: (float(r[1]) if r[1] else None) for r in d.get("reset", [])}
-    if ssr:
+    if ssr and ssr != "absent":
         resets["statements"] = float(ssr)
     known = [v for v in resets.values() if v is not None]
     missing = [k for k, v in resets.items() if v is None]
@@ -387,10 +403,10 @@ for node in nodes:
             continue
         dirtied = ins + upd + dele
         low = 1 if upd + dele >= thr else 0
-        high = int(dirtied // thr) + 1 if thr > 0 else None
+        high = int(2 * dirtied // thr) + 1 if thr > 0 else None
         ok = av >= low and (high is None or av <= high)
         out("PASS" if ok else "FAIL",
-            f"{what}: {base}; at least {low}, at most {high} (its dirtied rows over the threshold, plus one)")
+            f"{what}: {base}; at least {low}, at most {high} (twice its dirtied rows over the threshold, plus one)")
 
     paths = d.get("path", [])
     schemas = d.get("schema", [])

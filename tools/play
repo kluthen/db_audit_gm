@@ -48,9 +48,9 @@ if [ "$branch" = dev ] && [ -z "$dev" ]; then
 fi
 
 # The GM's own skills (capture W2 item 3): its four workflow skills and its
-# four helpers. Every other skill its session would load is turned off.
+# five helpers (control-panel from v1.2). Every other skill its session would load is turned off.
 gm_skills='game-master-setup game-master-restart game-master-evaluation game-master-feedback
-scenario-format scenario-document data-register network-overview'
+scenario-format scenario-document data-register network-overview control-panel'
 gm_settings=.claude/game-master.settings.json
 
 # Writes $gm_settings (master spec 7.6): every skill name found under the

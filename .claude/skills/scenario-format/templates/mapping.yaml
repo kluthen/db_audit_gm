@@ -1,0 +1,36 @@
+# mapping/v<n>.yaml: a schema mission's mapping source, one per version,
+# numbered from v1 without a gap (v1.2 master spec 8.3; capture W3 §16.1 of
+# specs/versions/v1.2/panel-interfaces.md, spec D797). A schema-mapping
+# change of the answer key needs mapping/v1.yaml.
+#
+# It holds the players' columns (old_field, old_type, new_field, new_type,
+# notes) and GM-only keys, marked "GM-only" below, never rendered.
+# `gmctl mapping render <scenario>` writes its handout: v1 to
+# player/mapping-v1.md (the bastion's seed file mapping-v1.md), each later
+# one to player/scheduled/mapping-v<n>.md, delivered by a scheduled handout
+# of scenario.yaml. A handout is never edited by hand; its last line is the
+# digest of this file, and the loader refuses a stale one.
+databases: {from: <shop_legacy>, to: <shop>}   # GM-only: the legacy database (on the
+                                    # change's from.node) and the target one (on its to.node)
+tables:                             # one entry per legacy table
+  <orders>:                         # the legacy table's name
+    new_table: <sales.orders>       # <schema.table>, or null: the table is dropped
+    key: [<order_id>]               # optional, GM-only: the new columns ordering the checksums;
+                                    # default the target's primary key
+    rows:                           # one per column mapped; may be [] on a dropped table
+      - old_field: <placed>         # the legacy column, or null (a column added)
+        old_type: <text>            # its type, or null
+        new_field: <placed_at>      # the target column, or null (a column dropped)
+        new_type: <timestamptz>     # its type, or null
+        notes: <dd/mm/yyyy hh:mi, customer time>   # the players' note; may be ""
+        sql: <to_timestamp(placed, 'DD/MM/YYYY HH24:MI')>   # optional, GM-only: the
+                                    # expression over the legacy row the reference migration
+                                    # writes; default <old_field>::<new_type>
+added_tables:                       # optional, GM-only: target tables with no legacy one, filled
+                                    # by one SELECT of its rows' sql, no FROM, the legacy tables
+                                    # visible through the search path
+  <sales.settings>:
+    key: [<name>]                   # optional: as a table's key
+    rows:                           # each with its sql; old_field null
+      - {old_field: null, old_type: null, new_field: <name>, new_type: <text>,
+         notes: <"">, sql: <"'currency'">}

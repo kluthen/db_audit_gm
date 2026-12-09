@@ -7,7 +7,8 @@ spec, no build plan and no release gate of its own: v1.0 is reached
 through v0.1 to v0.7 (below), with the bastion's open access and the
 game assistant's revision built on `dev` after v0.7 (D675, D676). Its
 gating checks are carried to v1.1's release gate, not waived
-([what its open items become](#what-its-open-items-become)). Its
+([what its open items become](#what-its-open-items-become)); *after
+v1.1's release, on 2026-12-07, the owner dropped them (D838)*. Its
 milestone archive runs after the junior week, which ends on Friday
 2026-11-27: [gating-junior-week.md](gating-junior-week.md) and
 [junior-week-notes.md](junior-week-notes.md) stay live until the week's
@@ -116,7 +117,7 @@ game mode (v0.7). Each version's own notes are on its page.
 
 **Known limits at the release**:
 
-- No release gate ran: the gating list, the junior week's rows and the
+- No release gate ran (the list dropped on 2026-12-07, D838): the gating list, the junior week's rows and the
   separate session's items are v1.1's release gate's now (D674; below).
 - Open access opens the bastion to anyone who reaches its ports, before
   the hand-over too (O329, closed by D686: accepted on the trust line;
@@ -190,7 +191,10 @@ Nothing is waived. What v1.0's page left open, at the release (D674):
   [gating-junior-week.md](gating-junior-week.md) 4.1, and what it
   leaves (its section 6) is a separate session before that gate. O306,
   O310 and O312 stand as written; O311 (whether the week counts as the
-  aged run) is now asked of v1.1's gate.
+  aged run) is now asked of v1.1's gate. *2026-12-07, after v1.1's
+  release:* v1.1's gate ran none of it, and the owner dropped the list
+  (D838); no later gate owes it, and O305, O306 and O310–O312 are
+  closed.
 - **The gaps above**: multi-host is in (v0.3, D128); aging is in (v0.3,
   v0.6). Generating scenarios (D248) got no build of its own: the GM
   generates from a brief with the skills v0.5 to v0.7 shipped, as the
