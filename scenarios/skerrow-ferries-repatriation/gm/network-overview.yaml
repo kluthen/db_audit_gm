@@ -6,7 +6,7 @@
 generated_from:
   scenario.yaml: sha256:90669b37e38f54ad54b5cc398b4be6ae56d4b2663bbcbb98edac839cb4a2b5f9
   nodes/bookings/postgresql.conf: sha256:0d0e1e14684a0d11c7077a25c2b4ee40b5d81e3d843f67a0a16e86030b98f57b
-  data/bookings.sql: sha256:3abff32d220e5cc7ba708822af5a13b3f5c8a0231001c0223ef8b62da4cd8e6e
+  data/bookings.sql: sha256:98da9861159bed874b909f9188a65c72551c83de6d7c7bf3a4bf54f6a7533ec0
   nodes/bookings-home/postgresql.conf: sha256:e50a9a9066ee3a509570c9c216d68802f2853a3db9861d3f2e4334e399d2c8a1
   nodes/bookings-home/crontab: sha256:e835da6463088387cf5951224b920d4e0ffd9c52b9c46413ea26716a69f1546c
   nodes/booking-app/jobs.yaml: sha256:9fb51d19baec65acde14c51fa29015dcdef1fa3613bda695956e2a682e29f958
