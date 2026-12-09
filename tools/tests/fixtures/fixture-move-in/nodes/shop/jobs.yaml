@@ -1,0 +1,4 @@
+# Fixed-time operations of Hartleaf Teas' order site, in scenario time
+# (master spec 7.1; template: .claude/skills/scenario-format/templates/jobs.yaml):
+# none, the order site and the reporting tool run as streams.
+jobs: []
