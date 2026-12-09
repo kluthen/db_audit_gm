@@ -268,3 +268,68 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 ### G4 passed (with the length miss above)
 
 Both plays were valid and evaluated, and each play's time, verdict, downtime and checks are recorded above. Item 11 is met. Play 2 ran over 30 min, so that goes to the owner.
+
+### Wave 3 gate: passed (2026-12-09)
+
+- Run on v1.3-w3 under the Docker lock, 05:52–06:30Z. No brick changed in wave 3, so no image build and no G3 check.
+- First run: 11 steps green (scheduler units 229 s; static sh -n 458 files, perl -c 27, py_compile 516, 0 errors; managed 451 s; request 292 s; panel 397 s; fault engines 19/13 move; change-docker; smoke via `tools/play gm --dev`). Two failures:
+  - Unit suite: two `test_clinic_front` tests. The clinic fixtures still carried aldermoor's old UTC backup label after 4443f576's overview regeneration. Fixed in ad8f2881: the fixtures were regenerated, and one comparison now applies `handed_over()` to both sides (same strictness). Full suite afterwards: 2393 tests OK, 26 skipped.
+  - Provider stack test: the failing-resize rollback reported "internal error". This was a flake. The Docker daemon was upgraded and restarted from another shell at 07:15 CET, during the rollback's health wait. A rerun alone, under the same lock, passed every check (game v11test-provider-8lsymq, 268 s), with clean teardown. It showed a real gap: a change cut short by a Docker error stays "modifying" until the provider restarts. Filed as ISS-021 (ce31178c), not fixed, because the spec doesn't say what outcome a Docker outage mid-change should report.
+- Issues filed during the wave's G4 and gate: ISS-015 to ISS-021.
+- `doc-ids compare dev v1.3-w3`: 0 collisions.
+- Wave figures: 14 agents, 964 tool calls, 136.5M tokens in / 545k out, max context 320k, $56.46 at API prices.
+  - **Over 300k:** chunk 9's coding-leader (fixture move-in) reached 320k context over 174 calls. It wasn't rotated at around 100 calls, because it was finishing a single fixture and its checks. Next wave, rotate at the WIP point even mid-fixture.
+
+#### v1.3 wave 3
+
+- Time: 2026-12-08 21:38 → 2026-12-09 07:48 (10h09)
+- Agents: 14 · tool calls: 964 · model turns: 982
+- Tokens in: 136.5M (fresh 2k, cache write 3.6M, cache read 132.9M) · out: 545k
+- Max context: 320k (coding-leader: v1.3 w3 chunk 9 fixture move-in)
+- Cost: $56.46 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: 2bf08baf, bfd63e33, 7b4782c0, a5c7b3b2, a63c810f, ae6c5df5
+
+#### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 6 | 593 | 94.9M | 330k | $35.35 | 63% | 320k |
+| coding-executor | 3 | 189 | 20.5M | 95k | $8.27 | 15% | 215k |
+| driver (top level) | 1 | 64 | 11.1M | 47k | $5.74 | 10% | 223k |
+| spec-writer | 2 | 67 | 6.3M | 46k | $3.75 | 7% | 157k |
+| general-purpose | 2 | 51 | 3.6M | 28k | $3.36 | 6% | 98k |
+
+#### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 1 | 117 | 19.0M | 62k | $7.36 | 13% | 244k |
+| 9 | 1 | 174 | 35.6M | 99k | $10.55 | 19% | 320k |
+| 10 | 4 | 303 | 42.1M | 180k | $18.57 | 33% | 270k |
+| 11 | 1 | 27 | 1.6M | 11k | $0.78 | 1% | 70k |
+| outside chunks |  |  |  |  | $19.19 | 34% |  |
+
+#### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 15 | 2% |  | 13k |
+| doc-get | 7 | 1% |  | 20k |
+| plan | 44 | 5% | 9 | 81k |
+| spec | 66 | 7% | 4 | 340k |
+| other docs | 295 | 31% | 51 | 1.1M |
+| source | 158 | 16% | 23 | 338k |
+| checks | 1 | 0% |  | 2k |
+| git | 49 | 5% |  | 68k |
+| shell other | 298 | 31% | 32 | 551k |
+| skills | 5 | 1% |  | 167 |
+| other files | 8 | 1% | 2 | 3k |
+| other tools | 18 | 2% |  | 854 |
+
+#### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.3 w3 chunk 9 fixture move-in | 174 | 320k | $10.55 |
+| coding-leader | v1.3 w3 chunk 10 skerrow example | 101 | 270k | $7.66 |
+| coding-leader | v1.3 w3 chunk 8 skills | 117 | 244k | $7.36 |
+| driver (top level) | driver session 83af7494 | 64 | 223k | $5.74 |
+| coding-executor | v1.3 w3 gate fixes after G4 | 112 | 215k | $4.86 |
+(! = over 300k tokens of context)
