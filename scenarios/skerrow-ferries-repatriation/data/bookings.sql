@@ -6,11 +6,19 @@
 -- gmctl load-data streams this file into
 --   psql -X -q -v ON_ERROR_STOP=1 -d postgres
 -- run as the postgres OS user, with :'load_epoch' the load's one reference
--- moment (never now()); the file creates its own roles and database. Then
+-- moment (never now()) and :'customer_timezone', the company's zone
+-- (Etc/GMT-2 for UTC+2; scenario-format, load-data's psql variables): the
+-- sailings leave at the company's local hours, stored as timestamptz. The
+-- file creates its own roles and database. Then
 -- load-data makes the master user admin owner of the database and grants it
 -- these roles (v1.1 master spec 7.2). The two application roles log in;
 -- their passwords are the game's secrets, set by load-data, never written
 -- here.
+\if :{?customer_timezone}
+\else
+DO $$ BEGIN RAISE EXCEPTION 'bookings.sql: psql variable customer_timezone is not set '
+                            '(gmctl load-data passes -v customer_timezone=<zone>)'; END $$;
+\endif
 CREATE ROLE skerrow NOLOGIN;        -- owns the tables
 CREATE ROLE booking_app LOGIN;      -- the web booking application (booking-app)
 CREATE ROLE accountant NOLOGIN;     -- the accountant's read access to the sales
@@ -71,12 +79,15 @@ INSERT INTO routes (id, origin, destination, duration_minutes) VALUES
     (6, 'Lunna',     'Skerrow',   35);
 
 -- 3 960 sailings over 360 days, from 300 days before the load to 60 days
--- after it: eleven a day, spread over the six routes and the two boats.
+-- after it: eleven a day, spread over the six routes and the two boats,
+-- from 06:30 to 19:00 in the company's time zone (its local day and hours,
+-- turned back into a timestamptz).
 INSERT INTO sailings (id, route_id, departs_at, vessel, capacity_passengers, capacity_vehicles)
 SELECT g, 1 + (g - 1) % 6,
-       date_trunc('day', :'load_epoch'::timestamptz - interval '300 days')
+       (date_trunc('day', (:'load_epoch'::timestamptz AT TIME ZONE :'customer_timezone')
+                          - interval '300 days')
          + ((g - 1) / 11) * interval '1 day' + interval '6 hours 30 minutes'
-         + ((g - 1) % 11) * interval '75 minutes',
+         + ((g - 1) % 11) * interval '75 minutes') AT TIME ZONE :'customer_timezone',
        CASE WHEN (g - 1) % 6 < 4 THEN 'MV Skerrow Isle' ELSE 'MV Lunna' END,
        CASE WHEN (g - 1) % 6 < 4 THEN 250 ELSE 120 END,
        CASE WHEN (g - 1) % 6 < 4 THEN 40 ELSE 12 END

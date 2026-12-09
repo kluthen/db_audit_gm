@@ -13,9 +13,11 @@ Times are in Skerrow Ferries' time zone, {{customer_timezone}}.
    it with our Prometheus: both must carry on for the new server. Tarrant
    Booking Systems will freeze, stop and restart the booking application
    on the new server, and take its new password, when you ask them through
-   the control panel. Our contractor's figures for planning the transfer:
-   the database is 12 GiB, and changes by about 0.5 GiB a day. Send us
-   your plan, with what leaving Fogbank costs in transfer and whether
+   the control panel. The board set the transfer's budget on our
+   contractor's planning figures, 12 GiB to move and about 0.5 GiB of
+   changes a day, not measured on the database: price the transfer on
+   them, and tell us if the database says otherwise. Send us your plan,
+   with what leaving Fogbank costs in transfer and whether
    Fogbank's exit waiver applies to us, how you would go back, what you
    did, and what we can then stop paying Fogbank for, with the monthly
    saving.

@@ -80,9 +80,9 @@ This is the company's own documentation, kept by its office. The **Your access**
 - **Users**: none
 - **Third parties**: none
 - **Background tasks**:
-  - `release-holds`, */15 * * * * (UTC): unpaid holds older than thirty minutes released
-  - `daily-manifest`, 30 5 * * * (UTC): the day's crossings and what is sold on them, for the harbour staff
-  - `seats-recount`, */5 * * * * (UTC): the seats and vehicle spaces left on the next two weeks' sailings
+  - `release-holds`, */15 * * * * ({{customer_timezone}}): unpaid holds older than thirty minutes released
+  - `daily-manifest`, 30 5 * * * ({{customer_timezone}}): the day's crossings and what is sold on them, for the harbour staff
+  - `seats-recount`, */5 * * * * ({{customer_timezone}}): the seats and vehicle spaces left on the next two weeks' sailings
 - **Backups**:
   - none: it holds no data of its own
 

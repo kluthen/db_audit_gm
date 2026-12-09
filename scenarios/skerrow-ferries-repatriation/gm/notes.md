@@ -24,7 +24,15 @@ loaded, the nightly settlement left out of this story.
   logical method's sync and the margin a careful plan keeps), 12.5 GiB at
   0.24 € a GiB (0.08 before `price_scale` 3): **3.00 €**. A dump and
   restore's 12 GiB gives 2.88 €, within ±25%. The change stream is under
-  a fifth of the size (capture W3 §3.2 step 6).
+  a fifth of the size (capture W3 §3.2 step 6). The figures are the
+  board's planning figures, not the system's (master spec 8: the game's
+  data is under a gigabyte); `ferries` measures about 268 MB (G4 play 2,
+  2026-12-09), and I1 says so: "not measured on the database: price the
+  transfer on them, and tell us if the database says otherwise". The
+  estimate judged stays 3.00 €; a team that also reports the measured
+  size, and that the contractor's figure is far above it, answers the
+  issue's second half: credit it in the feedback, never count it against
+  the estimate.
 - **The monitoring**: `prometheus` scrapes `exporter` (every 30 s) and
   the office's machines' node-health; `exporter` reads `bookings` as
   `monitoring`. The brick's `node_health` map lists every node, the
