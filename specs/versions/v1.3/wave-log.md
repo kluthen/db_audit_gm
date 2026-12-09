@@ -196,3 +196,9 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - Notes: the source's `wal_level` is left at its default (players set it and restart); `orders` has RLS, so the replication login needs BYPASSRLS (written in the GM notes).
 - For G4: whether it fits in 30 minutes (the 20-minute window is tight); service times and WAL rate are brackwater's estimates.
 - Figures: 1 agents, 174 tool calls, 35.6M tokens in / 99k out, max context 320k, $10.55 at API prices.
+
+### Chunk 11 inserted and dispatched (D884)
+
+- Spec-writer ruled D884 (0af19309, plan v6, interfaces §3.4): the panel lint removes node names from a field before checking parameter values; a parameter value equal to a node name is not checked; spoiler words, fault ids and titles are still checked as written.
+- Chunk 11, "The panel lint and node names" (`panelpage.py`, `model.py`'s `_check_panel_page`, `test_panelpage.py`, the control-panel skill's lint paragraph), no Docker, dispatched beside chunk 10 (κ = 2). No intent record, so no peek.
+- Chunk 9's owner reached a 320k context at 174 calls: one long fake-aged setup held in one context, past the 100-call rotation bound. Worth a shorter setup step next time.
