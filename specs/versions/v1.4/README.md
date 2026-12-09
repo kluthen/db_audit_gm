@@ -1,19 +1,22 @@
 # v1.4 — The PL/pgSQL module
 
 **Register IDs used on this branch (`v1.4-spec`): D756–D758,
-D885–D892, O381 and O382**, from `doc-ids`. D885–D888 were D752–D755 here until
+D885–D892, D900 onward, O381 and O382**, from `doc-ids`. D893–D899 are
+left to v1.3's release gate (branch `v1.3-rg`), which reserved them.
+D885–D888 were D752–D755 here until
 2026-12-09, renumbered when `dev` (v1.3 built) was merged in, since
 `dev` had used D752–D755 for v1.1's G5. O336, raised on
 `research/plpgsql`, closed here. The research's own decisions,
 D734–D739, came with the branch. Each merge into `dev` must still run
 `doc-ids compare`.
 
-Status: **consolidated on 2026-12-02, awaiting the owner's approval.**
-The master spec, its access model and its trap catalogue were written
-on the owner's word ("have the spec writer consolidate these new
-versions", D885), after the owner accepted every recommendation the
-research still held (D886–D888 and D756–D758, closing O336). There is
-no build plan; it waits for the approval and the owner's word.
+Status: **approved by the owner on 2026-12-09** ("specs are approved",
+D900): the master spec, its access model and its trap catalogue,
+D885–D892 and the three readings below; O381 and O382 settled as
+recommended (D901, D902). The documents were written on the owner's
+word ("have the spec writer consolidate these new versions", D885),
+after the owner accepted every recommendation the research still held
+(D886–D888 and D756–D758, closing O336). The build plan comes next.
 
 **Revised on 2026-12-09** after `dev` (v1.3 built, D851's order) was
 merged in: the brick version after v1.3's 0.8.0 and the managed mode's
@@ -57,33 +60,34 @@ panel, one short fixture scenario played through (under thirty
 minutes, minimal environment, fake-aged, no real-aging run), the game
 assistant, security, and the specs and skills.
 
-## For review in context
+## Confirmed with the approval
 
-Master spec 18 sets out three readings the consolidation made of the
-accepted recommendations, to confirm with the approval (the first
-narrowed by O382):
+Master spec 18's three readings of the accepted recommendations,
+approved with it (D900):
 
-1. **plpgsql_check in every image**, inert until created, the option
-   governing the module material, the documentation and the faults
-   (D886, D758): the options model keeps one image per brick (v0.5
-   master spec 7.1).
-2. **Two format additions**: `module_material:` in `domain.yaml` and
-   `purpose.yaml`, `option_present` in `fault.yaml` (D887, D758).
+1. **plpgsql_check in every engine-19 image**, inert until created, the
+   option governing the module material, the documentation and the
+   faults (D886, D758): the options model keeps one image per brick
+   (v0.5 master spec 7.1); engine 19 only (D902).
+2. **One format addition**: `module_material:` in `domain.yaml` and
+   `purpose.yaml` (D887); the faults reuse `requires_option: plpgsql`
+   rather than D758's `option_present` (D901).
 3. **The exporter's reach**: one data source, one database's function
    series (D757).
 
-And two open points, raised at the re-read of 2026-12-09, each with a
-recommendation (master spec 18):
+The two points raised at the re-read of 2026-12-09, settled as
+recommended: **O381** by D901 (`requires_option: plpgsql`, no new
+field); **O382** by D902 (plpgsql_check and the option on engine 19
+only, the loader refusing the option elsewhere).
 
-- **O381**: the existing `requires_option: plpgsql` rather than a new
-  `option_present` field;
-- **O382**: plpgsql_check and the option on engine 19 only, not on
-  v1.2's legacy engine 13.
+Not taken with the approval: an extra trap row, audit triggers on a
+logical-replication target's unpublished tables (D900; master spec 18).
 
 ## Gates before the build plan
 
 1. **The owner's approval** of the master spec, its access model and
-   its trap catalogue, with the three readings above (to do).
+   its trap catalogue, with the three readings above: done 2026-12-09
+   (D900).
 2. **v1.2 and v1.3 built first** (master spec 13; D851): met. v1.2's
    control panel and its `run-job` are on `dev`; v1.3's three waves are
    merged into `dev` (`999183aa`), its release gate running. The build
@@ -107,7 +111,7 @@ an application role.
 
 | Document | What |
 |---|---|
-| [master-spec.md](master-spec.md) | The consolidated deliverable, awaiting approval |
+| [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-12-09 |
 | [access-model.md](access-model.md) | Its access model, a delta on v1.3's: no right added on a self-hosted node; the provider's two new requests |
 | [trap-catalogue.md](trap-catalogue.md) | The module's trap catalogue: security, performance, concurrency, correctness, operations, monitoring blind spots, fixes that collide, and the later traps |
 

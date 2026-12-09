@@ -1,14 +1,16 @@
 # db_audit_gm v1.4 — Master specification: the PL/pgSQL module
 
-Status: **consolidated on 2026-12-02, awaiting the owner's approval.**
+Status: **approved by the owner on 2026-12-09** ("specs are approved";
+spec D900), with its access model and trap catalogue; the two open
+points settled as recommended (D901, D902).
 
 The owner asked for it on 2026-12-02 ("have the spec writer consolidate
 these new versions"), and the same day accepted every recommendation
 the research still held open ("i'll bow to your recomendations"). It is
 consolidated from the research record `specs/research/plpgsql/` and
 the owner's rulings of that day. Every point is stated as fact. Three
-points are the consolidation's own readings of those rulings, set out
-for review in context in section 18.
+points are the consolidation's own readings of those rulings, confirmed
+with the approval (section 18).
 
 Revised on 2026-12-09, after v1.3 (provider moves) was built and merged
 in, as the build order puts v1.3 first: the `postgres` brick version
@@ -152,15 +154,17 @@ It brings:
 - **the module material** of every domain and purpose loaded on that
   node (section 6.2);
 - **the player documentation's module section** (section 8.4);
-- **the faults' precondition**: every fault of the module declares that
-  it needs the option (`option_present: plpgsql`, or the existing
-  `requires_option: plpgsql`, which already does this: open, section
-  18), and `gmctl` refuses a fault instance whose node does not choose
-  the option.
+- **the faults' precondition**: every fault of the module declares
+  `requires_option: plpgsql`, the fault format's existing field, and
+  `gmctl` refuses a fault instance whose node does not choose the
+  option. No new field is added.
+- **on engine 19 only**: the loader refuses the option on a node whose
+  engine is not 19, the module's target; a module on the legacy engine
+  13 comes with the version traps, in an upgrade mission.
 
 It brings **no software and no image change**: plpgsql_check is in
-the `postgres` image whatever the option (section 7.1; on engine 19
-only, or on 13 too, is open, section 18), inert until a `CREATE EXTENSION`,
+the engine-19 `postgres` image whatever the option (section 7.1), inert
+until a `CREATE EXTENSION`,
 as pgaudit is installed in every image and turned on only by a seed.
 Options still change a node's setup at start, never its image.
 
@@ -306,9 +310,9 @@ reads like a plausible change by the customer's developers.
   or the minor after whatever v1.3's release gate last published.
   Every fault pinning the brick gains it, as at 0.8.0.
 - The package is for engine 19, the current engine, the managed
-  mode's engine and the module's target; whether the legacy engine 13's
-  image (and the 13-19 pair image) carries one too is open (section
-  18).
+  mode's engine and the module's target, and only engine 19's image
+  carries it: the legacy engine 13's image and the 13-19 pair image do
+  not (5.2).
 
 ### 7.2 Settings left at upstream's defaults
 
@@ -478,7 +482,7 @@ it. No module fault needs a new injection kind or resolution.
 - **`pg-definer-path-unpinned`** (security; a definer function with no
   pinned `search_path`, with `PUBLIC` keeping `CREATE` on `public`):
   - `applies_to`: `postgres` and `managed-db` (the master user owns
-    definer functions); needs the `plpgsql` option (its field: 18);
+    definer functions); `requires_option: plpgsql`;
   - injection: the function without its `SET` clause, and `CREATE` on
     `public` granted back to `PUBLIC`; parameters: the function, the
     database;
@@ -491,9 +495,8 @@ it. No module fault needs a new injection kind or resolution.
     the function fails.
 - **`pg-etl-swallowed-exceptions`** (data integrity; an ETL function
   with `WHEN OTHERS THEN NULL`, and a few bad rows in its source):
-  - `applies_to`: `postgres`; needs the `plpgsql` option on the
-    purpose's target (its field: 18); the purpose's
-    runner a parameter;
+  - `applies_to`: `postgres`; `requires_option: plpgsql`, on the
+    purpose's target; the purpose's runner a parameter;
   - injection: the handler in the function, and the bad source rows;
   - aging: fake `supported` (the fill runs the ETL, and the missing
     rows are state), no history;
@@ -622,8 +625,9 @@ v1.4 builds after v1.3 (the owner's build order: v1.3, v1.4, v1.5).
 
 ## 15. Skills and documents to update
 
-- `scenario-format`: the `plpgsql` option, `module_material:` in both
-  its forms (6.2), and the faults' option field (18).
+- `scenario-format`: the `plpgsql` option and its engine, `module_material:`
+  in both its forms (6.2), and the module's faults' `requires_option`
+  (5.2).
 - The shop's sales reporting purpose's `gm.md`: its module files in
   the material table (6.2).
 - `game-master-setup`: choosing the module (the brief's request or the
@@ -693,10 +697,9 @@ points marked "(v1.2, v1.3)".
 
 1. **The option**: `postgres` declares `plpgsql`; a node choosing it
    deploys, its module material loaded; a node without it deploys as
-   before, with no module material; `gmctl` refuses a fault needing
-   the option (its field: 18) on a node without the option; with the
-   recommendation of 18's open item 2, the loader refuses the option on
-   a node whose engine is not 19.
+   before, with no module material; `gmctl` refuses a fault with
+   `requires_option: plpgsql` on a node without the option; the loader
+   refuses the option on a node whose engine is not 19.
 2. **The brick**: the version after v1.3's (7.1), with plpgsql_check
    2.11.1 in the image (7.1); its tests pass, v1.3's managed-mode
    tests among them;
@@ -761,41 +764,45 @@ recommendations (2026-12-02)**:
 - **The opt-in**: a `postgres` brick option, per node as the code is,
   rather than a scenario-level flag, one more format field.
 
-**For review in context** (the consolidation's readings of those
-rulings):
+**Confirmed with the approval** (the consolidation's readings of those
+rulings, approved on 2026-12-09, D900):
 
 1. **plpgsql_check whatever the option** (5.2, 7.1). The recommendation
    gave it "with the option"; the options model keeps one image per
    brick, options never changing it. The package is therefore in the
-   image whatever the node's options (which engines' images: open item
-   2 below), inert until created, as pgaudit is, and the option governs the
+   engine-19 image whatever the node's options (engine 19 only: item 2
+   below), inert until created, as pgaudit is, and the option governs the
    module material, the documentation and the faults. The alternative,
    an image variant per option, is new machinery for 800 kB.
-2. **`module_material:` and the faults' option field** (5.2, 6.2): the
-   format additions the option needs; `module_material:` takes a
-   purpose's per-part form as well as a domain's file (6.2); the
-   field's name is open item 1 below.
+2. **`module_material:`** (6.2): the one format addition the option
+   needs; it takes a purpose's per-part form as well as a domain's file
+   (6.2). The faults reuse `requires_option` (item 1 below), so the
+   reading's second addition, `option_present`, is not made.
 3. **The exporter's reach** (10): its series cover one database, the
    one its data source names.
 
-**Open, for the owner with the approval** (raised on 2026-12-09, when
-v1.3 and v1.2 as built were re-read):
+**Settled at the approval** (raised on 2026-12-09, when v1.3 and v1.2
+as built were re-read; settled as recommended):
 
-1. **The fault field.** The fault format already has
+1. **The fault field** (D901). The fault format already has
    `requires_option` (since v0.5: the fault needs its node to choose
    the option, and `gmctl` refuses it otherwise), which is what
-   `option_present` was meant to add. Recommended: the module's faults
-   declare `requires_option: plpgsql`, and no new field (5.2, 11.2, 15,
-   17 item 1; the trap catalogue's introduction). The alternative keeps
-   `option_present` as an alias, two names for one check.
-2. **The legacy engine.** Since v1.2 the brick has two engines, 19 and
-   13 (13 on demand, and a 13-19 pair image for upgrades). Recommended:
-   plpgsql_check in the engine-19 image only, and the loader refusing
+   `option_present` was meant to add. The module's faults declare
+   `requires_option: plpgsql`, and no new field (5.2, 11.2, 15, 17
+   item 1). Rejected: `option_present` as an alias, two names for one
+   check.
+2. **The legacy engine** (D902). Since v1.2 the brick has two engines,
+   19 and 13 (13 on demand, and a 13-19 pair image for upgrades).
+   plpgsql_check is in the engine-19 image only, and the loader refuses
    the `plpgsql` option on a node whose engine is not 19, the module's
    target; a module on 13 comes with the version traps, in an upgrade
-   mission. The alternative installs plpgsql_check for 13 as well,
-   which the module's tests would not cover. Affects 5.2, 7.1, 17
-   items 1 and 2.
+   mission (5.2, 7.1, 17 items 1 and 2). Rejected: plpgsql_check for 13
+   as well, which the module's tests would not cover.
+
+**Not taken**: a further catalogue row, audit triggers on a
+logical-replication target's unpublished tables, was offered with the
+approval and not taken up (D900); section 13's "by logical replication"
+point stands as the module's only word on it.
 
 **Left to the build**:
 

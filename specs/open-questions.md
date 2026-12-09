@@ -664,7 +664,7 @@ v1.3 is archived.
   spec's approval. Refs:
   [v1.3 master spec](versions/v1.3/master-spec.md#64-the-physical-path-that-remains-detected-judged-not-blocked) 6.4.
 
-## v1.4: PL/pgSQL (consolidated)
+## v1.4: PL/pgSQL (approved)
 
 - **O336** (closed by D886–D888 and D756–D758; raised by D734) — v1.4's scope and
   shape: PL-Q4 to PL-Q9 (the players' tools, where the code lives, the
@@ -672,12 +672,12 @@ v1.3 is archived.
   opt-in's form), each accepted as recommended on 2026-12-02; PL-Q1 to
   PL-Q3 closed by D737–D739. Kept here as a closed entry until v1.4's
   archive. Refs: [versions/v1.4/](versions/v1.4/README.md).
-- **O381** (open, for the owner with v1.4's approval; raised 2026-12-09
+- **O381** (closed by D901, 2026-12-09; raised 2026-12-09
   at `dev`'s merge) — The module faults' precondition: the existing
   `requires_option: plpgsql` (recommended, no new field) or D758's
   `option_present`, which duplicates it. Refs:
   [v1.4 master spec](versions/v1.4/master-spec.md) 5.2, 18.
-- **O382** (open, for the owner with v1.4's approval; raised 2026-12-09
+- **O382** (closed by D902, 2026-12-09; raised 2026-12-09
   at `dev`'s merge) — The legacy engine 13 (v1.2): plpgsql_check and
   the `plpgsql` option on engine 19 only, the loader refusing the
   option elsewhere (recommended), or plpgsql_check for 13 too. Refs:

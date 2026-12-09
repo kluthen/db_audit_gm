@@ -53,8 +53,10 @@ v1.0's gating list dropped, goes with v1.0's archive; D839, a change's
 window, with v1.2's. D734 and D735, the roadmap's v1.4 and v1.5; D736
 to D739, D756 to D758 and D885 to D888 (D752 to D755 on branch
 `v1.4-spec` until 2026-12-09, renumbered at the merge of `dev`), v1.4's
-rulings and consolidation, and D889 to D892, its revision for v1.3 as
-built and its review, kept live until v1.4's archive.
+rulings and consolidation, D889 to D892, its revision for v1.3 as
+built and its review, and D900 onward, its approval and build plan,
+kept live until v1.4's archive. D893 to D899 were left on branch
+`v1.4-spec` to v1.3's release gate (branch `v1.3-rg`).
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -1589,3 +1591,20 @@ Take the next number from `doc-ids`; no ID is reused.
   the rest of its material; the database part's node's option governs.
   Purposes have no loader, so the domain form could not apply. Now in:
   [v1.4 master spec](versions/v1.4/master-spec.md) 6.2, 6.3, 15, 16.
+- **D900 (2026-12-09, the owner, "specs are approved"): v1.4 is
+  approved,** its master spec, access model and trap catalogue,
+  D885–D892 with them and master spec 18's three readings; the extra
+  trap row offered with it (audit triggers on a logical-replication
+  target's unpublished tables) is not taken. Read by the wave driver as
+  settling O381 and O382 as recommended (D901, D902). Now in:
+  [versions/v1.4/](versions/v1.4/README.md); [v1.4 master spec](versions/v1.4/master-spec.md) 18.
+- **D901 (2026-12-09, the owner, with the approval, as recommended):
+  the module's faults declare the existing `requires_option: plpgsql`;
+  no `option_present` field** (supersedes that part of D758). Closes
+  O381. Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 5.2,
+  11.2, 17 item 1, 18.
+- **D902 (2026-12-09, the owner, with the approval, as recommended):
+  plpgsql_check and the `plpgsql` option on engine 19 only;** the
+  loader refuses the option on another engine, the 13 and 13-19 images
+  carry no plpgsql_check. Closes O382. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 5.2, 7.1, 17 items 1, 2, 18.

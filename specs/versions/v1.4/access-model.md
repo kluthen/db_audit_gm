@@ -1,8 +1,8 @@
 # db_audit_gm v1.4 — Access model: the PL/pgSQL module
 
 Status: companion of the [master spec](master-spec.md), consolidated
-2026-12-02, awaiting the owner's approval with it; revised 2026-12-09
-for v1.3, built first.
+2026-12-02, revised 2026-12-09 for v1.3, built first; approved with it
+on 2026-12-09 (spec D900).
 
 It revises [v1.3's access model](../v1.3/access-model.md), the model in
 force before v1.4 (v1.4 builds after v1.3), itself a delta on

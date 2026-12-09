@@ -1,8 +1,8 @@
 # PL/pgSQL: trap catalogue
 
 Status: companion of the [master spec](master-spec.md), consolidated
-2026-12-02 from the research's catalogue, awaiting the owner's approval
-with it. Format of the [v1.2 trap catalogues](../v1.2/trap-catalogues.md),
+2026-12-02 from the research's catalogue, approved with it on
+2026-12-09 (spec D900). Format of the [v1.2 trap catalogues](../v1.2/trap-catalogues.md),
 with two columns added: **Aging** and **Source**.
 
 **The module's scope** (master spec 1, 2): PL/pgSQL is an optional
@@ -11,8 +11,7 @@ section 9, later; the players may report, edit an existing routine or
 create a new one, so every row's accepted resolution may be met by new
 code; **v1.4 tests the S rows only**, the T and R rows stay
 catalogued, untested in v1.4. Every module fault declares
-that it needs the `plpgsql` option (master spec 5.2; the field,
-`requires_option` or `option_present`, is open in master spec 18).
+`requires_option: plpgsql` (master spec 5.2; D901).
 
 This is a catalogue: the GM picks a scenario's traps, and the owner does
 not. A row becomes a fault definition when a scenario first needs it
