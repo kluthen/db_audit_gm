@@ -209,3 +209,9 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - **Driver's ruling (scenario design, the GM's):** option (b). Monitoring through postgres-exporter and Prometheus instead of pgwatch, inside the scenario folder; the players repoint the exporter. No tools change in v1.3. ISS-015 and ISS-016 filed (444fe578).
 - Game ids come from the scenario's `id:`; the third owner runs on a copy renamed `v13test-repat`.
 - Third owner dispatched beside chunk 11.
+
+### Chunk 11 merged (9fba3320)
+
+- Commit ddf006ef: `panelpage.lint_terms` and `lint` mask node names before matching parameter values (D884); `model._check_panel_page` passes the node names; the control-panel skill's lint paragraph says so; three new tests.
+- Results: `test_model` and `test_panelpage` 812 OK; every scenario and fixture passes the format check (`fixture-v04-refusals` against its own catalog, as designed).
+- Figures: 1 agents, 27 tool calls, 1.6M tokens in / 11k out, max context 70k, $0.78 at API prices.

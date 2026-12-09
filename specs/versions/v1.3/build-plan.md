@@ -636,7 +636,8 @@ Docker: heavy
 
 ### Chunk 11 — The panel lint and node names
 
-Status: planned
+Status: merged (w3, 9fba3320)
+Record: ddf006ef. `lint_terms` returns (others, params); node names masked longest first with NUL; refusal lines now list the other terms before the parameter terms.
 Wave: 3
 Depends on: chunk 8 (merged; the `control-panel` skill)
 Architecture capture: capture W3 §3.4.
