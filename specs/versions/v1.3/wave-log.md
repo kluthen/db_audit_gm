@@ -365,3 +365,8 @@ Both plays were valid and evaluated, and each play's time, verdict, downtime and
   - Item 11: the assistant's allow-list lacks the bastion's `docs/fogbank.md`.
 - One `docker run --rm` probe (dpkg-query) ran outside the lock. It was read-only and took a few seconds.
 - **Next:** step 3, the aged play of the example, starts this evening: the hand-over at most 8 h after the anchor.
+
+### Owner decisions (2026-12-09)
+
+- **Debian updates:** "ship with them missing". The three updates are accepted for v1.3's twelve images as built on 2026-12-09: glibc DSA-6693-1, libzstd DSA-6657-1 and shadow DSA-6661-1. They are recorded in `.tech` (c70a9402), for review at the next brick rebuild or by 2027-01-15. The acceptance leaves out glibc CVE-2026-146837 and -146838, which have no trixie fix and were already argued unreachable.
+- **Publishing:** "yes publish 1.3". This authorises step 5 (publish-main, the tag v1.3 and the push), to run once step 3 (the aged play) passes and step 4 (the release notes) is written. If the play turns up a problem, it goes back to the owner first.
