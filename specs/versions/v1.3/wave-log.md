@@ -202,3 +202,10 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - Spec-writer ruled D884 (0af19309, plan v6, interfaces §3.4): the panel lint removes node names from a field before checking parameter values; a parameter value equal to a node name is not checked; spoiler words, fault ids and titles are still checked as written.
 - Chunk 11, "The panel lint and node names" (`panelpage.py`, `model.py`'s `_check_panel_page`, `test_panelpage.py`, the control-panel skill's lint paragraph), no Docker, dispatched beside chunk 10 (κ = 2). No intent record, so no peek.
 - Chunk 9's owner reached a 320k context at 174 calls: one long fake-aged setup held in one context, past the 100-call rotation bound. Worth a shorter setup step next time.
+
+### Chunk 10 blocked at fill, ruled, third owner (from WIP c06a50b0)
+
+- The second owner's throwaway setup: run 1 failed at `load-data` because the provider's `initialize` restarted `bookings` for `shared_preload_libraries` (ISS-015). The workaround, accepted: the seed conf also preloads it. Run 2 passed fit, render, deploy, load-data and inject, then `fill` refused the pgwatch node (`fill.py:628`), which render and the scenario document had accepted (ISS-016).
+- **Driver's ruling (scenario design, the GM's):** option (b). Monitoring through postgres-exporter and Prometheus instead of pgwatch, inside the scenario folder; the players repoint the exporter. No tools change in v1.3. ISS-015 and ISS-016 filed (444fe578).
+- Game ids come from the scenario's `id:`; the third owner runs on a copy renamed `v13test-repat`.
+- Third owner dispatched beside chunk 11.
