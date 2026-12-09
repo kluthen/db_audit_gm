@@ -7,6 +7,7 @@ Tracked problems in db_audit_gm. Filed and kept with the
 
 | Ref | File | Severity | Status | Summary |
 |---|---|---|---|---|
+| ISS-021 | [ISS-021_20261209_provider_change_stuck_in_flight_on_docker_error.md](ISS-021_20261209_provider_change_stuck_in_flight_on_docker_error.md) | Medium | Open | a resize or reboot whose health wait meets a Docker error (daemon restarted) ends `internal error`, no rollback, the server left `modifying`/`rebooting` until the provider restarts |
 | ISS-020 | [ISS-020_20261209_aldermoor_backup_check_unshifted_vs_shifted_backup.md](ISS-020_20261209_aldermoor_backup_check_unshifted_vs_shifted_backup.md) | Low | Open | aldermoor's health-node backup checks run at 06:30 UTC unmoved, while the base backups they check move with the offset; at a negative offset they'd report a missing backup daily |
 | ISS-019 | [ISS-019_20261209_skerrow_sailing_times_utc_not_local.md](ISS-019_20261209_skerrow_sailing_times_utc_not_local.md) | Low | Open | the skerrow scenarios' sailings are built in UTC, ignoring the customer's time zone (9 h off locally); a fix needs `bookings.sql` and the booking app's day queries changed together |
 | ISS-018 | [ISS-018_20261209_throwaway_game_id_needs_hand_edited_copy.md](ISS-018_20261209_throwaway_game_id_needs_hand_edited_copy.md) | Low | Open | a scenario or fixture played under a throwaway game id needs `id:` and the answer key's `scenario.id` hand-edited in a copy, and leaves the overview stale; nothing says so |
