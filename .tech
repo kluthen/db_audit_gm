@@ -506,7 +506,10 @@
 # for PostgreSQL 19. Copyright overhaul" and "Fix tests", no security
 # content. cve-watch check on v1.3-rg before this edit: exit 1, 18 exposed
 # at or above medium, 19 below, 109 accepted, 8 internal, the counts of
-# waves 1 and 2: the rebuild introduced nothing.
+# waves 1 and 2: the rebuild introduced nothing. The three open updates
+# (1) to (3) are accepted by the owner, 2026-12-09, for v1.3's images as
+# built that day: the note "Debian updates missing from v1.3's images" in
+# the accepted risks below.
 #
 # Exposure class (owner ruling D648, applied from v1.1's dependency checks on
 # by D681; v1.2 master spec 10). Each [[platform]] carries `exposure`:
@@ -1206,6 +1209,27 @@ until = 2027-05-01
 # accept: CVE-2026-63073, -75803, -14457, -18798, -54874, -63072, -63075,
 # -63076, -63074, -14456, -84782, -54873, -72897, -84784, -35189, -42772,
 # -75804, -75805, -75806.
+
+# Debian updates missing from v1.3's images (debian:13-slim
+# @sha256:8aa5a7bf5a19, rebuilt --pull --no-cache 2026-12-09, v1.3 release
+# gate step 1)
+#
+# Accepted with no [[ignore]] (no platform entry covers these Debian
+# packages, so cve-watch raises no finding): glibc 2.41-12+deb13u5 in the
+# nine non-postgres images, DSA-6693-1 (CVE-2026-84243, -121757, -121758,
+# -124024, -115819, -100290, -126765, -136270); libzstd1 1.5.7+dfsg-1 in
+# all twelve, DSA-6657-1 (CVE-2026-124851); login.defs and passwd
+# 1:4.17.4-2 in all twelve, DSA-6661-1 (CVE-2026-135901). Owner's decision
+# of 2026-12-09 ("ship with them missing", relayed by the wave driver), as
+# the advisor proposed in its post-rebuild check (7c88f2a3). Scope: v1.3's
+# twelve images as built 2026-12-09, nothing else; a later build that still
+# lacks a fix is not covered. Reason: none reachable (the release gate note
+# in the header): LANGUAGE and LANG reach no root or other-user process and
+# no brick runs glibc iconv on an attacker-chosen charset; the zstd leak is
+# low 3.7 (a reused decompression context leaks earlier output); uidmap, which ships
+# newuidmap and newgidmap, is in no image. Review at the next brick rebuild
+# or 2027-01-15, whichever comes first. Not covered: CVE-2026-146837 and
+# -146838 (glibc, open on deb13u6 too, no trixie fix).
 
 # Go modules in the release binaries
 
