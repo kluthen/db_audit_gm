@@ -342,7 +342,11 @@ Both plays were valid and evaluated, and each play's time, verdict, downtime and
   - api 0.1.1, bastion 0.11.0, grafana 0.4.1, health-check 0.1.1, pgbouncer 0.1.2, pgwatch 0.1.2, postgres-exporter 0.2.2, prometheus 0.2.3 and scheduler 0.6.0;
   - postgres 0.8.0 for 19, 13 and the 13-19 pair.
   - All have `libssl3t64` at 3.5.10-1~deb13u1, with `openssl` at the same version where installed, so none is below the D818 floor.
-  - Security-advisor's post-change check is pending.
+  - Security-advisor's post-change check: **CLEAR** (638a0e90, `.tech` updated). The OpenSSL record shows only the two CVEs under D818's acceptance. The rebuild added no finding.
+  - **Left for the owner, not accepted:** these Debian updates came out after the last base refresh (2026-11-23). None was found reachable. The advisor recommends shipping and folding them into the next brick bumps, with a review by 2027-01-15.
+    - glibc DSA-6693-1, missing in the 9 non-postgres images. The postgres images already have it.
+    - libzstd DSA-6657-1, in all 12 images.
+    - shadow DSA-6661-1, in all 12 images.
 - **Step 2, the checks:** every check rc 0, each under 30 min, none across 03:30 UTC.
   - Unit suite: 2393 OK.
   - Scheduler units: 145 OK.
