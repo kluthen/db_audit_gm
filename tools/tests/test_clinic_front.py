@@ -125,12 +125,13 @@ class TestOverviewFault(unittest.TestCase):
         """The handout differs from the clinic's exactly where overview_diff
         says: its handed_out lines, put back to true in the node's entry,
         give the clinic's handout; the true lines are the clinic's true
-        overview's."""
+        overview's as handed over (the fixture's handout and diff carry the
+        time zone filled, as its short test reads them on the bastion)."""
         diff = instance(FX_FAULT, "n5")["overview_diff"][0]
         true = model.register_diff_true(diff)
         clinic_entry = next(e for e in load(CLINIC / "gm" / "network-overview.yaml")["entries"]
                             if e["node"] == diff["node"])
-        self.assertEqual(true, [b["line"] for b in clinic_entry["backups"]])
+        self.assertEqual(true, [handed_over(b["line"]) for b in clinic_entry["backups"]])
         planted = text(FX_FAULT / "player" / "network-overview.md")
         old = "- **Backups**:\n" + "".join(f"  - {line}\n" for line in diff["handed_out"])
         new = "- **Backups**:\n" + "".join(f"  - {line}\n" for line in true)
