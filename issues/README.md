@@ -7,10 +7,12 @@ Tracked problems in db_audit_gm. Filed and kept with the
 
 | Ref | File | Severity | Status | Summary |
 |---|---|---|---|---|
+| ISS-020 | [ISS-020_20261209_aldermoor_backup_check_unshifted_vs_shifted_backup.md](ISS-020_20261209_aldermoor_backup_check_unshifted_vs_shifted_backup.md) | Low | Open | aldermoor's health-node backup checks run at 06:30 UTC unmoved, while the base backups they check move with the offset; at a negative offset they'd report a missing backup daily |
 | ISS-019 | [ISS-019_20261209_skerrow_sailing_times_utc_not_local.md](ISS-019_20261209_skerrow_sailing_times_utc_not_local.md) | Low | Open | the skerrow scenarios' sailings are built in UTC, ignoring the customer's time zone (9 h off locally); a fix needs `bookings.sql` and the booking app's day queries changed together |
 | ISS-018 | [ISS-018_20261209_throwaway_game_id_needs_hand_edited_copy.md](ISS-018_20261209_throwaway_game_id_needs_hand_edited_copy.md) | Low | Open | a scenario or fixture played under a throwaway game id needs `id:` and the answer key's `scenario.id` hand-edited in a copy, and leaves the overview stale; nothing says so |
 | ISS-017 | [ISS-017_20261209_old_node_no_writes_fixed_sample_misses_light_writes.md](ISS-017_20261209_old_node_no_writes_fixed_sample_misses_light_writes.md) | Low | Open | `old-node-no-writes` samples a fixed 15 s: reads "no writes" on a quiet source, and counts a kept reverse replication's writes as the application's |
 | ISS-016 | [ISS-016_20261209_fake_aging_pgwatch_refused_only_at_fill.md](ISS-016_20261209_fake_aging_pgwatch_refused_only_at_fill.md) | Medium | Open | a fake-aged scenario with a pgwatch node passes render and its document, then `gmctl fill` refuses it |
+
 | ISS-015 | [ISS-015_20261209_managed_initialize_restart_races_load_data.md](ISS-015_20261209_managed_initialize_restart_races_load_data.md) | Medium | Open | a managed server restarted by the provider's first round can race `load-data` |
 | ISS-014 | [ISS-014_20261205_two_games_one_host_web_port_8080.md](ISS-014_20261205_two_games_one_host_web_port_8080.md) | Medium | Open | two games can't run side by side on one host: every bastion's web front needs host port 8080, and `fit` accepts the pair anyway |
 | ISS-013 | [ISS-013_20261202_fogbank_extension_default_database_unnamed.md](ISS-013_20261202_fogbank_extension_default_database_unnamed.md) | Low | Open | `fogbank show` and the console list an extension enabled with no database as "the default database" without naming it (`postgres`) |
