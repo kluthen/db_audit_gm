@@ -1429,7 +1429,7 @@ toward the fault cap or the score:
   - Applications: PostgreSQL 19; preloaded: pg_stat_statements, pg_cron; options: monitoring; report tools: pgbadger; cron
   - Backups: streamed to `standby`, a replica in the off-site room at Lowmoor
   - Backups: WAL archived to Cold Storage, segment by segment
-  - Backups: a base backup each night at 03:30 UTC to Cold Storage
+  - Backups: a base backup each night at 03:30 ({{customer_timezone}}) to Cold Storage
   - Backups: the health page checks at 06:30 UTC that last night's base backup is in Cold Storage
 
 Evidence, as the `player` user (and `dba` in psql):
@@ -1555,7 +1555,7 @@ the expected answer): none.
   - Applications: PostgreSQL 19; preloaded: pg_stat_statements, pg_cron; options: monitoring; report tools: pgbadger; cron
   - Backups: streamed to `standby`, a replica in the off-site room at Lowmoor
   - Backups: WAL archived to Cold Storage, segment by segment
-  - Backups: a base backup each night at 03:30 UTC to Cold Storage
+  - Backups: a base backup each night at 03:30 ({{customer_timezone}}) to Cold Storage
   - Backups: the health page checks at 06:30 UTC that last night's base backup is in Cold Storage
 
 Evidence, as the `player` user (and `dba` in psql):

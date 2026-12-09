@@ -84,9 +84,10 @@ entries:                            # one per customer node: 8.1's groups in ord
       - task: <close-lab-statements>   # a job's name, a crontab entry's description, a pg_cron
                                     # job's name
         when: <0 4 1 * *>
-        zone: <UTC>                 # {{customer_timezone}} for pg_cron, and for jobs and crontabs
-                                    # when the scenario has a scheduler node (render shifts their
-                                    # scenario-time hours to UTC); UTC for those without one
+        zone: <UTC>                 # {{customer_timezone}} for pg_cron, and, when the scenario
+                                    # has a scheduler node, for jobs and a postgres node's crontab
+                                    # (render shifts their scenario-time hours to UTC); UTC for
+                                    # any other crontab, and in a scenario without one
         what: <one line>
         source: <jobs>              # jobs | crontab | pg_cron | purpose
     backups:                        # what protects the node's data, or the one item none
