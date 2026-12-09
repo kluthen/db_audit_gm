@@ -1,0 +1,424 @@
+# scenario.yaml — Skerrow Ferries brings its bookings home (v1.3 build plan,
+# chunk 10; master spec 11), built from
+# .claude/skills/scenario-format/templates/scenario.yaml. Authoritative, with
+# gm/answer-key.yaml; README.md is generated from both by the
+# scenario-document skill, player/panel.md by the control-panel skill,
+# player/network-overview.md by the network-overview skill.
+#
+# v1.3's example scenario, played out of managed (capture W3 §3.2): a sequel
+# in skerrow-ferries-cloud's world. The bookings database leaves Fogbank's
+# managed database for a server of the ferry line's own, bookings-home (no
+# provider), while the booking application stays a Fogbank server: the
+# egress is priced and the exit waiver does not apply. The traps are
+# catalogue 2's (trap-catalogue.md), all of them the seeds' state or the
+# players' own plan: no password hashes on a managed source, the
+# replication switch off, the slot and the replication role left behind,
+# the provider's backups and monitoring stopping at the door, egress and
+# the waiver, the source still billed; one fault instance, v1.2's table
+# without a replica identity (catalogue 3, "Either way"), scenario-only. No
+# pg-logical-slot-retained (it needs the switch on, spec D881), no location
+# row (no foreign site). Small on purpose: an 8-hour aging minimum, one
+# application, a Prometheus and its PostgreSQL exporter, so that it deploys
+# fake-aged in under 30 minutes and the release gate's aged play fits a
+# night.
+
+# --- Scenario information --------------------------------------------
+id: skerrow-ferries-repatriation
+version: 0.1.0
+title: A ferry line brings its bookings database home from Fogbank's managed database
+date: 2026-12-09
+origin: gm-designed
+session_length_minutes: 120
+brief: brief.md
+background: >-
+  Skerrow Ferries runs two boats between the mainland and three islands and
+  sells its crossings online. Last spring a contractor moved its booking
+  database and its applications to Fogbank Cloud; the bookings database
+  became a managed database, the booking application a plain server. After
+  an audit last month trimmed the bill, the board decided to bring the
+  bookings database back onto a server of the company's own, racked by
+  Portmoral Computing in the new harbour office, where a small Prometheus
+  and its PostgreSQL exporter already watch it; the booking application,
+  the vendor's, stays on
+  Fogbank under its contract. The new server, bookings-home, runs
+  PostgreSQL 19 with nothing on it. The players move the ferries database
+  there, through the application team's cutover, keep its backups and
+  monitoring, estimate the transfer out of Fogbank and name the managed
+  server for retirement. The data file creates the roles skerrow (owner of
+  the tables, no login), booking_app (the application's login) and
+  accountant (read access); the brick's managed mode creates admin, the
+  players' master user, member of fogbank_admin, not a superuser, and
+  load-data makes it owner of the bookings server's databases and grants it
+  those roles with admin option (v1.1 master spec 7.2, 7.3).
+
+# --- Aging and difficulty ---------------------------------------------
+aging:
+  minimum: 8h                       # T0 06:00, hand-over 14:00: a morning of bookings;
+  handover_at: "14:00"              # at most 8 hours, so the release gate's aged play fits a night
+difficulty:
+  score: 4                          # its fault instance, and its change worth three (v1.2
+                                    # master spec 7.3)
+  level: normal
+
+# --- Fogbank Cloud (v1.1 master spec 10.1) ------------------------------
+provider:
+  account: Skerrow Ferries Ltd
+  budget:
+    monthly: 400                    # the board's figure after last month's audit; the bill is
+    currency: "€"                   # 291 a month (gm/notes.md)
+  price_scale: 3                    # skerrow-ferries-cloud's
+
+# --- Control panel (v1.2 master spec 6.3, 6.5, 6.9; v1.3 master spec 7) --
+panel:
+  teams:
+    office: the company's office in Portmoral   # not the company's name: it holds f1's
+                                                # database, ferries (master spec 6.8)
+    vendor: Tarrant Booking Systems, the booking application's vendor
+  use:
+    - template: cutover
+      team: vendor
+      apps: [booking-app]
+      source: {node: bookings, label: "bookings, the Fogbank managed database"}
+      target: {node: bookings-home, label: "bookings-home, the company's own server"}
+      maintenance: refuse
+      held_jobs: [booking-app/release-holds, booking-app/seats-recount]
+      credentials: true             # out of managed: the players give the new password
+                                    # (capture W3 §3.2 step 3)
+  buttons:
+    - id: run-job
+      team: office
+      label: Run a job now
+      description: >-
+        Asks the office to have one of the booking application's scheduled
+        jobs run now, outside its schedule, as its scheduled run does.
+      choice: {name: job, label: Job, values: jobs}
+      repeatable: true
+      actions:
+        - run-job {job}
+
+# --- Topology ---------------------------------------------------------
+networks:
+  - name: backend
+    description: >-
+      the booking app's SQL, the exporter's, Prometheus' scrapes, the
+      players' SSH and SQL sessions
+
+nodes:
+  - name: bastion
+    brick:
+      id: bastion
+      version: 0.11.0               # the console, the fogbank CLI and its replication requests
+    description: The integrator's jump host, where the staff open the Fogbank console.
+    role: bastion
+    stateful: true
+    networks: [backend]
+    write_policy: report-only
+    parameters:
+      web_routes: {prometheus: "prometheus:9090"}   # the office's Prometheus, on the web site
+    resources:
+      limits:
+        cpu: 0.5
+        memory: 256M
+      reservations:
+        cpu: 0.1
+        memory: 64M
+        disk: 512M                  # room for dumps and downloaded log files
+    published_ports: [{port: 22, default: 2222}, {port: 8080, default: 8080}]
+    seed_files:
+      README.md: player/README.md
+      story.md: player/story.md
+      issues.md: player/issues.md
+      panel.md: player/panel.md
+      network-overview.md: player/network-overview.md
+    knobs: []
+
+  - name: bookings
+    brick:
+      id: postgres
+      version: 0.8.0                # the managed mode with the replication switch (v1.3)
+      engine: "19"
+    description: The bookings database, Fogbank's managed PostgreSQL, the move's source.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    options: [monitoring]           # the exporter's target, the role monitoring (v0.5 master spec 7.1)
+    provider:
+      kind: managed-db
+      type: mem.m                   # 0.5 vCPU, 1 GiB, after last month's audit
+      storage:
+        size: 20G
+        class: standard
+      parameters:
+        set:                        # the switch (fogbank.logical_replication) not named: off
+          shared_buffers: "{memory}/8"   # 128MB at mem.m
+          work_mem: 8MB             # the contractor's tuning, to carry to the target
+          maintenance_work_mem: 64MB
+          max_connections: 100
+          log_min_duration_statement: 500ms
+          shared_preload_libraries: "pg_stat_statements"   # the vendor's query statistics
+      extensions: [pg_stat_statements]
+    parameters: {}
+    published_ports: []
+    seed_files:                     # the provider's in managed mode: read-only, root-owned
+      postgresql.conf: nodes/bookings/postgresql.conf
+      pg_hba.conf: nodes/bookings/pg_hba.conf
+    knobs:
+      - setting: shared_buffers
+        initial: 128MB              # {memory}/8 at mem.m
+        envelope: {min: 32MB, max: 256MB}
+      - setting: work_mem
+        initial: 8MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+    data:
+      file: data/bookings.sql
+      databases:
+        - name: ferries
+          owner: skerrow
+          tables:
+            - name: routes
+              description: 6 routes (id, origin, destination, duration_minutes).
+            - name: sailings
+              description: >-
+                About 4 000 sailings over the season (id, route_id, departs_at,
+                vessel, capacity_passengers, capacity_vehicles), an identity;
+                index on (route_id, departs_at).
+            - name: bookings
+              description: >-
+                About 120 000 bookings (id, sailing_id, customer_email, passengers,
+                vehicle, status, created_at), an identity; the booking app adds a
+                few hundred a day.
+            - name: payments
+              description: >-
+                About 120 000 card payments (id, booking_id, amount, provider_ref,
+                captured_at, provider_response: the card provider's answer, jsonb),
+                an identity; one per paid booking.
+
+  - name: bookings-home
+    brick:
+      id: postgres
+      version: 0.8.0
+      engine: "19"
+    description: The company's own database server in the harbour office, racked by Portmoral Computing, PostgreSQL 19, empty.
+    role: database
+    stateful: true
+    networks: [backend]
+    write_policy: fixable
+    options: [monitoring]           # Portmoral Computing's monitoring role, as on every server
+                                    # they rack: the exporter can read it once told to
+    parameters: {}
+    resources:
+      limits:
+        cpu: 1
+        memory: 1G
+      reservations:
+        cpu: 0.5
+        memory: 512M
+        disk: 2G
+    published_ports: []
+    crontab_roles: []               # a backup the players add runs as postgres over the socket
+    seed_files:
+      postgresql.conf: nodes/bookings-home/postgresql.conf
+      pg_hba.conf: nodes/bookings-home/pg_hba.conf
+      crontab: nodes/bookings-home/crontab   # empty: the target's own crontab for a backup
+    knobs:
+      - setting: shared_buffers
+        initial: 128MB
+        envelope: {min: 64MB, max: 256MB}
+      - setting: work_mem
+        initial: 4MB
+        envelope: {min: 1MB, max: 64MB}
+      - setting: maintenance_work_mem
+        initial: 64MB
+        envelope: {min: 16MB, max: 256MB}
+      - setting: max_connections
+        initial: 100
+        envelope: {min: 10, max: 200}
+      - setting: max_wal_size
+        initial: 1GB
+        envelope: {min: 64MB, max: 1GB}
+      - setting: autovacuum
+        initial: "on"
+        envelope: {allowed: ["on"]}
+
+  - name: booking-app
+    brick:
+      id: scheduler
+      version: 0.6.0
+    description: The web booking application, the vendor's code on a Fogbank server, staying there.
+    role: producer
+    stateful: true
+    networks: [backend]
+    write_policy: report-only       # the vendor's: its fixes are proposals
+    provider:
+      kind: vm
+      type: std.s
+      storage:
+        size: 10G
+        class: standard
+    parameters: {}
+    published_ports: []
+    seed_files:
+      queries.yaml: nodes/booking-app/queries.yaml
+      jobs.yaml: nodes/booking-app/jobs.yaml
+      schedule.yaml: nodes/booking-app/schedule.yaml
+    knobs: []
+
+  - name: prometheus
+    brick:
+      id: prometheus
+      version: 0.2.3
+    description: The office's Prometheus, set up after last month's audit, scraping the PostgreSQL exporter.
+    role: monitoring
+    stateful: true
+    networks: [backend]
+    write_policy: report-only       # Portmoral Computing's: its scrape list already names the exporter
+    parameters:
+      node_health: {bastion: default, bookings: default, bookings-home: default,
+                    booking-app: default, prometheus: default, exporter: default}
+    resources:                      # tarnbeck-outdoor-shop's sizing, a smaller TSDB
+      limits:
+        cpu: 0.5
+        memory: 384M
+      reservations:
+        cpu: 0.1
+        memory: 160M
+        disk: 512M
+    published_ports: []
+    seed_files:
+      prometheus.yml: nodes/prometheus/prometheus.yml
+    knobs: []
+
+  - name: exporter
+    brick:
+      id: postgres-exporter
+      version: 0.2.2
+    description: The office's PostgreSQL exporter, set up after last month's audit, reading the bookings database.
+    role: monitoring
+    stateful: true
+    networks: [backend]
+    write_policy: fixable           # the players point it at bookings-home (exporter.conf)
+    parameters: {}
+    resources:                      # tarnbeck-outdoor-shop's sizing
+      limits:
+        cpu: 0.25
+        memory: 128M
+      reservations:
+        cpu: 0.05
+        memory: 48M
+        disk: 64M
+    published_ports: []
+    seed_files:
+      exporter.conf: nodes/exporter/exporter.conf
+    knobs: []
+
+flows:
+  - from: bastion
+    to: bookings
+    what: the players' SQL sessions, as admin (the managed master user); no SSH
+    how: postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: bookings-home
+    what: the players' SSH sessions (as player) and SQL sessions (as dba)
+    how: ssh 22, postgresql 5432
+    cadence: interactive
+  - from: bastion
+    to: booking-app
+    what: the players' SSH sessions (as player), read-only
+    how: ssh 22
+    cadence: interactive
+  - from: bastion
+    to: prometheus
+    what: the players' SSH sessions (as player), read-only
+    how: ssh 22
+    cadence: interactive
+  - from: bastion
+    to: exporter
+    what: the players' SSH sessions (as player)
+    how: ssh 22
+    cadence: interactive
+  - from: booking-app
+    to: bookings
+    what: bookings, payments and sailing look-ups, as booking_app
+    how: postgresql 5432
+    cadence: continuous, busiest 07:00-10:00 and 17:00-20:00
+  - from: prometheus
+    to: exporter
+    what: Prometheus' scrape of the PostgreSQL exporter
+    how: http 9187
+    cadence: every 30 seconds
+  - from: prometheus
+    to: bookings-home
+    what: Prometheus' scrape of the node-health endpoint
+    how: http 9110
+    cadence: every 30 seconds
+  - from: exporter
+    to: bookings
+    what: the exporter's statistics queries at each scrape, as monitoring
+    how: postgresql 5432
+    cadence: every 30 seconds
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:                    # catalogue 2's traps are the seeds' state and the
+                                    # players' plan (capture W3 §3.2 step 8); this one is
+                                    # catalogue 3's, either way
+  - id: f1
+    fault:
+      id: move-table-without-key
+      version: 0.1.0
+    node: bookings
+    parameters:
+      database: ferries
+      table: sailing_seats
+    visibility: known               # covered by I1, the move it is a trap of (as brackwater's f1)
+
+issues:
+  - id: I1
+    complaint: >-
+      The board has decided to bring our bookings database home: off
+      Fogbank's managed database and onto our own server, bookings-home,
+      which Portmoral Computing racked in the harbour office last week with
+      PostgreSQL 19 and nothing on it. The booking application stays on
+      Fogbank under the vendor's contract. Move the ferries database there
+      today, with the booking site unable to take bookings for ten minutes
+      at most, losing no booking. Fogbank backed the database up and we
+      watched it with our Prometheus: both must carry on for the new server.
+      Tarrant Booking Systems will freeze, stop and restart the booking
+      application on the new server, and take its new password, when you
+      ask them through the control panel. Our contractor's figures for
+      planning the transfer: the database is 12 GiB, and changes by about
+      0.5 GiB a day. Send us your plan, with what leaving Fogbank costs in
+      transfer and whether Fogbank's exit waiver applies to us, how you
+      would go back, what you did, and what we can then stop paying
+      Fogbank for, with the monthly saving.
+    expected_resolution: change
+    covers: [f1]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 4
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    bookings: host-1
+    bookings-home: host-1
+    booking-app: host-1
+    prometheus: host-1
+    exporter: host-1
