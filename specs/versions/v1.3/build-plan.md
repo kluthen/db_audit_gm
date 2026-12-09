@@ -568,7 +568,8 @@ Docker: none
 
 ### Chunk 9 — Fixture: into managed
 
-Status: planned
+Status: merged (w3, 1fe7dafd)
+Record: aafdd7f5, `tools/tests/fixtures/fixture-move-in/` only. Traps f1 `move-role-superuser-attribute`, f2 `move-objects-owned-by-postgres`, both known and covered by I1. The panel lint refuses labels naming a move fault's `target`, so the labels avoid the node names (sent to spec-writer).
 Wave: 3
 Depends on: chunk 8 (capture W3)
 Architecture capture: none beyond W3.

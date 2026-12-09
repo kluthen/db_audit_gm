@@ -187,3 +187,12 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
   - one fault, f1 `move-table-without-key`, a scenario-only copy of brackwater's `upgrade-table-without-key`, known and covered by I1 (the loader refuses empty `fault_instances`; fault selection is the GM's);
   - the settlement is dropped from the data, and `bookings` takes `options: [monitoring]`.
 - A fresh owner resumes from the WIP commit: a fake-aged setup to the hand-over, the `at_handover` readings, then the merge.
+
+### Chunk 9 merged (1fe7dafd)
+
+- Commit aafdd7f5: `fixture-move-in`. `shop-db` is self-managed on 19; `cloud-db` is a managed-db on 19 with the switch unnamed; a scheduler producer; the panel's `cutover` without `credentials`; `move-to-fogbank` into managed, logical, budget 5m; seven end-state checks; traps f1 and f2 (chunk 7's).
+- Results: unit suite 2390 OK; loader and `panelpage --check` pass; set up fake-aged on a throwaway stack (`v13test-move-in-4q6w4o`): fill 34 s with 0 errors, early check passed, hand-over check passed (f1 and f2 present, 0 minutes lost), validators green, snapshot taken; `gmctl check` at hand-over read as expected; clean teardown.
+- **Finding, sent to spec-writer:** the panel lint (6.8) refuses any player field naming a fault parameter value, and the move faults' `target` is the managed node. So a cutover label can't name the target node. The fixture works around it with "the warehouse server" and "the Fogbank managed server", and names its database `hartleaf`. Chunk 10's owner was told.
+- Notes: the source's `wal_level` is left at its default (players set it and restart); `orders` has RLS, so the replication login needs BYPASSRLS (written in the GM notes).
+- For G4: whether it fits in 30 minutes (the 20-minute window is tight); service times and WAL rate are brackwater's estimates.
+- Figures: 1 agents, 174 tool calls, 35.6M tokens in / 99k out, max context 320k, $10.55 at API prices.
