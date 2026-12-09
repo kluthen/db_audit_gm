@@ -530,9 +530,9 @@ starter pack or a handout.
 - **The full selection**: a tail of 1h, anchored at 13:00, scenario
   time; refused: none.
 - **Setup time**, from the deploy to the restart, the wait for the anchor
-  not counted: not measured: no short-game record,
-  `tools/fake_aging/calibration/fixture-move-in-short-game-*.txt`,
-  yet.
+  not counted: 46 s to the end of the fill (the restart not timed), the
+  fill 28 s of it, 67 304 calls, 0 errors, measured at v1.3's G4 play 1
+  (`tools/fake_aging/calibration/fixture-move-in-short-game-20261209T0119Z.txt`).
 - **Measured figures**: `nodes/shop/service-times.yaml` present;
   `nodes/shop-db/wal-rate.yaml` present; `nodes/cloud-db/wal-rate.yaml`
   present.
