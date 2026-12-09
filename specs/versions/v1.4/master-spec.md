@@ -15,7 +15,10 @@ in, as the build order puts v1.3 first: the `postgres` brick version
 after v1.3's (7.1); the managed mode's lists beside v1.3's (9); what a
 provider move meets in a database carrying the module (13); the game
 assistant, which reaches no database, held to its stance (3, 8.1, 12,
-17); the grounding re-read (16); two points for the owner (18). The
+17); the grounding re-read (16); two points for the owner (18). After an
+independent review the same day: a purpose's module material in its
+per-part form (6.2), the open points pointed to wherever they bear,
+and `gm_check`'s reach corrected (11.2). The
 module's settled content is otherwise unchanged.
 
 Companions:
@@ -149,14 +152,15 @@ It brings:
 - **the module material** of every domain and purpose loaded on that
   node (section 6.2);
 - **the player documentation's module section** (section 8.4);
-- **the faults' precondition**: every fault of the module declares
-  `option_present: plpgsql`, the counterpart of the existing
-  `option_absent`, and `gmctl` refuses a fault instance whose node does
-  not choose the option. The existing `requires_option` already does
-  this; which name the module's faults use is open (section 18).
+- **the faults' precondition**: every fault of the module declares that
+  it needs the option (`option_present: plpgsql`, or the existing
+  `requires_option: plpgsql`, which already does this: open, section
+  18), and `gmctl` refuses a fault instance whose node does not choose
+  the option.
 
 It brings **no software and no image change**: plpgsql_check is in
-every `postgres` image (section 7.1), inert until a `CREATE EXTENSION`,
+the `postgres` image whatever the option (section 7.1; on engine 19
+only, or on 13 too, is open, section 18), inert until a `CREATE EXTENSION`,
 as pgaudit is installed in every image and turned on only by a seed.
 Options still change a node's setup at start, never its image.
 
@@ -197,8 +201,11 @@ of the module and need no option.
 ### 6.2 Where the module's code lives
 
 **In the existing domains and purposes**, never a new domain. Each
-domain or purpose that carries module material declares it in its
-`domain.yaml` or `purpose.yaml` with a new optional key:
+domain or purpose that carries module material declares it with a new
+optional key, `module_material:`, in the form its other material
+already takes.
+
+**A domain** (`domain.yaml`, loaded by the domain loader):
 
 ```yaml
 module_material:
@@ -206,9 +213,32 @@ module_material:
 ```
 
 - The file runs on a node only when that node chooses the option,
-  after the domain's or purpose's own schema, load and derivation, under
-  the same contract as its `load:` file.
-- It is **healthy code**, written as the customer's: it pins its path,
+  after the domain's own schema, load and derivation, under the same
+  contract as its `load:` file.
+
+**A purpose** (`purpose.yaml`) has no loader: its material sits per
+part under `material/<part>/`, and the GM copies it into each part's
+node's seed files (the purpose's `gm.md`, "What the material holds").
+Its module material follows that form:
+
+```yaml
+module_material:
+  plpgsql:
+    target: material/target/plpgsql.sql   # appended to the target node's data file
+    runner: material/runner/plpgsql.yaml  # module jobs merged into the runner's jobs and schedule
+```
+
+- One file per part that carries module code: SQL for a database part
+  (the source or the target), jobs for the runner.
+- **The database part's node governs**: the GM copies the SQL part only
+  into a node that chooses the option, and the runner's module jobs
+  only when the database part they call is on such a node. The runner
+  is a scheduler node, which has no option of its own.
+- A module job is a scheduler job like the purpose's others, so the
+  control panel's `run-job` reaches it (section 13).
+- The purpose's `gm.md` says, in its material table, where each module
+  file goes, as for the rest.
+- Either way it is **healthy code**, written as the customer's: it pins its path,
   uses `format()` with `%I` and `%L` or `USING` for dynamic SQL, grants
   `EXECUTE` to the one role that needs it. A fault degrades it.
 - The usage patterns it draws from, and their homes:
@@ -233,9 +263,9 @@ real shop's:
 
 - **the shop**: `updated_at` and audit triggers on its orders and
   customers;
-- **the shop's sales reporting purpose**: an ETL function its runner
-  calls, loading the reporting target, the function the swallowed
-  exceptions fault degrades;
+- **the shop's sales reporting purpose**: an ETL function on the
+  reporting target, called by a module job of its runner (6.2),
+  the function the swallowed exceptions fault degrades;
 - **a definer function** reached by an application role, the one the
   unpinned path fault degrades (the portal's existing API serves, or a
   definer wrapper in the module material: the build chooses, by the
@@ -261,8 +291,8 @@ reads like a plausible change by the customer's developers.
 - **`postgresql-19-plpgsql-check` 2.11.1**, from PGDG's `trixie-pgdg`,
   the brick's own source (verified in its package index on
   2026-12-02), pinned as the brick pins `pg_cron` and pgaudit.
-- In every image; its 800 kB footprint does not justify an image
-  variant.
+- In the image whatever the node's options; its 800 kB footprint does
+  not justify an image variant per option.
 - It needs a server package newer than 19.0-1, so it is installed in
   the same `apt-get` as `postgresql-19`.
 - It is the players' main tool for the module: lint of every function,
@@ -448,7 +478,7 @@ it. No module fault needs a new injection kind or resolution.
 - **`pg-definer-path-unpinned`** (security; a definer function with no
   pinned `search_path`, with `PUBLIC` keeping `CREATE` on `public`):
   - `applies_to`: `postgres` and `managed-db` (the master user owns
-    definer functions); `option_present: plpgsql`;
+    definer functions); needs the `plpgsql` option (its field: 18);
   - injection: the function without its `SET` clause, and `CREATE` on
     `public` granted back to `PUBLIC`; parameters: the function, the
     database;
@@ -461,7 +491,8 @@ it. No module fault needs a new injection kind or resolution.
     the function fails.
 - **`pg-etl-swallowed-exceptions`** (data integrity; an ETL function
   with `WHEN OTHERS THEN NULL`, and a few bad rows in its source):
-  - `applies_to`: `postgres`; `option_present: plpgsql`; the purpose's
+  - `applies_to`: `postgres`; needs the `plpgsql` option on the
+    purpose's target (its field: 18); the purpose's
     runner a parameter;
   - injection: the handler in the function, and the bad source rows;
   - aging: fake `supported` (the fill runs the ETL, and the missing
@@ -470,9 +501,11 @@ it. No module fault needs a new injection kind or resolution.
     loudly, and the missing rows are back. The run comes from the
     control panel's `run-job` within the test (section 13).
 
-A sealed check that calls a function as an application role is new;
-the `gm_check` role and `check-psql` are expected to allow it, to be
-confirmed when the first is written.
+A sealed check that calls a function as an application role is new.
+The `gm_check` role cannot do it today (a non-superuser with
+`pg_monitor`, `pg_read_all_data` and reserved connections, no
+application role, no `EXECUTE` revoked from `PUBLIC`); the build gives
+it a way, or judges the application's own calls instead (18).
 
 The catalogue sketches two T faults as well (a per-row audit trigger on
 a bulk-loaded table, and the purge's commit collision of 11.3). They
@@ -557,9 +590,9 @@ routines that pin their `search_path`, so they read the virtual clock.
     with `--no-owner`, a definer function then runs as `admin`; an
     event trigger meets the "event trigger" row (refused on the
     target, which is why the module's event-trigger traps are
-    self-hosted only); plpgsql_check, once v1.4 allowlists it, meets
-    the "preload library" row for its profiler rather than the
-    "extension the provider does not offer" row;
+    self-hosted only); plpgsql_check, once v1.4 allowlists it, is
+    refused at the restore until a request enables it, and its
+    profiler then meets the "preload library" row;
   - **by logical replication**, the target's triggers do not fire for
     replicated rows (their default `ENABLE` fires on local writes
     only): an audit or counter table must be published to arrive, and
@@ -589,8 +622,10 @@ v1.4 builds after v1.3 (the owner's build order: v1.3, v1.4, v1.5).
 
 ## 15. Skills and documents to update
 
-- `scenario-format`: the `plpgsql` option, `module_material:`,
-  `option_present`.
+- `scenario-format`: the `plpgsql` option, `module_material:` in both
+  its forms (6.2), and the faults' option field (18).
+- The shop's sales reporting purpose's `gm.md`: its module files in
+  the material table (6.2).
 - `game-master-setup`: choosing the module (the brief's request or the
   GM's choice), the fixture's faults, the exporter's database.
 - `scenario-document`: the module listed with the node's options.
@@ -647,7 +682,8 @@ points marked "(v1.2, v1.3)".
 - **At risk**:
   - the `postgres` image and every stack test mounting it (one package
     more);
-  - the domain and purpose loaders, which gain `module_material:`;
+  - the domain loader, which gains `module_material:`, and the
+    purposes' material, which the GM copies by hand (no loader);
   - Fogbank's provider vocabulary and the managed mode's lists, which
     v1.1's and v1.3's tests cover;
   - the fixture's ETL path, which the shop's sales reporting purpose
@@ -657,8 +693,10 @@ points marked "(v1.2, v1.3)".
 
 1. **The option**: `postgres` declares `plpgsql`; a node choosing it
    deploys, its module material loaded; a node without it deploys as
-   before, with no module material; `gmctl` refuses a fault declaring
-   `option_present: plpgsql` on a node without the option.
+   before, with no module material; `gmctl` refuses a fault needing
+   the option (its field: 18) on a node without the option; with the
+   recommendation of 18's open item 2, the loader refuses the option on
+   a node whose engine is not 19.
 2. **The brick**: the version after v1.3's (7.1), with plpgsql_check
    2.11.1 in the image (7.1); its tests pass, v1.3's managed-mode
    tests among them;
@@ -726,14 +764,17 @@ recommendations (2026-12-02)**:
 **For review in context** (the consolidation's readings of those
 rulings):
 
-1. **plpgsql_check in every image** (5.2, 7.1). The recommendation
+1. **plpgsql_check whatever the option** (5.2, 7.1). The recommendation
    gave it "with the option"; the options model keeps one image per
-   brick, options never changing it. The package is therefore in every
-   image, inert until created, as pgaudit is, and the option governs the
+   brick, options never changing it. The package is therefore in the
+   image whatever the node's options (which engines' images: open item
+   2 below), inert until created, as pgaudit is, and the option governs the
    module material, the documentation and the faults. The alternative,
    an image variant per option, is new machinery for 800 kB.
-2. **`module_material:` and `option_present`** (5.2, 6.2): the two
-   format additions the option needs, named here.
+2. **`module_material:` and the faults' option field** (5.2, 6.2): the
+   format additions the option needs; `module_material:` takes a
+   purpose's per-part form as well as a domain's file (6.2); the
+   field's name is open item 1 below.
 3. **The exporter's reach** (10): its series cover one database, the
    one its data source names.
 
@@ -744,16 +785,17 @@ v1.3 and v1.2 as built were re-read):
    `requires_option` (since v0.5: the fault needs its node to choose
    the option, and `gmctl` refuses it otherwise), which is what
    `option_present` was meant to add. Recommended: the module's faults
-   declare `requires_option: plpgsql`, and no new field (5.2, 17 item
-   1). The alternative keeps `option_present` as an alias, two names
-   for one check.
+   declare `requires_option: plpgsql`, and no new field (5.2, 11.2, 15,
+   17 item 1; the trap catalogue's introduction). The alternative keeps
+   `option_present` as an alias, two names for one check.
 2. **The legacy engine.** Since v1.2 the brick has two engines, 19 and
    13 (13 on demand, and a 13-19 pair image for upgrades). Recommended:
    plpgsql_check in the engine-19 image only, and the loader refusing
    the `plpgsql` option on a node whose engine is not 19, the module's
    target; a module on 13 comes with the version traps, in an upgrade
    mission. The alternative installs plpgsql_check for 13 as well,
-   which the module's tests would not cover.
+   which the module's tests would not cover. Affects 5.2, 7.1, 17
+   items 1 and 2.
 
 **Left to the build**:
 
@@ -771,4 +813,6 @@ v1.3 and v1.2 as built were re-read):
   was not checked; to check before a scenario relies on a scheduler job
   calling one.
 - **A sealed check calling a function as an application role**
-  (11.2): confirmed when the first one is written.
+  (11.2): `gm_check` cannot today; the build chooses the mechanism
+  (a grant to `gm_check`, or judging the application's own calls)
+  when it writes the definer fault's check.

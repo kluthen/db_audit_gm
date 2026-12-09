@@ -11,7 +11,8 @@ section 9, later; the players may report, edit an existing routine or
 create a new one, so every row's accepted resolution may be met by new
 code; **v1.4 tests the S rows only**, the T and R rows stay
 catalogued, untested in v1.4. Every module fault declares
-`option_present: plpgsql` (master spec 5.2).
+that it needs the `plpgsql` option (master spec 5.2; the field,
+`requires_option` or `option_present`, is open in master spec 18).
 
 This is a catalogue: the GM picks a scenario's traps, and the owner does
 not. A row becomes a fault definition when a scenario first needs it
@@ -210,9 +211,12 @@ them, v1.2's run-now button may bring a scheduler job's run into a
 short test (master spec 13).
 
 None of these needs a new injection kind or resolution. What is new:
-a sealed check that calls a function as an application role, which the
-`gm_check` role and `check-psql` already allow (inferred from the
-existing checks; to confirm when the first one is written).
+a sealed check that calls a function as an application role. The
+`gm_check` role, a non-superuser with `pg_monitor`,
+`pg_read_all_data` and reserved connections, cannot do it today: it
+holds no application role and no `EXECUTE` revoked from `PUBLIC`.
+The build gives the check a way (or judges the application's own
+traffic) when the first one is written (master spec 18).
 
 ## 9. Later (out of v1.4: trusted languages only)
 

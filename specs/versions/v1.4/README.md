@@ -1,7 +1,7 @@
 # v1.4 — The PL/pgSQL module
 
 **Register IDs used on this branch (`v1.4-spec`): D756–D758,
-D885–D891, O381 and O382**, from `doc-ids`. D885–D888 were D752–D755 here until
+D885–D892, O381 and O382**, from `doc-ids`. D885–D888 were D752–D755 here until
 2026-12-09, renumbered when `dev` (v1.3 built) was merged in, since
 `dev` had used D752–D755 for v1.1's G5. O336, raised on
 `research/plpgsql`, closed here. The research's own decisions,
@@ -20,7 +20,10 @@ merged in: the brick version after v1.3's 0.8.0 and the managed mode's
 lists beside v1.3's (D889); what a provider move meets in a database
 carrying the module, replacing "v1.3 is unrelated" (D890); the game
 assistant, which reaches no database, its deny rules unchanged (D891);
-two questions for the owner raised (O381, O382).
+two questions for the owner raised (O381, O382). An independent
+review (REJECT, three findings) fixed the same day: a purpose's module
+material in its per-part form (D892), the open points pointed to
+wherever they bear, `gm_check`'s reach corrected.
 
 ## Goal
 

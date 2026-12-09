@@ -53,8 +53,8 @@ v1.0's gating list dropped, goes with v1.0's archive; D839, a change's
 window, with v1.2's. D734 and D735, the roadmap's v1.4 and v1.5; D736
 to D739, D756 to D758 and D885 to D888 (D752 to D755 on branch
 `v1.4-spec` until 2026-12-09, renumbered at the merge of `dev`), v1.4's
-rulings and consolidation, and D889 to D891, its revision for v1.3 as
-built, kept live until v1.4's archive.
+rulings and consolidation, and D889 to D892, its revision for v1.3 as
+built and its review, kept live until v1.4's archive.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -1582,3 +1582,10 @@ Take the next number from `doc-ids`; no ID is reused.
   as the players do" contradicted its v0.7 stance (`psql` denied). Now
   in: [v1.4 master spec](versions/v1.4/master-spec.md) 3, 8.1, 12, 15,
   17 item 8; [access model](versions/v1.4/access-model.md) 1, 5, 9.
+- **D892 (2026-12-09, spec-writer, after the independent review of
+  v1.4's revision): a purpose's module material takes the purpose's
+  per-part form,** `module_material: {plpgsql: {<part>: <file>}}`, SQL
+  for a database part, module jobs for the runner, copied by the GM as
+  the rest of its material; the database part's node's option governs.
+  Purposes have no loader, so the domain form could not apply. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 6.2, 6.3, 15, 16.
