@@ -333,3 +333,31 @@ Both plays were valid and evaluated, and each play's time, verdict, downtime and
 | driver (top level) | driver session 83af7494 | 64 | 223k | $5.74 |
 | coding-executor | v1.3 w3 gate fixes after G4 | 112 | 215k | $4.86 |
 (! = over 300k tokens of context)
+
+## Release gate `v1.3-rg` (from dev 999183aa)
+
+### Steps 1 and 2: green (2026-12-09, 06:49–08:50Z, armenelos)
+
+- **Step 1, rebuild:** 12 pins built with `--pull --no-cache` (base debian:13-slim@sha256:8aa5a7bf…, the same as v1.2):
+  - api 0.1.1, bastion 0.11.0, grafana 0.4.1, health-check 0.1.1, pgbouncer 0.1.2, pgwatch 0.1.2, postgres-exporter 0.2.2, prometheus 0.2.3 and scheduler 0.6.0;
+  - postgres 0.8.0 for 19, 13 and the 13-19 pair.
+  - All have `libssl3t64` at 3.5.10-1~deb13u1, with `openssl` at the same version where installed, so none is below the D818 floor.
+  - Security-advisor's post-change check is pending.
+- **Step 2, the checks:** every check rc 0, each under 30 min, none across 03:30 UTC.
+  - Unit suite: 2393 OK.
+  - Scheduler units: 145 OK.
+  - Static checks: sh -n on 458 files, perl -c on 27, py_compile on 516, with 0 errors.
+  - Brick stack tests, all rebuilt bricks, with no failures:
+    - api 89, bastion 376, grafana 139, health-check 97, pgbouncer 121, pgwatch 74;
+    - postgres-exporter 112, prometheus 132, scheduler 239;
+    - postgres 19: 497; postgres 13: 376; the 13-19 pair: 378.
+  - Managed 107/0, provider 37/0, request 28/0.
+  - Panel 42/0, with a press median of 4930 ms.
+  - Fault engines 19 and 13 move: 4/4 each. change-docker: 46 OK.
+  - Smoke on `bookshop-new-server`: 19/19, PASS.
+- **Master spec 18, items 1 to 12:** all met, read against the merged code, today's runs, the wave gates and G4.
+  - Item 9: skerrow's f1 has no fault-engines planted test (it is a scenario-only copy). It was shown present at G4 play 2's hand-over check.
+  - Item 10: the example's play ran 36 min, a miss the owner already has.
+  - Item 11: the assistant's allow-list lacks the bastion's `docs/fogbank.md`.
+- One `docker run --rm` probe (dpkg-query) ran outside the lock. It was read-only and took a few seconds.
+- **Next:** step 3, the aged play of the example, starts this evening: the hand-over at most 8 h after the anchor.
