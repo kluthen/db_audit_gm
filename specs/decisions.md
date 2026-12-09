@@ -1486,3 +1486,10 @@ Take the next number from `doc-ids`; no ID is reused.
   story rotates a password; the location row needs a scenario-only
   fault definition. Held by the skills and the document, not the
   loader. Now in: [v1.3 interfaces](versions/v1.3/interfaces.md) §3.2.
+- **D884 (2026-12-09, spec-writer for the wave driver, from chunk 9's
+  finding): the panel lint masks the scenario's node names in a player
+  field before matching fault parameter values;** a node's name is on
+  the network overview, so the move faults' `target` may be named.
+  Spoiler words, fault ids and titles still match the unmasked field.
+  Chunk 11 builds it. Now in: [v1.3 interfaces](versions/v1.3/interfaces.md)
+  §3.4; [build plan](versions/v1.3/build-plan.md) v6, chunk 11.

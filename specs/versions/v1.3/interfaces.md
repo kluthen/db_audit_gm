@@ -1,8 +1,9 @@
 # v1.3 — Interfaces (captures W1 to W3)
 
-Status: v3 (2026-12-09), settled: capture W3 (§3) recorded at wave 3's
-start, before any code (spec D879–D882); chunks 8, 9 and 10 build to
-it. v2 (2026-12-08): capture W2 (§2) recorded at wave 2's
+Status: v4 (2026-12-09): §3.4, the panel lint and node names, added in
+wave 3 for chunk 11 (spec D884). v3 (2026-12-09), settled: capture W3
+(§3) recorded at wave 3's start, before any code (spec D879–D882);
+chunks 8, 9 and 10 build to it. v2 (2026-12-08): capture W2 (§2) recorded at wave 2's
 start, before any code (spec D862–D869), with wave 1's three accepted
 departures written into W1 (§2.11). Chunks 3, 4 and 6 built to it. v1
 (2026-12-08): capture W1 (§1) of the [build plan](build-plan.md),
@@ -1191,7 +1192,42 @@ adds these steps, in this order. The `scenario-format` skill's
 |---|---|---|
 | §3.1 | chunk 8 (`scenario-document`'s snippet, its template's comment) | 9, 10 (their documents) |
 | §3.2 | chunk 8 (`game-master-setup`, `scenario-format`) | 9, 10 |
+| §3.4 | chunk 11 (`panelpage.py`, `model.py`, the `control-panel` skill) | 10, the loader |
 
 The format check (the loader) does not hold §3.2's rules: wave 3 owns no
 `model.py`, and a document line serves the GM as well. A later version
 may move them into the loader.
+
+### 3.4 The panel lint and node names (chunk 11; spec D884)
+
+Amends v1.2 master spec 6.8's lint. A node's name is no spoiler: the
+network overview and the panel's own node choices name every node. So:
+
+- **The rule.** Before matching a player field against the fault
+  instances' **parameter values**, the lint masks in it every
+  occurrence of a scenario node name (`data["nodes"][*]["name"]`), with
+  the lint's own matching: whole word (`(?<!\w)…(?!\w)`), any case,
+  runs of space as one. A parameter value that equals a node name
+  (any case) is not a term at all.
+- **Unchanged:** spoiler words, fault ids and titles are matched
+  against the unmasked field; a parameter value still refuses the
+  scenario wherever it stands outside a node name (a database named
+  `hartleaf` in "back up hartleaf" is refused, in "restart
+  hartleaf-db" it is not); the designed-system rule (6.8) stays the
+  GM's guard against a node-specific button that hints.
+- **The code.** `panelpage.lint(panel, instances, words, out,
+  nodes=())` and `lint_terms(instances, words, nodes=())`: `lint_terms`
+  drops a parameter value equal to a node name and returns the
+  parameter terms apart from the others; `lint` masks the node names
+  (longest first) in each field before the parameter terms only.
+  `model._check_panel_page` passes the scenario's node names. Its
+  refusal text is unchanged.
+- **The skill.** The `control-panel` skill's lint paragraph says that
+  node names are masked before the parameter values are matched.
+- **Tests** (`tools/tests/test_panelpage.py`): a label naming a node
+  that is a fault's parameter value passes; a parameter value that is
+  a whole word of a node name passes inside that name and is refused
+  on its own; a spoiler word inside a node name is still refused.
+
+Chunk 9's labels ("the warehouse server") stay valid; chunk 10 may
+name its nodes once chunk 11 is merged.

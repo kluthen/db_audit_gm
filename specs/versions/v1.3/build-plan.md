@@ -1,6 +1,8 @@
 # v1.3 — Build plan
 
-Status: v5 (2026-12-09): capture W3 recorded in
+Status: v6 (2026-12-09): chunk 11 inserted into wave 3, the panel lint
+masking node names before parameter values (spec D884, capture W3
+§3.4), from chunk 9's finding. v5 (2026-12-09): capture W3 recorded in
 [interfaces.md](interfaces.md) §3 before wave 3's code (spec
 D879–D882); chunk 10 keeps the switch off and plants no
 `pg-logical-slot-retained` on its managed source, the two excluding
@@ -80,9 +82,10 @@ wave 1 ──> wave 2: 3 (the provider: switch, envelope, role, slots) ──> 4
                run 3, then 4 and 6 side by side
 wave 2 ──> wave 3: 8 (skills, specs, the agents) ──> 9 (fixture into managed)
                                                  ──> 10 (example out of managed)
+                     11 (the panel lint and node names; no in-wave edge)
                [capture W3 (interfaces.md §3): the scenario document's move fields;
-                the setup skill's move preparation]
-               run 8, then 9 and 10 side by side
+                the setup skill's move preparation; the panel lint (§3.4)]
+               run 8, then 9 and 10 side by side, then 11 beside 10
 wave 3 gate (G4) ──> release gate
 ```
 
@@ -112,10 +115,13 @@ wave 3 gate (G4) ──> release gate
     wave 2 chunk writes it);
   - wave 3: 8 the skills, `specs/`, the agents, `gm-stance.md`; 9
     `tools/tests/fixtures/fixture-move-in/`; 10
-    `scenarios/skerrow-ferries-repatriation/`.
-- **Wave 3 has three chunks and two plays**; the chunks are scenario
-  content that needs the whole machinery, so no chunk of it could run
-  earlier.
+    `scenarios/skerrow-ferries-repatriation/`; 11, after 8,
+    `panelpage.py`, `model.py`'s `_check_panel_page`,
+    `test_panelpage.py`, the `control-panel` skill.
+- **Wave 3 has four chunks and two plays**; chunks 8 to 10 are scenario
+  content that needs the whole machinery, so none of them could run
+  earlier. Chunk 11 was inserted mid-wave from chunk 9's finding (spec
+  D884).
 
 ## Workflow deltas
 
@@ -627,6 +633,31 @@ Docker: heavy
   short.
 - Verification: chunk checks; the format check; the generators'
   staleness checks.
+
+### Chunk 11 — The panel lint and node names
+
+Status: planned
+Wave: 3
+Depends on: chunk 8 (merged; the `control-panel` skill)
+Architecture capture: capture W3 §3.4.
+Docker: none
+
+- Goal: a player field may name a node even when the node's name is a
+  fault parameter's value, as the move faults' `target` is.
+- Scope: in: the lint's masking of node names before the parameter
+  values, as capture W3 §3.4 says; `_check_panel_page` passing the
+  node names; the skill's lint paragraph; the tests. Out: chunk 9's
+  labels (valid either way), chunk 10's folder.
+- Files: `tools/gm/panelpage.py` (`lint_terms`, `lint`),
+  `tools/gm/model.py` (`_check_panel_page` only),
+  `tools/tests/test_panelpage.py`,
+  `.claude/skills/control-panel/SKILL.md` (the lint paragraph).
+- Spec sections: v1.2 master spec 6.8 as amended by capture W3 §3.4.
+- Atoms: none.
+- Done when: §3.4's three tests pass with the existing lint tests;
+  `fixture-move-in` and every scenario still pass the format check.
+- Verification: chunk checks; the panel page and loader unit tests;
+  the format check over `scenarios/` and the fixtures.
 
 ## Release gate
 
