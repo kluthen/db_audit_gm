@@ -49,7 +49,10 @@ on; see "The v1.1 items (Fogbank Cloud)" below) and v1.2's
 (`specs/versions/v1.2/master-spec.md` 12, with capture W4,
 `specs/versions/v1.2/panel-interfaces.md` §17: the "Changes" and
 "Control panel" sections, a node's engine, the difficulty's changes and
-the starter pack's v1.2 files; see "The v1.2 items" below). The template's sections follow the keys of the
+the starter pack's v1.2 files; see "The v1.2 items" below) and v1.3's
+(`specs/versions/v1.3/master-spec.md` 15, with capture W3,
+`specs/versions/v1.3/interfaces.md` §3.1: a provider move's fields in
+"Changes"; see "The v1.3 items" below). The template's sections follow the keys of the
 format skill's
 [scenario.yaml](../scenario-format/templates/scenario.yaml) and
 [answer-key.yaml](../scenario-format/templates/answer-key.yaml) templates,
@@ -95,7 +98,10 @@ so the document is filled field by field.
 - After a change to what the v1.2 items read (a scenario with
   `panel:`, `scheduled:` or `changes:`): a mapping source
   `mapping/v<n>.yaml`, or `tools/gm/panelspec.py`'s templates or
-  texts; in the same change.
+  texts; in the same change. With a `provider-move` (v1.3), also after
+  a change to the price list's data-transfer-out rate or prices in
+  `tools/gm/fogbank.py`, to the source's type or storage, or to its
+  parameter set's replication switch.
 - Before deploying, when `README.md` is missing or does not match the
   authoritative files (its scenario version, or any value, differs).
 - After this template changes, for the scenarios the GM is about to use.
@@ -772,10 +778,11 @@ document holds no date of a game.
 
 ```sh
 python3 - scenarios/<id> <<'PY'
-import sys
+import decimal, sys
 import yaml
+from fractions import Fraction
 from pathlib import Path
-from tools.gm import model, panelspec, mapping
+from tools.gm import model, panelspec, mapping, fogbank
 
 folder = Path(sys.argv[1])
 sc = model.load_scenario(folder)
@@ -805,6 +812,33 @@ path_step = {}
 for ch in changes:
     for n, b in enumerate(ch.get("panel_path") or [], 1):
         path_step.setdefault(b, []).append(f"step {n} of change {code(ch['id'])}'s panel path")
+
+nodes = {n["name"]: n for n in data["nodes"]}         # v1.3 items (capture W3 §3.1)
+pv = data.get("provider") or {}
+cur, scale = (pv.get("budget") or {}).get("currency", ""), pv.get("price_scale")
+MOVE_BOTH = ("move-roles.sh", "move-ownership.sh")
+MOVE_OUT = ("move-no-slot.sh", "move-no-role.sh", "move-within-bounds.sh",
+            "move-backups.sh", "move-monitoring.sh")
+DIRECTION = {"into": "into managed", "out": "out of managed"}
+
+def cents(x):                       # v1.1 interfaces §3: half up, to the cent
+    d = decimal.Decimal(x.numerator) / decimal.Decimal(x.denominator)
+    return Fraction(d.quantize(decimal.Decimal("0.01"), rounding=decimal.ROUND_HALF_UP))
+
+def money(x):
+    return f"{float(x):,.2f}".replace(",", " ") + f" {cur}"
+
+def end_words(name):
+    p = nodes[name].get("provider")
+    if not p:
+        return f"{code(name)}, no provider"
+    what = "a Fogbank managed server" if p["kind"] == model.MANAGED_DB else "a Fogbank vm server"
+    return f"{code(name)}, {what} ({code(p['type'])})"
+
+def leaving(c):
+    f, t = c.get("from"), c.get("to")
+    return (c["kind"] == model.PROVIDER_MOVE and f and t
+            and model.is_server(nodes[f["node"]]) and not model.is_server(nodes[t["node"]]))
 
 if changes:
     print("## Changes\n")
@@ -841,6 +875,44 @@ if changes:
         covers = issues.get(ch["issue"], {}).get("covers") or []
         traps = ", ".join(f"{code(i)} ({code(insts[i]['fault']['id'])})" for i in covers)
         print(f"| Traps | {traps or 'none'} |")
+        if ch["kind"] == model.PROVIDER_MOVE:
+            if fr is None and to is None:
+                print("| Direction | plan only: no ends |")
+            else:
+                print(f"| Direction | {DIRECTION[ch['direction']]}: from {end_words(fr['node'])} "
+                      f"to {end_words(to['node'])} |")
+                if ch["direction"] == "out":
+                    params = nodes[fr["node"]]["provider"].get("parameters") or {}
+                    def sw(block):
+                        v = (params.get(block) or {}).get(model.REPLICATION_SWITCH)
+                        return None if v is None else ("on" if model.switch_on(v) else "off")
+                    s, pend = sw("set"), sw("pending")
+                    txt = (s or "off (not named)") + (f", {pend} pending a reboot" if pend else "")
+                    print(f"| Switch at hand-over | {txt}, on {code(fr['node'])} |")
+            eg = ch.get("egress")
+            if eg:
+                rate = Fraction(str(fogbank.transfer_out_per_gib(scale)))
+                figure = cents(Fraction(str(eg["volume_gib"])) * rate)
+                same = figure == cents(Fraction(str(eg["estimate"])))
+                moved = {c["from"]["node"] for c in changes if leaving(c)}
+                staying = [n for n, v in nodes.items() if model.is_server(v) and n not in moved]
+                print(f"| Egress | {eg['volume_gib']:g} GiB at {money(rate)} a GiB: the rate's figure "
+                      f"{money(figure)} "
+                      + ("matches" if same else "**differs** from the answer key's estimate, which is judged")
+                      + f"; estimate {money(Fraction(str(eg['estimate'])))}, judged within ±25%; waiver "
+                      f"{code(eg['waiver'])}; Fogbank servers staying: "
+                      f"{', '.join(code(n) for n in staying) or 'none'} |")
+            elif leaving(ch):
+                print("| Egress | leaving Fogbank, but not in the answer key: not judged |")
+            else:
+                print("| Egress | none: not leaving Fogbank |")
+            if model.RETIREMENT in ch["deliverables"]:
+                p = nodes[fr["node"]]["provider"]
+                pr = fogbank.price(p["type"], p["kind"], p.get("storage"), scale)
+                print(f"| Retirement | {code(fr['node'])}: {money(Fraction(str(pr.total)))} a month, "
+                      f"its bill at {code(p['type'])}; judged within ±25% |")
+            else:
+                print("| Retirement | not asked |")
         if fr is None and to is None:
             print("\nPlan only: judged on the report alone; no end state is checked and no "
                   "downtime measured.")
@@ -851,6 +923,25 @@ if changes:
                 on = code(e["on"]) if e.get("on") else f"{code(to['node'])} (the default)"
                 print(f"| {code(e['script'])} | {on} | {e['at_handover']} {EXITS} | "
                       f"{e.get('notes') or '—'} |")
+            exp = [e for e in ch["end_state"] if e.get("expect")]
+            if exp:
+                print("\nExpectations (each check's `expect:`):\n")
+                for e in exp:
+                    flow = yaml.safe_dump(e["expect"], default_flow_style=True, width=10**6).strip()
+                    print(f"- {code(e['script'])}: {code(flow)}")
+            if ch["kind"] == model.PROVIDER_MOVE and ch["direction"]:
+                out = ch["direction"] == "out"
+                have = {Path(e["script"]).name for e in ch["end_state"]}
+                miss = [code(s) for s in (*MOVE_BOTH, *(MOVE_OUT if out else ())) if s not in have]
+                if out:
+                    keep = cons.get("keep") or []
+                    miss += [f"`keep: {w}`" for w in (model.KEEP_BACKUPS, model.KEEP_MONITORING)
+                             if w not in keep]
+                    if ch.get("panel_path") and "cutover-password" not in ch["panel_path"]:
+                        miss.append("`cutover-password` in the panel path")
+                if miss:
+                    print(f"\n**Missing for an {DIRECTION[ch['direction']]} move** (capture W3 §3.2): "
+                          f"{', '.join(miss)}.")
         acc = ch.get("acceptable") or {}
         print("\nAcceptable answers:\n")
         for k in [*ACCEPT, *(k for k in acc if k not in ACCEPT)]:
@@ -975,6 +1066,43 @@ and "None scheduled.". Regenerate the document after any change to
 `panel:`, `scheduled:`, `changes:`, the answer key's `panel:` or a
 mapping source, and after `tools/gm/panelspec.py`'s templates or texts
 change, for every scenario with a panel.
+
+## The v1.3 items (provider moves)
+
+Capture W3 (`specs/versions/v1.3/interfaces.md` §3.1; spec D879,
+D880), already in the snippet above: **a scenario without a
+`provider-move`, and with no check entry carrying `expect:`, gets the
+section it got before, byte for byte** (on `fixture-change` and
+`brackwater-cycles-upgrade` the output is unchanged).
+
+- **A `provider-move`'s rows**, after `Traps`: `Direction` (`into
+  managed` or `out of managed`, from and to, each end a Fogbank managed
+  server, a Fogbank vm server or no provider, with its type; `plan
+  only: no ends` for a plan-only move); out of managed, `Switch at
+  hand-over`, the source's `fogbank.logical_replication` in `set` (`off
+  (not named)` when absent) and in `pending`; `Egress`, with `egress`
+  the volume, the rate (`fogbank.transfer_out_per_gib`, after
+  `price_scale`), the rate's figure against the answer key's `estimate`
+  (it says **differs** when they do not match to the cent, and refuses
+  nothing: the `estimate` is the one judged), the waiver and the
+  Fogbank servers staying (any makes `waiver: eligible` wrong), or a
+  line saying it is not judged or not egress; `Retirement`, with
+  `retirement` in `deliverables` the source's monthly bill at its
+  planted type, `fogbank.price(...).total` (the saving judged, ±25%),
+  else `not asked`.
+- **Expectations**: after the end-state table, every check entry with
+  `expect:` (any change kind), its `expect` as one-line YAML flow.
+- **Missing for a move**: on a `provider-move` with both ends, one line
+  naming what the setup skill's preparation (capture W3 §3.2;
+  `game-master-setup`, "A provider move") requires and the answer key
+  lacks: the `move-*.sh` checks by file name, out of managed the `keep`
+  words `backups` and `monitoring`, and `cutover-password` in a non-empty
+  panel path. A document line, not a refusal: the format check does not
+  hold these rules. A scenario ready to deploy prints none.
+
+On a move out of Fogbank's `skerrow-ferries-cloud` world (`price_scale`
+3), 40 GiB of egress prints the rate 0.24 € a GiB and the figure 9.60 €;
+the GM writes that figure, to the cent, as the answer key's `estimate`.
 
 ## What it does not describe
 

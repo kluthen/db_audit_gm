@@ -857,6 +857,55 @@ the loader too but the network overview's, which come with its checks:
     entries `backups` and `monitoring` are the ones its check reads.
     Every change entry loads with `egress` and `direction` (`into`,
     `out`, or null but on a `provider-move` with both ends).
+  - **A check entry's `expect:`** (v1.3, capture W2 §2.10, spec D876):
+    optional on any change check, a mapping, the check's own
+    expectation; the loader refuses one that is not a mapping and reads
+    nothing else of it, and each `move-*.sh` script checks its own keys
+    (exit 2 naming a missing one). The scenario document lists every
+    `expect:` under the end-state table.
+  - **A provider move is complete** (v1.3 master spec 9.4; capture W3
+    §3.2, spec D880 to D882; the `game-master-setup` skill's "A provider
+    move" gives the steps). The loader does not hold these rules; the
+    scenario document's Changes section prints a **Missing for a move**
+    line naming the missing `move-*.sh` checks, `keep` words and
+    `cutover-password`, and a scenario ready to deploy prints none. Flag
+    each one missing:
+    - **the ends**: one `managed-db` server (engine 17 or later) and one
+      self-managed `postgres` node, both in the topology, the target
+      pre-provisioned (empty but for what the story puts there; a
+      Fogbank target billed the whole period, its budget line checked);
+    - **the end state**: `move-roles.sh` and `move-ownership.sh` in
+      both directions; out of managed also `move-no-slot.sh`,
+      `move-no-role.sh`, `move-within-bounds.sh` (each `on:` the source),
+      `move-backups.sh` and `move-monitoring.sh`; `move-settings.sh`,
+      `move-extensions.sh`, and `move-jobs-scheduler.sh` (into) or
+      `move-jobs-cron.sh` (out) whenever the source has a tuned setting,
+      an extension or a job to carry; each with its `expect:` from the
+      story; a fault's planted slot the players may keep in
+      `move-no-slot.sh`'s `expect.except`;
+    - **out of managed**: `keep` naming `backups` and `monitoring`, and a
+      monitoring node and the target's crontab to meet them; the
+      `cutover` template with `credentials: true`, and a non-empty
+      `panel_path` holding `cutover-password` before `cutover-start`;
+      the applications' passwords on no handout;
+    - **the switch**: not named (off) in the source's parameter set at
+      the hand-over unless the story turned it on (then `on` in `set`,
+      `log_min_messages` at `log` or below); never named on a managed
+      target; `pg-logical-slot-retained` on a managed source needs it
+      `on` in `set`, so that fault and the switch-off trap are never on
+      one source;
+    - **egress**, on a move leaving Fogbank: the story states the
+      database's size and daily change volume; `volume_gib` the size
+      plus the change stream over the longest accepted method's sync, the
+      stream under a fifth of the size; `estimate` the document's rate's
+      figure to the cent; `waiver: eligible` only when every Fogbank
+      server is the source of a move leaving Fogbank and the story closes
+      the account within 60 days;
+    - **retirement**, on a Fogbank source: `retirement` in
+      `deliverables`, the source keeping its planted type (the saving
+      judged is its monthly bill at that type);
+    - **the location row**: only with a scenario-only fault definition
+      of its own and its planted test; else no foreign site in the story.
   - **The downtime's two optional keys** (capture W3 §15.3, spec D797,
     D812): `constraints.downtime.consumers`, a non-empty list of
     scheduler nodes whose reads are measured (absent: the read figure is
@@ -874,7 +923,22 @@ the loader too but the network overview's, which come with its checks:
     `CHANGE_FROM_ENGINE`, `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE`,
     `CHANGE_EXPECTED`, `CHANGE_STOPPED_AT`); a scenario copies the ones
     it uses into its `gm/checks/`, as `end_state` paths are under `gm/`.
-    The budget is no script. Their limits, which a scenario designs
+    The budget is no script. From v1.3 (capture W2 §2.10) it also holds
+    the move's checks, each reading its entry's `expect:` and the move's
+    variables (`CHANGE_DIRECTION`, `CHANGE_KEEP`, `CHANGE_CHECK_EXPECT`,
+    `CHANGE_HANDOVER_AT`, `CHANGE_SWITCH_SPANS`, `CHANGE_SET_BREACHES`,
+    `CHANGE_LOG_PREFIXES`): on `to.node`, `move-roles.sh` (`{roles,
+    within}`), `move-ownership.sh` (`{databases, owners}`),
+    `move-settings.sh` (`{settings}`), `move-extensions.sh`
+    (`{extensions: [{name, database, or}]}`), `move-jobs-cron.sh`
+    (`{jobs: [{runs}]}`), `move-backups.sh` and `move-monitoring.sh`
+    (`{roles}`, optional; both "not required" when `keep` lacks the
+    word); `move-jobs-scheduler.sh` `on:` a scheduler node (`{jobs:
+    [{runs}]}`); `on:` the source, refusing anywhere else,
+    `move-no-slot.sh` (`{except}`, optional), `move-no-role.sh` and
+    `move-within-bounds.sh` (out of managed only; it reads stderr-format
+    logs only, and a physical command's line no prefix in force can read
+    is an error, never a pass). Their limits, which a scenario designs
     around (each script's header says more):
     - `old-node-no-writes.sh` runs only with `on: <the change's
       from.node>` in its `end_state` entry, and refuses anywhere else;

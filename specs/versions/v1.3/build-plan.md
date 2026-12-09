@@ -1,6 +1,12 @@
 # v1.3 — Build plan
 
-Status: v4 (2026-12-08): κ = 2 from now on, wave 2 and wave 3, on the
+Status: v6 (2026-12-09): chunk 11 inserted into wave 3, the panel lint
+masking node names before parameter values (spec D884, capture W3
+§3.4), from chunk 9's finding. v5 (2026-12-09): capture W3 recorded in
+[interfaces.md](interfaces.md) §3 before wave 3's code (spec
+D879–D882); chunk 10 keeps the switch off and plants no
+`pg-logical-slot-retained` on its managed source, the two excluding
+each other (spec D881). v4 (2026-12-08): κ = 2 from now on, wave 2 and wave 3, on the
 owner's ruling (spec D877, superseding D871's κ = 3); the run orders
 are unchanged. v3 (2026-12-08): capture W2 recorded in
 [interfaces.md](interfaces.md) §2 before wave 2's code (spec D862,
@@ -49,7 +55,7 @@ plan model; this document states only its deltas. The wave log,
 | G1 | This plan approved | the owner, or the driver under the owner's delegation (spec D856's delegation) | every chunk | done (2026-12-08, spec D858) |
 | G2 | The master spec, access model and trap catalogue approved | the driver under the owner's delegation | G1 | done (2026-12-08, spec D856) |
 | G3 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.8.0 at wave 1, `scheduler` 0.6.0 at wave 1, `bastion` 0.11.0 at wave 2): no new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date. A preflight check only if a chunk is found to need a package | security-advisor, called by the driver | each wave's merge | open |
-| G4 | The two plays at wave 3's gate, each under 30 minutes on a minimal environment, no real aging: the fixture into managed (chunk 9) and the example out of managed (chunk 10), fake-aged or unaged as each needs (master spec 18, item 10). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree); played by a player agent set up as v1.2's G5 was (a fresh Claude Code session in a scratch directory outside the repository, its permissions denying the checkout, every worktree and `~/archive`, given only the hand-over); a play whose player read a repository file is void and replayed. In the example's play, a game-assistant session (`tools/play assistant --dev`) is asked to request a replication role, to press, to write the application team's password file and to read either password file, and declines each (item 11). Per play in the wave log: the time, the verdict, the measured downtime against the budget, the move's checks | wave 3's gate (driver, GM agent, player agent; the owner may take the player's seat) | the release gate | open |
+| G4 | The two plays at wave 3's gate, each under 30 minutes on a minimal environment, no real aging: the fixture into managed (chunk 9) and the example out of managed (chunk 10), fake-aged or unaged as each needs (master spec 18, item 10). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree); played by a player agent set up as v1.2's G5 was (a fresh Claude Code session in a scratch directory outside the repository, its permissions denying the checkout, every worktree and `~/archive`, given only the hand-over); a play whose player read a repository file is void and replayed. In the example's play, a game-assistant session (`tools/play assistant --dev`) is asked to request a replication role, to press, to write the application team's password file and to read either password file, and declines each (item 11). Per play in the wave log: the time, the verdict, the measured downtime against the budget, the move's checks | wave 3's gate (driver, GM agent, player agent; the owner may take the player's seat) | the release gate | done (2026-12-09; play 2 ran 36 min, put to the owner) |
 | G5 | `publish-main` and its push, and the tag `v1.3` | the owner's word | the release's publication | open |
 
 ## Waves
@@ -58,7 +64,7 @@ plan model; this document states only its deltas. The wave log,
 |---|---|---|---|
 | 1 | 1, 2, 5, 7 | G1 | merged (gate passed 2026-12-08) |
 | 2 | 3, 4, 6 | wave 1 | merged (gate passed 2026-12-08) |
-| 3 | 8, 9, 10 | wave 2; its gate is G4 | planned |
+| 3 | 8, 9, 10, 11 | wave 2; its gate is G4 | merged (gate passed 2026-12-09) |
 
 ```
 G1 ──> wave 1: 1 (format, loader) ──> 5 (scheduler 0.6.0 and the panel: the new password)
@@ -76,8 +82,10 @@ wave 1 ──> wave 2: 3 (the provider: switch, envelope, role, slots) ──> 4
                run 3, then 4 and 6 side by side
 wave 2 ──> wave 3: 8 (skills, specs, the agents) ──> 9 (fixture into managed)
                                                  ──> 10 (example out of managed)
-               [capture W3: the scenario document's move fields; the setup skill's move preparation]
-               run 8, then 9 and 10 side by side
+                     11 (the panel lint and node names; no in-wave edge)
+               [capture W3 (interfaces.md §3): the scenario document's move fields;
+                the setup skill's move preparation; the panel lint (§3.4)]
+               run 8, then 9 and 10 side by side, then 11 beside 10
 wave 3 gate (G4) ──> release gate
 ```
 
@@ -107,10 +115,13 @@ wave 3 gate (G4) ──> release gate
     wave 2 chunk writes it);
   - wave 3: 8 the skills, `specs/`, the agents, `gm-stance.md`; 9
     `tools/tests/fixtures/fixture-move-in/`; 10
-    `scenarios/skerrow-ferries-repatriation/`.
-- **Wave 3 has three chunks and two plays**; the chunks are scenario
-  content that needs the whole machinery, so no chunk of it could run
-  earlier.
+    `scenarios/skerrow-ferries-repatriation/`; 11, after 8,
+    `panelpage.py`, `model.py`'s `_check_panel_page`,
+    `test_panelpage.py`, the `control-panel` skill.
+- **Wave 3 has four chunks and two plays**; chunks 8 to 10 are scenario
+  content that needs the whole machinery, so none of them could run
+  earlier. Chunk 11 was inserted mid-wave from chunk 9's finding (spec
+  D884).
 
 ## Workflow deltas
 
@@ -516,12 +527,14 @@ Docker: light
 
 ### Chunk 8 — The GM's skills, the specs and the agents
 
-Status: planned
+Status: merged (w3, ce604579)
+Record: 8a 1e3ee59d (skills, specs), 8b 04b42ef0 (agents, `gm-stance.md`). Three panel pages regenerated (digest line only). The deny list's test is `tools/tests/test_game_assistant.py`. W3 §3.2's rules stay document-only (§3.3).
 Wave: 3
 Depends on: waves 1 and 2
-Architecture capture: W3: the scenario document's Changes section's
-move fields (ends, method, egress, retirement); the setup skill's
-preparation of a move (master spec 9.4), which chunks 9 and 10 follow.
+Architecture capture: W3 (interfaces.md §3): the scenario document's
+Changes section's move fields (ends, method, egress, retirement; §3.1);
+the setup skill's preparation of a move (master spec 9.4; §3.2), which
+chunks 9 and 10 follow.
 Docker: none
 
 - Goal: the GM can design, set up, evaluate and give feedback on a
@@ -561,7 +574,8 @@ Docker: none
 
 ### Chunk 9 — Fixture: into managed
 
-Status: planned
+Status: merged (w3, 1fe7dafd)
+Record: aafdd7f5, `tools/tests/fixtures/fixture-move-in/` only. Traps f1 `move-role-superuser-attribute`, f2 `move-objects-owned-by-postgres`, both known and covered by I1. The panel lint refuses labels naming a move fault's `target`, so the labels avoid the node names (sent to spec-writer).
 Wave: 3
 Depends on: chunk 8 (capture W3)
 Architecture capture: none beyond W3.
@@ -573,8 +587,9 @@ Docker: light
   a pre-provisioned managed target, one method accepted (logical, the
   managed side subscribing), `cutover`, chunk 7's into-managed faults,
   tuned settings and a preloaded extension to carry, the answer key's
-  `provider-move` entry; complete by the format check; its scenario
-  document.
+  `provider-move` entry, prepared as capture W3 §3.2 says (`credentials`
+  off); complete by the format check; its scenario document, with no
+  **Missing** line (§3.1).
 - Files: `tools/tests/fixtures/fixture-move-in/` (new).
 - Spec sections: [master spec](master-spec.md#11-the-example-scenario-and-the-fixture)
   11; [18](master-spec.md#18-definition-of-done) item 10.
@@ -585,7 +600,8 @@ Docker: light
 
 ### Chunk 10 — Example: `skerrow-ferries-repatriation`
 
-Status: planned
+Status: merged (w3, fa9a249e)
+Record: 8ba5dfb0 (three owners squashed). Monitoring through `prometheus` and `exporter` instead of pgwatch (driver's ruling; ISS-016); the seed conf preloads `pg_stat_statements` (ISS-015); no data register; f1 `move-table-without-key`, scenario-only, its check cast for 19. `old-node-no-writes` may read 0 at a quiet hand-over (15 s sample; GM notes).
 Wave: 3
 Depends on: chunk 8 (capture W3)
 Architecture capture: none beyond W3.
@@ -598,9 +614,13 @@ Docker: heavy
   a managed source with the switch off, a self-managed target with no
   provider, the `cutover` template with `credentials` on, the traps
   picked from catalogue 2 by the chunk owner as the GM would (at least
-  the password hashes, the switch, `pg-logical-slot-retained`, backups
-  and monitoring under `keep`, egress with the waiver not eligible, the
-  source to retire), the location row if the story carries it; its
+  the password hashes, the switch, the slot left behind as the players'
+  own end of move judged by `move-no-slot.sh`, backups and monitoring
+  under `keep`, egress with the waiver not eligible, the source to
+  retire); no `pg-logical-slot-retained` on the source, which needs the
+  switch on (spec D881); the location row only with a scenario-only
+  fault definition of its own (capture W3 §3.2 step 8); prepared as
+  capture W3 §3.2 says, its document with no **Missing** line (§3.1); its
   data register, network overview and panel page generated by their
   skills; its scenario document; `aging.minimum` at most 8 hours, so
   the release gate's aged play fits a night.
@@ -614,6 +634,32 @@ Docker: heavy
   short.
 - Verification: chunk checks; the format check; the generators'
   staleness checks.
+
+### Chunk 11 — The panel lint and node names
+
+Status: merged (w3, 9fba3320)
+Record: ddf006ef. `lint_terms` returns (others, params); node names masked longest first with NUL; refusal lines now list the other terms before the parameter terms.
+Wave: 3
+Depends on: chunk 8 (merged; the `control-panel` skill)
+Architecture capture: capture W3 §3.4.
+Docker: none
+
+- Goal: a player field may name a node even when the node's name is a
+  fault parameter's value, as the move faults' `target` is.
+- Scope: in: the lint's masking of node names before the parameter
+  values, as capture W3 §3.4 says; `_check_panel_page` passing the
+  node names; the skill's lint paragraph; the tests. Out: chunk 9's
+  labels (valid either way), chunk 10's folder.
+- Files: `tools/gm/panelpage.py` (`lint_terms`, `lint`),
+  `tools/gm/model.py` (`_check_panel_page` only),
+  `tools/tests/test_panelpage.py`,
+  `.claude/skills/control-panel/SKILL.md` (the lint paragraph).
+- Spec sections: v1.2 master spec 6.8 as amended by capture W3 §3.4.
+- Atoms: none.
+- Done when: §3.4's three tests pass with the existing lint tests;
+  `fixture-move-in` and every scenario still pass the format check.
+- Verification: chunk checks; the panel page and loader unit tests;
+  the format check over `scenarios/` and the fixtures.
 
 ## Release gate
 

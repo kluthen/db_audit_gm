@@ -106,7 +106,7 @@ the header are the game's rule, never a deviation.
 
 | Node | Field | True | Handed out |
 |---|---|---|---|
-| `machines` | `backups` | a base backup each night at 04:00 UTC to Cold Storage (no WAL archive); the health page checks at 06:30 UTC that last night's base backup is in Cold Storage | WAL archived to Cold Storage, segment by segment; a base backup each night at 04:00 UTC to Cold Storage; the health page checks at 06:30 UTC that last night's base backup is in Cold Storage |
+| `machines` | `backups` | a base backup each night at 04:00 (UTC+1 (Etc/GMT-1)) to Cold Storage (no WAL archive); the health page checks at 06:30 UTC that last night's base backup is in Cold Storage | WAL archived to Cold Storage, segment by segment; a base backup each night at 04:00 (UTC+1 (Etc/GMT-1)) to Cold Storage; the health page checks at 06:30 UTC that last night's base backup is in Cold Storage |
 
 ## 4. Host topology it was designed for
 

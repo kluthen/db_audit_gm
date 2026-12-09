@@ -1,0 +1,9 @@
+command: none: no smoke-fake-aging.sh run. Transcribed from v1.3 wave 3 gate G4 play 1 (specs/versions/v1.3/wave-log.md, "G4 play 1: fixture-move-in", defect 3), the GM's own fake-aged setup of the fixture on armenelos
+commit: not recorded (branch v1.3-w3, during its G4 gate)
+start: 2026-12-09T01:19Z, the play's setup (about an hour of it waiting on the Docker lock; the deploy's own start not recorded)
+wall time: not recorded
+
+....  fixture-move-in: fake aging, as the GM sets a game up (gmctl deploy, load-data, inject, fill)
+FIGURE  the deploy to the end of the fill: 46 s (the restart after it not timed)
+FIGURE  the fill: 28 s
+FIGURE  the fill's calls: 67304, errors 0

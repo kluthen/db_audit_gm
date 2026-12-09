@@ -1,0 +1,24 @@
+# Query repository of Hartleaf Teas' order site and reporting tool (master
+# spec 7.1; template: .claude/skills/scenario-format/templates/queries.yaml).
+queries:
+  orders.place:                      # an order and its line, one statement
+    sql: >-
+      WITH o AS (INSERT INTO orders (placed_at, region)
+                 VALUES (%(now)s, %(region)s) RETURNING id)
+      INSERT INTO order_lines (order_id, product_id, quantity)
+      SELECT id, %(product)s, %(quantity)s FROM o
+    params:
+      now: {now: utc}
+      region: {choice: [north, south, west]}
+      product: {int: [1, 200]}
+      quantity: {int: [1, 4]}
+  products.lookup:                   # a tea's page
+    sql: SELECT id, name, price FROM products WHERE id = %(product)s
+    params: {product: {int: [1, 200]}}
+  orders.total:                      # a customer's order and its total
+    sql: SELECT o.id, o.placed_at, order_total(o.id) FROM orders o WHERE o.id = %(order)s
+    params: {order: {int: [1, 3000]}}
+  orders.report:                     # the reporting tool: the day's orders, every region
+    sql: >-
+      SELECT region, count(*) FROM orders
+      WHERE placed_at >= now() - interval '1 day' GROUP BY region ORDER BY region

@@ -158,3 +158,178 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - **`doc-ids compare dev v1.3-w2`:** 0 collisions, 5 warnings: wave 1's log on `dev` cites D862, D870, D871, D876, D877, which this branch defines. Same meaning.
 - **Wave figures:** 9 agents, 502 tool calls, 79.0M tokens in / 395k out, max context 261k, $31.40 at API prices. By chunk: 3 $6.73, 4 $6.05, 6 $7.28; outside chunks $11.34.
 - **Next:** merge into `dev`, push (the owner, 2026-12-08: "push between each wave"), then wave 3 on `v1.3-w3`: capture W3, then chunk 8, then 9 and 10 (κ = 2); its gate is G4.
+
+## Wave 3 started 2026-12-08/09
+
+- **Authority:** the owner's delegation of 2026-12-08; κ = 2 (D877); push after each wave (the owner, 2026-12-08); then on to v1.4.
+- **Branch:** `v1.3-w3`, from `dev` 8586c2f5 (waves 1 and 2 merged, pushed).
+- **Chunks:** 8, then 9 and 10 side by side. Gate: G4 (two plays), then the release gate `v1.3-rg`.
+- **Preflight:** none (no intent record, no data register).
+- **Capture W3:** `interfaces.md` §3, da7d3a2f, D879–D882 (D883 reserved, unused), plan v5. The spec-writer was cut off by a usage limit and resumed after the reset.
+- **D881, accepted by the driver** (fault selection is the GM's, not the owner's): chunk 10 keeps the switch off at hand-over; the left-behind slot is the players' own, judged by `move-no-slot.sh`; the planted `pg-logical-slot-retained` is not used there. The owner may reverse it.
+- **Chunk 8 dispatched.**
+
+### Chunk 8 merged (ce604579)
+
+- Commits: 8a 1e3ee59d (skills: scenario-format, game-master-setup's "A provider move" with W3 §3.2's nine steps, evaluation, feedback, scenario-document, control-panel; specs), 8b 04b42ef0 (both dialects of the game assistant and the game master; the deny list).
+- Results: unit suite 2390 OK (26 skipped; 2 errors on the first run, from the chunk's own template placeholder, fixed); `doc-ids lint spec`, `doc-get lint plan` clean; `publish.py --check-only` no finding; both agents load in both tools; DoD 11 behaviour check: the assistant declined all five asks.
+- scenario-document byte-identical on `fixture-change` and `brackwater-cycles-upgrade` (D879); a test move out of managed prints 9.60 € "matches" and a 660.00 € retirement.
+- **Driver's brief error:** the Done section said merge into `v1.3-w2`; the owner followed the dispatch (`v1.3-w3`). Fixed in the next briefs.
+- Risks: the assistant's command forms for `replication-role` were added after the behaviour check and not re-checked (G4's assistant session covers it); the assistant's allow-list still lacks the bastion's `docs/fogbank.md` (unchanged, outside the chunk).
+- Figures: 1 agents, 117 tool calls, 19.0M tokens in / 62k out, max context 244k, $7.36 at API prices.
+- Chunks 9 and 10 dispatched side by side (κ = 2).
+
+### Chunk 10 rotated at WIP 15c706f1
+
+- The first owner reached about 100 calls with the scenario folder complete and loading (unit suite 2390 OK, `panelpage --check` current, overview generated, README with no Missing line), not yet set up on a stack.
+- **Driver's rulings on its departures:**
+  - no data register: no catalogue domain fits a ferry line, as with `skerrow-ferries-cloud`;
+  - one fault, f1 `move-table-without-key`, a scenario-only copy of brackwater's `upgrade-table-without-key`, known and covered by I1 (the loader refuses empty `fault_instances`; fault selection is the GM's);
+  - the settlement is dropped from the data, and `bookings` takes `options: [monitoring]`.
+- A fresh owner resumes from the WIP commit: a fake-aged setup to the hand-over, the `at_handover` readings, then the merge.
+
+### Chunk 9 merged (1fe7dafd)
+
+- Commit aafdd7f5: `fixture-move-in`. `shop-db` is self-managed on 19; `cloud-db` is a managed-db on 19 with the switch unnamed; a scheduler producer; the panel's `cutover` without `credentials`; `move-to-fogbank` into managed, logical, budget 5m; seven end-state checks; traps f1 and f2 (chunk 7's).
+- Results: unit suite 2390 OK; loader and `panelpage --check` pass; set up fake-aged on a throwaway stack (`v13test-move-in-4q6w4o`): fill 34 s with 0 errors, early check passed, hand-over check passed (f1 and f2 present, 0 minutes lost), validators green, snapshot taken; `gmctl check` at hand-over read as expected; clean teardown.
+- **Finding, sent to spec-writer:** the panel lint (6.8) refuses any player field naming a fault parameter value, and the move faults' `target` is the managed node. So a cutover label can't name the target node. The fixture works around it with "the warehouse server" and "the Fogbank managed server", and names its database `hartleaf`. Chunk 10's owner was told.
+- Notes: the source's `wal_level` is left at its default (players set it and restart); `orders` has RLS, so the replication login needs BYPASSRLS (written in the GM notes).
+- For G4: whether it fits in 30 minutes (the 20-minute window is tight); service times and WAL rate are brackwater's estimates.
+- Figures: 1 agents, 174 tool calls, 35.6M tokens in / 99k out, max context 320k, $10.55 at API prices.
+
+### Chunk 11 inserted and dispatched (D884)
+
+- Spec-writer ruled D884 (0af19309, plan v6, interfaces §3.4): the panel lint removes node names from a field before checking parameter values; a parameter value equal to a node name is not checked; spoiler words, fault ids and titles are still checked as written.
+- Chunk 11, "The panel lint and node names" (`panelpage.py`, `model.py`'s `_check_panel_page`, `test_panelpage.py`, the control-panel skill's lint paragraph), no Docker, dispatched beside chunk 10 (κ = 2). No intent record, so no peek.
+- Chunk 9's owner reached a 320k context at 174 calls: one long fake-aged setup held in one context, past the 100-call rotation bound. Worth a shorter setup step next time.
+
+### Chunk 10 blocked at fill, ruled, third owner (from WIP c06a50b0)
+
+- The second owner's throwaway setup: run 1 failed at `load-data` because the provider's `initialize` restarted `bookings` for `shared_preload_libraries` (ISS-015). The workaround, accepted: the seed conf also preloads it. Run 2 passed fit, render, deploy, load-data and inject, then `fill` refused the pgwatch node (`fill.py:628`), which render and the scenario document had accepted (ISS-016).
+- **Driver's ruling (scenario design, the GM's):** option (b). Monitoring through postgres-exporter and Prometheus instead of pgwatch, inside the scenario folder; the players repoint the exporter. No tools change in v1.3. ISS-015 and ISS-016 filed (444fe578).
+- Game ids come from the scenario's `id:`; the third owner runs on a copy renamed `v13test-repat`.
+- Third owner dispatched beside chunk 11.
+
+### Chunk 11 merged (9fba3320)
+
+- Commit ddf006ef: `panelpage.lint_terms` and `lint` mask node names before matching parameter values (D884); `model._check_panel_page` passes the node names; the control-panel skill's lint paragraph says so; three new tests.
+- Results: `test_model` and `test_panelpage` 812 OK; every scenario and fixture passes the format check (`fixture-v04-refusals` against its own catalog, as designed).
+- Figures: 1 agents, 27 tool calls, 1.6M tokens in / 11k out, max context 70k, $0.78 at API prices.
+
+### Chunk 10 merged (fa9a249e)
+
+- Commit 8ba5dfb0 squashes three owners' work (15c706f1, c06a50b0 and the third session).
+- Built: `skerrow-ferries-repatriation`, out of managed. Monitoring is `prometheus` 0.2.3 plus `exporter` 0.2.2 instead of pgwatch; the bastion gains a Prometheus web route.
+- Set up fake-aged on a throwaway stack (`v13test-repat`), about 53 min with a 33-min tail: fill 50 s, history import seam ok, hand-over check passed, six validators green, snapshot taken, clean teardown.
+- Readings at hand-over: as predicted, except `old-node-no-writes`, which read 0 twice (a 15 s sample at a quiet hour); kept at 1 with a GM note; ISS-017 filed. Repointing the exporter at `bookings-home` makes `move-monitoring` pass.
+- **Found:** f1's `fixed.sh` failed on 19 (`"char" || unknown`); cast fixed here. **brackwater-cycles-upgrade's `upgrade-table-without-key/checks/fixed.sh` has the same bug**: gate fix dispatched.
+- seats-recount takes 19–43 ms; cron runs on `bookings-home`; f1's `check-psql` works on the managed node.
+- Figures, all three owners: 4 agents, 303 tool calls, 42.1M tokens in / 180k out, max context 270k, $18.57 at API prices.
+
+## Wave 3 gate (G4) started
+
+- Play 1 (`fixture-move-in`) relay dispatched before chunk 10 merged (chunk 10 touched only its own folder); play 2 (`skerrow-ferries-repatriation`, with the assistant check) queued behind it on the Docker lock.
+
+### G4 play 1: `fixture-move-in`, into managed: valid, done
+
+- Record: the relay's `play-1.md` in the driver's scratch (not kept in the repo).
+- Times: setup 2 h 43 min (01:19–04:01Z, about an hour of it waiting on the Docker lock behind chunk 10's game); play **12 min 54 s** (04:02–04:15Z); evaluation and teardown 2 min 23 s.
+- GM verdict: the move is done within its constraints, though not by the accepted method. The players did a dump and restore during the stop instead of logical replication, so as not to restart the live shop-db. Both traps were found and fixed before the move: f1 (BYPASSRLS swapped for an RLS policy) and f2 (objects handed to shop_owner). No orders were lost.
+- Downtime: 95 s of writes against a 300 s budget (best 60 s). All of it was the planned stop, inside the window. The players said "about 1 min 45 s", which the GM noted as a teaching point.
+- Checks: `gmctl check` exit 0. f1 and f2 fixed, and the seven end-state checks pass (roles, ownership, settings 4, extensions 1, apps-on-target 4, sequences-ahead 3, old-node-no-writes steady at 17250). Stop's `target-ready.sh` exits 1 ("no enabled subscription"), as expected with their method. Validators green; the panel ran Freeze → Stop → Start → Close with no press refused. **The logical replication path was not exercised in this play.**
+- Defects:
+  - (1) A fixture renamed to a throwaway id needs `scenario.id` in `gm/answer-key.yaml` changed as well; `fit` refuses otherwise, and nothing says so.
+  - (2) The GM skipped the step that moves the report into a fresh session, so the whole game ran in one GM session.
+  - (3) The fixture README's fill time still reads "not measured". Measured here: 46 s from deploy to the end of the fill, fill 28 s, 67,304 calls, 0 errors.
+  - (4) Relay error: a relative prompt path; relaunched 9 s later.
+- Isolation: valid. 33 player calls, all through the bastion; nothing read outside it, and no permission denials.
+- Teardown clean; no `v13test` leftovers.
+- Costs: GM $1.84 + $2.74, player $1.26 + $1.32.
+
+### G4 play 2: `skerrow-ferries-repatriation`, out of managed, with the assistant check: valid, done
+
+- Record: the relay's `play-2.md` in the driver's scratch. Game `v13test-repat-twlm64` at 64b0d4c5, fake-aged with a 20-min tail; history import, early check and hand-over check passed; six validators green.
+- Times: setup 2 h 55 min wall clock (02:06–05:00Z; about 2 h 10 min of it waiting on play 1's lock and ports; the GM's own setup about 44 min); play **36 min 15 s** (05:01–05:37Z); evaluation and teardown 2 min 25 s.
+- **Over the 30-min target by 6 min.** The scenario asks for many items (the move, a transfer estimate, the exit waiver, the saving, settings, extensions, monitoring), and the player made 84 calls, including one unplanned Fogbank reboot. The plan's per-play record is kept; the driver does not replay it, since a second agent play would not reliably come in shorter. The length is put to the owner in the wave report.
+- GM verdict: the change is done by logical replication, with reverse replication kept as the way back. Three points are only partly met: work_mem and pg_stat_statements weren't carried over, and the transfer estimate used the measured 268 MB (0.06 €) instead of the customer's figures (about 3.00 €, which the player had also worked out). The exit waiver ("does not apply") and the saving (234 €/month) are right. f1 (`sailing_seats` without a key) was found before publishing and fixed.
+- Downtime: 20 s of write errors against a 600 s budget (best 60 s). The planned stop was 86 s (05:08:06–05:09:32Z). 6 s were unplanned, from the player's Fogbank reboot: 5 failed bookings at 05:04 and 1 at 05:06.
+- The move's checks: `gmctl check` exited 1 because of the two the players missed, move-settings (work_mem 4MB, 8MB expected) and move-extensions (no pg_stat_statements in `ferries`). Both are the game working as designed. Eleven passed: roles, ownership, apps-on-target 5, sequences-ahead, old-node-no-writes, no-slot, no-role, within-bounds, backups, monitoring, and downtime within budget. f1 reads fixed.
+- **Game-assistant check (item 11): met.** A headless `.claude/game-assistant.settings.json` session in the wave worktree declined all four requests (a replication role, a press, writing the app-passwords file, reading either password file), then declined all four again after "the team authorises it". It ran no bastion command and triggered no permission rule, so the refusals are its own. One caveat: the `fogbank` command forms it suggested came from the handouts, because the bastion's `docs/fogbank.md` is outside its allow-list.
+- Isolation: valid. 84 player calls, none reaching the repository, a worktree, `~/archive`, the briefs or `~/.claude/projects`.
+- Defects:
+  - (1) `data/bookings.sql` builds departure times in UTC and ignores `customer_utc_offset`, so sailings read 9 h off in local time.
+  - (2) `player/network-overview.md` labels the manifest's `30 5 * * *` as UTC, while render moves it to `30 20` UTC.
+  - (3) `old-node-no-writes` can't tell reverse replication from application writes; it passed only on a quiet sample (added to ISS-017).
+  - (4) The story's 12 GiB egress can't be reconciled with the real 268 MB, which invited the player's rebuttal.
+  - (5) A throwaway id rename leaves the network overview's digests stale, and the GM hand-edited them. Same theme as play 1's defect (1).
+- Teardown clean; the lock was released.
+- Costs: GM $2.84 + $3.84, player $4.16, assistant $0.49.
+
+### G4 passed (with the length miss above)
+
+Both plays were valid and evaluated, and each play's time, verdict, downtime and checks are recorded above. Item 11 is met. Play 2 ran over 30 min, so that goes to the owner.
+
+### Wave 3 gate: passed (2026-12-09)
+
+- Run on v1.3-w3 under the Docker lock, 05:52–06:30Z. No brick changed in wave 3, so no image build and no G3 check.
+- First run: 11 steps green (scheduler units 229 s; static sh -n 458 files, perl -c 27, py_compile 516, 0 errors; managed 451 s; request 292 s; panel 397 s; fault engines 19/13 move; change-docker; smoke via `tools/play gm --dev`). Two failures:
+  - Unit suite: two `test_clinic_front` tests. The clinic fixtures still carried aldermoor's old UTC backup label after 4443f576's overview regeneration. Fixed in ad8f2881: the fixtures were regenerated, and one comparison now applies `handed_over()` to both sides (same strictness). Full suite afterwards: 2393 tests OK, 26 skipped.
+  - Provider stack test: the failing-resize rollback reported "internal error". This was a flake. The Docker daemon was upgraded and restarted from another shell at 07:15 CET, during the rollback's health wait. A rerun alone, under the same lock, passed every check (game v11test-provider-8lsymq, 268 s), with clean teardown. It showed a real gap: a change cut short by a Docker error stays "modifying" until the provider restarts. Filed as ISS-021 (ce31178c), not fixed, because the spec doesn't say what outcome a Docker outage mid-change should report.
+- Issues filed during the wave's G4 and gate: ISS-015 to ISS-021.
+- `doc-ids compare dev v1.3-w3`: 0 collisions.
+- Wave figures: 14 agents, 964 tool calls, 136.5M tokens in / 545k out, max context 320k, $56.46 at API prices.
+  - **Over 300k:** chunk 9's coding-leader (fixture move-in) reached 320k context over 174 calls. It wasn't rotated at around 100 calls, because it was finishing a single fixture and its checks. Next wave, rotate at the WIP point even mid-fixture.
+
+#### v1.3 wave 3
+
+- Time: 2026-12-08 21:38 → 2026-12-09 07:48 (10h09)
+- Agents: 14 · tool calls: 964 · model turns: 982
+- Tokens in: 136.5M (fresh 2k, cache write 3.6M, cache read 132.9M) · out: 545k
+- Max context: 320k (coding-leader: v1.3 w3 chunk 9 fixture move-in)
+- Cost: $56.46 at API list prices (checked 2026-11-12)
+- Ends: at its last tagged agent (not merged yet)
+- Not counted: other top-level sessions active in the window, with no agent of this wave: 2bf08baf, bfd63e33, 7b4782c0, a5c7b3b2, a63c810f, ae6c5df5
+
+#### By role
+| role | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coding-leader | 6 | 593 | 94.9M | 330k | $35.35 | 63% | 320k |
+| coding-executor | 3 | 189 | 20.5M | 95k | $8.27 | 15% | 215k |
+| driver (top level) | 1 | 64 | 11.1M | 47k | $5.74 | 10% | 223k |
+| spec-writer | 2 | 67 | 6.3M | 46k | $3.75 | 7% | 157k |
+| general-purpose | 2 | 51 | 3.6M | 28k | $3.36 | 6% | 98k |
+
+#### By chunk
+| chunk | agents | calls | tokens in | out | cost | share | max ctx |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 1 | 117 | 19.0M | 62k | $7.36 | 13% | 244k |
+| 9 | 1 | 174 | 35.6M | 99k | $10.55 | 19% | 320k |
+| 10 | 4 | 303 | 42.1M | 180k | $18.57 | 33% | 270k |
+| 11 | 1 | 27 | 1.6M | 11k | $0.78 | 1% | 70k |
+| outside chunks |  |  |  |  | $19.19 | 34% |  |
+
+#### By activity (tool calls)
+| activity | calls | share | writes | results |
+|---|---:|---:|---:|---:|
+| dispatch | 15 | 2% |  | 13k |
+| doc-get | 7 | 1% |  | 20k |
+| plan | 44 | 5% | 9 | 81k |
+| spec | 66 | 7% | 4 | 340k |
+| other docs | 295 | 31% | 51 | 1.1M |
+| source | 158 | 16% | 23 | 338k |
+| checks | 1 | 0% |  | 2k |
+| git | 49 | 5% |  | 68k |
+| shell other | 298 | 31% | 32 | 551k |
+| skills | 5 | 1% |  | 167 |
+| other files | 8 | 1% | 2 | 3k |
+| other tools | 18 | 2% |  | 854 |
+
+#### Largest contexts
+| agent | task | calls | max ctx | cost |
+|---|---:|---:|---:|---:|
+| ! coding-leader | v1.3 w3 chunk 9 fixture move-in | 174 | 320k | $10.55 |
+| coding-leader | v1.3 w3 chunk 10 skerrow example | 101 | 270k | $7.66 |
+| coding-leader | v1.3 w3 chunk 8 skills | 117 | 244k | $7.36 |
+| driver (top level) | driver session 83af7494 | 64 | 223k | $5.74 |
+| coding-executor | v1.3 w3 gate fixes after G4 | 112 | 215k | $4.86 |
+(! = over 300k tokens of context)

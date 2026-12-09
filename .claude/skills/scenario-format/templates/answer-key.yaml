@@ -236,7 +236,9 @@ changes:                            # optional: a change mission (v1.2 master sp
                                     # to a node with no provider:; v1.3 master spec 8, 9.1):
                                     # volume_gib the story's volume, a positive number; estimate
                                     # the expected charge, a number >= 0 in the scenario's
-                                    # currency after price_scale; waiver eligible | not-eligible
+                                    # currency after price_scale (the scenario document's
+                                    # Egress row prints the rate's figure: write it to the
+                                    # cent); waiver eligible | not-eligible
     end_state:                      # the change checks, sealed check entries as an instance's,
                                     # each script a file under gm/; may be [] on a plan-only change.
                                     # The standard ones are copied from checks/change/ at the
@@ -244,6 +246,10 @@ changes:                            # optional: a change mission (v1.2 master sp
                                     # to to.node, and old-node-no-writes.sh needs on: <from.node>
       - script: <checks/target-engine.sh>
         at_handover: <1>            # the exit code at the hand-over (1: not done)
+        expect: {}                  # optional (v1.3 capture W2 §2.10): a mapping, the check's
+                                    # own expectation, e.g. {roles: [app_rw]}, read by the
+                                    # move-*.sh scripts (each its own keys); the loader checks
+                                    # only that it is a mapping
     panel_path: [<cutover-freeze>, <cutover-stop>]   # optional: the expected presses, declared
                                     # buttons
     deliverables: [<plan>, <rollback>, <execution-report>, <open-questions>]   # a non-empty

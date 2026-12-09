@@ -5,7 +5,7 @@
 # named as replica identity, or FULL), 1 when it has none, 2 on an error.
 set -u
 out=$(/usr/local/lib/gm/check-psql -d "$FAULT_DATABASE" -Atq -v ON_ERROR_STOP=1 <<SQL
-SELECT c.relreplident || '|' || EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary)
+SELECT c.relreplident::text || '|' || EXISTS (SELECT 1 FROM pg_index i WHERE i.indrelid = c.oid AND i.indisprimary)
   FROM pg_class c WHERE c.oid = to_regclass('public.$FAULT_TABLE')
 SQL
 ) || { echo "cannot read table $FAULT_TABLE in $FAULT_DATABASE."; exit 2; }

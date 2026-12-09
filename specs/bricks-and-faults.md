@@ -23,7 +23,15 @@ fault is promoted into the catalog, and through which review: O25.
 
 v0.2's monitoring tools are settled (D69, "Monitoring bricks" below);
 the technologies and versions of the other roles: O11 (closed by D645
-and D650; engines from [v1.2](versions/v1.2/master-spec.md) 5). Until v1.0 each
+and D650; engines from [v1.2](versions/v1.2/master-spec.md) 5). From
+[v1.3](versions/v1.3/master-spec.md) 6.6, the `postgres` brick's
+managed mode (0.8.0) opens the way out of a Fogbank managed server:
+`log_replication_commands` on, a default `log_line_prefix` with `%m`
+and `%u`, the replication switch's settings and their bounds, the slot
+functions revoked from `admin`, and the provider's lines for a
+replication role in its root-owned `pg_hba.conf`; the physical path a
+logical walsender leaves open is detected in the log and judged, not
+blocked. Until v1.0 each
 brick runs its tool's latest release; older versions are a v1.0+ concern
 (D396).
 
@@ -151,7 +159,8 @@ declare such dependencies explicitly (proposed).
 | Monitoring that lies | collector pointed at the standby; alert threshold in the wrong unit; one host not collected; a node left without the node-health script (D73); a monitoring brick ill-configured, missing nodes, or starved of information, such as no slow-query log for pgBadger to read (D63) |
 | Security | `trust` in `pg_hba.conf`; application role with superuser; secrets readable by everyone |
 | Performance | missing index; autovacuum disabled on a hot table; bloat; bad memory settings |
-| Replication | lag; abandoned replication slot filling the disk |
+| Replication | lag; abandoned replication slot filling the disk; from v1.3 ([v1.3 master spec](versions/v1.3/master-spec.md) 10), an inactive logical slot retaining WAL (`pg-logical-slot-retained`, on a self-managed or a managed node, written once for every version; on a managed source it needs the replication switch on) |
+| Provider moves | from v1.3 ([v1.3 master spec](versions/v1.3/master-spec.md) 5, 10; [trap catalogue](versions/v1.3/trap-catalogue.md)): into managed, what the managed target refuses that needs a superuser (an application role with a superuser attribute, `move-role-superuser-attribute`; objects owned by `postgres`, `move-objects-owned-by-postgres`; untrusted extensions, event triggers, jobs running a shell); out of managed, what stays behind (the password hashes, the switch off, slots and the replication role, the provider's backups and monitoring, egress and the exit waiver); either way, v1.2's logical-replication and coordination traps and the location. The GM picks a scenario's traps; the seeds' state or the players' own plan carry those with no definition, and the location only with a scenario-only definition |
 | Data flow | consumer producing duplicates; producer silently dropping records; transformer running on stale input |
 | Versions | outdated engine needing a minor hotfix or a major upgrade; from v1.2 ([v1.2 master spec](versions/v1.2/master-spec.md) 5, 8.2), a node pinned to a legacy engine (`postgres` 0.7.0's 13), the faults whose `applies_to.bricks[].engines` range holds that engine (MD5 password hashing, a setting the next major removes, by the engine's `settings_removed_after`), and the traps of a major-upgrade change mission (a pair image, `pg_upgrade` and what depends on the node); the engine catalogue, `bricks/CATALOGUE.md`, lists the faults each engine hosts |
 | Rules | a node whose initial configuration is out of bounds and cannot be fixed by the player (see [planes-and-access.md](planes-and-access.md)) |

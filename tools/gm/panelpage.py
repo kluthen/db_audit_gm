@@ -407,33 +407,52 @@ def _scalars(value):
         yield str(value)
 
 
-def lint_terms(instances, words):
-    """[(regex, what)]: each spoiler word, and each fault instance's fault
-    id, title and parameter values. `instances`: [(instance id, fault id,
-    title, parameters)]."""
-    terms = [(w, f"the spoiler word {w!r}") for w in words]
+def _spaced(text):
+    return " ".join(str(text).split()).casefold()
+
+
+def lint_terms(instances, words, nodes=()):
+    """([(regex, what)], [(regex, what)]): the other terms (each spoiler word,
+    each fault instance's fault id and title) and the parameter terms (each
+    fault instance's parameter values), apart (capture W3 §3.4). A parameter
+    value equal to a node name, any case, is no term. `instances`: [(instance
+    id, fault id, title, parameters)]; `nodes`: the scenario's node names."""
+    names = {_spaced(n) for n in nodes if isinstance(n, str)}
+    others = [(w, f"the spoiler word {w!r}") for w in words]
+    params = []
     for iid, fid, title, parameters in instances:
         if fid:
-            terms.append((fid, f"fault instance {iid}'s fault id {fid!r}"))
+            others.append((fid, f"fault instance {iid}'s fault id {fid!r}"))
         if title:
-            terms.append((title, f"fault instance {iid}'s title"))
+            others.append((title, f"fault instance {iid}'s title"))
         for value in _scalars(parameters or {}):
-            if value.strip():
-                terms.append((value, f"fault instance {iid}'s parameter value {value!r}"))
-    return [(_term_re(t), what) for t, what in terms if str(t).split()]
+            if value.strip() and _spaced(value) not in names:
+                params.append((value, f"fault instance {iid}'s parameter value {value!r}"))
+
+    def compiled(terms):
+        return [(_term_re(t), what) for t, what in terms if str(t).split()]
+    return compiled(others), compiled(params)
 
 
-def lint(panel, instances, words, out):
-    """The loader's lint (master spec 6.8): a player field naming a fault
-    instance or a spoiler word refuses the scenario."""
-    terms = lint_terms(instances, words)
+def lint(panel, instances, words, out, nodes=()):
+    """The loader's lint (master spec 6.8, as capture W3 §3.4 amends it): a
+    player field naming a fault instance or a spoiler word refuses the
+    scenario. The parameter values are matched once the field's node names
+    are masked, longest first; the other terms against the field as written."""
+    others, params = lint_terms(instances, words, nodes)
+    masks = [_term_re(n) for n in sorted({n for n in nodes if isinstance(n, str) and n.split()},
+                                         key=len, reverse=True)]
     for where, text in player_fields(panel):
         if not isinstance(text, str):
             continue
-        for regex, what in terms:
-            if regex.search(text):
-                out.append(f"scenario.yaml: {where}: names {what}: a player field gives "
-                           "nothing away (master spec 6.8)")
+        masked = text
+        for regex in masks:
+            masked = regex.sub(lambda m: "\0", masked)     # no word, no space
+        for terms, field in ((others, text), (params, masked)):
+            for regex, what in terms:
+                if regex.search(field):
+                    out.append(f"scenario.yaml: {where}: names {what}: a player field gives "
+                               "nothing away (master spec 6.8)")
 
 
 # --- Command line -------------------------------------------------------------------

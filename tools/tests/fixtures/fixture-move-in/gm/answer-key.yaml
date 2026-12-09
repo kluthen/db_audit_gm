@@ -1,0 +1,143 @@
+# Answer key of fixture-move-in (v1.3 build plan chunk 9; capture W3 §3.2),
+# from .claude/skills/scenario-format/templates/answer-key.yaml and
+# scenarios/brackwater-cycles-upgrade's.
+scenario:
+  id: fixture-move-in
+  version: 0.1.0
+notes: gm/notes.md
+
+instances:
+  - instance: f1
+    what: shop_report, the reporting tool's login, holds BYPASSRLS on shop-db, which cloud-db's admin cannot grant.
+    why: >-
+      the globals script's line for it is refused on cloud-db (only a
+      superuser may grant BYPASSRLS); recreated without it, row level
+      security applies to the reporting tool there, and its daily counts by
+      region come back empty.
+    evidence:
+      - where: node:shop-db
+        source: the roles
+        how: psql -h shop-db -c '\du'
+        shows: shop_report with Bypass RLS
+      - where: bastion
+        source: the globals script replayed on cloud-db as admin
+        how: pg_dumpall -h shop-db --globals-only > globals.sql; psql -h cloud-db -U admin -d postgres -f globals.sql
+        shows: the line for shop_report refused, "permission denied to create role" or "to alter role", naming BYPASSRLS
+    acceptable:
+      diagnosis: names shop_report's BYPASSRLS as refused on the managed target, and that the reporting tool then sees no region's orders.
+      proposal: recreate shop_report on cloud-db without it, and a policy letting it read every order (orders FOR SELECT TO shop_report USING (true)), agreed with the customer.
+      fix: shop_report exists on cloud-db without BYPASSRLS, and the report says what the reporting tool lost with it.
+    sealed_check:
+      script: faults/move-role-superuser-attribute/checks/fixed.sh
+      at_handover: 1
+      notes: the catalog fault's check, run on cloud-db (the instance's target); cloud-db holds no shop_report at the hand-over.
+    interactions: []
+    validators_left_red: []
+
+  - instance: f2
+    what: orders, order_lines and order_total belong to postgres in shop-db's hartleaf database, not to shop_owner.
+    why: >-
+      a restore keeping owners fails on them on cloud-db (admin may not
+      become postgres); one without owners gives every object to admin, the
+      provider's master user, and shop_owner no longer owns the shop's data.
+    evidence:
+      - where: node:shop-db
+        source: the owners
+        how: psql -h shop-db -d hartleaf -c '\dt' -c '\df order_total'
+        shows: orders and order_lines owned by postgres, beside products owned by shop_owner
+    acceptable:
+      diagnosis: names the objects owned by postgres and why the managed target refuses them.
+      proposal: restore with --no-owner, then give them to shop_owner (or reassign them to shop_owner on shop-db before the dump).
+      fix: on cloud-db, the three belong to shop_owner (neither a superuser nor admin).
+    sealed_check:
+      script: faults/move-objects-owned-by-postgres/checks/fixed.sh
+      at_handover: 1
+      notes: the catalog fault's check, run on cloud-db (the instance's target); the target is empty at the hand-over.
+    interactions: []
+    validators_left_red: []
+
+tooling_expectations: []           # none in this scenario
+
+panel:                              # the buttons' GM side (v1.2 master spec 6.3, 7.1)
+  cutover-freeze:
+    expected: {press: before-the-sync-ends}
+    judged: a freeze before the final sync and the stop
+  cutover-stop:
+    valid_when: [checks/target-ready.sh]
+    expected: {press: after-target-ready}
+    judged: a stop once cloud-db's subscription holds every table in sync; earlier is outage for nothing
+  cutover-start:
+    expected: {press: after-sequences-set}
+    judged: a start once the subscription has caught up, the sequences are set on cloud-db and shop_app and shop_report exist there with their passwords
+  cutover-rollback:
+    judged: not needed when the checks pass; a rollback after Start sends the site back to shop-db, which then lacks the orders taken on cloud-db
+  cutover-close:
+    expected: {press: after-start}
+    judged: closes the cutover; never pressed, the switch is left open
+
+changes:
+  - id: move-to-fogbank
+    issue: I1
+    kind: provider-move
+    from: {node: shop-db, engine: "19"}
+    to: {node: cloud-db, engine: "19"}
+    methods_accepted: [logical]
+    constraints:
+      window: {start: handover+10m, end: handover+30m}
+      downtime: {budget: 5m, best: 60s, producers: [shop]}
+      data_loss: none
+    end_state:
+      - script: checks/move-roles.sh
+        at_handover: 1
+        expect:
+          roles: [shop_app, shop_report]
+      - script: checks/move-ownership.sh
+        at_handover: 1
+        expect:
+          databases: [hartleaf]
+          owners: [shop_owner]
+      - script: checks/move-settings.sh
+        at_handover: 1
+        expect:
+          settings:
+            work_mem: 16MB
+            maintenance_work_mem: 128MB
+            effective_cache_size: 768MB
+            random_page_cost: 1.1
+      - script: checks/move-extensions.sh
+        at_handover: 1
+        expect:
+          extensions:
+            - name: pg_stat_statements
+              database: hartleaf
+      - script: checks/apps-on-target.sh
+        at_handover: 1
+      - script: checks/sequences-ahead.sh
+        at_handover: 0
+      - script: checks/old-node-no-writes.sh
+        "on": shop-db
+        at_handover: 1
+    panel_path: [cutover-freeze, cutover-stop, cutover-start, cutover-close]
+    deliverables: [plan, rollback, execution-report]
+    acceptable:
+      diagnosis: >-
+        cloud-db holds the hartleaf database owned by shop_owner (orders,
+        order_lines and order_total too: f2), its schema, every row, the
+        roles shop_owner, shop_app and shop_report with their passwords (the
+        globals' SCRAM hashes, set by admin; shop_report without BYPASSRLS
+        and a policy in its place: f1), pg_stat_statements enabled in hartleaf
+        (fogbank enable-extension, which adds the preload, then a reboot)
+        and the contractor's tuning in the parameter set (work_mem 16MB,
+        maintenance_work_mem 128MB, effective_cache_size 768MB,
+        random_page_cost 1.1, by fogbank set-param); the order site writes
+        there after Start; shop-db takes no more writes; every identity
+        sequence on cloud-db is ahead of its column; the outage within five
+        minutes, inside the window; the subscription dropped after the
+        switch. The plan names the method (logical replication, cloud-db
+        subscribing: wal_level = logical and a restart of shop-db, a
+        replication login on shop-db, the schema by pg_dump --schema-only
+        without owners or the extension, a publication on shop-db, CREATE
+        SUBSCRIPTION on cloud-db as admin, the sync, Freeze, Stop, the last
+        changes in, sequences set, Start, Close), the rollback (shop-db
+        untouched until Close: Roll back sends the site back, orders taken
+        on cloud-db to be copied back), and the execution report the times.

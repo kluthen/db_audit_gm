@@ -71,6 +71,11 @@ again when you say so.
   under you.
 - **<label:stop>**: the go. The team puts the application in
   maintenance and its writes stop. Your downtime starts here.
+- **<label:password>**: the team takes the new password you left for
+  each of its database roles under `~/panel/app-passwords/<target>/`
+  (see "Leaving a password for a team" on the control panel page) and
+  uses it from its next start on the new database. The application
+  keeps running meanwhile, and you can ask again with a new file.
 - **<label:start>**: your side is done and checked. The team switches
   the application to the migrated database, with its new release where
   there is one, and starts it. Your downtime ends here.

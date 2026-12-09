@@ -3,7 +3,8 @@
 **Register IDs used on this branch (`v1.3-spec`): D840–D853, D855–D858
 and O380** (O380 raised and closed here; D854 never used); on
 `v1.3-w1`: D859–D861; on `v1.3-w2`: D862, D870–D877 (D863–D869
-reserved elsewhere when W2 took its numbers). `doc-ids` gave them clear of every
+reserved elsewhere when W2 took its numbers); D878 at wave 2's gate; on
+`v1.3-w3`: D879–D882, D884 (D883 reserved, unused). `doc-ids` gave them clear of every
 worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
 must still run `doc-ids compare`.
 
@@ -41,7 +42,7 @@ the panel (D845), egress as a planning figure (D846).
 | [master-spec.md](master-spec.md) | The master spec |
 | [access-model.md](access-model.md) | Delta on v1.2's access model: the replication role, slots, the password drop |
 | [trap-catalogue.md](trap-catalogue.md) | Into managed, out of managed, either way |
-| [build-plan.md](build-plan.md) | Ten chunks in three waves, the gates, the release gate; approved under the owner's delegation (D858) |
+| [build-plan.md](build-plan.md) | Eleven chunks in three waves (chunk 11 inserted in wave 3, D884), the gates, the release gate; approved under the owner's delegation (D858) |
 | [interfaces.md](interfaces.md) | The waves' captures: names, keys, paths, commands and texts chunks share; W1 recorded (D859–D861) |
 
 ## Where it stands among versions
@@ -84,7 +85,8 @@ revisiting:
    fixed values and bounds, `fogbank_repl_<database>`, the three
    request names, the egress rate 0.08 per GiB.
 
-The [build plan](build-plan.md): ten chunks in three waves.
+The [build plan](build-plan.md): eleven chunks in three waves (chunk 11
+inserted in wave 3, D884).
 
 ## Questions raised and closed in v1.3
 

@@ -1454,3 +1454,42 @@ Take the next number from `doc-ids`; no ID is reused.
   move into managed, or an empty `CHANGE_HANDOVER_AT`; two known limits
   noted. Now in: [v1.3 master spec](versions/v1.3/master-spec.md) 6.4, 9.2;
   [v1.3 interfaces](versions/v1.3/interfaces.md) §2.10.
+- **D879 (2026-12-09, spec-writer for the wave driver, capture W3): the
+  scenario document's `## Changes` shows a `provider-move`'s move
+  fields** (direction and ends, the switch at hand-over, egress with the
+  rate's figure and the servers staying, the retirement's saving), each
+  check's `expect:`, and a **Missing** line for §3.2's rules; a
+  scenario without a move keeps its document byte for byte. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §3.1.
+- **D880 (2026-12-09, spec-writer for the wave driver, capture W3): the
+  retirement's judged saving is the source's monthly bill at its
+  planted type, computed by `fogbank.price`;** no answer-key key holds
+  it, as wave 1 built none. The egress `estimate` is the volume times
+  the listed rate, and the story keeps the change stream under a fifth
+  of the size so every accepted method lies within ±25%. Now in:
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §3.1, §3.2 steps 6, 7.
+- **D881 (2026-12-09, spec-writer for the wave driver, capture W3):
+  `pg-logical-slot-retained` and the switch-off trap exclude each other
+  on one managed source,** since the planted slot needs the switch on in
+  `set` (§1.8). Chunk 10 keeps the switch off (master spec 9.4's
+  default, and the version's headline mechanic played in G4); its
+  slot-left-behind trap is the players' own, judged by
+  `move-no-slot.sh`. DoD item 9 is already met by chunk 7. The GM's
+  pick: the owner may reverse it. Now in:
+  [build plan](versions/v1.3/build-plan.md) v5, chunk 10;
+  [v1.3 interfaces](versions/v1.3/interfaces.md) §3.2 step 8.
+- **D882 (2026-12-09, spec-writer for the wave driver, capture W3): a
+  move's preparation rules:** out of managed, `keep` names `backups` and
+  `monitoring`, the end state carries the five out-of-managed checks,
+  `cutover` takes `credentials: true` and the panel path
+  `cutover-password`; into managed, `credentials` stays off unless the
+  story rotates a password; the location row needs a scenario-only
+  fault definition. Held by the skills and the document, not the
+  loader. Now in: [v1.3 interfaces](versions/v1.3/interfaces.md) §3.2.
+- **D884 (2026-12-09, spec-writer for the wave driver, from chunk 9's
+  finding): the panel lint masks the scenario's node names in a player
+  field before matching fault parameter values;** a node's name is on
+  the network overview, so the move faults' `target` may be named.
+  Spoiler words, fault ids and titles still match the unmasked field.
+  Chunk 11 builds it. Now in: [v1.3 interfaces](versions/v1.3/interfaces.md)
+  §3.4; [build plan](versions/v1.3/build-plan.md) v6, chunk 11.
