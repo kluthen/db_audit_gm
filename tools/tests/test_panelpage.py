@@ -234,9 +234,9 @@ class TestLint(unittest.TestCase):
                            "customer is gone", {"column": "customer_id", "database": "shop",
                                                 "flag": True, "ids": [7, "x"]})]
 
-    def lint(self, words=("planted", "virtual clock")):
+    def lint(self, words=("planted", "virtual clock"), nodes=()):
         out = []
-        panelpage.lint(self.panel, self.instances, list(words), out)
+        panelpage.lint(self.panel, self.instances, list(words), out, list(nodes))
         return out
 
     def button(self, bid):
@@ -284,6 +284,31 @@ class TestLint(unittest.TestCase):
             "scenario.yaml: panel.buttons[cutover-freeze].holds: names fault instance f2's "
             "parameter value 'customer_id': a player field gives nothing away (master spec "
             "6.8)"])
+
+    # capture W3 §3.4 (spec D884): node names are masked before the parameter values
+
+    def test_a_node_that_is_a_parameter_value_may_be_named(self):
+        self.instances[0][3]["target"] = "Warehouse-DB"
+        self.button("run-job")["label"] = "Move warehouse-db now"
+        self.assertEqual(len(self.lint()), 1)       # without the node names, refused
+        self.assertEqual(self.lint(nodes=("bastion", "warehouse-db")), [])
+
+    def test_a_parameter_value_inside_a_node_name(self):
+        nodes = ("bastion", "shop-db", "shop replica")
+        self.button("run-job")["label"] = "Restart shop-db"
+        self.button("run-report")["label"] = "Rebuild the Shop  Replica"
+        self.assertEqual(self.lint(nodes=nodes), [])
+        self.button("run-job")["description"] = "Backs up shop, then restarts shop-db."
+        self.assertEqual(self.lint(nodes=nodes), [
+            "scenario.yaml: panel.buttons[run-job].description: names fault instance f2's "
+            "parameter value 'shop': a player field gives nothing away (master spec 6.8)"])
+
+    def test_spoiler_words_are_matched_inside_node_names(self):
+        self.instances[0][3]["host"] = "planted-db"
+        self.button("run-job")["label"] = "Restart planted-db"
+        self.assertEqual(self.lint(nodes=("planted-db",)), [
+            "scenario.yaml: panel.buttons[run-job].label: names the spoiler word 'planted': "
+            "a player field gives nothing away (master spec 6.8)"])
 
     def test_booleans_are_no_values(self):
         self.button("run-job")["description"] = "True to its schedule."
