@@ -229,3 +229,19 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 ## Wave 3 gate (G4) started
 
 - Play 1 (`fixture-move-in`) relay dispatched before chunk 10 merged (chunk 10 touched only its own folder); play 2 (`skerrow-ferries-repatriation`, with the assistant check) queued behind it on the Docker lock.
+
+### G4 play 1: `fixture-move-in`, into managed: valid, done
+
+- Record: the relay's `play-1.md` in the driver's scratch (not kept in the repo).
+- Times: setup 2 h 43 min (01:19–04:01Z, about an hour of it waiting on the Docker lock behind chunk 10's game); play **12 min 54 s** (04:02–04:15Z); evaluation and teardown 2 min 23 s.
+- GM verdict: the move is done within its constraints, though not by the accepted method. The players did a dump and restore during the stop instead of logical replication, so as not to restart the live shop-db. Both traps were found and fixed before the move: f1 (BYPASSRLS swapped for an RLS policy) and f2 (objects handed to shop_owner). No orders were lost.
+- Downtime: 95 s of writes against a 300 s budget (best 60 s). All of it was the planned stop, inside the window. The players said "about 1 min 45 s", which the GM noted as a teaching point.
+- Checks: `gmctl check` exit 0. f1 and f2 fixed, and the seven end-state checks pass (roles, ownership, settings 4, extensions 1, apps-on-target 4, sequences-ahead 3, old-node-no-writes steady at 17250). Stop's `target-ready.sh` exits 1 ("no enabled subscription"), as expected with their method. Validators green; the panel ran Freeze → Stop → Start → Close with no press refused. **The logical replication path was not exercised in this play.**
+- Defects:
+  - (1) A fixture renamed to a throwaway id needs `scenario.id` in `gm/answer-key.yaml` changed as well; `fit` refuses otherwise, and nothing says so.
+  - (2) The GM skipped the step that moves the report into a fresh session, so the whole game ran in one GM session.
+  - (3) The fixture README's fill time still reads "not measured". Measured here: 46 s from deploy to the end of the fill, fill 28 s, 67,304 calls, 0 errors.
+  - (4) Relay error: a relative prompt path; relaunched 9 s later.
+- Isolation: valid. 33 player calls, all through the bastion; nothing read outside it, and no permission denials.
+- Teardown clean; no `v13test` leftovers.
+- Costs: GM $1.84 + $2.74, player $1.26 + $1.32.
