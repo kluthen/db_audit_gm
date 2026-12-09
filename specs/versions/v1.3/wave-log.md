@@ -215,3 +215,17 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - Commit ddf006ef: `panelpage.lint_terms` and `lint` mask node names before matching parameter values (D884); `model._check_panel_page` passes the node names; the control-panel skill's lint paragraph says so; three new tests.
 - Results: `test_model` and `test_panelpage` 812 OK; every scenario and fixture passes the format check (`fixture-v04-refusals` against its own catalog, as designed).
 - Figures: 1 agents, 27 tool calls, 1.6M tokens in / 11k out, max context 70k, $0.78 at API prices.
+
+### Chunk 10 merged (fa9a249e)
+
+- Commit 8ba5dfb0 squashes three owners' work (15c706f1, c06a50b0 and the third session).
+- Built: `skerrow-ferries-repatriation`, out of managed. Monitoring is `prometheus` 0.2.3 plus `exporter` 0.2.2 instead of pgwatch; the bastion gains a Prometheus web route.
+- Set up fake-aged on a throwaway stack (`v13test-repat`), about 53 min with a 33-min tail: fill 50 s, history import seam ok, hand-over check passed, six validators green, snapshot taken, clean teardown.
+- Readings at hand-over: as predicted, except `old-node-no-writes`, which read 0 twice (a 15 s sample at a quiet hour); kept at 1 with a GM note; ISS-017 filed. Repointing the exporter at `bookings-home` makes `move-monitoring` pass.
+- **Found:** f1's `fixed.sh` failed on 19 (`"char" || unknown`); cast fixed here. **brackwater-cycles-upgrade's `upgrade-table-without-key/checks/fixed.sh` has the same bug**: gate fix dispatched.
+- seats-recount takes 19–43 ms; cron runs on `bookings-home`; f1's `check-psql` works on the managed node.
+- Figures, all three owners: 4 agents, 303 tool calls, 42.1M tokens in / 180k out, max context 270k, $18.57 at API prices.
+
+## Wave 3 gate (G4) started
+
+- Play 1 (`fixture-move-in`) relay dispatched before chunk 10 merged (chunk 10 touched only its own folder); play 2 (`skerrow-ferries-repatriation`, with the assistant check) queued behind it on the Docker lock.

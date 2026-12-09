@@ -600,7 +600,8 @@ Docker: light
 
 ### Chunk 10 — Example: `skerrow-ferries-repatriation`
 
-Status: planned
+Status: merged (w3, fa9a249e)
+Record: 8ba5dfb0 (three owners squashed). Monitoring through `prometheus` and `exporter` instead of pgwatch (driver's ruling; ISS-016); the seed conf preloads `pg_stat_statements` (ISS-015); no data register; f1 `move-table-without-key`, scenario-only, its check cast for 19. `old-node-no-writes` may read 0 at a quiet hand-over (15 s sample; GM notes).
 Wave: 3
 Depends on: chunk 8 (capture W3)
 Architecture capture: none beyond W3.
