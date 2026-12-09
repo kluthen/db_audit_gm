@@ -178,3 +178,12 @@ The owner: "limit number of parallel chunk to 2". Recorded as D877 on `v1.3-w2` 
 - Risks: the assistant's command forms for `replication-role` were added after the behaviour check and not re-checked (G4's assistant session covers it); the assistant's allow-list still lacks the bastion's `docs/fogbank.md` (unchanged, outside the chunk).
 - Figures: 1 agents, 117 tool calls, 19.0M tokens in / 62k out, max context 244k, $7.36 at API prices.
 - Chunks 9 and 10 dispatched side by side (κ = 2).
+
+### Chunk 10 rotated at WIP 15c706f1
+
+- The first owner reached about 100 calls with the scenario folder complete and loading (unit suite 2390 OK, `panelpage --check` current, overview generated, README with no Missing line), not yet set up on a stack.
+- **Driver's rulings on its departures:**
+  - no data register: no catalogue domain fits a ferry line, as with `skerrow-ferries-cloud`;
+  - one fault, f1 `move-table-without-key`, a scenario-only copy of brackwater's `upgrade-table-without-key`, known and covered by I1 (the loader refuses empty `fault_instances`; fault selection is the GM's);
+  - the settlement is dropped from the data, and `bookings` takes `options: [monitoring]`.
+- A fresh owner resumes from the WIP commit: a fake-aged setup to the hand-over, the `at_handover` readings, then the merge.
