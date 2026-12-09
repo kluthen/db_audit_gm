@@ -292,13 +292,20 @@ reads like a plausible change by the customer's developers.
 
 ### 7.1 plpgsql_check
 
-- **`postgresql-19-plpgsql-check` 2.11.1**, from PGDG's `trixie-pgdg`,
-  the brick's own source (verified in its package index on
-  2026-12-02), pinned as the brick pins `pg_cron` and pgaudit.
+- **`postgresql-19-plpgsql-check`**, from PGDG's `trixie-pgdg`, the
+  brick's own source, pinned as the brick pins `pg_cron` and pgaudit:
+  **2.12.1** (upstream's crash fix of 2026-12-03) if the trixie index
+  carries it when the build installs it, **else 2.11.1-1.pgdg13+1**
+  (D903). On 2026-12-09, 2.12.1 was in PGDG's pool but not yet in the
+  trixie index.
+- **The security-advisor's preflight** (2026-12-09): 2.11.1-1.pgdg13+1
+  is clear and pulls in no new package. A 2.12.1 pin gets its own
+  check when the build takes it.
 - In the image whatever the node's options; its 800 kB footprint does
   not justify an image variant per option.
-- It needs a server package newer than 19.0-1, so it is installed in
-  the same `apt-get` as `postgresql-19`.
+- Its dependency on the server package is met by the brick's
+  `postgresql-19` (19.0-1 satisfies it); it is installed beside it, as
+  `pg_cron` and pgaudit are.
 - It is the players' main tool for the module: lint of every function,
   injection-prone `EXECUTE`, hidden casts, dependencies on dropped
   columns, and, with a preload, a per-statement profiler and tracer.
@@ -312,7 +319,9 @@ reads like a plausible change by the customer's developers.
 - The package is for engine 19, the current engine, the managed
   mode's engine and the module's target, and only engine 19's image
   carries it: the legacy engine 13's image and the 13-19 pair image do
-  not (5.2).
+  not (5.2). PGDG's `postgresql-13-plpgsql-check` is frozen at 2.7.15,
+  upstream supporting PostgreSQL 14 to 20 only, which backs that choice
+  (D902).
 
 ### 7.2 Settings left at upstream's defaults
 
@@ -611,8 +620,9 @@ v1.4 builds after v1.3 (the owner's build order: v1.3, v1.4, v1.5).
 ## 14. Security
 
 - **Dependency checks by the security-advisor**, before the build plan
-  and after the change: `postgresql-19-plpgsql-check` 2.11.1 in the
-  `postgres` image, and whatever the exporter's query carrier adds
+  and after the change: `postgresql-19-plpgsql-check` in the
+  `postgres` image (before: 2.11.1 clear, 7.1; 2.12.1 checked if the
+  build takes it), and whatever the exporter's query carrier adds
   (likely nothing). `.tech` brought up to date.
 - **No untrusted language** in the image, so no seed, fault or player
   reaches the operating system through a procedural language.
@@ -701,7 +711,7 @@ points marked "(v1.2, v1.3)".
    `requires_option: plpgsql` on a node without the option; the loader
    refuses the option on a node whose engine is not 19.
 2. **The brick**: the version after v1.3's (7.1), with plpgsql_check
-   2.11.1 in the image (7.1); its tests pass, v1.3's managed-mode
+   (2.12.1, else 2.11.1) in the engine-19 image (7.1); its tests pass, v1.3's managed-mode
    tests among them;
    `CREATE EXTENSION plpgsql_check` succeeds as `dba`, and
    `plpgsql_check_function` reports on the module's functions; the
@@ -746,7 +756,7 @@ points marked "(v1.2, v1.3)".
 **Settled with the owner's acceptance of the research's
 recommendations (2026-12-02)**:
 
-- **The players' tools**: plpgsql_check 2.11.1, not preloaded; no
+- **The players' tools**: plpgsql_check (2.11.1 then; the pin, 7.1), not preloaded; no
   plprofiler or pldebugger. The alternative, the players on
   `plpgsql.extra_warnings` and reading alone, was weaker and unlike a
   DBA's kit.

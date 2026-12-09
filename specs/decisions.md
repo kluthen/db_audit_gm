@@ -1608,3 +1608,9 @@ Take the next number from `doc-ids`; no ID is reused.
   loader refuses the option on another engine, the 13 and 13-19 images
   carry no plpgsql_check. Closes O382. Now in:
   [v1.4 master spec](versions/v1.4/master-spec.md) 5.2, 7.1, 17 items 1, 2, 18.
+- **D903 (2026-12-09, the wave driver, from the security-advisor's
+  preflight): plpgsql_check is pinned at 2.12.1 if the trixie index
+  carries it when the build installs it, else at 2.11.1-1.pgdg13+1,**
+  found clear with no new package; 2.12.1 (a crash fix) was in PGDG's
+  pool, not the index. 7.1's "newer than 19.0-1" was wrong: 19.0-1
+  meets the dependency. Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 14.

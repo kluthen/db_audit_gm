@@ -92,9 +92,13 @@ logical-replication target's unpublished tables (D900; master spec 18).
    control panel and its `run-job` are on `dev`; v1.3's three waves are
    merged into `dev` (`999183aa`), its release gate running. The build
    plan starts from v1.3's released `dev`.
-3. **Dependency checks by the security-advisor** (to do):
-   `postgresql-19-plpgsql-check` 2.11.1, and whatever carries the
-   exporter's query.
+3. **Dependency checks by the security-advisor**: the preflight of
+   `postgresql-19-plpgsql-check` done 2026-12-09, 2.11.1-1.pgdg13+1
+   clear with no new package; 2.12.1 pinned at build time if the
+   trixie index carries it then, else 2.11.1 (D903; master spec 7.1).
+   Still to do: a 2.12.1 pin's check if taken, whatever carries the
+   exporter's query, and the post-change checks (the build plan's
+   gates).
 4. **v1.1's master spec 7.4 and 7.5**: amended by v1.4 (D756), not on
    v1.1's branches; v1.1's master spec gets a status note pointing to
    v1.4's master spec 9 when v1.4 merges.
