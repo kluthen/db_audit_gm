@@ -9658,7 +9658,8 @@ def _check_panel_seed(data, panel, by_name, out):
 def _check_panel_page(data, faults, sdir, out):
     """The panel's player side (master spec 6.8): every player field linted
     against the game's spoiler words and every fault instance's fault id,
-    title and parameter values; the game's page, player/panel.md, refused
+    title and parameter values, the node names masked before the parameter
+    values (capture W3 §3.4); the game's page, player/panel.md, refused
     when stale. A panel that does not expand is _check_v12's to report."""
     from . import panelpage, panelspec   # both read model; imported here, not at the top
     problems = []
@@ -9674,7 +9675,8 @@ def _check_panel_page(data, faults, sdir, out):
             fid = definition.id if definition else _dict(inst.get("fault")).get("id")
             title = _dict(definition.data).get("title") if definition else None
             instances.append((inst.get("id"), fid, title, inst.get("parameters")))
-        panelpage.lint(panel, instances, panelpage.spoiler_words(), out)
+        nodes = [n.get("name") for n in _list(_dict(data).get("nodes")) if isinstance(n, dict)]
+        panelpage.lint(panel, instances, panelpage.spoiler_words(), out, nodes)
     panelpage.check(panel, sdir, out)
 
 

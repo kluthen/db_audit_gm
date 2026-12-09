@@ -104,7 +104,12 @@ The loader backs you up, not the other way round: it **lints every
 player field** (team and state names, labels, descriptions, choice
 labels and listed values, confirmations, acknowledgements) against the
 game's spoiler words and against every fault instance's fault id, title
-and parameter values, whole words, any case. A match refuses the
+and parameter values, whole words, any case. A node's name is no
+spoiler, so the scenario's node names are masked in a field before the
+parameter values are matched: a button may name a node even when the
+name is a fault's parameter value (a move's `target`), while the value
+on its own is still refused; spoiler words, fault ids and titles are
+matched against the field as written. A match refuses the
 scenario. It cannot catch a button whose mere existence hints: that is
 the rule above, and yours to apply.
 
