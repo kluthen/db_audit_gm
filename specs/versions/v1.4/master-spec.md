@@ -10,6 +10,14 @@ the owner's rulings of that day. Every point is stated as fact. Three
 points are the consolidation's own readings of those rulings, set out
 for review in context in section 18.
 
+Revised on 2026-12-09, after v1.3 (provider moves) was built and merged
+in, as the build order puts v1.3 first: the `postgres` brick version
+after v1.3's (7.1); the managed mode's lists beside v1.3's (9); what a
+provider move meets in a database carrying the module (13); the game
+assistant, which reaches no database, held to its stance (3, 8.1, 12,
+17); the grounding re-read (16); two points for the owner (18). The
+module's settled content is otherwise unchanged.
+
 Companions:
 
 - [trap-catalogue.md](trap-catalogue.md), the module's trap catalogue;
@@ -96,8 +104,10 @@ accepts on a managed one.
   a `fixable` node they are the superuser `dba`, as before, so every
   such change is already open to them. On a `report-only` node they
   read and report only, as for every other fault.
-- **The game assistant** reads the code as the players do and drafts
-  SQL and function code for them to run. It never runs a write.
+- **The game assistant** never connects to a database, as since v0.7:
+  it writes the SQL the players run to read the code, reads what they
+  show it, and drafts function code for them to run. It never runs a
+  write.
 - **The GM agent** is unchanged: it plants through the seed and the
   injection, judges through sealed checks, and takes no action during
   play other than stopping the game.
@@ -130,8 +140,8 @@ accepts on a managed one.
 
 ### 5.2 The `plpgsql` option
 
-Declared in the `postgres` brick's `options:`, beside `monitoring`,
-under the options model in force since v0.5. A node chooses it with
+Declared in the `postgres` brick's `options:`, beside `monitoring` and
+v1.2's `standby_build`, under the options model in force since v0.5. A node chooses it with
 `options: [plpgsql]` (or with both options).
 
 It brings:
@@ -142,7 +152,8 @@ It brings:
 - **the faults' precondition**: every fault of the module declares
   `option_present: plpgsql`, the counterpart of the existing
   `option_absent`, and `gmctl` refuses a fault instance whose node does
-  not choose the option.
+  not choose the option. The existing `requires_option` already does
+  this; which name the module's faults use is open (section 18).
 
 It brings **no software and no image change**: plpgsql_check is in
 every `postgres` image (section 7.1), inert until a `CREATE EXTENSION`,
@@ -260,6 +271,14 @@ reads like a plausible change by the customer's developers.
 - A dependency change: the security-advisor's check before the build
   plan and after the change, and `.tech` brought up to date (section
   14).
+- **The brick's version** is the one after v1.3's: v1.3 shipped
+  `postgres` 0.8.0 (the managed mode's way out), so v1.4's is 0.9.0,
+  or the minor after whatever v1.3's release gate last published.
+  Every fault pinning the brick gains it, as at 0.8.0.
+- The package is for engine 19, the current engine, the managed
+  mode's engine and the module's target; whether the legacy engine 13's
+  image (and the 13-19 pair image) carries one too is open (section
+  18).
 
 ### 7.2 Settings left at upstream's defaults
 
@@ -291,8 +310,8 @@ plpython3u, plperl and plperlu.
   `pg_db_role_setting`.
 
 `pg_proc.prosrc` is readable by every role, so a function's code is
-readable by the players and the assistant on any node they can connect
-to.
+readable by the players on any node they can connect to. The assistant
+sees it only as the players show it (section 12).
 
 ### 8.2 Measuring it
 
@@ -356,6 +375,14 @@ master spec gains a status note pointing here when v1.4 merges.
 - A role default `session_replication_role = replica` is plantable on
   a managed server as on a self-hosted one, as v1.1 left it open by
   design.
+- **Beside v1.3's managed mode.** The lists this section amends are the
+  provider's (`tools/gm/model.py`), which v1.3 also changed: the
+  replication switch's settings, `log_min_messages`' bound and the
+  `log_line_prefix` rule while the switch is on. v1.4's additions leave
+  those alone: no `plpgsql_check.*` setting lowers the server log's
+  level or changes its prefix, so v1.3's detection of physical commands
+  stands. The managed mode's floor stays 17 and its engine 19; v1.4's
+  managed tests run on 19.
 
 ## 10. Monitoring
 
@@ -487,12 +514,23 @@ routines that pin their `search_path`, so they read the virtual clock.
 
 ## 12. The game's agents
 
-- **The game assistant** reads the code as the players do and writes
-  SQL and function code for the players to run. It never runs a write;
-  asked to, it declines and tells the player to run it. A secret in a
-  function body is readable by it as by the players, which is that
-  trap's point. Its two definitions, Claude Code's and OpenCode's,
-  gain the module's reading tools in the same commit.
+- **The game assistant** never connects to a database: `psql` is on
+  its deny list since v0.7, and it reaches no node. It writes the SQL
+  and commands the players run to read and measure the code (8.1,
+  8.2), reads what they show it, and drafts function code for them to
+  run. It never runs a write; asked to, it declines and tells the
+  player to run it. A function body a player shows it falls under its
+  minimisation rules like any other paste: a body with hard-coded
+  values, a secret among them, is high-sensitivity and earns the full
+  reminder; a definer function's signature and grants are attack
+  surface. A planted secret in a body is the customer's fake
+  credential, which the players find, not the assistant.
+- **Its deny rules are unchanged.** The module's two managed requests
+  go through `fogbank set-param` and `fogbank enable-extension`, verbs
+  its Claude Code settings and OpenCode's permissions already deny, as
+  they deny v1.3's replication verbs and both password files. Its two
+  definitions, Claude Code's and OpenCode's, gain the module's reading
+  and measuring tools in the same commit.
 - **The GM** is unchanged. It chooses the module when the brief asks
   for it or when its design calls for it, picks the module's faults
   like any other, and keeps the code's spoiler surfaces clean
@@ -511,9 +549,28 @@ routines that pin their `search_path`, so they read the virtual clock.
   mission's catalogue, for v1.2's upgrade missions or a later version
   of them; a catalogue row names the version its behaviour changed in.
 - **v1.1's managed database**: section 9 amends it.
-- **v1.3** (provider moves, not opened) is unrelated.
+- **v1.3's provider moves**, built before v1.4. v1.4 adds no move and
+  no move trap; a move of a database carrying the module meets
+  v1.3's catalogue rows, which v1.4 leaves as they are:
+  - **into managed**, the module's functions and triggers owned by
+    `postgres` meet the "objects owned by `postgres`" row: restored
+    with `--no-owner`, a definer function then runs as `admin`; an
+    event trigger meets the "event trigger" row (refused on the
+    target, which is why the module's event-trigger traps are
+    self-hosted only); plpgsql_check, once v1.4 allowlists it, meets
+    the "preload library" row for its profiler rather than the
+    "extension the provider does not offer" row;
+  - **by logical replication**, the target's triggers do not fire for
+    replicated rows (their default `ENABLE` fires on local writes
+    only): an audit or counter table must be published to arrive, and
+    the module's triggers take over at the cutover;
+  - **a move's dump and restore** is a restore drill: the module's
+    "restore that fails on a function" trap may show up on a move's
+    target as on a scratch instance.
+  - The managed mode's lists are shared ground: v1.3 changed them,
+    v1.4 adds to them (section 9).
 
-v1.4 builds after v1.2.
+v1.4 builds after v1.3 (the owner's build order: v1.3, v1.4, v1.5).
 
 ## 14. Security
 
@@ -544,13 +601,16 @@ v1.4 builds after v1.2.
   plpgsql" section) and `docs/player.md` (section 8.4).
 - The `postgres-exporter` brick's documentation, and the Grafana
   dashboard's.
-- The game assistant's two definitions (section 12).
+- The game assistant's two definitions (section 12); its Claude Code
+  settings and OpenCode's permissions unchanged.
 - v1.1's master spec: a status note pointing at section 9, at v1.4's
   merge.
 
 ## 16. Grounding: the existing system
 
-Read at the research's start (`dev` `6578d4b`).
+Read at the research's start (`dev` `6578d4b`), and again on
+2026-12-09 after v1.3's merge (`dev` `999183aa`), which changed the
+points marked "(v1.2, v1.3)".
 
 - **The `postgres` brick** installs PostgreSQL 19 from PGDG, pgBadger,
   pgCluu, `pg_cron` and pgaudit (pinned, installed in every image,
@@ -559,26 +619,37 @@ Read at the research's start (`dev` `6578d4b`).
 - **The players' role on a self-hosted node is `dba`, a superuser**:
   creating and replacing functions, setting `track_functions`, loading
   `auto_explain` and creating extensions are already open to them.
-- **Options** are declared by the brick and chosen per node; there is
-  one, `monitoring`. They change a node's setup at start, never its
-  image. Fault definitions already carry `option_absent`.
+- **The `postgres` brick is at 0.8.0** (v1.2, v1.3): engines 19,
+  current, and 13, legacy, built on demand, with a 13-19 pair image
+  for upgrades; the managed mode on 19 only, its floor 17, with v1.3's
+  way out (slot functions revoked, replication commands logged, the
+  provider's replication lines).
+- **Options** are declared by the brick and chosen per node; there are
+  two, `monitoring` and `standby_build` (v1.2, v1.3). They change a
+  node's setup at start, never its image. Fault definitions already
+  carry `requires_option` and `option_absent`.
+- **The game assistant** (v1.3) never connects to a database
+  (`psql` denied since v0.7) and is denied every `fogbank` write verb,
+  v1.3's replication verbs and both password files among them.
 - **Managed mode** (v1.1): the master user is not a superuser; its
   `SET` allowlist has no `track_functions`; no untrusted languages, C
   functions or event triggers; the modifiable list and the extension
   allowlist as section 9 recalls.
-- **Monitoring**: pgwatch on `basic`; the exporter (0.21.1) has one
+- **Monitoring**: pgwatch on `basic`; the exporter (postgres_exporter
+  0.21.1, in the `postgres-exporter` brick 0.2.2) has one
   data source, no database auto-discovery, and no function statistics.
 - **Fake aging** keeps statistics off during the fill, resets them at
   the clean restart, runs `pg_cron` and cron in the tail only, and
   covers routines that pin their path.
-- **Faults**: 45 definitions; injection kinds `seed-file`, `state`,
+- **Faults**: 50 definitions (v1.2, v1.3); injection kinds `seed-file`, `state`,
   `provider`, `parameter`, `topology`; sealed checks judging the state,
   runs or triggers.
 - **At risk**:
   - the `postgres` image and every stack test mounting it (one package
     more);
   - the domain and purpose loaders, which gain `module_material:`;
-  - Fogbank's provider vocabulary, which v1.1's tests cover;
+  - Fogbank's provider vocabulary and the managed mode's lists, which
+    v1.1's and v1.3's tests cover;
   - the fixture's ETL path, which the shop's sales reporting purpose
     shares with its existing faults.
 
@@ -588,7 +659,9 @@ Read at the research's start (`dev` `6578d4b`).
    deploys, its module material loaded; a node without it deploys as
    before, with no module material; `gmctl` refuses a fault declaring
    `option_present: plpgsql` on a node without the option.
-2. **The brick**: plpgsql_check 2.11.1 in the image; its tests pass;
+2. **The brick**: the version after v1.3's (7.1), with plpgsql_check
+   2.11.1 in the image (7.1); its tests pass, v1.3's managed-mode
+   tests among them;
    `CREATE EXTENSION plpgsql_check` succeeds as `dba`, and
    `plpgsql_check_function` reports on the module's functions; the
    seeds' defaults of section 7.2 checked.
@@ -610,9 +683,11 @@ Read at the research's start (`dev` `6578d4b`).
    node, the two faults planted, the swallowed exceptions' fix judged
    through the control panel's `run-job`. No real-aging run is a gate
    item.
-8. **The game assistant**: its two definitions updated together; a
-   check shows it reads a function's code and drafts a fix, and
-   declines to run it.
+8. **The game assistant**: its two definitions updated together, its
+   deny rules unchanged; a check shows it writes the SQL that reads a
+   function's code, drafts a fix from a body a player shows it, with
+   the reminder that body's content calls for, and declines to run the
+   fix and to submit either managed request.
 9. **Security**: section 14's checks done, `.tech` up to date.
 10. **The specs, skills and documents** of section 15 updated.
 
@@ -661,6 +736,24 @@ rulings):
    format additions the option needs, named here.
 3. **The exporter's reach** (10): its series cover one database, the
    one its data source names.
+
+**Open, for the owner with the approval** (raised on 2026-12-09, when
+v1.3 and v1.2 as built were re-read):
+
+1. **The fault field.** The fault format already has
+   `requires_option` (since v0.5: the fault needs its node to choose
+   the option, and `gmctl` refuses it otherwise), which is what
+   `option_present` was meant to add. Recommended: the module's faults
+   declare `requires_option: plpgsql`, and no new field (5.2, 17 item
+   1). The alternative keeps `option_present` as an alias, two names
+   for one check.
+2. **The legacy engine.** Since v1.2 the brick has two engines, 19 and
+   13 (13 on demand, and a 13-19 pair image for upgrades). Recommended:
+   plpgsql_check in the engine-19 image only, and the loader refusing
+   the `plpgsql` option on a node whose engine is not 19, the module's
+   target; a module on 13 comes with the version traps, in an upgrade
+   mission. The alternative installs plpgsql_check for 13 as well,
+   which the module's tests would not cover.
 
 **Left to the build**:
 

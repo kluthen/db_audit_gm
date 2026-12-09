@@ -53,7 +53,8 @@ v1.0's gating list dropped, goes with v1.0's archive; D839, a change's
 window, with v1.2's. D734 and D735, the roadmap's v1.4 and v1.5; D736
 to D739, D756 to D758 and D885 to D888 (D752 to D755 on branch
 `v1.4-spec` until 2026-12-09, renumbered at the merge of `dev`), v1.4's
-rulings and consolidation, kept live until v1.4's archive.
+rulings and consolidation, and D889 to D891, its revision for v1.3 as
+built, kept live until v1.4's archive.
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -1559,3 +1560,25 @@ Take the next number from `doc-ids`; no ID is reused.
   `postgres` brick option, `options: [plpgsql]`;** the module's faults
   declare `option_present: plpgsql` (PL-Q9; O336 closed with D886–D888, D756, D757).
   Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 5.2.
+- **D889 (2026-12-09, spec-writer, at `dev`'s merge into `v1.4-spec`,
+  v1.3 built first by D851): v1.4 takes the `postgres` brick version
+  after v1.3's 0.8.0 (0.9.0), adds to the managed mode's lists beside
+  v1.3's without touching its log rules, and revises v1.3's access
+  model;** the grounding re-read at `dev` `999183aa`. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 9, 16, 17;
+  [v1.4 access model](versions/v1.4/access-model.md) header.
+- **D890 (2026-12-09, spec-writer, same merge): v1.4 adds no move or
+  move trap; a move of a database carrying the module meets v1.3's
+  rows as they stand** (owners under `--no-owner`, event triggers,
+  plpgsql_check as a preload library once allowlisted, triggers not
+  firing for replicated rows, a move's restore as a restore drill).
+  Replaces "v1.3 is unrelated". Now in: [v1.4 master spec](versions/v1.4/master-spec.md)
+  13; [trap catalogue](versions/v1.4/trap-catalogue.md) intro, 5;
+  [access model](versions/v1.4/access-model.md) 9.
+- **D891 (2026-12-09, spec-writer, same merge): the game assistant in
+  v1.4 reaches no database and its deny rules stay as they are;** it
+  writes the SQL that reads the code and reads only what players show
+  it, under its minimisation rules. The consolidation's "reads the code
+  as the players do" contradicted its v0.7 stance (`psql` denied). Now
+  in: [v1.4 master spec](versions/v1.4/master-spec.md) 3, 8.1, 12, 15,
+  17 item 8; [access model](versions/v1.4/access-model.md) 1, 5, 9.

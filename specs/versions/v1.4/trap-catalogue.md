@@ -19,6 +19,14 @@ not. A row becomes a fault definition when a scenario first needs it
 PostgreSQL 19 on the `postgres` brick; a version note says where an
 older engine changes it.
 
+**Provider moves** (v1.3, built before v1.4): a move of a database
+carrying the module meets v1.3's [trap catalogue](../v1.3/trap-catalogue.md)
+rows on objects owned by `postgres`, an extension the provider does not
+offer, a preload library and an event trigger. They stay v1.3's rows,
+not repeated here; master spec 13 says how the module's code meets
+them. A move's restore is also a restore drill for "A restore that
+fails on a function" (section 5).
+
 **Source** points into the research reports, kept verbatim in the
 research record: `F-A1` is
 [failures.md](../../research/plpgsql/sources/failures.md) entry A1,
@@ -94,7 +102,7 @@ spec 9) is marked *SH*.
 | Trap | Planted as | Shows up | Accepted resolution | Aging | Source |
 |---|---|---|---|---|---|
 | **A column dropped under a function** | a monthly job's PL/pgSQL using a column a migration dropped (no dependency recorded) | `CONTEXT: PL/pgSQL function ... line N` errors at the job's run; plpgsql_check finds it before | the function fixed; plpgsql_check over every function; `BEGIN ATOMIC` where possible | S (plpgsql_check), T (the failure) | F-E1 |
-| **A restore that fails on a function** | a `CHECK` or expression index calling an unqualified function | a restore drill fails at `CREATE INDEX` or `ADD CONSTRAINT`; `pg_restore` goes on by default | qualify or pin the path; test restores | S with a drill (needs a scratch instance: v1.2's spawned instance or a second node) | F-E2 (V-snippet threads) |
+| **A restore that fails on a function** | a `CHECK` or expression index calling an unqualified function | a restore drill fails at `CREATE INDEX` or `ADD CONSTRAINT`; `pg_restore` goes on by default | qualify or pin the path; test restores | S with a drill (needs a scratch instance: v1.2's spawned instance, a second node, or a v1.3 move's target) | F-E2 (V-snippet threads) |
 | **A `search_path` hardened under unpinned code** | a role's `search_path` changed after an audit; functions relying on the caller's path | errors for one role and not another | pin per function (section 7) or qualify | S | F-E4 |
 | **A blocking event trigger** *SH* | a `ddl_command_start` guard that errors, or a `login` trigger failing on a standby | all DDL refused; logins failing after authentication | `event_triggers = off`, then fixed or disabled | S | F-E5 |
 | **Partition maintenance that stopped** | the machinery's partition job unscheduled, or failing | inserts in the default partition, or "no partition found" | the job back; data moved out of the default | T | U-1.4, U-5 idea 8 |

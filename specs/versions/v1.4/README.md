@@ -1,7 +1,7 @@
 # v1.4 — The PL/pgSQL module
 
-**Register IDs used on this branch (`v1.4-spec`): D756–D758 and
-D885–D888**, from `doc-ids`. D885–D888 were D752–D755 here until
+**Register IDs used on this branch (`v1.4-spec`): D756–D758,
+D885–D891, O381 and O382**, from `doc-ids`. D885–D888 were D752–D755 here until
 2026-12-09, renumbered when `dev` (v1.3 built) was merged in, since
 `dev` had used D752–D755 for v1.1's G5. O336, raised on
 `research/plpgsql`, closed here. The research's own decisions,
@@ -12,8 +12,15 @@ Status: **consolidated on 2026-12-02, awaiting the owner's approval.**
 The master spec, its access model and its trap catalogue were written
 on the owner's word ("have the spec writer consolidate these new
 versions", D885), after the owner accepted every recommendation the
-research still held (D886–D888 and D756–D758, closing O336). There is no build plan;
-it waits for the approval and the owner's word.
+research still held (D886–D888 and D756–D758, closing O336). There is
+no build plan; it waits for the approval and the owner's word.
+
+**Revised on 2026-12-09** after `dev` (v1.3 built, D851's order) was
+merged in: the brick version after v1.3's 0.8.0 and the managed mode's
+lists beside v1.3's (D889); what a provider move meets in a database
+carrying the module, replacing "v1.3 is unrelated" (D890); the game
+assistant, which reaches no database, its deny rules unchanged (D891);
+two questions for the owner raised (O381, O382).
 
 ## Goal
 
@@ -50,7 +57,8 @@ assistant, security, and the specs and skills.
 ## For review in context
 
 Master spec 18 sets out three readings the consolidation made of the
-accepted recommendations, to confirm with the approval:
+accepted recommendations, to confirm with the approval (the first
+narrowed by O382):
 
 1. **plpgsql_check in every image**, inert until created, the option
    governing the module material, the documentation and the faults
@@ -61,13 +69,22 @@ accepted recommendations, to confirm with the approval:
 3. **The exporter's reach**: one data source, one database's function
    series (D757).
 
+And two open points, raised at the re-read of 2026-12-09, each with a
+recommendation (master spec 18):
+
+- **O381**: the existing `requires_option: plpgsql` rather than a new
+  `option_present` field;
+- **O382**: plpgsql_check and the option on engine 19 only, not on
+  v1.2's legacy engine 13.
+
 ## Gates before the build plan
 
 1. **The owner's approval** of the master spec, its access model and
    its trap catalogue, with the three readings above (to do).
-2. **v1.2 built first** (master spec 13): the module's short tests use
-   the control panel's `run-job`. v1.1 is in its build; v1.2's plan is
-   not written yet.
+2. **v1.2 and v1.3 built first** (master spec 13; D851): met. v1.2's
+   control panel and its `run-job` are on `dev`; v1.3's three waves are
+   merged into `dev` (`999183aa`), its release gate running. The build
+   plan starts from v1.3's released `dev`.
 3. **Dependency checks by the security-advisor** (to do):
    `postgresql-19-plpgsql-check` 2.11.1, and whatever carries the
    exporter's query.
@@ -88,7 +105,7 @@ an application role.
 | Document | What |
 |---|---|
 | [master-spec.md](master-spec.md) | The consolidated deliverable, awaiting approval |
-| [access-model.md](access-model.md) | Its access model, a delta on v1.2's: no right added on a self-hosted node; the provider's two new requests |
+| [access-model.md](access-model.md) | Its access model, a delta on v1.3's: no right added on a self-hosted node; the provider's two new requests |
 | [trap-catalogue.md](trap-catalogue.md) | The module's trap catalogue: security, performance, concurrency, correctness, operations, monitoring blind spots, fixes that collide, and the later traps |
 
 **The research behind it** is
