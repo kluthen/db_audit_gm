@@ -21,20 +21,20 @@ Recorded as D736 to D739; PL-Q1 to PL-Q3 closed, PL-Q5 narrowed, PL-Q9
 raised.
 
 **PL-Q4 to PL-Q9 were accepted as recommended on 2026-12-02** (the
-owner: "i'll bow to your recomendations"), recorded as D753 to D758;
+owner: "i'll bow to your recomendations"), recorded as D886 to D888 and D756 to D758;
 O336 closed; consolidated into [v1.4](../../versions/v1.4/README.md)
-(D752). The section below keeps them as they were asked.
+(D885). The section below keeps them as they were asked.
 
-## Accepted as recommended, 2026-12-02 (D753–D758)
+## Accepted as recommended, 2026-12-02 (D886–D888, D756–D758)
 
-- **PL-Q4 (U§4, U§5): the players' tools in the brick.** (D753)
+- **PL-Q4 (U§4, U§5): the players' tools in the brick.** (D886)
   - Recommended: **plpgsql_check 2.11.1 with the `plpgsql` option**
     (PL-Q9), not preloaded (the players create it; its profiler needs
     a preload, a seed choice). No plprofiler (last release 2024), no
     pldebugger.
   - Alternative: no plpgsql_check, players on `plpgsql.extra_warnings`
     and reading; weaker and unlike a DBA's kit.
-- **PL-Q5 (U§3): where the module's code lives.** (D754) (The Oracle heritage
+- **PL-Q5 (U§3): where the module's code lives.** (D887) (The Oracle heritage
   is settled by D737: trusted forms only, orafce and dblink later.)
   - Recommended: **extend the existing domains** through the domain
     procedure (shop, the clinic's core, lab, machinery, portal,
@@ -42,7 +42,7 @@ O336 closed; consolidated into [v1.4](../../versions/v1.4/README.md)
     The trusted Oracle heritage as one domain's optional story.
   - Alternative: a new domain built around server-side code; that is
     closer to the later full scenario (D736) than to v1.4's module.
-- **PL-Q6 (U§10): the dependency on v1.2.** (D755)
+- **PL-Q6 (U§10): the dependency on v1.2.** (D888)
   - Recommended: v1.4 **uses v1.2's control panel** where it is built
     (a "run the job now" button, so a fix to a nightly job is judged
     within a short test, D739), and **leaves the version traps** (17's

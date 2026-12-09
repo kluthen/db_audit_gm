@@ -1,16 +1,18 @@
 # v1.4 — The PL/pgSQL module
 
-**Register IDs used on this branch (`v1.4-spec`): D752–D758**, from
-`doc-ids`, clear of `research/v1.5-engines` and `v1.5-spec` (to D751)
-and `v1.1-w4` (to D733). O336, raised on `research/plpgsql`, closed
-here. The research's own decisions, D734–D739, came with the branch.
-Each merge into `dev` must still run `doc-ids compare`.
+**Register IDs used on this branch (`v1.4-spec`): D756–D758 and
+D885–D888**, from `doc-ids`. D885–D888 were D752–D755 here until
+2026-12-09, renumbered when `dev` (v1.3 built) was merged in, since
+`dev` had used D752–D755 for v1.1's G5. O336, raised on
+`research/plpgsql`, closed here. The research's own decisions,
+D734–D739, came with the branch. Each merge into `dev` must still run
+`doc-ids compare`.
 
 Status: **consolidated on 2026-12-02, awaiting the owner's approval.**
 The master spec, its access model and its trap catalogue were written
 on the owner's word ("have the spec writer consolidate these new
-versions", D752), after the owner accepted every recommendation the
-research still held (D753–D758, closing O336). There is no build plan;
+versions", D885), after the owner accepted every recommendation the
+research still held (D886–D888 and D756–D758, closing O336). There is no build plan;
 it waits for the approval and the owner's word.
 
 ## Goal
@@ -25,13 +27,13 @@ comes later.
 ## Scope
 
 In v1.4 (master spec 2): the `plpgsql` brick option (D758);
-plpgsql_check in the `postgres` image (D753); module material in the
-existing domains and purposes (D754); the players' reading, measuring
+plpgsql_check in the `postgres` image (D886); module material in the
+existing domains and purposes (D887); the players' reading, measuring
 and fixing, and their documentation; Fogbank's managed database amended
 (D756); the exporter query and Grafana panel (D757); the trap
 catalogue, two short faults written and tested, one fixture scenario.
 The control panel's run-now from v1.2 for short tests; version traps
-to upgrade missions (D755).
+to upgrade missions (D888).
 
 Out: untrusted languages, orafce and dblink (D737); a full scenario
 (D736); tests of the tail and real-load traps (D739); event-trigger
@@ -52,10 +54,10 @@ accepted recommendations, to confirm with the approval:
 
 1. **plpgsql_check in every image**, inert until created, the option
    governing the module material, the documentation and the faults
-   (D753, D758): the options model keeps one image per brick (v0.5
+   (D886, D758): the options model keeps one image per brick (v0.5
    master spec 7.1).
 2. **Two format additions**: `module_material:` in `domain.yaml` and
-   `purpose.yaml`, `option_present` in `fault.yaml` (D754, D758).
+   `purpose.yaml`, `option_present` in `fault.yaml` (D887, D758).
 3. **The exporter's reach**: one data source, one database's function
    series (D757).
 

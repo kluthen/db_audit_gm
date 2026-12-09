@@ -1,13 +1,13 @@
 # Research: server-side code, PL/pgSQL and its kin (D734, v1.4)
 
 Status: **closed on 2026-12-02, consolidated into
-[v1.4](../../versions/v1.4/README.md)** (D752) on branch `v1.4-spec`;
+[v1.4](../../versions/v1.4/README.md)** (D885) on branch `v1.4-spec`;
 where this record and v1.4's documents differ, v1.4 wins. Researched on
 branch `research/plpgsql` (from `dev` `6578d4b`). **The owner ruled on
 2026-12-02** (D736–D739): an optional module, trusted languages only,
 players report, edit or create code, tests short; a full scenario
 later. PL-Q1 to PL-Q3 closed by those rulings; PL-Q4 to PL-Q9 accepted
-as recommended the same day (D753–D758, O336 closed).
+as recommended the same day (D886–D888, D756–D758, O336 closed).
 
 The owner's request (2026-12-02, D734): "add plsql capabilities (both in
 usage, and failure points)". The customer's systems use server-side code

@@ -489,7 +489,7 @@ here as closed entries, as v0.7 kept O299, until v1.2's archive.
 
 ## v1.4: PL/pgSQL (consolidated)
 
-- **O336** (closed by D753–D758; raised by D734) — v1.4's scope and
+- **O336** (closed by D886–D888 and D756–D758; raised by D734) — v1.4's scope and
   shape: PL-Q4 to PL-Q9 (the players' tools, where the code lives, the
   dependency on v1.2, the managed database's settings, monitoring, the
   opt-in's form), each accepted as recommended on 2026-12-02; PL-Q1 to
