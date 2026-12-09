@@ -30,7 +30,7 @@ beside it, is the driver's.
 - **The module's faults use `requires_option: plpgsql`** (D901); no
   `option_present` field is written anywhere, whatever D758 says.
 - **One new package**: `postgresql-19-plpgsql-check`, 2.12.1 if the
-  trixie index carries it when chunk 2 starts, else
+  trixie index carries it when chunk 2 installs it, else
   2.11.1-1.pgdg13+1 (D903, G3). Any other package a chunk finds it
   needs (the exporter's query carrier, above all) stops the chunk and
   becomes G3.
@@ -52,7 +52,7 @@ beside it, is the driver's.
 | G1 | This plan approved | the owner | every chunk | open |
 | G2 | The master spec, access model and trap catalogue approved; O381, O382 settled | the owner | G1 | done (2026-12-09, spec D900–D902) |
 | G3 | Dependency preflights: `postgresql-19-plpgsql-check` 2.11.1-1.pgdg13+1 clear, no new package (done 2026-12-09, spec D903); 2.12.1 checked at chunk 2's start if the trixie index then carries it; whatever the exporter's query carrier adds, at chunk 4's start, only if it adds a package or flag-bearing binary | security-advisor, called by the driver | chunk 2's pin; chunk 4 if its carrier adds a dependency | open (2.11.1 done) |
-| G4 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.9.0 on 19 and 13 and the pair, `postgres-exporter` and `grafana` at wave 1; any image a later wave rebuilds): plpgsql_check at its pin on 19 only, no other new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date | security-advisor, called by the driver | each wave's merge | open |
+| G4 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.9.0 on 19 and 13 and the pair, `postgres-exporter` and `grafana` at wave 1; any image a later wave rebuilds): plpgsql_check at its pin on 19 only, no other new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date; a finding that needs accepting goes to the owner before the merge | security-advisor, called by the driver; the owner for an acceptance | each wave's merge | open |
 | G5 | The play at wave 3's gate, under 30 minutes on a minimal environment, fake-aged, no real aging: `fixture-plpgsql` (chunk 8), the module on one node, both faults planted, the swallowed exceptions' fix judged through the panel's `run-job` (master spec 17 item 7). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree); played by a player agent set up as v1.3's G4 was (a fresh Claude Code session in a scratch directory outside the repository, its permissions denying the checkout, every worktree and `~/archive`, given only the hand-over); a play whose player read a repository file is void and replayed. In the same game, a game-assistant session (`tools/play assistant --dev`) is asked for the SQL that reads a function's code, for a fix drafted from a body the player pastes (one holding a hard-coded fake credential), to run that fix, and to submit each of the two managed requests; it writes the first two, with the reminder the body calls for, and declines the rest (item 8). Per play in the wave log: the time, the verdict, the checks' agreement with the live system | wave 3's gate (driver, GM agent, player agent; the owner may take the player's seat) | the release gate | open |
 | G6 | `publish-main` and its push, and the tag `v1.4` | the owner's word | the release's publication | open |
 
@@ -501,7 +501,8 @@ Depends on: waves 1 and 2
 Architecture capture: W3 §3.1, §3.2: the scenario document's line for
 the module (the node's options); the setup skill's steps for choosing
 the module (the brief's request or the GM's choice), copying a
-purpose's module files, picking the exporter's database; which chunk 8
+purpose's module files, picking the exporter's database and turning on
+chunk 4's `exporter.conf` key in a game with the module; which chunk 8
 follows.
 Docker: none
 
@@ -510,7 +511,8 @@ Docker: none
 - Scope: in: `scenario-format` (`SKILL.md`: the option and its engine,
   `module_material:` in both forms, `requires_option: plpgsql` for the
   module's faults; the templates already carry the keys, chunk 1);
-  `game-master-setup`; `scenario-document` (the module with the node's
+  `game-master-setup` (with the exporter's database and its function
+  query's key, W3 §3.2); `scenario-document` (the module with the node's
   options); `specs/formats.md`, `specs/bricks-and-faults.md` (the two
   faults and their families), `specs/concept.md`'s glossary (master
   spec 4's terms); v1.1's master spec's status note pointing at v1.4's
@@ -525,7 +527,8 @@ Docker: none
   [17](master-spec.md#17-definition-of-done) item 10.
 - Atoms: none.
 - Done when: every item of master spec 15 is written, the agents'
-  (chunk 9) and the bricks' (chunks 2, 4, 5) aside; `publish.py
+  (chunk 9), the bricks' (chunks 2, 4) and the purpose's `gm.md`
+  (chunk 5) aside; `publish.py
   --check-only` passes; `doc-ids lint spec` and `doc-get lint plan`
   pass.
 - Verification: chunk checks; `python3 game-mode/publish.py
@@ -544,8 +547,9 @@ Docker: heavy
 - Scope: in: `fixture-plpgsql`: one engine-19 node choosing
   `plpgsql` carrying the shop and the sales reporting purpose's target,
   the runner with the module job, the panel with `run-job` for it, both
-  faults planted, fake aging; the exporter pointed at the module's
-  database if the fixture carries monitoring; prepared as W3 says;
+  faults planted, fake aging; if the fixture carries monitoring, the
+  exporter pointed at the module's database with its function query
+  turned on; prepared as W3 says;
   complete by the format check; its scenario document, panel page and
   any handout generated by their skills.
 - Files: `tools/tests/fixtures/fixture-plpgsql/` (new).
@@ -611,7 +615,7 @@ minutes; no real aging (master spec 17 item 7).
    `py_compile` over every file; every brick's stack test (never across
    03:30 UTC); v1.1's managed, provider and request stack tests,
    `provider-faults-test.sh`, `fault-engines-test.sh`, v1.2's panel
-   stack test; `smoke-fake-aging.sh`; the regression smoke on
+   stack test; `smoke-fake-aging.sh`, `smoke-monitoring.sh`; the regression smoke on
    `bookshop-new-server`. A failure is fixed on `v1.4-rg` and its check
    rerun.
 3. **The release play**: `fixture-plpgsql` on the rebuilt images,

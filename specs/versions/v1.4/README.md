@@ -16,7 +16,9 @@ D885–D892 and the three readings below; O381 and O382 settled as
 recommended (D901, D902). The documents were written on the owner's
 word ("have the spec writer consolidate these new versions", D885),
 after the owner accepted every recommendation the research still held
-(D886–D888 and D756–D758, closing O336). The build plan comes next.
+(D886–D888 and D756–D758, closing O336). Its
+[build plan](build-plan.md), v1 of 2026-12-09, awaits the owner's
+approval (its G1): nine chunks in three waves.
 
 **Revised on 2026-12-09** after `dev` (v1.3 built, D851's order) was
 merged in: the brick version after v1.3's 0.8.0 and the managed mode's
@@ -118,6 +120,7 @@ an application role.
 | [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-12-09 |
 | [access-model.md](access-model.md) | Its access model, a delta on v1.3's: no right added on a self-hosted node; the provider's two new requests |
 | [trap-catalogue.md](trap-catalogue.md) | The module's trap catalogue: security, performance, concurrency, correctness, operations, monitoring blind spots, fixes that collide, and the later traps |
+| [build-plan.md](build-plan.md) | The build plan: nine chunks in three waves, its gates and release gate; awaiting the owner's approval |
 
 **The research behind it** is
 [specs/research/plpgsql/](../../research/plpgsql/README.md), closed on
