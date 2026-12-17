@@ -1240,3 +1240,10 @@ Take the next number from `doc-ids`; no ID is reused.
   cover a deliberate EOL engine): yes, within D648's internal class;
   its limits are spec-writer's reading. Now in:
   [master spec](versions/v1.2/master-spec.md#10-security) 10.
+- **D904 (2026-12-17, the owner): aldermoor-centre gains a seventeenth
+  purpose, vet-noshow-calls, as the reference pipeline for an external
+  data-governance course file.** It has no fault and is outside v1.3's
+  scope. v1.3's release must be published from a commit that does not
+  contain it. Now in: [purposes/vet-noshow-calls/gm.md](../purposes/vet-noshow-calls/gm.md);
+  [aldermoor-centre's scenario.yaml](../scenarios/aldermoor-centre/scenario.yaml)
+  `purposes:`.

@@ -1,0 +1,16 @@
+# Fixed-time operation of the back office's report runner for the no-show
+# call list, a fragment (purpose 17, vet-noshow-calls; spec D904), in
+# scenario time: the feeder at 06:00, the list ready when the reception
+# opens; the month at 06:30, after the 1st's feed, run daily and acting on
+# the 1st only (the customer's local date; spec D436). Script jobs reading the
+# agenda on its standby as noshow_reports and writing office as office_jobs.
+# Written for the runner backoffice; the GM adapts it.
+jobs:
+  - name: feed-noshow
+    key: noshow.feed
+    connections: {sched: noshow-reports, office: office}
+    at: "0 6 * * *"
+  - name: close-noshow-month
+    key: noshow.close
+    connections: {sched: noshow-reports, office: office}
+    at: "30 6 * * *"

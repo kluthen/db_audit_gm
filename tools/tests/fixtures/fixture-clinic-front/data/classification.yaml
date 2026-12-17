@@ -907,3 +907,9 @@ columns:
   # vet-working-time
   office.working_time_days.staff_name: personal
   office.working_time_months.staff_name: personal
+  # vet-noshow-calls
+  office.noshow_raw_bookings.animal_id: customer-linked
+  office.noshow_bookings.animal_id: customer-linked
+  office.noshow_bookings.first_visit: customer-linked
+  office.noshow_bookings.animal_noshows_12m: customer-linked
+  office.noshow_call_list.animal_noshows_12m: customer-linked

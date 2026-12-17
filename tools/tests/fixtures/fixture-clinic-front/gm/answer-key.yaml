@@ -191,11 +191,13 @@ instances:
     true:
     - '`records/clinic` (`sched_settings`, `sched_rooms`, `sched_hours`, `sched_machines`, `sched_types`,
       `sched_bookings`, `sched_allocations`)'
+    - '`records/office` (`noshow_raw_bookings`, `noshow_bookings`, `noshow_call_list`)'
     - the standby `standby`, a streaming replica
     - cold storage (WAL archive, nightly base backup)
     handed_out:
     - '`records/clinic` (`sched_settings`, `sched_rooms`, `sched_hours`, `sched_machines`, `sched_types`,
       `sched_bookings`, `sched_allocations`)'
+    - '`records/office` (`noshow_raw_bookings`, `noshow_bookings`, `noshow_call_list`)'
     - the standby `standby`, a streaming replica
   - entry: vet-scheduling-rota
     field: shared_with

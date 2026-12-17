@@ -3,10 +3,10 @@
 # generated_from this fixture's inputs. Sealed, never on a node.
 generated_from:
   scenario.yaml: sha256:61df811045070a793850bed597a2a21282824addb985b59d8892f8aba366de72
-  data/classification.yaml: sha256:bccb1d9af75afb43340ac066fe8c3e0019048287480edcdd0accf7e73fb3ac04
-  player/data-policy.md: sha256:fe4be86b4cc3fd75ae3b1c79f8a7271c2cec4c577ab750de2cdc992c4927008d
+  data/classification.yaml: sha256:615a671adb55d0400581c8349d7c7a801e4388c3c725931dbca2b6368c3729c6
+  player/data-policy.md: sha256:25bf321396646b2d14872d2ac9275b11c97ae2ab9dd38b1196028494284be358
   player/partners.md: sha256:c0dd0eb644fce2c3cb9e0cdc6add2e4046dc99c25778764cf8de279c2454fab1
-  gm/answer-key.yaml: sha256:ae4112874772d04e016ab63fb4d3ec9f85cad5ec5d45769f5ca743e25168e1d9
+  gm/answer-key.yaml: sha256:1fc28d18fd23a29b84047f35fb60cb88dca717fd90fc796ec33988f7e74be8e2
 controller: Aldermoor Veterinary Hospital North
 contact: the franchise's data-protection officer, at the head office
 policy: player/data-policy.md
@@ -357,6 +357,11 @@ entries:
     personal: []
     customer-linked:
     - clinic.sched_bookings.animal_id
+    - office.noshow_raw_bookings.animal_id
+    - office.noshow_bookings.animal_id
+    - office.noshow_bookings.first_visit
+    - office.noshow_bookings.animal_noshows_12m
+    - office.noshow_call_list.animal_noshows_12m
   where:
   - at: records/clinic
     tables:
@@ -367,6 +372,11 @@ entries:
     - sched_types
     - sched_bookings
     - sched_allocations
+  - at: records/office
+    tables:
+    - noshow_raw_bookings
+    - noshow_bookings
+    - noshow_call_list
   - copy: the standby `standby`, a streaming replica
   - copy: cold storage (WAL archive, nightly base backup)
   shared_with:
@@ -1181,6 +1191,20 @@ internal:
   kept_for:
     period: as long as the records its runs serve (a game value)
     then: erased
+- id: vet-noshow-calls
+  department: Scheduling
+  name: The no-show call list, the day after next's bookings to call each morning, and the monthly no-show
+    rate
+  where:
+  - at: records/office
+    tables:
+    - noshow_watermarks
+    - noshow_rule_breaches
+    - noshow_monthly
+    - runs
+  kept_for:
+    period: as long as the records its runs serve (a game value)
+    then: erased
 index:
   records/clinic:
   - vet-core-owners
@@ -1203,6 +1227,7 @@ index:
   records/office:
   - vet-core-record
   - vet-core-medicines
+  - vet-scheduling-agenda
   - vet-scheduling-rota
   - vet-lab-billing
   - vet-notifiable-diseases
@@ -1211,6 +1236,7 @@ index:
   - vet-head-office-figures
   - vet-lab-statements
   - vet-working-time
+  - vet-noshow-calls
   lab/lab:
   - vet-lab-orders
   - vet-lab-results

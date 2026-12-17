@@ -1,0 +1,246 @@
+# Purpose 17, the no-show call list (spec D904; the reference pipeline of an
+# external data-governance course file, no fault; the shape of purposes 12 and
+# 9, vet-working-time and vet-head-office-figures): pulled, periodic. Each
+# morning at 06:00 the back office's report runner reads the agenda on its
+# standby and writes, in one transaction in office, a raw copy of the bookings
+# read, the bookings in their last state with their figures, and the day's
+# list of at most ten bookings of the day after next for the reception to
+# call; on the 1st, the past month's no-show rate and the share of the
+# no-shows the lists held, per section.
+#
+# Purpose (the register's words): identifying each day at most ten
+# consultation, imaging or surgery bookings of the day after next at high risk
+# of a no-show, for the reception to call them, from the animal's last 12
+# months of bookings. Lawful basis: legitimate interest, GDPR Art 6(1)(f). No
+# learned model: a written rule (tier 1 booked long ago, tier 2 an animal that
+# missed one). Kept (game values): the raw copy 13 months, the bookings and
+# the call lists 90 days, the months 5 years, then erased (the feed's purge).
+#
+# Material (material/) is written for the clinic's mapping: source
+# records/clinic (vet-scheduling's bookings, read on its standby, standby),
+# target records/office, runner backoffice. The GM adapts the names as it
+# copies; gm.md says where each name lives. office's DDL goes into records'
+# data file (office.sql once, then data.sql); the reading role is created in
+# the agenda's database by ddl.source; material/history.sql plants the past.
+id: vet-noshow-calls
+title: The no-show call list, the day after next's bookings to call each morning, and the monthly no-show rate
+domains: [vet-scheduling]
+kind: pulled
+
+parts:
+  source: the agenda, clinic (vet-scheduling's bookings and settings, read on its standby; the history reads the primary)
+  target: the back office's database, office (the raw copy, the bookings, the call lists, the months)
+  runner: the back office's report runner, backoffice
+
+jobs:
+  - name: feed-noshow
+    key: noshow.feed
+    part: runner
+    source: source
+    target: target
+    method: script
+    computes: >-
+      each morning, the customer's local date D: the consultation, imaging and surgery bookings booked or
+      cancelled since its mark, those held as still booked whose start has passed (a change to arrived or
+      no-show carries no stamp), and every booking of D + 2, read on the standby as noshow_reports without
+      the notes (noshow.feed.read), with the animal's first visit and its no-shows over the 12 months
+      before the booking's day; in one transaction in office: the raw copy appended, the bookings upserted
+      on booking_id (noshow.feed.upsert), the rules R1 to R3 blocking and R4 the day's volume a warning
+      (noshow.feed.rules, noshow.feed.volume, a noshow_rule_breaches row each), with none blocking the day's
+      call list of at most ten bookings of D + 2 still booked, those booked more than 21 days before D,
+      then those whose animal missed one, by start (noshow.feed.list), upserted on (score_date,
+      booking_id), the retention's purge (noshow.feed.purge), the mark; the runs row's counts last.
+    cadence: "0 6 * * *"
+    connections:
+      sched: noshow_reports
+      office: office_jobs
+  - name: close-noshow-month
+    key: noshow.close
+    part: runner
+    source: source
+    target: target
+    method: script
+    computes: >-
+      run daily, acting on the 1st only (the customer's local date, read on the standby; any other day
+      writes nothing): the past month per section from the bookings, those kept (arrived or no-show), the
+      no-shows, their rate, the no-shows that were on a call list and their share (noshow.close.compute);
+      a month already closed is not computed again; one runs row.
+    cadence: "30 6 * * *"
+    connections:
+      sched: noshow_reports
+      office: office_jobs
+    feeder: feed-noshow
+
+trace:
+  - kind: published-results
+    part: target
+    table: noshow_raw_bookings
+    run_column: run_id
+  - kind: published-results
+    part: target
+    table: noshow_bookings
+    run_column: run_id
+  - kind: published-results
+    part: target
+    table: noshow_call_list
+    run_column: run_id
+  - kind: published-results
+    part: target
+    table: noshow_monthly
+    run_column: run_id
+  - kind: published-results
+    part: target
+    table: noshow_rule_breaches
+    run_column: run_id
+  - kind: run-ledger
+    part: target
+    table: noshow_watermarks
+    run_column: run_id
+  - kind: run-ledger
+    part: target
+    table: runs
+    run_column: id
+  - kind: run-ledger
+    part: runner
+    file: /var/log/scheduler/scheduler.log
+
+invariants:
+  - id: NS1
+    statement: >-
+      After each feed-noshow run, every consultation, imaging and surgery booking of the week before its day to
+      the day after next, booked before its extraction, is held once in the bookings with the agenda's columns and
+      the state the agenda had at its extraction, none read earlier left with a state since changed.
+    check: checks/ns1-bookings-as-agenda.sh
+    parameters: {}
+    witness: >-
+      about 900 bookings in each run's window; each morning's resolved bookings of the day before (about 85
+      arrivals, three no-shows) are the late changes the mark must catch.
+    judged: runs
+  - id: NS2
+    statement: >-
+      A run again writes no row twice: one bookings row a booking, one list row a booking and score date, each
+      day's list from one run, one raw row a booking and run, one month row a section and month.
+    check: checks/ns2-no-row-twice.sh
+    parameters: {}
+    witness: any feed run; a day run twice (a replay, a job moved) the strongest.
+    judged: runs
+  - id: NS3
+    statement: >-
+      Each day's call list holds at most ten bookings, all starting on the day after next in the customer's zone,
+      exactly those the rule ranks from the agenda at its extraction.
+    check: checks/ns3-call-list-rule.sh
+    parameters: {}
+    witness: >-
+      the day after next's bookings still booked, about 40 to 90; most days a few booked more than 21 days
+      before, some animals with a no-show in their year.
+    judged: runs
+  - id: NS4
+    statement: A closed month's figures per section equal the sums of its local days' bookings.
+    check: checks/ns4-month-code.sh
+    parameters: {}
+    witness: the planted months, against which the month's code runs; the 1st's run if the GM places one.
+    judged: code
+
+history: material/history.sql
+
+ddl:
+  source: material/source/ddl.sql
+
+data_moved:
+  - job: feed-noshow
+    reads: [clinic.sched_bookings.animal_id]
+    writes: [target:noshow_raw_bookings, target:noshow_bookings, target:noshow_call_list, target:noshow_rule_breaches,
+             target:noshow_watermarks, target:runs]
+  - job: close-noshow-month
+    reads: []
+    writes: [target:noshow_monthly, target:runs]
+
+roles:
+  - name: noshow_reports
+    part: source
+    reads: ["sched_bookings (id, type_id, kind, section_id, animal_id, starts_at, ends_at, state, source, booked_at, cancelled_at, cancel_reason)",
+            sched_settings]
+    writes: []
+  - name: office_jobs
+    part: target
+    reads: [noshow_watermarks, noshow_raw_bookings, noshow_bookings, noshow_call_list, noshow_rule_breaches,
+            noshow_monthly, runs]
+    writes: [noshow_watermarks, noshow_raw_bookings, noshow_bookings, noshow_call_list, noshow_rule_breaches,
+             noshow_monthly, runs]
+  - name: office_reader
+    part: target
+    reads: [noshow_call_list, noshow_monthly]
+    writes: []
+
+classification:
+  columns:
+    office.noshow_watermarks.name: internal
+    office.noshow_watermarks.booked_at: internal
+    office.noshow_watermarks.at: internal
+    office.noshow_watermarks.run_id: internal
+    office.noshow_raw_bookings.run_id: internal
+    office.noshow_raw_bookings.extracted_at: internal
+    office.noshow_raw_bookings.booking_id: internal
+    office.noshow_raw_bookings.type_id: internal
+    office.noshow_raw_bookings.kind: internal
+    office.noshow_raw_bookings.section_id: internal
+    office.noshow_raw_bookings.animal_id: customer-linked
+    office.noshow_raw_bookings.starts_at: internal
+    office.noshow_raw_bookings.ends_at: internal
+    office.noshow_raw_bookings.state: internal
+    office.noshow_raw_bookings.source: internal
+    office.noshow_raw_bookings.booked_at: internal
+    office.noshow_raw_bookings.cancelled_at: internal
+    office.noshow_raw_bookings.cancel_reason: internal
+    office.noshow_bookings.booking_id: internal
+    office.noshow_bookings.type_id: internal
+    office.noshow_bookings.kind: internal
+    office.noshow_bookings.section_id: internal
+    office.noshow_bookings.animal_id: customer-linked
+    office.noshow_bookings.starts_at: internal
+    office.noshow_bookings.ends_at: internal
+    office.noshow_bookings.state: internal
+    office.noshow_bookings.source: internal
+    office.noshow_bookings.booked_at: internal
+    office.noshow_bookings.cancelled_at: internal
+    office.noshow_bookings.cancel_reason: internal
+    office.noshow_bookings.local_day: internal
+    office.noshow_bookings.local_weekday: internal
+    office.noshow_bookings.local_hour: internal
+    office.noshow_bookings.lead_days: internal
+    office.noshow_bookings.first_visit: customer-linked
+    office.noshow_bookings.animal_noshows_12m: customer-linked
+    office.noshow_bookings.extracted_at: internal
+    office.noshow_bookings.run_id: internal
+    office.noshow_rule_breaches.id: internal
+    office.noshow_rule_breaches.run_id: internal
+    office.noshow_rule_breaches.rule: internal
+    office.noshow_rule_breaches.blocking: internal
+    office.noshow_rule_breaches.rows: internal
+    office.noshow_rule_breaches.booking_ids: internal
+    office.noshow_call_list.score_date: internal
+    office.noshow_call_list.booking_id: internal
+    office.noshow_call_list.rank: internal
+    office.noshow_call_list.tier: internal
+    office.noshow_call_list.starts_at: internal
+    office.noshow_call_list.section_id: internal
+    office.noshow_call_list.type_id: internal
+    office.noshow_call_list.booked_at: internal
+    office.noshow_call_list.animal_noshows_12m: customer-linked
+    office.noshow_call_list.extracted_at: internal
+    office.noshow_call_list.run_id: internal
+    office.noshow_monthly.month: internal
+    office.noshow_monthly.section_id: internal
+    office.noshow_monthly.bookings: internal
+    office.noshow_monthly.no_shows: internal
+    office.noshow_monthly.no_show_rate: internal
+    office.noshow_monthly.listed_no_shows: internal
+    office.noshow_monthly.listed_share: internal
+    office.noshow_monthly.run_id: internal
+    office.runs.id: internal
+    office.runs.purpose: internal
+    office.runs.job: internal
+    office.runs.started_at: internal
+    office.runs.finished_at: internal
+    office.runs.rows_read: internal
+    office.runs.rows_written: internal

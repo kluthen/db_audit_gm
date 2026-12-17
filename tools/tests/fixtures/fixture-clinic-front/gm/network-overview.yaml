@@ -5,8 +5,8 @@
 generated_from:
   scenario.yaml: sha256:61df811045070a793850bed597a2a21282824addb985b59d8892f8aba366de72
   player/partners.md: sha256:c0dd0eb644fce2c3cb9e0cdc6add2e4046dc99c25778764cf8de279c2454fab1
-  gm/data-register.yaml: sha256:226b64e3350e17bbbddab4288625bdd8aecc2cbfed1da7abf71e557c399e215f
-  gm/answer-key.yaml: sha256:ae4112874772d04e016ab63fb4d3ec9f85cad5ec5d45769f5ca743e25168e1d9
+  gm/data-register.yaml: sha256:09b6e64373e9ada83f1e18e3c6682cd9265b44ab311199decc223496c4b438ea
+  gm/answer-key.yaml: sha256:1fc28d18fd23a29b84047f35fb60cb88dca717fd90fc796ec33988f7e74be8e2
   player/story.md: sha256:0929d1dd0e275c91e92f24f83c785377441fbe88ef6effe58f36e2b0c208d4ed
 header:
   customer: Aldermoor Veterinary Hospital North

@@ -25,4 +25,4 @@ notes: docs/gm.md
 policy: docs/policy.md
 governance: data/governance.yaml
 requires: [vet-core]
-purposes: [vet-bookings-sync, vet-working-time]
+purposes: [vet-bookings-sync, vet-working-time, vet-noshow-calls]

@@ -26,8 +26,9 @@ where a figure is the centre's own choice, it says so.
   imaging archive's and the biomedical events' databases (`pacs` and
   `biomed`, on the machines' server); and, once sent under this policy,
   in the partners' own systems.
-- Customer-linked data: in `clinic` and `portal`, and in the monitors'
-  readings (`vitals`, on the machines' server).
+- Customer-linked data: in `clinic`, `office` (the reception's no-show
+  call list) and `portal`, and in the monitors' readings (`vitals`, on
+  the machines' server).
 - Internal data may live anywhere.
 
 The standby in the off-site room and the archives in Cold Storage hold
@@ -50,8 +51,9 @@ Each application reads through its own account, and only what it needs:
   `sched_interfaces`, `mach_orders`, `mach_archive`, `portal_sync`,
   `portal_dispatch`), and the portal (`portal_api`, `portal_housekeeping`).
 - Customer-linked data: the same applications where they read it, and
-  the ward displays (`vet_display`) and the monitors' application
-  (`mach_vitals_app`).
+  the ward displays (`vet_display`), the monitors' application
+  (`mach_vitals_app`) and the no-show call list's report
+  (`noshow_reports`).
 - Internal data: any of our accounts.
 
 No other account reads personal or customer-linked data.
