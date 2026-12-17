@@ -104,3 +104,17 @@ jobs:
       lab: lab-reports
       office: office
     at: 0 4 * * *
+  # from scenario: compose/backoffice/jobs.yaml
+  - name: feed-noshow
+    key: noshow.feed
+    connections:
+      sched: noshow-reports
+      office: office
+    at: 0 6 * * *
+  # from scenario: compose/backoffice/jobs.yaml
+  - name: close-noshow-month
+    key: noshow.close
+    connections:
+      sched: noshow-reports
+      office: office
+    at: 30 6 * * *

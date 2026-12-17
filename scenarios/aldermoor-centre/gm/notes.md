@@ -14,8 +14,9 @@ Hospital North (`ALD-N`), composed of the six clinic domains in the
 `records/clinic`, the back office's registers in `records/office`, the
 owners' portal in `records/portal`, the laboratory in `lab/lab`, the
 machines in `machines/{pacs,vitals,biomed}`. A standby of `records` in the
-off-site room (the VPS), where the back office's reports read. Sixteen
-purposes, nine partners on the three shared `no-access` nodes, the
+off-site room (the VPS), where the back office's reports read. Seventeen
+purposes (the seventeenth, `vet-noshow-calls`, added by spec D904 as the
+reference pipeline of an external course file: no fault), nine partners on the three shared `no-access` nodes, the
 monitoring breadth (an exporter per database server, pgwatch, the health
 checks). The faults: the test selection of master spec 17.2 but s4 (spec
 D466), nine and the false alarm, within the owner's budget (ten at most:

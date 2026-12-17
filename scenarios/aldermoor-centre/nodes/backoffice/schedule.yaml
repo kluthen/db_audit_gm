@@ -39,6 +39,13 @@ connections:
     pool:
       size: 1
   # from scenario: compose/backoffice/schedule.yaml
+  noshow-reports:
+    driver: sql/postgresql
+    target: standby:5432/clinic
+    role: noshow_reports
+    pool:
+      size: 1
+  # from scenario: compose/backoffice/schedule.yaml
   headoffice:
     driver: http
     target: head-office:8000

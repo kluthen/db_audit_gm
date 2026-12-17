@@ -1,0 +1,17 @@
+# Schedule of the back office's report runner for the no-show call list, a
+# fragment (purpose 17, vet-noshow-calls; spec D904): the agenda read on its
+# standby as the purpose's own noshow_reports (the twelve booking columns, no
+# notes), office written on the primary as office_jobs; no stream. Written
+# for the nodes standby and records; the GM adapts the targets as it copies.
+connections:
+  noshow-reports:
+    driver: sql/postgresql
+    target: standby:5432/clinic
+    role: noshow_reports
+    pool: {size: 1}
+  office:
+    driver: sql/postgresql
+    target: records:5432/office
+    role: office_jobs
+    pool: {size: 1}
+streams: []

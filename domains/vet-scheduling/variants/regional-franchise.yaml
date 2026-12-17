@@ -12,4 +12,4 @@ scale:
   throughput: {bookings_per_day: 71, cancellations_per_day: 7, theatre_plans_per_weekday: 6, imaging_bookings_per_day: 11,
                arrivals_per_day: 75, shifts_per_day: 55, clockings_per_day: 110, enrolments_per_weekday: 3.8,
                new_rows_per_day: 330, updates_per_day: 200}
-purposes: [vet-bookings-sync, vet-working-time]
+purposes: [vet-bookings-sync, vet-working-time, vet-noshow-calls]

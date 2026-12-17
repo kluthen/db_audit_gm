@@ -1493,3 +1493,10 @@ Take the next number from `doc-ids`; no ID is reused.
   Spoiler words, fault ids and titles still match the unmasked field.
   Chunk 11 builds it. Now in: [v1.3 interfaces](versions/v1.3/interfaces.md)
   §3.4; [build plan](versions/v1.3/build-plan.md) v6, chunk 11.
+- **D904 (2026-12-17, the owner): aldermoor-centre gains a seventeenth
+  purpose, vet-noshow-calls, as the reference pipeline for an external
+  data-governance course file.** It has no fault and is outside v1.3's
+  scope. v1.3's release must be published from a commit that does not
+  contain it. Now in: [purposes/vet-noshow-calls/gm.md](../purposes/vet-noshow-calls/gm.md);
+  [aldermoor-centre's scenario.yaml](../scenarios/aldermoor-centre/scenario.yaml)
+  `purposes:`.

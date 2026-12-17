@@ -3,12 +3,12 @@
 # hand: change an input and regenerate. It describes the system as designed and
 # composed, before any fault is planted.
 generated_from:
-  scenario.yaml: sha256:91bdb7db80bfeef26a2dddf8bbb76c6d3bd72c41e679731a98940125d6717ebf
+  scenario.yaml: sha256:843ba43489fa9b2823c964e7e8d4b276f960f7399480eaf86e0a6c06caf08c1a
   composition.yaml: sha256:d76172837509521dd342f2bbcd71b231ad099b65579d0e01935ec1f943c2ca72
   data/classification.yaml: sha256:e4f2b1509153e451ed869c1435641a8b81dafffa4b513855d8aced022faa5b5a
-  player/data-policy.md: sha256:fe4be86b4cc3fd75ae3b1c79f8a7271c2cec4c577ab750de2cdc992c4927008d
+  player/data-policy.md: sha256:25bf321396646b2d14872d2ac9275b11c97ae2ab9dd38b1196028494284be358
   player/partners.md: sha256:3bfa9368ffa48d73eeeeac91188c06d83eb322ea1f240d262353680c4b081740
-  gm/answer-key.yaml: sha256:e7a34999256fae05265694667d582ba8aa822e09ae751a32a74c58f7cbbe1e48
+  gm/answer-key.yaml: sha256:5d020387b76c6d4628679f21cc1de02dd082a0e1e8d660e417aec6d6a618b716
   catalog/domains/vet-core/data/register.yaml: sha256:73b8280acdc88031b1493c04d3dbd1e144e1a54bc93d8550eec7c06100498bc2
   catalog/domains/vet-housing/data/register.yaml: sha256:f4e083cd4753b7a15b9c42c7b036c1e0ff637890f2cc0e8a2ff2a03501cb3d44
   catalog/domains/vet-scheduling/data/register.yaml: sha256:c4521268cc3d211e17e75565bdebce365e32156e21c969f34b160957b2829546
@@ -31,6 +31,7 @@ generated_from:
   catalog/purposes/cold-storage-archive/purpose.yaml: sha256:e61b0b1c145309d4e6a6ab27a3d327888b67d070f7bf5784afa168f3e6b29c93
   catalog/purposes/vet-portal-release/purpose.yaml: sha256:35154419dc547aba8e22be9634bd135836d0e938aede3e29757fc85ceaafe9d5
   catalog/purposes/vet-portal-messages/purpose.yaml: sha256:1b828016fa21a360302abb350d937b10d818c29ad3c82e7b78de490ee682b7de
+  catalog/purposes/vet-noshow-calls/purpose.yaml: sha256:0f45d6d8b0f07043f92bfa9c375de77048a95c7457554b21679f8e39a0ca09e5
 controller: Aldermoor Veterinary Hospital North
 contact: the franchise's data-protection officer, at the head office
 policy: player/data-policy.md
@@ -229,11 +230,14 @@ entries:
     people: [owners, staff]
     data:
       personal: []
-      customer-linked: [clinic.sched_bookings.animal_id]
+      customer-linked: [clinic.sched_bookings.animal_id, office.noshow_raw_bookings.animal_id, office.noshow_bookings.animal_id,
+        office.noshow_bookings.first_visit, office.noshow_bookings.animal_noshows_12m, office.noshow_call_list.animal_noshows_12m]
     where:
       - at: records/clinic
         tables: [sched_settings, sched_rooms, sched_hours, sched_machines, sched_types, sched_bookings,
           sched_allocations]
+      - at: records/office
+        tables: [noshow_raw_bookings, noshow_bookings, noshow_call_list]
       - copy: the standby `standby`, a streaming replica
       - copy: cold storage (WAL archive, nightly base backup)
     shared_with:
@@ -803,13 +807,24 @@ internal:
     kept_for:
       period: as long as the records its runs serve (a game value)
       then: erased
+  - id: vet-noshow-calls
+    department: Scheduling
+    name: The no-show call list, the day after next's bookings to call each morning, and the monthly no-show
+      rate
+    where:
+      - at: records/office
+        tables: [noshow_watermarks, noshow_rule_breaches, noshow_monthly, runs]
+    kept_for:
+      period: as long as the records its runs serve (a game value)
+      then: erased
 index:
   records/clinic: [vet-core-owners, vet-core-staff, vet-core-referrals, vet-core-record, vet-core-medicines,
     vet-core-exchanges, vet-housing-care, vet-scheduling-agenda, vet-scheduling-rota, vet-scheduling-training,
     vet-core-operations, vet-housing-wards, vet-lab-centre-orders, vet-centre-exchanges, vet-notifiable-diseases,
     vet-bookings-sync, vet-imaging-orders]
-  records/office: [vet-core-record, vet-core-medicines, vet-scheduling-rota, vet-lab-billing, vet-notifiable-diseases,
-    vet-medicines-registers, vet-antimicrobial-use, vet-head-office-figures, vet-lab-statements, vet-working-time]
+  records/office: [vet-core-record, vet-core-medicines, vet-scheduling-agenda, vet-scheduling-rota, vet-lab-billing,
+    vet-notifiable-diseases, vet-medicines-registers, vet-antimicrobial-use, vet-head-office-figures, vet-lab-statements,
+    vet-working-time, vet-noshow-calls]
   lab/lab: [vet-lab-orders, vet-lab-results, vet-lab-notifications, vet-lab-billing, vet-lab-round-trips,
     vet-lab-catalogue, vet-lab-practice-results, vet-lab-send-outs, vet-notifiable-diseases, vet-lab-critical-calls]
   machines/pacs: [vet-machinery-imaging, vet-imaging-orders]
