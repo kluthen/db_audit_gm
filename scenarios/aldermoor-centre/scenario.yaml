@@ -3,7 +3,8 @@
 # clinic domains in the regional-franchise variant, its 25 nodes on two hosts
 # (master spec 14: armenelos and the VPS, the standby and the partners off
 # site), the monitoring breadth (7.4), its nine partners and the owners'
-# traffic on the shared partners' nodes, its sixteen purposes (12.2), its data
+# traffic on the shared partners' nodes, its sixteen purposes (12.2) and a
+# seventeenth, vet-noshow-calls (spec D904: no fault, outside v1.3), its data
 # policy and register. The faults: the test selection but s4 (spec D466), nine
 # faults and the false alarm.
 
@@ -150,6 +151,11 @@ purposes:
     target: partners-db/partners
     runner: interfaces
     partner: partners-api
+- id: vet-noshow-calls
+  parts:
+    source: records/clinic
+    target: records/office
+    runner: backoffice
 
 governance:
   policy: player/data-policy.md
@@ -202,6 +208,7 @@ governance:
     customer-linked:
       locations:
       - records/clinic
+      - records/office
       - records/portal
       - machines/vitals
       readers:
@@ -210,6 +217,9 @@ governance:
       - mach_archive
       - mach_orders
       - mach_vitals_app
+      - noshow_reports
+      - office_jobs
+      - office_reader
       - portal_api
       - portal_dispatch
       - portal_housekeeping
@@ -828,7 +838,8 @@ nodes:
     version: 0.6.0
   role: transformer
   description: The back office's reports, the medicines and controlled-drugs registers, the
-    antimicrobial use, the working time, the head office's figures and the practices' statements.
+    antimicrobial use, the working time, the head office's figures, the practices' statements and
+    the reception's daily no-show call list.
   site: the off-site room, at Lowmoor
   stateful: true
   networks:
