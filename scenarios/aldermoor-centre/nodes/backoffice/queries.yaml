@@ -343,3 +343,136 @@ queries:
         CROSS JOIN LATERAL (SELECT pct FROM brackets WHERE from_total <= greatest(m.billable - m.voided, 0)
                              ORDER BY from_total DESC LIMIT 1) b
        ORDER BY m.account_id
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed:
+    script: scripts/noshow_calls.py:feed
+    options:
+      settings: noshow.feed.settings
+      read: noshow.feed.read
+      upsert: noshow.feed.upsert
+      rules: noshow.feed.rules
+      volume: noshow.feed.volume
+      list: noshow.feed.list
+      purge: noshow.feed.purge
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.close:
+    script: scripts/noshow_calls.py:close
+    options:
+      settings: noshow.feed.settings
+      compute: noshow.close.compute
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed.settings:
+    sql: |-
+      SELECT (now() AT TIME ZONE timezone)::date, timezone, no_show_minutes, clock_timestamp()
+        FROM sched_settings WHERE id = 1
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed.read:
+    sql: |-
+      SELECT b.id, b.type_id, b.kind, b.section_id, b.animal_id, b.starts_at, b.ends_at, b.state, b.source,
+             b.booked_at, b.cancelled_at, b.cancel_reason,
+             CASE WHEN b.animal_id IS NOT NULL THEN NOT EXISTS (
+               SELECT 1 FROM sched_bookings p
+                WHERE p.animal_id = b.animal_id AND p.kind IN ('consultation', 'imaging', 'surgery')
+                  AND p.state = 'arrived' AND p.starts_at < b.starts_at) END,
+             (SELECT count(*) FROM sched_bookings p
+               WHERE p.animal_id = b.animal_id AND p.kind IN ('consultation', 'imaging', 'surgery')
+                 AND p.state = 'no-show'
+                 AND (p.starts_at AT TIME ZONE %(tz)s)::date
+                     >= ((b.starts_at AT TIME ZONE %(tz)s)::date - interval '12 months')::date
+                 AND (p.starts_at AT TIME ZONE %(tz)s)::date < (b.starts_at AT TIME ZONE %(tz)s)::date)::int
+        FROM sched_bookings b
+       WHERE b.kind IN ('consultation', 'imaging', 'surgery')
+         AND (b.booked_at > %(booked_mark)s::timestamptz - interval '10 minutes'
+              OR b.cancelled_at > %(at_mark)s::timestamptz - interval '10 minutes'
+              OR b.id = ANY (%(pending)s::integer[])
+              OR (b.starts_at >= %(lo)s AND b.starts_at < %(hi)s))
+       ORDER BY b.id
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed.upsert:
+    sql: |-
+      INSERT INTO noshow_bookings AS t (booking_id, type_id, kind, section_id, animal_id, starts_at, ends_at,
+                                        state, source, booked_at, cancelled_at, cancel_reason, local_day,
+                                        local_weekday, local_hour, lead_days, first_visit, animal_noshows_12m,
+                                        extracted_at, run_id)
+      SELECT r.booking_id, r.type_id, r.kind, r.section_id, r.animal_id, r.starts_at, r.ends_at, r.state,
+             r.source, r.booked_at, r.cancelled_at, r.cancel_reason,
+             (r.starts_at AT TIME ZONE %(tz)s)::date,
+             extract(isodow FROM r.starts_at AT TIME ZONE %(tz)s)::smallint,
+             extract(hour FROM r.starts_at AT TIME ZONE %(tz)s)::smallint,
+             (r.starts_at AT TIME ZONE %(tz)s)::date - (r.booked_at AT TIME ZONE %(tz)s)::date,
+             f.first_visit, f.noshows, r.extracted_at, r.run_id
+        FROM noshow_raw_bookings r
+        JOIN unnest(%(ids)s::integer[], %(first)s::boolean[], %(noshows)s::integer[])
+             AS f (booking_id, first_visit, noshows) USING (booking_id)
+       WHERE r.run_id = %(run)s
+      ON CONFLICT (booking_id) DO UPDATE
+         SET type_id = EXCLUDED.type_id, kind = EXCLUDED.kind, section_id = EXCLUDED.section_id,
+             animal_id = EXCLUDED.animal_id, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
+             state = EXCLUDED.state, source = EXCLUDED.source, booked_at = EXCLUDED.booked_at,
+             cancelled_at = EXCLUDED.cancelled_at, cancel_reason = EXCLUDED.cancel_reason,
+             local_day = EXCLUDED.local_day, local_weekday = EXCLUDED.local_weekday,
+             local_hour = EXCLUDED.local_hour, lead_days = EXCLUDED.lead_days,
+             first_visit = EXCLUDED.first_visit, animal_noshows_12m = EXCLUDED.animal_noshows_12m,
+             extracted_at = EXCLUDED.extracted_at, run_id = EXCLUDED.run_id
+       WHERE t.extracted_at <= EXCLUDED.extracted_at
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed.rules:
+    sql: |-
+      SELECT 'R1', count(*)::int, coalesce((array_agg(booking_id ORDER BY booking_id))[1:10], '{}')
+        FROM noshow_raw_bookings WHERE run_id = %(run)s AND NOT booked_at <= starts_at
+      UNION ALL SELECT 'R2', count(*)::int, coalesce((array_agg(booking_id ORDER BY booking_id))[1:10], '{}')
+        FROM noshow_raw_bookings
+       WHERE run_id = %(run)s AND state = 'no-show'
+         AND NOT starts_at + %(nsm)s::integer * interval '1 minute' <= extracted_at
+      UNION ALL SELECT 'R3', count(*)::int, coalesce((array_agg(booking_id ORDER BY booking_id))[1:10], '{}')
+        FROM noshow_raw_bookings
+       WHERE run_id = %(run)s
+         AND (state = 'cancelled') IS DISTINCT FROM (cancelled_at IS NOT NULL AND cancel_reason IS NOT NULL)
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed.volume:
+    sql: |-
+      SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY rows_read), count(*)::int
+        FROM (SELECT rows_read FROM runs
+               WHERE purpose = 'vet-noshow-calls' AND job = 'feed-noshow' AND id <> %(run)s
+               ORDER BY started_at DESC LIMIT 28) x
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed.list:
+    sql: |-
+      SELECT booking_id, row_number() OVER (ORDER BY tier, starts_at, booking_id), tier, starts_at, section_id,
+             type_id, booked_at, animal_noshows_12m, extracted_at
+        FROM (SELECT b.*, CASE WHEN %(day)s::date - (b.local_day - b.lead_days) > 21 THEN 1
+                               WHEN b.animal_noshows_12m > 0 THEN 2 END AS tier
+                FROM noshow_bookings b
+               WHERE b.local_day = %(day)s::date + 2 AND b.state = 'booked') c
+       WHERE tier IS NOT NULL
+       ORDER BY tier, starts_at, booking_id
+       LIMIT 10
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.feed.purge:
+    sql: |-
+      WITH r AS (DELETE FROM noshow_raw_bookings
+                  WHERE extracted_at < %(at)s::timestamptz - interval '13 months' RETURNING 1),
+           b AS (DELETE FROM noshow_bookings WHERE local_day < %(day)s::date - 90 RETURNING 1),
+           l AS (DELETE FROM noshow_call_list WHERE score_date < %(day)s::date - 90 RETURNING 1),
+           m AS (DELETE FROM noshow_monthly WHERE month < (%(day)s::date - interval '5 years')::date RETURNING 1)
+      SELECT (SELECT count(*) FROM r)::int, (SELECT count(*) FROM b)::int, (SELECT count(*) FROM l)::int,
+             (SELECT count(*) FROM m)::int
+  # from scenario: compose/backoffice/queries.yaml
+  noshow.close.compute:
+    sql: |-
+      SELECT coalesce(b.section_id, 0),
+             count(*) FILTER (WHERE b.state IN ('arrived', 'no-show'))::int,
+             count(*) FILTER (WHERE b.state = 'no-show')::int,
+             round(count(*) FILTER (WHERE b.state = 'no-show')::numeric
+                   / count(*) FILTER (WHERE b.state IN ('arrived', 'no-show')), 4),
+             count(*) FILTER (WHERE b.state = 'no-show'
+                                AND EXISTS (SELECT 1 FROM noshow_call_list l WHERE l.booking_id = b.booking_id))::int,
+             round(count(*) FILTER (WHERE b.state = 'no-show'
+                                      AND EXISTS (SELECT 1 FROM noshow_call_list l
+                                                   WHERE l.booking_id = b.booking_id))::numeric
+                   / nullif(count(*) FILTER (WHERE b.state = 'no-show'), 0), 4)
+        FROM noshow_bookings b
+       WHERE b.local_day >= %(month)s::date AND b.local_day < (%(month)s::date + interval '1 month')::date
+       GROUP BY 1
+      HAVING count(*) FILTER (WHERE b.state IN ('arrived', 'no-show')) > 0
+       ORDER BY 1

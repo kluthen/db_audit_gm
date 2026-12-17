@@ -1,6 +1,6 @@
 # the back office's report runner, backoffice: the scenario layer of aldermoor-centre (game-master,
 # "Domains, composed", step 2; capture W5-e), the material of
-# vet-notifiable-diseases (runner_reports), vet-medicines-registers (runner), vet-antimicrobial-use (runner), vet-working-time (runner), vet-head-office-figures (runner), vet-lab-statements (runner),
+# vet-notifiable-diseases (runner_reports), vet-medicines-registers (runner), vet-antimicrobial-use (runner), vet-working-time (runner), vet-head-office-figures (runner), vet-lab-statements (runner), vet-noshow-calls (runner),
 # copied as written for the clinic's nodes.
 jobs:
   - name: copy-notifications
@@ -59,3 +59,11 @@ jobs:
     key: charges.close
     connections: {lab: lab-reports, office: office}
     at: "0 4 * * *"
+  - name: feed-noshow
+    key: noshow.feed
+    connections: {sched: noshow-reports, office: office}
+    at: "0 6 * * *"
+  - name: close-noshow-month
+    key: noshow.close
+    connections: {sched: noshow-reports, office: office}
+    at: "30 6 * * *"

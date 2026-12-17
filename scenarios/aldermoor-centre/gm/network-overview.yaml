@@ -3,10 +3,10 @@
 # never edit by hand: change an input and regenerate. It describes the system as
 # designed, before any fault is planted (master spec 8.2, 8.4).
 generated_from:
-  scenario.yaml: sha256:c5b6bea28df5d9c3686cdee1ff352ff315fc95ecb0e3dfb8f4f7b8743bc5cd9d
+  scenario.yaml: sha256:05a6e872d56fa71c3fd2e61e36a76f295fe21c7cb6c95c2200f14fc347d23e54
   nodes/records/postgresql.conf: sha256:4086e1748318ac261582d767d32df4e2fba469f27b45f818f97925158df7245b
   nodes/records/crontab: sha256:fff49abac53f7a6234aab00ffd9440530f2d6ef1f904df874240ccb3ae0cc458
-  data/records.sql: sha256:1479f6c2493a9caab58e5b6f5130aef927ccd7683324d8831b55d1a8532ee71e
+  data/records.sql: sha256:c7e7eaca7bad18df2ca65e69a4f83d7a00d0a9bfdf5210ea48f24d2f03d76beb
   nodes/standby/postgresql.conf: sha256:6351fa7b5b0e5b12137e4626fcc7b7674f1f8e626b6c8a9afc53d198304252ca
   nodes/lab/postgresql.conf: sha256:e5fa6d284bfd7a4e13eee5dbe910f5415596d778a7a73cd7e8051b3c542b7fb8
   nodes/lab/crontab: sha256:e226d358dc951dbee2980c46964c88017253a034517698f2e0bf33ff45d87fe4
@@ -23,8 +23,8 @@ generated_from:
   nodes/equipment/schedule.yaml: sha256:c5d7c65e769b067a2f1dab07d390e17de2862502b735a197165a012fe438f4d4
   nodes/interfaces/jobs.yaml: sha256:71fe16549c7961746d592a390581c7341722b54023b03d18b51ceb529d143838
   nodes/interfaces/schedule.yaml: sha256:56e29e6976b9d1848db5a852008d944bc09438afdc386e28b0845434973897a6
-  nodes/backoffice/jobs.yaml: sha256:c0c9d30966cf2183f96d4b33498baed02bbff53642b78471bbc6daed5efad070
-  nodes/backoffice/schedule.yaml: sha256:26753789a04c4ce4d10bcad0c338f21bf4c1475d117ce238e2600480b5d9510a
+  nodes/backoffice/jobs.yaml: sha256:3f1f3c2ba0479accede9f2c1087b8d2dd2282f7acb8a48e7379b25c31ee35074
+  nodes/backoffice/schedule.yaml: sha256:f1efa93fffbfff57cc51f9eac12d903a7e388cff24ac931f55904ad2a1427069
   nodes/clinic-api/api.yaml: sha256:a1dbc088906e211fa923a7645d74f1b0abdcc9f53ff97eff5a6465ecbcc63cca
   nodes/lab-api/api.yaml: sha256:fc19f3f3a20bd0392a71f8fe3cf136c6d199ad86d76da57dd0cdcbd55781a6d0
   nodes/portal-api/api.yaml: sha256:ee7f4901e54b9e337f478dccc214f4b8e566367514b522fa371770abab20c1bb
@@ -84,9 +84,11 @@ generated_from:
   catalog/purposes/vet-portal-release/material/target/ddl.sql: sha256:be2a2a5b72a0d8378fe837d79935dab5aa3a9d36b0b9741ff2d81cb4df3b4743
   catalog/purposes/vet-portal-messages/purpose.yaml: sha256:1b828016fa21a360302abb350d937b10d818c29ad3c82e7b78de490ee682b7de
   catalog/purposes/vet-portal-messages/material/source/ddl.sql: sha256:6a40ead78789cf1246d000bf8238913f13dde485627c4c50b48ca2bdc45d9bd0
+  catalog/purposes/vet-noshow-calls/purpose.yaml: sha256:0f45d6d8b0f07043f92bfa9c375de77048a95c7457554b21679f8e39a0ca09e5
+  catalog/purposes/vet-noshow-calls/material/source/ddl.sql: sha256:af5c1d5438cb6dbfcf4b88658899b08bf2925dba2da084f7948df001290903d5
   player/partners.md: sha256:3bfa9368ffa48d73eeeeac91188c06d83eb322ea1f240d262353680c4b081740
-  gm/data-register.yaml: sha256:46ad27cd3dbfba78f2070cae7f0790a06becdf39ef070921d1670e881ad8618c
-  gm/answer-key.yaml: sha256:e7a34999256fae05265694667d582ba8aa822e09ae751a32a74c58f7cbbe1e48
+  gm/data-register.yaml: sha256:43e35b5f3a8f45c127ce269c72d7def72642d1f28b34b7429bc6c859b6839c9e
+  gm/answer-key.yaml: sha256:5d020387b76c6d4628679f21cc1de02dd082a0e1e8d660e417aec6d6a618b716
   player/story.md: sha256:d1e5618422eed073bf17afabff066eab1991238a69ab21f292979a0ae139d521
 header:
   customer: Aldermoor Veterinary Hospital North
@@ -113,11 +115,12 @@ entries:
     holds: 'pg_cron''s jobs (its cron.database_name): the portal''s sessions'' purge'
     register: []
   - database: office
-    holds: 'the back office: the medicines and controlled-drugs registers, the antimicrobial use and its
-      yearly report, working time, the activity figures, the lab''s statements'
+    holds: 'the back office: the medicines and controlled-drugs registers, the antimicrobial use and its yearly
+      report, working time, the activity figures, the lab''s statements, the no-show call list'
     register:
     - vet-core-record
     - vet-core-medicines
+    - vet-scheduling-agenda
     - vet-scheduling-rota
     - vet-lab-billing
     - vet-notifiable-diseases
@@ -126,6 +129,7 @@ entries:
     - vet-head-office-figures
     - vet-lab-statements
     - vet-working-time
+    - vet-noshow-calls
   - database: clinic
     holds: the medical record, the wards and the agenda
     register:
@@ -291,6 +295,11 @@ entries:
     database: clinic
     role: sched_reports
     what: the periodic reports, on the standby; reads every scheduling table; writes nothing
+  - node: backoffice
+    database: clinic
+    role: noshow_reports
+    what: 'the no-show call list, on the standby; reads the bookings (never their notes) and the agenda''s
+      settings; writes nothing'
   - node: exporter-standby
     database: postgres
     role: monitoring
@@ -1080,8 +1089,9 @@ entries:
   role: back-office engine
   access: write (`/srv/scheduler/repository`, `/srv/scheduler/jobs`)
   activity: '[Node health](/grafana/d/node-health/node-health?var-node=backoffice&from=now-6h&to=now)'
-  description: The back office's reports, the medicines and controlled-drugs registers, the antimicrobial
-    use, the working time, the head office's figures and the practices' statements.
+  description: 'The back office''s reports, the medicines and controlled-drugs registers, the antimicrobial use,
+    the working time, the head office''s figures, the practices'' statements and the reception''s daily
+    no-show call list.'
   site: the off-site room, at Lowmoor
   system: Debian GNU/Linux 13
   applications: the scheduler (gm-scheduler) 0.5.0
@@ -1105,6 +1115,11 @@ entries:
     database: clinic
     role: sched_reports
     what: the periodic reports, on the standby; reads every scheduling table; writes nothing
+  - node: standby
+    database: clinic
+    role: noshow_reports
+    what: 'the no-show call list, on the standby; reads the bookings (never their notes) and the agenda''s
+      settings; writes nothing'
   - partner: The veterinary authority
     what: the yearly antimicrobial-use report
   - partner: The franchise's head office
@@ -1224,6 +1239,28 @@ entries:
       the billable lines summed, less the month''s voids of charges stated, the bracket by the total (3
       % from 0, 5 % from 200, 10 % from 400, 15 % from 600, game values), the discount on the total rounded
       once, the amount due; one runs row.'
+    source: purpose
+  - task: feed-noshow
+    when: 0 6 * * *
+    zone: '{{customer_timezone}}'
+    what: 'each morning, the customer''s local date D: the consultation, imaging and surgery bookings booked or
+      cancelled since its mark, those held as still booked whose start has passed (a change to arrived or
+      no-show carries no stamp), and every booking of D + 2, read on the standby as noshow_reports without the
+      notes (noshow.feed.read), with the animal''s first visit and its no-shows over the 12 months before the
+      booking''s day; in one transaction in office: the raw copy appended, the bookings upserted on booking_id
+      (noshow.feed.upsert), the rules R1 to R3 blocking and R4 the day''s volume a warning (noshow.feed.rules,
+      noshow.feed.volume, a noshow_rule_breaches row each), with none blocking the day''s call list of at most
+      ten bookings of D + 2 still booked, those booked more than 21 days before D, then those whose animal
+      missed one, by start (noshow.feed.list), upserted on (score_date, booking_id), the retention''s purge
+      (noshow.feed.purge), the mark; the runs row''s counts last.'
+    source: purpose
+  - task: close-noshow-month
+    when: 30 6 * * *
+    zone: '{{customer_timezone}}'
+    what: 'run daily, acting on the 1st only (the customer''s local date, read on the standby; any other day
+      writes nothing): the past month per section from the bookings, those kept (arrived or no-show), the
+      no-shows, their rate, the no-shows that were on a call list and their share (noshow.close.compute); a
+      month already closed is not computed again; one runs row.'
     source: purpose
   backups:
   - kind: none

@@ -81,8 +81,8 @@ stated there, not here.
 
 - **Purpose**: Booking owners' animals, imaging studies, theatre plans, maintenance blocks and training days on the centre's rooms and machines with the staff they take, never one resource in two places at once (rules 1, 2, 5, 6)
 - **People concerned**: owners, staff
-- **Data held**: customer-linked: `sched_bookings.animal_id`
-- **Where**: `records/clinic` (`sched_settings`, `sched_rooms`, `sched_hours`, `sched_machines`, `sched_types`, `sched_bookings`, `sched_allocations`); the standby `standby`, a streaming replica
+- **Data held**: customer-linked: `sched_bookings.animal_id`, `noshow_raw_bookings.animal_id`, `noshow_bookings.animal_id`, `noshow_bookings.first_visit`, `noshow_bookings.animal_noshows_12m`, `noshow_call_list.animal_noshows_12m`
+- **Where**: `records/clinic` (`sched_settings`, `sched_rooms`, `sched_hours`, `sched_machines`, `sched_types`, `sched_bookings`, `sched_allocations`); `records/office` (`noshow_raw_bookings`, `noshow_bookings`, `noshow_call_list`); the standby `standby`, a streaming replica
 - **Shared with**: no one
 - **Kept for**: 5 years from the booking, as the clinical record (rule 10, core rule 9, a game value), then erased
 
@@ -245,13 +245,14 @@ stated there, not here.
 | cold-storage-archive: The machinery's day partitions shipped to the vault, cold storage, and dropped on a full receipt | The machines | `machines/vitals` (`ops.shipments`, `ops.runs`, `ops.incidents`, `ops.watermarks`); `machines/biomed` (`ops.shipments`, `ops.runs`, `ops.incidents`, `ops.watermarks`) | as long as the records its runs serve (a game value), then erased |
 | vet-portal-release: The owners' portal's copies of the record and its release gate for consultations, discharges and results | The medical record | `records/portal` (`ops.runs`, `ops.incidents`, `ops.watermarks`) | as long as the records its runs serve (a game value), then erased |
 | vet-portal-messages: The owners' portal's document notices and vaccination reminders handed to the franchise's messaging service | The owners' portal | `records/portal` (`ops.runs`, `ops.incidents`, `ops.watermarks`) | as long as the records its runs serve (a game value), then erased |
+| vet-noshow-calls: The no-show call list, the day after next's bookings to call each morning, and the monthly no-show rate | Scheduling | `records/office` (`noshow_watermarks`, `noshow_rule_breaches`, `noshow_monthly`, `runs`) | as long as the records its runs serve (a game value), then erased |
 
 ## Index
 
 | Where | Activities |
 |---|---|
 | `records/clinic` | vet-core-owners, vet-core-staff, vet-core-referrals, vet-core-record, vet-core-medicines, vet-core-exchanges, vet-housing-care, vet-scheduling-agenda, vet-scheduling-rota, vet-scheduling-training, vet-core-operations, vet-housing-wards, vet-lab-centre-orders, vet-centre-exchanges, vet-notifiable-diseases, vet-bookings-sync, vet-imaging-orders |
-| `records/office` | vet-core-record, vet-core-medicines, vet-scheduling-rota, vet-lab-billing, vet-notifiable-diseases, vet-medicines-registers, vet-antimicrobial-use, vet-head-office-figures, vet-lab-statements, vet-working-time |
+| `records/office` | vet-core-record, vet-core-medicines, vet-scheduling-agenda, vet-scheduling-rota, vet-lab-billing, vet-notifiable-diseases, vet-medicines-registers, vet-antimicrobial-use, vet-head-office-figures, vet-lab-statements, vet-working-time, vet-noshow-calls |
 | `lab/lab` | vet-lab-orders, vet-lab-results, vet-lab-notifications, vet-lab-billing, vet-lab-round-trips, vet-lab-catalogue, vet-lab-practice-results, vet-lab-send-outs, vet-notifiable-diseases, vet-lab-critical-calls |
 | `machines/pacs` | vet-machinery-imaging, vet-imaging-orders |
 | `machines/vitals` | vet-machinery-monitoring, cold-storage-archive |

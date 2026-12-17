@@ -26,3 +26,8 @@ What 17.1 asks, as given there:
   (s3's and s8's feeders after 00:30, s5 planted three hours before the
   hand-over), four hours of play;
 - out: the deployment and the smoke (G13, the release gate).
+
+Added after v1.3's wave 3 (the owner, spec D904): a seventeenth purpose,
+`vet-noshow-calls`, the reference pipeline for an external data-governance
+course file, with no fault and outside v1.3's scope; v1.3's release is
+published from a commit that does not contain it.
