@@ -103,6 +103,11 @@ server.
 - `move-backups.sh`: a `pg_dump` (or `pg_basebackup`) line in
   `postgres`' crontab on `bookings-home`, or WAL archiving.
 
+**Watch on delayed evaluations:** the downtime check counts missing scheduler
+summaries up to check time. If the total looks high, compare the missing
+minutes with the final-answer time and the panel's maintenance marks. The
+real-aged release play had a 50-minute summary gap after the final answer.
+
 ## Missing items (the scenario-format skill's flag list)
 
 None.

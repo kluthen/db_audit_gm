@@ -17,6 +17,7 @@ CREATE ROLE accountant NOLOGIN;     -- the accountant's read access to the sales
 CREATE DATABASE ferries OWNER skerrow;
 
 \connect ferries
+CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
 SET ROLE skerrow;
 
 CREATE TABLE routes (
@@ -179,7 +180,5 @@ GRANT SELECT, INSERT ON payments TO booking_app;
 GRANT USAGE ON SEQUENCE bookings_id_seq, payments_id_seq TO booking_app;
 GRANT SELECT ON routes, sailings, sailing_seats, bookings, payments TO accountant;
 
--- Query statistics (pg_stat_statements) are the provider's: scenario.yaml's
--- provider.extensions and the parameter set's preload.
 RESET ROLE;
 VACUUM (ANALYZE) routes, sailings, sailing_seats, bookings, payments;
