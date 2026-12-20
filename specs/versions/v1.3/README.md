@@ -93,3 +93,31 @@ inserted in wave 3, D884).
 - **O380** (closed by D853): can `pg_hba.conf` let a logical walsender
   in and keep physical replication and base backups out, on the managed
   mode? Connections, yes; commands on an open logical walsender, no.
+
+## Release notes
+
+v1.3 adds database moves into and out of Fogbank managed PostgreSQL. The
+control panel coordinates the application's cutover and new credentials;
+the GM checks what was carried over, the downtime budget and the
+provider's bounds. The Skerrow Ferries example also asks players to
+estimate egress and identify which server can be retired.
+
+**Release gate passed on 2026-12-20.** The rebuild, security review and
+automated checks were green as recorded in the [wave log](wave-log.md).
+The real-aged Skerrow play reached hand-over with its planted fault
+present and ended with an evaluated final answer. The panel recorded
+96 seconds of maintenance against a 10-minute budget; the scheduler
+recorded 17 refusals during that interval. Live checks confirmed the
+application was on the target and the move stayed within provider bounds.
+
+The extension check exposed a source seed mismatch, fixed in `1c313d12`.
+A fresh short replay verified that a dump and restore carried
+`pg_stat_statements` into the target database; its sealed check passed.
+The owner accepted the hand-over timing and dropped the later telemetry
+gap as a release finding because it occurred after the final answer.
+The scenario's GM notes retain a watch note for delayed evaluations.
+
+The gate evidence and replay fix are merged into `dev` at `bdf1217f`,
+which also retains D904 (`vet-noshow-calls`). The separate Aldermoor
+test is outside this release gate. Publishing `main` and tagging v1.3
+have not yet been done.
