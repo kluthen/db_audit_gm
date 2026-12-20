@@ -5,12 +5,16 @@
 # copied onto a volume, spec D163), the role passwords render mounted
 # (/opt/gm/secrets/role_<role>_password, 0:0 0400) and, v0.5, the HTTP
 # credentials (/opt/gm/secrets/http_<name>, 0:0 0400; v0.5 capture W1
-# items 0 and 4, spec D347). It passes them on standard input, then drops
-# to `scheduler` with s6-setuidgid; the program never opens the schedule.
+# items 0 and 4, spec D347) and, v1.3, the passwords staged for a connection
+# and a node (/run/gm-scheduler/passwords, root's 0600 in a 0700 directory,
+# written by gm-scheduler-control stage-password; capture W1 §1.6 of
+# specs/versions/v1.3/interfaces.md). It passes them on standard input, then
+# drops to `scheduler` with s6-setuidgid; the program never opens the schedule.
 # Framing of standard input:
 #   gm-scheduler-input 1
 #   password <role> <password>      one line per mounted role secret
 #   credential <name> <secret>      one line per mounted HTTP credential
+#   staged <connection> <node> <password>   one line per staged password
 #   schedule
 #   <schedule.yaml to the end>
 # The here-document goes through a pipe (/bin/sh is dash), never a file.
@@ -20,6 +24,7 @@
 exec 2>&1
 PATH=/command:/usr/bin:/bin
 SCHEDULE=/opt/gm/seed/schedule.yaml
+STAGED=/run/gm-scheduler/passwords
 
 if [ ! -f "$SCHEDULE" ]; then
     echo "scheduler: NOT started: $SCHEDULE is missing"
@@ -41,6 +46,12 @@ for f in /opt/gm/secrets/http_*; do
     input="$input
 credential $name $password"
 done
+if [ -s "$STAGED" ] && [ ! -L "$STAGED" ]; then
+    staged=$(grep '^staged [^ ]* [^ ]* [^ ]*$' "$STAGED")
+    [ -z "$staged" ] || input="$input
+$staged"
+    unset staged
+fi
 schedule=$(cat "$SCHEDULE") || exit 2
 unset password
 # the status is the new program's to write: none until it says idle or running

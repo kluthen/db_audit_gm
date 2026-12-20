@@ -48,6 +48,13 @@ registry (§7).
   turned them on: a players' change that takes a turn is refused, never
   queued, while QUEUE_LIMIT changes already wait for its server (the one
   in progress not counted). The GM's requests and a log download never are.
+- **v1.3's replication** (master spec 6.2, 6.5; capture W2 §2.4, §2.5):
+  `replication-role`, `drop-replication-role` and `drop-slot` are
+  `managed.py`'s; each round, after `initialize`, the hook
+  `refresh_replication` keeps the destinations' addresses in a managed
+  server's `pg_hba.conf` current, for a server whose last state lists a
+  role, under the server's lock, which each change holds too: never during
+  a change.
 - **The unit** is installed by `deploy`, removed by `teardown`, replaced by
   a game restart (a new game id, a new events file) and restarted by a
   fake game's `clean-restart`, whose tail is where the use figures start.
@@ -140,12 +147,20 @@ ACTIONS = {
                                ("cli", "console")),
     "params":           Action("tools.gm.managed:set_params", ("managed-db",), True, True,
                                ("gm",)),
+    # v1.3: logical replication out of a managed server (master spec 6.5; capture W2 §2.4)
+    "replication-role": Action("tools.gm.managed:replication_role", ("managed-db",), True, True,
+                               ("cli", "console", "gm")),
+    "drop-replication-role": Action("tools.gm.managed:drop_replication_role", ("managed-db",),
+                                    True, True, ("cli", "console", "gm")),
+    "drop-slot":        Action("tools.gm.managed:drop_slot", ("managed-db",), True, True,
+                               ("cli", "console", "gm")),
 }
 
 HOOKS = {
     "initialize":    "tools.gm.managed:initialize",
     "server_state":  "tools.gm.managed:server_state",
     "before_resize": "tools.gm.managed:before_resize",
+    "refresh_replication": "tools.gm.managed:refresh_replication",   # v1.3 W2 §2.5
 }
 
 _RESOLVED = {}
@@ -618,6 +633,8 @@ class Provider:
         self.request_limits = localimpl.request_limits(self.impl)
         self.status = {name: AVAILABLE for name in self.servers}
         self.status_lock = threading.Lock()
+        self.server_locks = {name: threading.Lock() for name in self.servers}
+                                    # held around each change and refresh_replication (W2 §2.5)
         self.turns = set()          # the servers whose change is running
         self.deferred = {}          # server -> its status after the change's outcome event
         self.queues = {}
@@ -763,7 +780,8 @@ class Provider:
         with self.status_lock:
             self.turns.add(server)
         try:
-            self.spool.run(request, self)
+            with self.server_locks[server]:
+                self.spool.run(request, self)
         finally:
             with self.status_lock:
                 self.turns.discard(server)
@@ -921,6 +939,25 @@ class Provider:
             except Exception as exc:
                 self.out(f"{KIND}: initialize {server}: {exc}")
 
+    def refresh_replication_round(self):
+        """Each managed server whose last state lists a replication role: its
+        destinations' addresses kept current (W2 §2.5), never during a change."""
+        hook = resolve(HOOKS["refresh_replication"])
+        if hook is None:
+            return
+        for server, state in list(self.managed.items()):
+            if not ((state or {}).get("replication") or {}).get("roles"):
+                continue
+            lock = self.server_locks[server]
+            if not lock.acquire(blocking=False):
+                continue                    # a change is running: a later round
+            try:
+                hook(self.context(server))
+            except Exception as exc:
+                self.out(f"{KIND}: refresh_replication {server}: {exc}")
+            finally:
+                lock.release()
+
     def managed_state(self, server, stype, fallback):
         hook = resolve(HOOKS["server_state"])
         if hook is not None:
@@ -1063,6 +1100,7 @@ class Provider:
         for request in self.spool.claim():
             self.route(request)
         self.initialize_round()
+        self.refresh_replication_round()
         self.check_drift()
         with self.status_lock:
             ended, self.changes_ended = self.changes_ended, set()

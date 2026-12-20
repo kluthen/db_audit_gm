@@ -25,10 +25,13 @@
 # kind, one sudoers line per wrapper and caller, each kind's limits file);
 # the panel's page /panel/ (the s6 service `panel`, render-panel, which also
 # announces the scheduled handouts on the home) and its generic player page
-# at /usr/local/share/gm/panel.md, served at /docs/panel.
+# at /usr/local/share/gm/panel.md, served at /docs/panel. 0.11.0 (v1.3
+# master spec 6.5, 7, 8; capture W2 §2.9): the three replication requests
+# in the wrapper, the CLI and the console, the Replication block, data
+# transfer out's rate, ~/panel/app-passwords/ and ~/fogbank/ in the home.
 # Generic image: no scenario content. The starter pack and the secrets
 # arrive at run time at the fixed paths declared in brick.yaml.
-# Build:  docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.10.0 bricks/bastion
+# Build:  docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------

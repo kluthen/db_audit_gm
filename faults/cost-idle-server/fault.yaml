@@ -16,10 +16,10 @@ severity: low
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.6.0", "0.7.0"]
+      versions: ["0.6.0", "0.7.0", "0.8.0"]
       engines: ">=17"               # Fogbank's servers run the current engine; managed mode needs 17 (v1.2 spec D798)
     - id: scheduler
-      versions: ["0.4.0", "0.5.0"]
+      versions: ["0.4.0", "0.5.0", "0.6.0"]
   preconditions:
     - a vm server (provider.kind vm) that no flow, job, purpose or other node uses, its own processes running (the brick's, idle)
     - the story gives it a past ("the old reporting box", "kept after the migration"), never a current use

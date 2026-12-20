@@ -1,5 +1,13 @@
 # brick.yaml: PostgreSQL node (master spec 7 and 9.1), on engines 19 and 13.
 #
+# Version 0.8.0 (v1.3, chunk 2): 0.7.0 plus the managed mode's way out
+# (v1.3 master spec 6.3, 6.4, 6.6; capture W1 §1.7): a managed server logs
+# every walsender command (log_replication_commands = on in the provider's
+# trailer), its SQL slot functions are revoked from PUBLIC at initdb, and its
+# root-owned pg_hba.conf opens with the provider's replication-lines block,
+# empty at start. Outside the managed mode nothing changes (docs/gm.md,
+# "Managed mode").
+#
 # Version 0.7.0 (v1.2, chunk 4): 0.6.0 serving engines (v1.2 master spec
 # 5.2, 5.5; capture W1 §1.1, §2.2, §2.3): 19, current, built at every
 # release, the image as 0.6.0's; 13, legacy, built on demand, with the
@@ -41,7 +49,7 @@
 
 # --- Identity ---------------------------------------------------------
 id: postgres
-version: 0.7.0
+version: 0.8.0
 roles:
   - database
 technology:
@@ -97,11 +105,11 @@ engines:                            # v1.2 master spec 5.2 (capture W1 §1.1); t
       - trace_recovery_messages
       - vacuum_cleanup_index_scale_factor
       - vacuum_defer_cleanup_age
-    pair_with: ["19"]               # the pair image 0.7.0-pg13-19, built when a scenario pins
+    pair_with: ["19"]               # the pair image <version>-pg13-19, built when a scenario pins
                                     #   {engine: "13", pair: "19"} (capture W3 §14.1)
     managed: false                  # no SET ON PARAMETER, CREATEROLE limits or pg_maintain
     notes: "#engine-13"
-image: 127.0.0.1:5000/dbagm/postgres:0.7.0
+image: 127.0.0.1:5000/dbagm/postgres:0.8.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 

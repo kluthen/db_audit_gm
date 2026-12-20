@@ -1,0 +1,3 @@
+# Crontab of Skerrow Ferries' own database server, bookings-home (OS user
+# postgres), as Portmoral Computing delivered it: empty. The company's jobs
+# on this server go here (`sudo gm-crontab`), the backup first.

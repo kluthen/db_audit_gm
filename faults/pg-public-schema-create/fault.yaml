@@ -15,7 +15,7 @@ severity: medium
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.7.0"]
+      versions: ["0.7.0", "0.8.0"]
       engines: "<15"                # 15 revoked PUBLIC's CREATE on public by default
   preconditions:
     - the database the instance names exists after the data load, its public schema in place

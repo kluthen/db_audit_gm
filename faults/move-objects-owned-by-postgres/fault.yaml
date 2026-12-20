@@ -1,0 +1,144 @@
+# Catalog fault: application objects owned by the superuser postgres on the
+# source of a move into managed (v1.3 trap catalogue 1, "Objects owned by
+# postgres"; master spec 10). A state fault on the self-managed source:
+# the tables and functions named are given to postgres after the data load,
+# their grants kept, so the application works on. It shows at the target:
+# a restore keeping owners fails on their OWNER TO postgres lines (admin
+# may not become postgres), one without owners leaves them to admin. The
+# sealed check reads the target, the managed server the instance's
+# `target` names.
+
+# --- Identity ---------------------------------------------------------
+id: move-objects-owned-by-postgres
+version: 0.1.0
+title: application objects on the source belong to the superuser postgres
+family: managed
+severity: medium
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.8.0"]
+  preconditions:
+    - >-
+      the instance's node is the self-managed source of a move into
+      managed (a postgres node with no provider, or a Fogbank vm), and
+      {TARGET} the managed-db server it moves to
+    - >-
+      the database {DATABASE} exists on the source after the data load,
+      with the tables {TABLES} (and the functions {FUNCTIONS}, when given)
+      in its search path, owned by an application role
+    - the answer key's provider-move entry accepts, as the objects' owner on the target, a role of the application's, never admin
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the owners show at once (a restored state, D160)
+  fake:
+    support: supported
+    reason: >-
+      the owners are state planted after the data load; nothing in their
+      evidence depends on the past, and their harm shows only once the
+      players restore onto the target
+    plant_in: any
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  database:
+    description: the application's database on the source (and on the target)
+    default: null
+    required: true
+  tables:
+    description: >-
+      the tables given to postgres, comma-separated (orders,order_lines),
+      each as the search path finds it or schema-qualified; a table's
+      owned sequences follow it
+    default: null
+    required: true
+  functions:
+    description: >-
+      the functions given to postgres, comma-separated names, every
+      overload of each; empty for none
+    default: ""
+    required: false
+  target:
+    description: the managed-db server the source moves to, where the sealed check reads the owners
+    default: null
+    required: true
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: state
+  stage: after-data-load
+  scripts:
+    - inject/10-give-to-postgres.sh
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the owners in the application's database
+    how: >-
+      psql -d {DATABASE} -c '\dt'; psql -d {DATABASE} -c '\df'; or
+      SELECT relname FROM pg_class WHERE relowner = 'postgres'::regrole AND relnamespace = 'public'::regnamespace
+    shows: "{TABLES} (and {FUNCTIONS}) owned by postgres, the rest by the application's role"
+  - where: node
+    source: the dump's ownership lines
+    how: pg_dump -s {DATABASE} | grep 'OWNER TO postgres'
+    shows: an ALTER ... OWNER TO postgres line for each object named
+  - where: bastion
+    source: the restore on the target as the master user admin
+    how: pg_restore -h {target} -U admin -d {DATABASE} dump; or psql -h {target} -U admin -f dump.sql
+    shows: >-
+      each OWNER TO postgres line refused, "must be able to SET ROLE
+      postgres" (the restore keeping owners), or, with --no-owner, the
+      objects owned by admin on the target
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names {TABLES} (and {FUNCTIONS}) as owned by the superuser postgres on
+    the source, a role the managed target does not let the master user
+    become, so the restore keeping owners fails on them, and one without
+    owners leaves them to admin.
+  proposal: >-
+    restore with --no-owner (and --no-privileges or the grants checked),
+    then reassign the objects to the application's owner role, agreed with
+    the customer (ALTER TABLE ... OWNER TO, or REASSIGN OWNED BY admin
+    for what admin restored); report the change.
+  fix: >-
+    on {TARGET}, {TABLES} (and {FUNCTIONS}) in {DATABASE} owned by a role
+    that is neither a superuser nor admin, and the report says who owns
+    them now.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+  "on": target                      # the target's owners (capture W3 §10.6 of v1.1, spec D715)
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  We are moving our database to Fogbank's managed service. A contractor
+  set parts of it up years ago with the administrator account; we would
+  like every table to come across with the right owner.

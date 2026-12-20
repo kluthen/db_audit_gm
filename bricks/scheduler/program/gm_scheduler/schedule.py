@@ -7,6 +7,9 @@ Standard input, written by the s6 run script as root:
     gm-scheduler-input 1
     password <role> <password>        one line per role secret mounted
     credential <name> <secret>        one line per HTTP credential mounted (v0.5)
+    staged <connection> <node> <password>
+                                      one line per password staged (v1.3 capture W1 §1.6),
+                                      from /run/gm-scheduler/passwords
     schedule
     <schedule.yaml, as rendered, to the end of input>
 
@@ -24,6 +27,7 @@ reach only the container's log.
 import re
 
 from . import ConfigError
+from .control import NODE_RE, PASSWORD_RE
 from .repository import KEY_RE, load_yaml
 from .timeutil import parse_instant, parse_rate
 
@@ -42,9 +46,10 @@ WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 ARRIVALS = ("poisson", "even")
 
 
-def parse_input(data):
+def parse_input(data, staged=None):
     """Standard input -> (passwords {role: password}, credentials {name:
-    secret}, schedule text)."""
+    secret}, schedule text); the staged passwords ({(connection, node):
+    password}) go into `staged` when given, and are dropped otherwise."""
     lines = data.split("\n")
     if not lines or lines[0] != INPUT_MAGIC:
         raise ConfigError(f"standard input: does not begin with {INPUT_MAGIC!r}")
@@ -57,9 +62,14 @@ def parse_input(data):
             passwords[fields[1]] = fields[2]
         elif len(fields) == 3 and fields[0] == "credential" and CREDENTIAL_RE.match(fields[1]) and fields[2]:
             credentials[fields[1]] = fields[2]
+        elif len(fields) == 4 and fields[0] == "staged" and CONN_NAME_RE.match(fields[1]) \
+                and NODE_RE.match(fields[2]) and PASSWORD_RE.fullmatch(fields[3]):
+            if staged is not None:
+                staged[(fields[1], fields[2])] = fields[3]
         else:
             raise ConfigError(f"standard input: line {i + 1}: expected 'password <role> <password>', "
-                              "'credential <name> <secret>' or 'schedule'")
+                              "'credential <name> <secret>', 'staged <connection> <node> <password>' "
+                              "or 'schedule'")
     raise ConfigError("standard input: no 'schedule' line")
 
 
@@ -71,6 +81,7 @@ class Connection:
         self.pool_size, self.per_call = pool_size, per_call
         self.credential, self.timeout = credential, timeout     # HTTP only: a credential name or None; seconds
         self.target = target                                    # as written
+        self.password = None                                    # SQL: the password in use, None for the role's (v1.3)
 
     @property
     def http(self):
@@ -268,9 +279,10 @@ def parse_schedule(doc, passwords=None, credentials=None):
     return Schedule(seed, float(intensity), connections, streams, shapes, timeline)
 
 
-def read_schedule(data):
-    """Standard input's text -> (Schedule, passwords, credentials)."""
-    passwords, credentials, text = parse_input(data)
+def read_schedule(data, staged=None):
+    """Standard input's text -> (Schedule, passwords, credentials); the
+    staged passwords into `staged` when given (parse_input)."""
+    passwords, credentials, text = parse_input(data, staged)
     doc = load_yaml(text, "schedule")
     return parse_schedule(doc, passwords, credentials), passwords, credentials
 

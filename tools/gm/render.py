@@ -779,7 +779,8 @@ def _managed_state(provider, stype):
     """A managed-db server's `managed` as render writes it (capture W2
     §4.6): the scenario's `set`, each applied, computed for the scenario's
     type; no pending reboot; the scenario's extensions on the default
-    database; no log yet."""
+    database; no log yet; the Replication block with the switch as the set
+    holds it, applied, and nothing else yet (v1.3 capture W2 §2.7)."""
     params = []
     for name, value in ((provider.get("parameters") or {}).get("set") or {}).items():
         params.append({"name": name, "value": value,
@@ -787,10 +788,15 @@ def _managed_state(provider, stype):
                        else value,
                        "context": "static" if name in STATIC_SETTINGS else "dynamic",
                        "state": "applied"})
+    switch = ((provider.get("parameters") or {}).get("set") or {}).get(model.REPLICATION_SWITCH)
     return {"parameters": params, "pending_reboot": [],
             "extensions": [{"name": ext, "database": None}
                            for ext in provider.get("extensions") or []],
-            "logs": []}
+            "logs": [],
+            "replication": {"switch": {"value": "on" if switch is not None
+                                       and model.switch_on(switch) else "off",
+                                       "state": "applied"},
+                            "bounds": [], "roles": [], "slots": []}}
 
 
 def _server_state(node, inode, scale):
@@ -854,6 +860,7 @@ def initial_fogbank_state(scenario, impl, now):
                     for node in scenario.nodes if is_server(node)],
         "types": types,
         "storage": storage,
+        "transfer_out": {"per_gib": fogbank.transfer_out_per_gib(scale)},   # v1.3 W2 §2.9
         "events": [],
         "bill": None,
     }
@@ -966,6 +973,10 @@ def build_stack(scenario, impl, held=False):
         }
         if labels:
             svc["deploy"]["labels"] = labels
+        if labels.get(KIND_LABEL) == model.MANAGED_DB:
+            # clients arrive from their own task's address, which the provider's
+            # pg_hba.conf lines name (v1.3 capture W2 §2.1; spec D862)
+            svc["deploy"]["endpoint_mode"] = "dnsrr"
         services[name] = svc
         for v in inode["volumes"]:
             volumes[v["name"]] = {"name": v["name"],

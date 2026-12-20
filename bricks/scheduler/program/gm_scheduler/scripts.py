@@ -65,7 +65,8 @@ def open_connections(names, schedule, passwords, application_name, credentials=N
             try:
                 conns[name] = psycopg.connect(
                     host=c.host, port=c.port, dbname=c.database, user=c.role,
-                    password=passwords.get(c.role), application_name=application_name,
+                    password=c.password if c.password is not None else passwords.get(c.role),
+                    application_name=application_name,
                     connect_timeout=CONNECT_TIMEOUT, autocommit=False, prepare_threshold=None,
                     **KEEPALIVES)
             except psycopg.Error as exc:

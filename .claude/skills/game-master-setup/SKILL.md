@@ -197,6 +197,111 @@ players should not be watching it.
   a stale handout). The schemas the players get,
   `player/legacy-schema.sql` and `player/target-schema.sql`, are yours
   to write.
+- **A provider move** (`kind: provider-move`, v1.3 master spec 5, 9.4;
+  capture W3 §3.2, spec D880 to D882): a database moved between a
+  self-managed `postgres` node and a Fogbank managed server, `into` or
+  `out` of managed. The change mission's preparation above holds; a
+  provider move adds these steps, in this order (the format skill's
+  "Changes" states the same rules as completeness items):
+  1. **The ends.** One `managed-db` server and one self-managed
+     `postgres` node (no `provider:`, or `kind: vm`), each pinned to an
+     engine (a managed server 17 or later), the scenario carrying a
+     top-level `provider:`. **The target is pre-provisioned**: a node of
+     the topology, empty but for what the story puts there, at the
+     hand-over ("the new server was ordered last week"); into managed a
+     `managed-db` server with its type, storage, parameter set and
+     extensions, sized by the story (wrongly only when a trap says so:
+     the players resize, never create); out of managed a node with no
+     provider (leaving Fogbank) or a `vm` server. A Fogbank target is
+     billed the whole period: check the budget line of the document's
+     Fogbank Cloud subsection with it.
+  2. **The managed end's seeds**: its `pg_hba.conf` with no network line
+     naming `replication` and its local `postgres` replication line; its
+     parameter set's `log_line_prefix`, if it names one, keeping `%m` or
+     `%t` and `%u`. **The switch** (`fogbank.logical_replication`) is
+     not named (off) at the hand-over unless the story turned it on, in
+     which case the set names it `on` and keeps `log_min_messages` at
+     `log` or below. Into managed the target's switch is never named: a
+     subscriber needs none.
+  3. **The applications** (scheduler nodes) reach the source by their
+     connections, as in v1.2. **On a managed source their roles'
+     passwords are on no handout**: the bastion home's Access section
+     names `admin` and its password only. Out of managed the players
+     must give new passwords, so the panel's `cutover` takes
+     **`credentials: true`** and the answer key's `panel_path`, when the
+     move goes through the panel, holds `cutover-password` before
+     `cutover-start` (`[cutover-freeze, cutover-stop, cutover-password,
+     cutover-start, cutover-close]` for a stop-and-start). Into managed
+     `credentials` stays off unless the story rotates a password: the
+     globals carry the hashes, and `admin` sets them.
+  4. **The answer-key entry**: `kind: provider-move`, `methods_accepted`
+     among `dump-restore`, `logical`, `blue-green`, `constraints` as
+     v1.2's. **Out of managed, `keep` names `backups` and
+     `monitoring`**, and the topology gives the players what meeting them
+     needs: a monitoring node (`pgwatch`, `prometheus` with
+     `postgres-exporter`) whose configuration they may edit to watch the
+     target, and the target's own crontab for a backup.
+  5. **The end state**: copy the `move-*.sh` scripts you use from
+     `checks/change/` into `gm/checks/`, beside v1.2's (`rows-match.sh`,
+     `sequences-ahead.sh`, `apps-on-target.sh`, `old-node-no-writes.sh`
+     as the method needs), each with its `expect:` written from the
+     story (the scripts and their `expect` keys are in the format
+     skill's "Changes"):
+     - both directions: `move-roles.sh` (the applications' roles) and
+       `move-ownership.sh` (the databases, the accepted owners); and
+       `move-settings.sh`, `move-extensions.sh`,
+       `move-jobs-scheduler.sh` (into) or `move-jobs-cron.sh` (out)
+       whenever the source has a tuned setting, an extension or a job to
+       carry;
+     - out of managed: `move-no-slot.sh`, `move-no-role.sh`,
+       `move-within-bounds.sh` (each `on:` the source), `move-backups.sh`,
+       `move-monitoring.sh`. A fault's planted slot the players may keep
+       goes in `move-no-slot.sh`'s `expect.except`.
+  6. **Egress**, on a move leaving Fogbank only (to a node with no
+     provider). The story states the database's size and its daily
+     change volume in the issue or the brief (the players cannot measure
+     a story's size; the game's data is under a gigabyte). `volume_gib`
+     is the size plus the change stream over the longest accepted
+     method's sync; keep the change stream under a fifth of the size, so
+     every accepted method's estimate lies within the judged ±25%.
+     `estimate` is the scenario document's *rate's figure* (its Egress
+     row), written to the cent. `waiver: eligible` only when every
+     Fogbank server of the scenario is the source of a move leaving
+     Fogbank and the story closes the account within 60 days; otherwise
+     `not-eligible` (the document's "Fogbank servers staying" is then
+     not "none").
+  7. **Retirement**, when the source is a Fogbank server: `retirement`
+     in `deliverables`. The saving judged is the source's monthly bill at
+     its planted type (the document's Retirement row), so the source
+     keeps its type in the story's period.
+  8. **Traps**: yours to pick for the direction (into managed, what the
+     target refuses that needs a superuser: `SUPERUSER`, `REPLICATION`
+     or `BYPASSRLS` roles, objects owned by `postgres`, an untrusted or
+     unlisted extension, an event trigger, a job running `COPY ...
+     PROGRAM`, the globals script; out of managed, what stays behind: the
+     password hashes, the switch, the slots and the role, the provider's
+     backups and monitoring, egress and the waiver; either way, v1.2's
+     logical-replication and coordination traps), as fault instances
+     where a definition exists
+     (`move-role-superuser-attribute`, `move-objects-owned-by-postgres`,
+     `pg-logical-slot-retained`, v1.2's), the others the seeds' state or
+     the players' own plan (the password hashes, the switch off, egress,
+     the waiver). **`pg-logical-slot-retained` on a managed source needs
+     the switch `on` in `set`**, so it and the switch-off trap exclude
+     each other on one source. **The location row** has no fault
+     definition: a scenario carries it only with a scenario-only
+     definition of its own (the target's `site:` outside the places the
+     data policy allows, its evidence the overview's `site` line and the
+     policy), written with its planted test; else the story names no
+     foreign site.
+  9. **Then, as every scenario**: the data register, network overview
+     and panel page through their skills (the target, the monitoring and
+     the `credentials` button show), the scenario document through its
+     snippet (its Changes section prints no **Missing for a move**
+     line), the format check, and the setup on a throwaway stack.
+     Restarts need nothing more: a restart returns to the hand-over
+     snapshot, the source serving, the target empty, the switch as
+     seeded, no replication role, no staged password.
 - **Scheduled handouts and releases** (`scheduled:`, v1.2 master spec
   7.5): files delivered on the bastion at `handover+<N>m` and announced
   on the home page (a revised mapping), and application releases

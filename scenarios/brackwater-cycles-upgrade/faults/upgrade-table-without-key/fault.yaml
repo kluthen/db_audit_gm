@@ -14,7 +14,7 @@ severity: high
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.7.0"]
+      versions: ["0.7.0", "0.8.0"]
   preconditions:
     - the data file creates the table {TABLE} in {DATABASE} with no primary key and no unique index
     - an application updates or deletes rows of {TABLE} all day

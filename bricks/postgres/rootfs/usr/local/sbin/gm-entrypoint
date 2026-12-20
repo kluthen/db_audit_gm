@@ -40,10 +40,13 @@
 # Fogbank Cloud `managed-db` server: no `player` account, key, sudo rules or
 # ~/.pgpass, whatever the write policy (step 1); the seeded configuration
 # root-owned 0644 in a root-owned /etc/postgresql, postgresql.conf ending
-# with `allow_alter_system = off` and the include of the provider's
-# parameter set /etc/fogbank/params.conf (step 4); at initdb, the group
-# role fogbank_admin and the master user admin instead of `dba` (step 6).
-# The marker /run/gm/managed-db tells gm-reload-db and gm-restart-db.
+# with `allow_alter_system = off`, `log_replication_commands = on` and the
+# include of the provider's parameter set /etc/fogbank/params.conf,
+# pg_hba.conf opening with the provider's replication-lines block, empty
+# (step 4); at initdb, the group role fogbank_admin and the master user
+# admin instead of `dba`, and the SQL slot functions revoked from PUBLIC
+# (step 6). The marker /run/gm/managed-db tells gm-reload-db and
+# gm-restart-db. (v1.3 master spec 6.3, 6.4, 6.6; capture W1 §1.7.)
 #
 # The pair image (capture W3 §14.2, §14.3; PG_PAIR set): the data volume
 # is postgres's home /var/lib/postgresql, holding the engine's cluster and
@@ -116,6 +119,15 @@ MANAGED_MARKER=/run/gm/managed-db        # read by gm-reload-db and gm-restart-d
 # option, and the user-settable allowlist it may SET (master spec 7.3).
 FOGBANK_ROLES="pg_monitor, pg_signal_backend, pg_checkpoint, pg_maintain, pg_read_all_settings, pg_read_all_stats, pg_stat_scan_tables, pg_create_subscription, pg_use_reserved_connections"
 FOGBANK_SET_PARAMETERS="log_min_duration_statement, log_statement, log_lock_waits, log_temp_files, log_min_messages, deadlock_timeout, track_io_timing, temp_file_limit, session_replication_role, lc_messages"
+# The provider's replication-lines block, at the top of a managed server's
+# pg_hba.conf (v1.3 capture W1 §1.7): the provider rewrites only the lines
+# between these two markers (the role's three lines); empty at start.
+HBA_BLOCK_BEGIN="# --- Fogbank Cloud: the provider's replication lines, DO NOT TAMPER (begin) ---"
+HBA_BLOCK_END="# --- Fogbank Cloud: the provider's replication lines (end) ---"
+# The SQL slot functions a managed server closes (v1.3 master spec 6.3):
+# every overload in pg_catalog of these names and of every name beginning
+# pg_logical_slot_, found by name so that 17 and 19 are served alike.
+SLOT_FUNCTIONS="'pg_create_physical_replication_slot', 'pg_create_logical_replication_slot', 'pg_copy_physical_replication_slot', 'pg_copy_logical_replication_slot', 'pg_drop_replication_slot', 'pg_replication_slot_advance'"
 # The node's write policy and options, as render passes them (v0.3 capture
 # W1 item 5; v0.5 capture W1 item 0): unset means `fixable` and none.
 WRITE_POLICY=${GM_WRITE_POLICY:-fixable}
@@ -372,12 +384,20 @@ if [ ! -e "$MARKER" ]; then
         seed_install $SEEDED_OWNERSHIP "$f"
     done
     # The managed mode's trailer (master spec 7.4): ALTER SYSTEM off, which
-    # only a file can set, then the provider's parameter set, read last.
+    # only a file can set; every walsender command logged, which the
+    # provider never writes and the modifiable list leaves out (v1.3 master
+    # spec 6.4); then the provider's parameter set, read last.
+    #   Its pg_hba.conf (v1.3 capture W1 §1.7): the provider's block first,
+    # empty, so the replication role's lines match before the seed's, then
+    # the seed verbatim, its local replication line for postgres included.
     if [ -n "$managed" ]; then
         printf '%s\n' '' \
             '# --- Fogbank Cloud: the provider'"'"'s, DO NOT TAMPER (gm-entrypoint) ---' \
             'allow_alter_system = off' \
+            'log_replication_commands = on' \
             "include_if_exists = '$FOGBANK_PARAMS'" >> "$CONF_DIR/postgresql.conf"
+        { printf '%s\n' "$HBA_BLOCK_BEGIN" "$HBA_BLOCK_END"; cat "$SEED_DIR/pg_hba.conf"; } \
+            > "$CONF_DIR/pg_hba.conf"
     fi
     # Through Debian's crontab, as gm-crontab installs one: it checks the
     # file and writes it with its header, which `crontab -l` leaves out.
@@ -504,6 +524,29 @@ if [ ! -s "$PGDATA/PG_VERSION" ]; then
             -c shared_preload_libraries= -c log_statement=none -c log_min_error_statement=panic \
             -c password_encryption=scram-sha-256 \
             postgres >/dev/null
+    # The managed mode's SQL slot functions (v1.3 master spec 6.3, capture
+    # W1 §1.7): EXECUTE revoked from PUBLIC, granted back to nobody, in each
+    # database initdb made. Function privileges are per database, so
+    # template1 and template0 too: a database the master user creates, from
+    # either, is closed alike. A subscription needs none of them (its slot
+    # is made and dropped over the walsender); postgres, a superuser, keeps
+    # them. A name matching no function is an error, which fails the start.
+    if [ -n "$managed" ]; then
+        revoke_sql="DO \$gm\$DECLARE f regprocedure; n text; BEGIN FOREACH n IN ARRAY ARRAY[$SLOT_FUNCTIONS] LOOP IF NOT EXISTS (SELECT FROM pg_catalog.pg_proc WHERE pronamespace = 'pg_catalog'::regnamespace AND proname = n) THEN RAISE EXCEPTION 'gm-entrypoint: no function % in pg_catalog', n; END IF; END LOOP; IF NOT EXISTS (SELECT FROM pg_catalog.pg_proc WHERE pronamespace = 'pg_catalog'::regnamespace AND proname LIKE 'pg\\_logical\\_slot\\_%') THEN RAISE EXCEPTION 'gm-entrypoint: no function pg_logical_slot_* in pg_catalog'; END IF; FOR f IN SELECT p.oid::regprocedure FROM pg_catalog.pg_proc p WHERE p.pronamespace = 'pg_catalog'::regnamespace AND (p.proname = ANY (ARRAY[$SLOT_FUNCTIONS]) OR p.proname LIKE 'pg\\_logical\\_slot\\_%') LOOP EXECUTE pg_catalog.format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f); END LOOP; END\$gm\$;"
+        for d in template1 template0 postgres; do
+            if revoke_out=$(printf '%s\n' "$revoke_sql" | runuser -u postgres -- "$PGBIN/postgres" --single \
+                    -D "$PGDATA" -c shared_preload_libraries= -c log_statement=none -c log_min_error_statement=panic \
+                    "$d" 2>&1 >/dev/null) \
+               && ! printf '%s\n' "$revoke_out" | grep -Eq '(ERROR|FATAL|PANIC): '; then
+                :
+            else
+                printf '%s\n' "$revoke_out" | sed 's/^/gm-entrypoint:   /' >&2
+                die "could not revoke the SQL slot functions in $d"
+            fi
+        done
+        unset revoke_sql revoke_out d
+        log "managed mode: the SQL slot functions revoked from PUBLIC in template1, template0 and postgres"
+    fi
     # pg_stat_statements' view in the database `postgres` (querying it
     # still needs the library preloaded by the seed postgresql.conf),
     # created by a server started for it alone, no TCP, its socket in a

@@ -15,7 +15,7 @@ severity: medium
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.7.0"]
+      versions: ["0.7.0", "0.8.0"]
       engines: "<14"                # 14 made scram-sha-256 the default
   preconditions:
     - the data file creates at least one login role, given its password by load-data (hashed as the setting in effect says)

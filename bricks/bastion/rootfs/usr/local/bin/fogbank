@@ -19,6 +19,12 @@
 #   fogbank set-param <server> <setting> <value>
 #   fogbank enable-extension <server> <extension> [<database>]
 #   fogbank logs <server> --download <file>   (the wrapper's download-log)
+#   fogbank replication-role <server> <database> <destination>
+#   fogbank drop-replication-role <server> <database>
+#   fogbank drop-slot <server> <slot>
+# (the last three v1.3's: master spec 6.5; capture W2 §2.9 of
+# specs/versions/v1.3/interfaces.md, which also adds `show`'s Replication
+# block and the data-transfer-out rate in `types` and `budget`).
 # Exit status: 0 (a write verb: its outcome `done`), 1 when the state
 # cannot be read or names no such server, or a request's outcome is
 # `refused` or `failed` or does not come within 60 s, 2 on a usage error
@@ -34,7 +40,7 @@ use Symbol ();
 use lib '/usr/local/lib/gm';
 use Fogbank qw(
     load_state server_named type_of money signed_money share gtime gday gib storage_used
-    seconds memory_size event_detail events_newest
+    seconds memory_size event_detail events_newest replication_words transfer_out_words
 );
 
 binmode STDOUT, ':encoding(UTF-8)';
@@ -44,7 +50,7 @@ my $USAGE = <<'USAGE';
 usage: fogbank <verb> [arguments]
   servers               the servers: kind, type, zone, storage, status, monthly price
   show <server>         a server: its figures, its use against its type, its events
-  types                 the types and their monthly prices, storage's price
+  types                 the types and their monthly prices, storage's and data transfer out's
   events [<server>]     every request, outcome and change of status, newest first
   budget                the budget: spend, forecast, by day, by server, changes
   params <server>       a managed-db server's parameter set and pending settings
@@ -57,6 +63,13 @@ Requests, each waiting up to 60 seconds for its outcome:
                                         enable an extension on a managed-db server
   logs <server> --download <file>       copy a managed-db server's log file
                                         into ~/fogbank-logs/<server>/
+  replication-role <server> <database> <destination>
+                                        create a managed-db server's replication role for
+                                        one database, for one destination node; its
+                                        credentials land in ~/fogbank/<server>/
+  drop-replication-role <server> <database>
+                                        drop that role
+  drop-slot <server> <slot>             drop an inactive replication slot
 The console shows the same at /console/ on the bastion's web site.
 USAGE
 
@@ -178,6 +191,24 @@ sub params_text {
     return $out;
 }
 
+# replication_text <server>: the Replication block (W2 §2.7, §2.9).
+sub replication_text {
+    my ($s) = @_;
+    my $r = replication_words($s);
+    return "Not reported yet.\n" unless $r;
+    my $out = "Logical replication: $r->{switch}\n";
+    $out .= @{ $r->{bounds} }
+        ? "Slot bounds in force:\n" . join('', map { "  $_->[0] = $_->[1] $_->[2]\n" } @{ $r->{bounds} })
+        : '';
+    $out .= "\n" . (@{ $r->{roles} }
+        ? table([qw(ROLE DATABASE DESTINATION), 'IN USE'], $r->{roles})
+        : "No replication role.\n");
+    $out .= "\n" . (@{ $r->{slots} }
+        ? table([qw(SLOT TYPE DATABASE ACTIVE >RETAINED-WAL STATUS)], $r->{slots})
+        : "No replication slot.\n");
+    return $out;
+}
+
 sub logs_text {
     my ($s) = @_;
     my $m = ref $s->{managed} eq 'HASH' ? $s->{managed} : {};
@@ -246,6 +277,7 @@ sub do_show {
                              [map { [$_->{name}, $_->{database} // '(the default database)'] } @ext])
                      : "No extension enabled.\n";
         $out .= "\nLog files\n" . logs_text($s);
+        $out .= "\nReplication\n" . replication_text($s);
     }
     $out .= "\nEvents, newest first\n" . events_text($state, $s->{name});
     return $out . footer($state);
@@ -264,6 +296,8 @@ sub do_types {
     $out .= "\nStorage, a month per GiB allocated\n";
     $out .= table([qw(CLASS >PER-GIB)], [map { [$_->{class}, money($_->{monthly_per_gib}, $cur)] }
                                          grep { ref $_ eq 'HASH' } @{ $state->{storage} }]);
+    my $egress = transfer_out_words($state);
+    $out .= "\n$egress.\n" if defined $egress;
     return $out . footer($state);
 }
 
@@ -327,10 +361,13 @@ sub do_budget {
 
     my $dims = ref $bill->{dimensions} eq 'HASH' ? $bill->{dimensions} : {};
     $out .= "\nBy dimension\n";
-    $out .= table([qw(DIMENSION >MONTHLY >SPEND >FORECAST)], [map {
+    my $egress = ref $state->{transfer_out} eq 'HASH' ? $state->{transfer_out}{per_gib} : undef;
+    $out .= table([qw(DIMENSION >MONTHLY >SPEND >FORECAST)], [(map {
         my $v = ref $dims->{$_} eq 'HASH' ? $dims->{$_} : {};
         [ucfirst, money($v->{monthly}, $cur), money($v->{spend}, $cur), money($v->{forecast}, $cur)]
-    } qw(compute storage)]);
+    } qw(compute storage)), (defined $egress && !ref $egress
+        ? ['Data transfer out', money($egress, $cur) . ' a GiB', 'none recorded this period', '']
+        : ())]);
 
     my @changes = grep { ref $_ eq 'HASH' } @{ ref $bill->{changes} eq 'ARRAY' ? $bill->{changes} : [] };
     $out .= "\nChanges this period\n";
@@ -410,7 +447,8 @@ sub do_write {
 
 my %VERBS = (servers => \&do_servers, show => \&do_show, types => \&do_types, events => \&do_events,
              budget => \&do_budget, params => \&do_params, logs => \&do_logs,
-             map { $_ => do_write($_) } qw(resize reboot set-param enable-extension));
+             map { $_ => do_write($_) }
+                 qw(resize reboot set-param enable-extension replication-role drop-replication-role drop-slot));
 
 my ($verb, @args) = @ARGV;
 if (!defined $verb) {

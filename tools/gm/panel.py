@@ -34,6 +34,13 @@ W2 (`specs/versions/v1.2/panel-interfaces.md`): the kind (§8.1), a press
   and kept by applying every event the loop appends (`View.apply`); the
   state file is §9.2's, and never holds `valid_when`, `expected`, an
   action's name or arguments, or a `gm` press.
+- **`set-app-password <apps> <target>`** (v1.3 master spec 7; capture W1
+  §1.5 of `specs/versions/v1.3/interfaces.md`): the application roles'
+  files in the players' drop, `~/panel/app-passwords/<target>/<role>`,
+  read and judged in one exec on the bastion, then staged on each app's
+  connections through `gm-scheduler-control stage-password`, the password
+  on standard input (`Panel.set_app_password`). No event, state file, page
+  or message holds a password.
 - **The unit** is installed by `deploy` in a game that `needs_loop`,
   removed by `teardown`, replaced by a game restart (a new game id, a new
   press log) and restarted by `clean-restart`, as the provider's (spec
@@ -44,6 +51,7 @@ import datetime
 import json
 import os
 import queue
+import re
 import signal
 import sys
 import threading
@@ -108,6 +116,59 @@ DELIVERED, HELD = "delivered", "held"
 RUNNING, DONE, FAILED, REFUSED = "running", "done", "failed", "refused"
 STARTED = "started"
 OUTAGES = {"maintenance-on": "start", "maintenance-off": "end"}   # on the `done` event (§10.4)
+
+# The application team's password drop (v1.3 capture W1 §1.5). PASSWORD_RE is
+# the scheduler's (bricks/scheduler/program/gm_scheduler/control.py), the same.
+SET_APP_PASSWORD = "set-app-password"
+PASSWORD_RE = re.compile(r"^[\x21-\x39\x3b-\x5b\x5d-\x7e]{8,100}$")
+DROP_FILE = "~/panel/app-passwords/{target}/{role}"
+DROP_PROBLEMS = {
+    "missing": "{file} is missing",
+    "not-players": "{file} is not a file of player's",
+    "open": "{file} is readable by others than player (chmod 600)",
+    "malformed": "{file}: the password must be one line of 8 to 100 printable characters, "
+                 "without whitespace, ':' or '\\'",
+}
+PASSWORD_STAGED = "the application team holds a new password for {target}"
+DROP_UNREAD = "the password files could not be read on {node} ({detail})"
+# Run as root on the bastion, `perl -e DROP_READER <target> <role>...`: one line a role,
+# `ok <role> <hex>` or `<problem> <role>`. Walks down from /home/player, every
+# component looked at without following a link; the file opened O_NOFOLLOW and
+# checked again on its descriptor (a regular file of player's, nothing to group
+# or others, at most 4096 bytes).
+DROP_READER = r"""
+use strict; use warnings;
+use Fcntl qw(O_RDONLY O_NOFOLLOW O_NONBLOCK S_ISDIR S_ISREG);
+my ($target, @roles) = @ARGV;
+my ($home, $user) = ("/home/player", "player");
+my $uid = (getpwnam($user))[2];
+defined $uid or die "no user $user\n";
+sub judge {
+    my ($role) = @_;
+    my $path = $home;
+    for my $c ("panel", "app-passwords", $target) {
+        $path .= "/$c";
+        my @st = lstat $path or return "missing";
+        S_ISDIR($st[2]) or return "not-players";
+    }
+    $path .= "/$role";
+    my @st = lstat $path or return "missing";
+    (S_ISREG($st[2]) && $st[4] == $uid) or return "not-players";
+    sysopen(my $fh, $path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK) or return "not-players";
+    my @f = stat $fh;
+    (S_ISREG($f[2]) && $f[4] == $uid && $f[0] == $st[0] && $f[1] == $st[1]) or return "not-players";
+    ($f[2] & 077) and return "open";
+    $f[7] <= 4096 or return "malformed";
+    my $data = "";
+    my $n = sysread($fh, $data, 4097);
+    (defined $n && length($data) <= 4096) or return "malformed";
+    return "ok " . unpack("H*", $data);
+}
+for my $role (@roles) {
+    my ($status, @rest) = split / /, judge($role), 2;
+    print join(" ", $status, $role, @rest), "\n";
+}
+"""
 
 # Patched by the tests: no real wait.
 _monotonic = time.monotonic
@@ -367,6 +428,7 @@ class Press:
         self.choice_value = choice_value
         self.accepted_at = accepted_at
         self.from_state = None
+        self.detail = None              # set-app-password's drop problems, for the failed ack
 
     def substitute(self, text, moment=None):
         """A text with `{time}` (`moment` as HH:MM) and `{<choice name>}` substituted."""
@@ -382,7 +444,7 @@ def action_nodes(action, press):
     `<node>/<job>`'s node, the apps of an action that takes `<apps>`, the
     target node and the release name and the maintenance form left out."""
     name, args = action["action"], [press.substitute(a) for a in action["args"]]
-    if name in ("repoint-apps", "deploy-release"):
+    if name in ("repoint-apps", "deploy-release", SET_APP_PASSWORD):
         args = args[:-1]
     elif name in ("maintenance-on", "maintenance-off"):
         args = [a for a in args if a not in panelspec.MAINTENANCE_FORMS]
@@ -607,6 +669,8 @@ class Panel:
         `<node>: <line>`."""
         if self.dispatch_action is not None:
             return self.dispatch_action(self, action, press)
+        if action["action"] == SET_APP_PASSWORD:
+            return self.set_app_password(action, press)
         try:
             plan = self.operations(action, press)
         except GmError as exc:
@@ -625,11 +689,11 @@ class Panel:
                         action["args"][-1]))
         return first is None, first or ""
 
-    def control(self, node, op, timeout=EXEC_TIMEOUT):
+    def control(self, node, op, timeout=EXEC_TIMEOUT, stdin=None):
         """`gm-scheduler-control <op...>` as root on `node`: `(ok, message)`,
         the message `<node>: <its first error line>` on a failure (W2 §6.1)."""
         try:
-            run = self.node_exec(node, (CONTROL, *op), timeout)
+            run = self.node_exec(node, (CONTROL, *op), timeout, stdin)
         except GmError as exc:
             return False, f"{node}: {exc}"
         if run.returncode == 0:
@@ -677,6 +741,77 @@ class Panel:
                     for app in _unique(args[:-1])]
         raise GmError(NOT_BUILT.format(action=name))
 
+    # --- set-app-password (v1.3 capture W1 §1.5) -------------------------------
+
+    def password_marks(self, action, press):
+        """The `target` and `roles` an action event of set-app-password
+        carries ({} for any other action): the roles of the apps'
+        connections, in the apps' order, each once."""
+        if action["action"] != SET_APP_PASSWORD:
+            return {}
+        args = [press.substitute(a) for a in action["args"]]
+        roles = _unique(role for app in _unique(args[:-1])
+                        for _, role in panelspec.app_connections(self.scenario, app) if role)
+        return {"target": args[-1], "roles": roles}
+
+    def read_drop(self, target, roles):
+        """`(passwords {role: password}, problems [text])`: one exec on the
+        bastion reads every role's file and judges it; GmError when it cannot
+        run. A problem names the file, never its content."""
+        run = self.node_exec(self.bastion, ("perl", "-e", DROP_READER, target, *roles),
+                             EXEC_TIMEOUT)
+        if run.returncode != 0:
+            detail = _first_line(run.stderr) or f"exit status {run.returncode}"
+            raise GmError(DROP_UNREAD.format(node=self.bastion, detail=detail))
+        found = {}
+        for line in _text(run.stdout).splitlines():
+            status, _, rest = line.partition(" ")
+            role, _, content = rest.partition(" ")
+            found[role] = (status, content)
+        passwords, problems = {}, []
+        for role in roles:
+            status, content = found.get(role, ("missing", ""))
+            if status == "ok":
+                try:
+                    text = bytes.fromhex(content).decode("ascii")
+                except (ValueError, UnicodeDecodeError):
+                    text = ""
+                text = text[:-1] if text.endswith("\n") else text
+                if PASSWORD_RE.fullmatch(text):
+                    passwords[role] = text
+                    continue
+                status = "malformed"
+            problem = DROP_PROBLEMS.get(status, DROP_PROBLEMS["not-players"])
+            problems.append(problem.format(file=DROP_FILE.format(target=target, role=role)))
+        return passwords, problems
+
+    def set_app_password(self, action, press):
+        """`set-app-password <apps> <target>`: `(ok, message)`. Any problem
+        with the drop fails it with every problem, stages nothing, and is
+        kept on the press for its failed ack; otherwise each app's database
+        connections get `stage-password <connection> <target>`, the password
+        on standard input, every app even after one fails (W2 §10.4's
+        first error line)."""
+        args = [press.substitute(a) for a in action["args"]]
+        apps, target = _unique(args[:-1]), args[-1]
+        roles = self.password_marks(action, press)["roles"]
+        try:
+            passwords, problems = self.read_drop(target, roles)
+        except GmError as exc:
+            return False, f"{self.bastion}: {exc}"
+        if problems:
+            press.detail = "; ".join(problems)
+            return False, press.detail
+        first = None
+        for app in apps:
+            for conn, role in panelspec.app_connections(self.scenario, app):
+                ok, message = self.control(app, ("stage-password", conn, target), EXEC_TIMEOUT,
+                                           passwords[role] + "\n")
+                if not ok:
+                    first = first or message
+                    break
+        return first is None, first or PASSWORD_STAGED.format(target=target)
+
     def report_connection(self, node, job):
         """The connection `run-report`'s `on=` points (W2 §10.4): the job's
         `connection:`, or a script job's `source`, read from the jobs.yaml of
@@ -698,11 +833,12 @@ class Panel:
             raise GmError(f"{node}: {job} has no connection for on= to point")
         return conn
 
-    def _action_event(self, press, action, nodes, status, message=""):
+    def _action_event(self, press, action, nodes, status, message="", marks=None):
         event = {"event": "action", "request": press.id, SUBJECT: press.button["id"],
                  "action": action["action"], "nodes": nodes, "status": status}
         if status == DONE and action["action"] in OUTAGES:
             event["outage"] = OUTAGES[action["action"]]
+        event.update(marks or {})
         event["message"] = message
         return self.record(event)
 
@@ -716,15 +852,17 @@ class Panel:
                      "choice": press.choice, "valid_when": checks})
         for action in press.button["actions"]:
             nodes = action_nodes(action, press)
-            self._action_event(press, action, nodes, STARTED)
+            marks = self.password_marks(action, press)
+            self._action_event(press, action, nodes, STARTED, "", marks)
             try:
                 ok, message = self.dispatch(action, press)
             except Exception as exc:
                 import traceback
                 traceback.print_exc(file=sys.stderr)
                 ok, message = False, f"{requests.INTERNAL_ERROR}: {exc}"
-            self._action_event(press, action, nodes, DONE if ok else FAILED,
-                               "" if ok else message)
+            if ok:
+                message = PASSWORD_STAGED.format(target=marks["target"]) if marks else ""
+            self._action_event(press, action, nodes, DONE if ok else FAILED, message, marks)
             if not ok:
                 self.complete(press, False)
                 return
@@ -746,6 +884,8 @@ class Panel:
                 self.record({"event": "state", "request": press.id, SUBJECT: press.button["id"],
                              "from": self.view.state, "state": moves_to})
             text = press.substitute(press.button["ack"][DONE if ok else FAILED], self.now())
+            if not ok and press.detail:
+                text = f"{text}: {press.detail}"
             self.record({"event": "complete", "request": press.id, SUBJECT: press.button["id"],
                          "status": DONE if ok else FAILED, "message": text})
 

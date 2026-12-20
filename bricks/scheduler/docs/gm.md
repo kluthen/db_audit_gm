@@ -8,16 +8,17 @@ and W1-y in `specs/versions/v0.3/wave-log.md`, extended by W1 item 7 and
 W1-y in `specs/versions/v0.4/wave-log.md` and by W1 items 3 and 4 and
 W1-y in `specs/versions/v0.5/wave-log.md`; v1.2 master spec 6.4 and 7.4
 for the live operations and the per-second count, capture W1 in
-`specs/versions/v1.2/panel-interfaces.md` section 6). Never shipped to
-players.
-Brick version 0.5.0, expected to evolve as games are played.
+`specs/versions/v1.2/panel-interfaces.md` section 6; v1.3 master spec 7
+for the staged password, capture W1 §1.6 in
+`specs/versions/v1.3/interfaces.md`). Never shipped to players.
+Brick version 0.6.0, expected to evolve as games are played.
 
 ## Purpose
 
 The producers and consumers of a game: a small Python 3.13 program on
 Debian 13 (`program/gm_scheduler`, asyncio, Debian's `psycopg` 3 and
 PyYAML), with an SSH server for the players, in the image
-`127.0.0.1:5000/dbagm/scheduler:0.5.0`. It runs one rendered schedule
+`127.0.0.1:5000/dbagm/scheduler:0.6.0`. It runs one rendered schedule
 against one query repository and the fixed-time operations of
 `jobs.yaml`, as the customer's applications would, over SQL and, from
 0.3.0, HTTP (the driver `http`, below); a fixed-time operation
@@ -59,7 +60,7 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image,
   which must be on the engine that runs the game (deployment never pulls
   it).
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler`.
+- **Build**: `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler`.
 - **How many**: one per application the story needs (a shop front, a
   reporting job, a batch consumer); each node has its own schedule,
   repository and jobs, and the same game seed (the program mixes in its
@@ -375,8 +376,9 @@ restarts the program or the node.
 | `maintenance-on` | `refuse` or `hold [timeout=<s>]` | `refuse`: every stream call fails at once (`error key=<k> sqlstate=- message="application in maintenance"`); `hold`: every stream call waits, failing after the timeout (default 30 s; `message="application in maintenance (held <s>s)"`); due job runs are skipped (`reason=maintenance`, O357) |
 | `maintenance-off` | none | calls go through again; held calls proceed, none lost |
 | `deploy-release` | `<release> [--scheduled]` | replaces the repository (`queries.yaml`, `builders/`, `scripts/`) with the release folder's, `/opt/gm/releases/<release>/` (below), and `jobs.yaml` when the release has one; restores the write policy's owner and modes, runs `gm-reload-scheduler`'s checks (`check` as `scheduler`, `check-keys` as root) and reloads (a `reload status=ok` line, the schedule, connections and counters kept). On a refusal (the checks, or the program's reload) the previous files are put back, exit 1, the checks' problems on standard error. `--scheduled` (a scheduled release) is refused, exit 1, while the releases are frozen; a press's deploy is not. No release folder: exit 2 |
-| `repoint` | `<connection> <node>` | the connection's host becomes `<node>`, port and database kept: its pools close (idle sessions at once, busy ones after their call) and new sessions go to `<node>`. Repointing it at the schedule's own host ends the repoint. A script job's connections follow at its next run |
-| `status` | none | the live state, one `<name> <value>` line each: `program`, `held-jobs`, `paused-streams`, `maintenance`, `maintenance-timeout`, `repointed`, `frozen`, `release` (`-` or `none` when empty); not logged |
+| `repoint` | `<connection> <node>` | the connection's host becomes `<node>`, port and database kept, and its password the one staged for `<node>`, else the one it last used on `<node>`, else its current one (0.6.0; the line ends `password=staged\|last\|current`): when the host or the password changes, its pools close (idle sessions at once, busy ones after their call) and new sessions go to `<node>` with it; `message=already` when neither changed. Repointing it at the schedule's own host ends the repoint. A script job's connections follow at its next run; `run-job --on` takes the same password for its run alone |
+| `stage-password` | `<connection> <node>`, the password on standard input (0.6.0) | the password an SQL connection will take at its next repoint to `<node>`, replacing an earlier one; no open session or pool is touched. The wrapper reads standard input (at most 4096 bytes, one trailing newline dropped) and refuses, exit 2, a password not 8 to 100 printable ASCII characters without whitespace, `:` or `\`; exit 2 too for a connection not in the schedule, an HTTP connection or a bad node name. The line names the connection and the node, never the password |
+| `status` | none | the live state, one `<name> <value>` line each: `program`, `held-jobs`, `paused-streams`, `maintenance`, `maintenance-timeout`, `repointed`, `staged-passwords` (`<connection>=<node>,...`, names only; 0.6.0), `frozen`, `release` (`-` or `none` when empty); not logged |
 
 - **Output and exits**: on success one line on standard output, the
   `control` line the program logged without its instant; on refusal one
@@ -404,6 +406,20 @@ restarts the program or the node.
   and a restart of the program or the container, the repointed
   connections applied to the schedule at start; a game's restart returns
   to the hand-over snapshot's. The fill has no live state.
+- **The staged passwords** (0.6.0, v1.3 master spec 7's constraint) are
+  kept in the program's memory, as the role passwords are, and, for a
+  restart of the program within the container, in
+  `/run/gm-scheduler/passwords` (directory root `0700`, file root `0600`,
+  one `staged <connection> <node> <password>` line each), rewritten by the
+  wrapper once the program confirmed; the run script passes its lines on
+  the program's standard input after the `credential` lines. Never in
+  `control.json`, the log, the status or any file of the players'. `/run`
+  is emptied at each container start, so a node's restart or a game's
+  restart leaves none; the password a connection last used on a node is
+  kept in memory only. At a start each SQL connection takes the password
+  staged for the node it points at (its repoint in `control.json`, else
+  its own host), else its role's. The control panel's
+  `set-app-password` stages them (`tools/gm/panel.py`).
 - **The maintenance gate** applies to the streams' calls; scripts' own
   calls and runs on request go through, so a migration job can run during
   a maintenance.
@@ -689,17 +705,18 @@ snapshot: a restart's re-render brings the new game's seed.
 
 Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59). This list is every catalog fault (`faults/`) whose `applies_to`
-names `scheduler` `0.5.0`, and no other; every one also names `0.4.0`
-(the live operations of 0.5.0 change no file a fault plants); all but
+names `scheduler` `0.6.0`, and no other; every one also names `0.5.0`
+(the staged password of 0.6.0 changes no file a fault plants) and `0.4.0`
+(nor do the live operations of 0.5.0); all but
 v1.1's four provider faults (master spec 10.5: `cost-idle-server`,
 `cost-oversized-server`, `cost-storage-over-allocated`,
-`capacity-undersized-server`, which name `0.5.0` and `0.4.0` alone) also
+`capacity-undersized-server`, which name `0.6.0`, `0.5.0` and `0.4.0` alone) also
 name `0.3.0`, and all of those but v0.5's `0.2.0`. The `scheduler-*` faults are
 those of v0.3 master spec 15.3 that live in a scheduler node's files
 (capture W4), and also name `0.1.0`; the `purpose-*` faults are v0.4's
 purpose faults planted on a purpose's runner (v0.4 master spec 16.2),
-`0.5.0`, `0.4.0`, `0.3.0` and `0.2.0` only, the transformer role and scripts being theirs;
-v0.5's (master spec 17.2, the clinic's) name `0.5.0`, `0.4.0` and `0.3.0` alone, their
+`0.6.0`, `0.5.0`, `0.4.0`, `0.3.0` and `0.2.0` only, the transformer role and scripts being theirs;
+v0.5's (master spec 17.2, the clinic's) name `0.6.0`, `0.5.0`, `0.4.0` and `0.3.0` alone, their
 purposes and the HTTP driver being v0.5's. A scenario's
 own `faults/` folder may define more for itself (`fixture-load`'s
 `fixture-job-every-minute`); those are not listed here.
@@ -848,7 +865,7 @@ must provide, its timeline needs and aging minimum included.
   scheduler node, a transformer node and, from 0.3.0, a caller node on
   HTTP connections to a stub server started after it, with a throwaway
   PostgreSQL, as a Swarm stack; it needs the scheduler image built
-  first, `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0
+  first, `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0
   bricks/scheduler`, and builds only the `unit-test` stage); both under
   the host lock.
 

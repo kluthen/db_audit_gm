@@ -66,6 +66,9 @@ my %KINDS = (
             'set-param'        => [qw(server setting value)],
             'enable-extension' => [qw(server extension database?)],
             'download-log'     => [qw(server file)],
+            'replication-role'      => [qw(server database destination)],   # v1.3, W2 §2.9
+            'drop-replication-role' => [qw(server database)],
+            'drop-slot'             => [qw(server slot)],
         },
         with_verb => 1,
         values  => {value => 1},

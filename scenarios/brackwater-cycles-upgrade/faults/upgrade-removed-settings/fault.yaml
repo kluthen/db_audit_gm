@@ -17,7 +17,7 @@ severity: medium
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.7.0"]
+      versions: ["0.7.0", "0.8.0"]
       engines: "<15"                # stats_temp_directory is gone from 15
   preconditions:
     - the customer asks for the source's settings on the target, db-new, a server of 16 or later

@@ -27,6 +27,18 @@ O357) / `maintenance-off`; `deploy-release <release> [--scheduled]`;
 `repoint <connection> <node>`; `status`, the live state one `<name>
 <value>` line each (read only, not logged).
 
+v1.3 (capture W1 §1.6, specs/versions/v1.3/interfaces.md): `stage-password
+<connection> <node>`, the password on standard input, read by the wrapper
+and checked against PASSWORD_RE, kept by the program as the one staged for
+that connection and node; it touches no open session. Once the program has
+confirmed, the wrapper rewrites /run/gm-scheduler/passwords (root's, 0600 in
+a 0700 directory), whose lines the run script passes on the program's
+standard input at its next start; `/run` is emptied at each container
+start. `repoint` takes the password staged for the node, else the one last
+used there, else the current one, and says which (`password=staged|last|
+current`). No password is ever logged, answered, or written to the live
+state.
+
 `deploy-release` is the one operation whose files the wrapper itself
 handles, as root: it asks the program first (`prepare`: a `--scheduled`
 deploy is refused while the node's releases are frozen), keeps the
@@ -58,7 +70,8 @@ MAX_HOLD = 3600.0
 STATE_FILE = "control.json"
 SOCKET_NAME = "control.sock"
 OPERATIONS = ("run-job", "pause-streams", "resume-streams", "hold-jobs", "release-jobs", "freeze-releases",
-              "unfreeze-releases", "maintenance-on", "maintenance-off", "deploy-release", "repoint", "status")
+              "unfreeze-releases", "maintenance-on", "maintenance-off", "deploy-release", "repoint",
+              "stage-password", "status")
 RELEASES_DIR = "/opt/gm/releases"
 RELEASE_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 REPOSITORY_SUBDIRS = ("builders", "scripts")
@@ -67,6 +80,13 @@ KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 NODE_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
 OPTION_RE = re.compile(r"^[a-z_][a-z0-9_]*$")
 CONN_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
+# A staged password (v1.3 capture W1 §1.5; the same in tools/gm/panel.py): 8 to 100
+# printable ASCII characters, no whitespace, ':' or '\'.
+PASSWORD_RE = re.compile(r"^[\x21-\x39\x3b-\x5b\x5d-\x7e]{8,100}$")
+PASSWORD_MAX = 4096             # bytes the wrapper reads from standard input
+PASSWORD_PROBLEM = ("stage-password: the password on standard input is not 8 to 100 printable characters "
+                    "without whitespace, ':' or '\\'")
+PASSWORDS_FILE = "/run/gm-scheduler/passwords"
 ME = "gm-scheduler-control"
 
 
@@ -147,7 +167,9 @@ class LiveState:
         except OSError as exc:
             print(f"gm-scheduler: cannot write {self.path}: {exc}", file=sys.stderr, flush=True)
 
-    def lines(self, running):
+    def lines(self, running, staged=()):
+        """The status lines; `staged`: the (connection, node) pairs a password
+        is staged for, names only (v1.3 capture W1 §1.6)."""
         def names(values):
             return ",".join(sorted(values)) or "-"
         return [f"program {'running' if running else 'idle'}",
@@ -156,6 +178,7 @@ class LiveState:
                 f"maintenance {self.maintenance or 'off'}",
                 f"maintenance-timeout {self.timeout:g}",
                 f"repointed {names(f'{c}={n}' for c, n in self.repointed.items())}",
+                f"staged-passwords {names(f'{c}={n}' for c, n in staged)}",
                 f"frozen {'yes' if self.frozen else 'no'}",
                 f"release {self.release or 'none'}"]
 
@@ -177,7 +200,7 @@ class Controller:
             await send({"exit": EXIT_USAGE, "error": f"unknown operation {op!r}"})
             return
         if op == "status":
-            await send({"exit": EXIT_DONE, "lines": self.s.live.lines(self.s.running)})
+            await send({"exit": EXIT_DONE, "lines": self.s.live.lines(self.s.running, self.s.staged)})
             return
         handler = getattr(self, "op_" + op.replace("-", "_"))
         try:
@@ -357,9 +380,26 @@ class Controller:
             raise Refused(f"no connection {cname} in the schedule", EXIT_USAGE)
         if not NODE_RE.match(node):
             raise Refused(f"{node}: not a node name", EXIT_USAGE)
-        already = s.schedule.connections[cname].host == node
-        await s.repoint(cname, node)
-        return [("connection", cname), ("node", node)], "already" if already else None, EXIT_DONE, None
+        changed, rule = await s.repoint(cname, node)
+        return ([("connection", cname), ("node", node), ("password", rule)], None if changed else "already",
+                EXIT_DONE, None)
+
+    async def op_stage_password(self, args, send):
+        """The password staged for a connection and a node (v1.3 capture W1
+        §1.6): kept, replacing an earlier one; no session touched."""
+        s = self.s
+        cname, node, password = str(args["connection"]), str(args["node"]), str(args["password"])
+        c = s.schedule.connections.get(cname)
+        if c is None:
+            raise Refused(f"no connection {cname} in the schedule", EXIT_USAGE)
+        if c.http:
+            raise Refused(f"{cname} is not an SQL connection", EXIT_USAGE)
+        if not NODE_RE.match(node):
+            raise Refused(f"{node}: not a node name", EXIT_USAGE)
+        if not PASSWORD_RE.fullmatch(password):
+            raise Refused(PASSWORD_PROBLEM, EXIT_USAGE)
+        s.staged[(cname, node)] = password
+        return [("connection", cname), ("node", node)], None, EXIT_DONE, None
 
 
 async def serve(controller, path):
@@ -478,6 +518,13 @@ def parse(argv):
         _names(rest[:1], "connection", CONN_RE)
         _names(rest[1:], "node", NODE_RE)
         return op, {"connection": rest[0], "node": rest[1]}
+    if op == "stage-password":
+        if len(rest) != 2:
+            raise Usage(f"usage: {ME} stage-password <connection> <node> (the password on standard input)")
+        _names(rest[:1], "connection", CONN_RE)
+        if not NODE_RE.match(rest[1]):
+            raise Usage(f"{rest[1]}: not a node name")
+        return op, {"connection": rest[0], "node": rest[1]}
     if rest:
         raise Usage(f"usage: {ME} {op} (no arguments)")
     return op, {}
@@ -561,7 +608,67 @@ def main(argv, cfg):
 def run_operation(path, op, args, cfg):
     if op == "deploy-release":
         return deploy(path, args, cfg)
+    if op == "stage-password":
+        return stage_password(path, args)
     return request(path, {"op": op, "args": args})
+
+
+# --- stage-password: the password, as root (v1.3 capture W1 §1.6) -------------------
+def read_password(stream):
+    """The password on `stream` (bytes): at most PASSWORD_MAX bytes, one
+    trailing newline dropped, checked; raises Usage, never naming it."""
+    data = stream.read(PASSWORD_MAX + 1)
+    if len(data) > PASSWORD_MAX:
+        raise Usage(PASSWORD_PROBLEM)
+    try:
+        text = data.decode("ascii")
+    except UnicodeDecodeError:
+        raise Usage(PASSWORD_PROBLEM) from None
+    if text.endswith("\n"):
+        text = text[:-1]
+    if not PASSWORD_RE.fullmatch(text):
+        raise Usage(PASSWORD_PROBLEM)
+    return text
+
+
+def write_staged(connection, node, password, path=PASSWORDS_FILE):
+    """Rewrites the staged passwords' file (`staged <connection> <node>
+    <password>` a line), this pair's line replaced: root's, 0600, in a
+    root-only 0700 directory, never through a link; atomically."""
+    folder = os.path.dirname(path)
+    try:
+        os.mkdir(folder, 0o700)
+    except FileExistsError:
+        pass
+    st = os.lstat(folder)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid():
+        raise OSError(f"{folder} is not a directory of root's")
+    os.chmod(folder, 0o700)
+    lines = []
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, encoding="ascii") as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        pass
+    keep = [l for l in lines if l.split(" ")[:3] != ["staged", connection, node] and l.startswith("staged ")]
+    keep.append(f"staged {connection} {node} {password}")
+    write_atomic(path, "\n".join(keep) + "\n", 0o600)
+    os.chmod(path, 0o600)
+
+
+def stage_password(path, args, stream=None, passwords_file=None, send=None):
+    """The wrapper's `stage-password`: reads and checks the password, asks
+    the program, then keeps it for a restart; returns the program's answer."""
+    password = read_password(stream if stream is not None else sys.stdin.buffer)
+    send = send or request
+    msg = send(path, {"op": "stage-password", "args": {**args, "password": password}})
+    if msg.get("exit") == EXIT_DONE:
+        try:
+            write_staged(args["connection"], args["node"], password, passwords_file or PASSWORDS_FILE)
+        except OSError as exc:
+            err(f"stage-password: staged, but not kept for a restart of the program ({type(exc).__name__})")
+    return msg
 
 
 # --- deploy-release: the files, as root --------------------------------------------

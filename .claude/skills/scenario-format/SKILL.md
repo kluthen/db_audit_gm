@@ -268,7 +268,11 @@ loader too:
   master spec 7.3, D164) and `local all gm_check scram-sha-256` (the GM
   check role's access, so tightening the general `local` line keeps the
   sealed checks working, D171). An answer key citing the seed's line
-  numbers counts them.
+  numbers counts them. On a `managed-db` server (v1.3 master spec 6.2)
+  no `host`, `hostssl` or `hostnossl` line names `replication` in its
+  database field (comma lists included): no physical replication reaches
+  it over the network but through the provider's own `reject`; the
+  local line above stays required.
 - **Behavioural checks**: an answer-key instance has `window` (a
   duration) and `threshold` (a number) exactly when its fault's
   `sealed_check.behavioural` is true.
@@ -746,6 +750,19 @@ the loader too but the network overview's, which come with its checks:
     static settings only (`model.STATIC_SETTINGS`). Its `extensions` are
     on the allowlist (`pg_stat_statements`, `pg_cron`, `pgaudit`,
     `pg_buffercache`, `pgstattuple`, `pg_prewarm`).
+  - **v1.3's replication settings and log rules** (master spec 6.1,
+    6.4; capture W1 §1.2, §1.3), whatever the node's knobs:
+    `fogbank.logical_replication` (the switch, static: `set` or
+    `pending`) is `on` or `off`; `max_slot_wal_keep_size` (`set` only)
+    a size with a unit (`kB`, `MB`, `GB`, `TB`) from `64MB` to the
+    server's `storage.size`, never `-1`;
+    `idle_replication_slot_timeout` (`set` only) a time with a unit
+    (`s`, `min`, `h`, `d`) from `1h` to `7d`, on engine 18 or later
+    (`model.replication_setting_problem`); a `log_line_prefix` keeps a
+    timestamp (`%m` or `%t`) and the user (`%u`)
+    (`model.log_prefix_problem`); and when the switch is on in `set` or
+    `pending`, `log_min_messages` is at most `log`, in `set` and in the
+    seed `postgresql.conf` alike (`model.log_min_messages_problem`).
   - A provider fault's instance (`injection.kind: provider`) is on a
     server, and its parameters restate the node's fields: `type` its
     `provider.type`, `size` its `provider.storage.size`, `kind` its
@@ -785,8 +802,18 @@ the loader too but the network overview's, which come with its checks:
     optional `maintenance` (`refuse`, `hold`), `releases` (`legacy`,
     `new`), `held_jobs`, `override` (per button, a field replaced whole
     or `{drop: true}`; the template's states no remaining button names
-    go with it). Its descriptions are the player text of
-    `control-panel-player.md` Part 2.
+    go with it), and from v1.3 `credentials` (`true` or `false`, the
+    default; master spec 7, capture W1 §1.4): `true` adds
+    `cutover-password` after Stop, running `set-app-password <apps>
+    <target>`, repeatable, valid in `not-started`, `frozen` and
+    `stopped` as far as those remain reached, and is refused when the
+    target is the source; `override.password` only with it. Without it
+    the buttons are v1.2's exactly. Its descriptions are the player text
+    of `control-panel-player.md` Part 2;
+  - `set-app-password <apps> <node>` (v1.3) is checked as
+    `repoint-apps`: at least one application, each a scheduler node
+    with a database connection, the last argument a node of the
+    topology, no option.
   The answer key's `panel:` is keyed by declared buttons only, each with
   optional `valid_when`, `expected` (a map) and `judged`. A `valid_when`
   check is a path under `gm/`, or `{script: <path under gm/>, on:
@@ -801,7 +828,8 @@ the loader too but the network overview's, which come with its checks:
 - **Changes** (v1.2, optional; master spec 7.1, 7.3; capture W1 §4): each
   entry of the answer key's `changes:` has a unique `id`, the `issue` it
   answers (expecting `change`, or `propose` for a plan-only change),
-  `kind` (`pg-major-upgrade`, `schema-mapping`, `replication-setup`),
+  `kind` (`pg-major-upgrade`, `schema-mapping`, `replication-setup`,
+  `provider-move`),
   `from` and `to` (`{node, engine}`, the node's pinned engine or its
   pair; absent only on a plan-only change), non-empty
   `methods_accepted`, optional `constraints` (`window` in
@@ -815,6 +843,69 @@ the loader too but the network overview's, which come with its checks:
   change needs `mapping/v1.yaml`; the mapping sources are
   `mapping/v<n>.yaml`, numbered from 1 without a gap, each a map, from
   which the players' Markdown handouts are rendered (master spec 8.3).
+  - **A `provider-move`** (v1.3 master spec 9.1, 12; capture W1 §1.1):
+    with both ends present, each a `postgres` node, exactly one a
+    `managed-db` server and the other self-managed (no `provider:`, or
+    a `vm`), so the move goes `into` or `out` of managed (a plan-only
+    move may omit both); each of `methods_accepted` one of
+    `dump-restore`, `logical`, `blue-green`; optional `egress`, only on a
+    move leaving Fogbank (from a Fogbank server to a node with no
+    `provider:`), exactly `volume_gib` (a positive number), `estimate`
+    (a number, 0 or more, after `price_scale`) and `waiver` (`eligible`
+    or `not-eligible`); `retirement` among the `deliverables` only when
+    `from.node` is a Fogbank server. On a move out of managed, `keep`'s
+    entries `backups` and `monitoring` are the ones its check reads.
+    Every change entry loads with `egress` and `direction` (`into`,
+    `out`, or null but on a `provider-move` with both ends).
+  - **A check entry's `expect:`** (v1.3, capture W2 §2.10, spec D876):
+    optional on any change check, a mapping, the check's own
+    expectation; the loader refuses one that is not a mapping and reads
+    nothing else of it, and each `move-*.sh` script checks its own keys
+    (exit 2 naming a missing one). The scenario document lists every
+    `expect:` under the end-state table.
+  - **A provider move is complete** (v1.3 master spec 9.4; capture W3
+    §3.2, spec D880 to D882; the `game-master-setup` skill's "A provider
+    move" gives the steps). The loader does not hold these rules; the
+    scenario document's Changes section prints a **Missing for a move**
+    line naming the missing `move-*.sh` checks, `keep` words and
+    `cutover-password`, and a scenario ready to deploy prints none. Flag
+    each one missing:
+    - **the ends**: one `managed-db` server (engine 17 or later) and one
+      self-managed `postgres` node, both in the topology, the target
+      pre-provisioned (empty but for what the story puts there; a
+      Fogbank target billed the whole period, its budget line checked);
+    - **the end state**: `move-roles.sh` and `move-ownership.sh` in
+      both directions; out of managed also `move-no-slot.sh`,
+      `move-no-role.sh`, `move-within-bounds.sh` (each `on:` the source),
+      `move-backups.sh` and `move-monitoring.sh`; `move-settings.sh`,
+      `move-extensions.sh`, and `move-jobs-scheduler.sh` (into) or
+      `move-jobs-cron.sh` (out) whenever the source has a tuned setting,
+      an extension or a job to carry; each with its `expect:` from the
+      story; a fault's planted slot the players may keep in
+      `move-no-slot.sh`'s `expect.except`;
+    - **out of managed**: `keep` naming `backups` and `monitoring`, and a
+      monitoring node and the target's crontab to meet them; the
+      `cutover` template with `credentials: true`, and a non-empty
+      `panel_path` holding `cutover-password` before `cutover-start`;
+      the applications' passwords on no handout;
+    - **the switch**: not named (off) in the source's parameter set at
+      the hand-over unless the story turned it on (then `on` in `set`,
+      `log_min_messages` at `log` or below); never named on a managed
+      target; `pg-logical-slot-retained` on a managed source needs it
+      `on` in `set`, so that fault and the switch-off trap are never on
+      one source;
+    - **egress**, on a move leaving Fogbank: the story states the
+      database's size and daily change volume; `volume_gib` the size
+      plus the change stream over the longest accepted method's sync, the
+      stream under a fifth of the size; `estimate` the document's rate's
+      figure to the cent; `waiver: eligible` only when every Fogbank
+      server is the source of a move leaving Fogbank and the story closes
+      the account within 60 days;
+    - **retirement**, on a Fogbank source: `retirement` in
+      `deliverables`, the source keeping its planted type (the saving
+      judged is its monthly bill at that type);
+    - **the location row**: only with a scenario-only fault definition
+      of its own and its planted test; else no foreign site in the story.
   - **The downtime's two optional keys** (capture W3 §15.3, spec D797,
     D812): `constraints.downtime.consumers`, a non-empty list of
     scheduler nodes whose reads are measured (absent: the read figure is
@@ -832,7 +923,22 @@ the loader too but the network overview's, which come with its checks:
     `CHANGE_FROM_ENGINE`, `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE`,
     `CHANGE_EXPECTED`, `CHANGE_STOPPED_AT`); a scenario copies the ones
     it uses into its `gm/checks/`, as `end_state` paths are under `gm/`.
-    The budget is no script. Their limits, which a scenario designs
+    The budget is no script. From v1.3 (capture W2 §2.10) it also holds
+    the move's checks, each reading its entry's `expect:` and the move's
+    variables (`CHANGE_DIRECTION`, `CHANGE_KEEP`, `CHANGE_CHECK_EXPECT`,
+    `CHANGE_HANDOVER_AT`, `CHANGE_SWITCH_SPANS`, `CHANGE_SET_BREACHES`,
+    `CHANGE_LOG_PREFIXES`): on `to.node`, `move-roles.sh` (`{roles,
+    within}`), `move-ownership.sh` (`{databases, owners}`),
+    `move-settings.sh` (`{settings}`), `move-extensions.sh`
+    (`{extensions: [{name, database, or}]}`), `move-jobs-cron.sh`
+    (`{jobs: [{runs}]}`), `move-backups.sh` and `move-monitoring.sh`
+    (`{roles}`, optional; both "not required" when `keep` lacks the
+    word); `move-jobs-scheduler.sh` `on:` a scheduler node (`{jobs:
+    [{runs}]}`); `on:` the source, refusing anywhere else,
+    `move-no-slot.sh` (`{except}`, optional), `move-no-role.sh` and
+    `move-within-bounds.sh` (out of managed only; it reads stderr-format
+    logs only, and a physical command's line no prefix in force can read
+    is an error, never a pass). Their limits, which a scenario designs
     around (each script's header says more):
     - `old-node-no-writes.sh` runs only with `on: <the change's
       from.node>` in its `end_state` entry, and refuses anywhere else;

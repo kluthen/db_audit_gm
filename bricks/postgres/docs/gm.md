@@ -2,17 +2,18 @@
 
 GM documentation of the `postgres` brick (`brick.yaml`, master spec 9.1;
 required sections: spec D56). Never shipped to players. Brick version
-0.7.0 (0.6.0 serving engines 19 and 13, v1.2: see "Engines"; 0.6.0 was
-0.5.1 plus the managed mode, v1.1: see "Managed mode"), expected to
-evolve as games are played.
+0.8.0 (0.7.0 plus the managed mode's way out, v1.3: see "Managed mode";
+0.7.0 was 0.6.0 serving engines 19 and 13, v1.2: see "Engines"; 0.6.0
+was 0.5.1 plus the managed mode, v1.1), expected to evolve as games are
+played.
 
 ## Purpose
 
 A PostgreSQL database server on Debian 13 (trixie), with an SSH server
 for the players, one image per engine (see "Engines"): the node's pin
 names its engine, 19 by default, in the image
-`127.0.0.1:5000/dbagm/postgres:0.7.0`, and 13 in
-`127.0.0.1:5000/dbagm/postgres:0.7.0-pg13`. It
+`127.0.0.1:5000/dbagm/postgres:0.8.0`, and 13 in
+`127.0.0.1:5000/dbagm/postgres:0.8.0-pg13`. It
 fills the role `database`: the node the players audit, holding the
 scenario's data and its planted faults. The GM picks it for every
 database node of a scenario; in v0.2 it is still the only database
@@ -64,8 +65,8 @@ The image (19's; 13's differences in "Engine 13"):
 - **Build**: the command `gmctl fit` and `gmctl deploy` print for the
   node's pin (`fit.build_command`, capture W1 §2.2), run from the
   catalog root with `--pull --no-cache`: for 19, `docker build --pull
-  --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0 -t
-  127.0.0.1:5000/dbagm/postgres:0.7.0-pg19 --build-arg ENGINE=19
+  --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0 -t
+  127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 --build-arg ENGINE=19
   --build-arg ENGINE_SOURCE=pgdg --build-arg
   PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 --build-arg
   PG_CLUU_PACKAGE=5.0-1.pgdg13+1 --build-arg
@@ -1067,15 +1068,58 @@ players'.
   Like `dba`, `admin`'s password is set at initdb only: the players may
   change it. `gm_check`, `pgbouncer_lookup` and `monitoring` are as on
   any node. Choosing the mode for an existing `pgdata` creates nothing.
+- **The SQL slot functions, at initdb** (from 0.8.0; v1.3 master spec
+  6.3, capture W1 §1.7): in single-user mode, in `template1`,
+  `template0` and `postgres`, `EXECUTE` is revoked from `PUBLIC` on
+  every overload in `pg_catalog` of `pg_create_physical_replication_slot`,
+  `pg_create_logical_replication_slot`,
+  `pg_copy_physical_replication_slot`,
+  `pg_copy_logical_replication_slot`, `pg_drop_replication_slot`,
+  `pg_replication_slot_advance` and every function whose name begins
+  `pg_logical_slot_`, found by name in `pg_proc` (17 and 19 alike); a
+  name matching no function fails the start. Nobody is granted them
+  back: `admin`, the replication role and every role the players make
+  get `permission denied` (SQLSTATE `42501`), in every database, one
+  `admin` creates from either template included (function privileges are
+  per database, hence the templates). `postgres`, a superuser, keeps
+  them. A subscription needs none of them: it creates and drops its slot
+  over the walsender. The slots stay readable (`pg_replication_slots`).
 - **The configuration** (step 4): `/etc/postgresql` `root:root 0755`, the
   seeded `postgresql.conf` and `pg_hba.conf` `root:root 0644`, which
   `postgres` reads and nobody but root writes; restored at every start,
   and by `gm-reload-db` and `gm-restart-db`, which read the mode from
   the root-only marker `/run/gm/managed-db`. When it seeds, the
   entrypoint appends to `postgresql.conf` the provider's trailer,
-  `allow_alter_system = off` then `include_if_exists =
-  '/etc/fogbank/params.conf'`: the seed must carry neither. `pg_hba.conf`
-  is the seed's, with the game's own lines (master spec 7.7).
+  `allow_alter_system = off`, `log_replication_commands = on` (from
+  0.8.0) then `include_if_exists = '/etc/fogbank/params.conf'`: the seed
+  must carry none of them. `pg_hba.conf` is, from 0.8.0, the provider's
+  block, two marker lines with nothing between them at start:
+
+  ```
+  # --- Fogbank Cloud: the provider's replication lines, DO NOT TAMPER (begin) ---
+  # --- Fogbank Cloud: the provider's replication lines (end) ---
+  ```
+
+  then the seed's verbatim, with the game's own lines (master spec 7.7)
+  and the required `local replication postgres peer` (spec D164). The
+  provider (v1.3 chunk 3) rewrites only the lines between the first line
+  equal to the first marker and the first line after it equal to the
+  second, keeping both: the replication role's three lines (`host
+  replication <role> all reject`, `host <database> <role> <address>/32
+  scram-sha-256`, `host all <role> all reject`), which match before the
+  seed's. A file without the markers is the provider's error, not
+  repaired. `gm-reload-db` and `gm-restart-db` restore the file's owner
+  and mode and leave its content.
+- **Every walsender command is logged** (from 0.8.0; v1.3 master spec
+  6.4): `log_replication_commands = on` in the trailer, which the
+  provider never writes and its modifiable list leaves out, so nothing
+  after the trailer turns it off. Once a logical walsender is open it
+  also accepts physical commands (`BASE_BACKUP`, `START_REPLICATION ...
+  PHYSICAL`, `CREATE_REPLICATION_SLOT ... PHYSICAL`), which nothing in
+  PostgreSQL closes; the game detects and judges them from the log
+  (`received replication command: ...`, with the prefix's time and
+  user), it does not block them. The hand-over snapshot's own
+  `BASE_BACKUP` is logged too, as `postgres` over the local socket.
 - **The parameter set** (master spec 7.4): `/etc/fogbank` is an image link
   to `/var/lib/gm-state/fogbank`, on the root-owned volume `gmstate`
   (copied by the snapshot), out of `postgres`'s reach. The entrypoint
@@ -1113,7 +1157,9 @@ players'.
   to `PUBLIC`. The job always runs as `admin`. As master spec 7.5 reads,
   `pg_cron` is not allowlisted.
 - **The GM's side** is unchanged, through exec: `gm_check` and
-  `check-psql`, the validator, sealed checks, injection.
+  `check-psql`, the validator, sealed checks, injection. SQL as
+  `postgres` over the node's socket is a superuser's: the slot
+  functions' revocations do not stop it, and it is no walsender command.
 - **The reserve is shared**: `pg_use_reserved_connections`, which
   master spec 7.3 gives `fogbank_admin`, lets `admin` take the slots of
   `reserved_connections` (2) that are `gm_check`'s on any other node.
@@ -1583,11 +1629,13 @@ Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59): a fault instance is accepted on a node when the fault's
 `applies_to` names the node's brick and version (`tools/gm/model.py`).
 This list is every catalog fault (`faults/`) whose `applies_to` names
-`postgres` `0.7.0`, and no other. Each of them but v1.2's two
-legacy-only faults also names `0.6.0`, and the version lists below leave
-`0.7.0` out. The legacy-only faults (v1.2 master spec 5.4,
-`pg-public-schema-create` with `engines: "<15"` and `pg-password-md5`
-with `engines: "<14"`) name `0.7.0` alone and load only on engine 13; the
+`postgres` `0.8.0`, and no other; every one of them also names `0.7.0`
+(0.8.0 changes nothing outside the managed mode). Each of them but v1.2's
+two legacy-only faults also names `0.6.0`, and the version lists below
+leave `0.8.0` and `0.7.0` out. The legacy-only faults (v1.2 master spec
+5.4, `pg-public-schema-create` with `engines: "<15"` and `pg-password-md5`
+with `engines: "<14"`) name `0.7.0` and `0.8.0` alone and load only on
+engine 13; the
 provider faults below carry `engines: ">=17"` (spec D798). v1.1's five provider faults (master
 spec 10.5: `managed-pending-reboot`, `cost-idle-server`,
 `cost-oversized-server`, `cost-storage-over-allocated`,
@@ -1638,8 +1686,11 @@ to a managed server.
 | `cost-oversized-server` | provider (seed: the node's `provider.type`) | a server (vm or managed-db) two or more steps of the ladder above parameter `target`, its data and cache well under the target's memory; a resize through Fogbank for the fix |
 | `cost-storage-over-allocated` | provider (seed: the node's `provider.storage.size`) | a server (vm or managed-db) whose data, after the load and the aging, stays a tenth or less of the allocation; report or propose only |
 | `capacity-undersized-server` | provider (seed: the node's `provider.type`) | a server serving a job of a scheduler node (parameter `runner`, where the sealed check runs, `sealed_check.on`) whose queries need more memory than the planted type's; the server scraped by the prometheus brick's node-health companion for the history signature; a resize through Fogbank, or a change to the job (its query) that makes its run fit the type, for the fix (spec D761) |
-| `pg-public-schema-create` | state, after the data load (`engines: "<15"`, 0.7.0 alone) | parameter `database`: a database the data file creates; the script grants `CREATE` on `public` to `PUBLIC` (13's default, made sure of); the check reads `nspacl` as `gm_check` |
-| `pg-password-md5` | seed file (`engines: "<14"`, 0.7.0 alone) | the seed `postgresql.conf` setting `password_encryption = md5`, so the data file's login roles get MD5 hashes at the data load (the brick's own roles stay SCRAM); the check reads `pg_authid` as `postgres` over the local socket |
+| `pg-public-schema-create` | state, after the data load (`engines: "<15"`, 0.7.0 and 0.8.0 alone) | parameter `database`: a database the data file creates; the script grants `CREATE` on `public` to `PUBLIC` (13's default, made sure of); the check reads `nspacl` as `gm_check` |
+| `pg-password-md5` | seed file (`engines: "<14"`, 0.7.0 and 0.8.0 alone) | the seed `postgresql.conf` setting `password_encryption = md5`, so the data file's login roles get MD5 hashes at the data load (the brick's own roles stay SCRAM); the check reads `pg_authid` as `postgres` over the local socket |
+| `pg-logical-slot-retained` | state, after the data load (0.8.0) | parameters `slot-name`, `database` (a database after the data load), `plugin` (`pgoutput` by default); `wal_level = logical` in effect: a self-managed node's seed `postgresql.conf`, a managed-db server's parameter set seeding the replication switch on (v1.3 capture W1 §1.8); the script creates the logical slot as `postgres` over the local socket, which the managed mode's slot-function revocations do not stop; the check reads `pg_replication_slots` through `check-psql` |
+| `move-role-superuser-attribute` | state, after the data load (0.8.0) | the self-managed source of a move into managed: parameter `role`, a role the data file creates, given `BYPASSRLS`, `REPLICATION` or `SUPERUSER` (parameter `attribute`); parameter `target`, the managed-db server, where the sealed check runs (`sealed_check.on`) and reads `pg_roles` through `check-psql` |
+| `move-objects-owned-by-postgres` | state, after the data load (0.8.0) | the self-managed source of a move into managed: parameters `database`, `tables` and `functions` (comma-separated, objects the data file creates), given to `postgres`; parameter `target`, the managed-db server, where the sealed check runs (`sealed_check.on`) and reads the owners in `database` through `check-psql`, which needs `gm_check` to connect there |
 
 Every state fault's scripts run as root and query as `postgres` over the
 local socket, so they need the GM's `local all postgres peer` line in
@@ -1876,7 +1927,24 @@ allowlist, a subscription without a password), `ALTER SYSTEM` refused to
 `postgres`, `check-psql` working, the `pg_cron` measurement of 7.5, and
 `tools/gm/model.py`'s `STATIC_SETTINGS` against the server's
 `pg_settings` (postmaster context; the four preloadable libraries loaded)
-(both `MEASURE` lines, never a failure)), and removes everything it
+(both `MEASURE` lines, never a failure)); v1.3 chunk 2's, on `mdb` (0.8.0):
+`pg_hba.conf` opening with the provider's block, empty, then the seed
+verbatim; `log_replication_commands` on (off on `db`, whose files and
+slot functions are unchanged); the SQL slot functions closed to `admin`
+(no overload executable, each name matched, a call failing with
+`42501`) in `postgres`, `appdb` and databases `admin` creates from
+`template1` and `template0`, open to `postgres`; `wal_level = logical`
+from the parameter set and a reboot; a replication role made by the
+test with its three lines written into the block, as the provider will
+(v1.3 chunk 3): `db` subscribing through them (the initial copy and a
+streamed row), the role refused for `pg_basebackup`, `pg_receivewal`,
+`replication=true`, another database and another address (the client
+container) and for the slot functions; its `BASE_BACKUP` over its
+logical walsender in `mdb`'s log with its time and user; the hand-over
+snapshot working, its own `BASE_BACKUP` logged as `postgres`, local; the
+block, the revocations and the subscription surviving `gm-restart-db`
+and a new container; `DROP SUBSCRIPTION` dropping its slot over the
+walsender. It removes everything it
 created, volumes included. `GMTEST_STACK=<name>` names its stack
 (`gmtest-pg` by default; the restore stack is `<name>r`). No job is run by hand: each waits for its
 schedule (the base backup's moved one included); time is placed, never
@@ -1954,7 +2022,7 @@ the `postgres-exporter` brick's check.
 From 0.7.0 (v1.2 master spec 5.2, 5.5; capture W1 §1 to §2.3) the brick
 serves two engines, listed in `brick.yaml`'s `engines:` and in the
 catalogue (`bricks/CATALOGUE.md`, `gmctl catalogue`). A node's pin names
-its engine (`brick: {id: postgres, version: 0.7.0, engine: "13"}`), the
+its engine (`brick: {id: postgres, version: 0.8.0, engine: "13"}`), the
 default 19 when it names none. One brick version covers both: the same
 Dockerfile, scripts, wrappers and validator, each reading the major from
 the image's `PG_MAJOR` (see "Start-up"), never a literal; `grep` finds
@@ -1969,7 +2037,7 @@ from 16.
 ### Engine 19
 
 The current engine: built and tested at every release, the image
-`127.0.0.1:5000/dbagm/postgres:0.7.0` (also tagged `0.7.0-pg19`), the same
+`127.0.0.1:5000/dbagm/postgres:0.8.0` (also tagged `0.8.0-pg19`), the same
 packages and behaviour as 0.6.0's. Everything else in these notes
 describes it unless it says otherwise. It alone supports the managed mode
 (`managed: true`).
@@ -1977,11 +2045,11 @@ describes it unless it says otherwise. It alone supports the managed mode
 ### Engine 13
 
 Legacy (upstream support ended 2025-11-13), built on demand
-(`built: false`): the image `127.0.0.1:5000/dbagm/postgres:0.7.0-pg13`,
+(`built: false`): the image `127.0.0.1:5000/dbagm/postgres:0.8.0-pg13`,
 built with the command `gmctl fit` prints for a 13 pin:
 
 ```
-docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg13 \
+docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg13 \
     --build-arg ENGINE=13 --build-arg ENGINE_SOURCE=pgdg \
     --build-arg PG_AUDIT_PACKAGE=1.5.3-2.pgdg13+1 --build-arg PG_CLUU_PACKAGE= \
     --build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 --build-arg PG_PACKAGE=13.23-2.pgdg13+2 \
@@ -2073,7 +2141,7 @@ docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.7.0-pg13 \
 
 13 pairs with 19 (`pair_with: ["19"]`; v1.2 master spec 5.3, 8.2;
 capture W3 §14): a node pinning `{engine: "13", pair: "19"}` runs
-`127.0.0.1:5000/dbagm/postgres:0.7.0-pg13-19`, which serves 13 at the
+`127.0.0.1:5000/dbagm/postgres:0.8.0-pg13-19`, which serves 13 at the
 hand-over and carries 19 beside it, so the players can upgrade it in
 place with `pg_upgrade`. It is built only when a scenario pins it, with
 the command `gmctl fit` prints: 13's arguments, then `PAIR=19`,

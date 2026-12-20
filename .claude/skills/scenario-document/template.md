@@ -906,7 +906,12 @@ Judged at the final answer, on the report alone: no sealed check.
 <!-- if: the answer key has changes: (v1.2; capture W4 §17.1, §17.2).
      Never filled by hand: the output of the snippet of SKILL.md's "The
      v1.2 items" goes here, its "## Changes" part. Absent otherwise, with
-     no placeholder line. -->
+     no placeholder line. From v1.3 (capture W3 §3.1, spec D879) the
+     snippet also prints a provider-move's Direction, Switch at
+     hand-over, Egress and Retirement rows, the checks' expectations, and
+     a "Missing for a move" line; see SKILL.md's "The v1.3 items". A
+     scenario without a provider-move and without an expect: gets the
+     same section as before, byte for byte. -->
 ## Changes
 
 <the snippet's "## Changes" output>

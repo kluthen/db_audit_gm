@@ -51,6 +51,10 @@
 #     and the token nowhere; the script job's calls (JSON, NDJSON bytes, a
 #     503 answer it handles) each an `http` line, counted under
 #     `stub.relay/lab`;
+#   - v1.3 (0.6.0): stage-password's refusals, the password staged for app
+#     on db, root's file in /run, the role's password changed on db, the
+#     repoint taking it (no 28P01), a killed program back with it, the
+#     password in no log or state file, a new container holding none;
 #   - the entrypoint's refusals (policy, override, schedule, secrets);
 #     read-only root, capabilities, /run a volume; the footprint at rest
 #     of the three nodes.
@@ -59,7 +63,7 @@
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the image built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.5.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
 # On the build host, run it under the host lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/scheduler/tests/run-stack-test.sh
 set -eu
@@ -67,8 +71,8 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRICK=$(cd "$HERE/.." && pwd)
 STACK=${GM_TEST_PREFIX:-gmtest}-sched           # the build host may ask for another prefix
-IMAGE=127.0.0.1:5000/dbagm/scheduler:0.5.0
-DB_IMAGE=dbagm-test/scheduler-unit:0.5.0
+IMAGE=127.0.0.1:5000/dbagm/scheduler:0.6.0
+DB_IMAGE=dbagm-test/scheduler-unit:0.6.0
 SERVICE=${STACK}_scheduler
 TR_SERVICE=${STACK}_transformer
 CL_SERVICE=${STACK}_caller
@@ -883,7 +887,7 @@ pssh sudo -n gm-reload-scheduler >/dev/null 2>&1 && pass "the previous jobs.yaml
 
 # repoint: new sessions go to the new node, port and database kept; then back
 out=$(ctl repoint app nowhere 2>&1); rc=$?
-[ "$rc" -eq 0 ] && [ "$out" = 'control op=repoint status=done connection=app node=nowhere' ] \
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=repoint status=done connection=app node=nowhere password=current' ] \
     && pass "repoint app nowhere ($out)" || fail "repoint: exit $rc: $out"
 ctl status | grep -qx 'repointed app=nowhere' && pass "status: repointed app=nowhere" || fail "status after repoint"
 sleep 4
@@ -896,8 +900,63 @@ e3=$(log | grep -c ' error key=ping sqlstate=08')
 [ "$rc" -eq 0 ] && [ "$e1" -gt 0 ] && [ "$e2" -eq "$e3" ] && ctl status | grep -qx 'repointed -' \
     && pass "the calls went to nowhere ($e1 connection errors), then back to db, none since ($out)" \
     || fail "repoint back: exit $rc, errors $e1 $e2 $e3: $out"
+
+# stage-password (0.6.0; v1.3 capture W1 §1.6): a rotation in place. The new
+# password staged for app on db; the role's password changed on db; app's
+# repoint to db takes the staged one, its new sessions log in with it.
+NEWPW='N3w-pass!word'
+out=$(printf 'has:colon1\n' | ctl stage-password app db 2>&1); rc=$?
+[ "$rc" -eq 2 ] && pass "a malformed password refused, exit 2 ($out)" || fail "malformed: exit $rc: $out"
+out=$(printf '%s\n' "$NEWPW" | ctl stage-password nope db 2>&1); rc=$?
+[ "$rc" -eq 2 ] && [ "$out" = 'gm-scheduler-control: no connection nope in the schedule' ] \
+    && pass "an unknown connection refused, exit 2 ($out)" || fail "unknown connection: exit $rc: $out"
+out=$(printf '%s\n' "$NEWPW" | ctl stage-password app db 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=stage-password status=done connection=app node=db' ] \
+    && pass "stage-password app db ($out)" || fail "stage-password: exit $rc: $out"
+ctl status | grep -qx 'staged-passwords app=db' && pass "status: staged-passwords app=db" \
+    || fail "status after stage-password: $(ctl status | tr '\n' '|')"
+m=$(gm stat -c '%a %U:%G' /run/gm-scheduler /run/gm-scheduler/passwords | tr '\n' ' ')
+[ "$m" = "700 root:root 600 root:root " ] && pass "the staged passwords' file root's: $m" || fail "staged file: $m"
+denied "player cannot read the staged passwords" cat /run/gm-scheduler/passwords
+dbsql "ALTER ROLE shop_app PASSWORD '$NEWPW'"
+out=$(ctl repoint app db 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = 'control op=repoint status=done connection=app node=db password=staged' ] \
+    && pass "repoint app db takes the staged password ($out)" || fail "repoint with the staged password: exit $rc: $out"
+sleep 8
+a0=$(log | grep -c ' error key=ping sqlstate=28P01')
+n0=$(log | grep -c ' key minute=.* key=ping calls=[1-9]')
+[ "$a0" -eq 0 ] && pass "the new sessions log in with it (no 28P01)" || fail "authentication errors after the repoint: $a0"
 [ "$(prog_pid)" = "$LIVE_PID" ] && [ "$(log | grep -c ' state state=running ')" -eq "$LIVE_RUNS" ] \
-    && pass "neither a deploy nor a repoint restarted the program (pid $LIVE_PID)" || fail "restarted: pid $(prog_pid)"
+    && pass "neither a deploy, a repoint nor a stage restarted the program (pid $LIVE_PID)" || fail "restarted: pid $(prog_pid)"
+# a restart of the program: the run script passes the staged password again
+pid=$(prog_pid)
+st0=$(status)
+gm kill -KILL "$pid"
+i=0
+while [ "$i" -lt 30 ]; do
+    sleep 1; i=$((i + 1))
+    p2=$(prog_pid)
+    [ -n "$p2" ] && [ "$p2" != "$pid" ] && break
+done
+wait_status running 30 "$st0" && ctl status | grep -qx 'staged-passwords app=db' \
+    && pass "killed, the program came back with the staged password ($(status))" \
+    || fail "after a kill: pid [$p2], status [$(status)], $(ctl status | tr '\n' '|')"
+LIVE_PID=$(prog_pid)
+LIVE_RUNS=$(log | grep -c ' state state=running ')
+sleep 70
+a1=$(log | grep -c ' error key=ping sqlstate=28P01')
+n1=$(log | grep -c ' key minute=.* key=ping calls=[1-9]')
+[ "$a1" -eq 0 ] && [ "$n1" -gt "$n0" ] \
+    && pass "after the restart its sessions log in with the staged password ($((n1 - n0)) minutes of calls, no 28P01)" \
+    || fail "after the restart: 28P01 $a1, minutes with calls $n0 then $n1"
+found=$( (log; gm cat /var/lib/scheduler/control.json /run/scheduler/status /run/scheduler/loaded; \
+          docker service logs "$SERVICE" 2>&1) | grep -c -F "$NEWPW")
+[ "$found" -eq 0 ] && pass "the staged password in no log, live state, status or loaded file" \
+    || fail "the staged password found $found times"
+# back to the role's own password, staged again for the steps after (a container's
+# restart empties /run, and the role's secret is the original)
+printf '%s\n' "$APPPW" | ctl stage-password app db >/dev/null && dbsql "ALTER ROLE shop_app PASSWORD '$APPPW'" \
+    && ctl repoint app db | grep -q 'password=staged$' && pass "the role's own password back" || fail "the password back"
 
 # --- report-only ------------------------------------------------------------------------
 info "redeploying the node report-only (GM_WRITE_POLICY=report-only)"
@@ -908,6 +967,8 @@ wait_status running 30 && check "the new container's program says it resumed" \
     && pass "a new container resumes running ($(status))" || fail "new container: [$(status)]"
 docker exec "$C" "$CTL" status | grep -qx 'held-jobs close-day' \
     && pass "the live state survives a new container: close-day still held" || fail "live state after redeploy"
+docker exec "$C" "$CTL" status | grep -qx 'staged-passwords -' && ! docker exec "$C" test -e /run/gm-scheduler/passwords \
+    && pass "a new container holds no staged password (/run emptied)" || fail "staged passwords after redeploy"
 docker exec "$C" "$CTL" release-jobs close-day >/dev/null 2>&1 && pass "released" || fail "release-jobs after redeploy"
 m=$(modes)
 want="2755 scheduler:schedconf 644 scheduler:schedconf 2755 scheduler:schedconf 644 scheduler:schedconf 2755 scheduler:schedconf 644 scheduler:schedconf "

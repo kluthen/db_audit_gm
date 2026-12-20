@@ -15,6 +15,8 @@ panel's loop, `render`'s initial state and the page generator read only
 - `app_database(scenario, node) -> (host, [connection names])`: an
   application's database host and the connections `repoint-apps` moves
   (capture W2 §10.4; spec D792).
+- `app_connections(scenario, node) -> [(connection, role)]`: those
+  connections, each with its `role:` as seeded (v1.3 capture W1 §1.4).
 - `scheduler_job(scenario, node, job, jobs_text=None) -> dict | None`: a
   job of a scheduler node's `jobs.yaml`, as seeded or as a release's.
 """
@@ -35,6 +37,7 @@ from . import model
 #   apps         <node>...                         (at least one scheduler node)
 #   release      <node>... <release>
 #   repoint      <node>... <node>
+#   password     <node>... <node>                   (as repoint; v1.3 capture W1 §1.4)
 #   maintenance  <node>... [refuse|hold]
 ACTIONS = {
     "run-job": "job",
@@ -49,6 +52,7 @@ ACTIONS = {
     "repoint-apps": "repoint",
     "maintenance-on": "maintenance",
     "maintenance-off": "apps",
+    "set-app-password": "password",
 }
 MAINTENANCE_FORMS = ("refuse", "hold")
 
@@ -146,8 +150,25 @@ CUTOVER_BUTTONS = (
              "done": "Change closed at {time}",
              "failed": "Closing the change failed at {time}"}},
 )
+# `credentials: true` adds this button after stop (v1.3 master spec 7; capture
+# W1 §1.4). Its valid_in keeps a state only while it is the initial one or
+# another remaining button's moves_to.
+CUTOVER_PASSWORD_AFTER = "stop"
+CUTOVER_PASSWORD_BUTTON = {
+    "button": "password",
+    "label": "Give the application team the new password for <target label>",
+    "description": "The team takes the new password you left for each of its roles in "
+                   "~/panel/app-passwords/<target>/ and uses it from its next start on "
+                   "<target label>. The application keeps running meanwhile.",
+    "valid_in": ["not-started", "frozen", "stopped"], "moves_to": None, "repeatable": True,
+    "confirm": None,
+    "actions": [("set-app-password <apps> <target>", None)],
+    "delay": 0,
+    "ack": {"running": "Giving the application team the new password since {time}",
+            "done": "The application team holds a new password for <target label> since {time}",
+            "failed": "Giving the new password failed at {time}"}}
 CUTOVER_PARAMETERS = ("template", "team", "apps", "source", "target", "maintenance",
-                      "releases", "held_jobs", "override")
+                      "releases", "held_jobs", "override", "credentials")
 TEMPLATES = ("cutover",)
 
 
@@ -248,6 +269,16 @@ def app_database(scenario, node):
     seeded (capture W2 §10.4; spec D792): what `repoint-apps` moves on it;
     (None, []) when it has no database connection."""
     return _Context(scenario.data, scenario.dir).app_database(node)
+
+
+def app_connections(scenario, node):
+    """[(connection, role)] of the scheduler node `node`: the connections
+    `app_database` lists, each with its `role:` in schedule.yaml as seeded
+    (v1.3 capture W1 §1.4); [] for a node with none."""
+    ctx = _Context(scenario.data, scenario.dir)
+    _, names = ctx.app_database(node)
+    conns = model._dict(ctx._seed(node, "schedule.yaml").get("connections"))
+    return [(name, model._dict(conns.get(name)).get("role")) for name in names]
 
 
 def scheduler_job(scenario, node, job, jobs_text=None):
@@ -644,17 +675,31 @@ def _cutover(use, ctx, p, out):
     holds = {"new": "new" in named, "legacy": "legacy" in named, "held": bool(held),
              "moves": source is not None and target is not None
              and source["node"] != target["node"]}
+    credentials = use.get("credentials", False)
+    if not isinstance(credentials, bool):
+        out.append(f"{LABEL}: {p}.credentials: {credentials!r} is not true or false")
+        credentials = False
+    elif credentials and source is not None and target is not None \
+            and source["node"] == target["node"]:
+        out.append(f"{LABEL}: {p}.credentials: the target is the source ({target['node']}): no "
+                   "repoint takes a staged password")
+    specs = []
+    for spec in CUTOVER_BUTTONS:
+        specs.append(spec)
+        if credentials and spec["button"] == CUTOVER_PASSWORD_AFTER:
+            specs.append(CUTOVER_PASSWORD_BUTTON)
     overrides = use.get("override") or {}
     if "override" in use and not isinstance(overrides, dict):
         out.append(f"{LABEL}: {p}.override: not a map of button -> fields")
         overrides = {}
-    known = [b["button"] for b in CUTOVER_BUTTONS]
+    known = [b["button"] for b in specs]
     for name in overrides:
         if name not in known:
             out.append(f"{LABEL}: {p}.override.{name}: not a button of cutover "
                        f"({', '.join(known)})")
     buttons = []
-    for spec in CUTOVER_BUTTONS:
+    password = None
+    for spec in specs:
         name = spec["button"]
         raw = {key: value for key, value in spec.items() if key != "button"}
         raw["team"] = use.get("team")
@@ -681,7 +726,12 @@ def _cutover(use, ctx, p, out):
                          bp if override else f"{p}.{name}", out)
         if name == CUTOVER_HOLDER:
             button["holds"] = [str(j) for j in held]       # a player field (spec D794)
+        if spec is CUTOVER_PASSWORD_BUTTON and "valid_in" not in (override or {}):
+            password = button
         buttons.append(button)
+    if password is not None and isinstance(password["valid_in"], list):
+        reached = {CUTOVER_INITIAL} | {b["moves_to"] for b in buttons if b is not password}
+        password["valid_in"] = [s for s in password["valid_in"] if s in reached]
     for app in apps:
         if source is None or app not in ctx.schedulers:
             continue
@@ -808,7 +858,7 @@ def _check_action(action, choice, ctx, p, out):
     if kind == "maintenance" and args and args[-1] in MAINTENANCE_FORMS:
         args = args[:-1]
     last = None
-    if kind in ("release", "repoint"):
+    if kind in ("release", "repoint", "password"):
         if len(args) < 2:
             out.append(f"{where}: takes <apps> and a {'release' if kind == 'release' else 'node'}")
             return
@@ -817,7 +867,7 @@ def _check_action(action, choice, ctx, p, out):
         out.append(f"{where}: no application node")
         return
     _check_nodes(args, choice, ctx, where, out)
-    if kind == "repoint":
+    if kind in ("repoint", "password"):
         _check_nodes([last], choice, ctx, where, out, scheduler=False)
         for app in args:
             for node in _variants(app, choice):

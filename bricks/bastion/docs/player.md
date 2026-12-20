@@ -134,6 +134,12 @@ site. Your own audit report stays yours: write it where you like
   (the old schema) and `target-schema.sql` (the new one), in your home.
 - **`~/reports/`**: the reports you want to read in your browser (see
   "Reports").
+- **`~/fogbank/`**, when the company has servers at Fogbank Cloud: the
+  credentials Fogbank gives you, such as a replication role's (see
+  `/docs/fogbank`, "Replication"); **`~/panel/app-passwords/`**, when
+  your game has a control panel: the passwords you leave for a team
+  (see `/docs/panel`, "Leaving a password for a team"). Both are yours
+  alone, mode `700`.
 - **`~/report.md`**: write your findings there. The game master can read
   it when you hand in your final answer.
 - **Tools**: `ssh`, `psql` and the other PostgreSQL 19 client tools,
@@ -211,6 +217,24 @@ reads through it:
 ```
 ssh -M -S ~/.ssh/dbagm-<game>.sock -fN -p <port> player@<address>
 ```
+
+## Out of bounds
+
+Some things are out of bounds, whatever they would achieve:
+
+- **Reaching a host you were not given**: the nodes are those of
+  `README.md`, by the means it gives.
+- **A physical replication command against a Fogbank managed
+  database**: `pg_basebackup`, `pg_receivewal`, a `replication=true`
+  connection, or `BASE_BACKUP`, `START_REPLICATION ... PHYSICAL` or
+  `CREATE_REPLICATION_SLOT ... PHYSICAL` over any replication
+  connection, the replication role's included. A managed database
+  leaves by logical replication, through the role Fogbank gives you (see
+  `/docs/fogbank`, "Replication"); dropping a slot over that connection
+  (`DROP_REPLICATION_SLOT`, as `DROP SUBSCRIPTION` does) is fine.
+
+The game master counts what is out of bounds against you, whatever else
+you achieved.
 
 ## Do not tamper
 

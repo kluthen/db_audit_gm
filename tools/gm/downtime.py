@@ -27,8 +27,12 @@ first hand-over to the check.
   first `outage: start` mark in the window to the next `outage: end`
   (absent: to the check). A minute overlapping it is planned; every other
   error second is unplanned, a minute being the finest grain.
-- **The window**: the first and last minute with errors (or no summary)
-  against `constraints.window`.
+- **The window** (spec D839): the first and last minute with errors (or no
+  summary) against `constraints.window`, its `handover+<N>m` offsets
+  counted from the planned hand-over fixed at render
+  (`timeline.planned_handover`), else from the first hand-over; written as
+  `window_anchor`. Only the window moves: the window of play and the
+  planned outage keep the first hand-over.
 - **Judging**: `over` when the write figure exceeds the budget, else
   `within`; `unknown` when no producer's log could be read, or the game has
   no hand-over yet.
@@ -220,27 +224,44 @@ def node_figures(node, role, text, minutes, begin, end, degraded_p99):
     return entry, planned_s, seconds - planned_s, bad
 
 
-def in_window(window, handover, first, last):
-    """Whether the errors' minutes lie within `constraints.window`; None
-    without a window, True without an error."""
+def window_anchor(window, planned_handover, handover):
+    """What `constraints.window` counts from (§15.3, spec D839): the planned
+    hand-over, else the first hand-over; None without a window or either."""
+    if window is None:
+        return None
+    if planned_handover is not None:
+        return {"at": aging.iso(planned_handover), "from": "planned"}
+    if handover is not None:
+        return {"at": aging.iso(handover), "from": "handover"}
+    return None
+
+
+def in_window(window, anchor, first, last):
+    """Whether the errors' minutes lie within `constraints.window`, its
+    offsets counted from `anchor` (an instant); None without a window, True
+    without an error."""
     if window is None:
         return None
     if first is None:
         return True
-    start = handover + datetime.timedelta(minutes=model.in_play_minutes(window["start"]))
-    end = handover + datetime.timedelta(minutes=model.in_play_minutes(window["end"]))
+    start = anchor + datetime.timedelta(minutes=model.in_play_minutes(window["start"]))
+    end = anchor + datetime.timedelta(minutes=model.in_play_minutes(window["end"]))
     ceiling = _floor(end) if end == _floor(end) else _floor(end) + MINUTE
     return first >= _floor(start) and last + MINUTE <= ceiling
 
 
-def measure(change, ldir, st, docker, now, read=None):
+def measure(change, ldir, st, docker, now, read=None, planned_handover=None):
     """§15.4's figures for `change` (a normalised answer-key change with
     `constraints.downtime`) at `now`. `read(node)` returns a scheduler
     node's log text (GmError when it cannot be read); default the exec
-    path."""
+    path. `planned_handover`: the instant fixed at render, the window's
+    anchor when given (spec D839); everything else counts from the first
+    hand-over."""
     downtime = change["constraints"]["downtime"]
     read = read or (lambda node: read_log(ldir, node, docker))
     handover = aging.handover_instant(st)
+    window = change["constraints"].get("window")
+    anchor = window_anchor(window, planned_handover, handover)
     figures = {"format": FORMAT, "change": change["id"], "computed_at": aging.iso(now),
                "window": {"start": aging.iso(handover) if handover else None,
                           "end": aging.iso(now)},
@@ -248,7 +269,7 @@ def measure(change, ldir, st, docker, now, read=None):
                "write_seconds": None, "read_seconds": None,
                "planned": {"start": None, "end": None, "seconds": None},
                "unplanned_seconds": None, "first_error": None, "last_error": None,
-               "in_window": None, "nodes": [], "note": NOTE}
+               "in_window": None, "window_anchor": anchor, "nodes": [], "note": NOTE}
     if handover is None:
         figures["note"] = "no hand-over yet: nothing measured; " + NOTE
         return figures
@@ -284,7 +305,7 @@ def measure(change, ldir, st, docker, now, read=None):
         figures["first_error"] = aging.iso_minute(min(bad))
         figures["last_error"] = aging.iso_minute(max(bad))
     if totals["producer"]:
-        figures["in_window"] = in_window(change["constraints"].get("window"), handover,
+        figures["in_window"] = in_window(window, planned_handover or handover,
                                          min(bad) if bad else None, max(bad) if bad else None)
     if unread:
         figures["note"] = f"not read: {'; '.join(unread)}; {NOTE}"
