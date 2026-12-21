@@ -171,3 +171,7 @@ reads the first container's log before the update. No behaviour change.
   trigger on customers vs the data register; recommended (a): orders
   only in v1.4): blocks only chunk 5's customers' trigger, asked of
   the owner. O383 still open (before wave 3).
+- Chunks 5 and 3 dispatched side by side (chunk-builders; briefs from
+  the plan at 7aeb93fe). Chunk 5 builds without the customers' audit
+  trigger and has G7 as its merge gate; chunk 6 waits for chunk 5's
+  merge.
