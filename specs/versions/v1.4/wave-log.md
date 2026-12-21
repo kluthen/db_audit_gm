@@ -242,3 +242,31 @@ reads the first container's log before the update. No behaviour change.
   shop and target on one node: `node`, `database`, `runner` and
   `pg_hba` for `gm_check` named). The faults' "as before PostgreSQL 15"
   wording passed to the gate executor as a text fix.
+
+### Wave 2 gate (2026-12-21, from ~17:30 UTC, armenelos, under the lock)
+
+Run by a coding-executor (rotated at ~100 calls); its queue
+(`drive.sh`, scratchpad) finishes the remaining items.
+
+| Item | Result | Time |
+|---|---|---|
+| Unit suite | 2439 OK, 26 skipped | 562 s |
+| Scheduler units | 145 OK | 190 s |
+| `sh -n` / `perl -c` / `py_compile` | 372 / 6 / 522, clean | 2 s |
+| Brick images | none changed (only CATALOGUE.md and three docs pages): no build, no G4 image | — |
+| fault-engines 19, all 10 groups incl. `module` | 26 passed (m1 too-soon, m2 present, as expected) | 2188 s (over 30 min, queued load) |
+
+- Gate fixes, text only: 6012aad8 (`scenario-format` template's
+  allowlist comment: `pg_cron` out, the real allowlist in);
+  b1df8ee7 (definer fault's gm.md and plant comment: `TEMPORARY`
+  re-asserts the default, `\l` trace, D911).
+- **Finding, live composed load:** the shop domain is a design-time
+  source (its `schema.sql`/`load.sql` create and `\connect` to `shop`),
+  so `gmctl load-data` refuses it and no catalogue scenario composes
+  it; the purpose's module files are GM-copied by design. So no
+  scenario loads the shop's `module_material` through the composed
+  load: the GM copies it, as for purposes. The driver accepts the
+  loader's proof on a patched catalogue copy (shop files made
+  composable) as the gate's evidence; who honours the shop's
+  `module_material` when copying (the setup skill's module steps) goes
+  to chunk 7 via spec-writer and to the architect.
