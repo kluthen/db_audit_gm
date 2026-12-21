@@ -140,3 +140,15 @@ reads the first container's log before the update. No behaviour change.
   Proposed: extend the acceptance to the six v1.4 wave-1 images, review
   2027-01-15 (or rebuild with the packages named / refreshed base).
   plpgsql_check classed `exposure = "internal"` like pg_cron/pgaudit.
+- **Owner, 2026-12-21: "yes accept, merge and push".** The Debian
+  updates missing from the six images are accepted (`.tech` f8294c8d,
+  review 2027-01-15); G4 clear for wave 1. Wave 1 merged into `dev`
+  (`--no-ff`) and `dev` pushed. Wave cost: 10 agents, 605 tool calls,
+  50.9M tokens in / 282k out, max context 191k, $15.73.
+- **For wave 2's driver (fresh session):** cut `v1.4-w2` from `dev`;
+  capture W2 first (spec-writer, `interfaces.md` §2); chunk 6's brief
+  carries the architect's finding 1 (`composed_plan` to loop over
+  `model.MODULE_OPTIONS`); chunk 3's brief carries the managed-db
+  `plpgsql` unit test; the live composed load of a module file is
+  wave 2's gate item (first material in chunk 5). Open: O383 (owner,
+  before wave 3; recommended (a)); G4 per wave; G5 at wave 3; G6.
