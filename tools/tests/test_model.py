@@ -6663,7 +6663,7 @@ class TestParameterSetRefusals(FogbankCopyTest):
     def test_preload_libraries(self):
         self.parameter_set("pending", shared_preload_libraries="pg_stat_statements, timescaledb")
         self.assertRefused(f"{self.P}.pending.shared_preload_libraries: timescaledb is not one "
-                           "of pg_stat_statements, pgaudit, auto_explain")
+                           "of pg_stat_statements, pgaudit, auto_explain, plpgsql_check")
 
     def test_pg_cron_refused_as_an_extension_a_preload_and_its_settings(self):
         # master spec 7.5, 14 item 5 (spec D689, D690)
@@ -6672,9 +6672,31 @@ class TestParameterSetRefusals(FogbankCopyTest):
                            **{"cron.enable_superuser_jobs": "on", "cron.log_run": "off"})
         self.assertRefused("nodes[db].provider.extensions: pg_cron is not on the allowlist",
                            f"{self.P}.set.shared_preload_libraries: pg_cron is not one of "
-                           "pg_stat_statements, pgaudit, auto_explain",
+                           "pg_stat_statements, pgaudit, auto_explain, plpgsql_check",
                            f"{self.P}.set.cron.enable_superuser_jobs: not modifiable",
                            f"{self.P}.set.cron.log_run: not modifiable")
+
+    def test_track_functions_modifiable(self):
+        # v1.4 capture W2 §2.5
+        self.parameter_set("set", track_functions="pl")
+        self.load()
+
+    def test_plpgsql_check_settings_need_the_extension_or_its_preload(self):
+        self.parameter_set("set", **{"plpgsql_check.profiler": "on"})
+        self.assertRefused(f"{self.P}.set.plpgsql_check.profiler: not modifiable")
+        self.provider("db", extensions=["pg_stat_statements", "plpgsql_check"])
+        self.load()
+
+    def test_plpgsql_check_on_the_extension_allowlist(self):
+        self.provider("db", extensions=["pg_stat_statements", "plpgsql_check"])
+        self.load()
+
+    def test_the_plpgsql_option_loads_on_a_managed_db_node(self):
+        # the wave-1 architect's note: engine 19, a managed-db server
+        def edit(d):
+            self.node(d, "db").setdefault("options", []).append("plpgsql")
+        self.scenario_yaml(edit)
+        self.assertIn("plpgsql", self.load().node("db")["options"])
 
     def test_extensions_on_the_allowlist(self):
         self.provider("db", extensions=["pg_stat_statements", "plpython3u"])
