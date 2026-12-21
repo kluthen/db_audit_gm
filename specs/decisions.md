@@ -1621,3 +1621,19 @@ Take the next number from `doc-ids`; no ID is reused.
   contain it. Now in: [purposes/vet-noshow-calls/gm.md](../purposes/vet-noshow-calls/gm.md);
   [aldermoor-centre's scenario.yaml](../scenarios/aldermoor-centre/scenario.yaml)
   `purposes:`.
+- **D905 (2026-12-21, spec-writer for the wave driver, capture W1):
+  what the spec left to the option, the loader and the player page is
+  fixed.** `plpgsql` declared as `standby_build` is (brings nothing);
+  its engine rule a loader table, not an option field (no format addition
+  beyond `module_material:`); a domain's module file one `.sql`, refused
+  with `databases:`, creating no role, run after the derivations and
+  before the histories; module jobs only in the purpose's runner file;
+  marked player-doc sections served from a rendered copy. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §1.1–§1.4.
+- **D906 (2026-12-21, spec-writer for the wave driver, capture W1):
+  the exporter's carrier is postgres_exporter's custom-query file,
+  switched by `FUNCTION_STATS` (default off), drawn in two panels.**
+  0.21.1 still lists `--extend.query-path` (deprecated), so no
+  dependency is added and G3's chunk-4 part does not arise; two panels,
+  as the series have three units. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5.

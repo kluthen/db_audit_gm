@@ -20,7 +20,7 @@ severity: high
 applies_to:
   bricks:
     - id: postgres
-      versions: ["0.8.0"]
+      versions: ["0.8.0", "0.9.0"]
       # No engines: range. A self-managed node takes it on every engine;
       # on a managed-db server the managed mode's own floor (17, the loader's
       # managed: true check) already bounds it.

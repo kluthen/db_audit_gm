@@ -61,8 +61,8 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
-| `lab` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
-| `exporter` | `postgres-exporter` 0.2.2 | monitoring | yes | backend | fixable |
+| `lab` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
 
@@ -93,7 +93,7 @@ No knobs.
 
 #### Node `lab`
 
-- **Brick**: `postgres`, version 0.8.0 (pinned).
+- **Brick**: `postgres`, version 0.9.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -130,7 +130,7 @@ Data, restored from `data/lab.sql`:
 
 #### Node `exporter`
 
-- **Brick**: `postgres-exporter`, version 0.2.2 (pinned).
+- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.

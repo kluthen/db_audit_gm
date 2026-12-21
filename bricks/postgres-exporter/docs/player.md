@@ -31,6 +31,7 @@ and serves them as metrics for Prometheus.
   | `DATA_SOURCE_URI` | the database's address: `<node>:5432/postgres?sslmode=disable` |
   | `DATA_SOURCE_USER` | the role the exporter connects as |
   | `COLLECTORS` | optional: `--collector.<name>` and `--no-collector.<name>` words, space-separated; for example `--collector.stat_statements` for the query statistics (`pg_stat_statements_*` metrics). The names this exporter knows: `/usr/local/lib/gm/exporter-collectors`. |
+  | `FUNCTION_STATS` | optional: `on` or `off`, `off` when absent; `on` adds function and subtransaction statistics to the metrics |
 
   Values are taken as written: no quotes, no spaces.
 - **Your home**, `/home/player`: notes, scripts, `~/report.md`.

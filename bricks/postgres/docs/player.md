@@ -95,6 +95,43 @@ If the configuration preloads it (`shared_preload_libraries`), the view
 `pg_stat_statements` in the database `postgres` lists the statements run
 on the server and what they cost.
 
+<!-- gm-option plpgsql -->
+## Server-side code
+
+Some of this server's logic lives in functions, procedures and triggers
+stored in its databases. You can read it and measure it with the tools of
+PostgreSQL, as `dba`.
+
+**Reading the code.** In `psql`, `\df+` lists the functions and `\sf name`
+prints one's definition; `\dy` lists the event triggers. In SQL,
+`pg_get_functiondef(oid)` returns a definition, and the catalogs hold the
+rest: `pg_proc` (`prosecdef` for SECURITY DEFINER, `proconfig` for the
+settings attached to a function, `proacl` for who may execute it,
+`provolatile`, `prosrc` for the body), `pg_language` (`lanpltrusted`),
+`pg_trigger` (`tgenabled`), `pg_event_trigger` and `pg_db_role_setting`.
+Any role can read a function's body.
+
+**Measuring it.**
+
+| Tool | How to turn it on | What it shows |
+|---|---|---|
+| `track_functions` | `SET track_functions = 'pl'` in a session, or `ALTER SYSTEM` and a reload | the view `pg_stat_user_functions`: calls, total and self time per function. Off, the view stays empty. |
+| `pg_stat_statements.track = all` | `ALTER SYSTEM` and a reload | the statements a function runs inside (`toplevel = false`). Off (`top`), only the call itself shows. |
+| `auto_explain` | `LOAD 'auto_explain'` in a session, or preloaded; `auto_explain.log_nested_statements` for the statements inside functions | the plans of the inner statements, in the server log, which pgBadger reads |
+| the server log | `less`, pgBadger | errors with `CONTEXT: PL/pgSQL function name() line N` |
+| plpgsql_check | `CREATE EXTENSION plpgsql_check;` in the database to check | static errors and warnings in a function's code, without running it |
+
+**plpgsql_check** is installed on this server and does nothing until you
+create it. After `CREATE EXTENSION plpgsql_check;`,
+`SELECT * FROM plpgsql_check_function('schema.name(argument types)');`
+reports the problems it finds in one function, and
+`plpgsql_check_function_tb` returns the same as a table. It looks for
+errors, risky dynamic SQL, hidden casts and references to columns that
+no longer exist. With `plpgsql_check` in `shared_preload_libraries` (it
+needs a restart), it also offers a per-statement profiler and a tracer.
+Whatever you find, report it as you would any other finding.
+<!-- /gm-option plpgsql -->
+
 ## Scheduled jobs
 
 A database node may run jobs of its own, in two ways, `pg_cron` and a

@@ -1281,7 +1281,7 @@ if __name__ == "__main__":
 
 # --- v0.5 chunk 3a: the options and the TLS pair (capture W1 items 0, 1, 6) ----
 
-class TestOptionsAndTls(ScenarioCopyTest):
+class TestOptionsAndTls(ScenarioCopyTest):          # and the served brick page (v1.4 W1 §1.4)
     """fixture-audit's db, a `postgres` 0.5.0 node: GM_OPTIONS from its
     `options:`, the option's secret mounted only when chosen, the game's
     TLS certificate and key on every postgres node."""
@@ -1315,6 +1315,37 @@ class TestOptionsAndTls(ScenarioCopyTest):
         self.assertEqual(self.secrets(svc, "db")["/opt/gm/secrets/monitoring_password"],
                          (f"{self.gid}_monitoring_password", "0", "102", 0o440))
         self.assertIn("monitoring_password", [s["secret"] for s in self.impl["secrets"]])
+
+    def served_page(self, options=None):
+        """The postgres page the bastion serves: its config's file text."""
+        self.render_with(options)
+        config = next(c for c in self.impl["nodes"]["bastion"]["configs"]
+                      if c["name"].endswith("doc-postgres"))
+        self.assertEqual(config["file"], "local/laptop/brick-docs/postgres.md")
+        return (self.scenario / config["file"]).read_text()
+
+    def test_the_served_page_without_the_option_has_no_module_section(self):
+        text = self.served_page()
+        self.assertNotIn("gm-option", text)
+        self.assertNotIn("## Server-side code", text)
+        self.assertIn("## Query statistics", text)
+        self.assertIn("## Scheduled jobs", text)
+
+    def test_the_served_page_with_the_option_has_the_section_without_markers(self):
+        text = self.served_page(["plpgsql"])
+        self.assertNotIn("gm-option", text)
+        self.assertIn("## Server-side code", text)
+        self.assertLess(text.index("## Query statistics"), text.index("## Server-side code"))
+        self.assertLess(text.index("## Server-side code"), text.index("## Scheduled jobs"))
+
+    def test_the_other_option_leaves_the_section_out(self):
+        self.assertNotIn("## Server-side code", self.served_page(["monitoring"]))
+
+    def test_a_page_without_markers_is_served_from_its_source(self):
+        self.render_with()
+        config = next(c for c in self.impl["nodes"]["bastion"]["configs"]
+                      if c["name"].endswith("doc-bastion"))
+        self.assertTrue(config["file"].endswith("bricks/bastion/docs/player.md"), config["file"])
 
     def test_the_tls_pair(self):
         svc = self.render_with()

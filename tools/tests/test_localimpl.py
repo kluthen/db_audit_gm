@@ -5,6 +5,7 @@ reads a record written before v1.2, without engine, as the default."""
 
 import shutil
 import tempfile
+import types
 import unittest
 from pathlib import Path
 
@@ -28,7 +29,7 @@ class TestEnginePinRecord(unittest.TestCase):
     def test_default_engine_recorded(self):
         impl = implementation(model.load_scenario(FIXTURE_SCENARIO))
         self.assertEqual(impl["nodes"]["db"]["brick"],
-                         {"id": "postgres", "version": "0.8.0", "engine": "19"})
+                         {"id": "postgres", "version": "0.9.0", "engine": "19"})
         # a brick without engines: records its implicit engine, str(technology.version)
         self.assertEqual(impl["nodes"]["bastion"]["brick"]["engine"], "10.0")
 
@@ -97,6 +98,56 @@ class TestFitCheckEngine(unittest.TestCase):
         del impl["nodes"]["db"]["brick"]["engine"]       # read as 19, the node pins 13
         with self.assertRaisesRegex(GmError, "node db's brick changed since gmctl fit"):
             render._check_fit(sc, impl, "laptop")
+
+
+class TestBrickDocText(unittest.TestCase):
+    """The served brick page and its option markers (v1.4 capture W1 §1.4)."""
+
+    PAGE = ("# Brick\n\n## A\n\none\n\n<!-- gm-option plpgsql -->\n## Code\n\ntwo\n"
+            "<!-- /gm-option plpgsql -->\n\n## B\n\nthree\n")
+
+    def scenario(self, page, options=()):
+        tmp = Path(tempfile.mkdtemp(prefix="gmtest-docs."))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        (tmp / "docs").mkdir()
+        (tmp / "docs" / "player.md").write_text(page)
+        brick = types.SimpleNamespace(id="postgres", dir=tmp, data={
+            "options": [{"name": "monitoring"}, {"name": "plpgsql"}]})
+        node = {"name": "db", "options": list(options)}
+        return (types.SimpleNamespace(nodes=[node], bricks={"db": brick}), brick)
+
+    def text(self, page, options=()):
+        scenario, brick = self.scenario(page, options)
+        return localimpl.brick_doc_text(scenario, brick)
+
+    def test_a_page_without_markers_is_the_source(self):
+        self.assertIsNone(self.text("# Brick\n\ntext\n"))
+
+    def test_the_section_dropped_whole_without_the_option(self):
+        self.assertEqual(self.text(self.PAGE),
+                         "# Brick\n\n## A\n\none\n\n\n## B\n\nthree\n")
+        self.assertEqual(self.text(self.PAGE, ["monitoring"]),
+                         "# Brick\n\n## A\n\none\n\n\n## B\n\nthree\n")
+
+    def test_the_section_kept_without_its_markers_with_the_option(self):
+        self.assertEqual(self.text(self.PAGE, ["plpgsql"]),
+                         "# Brick\n\n## A\n\none\n\n## Code\n\ntwo\n\n## B\n\nthree\n")
+
+    def test_a_marker_in_a_code_fence_is_text(self):
+        page = "# Brick\n\n```\n<!-- gm-option nope -->\n```\n"
+        self.assertIsNone(self.text(page))
+
+    def test_bad_markers_refused_with_file_and_line(self):
+        for page, message in (
+                ("a\n<!-- gm-option plpgsql -->\nb\n", "never closed"),
+                ("a\nb\n<!-- /gm-option plpgsql -->\n", r"player.md:3: closing marker"),
+                ("a\n<!-- gm-option plpgsql -->\n<!-- gm-option monitoring -->\n",
+                 r"player.md:3: .*no nesting"),
+                ("a\n<!-- gm-option other -->\n", r"player.md:2: .*'other'.*does not declare"),
+                ("a\n<!--gm-option plpgsql-->\n", r"player.md:2: malformed"),
+                ("a\nx <!-- gm-option plpgsql -->\n", r"player.md:2: malformed")):
+            with self.subTest(page=page), self.assertRaisesRegex(GmError, message):
+                self.text(page)
 
 
 if __name__ == "__main__":

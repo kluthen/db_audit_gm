@@ -1096,7 +1096,7 @@ def _check_fit(scenario, impl, playground):
             [c for c in impl["nodes"][name]["configs"] if c.get("kind") in kinds]
             != mounted[name] for name in mounted):
         raise GmError("the mounted material changed since gmctl fit: fit again")
-    docs = localimpl.brick_doc_configs(scenario, impl["game_id"])
+    docs = localimpl.brick_doc_configs(scenario, impl["game_id"], playground)
     if any([c for c in inode["configs"] if c.get("kind") == localimpl.BRICK_DOC_CONFIG]
            != docs.get(name, []) for name, inode in impl["nodes"].items()):
         raise GmError("the brick pages changed since gmctl fit: fit again")
@@ -1311,6 +1311,13 @@ def write_rendered(scenario, playground, ldir, impl, timeline, record=None):
             localimpl.write_text(path, rendered_seed_text(scenario, node, seed_name, timeline))
             rendered_files.append(path)
 
+    shutil.rmtree(ldir / localimpl.BRICK_DOCS_DIR, ignore_errors=True)
+    for _, brick in localimpl.documented_bricks(scenario):
+        text = localimpl.brick_doc_text(scenario, brick)    # None: the page is the source
+        if text is not None:
+            path = scenario.dir / localimpl.brick_doc_file(playground, brick.id)
+            localimpl.write_text(path, text)
+            rendered_files.append(path)
     for sec, content in status:
         write_status_file(scenario.dir / sec["file"], content)
     if fogbank_state is not None:

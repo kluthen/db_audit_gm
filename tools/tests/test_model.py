@@ -162,8 +162,8 @@ class TestRefusals(RefusalAsserts, ScenarioCopyTest):
 
     def test_pinned_version_mismatch(self):
         self.edit_yaml("scenario.yaml",
-                       lambda d: self.node(d, "db")["brick"].update(version="0.9.0"))
-        self.assertRefused("nodes[db].brick", "0.9.0", "0.8.0")
+                       lambda d: self.node(d, "db")["brick"].update(version="0.10.0"))
+        self.assertRefused("nodes[db].brick", "0.10.0", "0.9.0")
 
     def test_unknown_brick(self):
         self.edit_yaml("scenario.yaml",
@@ -328,10 +328,10 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.11.0", "catalog"),
-            "db": ("postgres", "0.8.0", "catalog"),
+            "db": ("postgres", "0.9.0", "catalog"),
             "prometheus": ("prometheus", "0.2.3", "catalog"),
-            "exporter": ("postgres-exporter", "0.2.2", "catalog"),
-            "grafana": ("grafana", "0.4.1", "catalog")})
+            "exporter": ("postgres-exporter", "0.3.0", "catalog"),
+            "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertEqual(sc.node("prometheus")["parameters"]["node_health"],
                          {n: "default" for n in self.NODES})
         self.assertEqual(sc.node("bastion")["parameters"]["web_routes"],
@@ -395,13 +395,13 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
             "bastion": ("bastion", "0.11.0", "catalog"),
-            "db": ("postgres", "0.8.0", "catalog"),
+            "db": ("postgres", "0.9.0", "catalog"),
             "pooler": ("pgbouncer", "0.1.2", "catalog"),
             "producer": ("scheduler", "0.6.0", "catalog"),
             "consumer": ("scheduler", "0.6.0", "catalog"),
             "prometheus": ("prometheus", "0.2.3", "catalog"),
-            "exporter": ("postgres-exporter", "0.2.2", "catalog"),
-            "grafana": ("grafana", "0.4.1", "catalog")})
+            "exporter": ("postgres-exporter", "0.3.0", "catalog"),
+            "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertTrue(model.has_scheduler_nodes(sc.data))
         self.assertEqual(sc.data["aging"], {"minimum": "8h", "handover_at": "14:00"})
         self.assertEqual([n["name"] for n in sc.nodes if n["write_policy"] == "report-only"],
@@ -2035,6 +2035,105 @@ class TestV04Fixture(unittest.TestCase):
                                                  "CREATE EXTENSION pg_cronx;\n", "y").pg_cron)
 
 
+class TestModuleMaterial(V04CopyTest):
+    """`module_material:` in a domain and a purpose (v1.4 capture W1 §1.3;
+    master spec 5.2, 6.2)."""
+
+    D = "catalog/domains/fixture-shop"
+    P = "catalog/purposes/fixture-sales-copy"
+    HEALTHY = ("CREATE FUNCTION shop.touch() RETURNS trigger LANGUAGE plpgsql\n"
+               "SECURITY DEFINER SET search_path = shop, pg_catalog AS $$ BEGIN RETURN NEW; END $$;\n")
+
+    def write(self, relpath, text):
+        path = self.scenario / relpath
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def domain_module(self, text=HEALTHY, rel="data/plpgsql.sql"):
+        self.write(f"{self.D}/{rel}", text)
+        return self.domain_problems(lambda d: d.update(module_material={"plpgsql": rel}))
+
+    def test_domain_module_file_accepted(self):
+        self.assertEqual(self.domain_module(), "")
+
+    def test_domain_missing_file_refused(self):
+        problems = self.domain_problems(
+            lambda d: d.update(module_material={"plpgsql": "data/absent.sql"}))
+        self.assertIn("domains/fixture-shop/data/absent.sql: missing file "
+                      "(domains/fixture-shop/domain.yaml module_material.plpgsql)", problems)
+
+    def test_domain_unknown_module_refused(self):
+        problems = self.domain_problems(lambda d: d.update(module_material={"plperl": "x.sql"}))
+        self.assertIn("module_material.plperl: not a module (plpgsql)", problems)
+
+    def test_domain_file_must_be_sql_inside_the_folder(self):
+        self.assertIn("module_material.plpgsql: 'data/plpgsql.txt' is not a path inside the "
+                      "folder ending in .sql", self.domain_module(rel="data/plpgsql.txt"))
+        self.assertIn("module_material.plpgsql: '../outside.sql' is not a path",
+                      self.domain_problems(
+                          lambda d: d.update(module_material={"plpgsql": "../outside.sql"})))
+
+    def test_domain_with_databases_refused(self):
+        self.write(f"{self.D}/data/plpgsql.sql", self.HEALTHY)
+        problems = self.domain_problems(lambda d: d.update(
+            databases=["shop"], module_material={"plpgsql": "data/plpgsql.sql"}))
+        self.assertIn("module_material: a domain with databases: has no module material yet; "
+                      "one file runs in one database", problems)
+
+    def test_domain_unpinned_security_definer_refused(self):
+        problems = self.domain_module("CREATE FUNCTION f() RETURNS int LANGUAGE sql "
+                                      "SECURITY DEFINER AS 'select 1';\n")
+        self.assertIn("SECURITY DEFINER without SET search_path", problems)
+
+    def test_domain_module_creates_no_role_or_database(self):
+        problems = self.domain_module("-- header\nCREATE ROLE shop_ops;\n")
+        self.assertIn("plpgsql.sql:2: the module material creates no role or database "
+                      "(master spec 5.2); its grants go to the domain's roles", problems)
+        self.assertIn("plpgsql.sql:1: the module material", self.domain_module(
+            "CREATE DATABASE other;\n"))
+
+    def purpose_module(self, material, files=()):
+        for rel, text in files:
+            self.write(f"{self.P}/{rel}", text)
+        return self.purpose_problems(lambda d: d.update(module_material={"plpgsql": material}))
+
+    def test_purpose_parts_accepted(self):
+        problems = self.purpose_module(
+            {"target": "material/target/plpgsql.sql", "runner": "material/runner/plpgsql.yaml"},
+            [("material/target/plpgsql.sql", self.HEALTHY),
+             ("material/runner/plpgsql.yaml",
+              "jobs:\n  - name: purge\n    key: x.purge\nqueries:\n  x.purge: {}\n")])
+        self.assertEqual(problems, "")
+
+    def test_purpose_unknown_part_refused(self):
+        problems = self.purpose_module({"consumer": "material/c.sql", "nowhere": "material/n.sql"})
+        for part in ("consumer", "nowhere"):
+            self.assertIn(f"module_material.plpgsql.{part}: not a database or runner part of "
+                          "the purpose", problems)
+
+    def test_purpose_missing_file_refused(self):
+        problems = self.purpose_module({"target": "material/target/absent.sql"})
+        self.assertIn("material/target/absent.sql: missing file", problems)
+
+    def test_purpose_sql_checks(self):
+        problems = self.purpose_module({"target": "material/target/plpgsql.sql"}, [
+            ("material/target/plpgsql.sql",
+             "CREATE USER x;\nCREATE FUNCTION f() RETURNS int LANGUAGE sql SECURITY DEFINER "
+             "AS 'select 1';\n")])
+        self.assertIn("plpgsql.sql:1: the module material creates no role or database", problems)
+        self.assertIn("SECURITY DEFINER without SET search_path", problems)
+
+    def test_purpose_runner_file_shape(self):
+        for text in ("jobs: []\nextra: 1\n", "{}\n", "- a\n", "jobs: x\n", "queries: [a]\n"):
+            with self.subTest(text=text):
+                problems = self.purpose_module({"runner": "material/runner/plpgsql.yaml"},
+                                               [("material/runner/plpgsql.yaml", text)])
+                self.assertIn("plpgsql.yaml: ", problems)
+        problems = self.purpose_module({"runner": "material/runner/plpgsql.sql"},
+                                       [("material/runner/plpgsql.sql", "")])
+        self.assertIn("ending in .yaml", problems)
+
+
 class TestScenarioPurposeRefusals(V04CopyTest):
     """purposes: (master spec 6.1, 6.9; W1 item 1)."""
 
@@ -3002,12 +3101,12 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.11.0"), "db": ("postgres", "0.8.0"),
+            "bastion": ("bastion", "0.11.0"), "db": ("postgres", "0.9.0"),
             "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.6.0"),
-            "consumer": ("scheduler", "0.6.0"), "reporting": ("postgres", "0.8.0"),
+            "consumer": ("scheduler", "0.6.0"), "reporting": ("postgres", "0.9.0"),
             "bi": ("scheduler", "0.6.0"), "crm": ("scheduler", "0.6.0"),
             "gateway": ("scheduler", "0.6.0"), "prometheus": ("prometheus", "0.2.3"),
-            "exporter": ("postgres-exporter", "0.2.2"), "grafana": ("grafana", "0.4.1")})
+            "exporter": ("postgres-exporter", "0.3.0"), "grafana": ("grafana", "0.5.0")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes
                           if n["brick"]["id"] == "scheduler"},
@@ -3186,7 +3285,7 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         shutil.copytree(src, self.scenario / "faults" / fid)
         def edit(d):
             d["id"] = fid
-            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.8.0"]},
+            d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.9.0"]},
                                           {"id": "bastion", "versions": ["0.11.0"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
@@ -3263,13 +3362,13 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("exporter", lambda n: n.update(options=["monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: [] is not a non-empty list",
                            f"{self.S}: nodes[exporter].options: monitoring is not an option of "
-                           "brick postgres-exporter 0.2.2 (it declares none")
+                           "brick postgres-exporter 0.3.0 (it declares none")
 
     def test_unknown_and_twice(self):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: monitoring listed more than once",
                            f"{self.S}: nodes[db].options: pgcluu is not an option of brick "
-                           "postgres 0.8.0 (it declares monitoring")
+                           "postgres 0.9.0 (it declares monitoring")
 
     def test_standby_build_loads(self):
         """postgres 0.7.0's option standby_build (v1.2 capture §18.1): chosen as
@@ -3277,7 +3376,34 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("db", lambda n: n.update(options=["monitoring", "standby_build"]))
         sc = model.load_scenario(self.scenario)
         self.assertEqual(sc.node("db")["options"], ["monitoring", "standby_build"])
-        self.assertEqual(model.brick_options(sc.bricks["db"].data), ["monitoring", "standby_build"])
+        self.assertEqual(model.brick_options(sc.bricks["db"].data), ["monitoring", "standby_build", "plpgsql"])
+
+    def test_plpgsql_on_engine_19_loads(self):
+        """v1.4 capture W1 §1.2: plpgsql runs on engine 19 only; 19 is accepted."""
+        self.on_node("db", lambda n: n.update(options=["monitoring", "plpgsql"]))
+        sc = model.load_scenario(self.scenario)
+        self.assertEqual(sc.bricks["db"].engine, "19")
+        self.assertEqual(sc.node("db")["options"], ["monitoring", "plpgsql"])
+
+    def test_plpgsql_refused_on_engine_13(self):
+        self.on_node("db", lambda n: (n.update(options=["plpgsql"]),
+                                      n["brick"].update(engine="13")))
+        self.assertRefused(f"{self.S}: nodes[db].options: plpgsql runs on engine 19 only (master "
+                           "spec 5.2), but the node runs engine 13")
+
+    def test_plpgsql_refused_on_a_pair(self):
+        self.on_node("db", lambda n: (n.update(options=["plpgsql"]),
+                                      n["brick"].update(engine="13", pair="19")))
+        self.assertRefused(f"{self.S}: nodes[db].options: plpgsql runs on engine 19 only (master "
+                           "spec 5.2), but the node runs the pair image 13-19")
+
+    def test_fault_requiring_plpgsql(self):
+        self.local_fault("fx-plpgsql", lambda d: d.update(requires_option="plpgsql"))
+        self.instance("f9", "fx-plpgsql", "db")
+        self.assertRefused(f"{self.S}: fault_instances[f9].node: fault fx-plpgsql requires "
+                           "option plpgsql, which node db does not choose")
+        self.on_node("db", lambda n: n.update(options=["monitoring", "plpgsql"]))
+        model.load_scenario(self.scenario)
 
     def test_no_access_only_on_a_brick_declaring_it(self):
         self.on_node("exporter", lambda n: n.update(write_policy="no-access"))
@@ -3299,7 +3425,7 @@ class TestOptionRefusals(V05CopyTest):
     def test_fault_naming_an_option_the_brick_lacks(self):
         self.local_fault("fx-other", lambda d: d.update(requires_option="pgcluu"))
         self.instance("f9", "fx-other", "db")
-        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.8.0 "
+        self.assertRefused("fault fx-other requires option pgcluu, which brick postgres 0.9.0 "
                            "of node db does not declare")
 
     def test_fault_definition_never_both(self):
@@ -6291,7 +6417,7 @@ class FogbankCopyTest(RefusalAsserts, ScenarioCopyTest):
     """Each test works on a fresh copy of fixture-fogbank: a bastion, db (a
     managed-db server, mem.m, shared_buffers {memory}/4 in its parameter set,
     pg_stat_statements enabled) and archive (a vm server, std.s), both on the
-    scenario's own postgres 0.8.0; f1 a seed-file fault on archive."""
+    scenario's own postgres 0.9.0; f1 a seed-file fault on archive."""
 
     S = "scenario.yaml"
 
@@ -6327,7 +6453,7 @@ class TestFogbankFixture(unittest.TestCase):
         sc = model.load_scenario(FIXTURE_FOGBANK)
         self.assertEqual(sc.id, "fixture-fogbank")
         self.assertEqual(sc.bricks["db"].source, "catalog")
-        self.assertEqual(sc.bricks["db"].version, "0.8.0")
+        self.assertEqual(sc.bricks["db"].version, "0.9.0")
         self.assertEqual([n["name"] for n in sc.nodes if model.is_server(n)], ["db", "archive"])
         self.assertEqual({n["name"]: n["provider"]["kind"] for n in sc.nodes
                           if model.is_server(n)}, {"db": "managed-db", "archive": "vm"})
@@ -6388,15 +6514,15 @@ class TestServerRefusals(FogbankCopyTest):
         self.assertRefused("nodes[archive].provider.kind: bare-metal is not vm or managed-db")
 
     def test_managed_db_needs_postgres_0_6_0(self):
-        # A scenario-local postgres at 0.5.9: the catalog's 0.8.0, its version
+        # A scenario-local postgres at 0.5.9: the catalog's 0.9.0, its version
         # lowered (the fixture itself uses the catalog's brick).
         local = self.scenario / "bricks" / "postgres"
         shutil.copytree(REPO_ROOT / "bricks" / "postgres", local,
                         ignore=shutil.ignore_patterns("tests", "rootfs"))
         path = local / "brick.yaml"
         text = path.read_text()
-        self.assertIn("\nversion: 0.8.0\n", text)
-        path.write_text(text.replace("\nversion: 0.8.0\n", "\nversion: 0.5.9\n"))
+        self.assertIn("\nversion: 0.9.0\n", text)
+        path.write_text(text.replace("\nversion: 0.9.0\n", "\nversion: 0.5.9\n"))
         def pin(d):
             for name in ("db", "archive"):
                 self.node(d, name)["brick"]["version"] = "0.5.9"
@@ -6833,7 +6959,7 @@ class TestEnginesFixture(unittest.TestCase):
         self.assertEqual(sc.bricks["db"].engine, "19")
         self.assertEqual(sc.bricks["db"].engine_entry["status"], "current")   # engines: from 0.7.0
         self.assertEqual(model.brick_pin(sc.bricks["db"]),
-                         {"id": "postgres", "version": "0.8.0", "engine": "19"})
+                         {"id": "postgres", "version": "0.9.0", "engine": "19"})
         self.assertIn("/var/lib/postgresql/19/data",
                       [v["path"] for v in sc.bricks["db"].data["volumes"]])
 
@@ -7184,7 +7310,7 @@ class TestFaultAndDomainEngineRefusals(EnginesCopyTest):
 
 class TestManagedEngineRefusal(FogbankCopyTest):
     """A managed-db server on an engine without `managed` (master spec 5.2):
-    fixture-fogbank's db is a managed-db server on postgres 0.8.0, here
+    fixture-fogbank's db is a managed-db server on postgres 0.9.0, here
     fixture-engines' own brick (0.6.0) given the scenario's pinned version."""
 
     def give_engines(self, managed):
@@ -7192,8 +7318,8 @@ class TestManagedEngineRefusal(FogbankCopyTest):
                         self.scenario / "bricks" / "postgres")
 
         def edit(d):
-            d["version"] = "0.8.0"
-            d["image"] = "127.0.0.1:5000/dbagm/postgres:0.8.0"
+            d["version"] = "0.9.0"
+            d["image"] = "127.0.0.1:5000/dbagm/postgres:0.9.0"
             next(e for e in d["engines"] if e["engine"] == "19")["managed"] = managed
         self.edit_yaml("bricks/postgres/brick.yaml", edit)
 
@@ -7203,7 +7329,7 @@ class TestManagedEngineRefusal(FogbankCopyTest):
 
     def test_engine_without_managed_refused(self):
         self.give_engines(False)
-        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.8.0, "
+        self.assertRefused("nodes[db].provider.kind: managed-db on engine 19 of postgres 0.9.0, "
                            "which has no managed mode")
 
     def test_brick_without_engines_keeps_v1_1(self):
@@ -8023,7 +8149,7 @@ class TestLegacyFaults(RefusalAsserts, ScenarioCopyTest):
             with self.subTest(fault=fid):
                 data = yaml.safe_load((REPO_ROOT / "faults" / fid / "fault.yaml").read_text())
                 self.assertEqual(data["applies_to"]["bricks"],
-                                 [{"id": "postgres", "versions": ["0.7.0", "0.8.0"], "engines": span}])
+                                 [{"id": "postgres", "versions": ["0.7.0", "0.8.0", "0.9.0"], "engines": span}])
 
     def test_loads_on_13(self):
         self.pin("13")

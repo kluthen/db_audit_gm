@@ -74,7 +74,7 @@ nodes:
   - name: db
     brick:
       id: postgres
-      version: 0.8.0
+      version: 0.9.0
     options: [monitoring]           # the exporter's target (v0.5 master spec 17.5)
     role: database
     stateful: true
@@ -273,7 +273,7 @@ nodes:
   - name: exporter
     brick:
       id: postgres-exporter
-      version: 0.2.2
+      version: 0.3.0
     role: monitoring
     stateful: true
     networks: [backend]
@@ -295,7 +295,7 @@ nodes:
   - name: grafana
     brick:
       id: grafana
-      version: 0.4.1
+      version: 0.5.0
     role: monitoring
     stateful: true
     networks: [backend]

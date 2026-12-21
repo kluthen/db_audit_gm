@@ -55,7 +55,7 @@
 # the lid switch). Run it alone on the host, under the docker lock:
 #   flock /tmp/dbagm-docker.lock sh tools/tests/calibrate-f10.sh
 # Needs: a swarm manager on the local engine named armenelos, the image
-# 127.0.0.1:5000/dbagm/postgres:0.8.0 built, about 2.5 GiB of memory
+# 127.0.0.1:5000/dbagm/postgres:0.9.0 built, about 2.5 GiB of memory
 # available.
 # Environment:
 #   CALIBRATE_LIMIT        reporting's memory limit (default 512M)
@@ -77,7 +77,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 FIX=$HERE/fixtures/calibrate-f10
 SHOP=$REPO/domains/shop/data
-IMAGE=127.0.0.1:5000/dbagm/postgres:0.8.0
+IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
 STACK=gmtest-f10
 NET=${STACK}_net
 CAL=${STACK}-reporting               # the noswap setting's one-off container

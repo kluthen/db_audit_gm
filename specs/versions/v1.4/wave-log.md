@@ -1,0 +1,154 @@
+# v1.4 — Wave log
+
+The driver's execution record for [build-plan.md](build-plan.md).
+
+## Wave 1 (chunks 2, 1, 4) — started 2026-12-21
+
+- **G1 cleared** 2026-12-21: the owner, "start working on v1.4".
+  `v1.4-spec` merged into `dev` as 5620782d (`doc-ids compare`: 0
+  collisions; `specs/decisions.md` conflict with D904 resolved by
+  keeping both, v1.4's entries before D904).
+- Wave branch `v1.4-w1` cut from `dev` 5620782d, worktree
+  `/home/bastien/work/db_audit_gm-wt/v1.4-w1`. κ = 2.
+- No documentalist preflight (no intent record, plan "Read first").
+- Capture W1 (`interfaces.md` §1): dispatched to `spec-writer` on the
+  driver's behalf, as v1.3's were.
+- G3 (plpgsql_check 2.12.1 vs 2.11.1 pin at chunk 2's start):
+  dispatched to `security-advisor`.
+- **G3, chunk 2's part: CLEAR** (security-advisor, 2026-12-21). PGDG's
+  trixie index carries `postgresql-19-plpgsql-check` 2.12.1-1.pgdg13+1
+  (also 2.11.1-1.pgdg13+1, 2.10.16-1.pgdg13+2); no advisory on any
+  source (NVD, CPE okbob:plpgsql_check, OSV, GitHub). Per the plan, chunk
+  2 pins `2.12.1-1.pgdg13+1` in the Dockerfile; 2.11.1 stays the
+  fallback. No other package pulled. G4 confirms it with `dpkg-query`
+  on the 19 image and records it in `.tech`. `cve-watch query` can't vet
+  PGDG packages (OSV 400): a tool gap, noted. G3's chunk-4 part stays
+  open.
+- **Capture W1** written: `interfaces.md` §1, c2cd0ec8 (spec-writer),
+  with D905 (the option, loader engine table, module_material, the
+  marked player page served from render) and D906 (exporter carrier
+  `--extend.query-path`, `FUNCTION_STATS` default off; two Grafana
+  panels). Plan v2 in the same commit: G3 done (chunk 4 adds no
+  dependency), chunk 1 gains `render.py`, chunk 4 its query file and
+  docs. **O383** for the owner before wave 3 (function panel copied into
+  a module-less game stays empty; recommendation (a)).
+- **Chunk 4 merged** 2c9a145a (723a56c4): postgres-exporter 0.3.0,
+  grafana 0.5.0. Exporter stack test shows the eight series with
+  `FUNCTION_STATS=on` and `track_functions=pl`, none at `none` or with
+  the key off/absent; `--extend.query-path` still runs in 0.21.1
+  (load_error 0). Grafana stack test 139 PASS; smoke-monitoring 43 PASS
+  (third attempt: the first two met chunk 2's leftover overlay networks,
+  "Pool overlaps"). Exporter adds `server=` label to custom series.
+  Left for the wave gate: the full unit suite (not re-run after its
+  fixes); a live check that panels 6–7 draw; regenerate aldermoor's and
+  skerrow's `gm/data-register.yaml` and `gm/network-overview.yaml`
+  through their skills (chunk 4 refreshed only their `generated_from`
+  digests by hand, after the pin bumps). Scenario seeds'
+  `nodes/grafana/postgresql.json` keep the old copy (chunk 7, O383).
+  Figures: 1 agent, 80 tool calls, 6.9M tokens in / 37k out, max
+  context 125k, $1.34.
+- **Chunk 2 merged** a4920127 (2f79b337): postgres 0.9.0 on 19, 13 and
+  the pair (`--pull --no-cache`); `dpkg-query` on 19 reads
+  plpgsql_check 2.12.1-1.pgdg13+1, absent from 13 and the pair. Stack
+  test's new cases pass (extension created as `dba`, planted error
+  reported, 7.2 defaults); managed-stack-test passes; unit suite 2394
+  OK on the chunk and on the merged wave. Re-pin 0.8.0→0.9.0 across
+  scenarios, fixtures, 69 `applies_to`, test tags; CATALOGUE
+  regenerated; register/overview digests recomputed by hand (wave gate
+  regenerates through the skills). Merge conflicts with chunk 4 in
+  shared lists only, resolved. Left for the wave gate: **postgres stack
+  test `FAIL db2's initdb line: 0`**, also failing on the wave tree
+  before this chunk (pre-existing; to trace); the 13-engine stack run;
+  `.tech` (postgres 0.8.0, no plpgsql_check) at G4. Figures: 1 agent,
+  148 tool calls, 14.5M tokens in / 53k out, max context 161k, $2.35.
+- **Chunk 1** split per its rule: 1a (format) then 1b (load and docs),
+  each its own owner.
+- **Chunk 1a merged** 6bd4d5d9 (c3511d0b): engine refusal (13, pair) via
+  `OPTION_ENGINES`, `module_material:` checks for domain and purpose
+  (missing file, non-.sql, unknown key, domain with `databases:`,
+  unpinned SECURITY DEFINER, CREATE ROLE/USER/DATABASE, purpose part
+  keys, runner file shape). Full suite 2410 OK (629 s). No deviation.
+  Figures: 1 agents, 27 tool calls, 1.3M tokens in / 17k out, max context 65k, $0.44 at API prices.
+- **Chunk 1b** dispatched.
+- **Chunk 1b merged** 467f5480 (77cdde70): `ComposedPlan.modules` run
+  after derivations, before histories, as `postgres`, unseen, on
+  nodes choosing `plpgsql` only; `brick_doc_configs` takes the
+  playground; render writes marked brick pages to
+  `local/<playground>/brick-docs/`, sections kept only with the option;
+  marker errors are `GmError`s naming the line. Full suite 2424 OK
+  (577 s). Deviations, minor, within the capture: a several-database
+  domain naming a module file is also refused in `composed_plan`; the
+  composed-load tests are in `test_coherence.py`. No Docker run (fake
+  `exec_node`): the live load is the wave gate's. Figures: 1 agents, 46 tool calls, 2.8M tokens in / 22k out, max context 82k, $0.69 at API prices.
+- **All wave 1 chunks merged.** Wave gate next.
+
+### Wave 1 gate (2026-12-21, ~12:30–15:30 UTC, armenelos, under the lock)
+
+All items pass; one fix, **cfd0c5fa** (test bug, traced to v0.5 chunk
+3a): the postgres stack test grepped `docker service logs` for db2's
+initdb line after a forced update had replaced the container; it now
+reads the first container's log before the update. No behaviour change.
+
+| Item | Result | Time |
+|---|---|---|
+| Unit suite | 2424 OK, 26 skipped | 655 s |
+| Scheduler units | 145 OK | 259 s |
+| `sh -n` / `perl -c` / `py_compile` | 367+ / 6+ / 525, clean | — |
+| postgres 0.9.0 stack, 19 / 13 / pair | 507 / 380 / 382 PASS, 0 FAIL | ~11 min each |
+| postgres-exporter 0.3.0 stack | 123 PASS | 320 s |
+| grafana 0.5.0 stack | 139 PASS | 274 s |
+| fault-engines 19 (3 runs) | 24 passed | 378 + 658 + 778 s |
+| fault-engines 13 (3 runs) | 24 passed | 449 + 784 + 1049 s |
+| managed / provider / request stack | 107 / 37 / 28 PASS | 444 / 258 / 292 s |
+| provider-faults-test | 28 PASS | 931 s |
+| panel stack | 42 PASS, press median 5017 ms | 397 s |
+| smoke `bookshop-new-server` | 19/19 | 22 s |
+
+- **Live panel check** (`v14test-live`, 19 with `monitoring plpgsql`,
+  `track_functions=pl`, `FUNCTION_STATS=on`): Grafana panel 6 returned
+  `public.gmlive_fn(x integer)`; panel 7 both wait events and the SLRU
+  rate (zeros, none waiting). Live composed load of a module file left
+  to wave 2 (no material exists before chunk 5).
+- **Registers/overviews:** not regenerated: their bodies read nothing
+  the pin bumps changed; `load_scenario` checks every digest and passes
+  on all 10 scenarios; fixtures pass in the suite.
+- **Image sizes:** postgres 0.9.0 (19) 291 MB (0.8.0: 290; plpgsql_check
+  ≈1 MB), pg13 458 MB and pair 487 MB (unchanged); postgres-exporter
+  0.3.0 176 MB, grafana 0.5.0 855 MB (unchanged).
+- Next: architect's structural review; G4 (security-advisor's
+  post-change check, `.tech`).
+- **Architect's structural review: ON COURSE.** No new dependency, no
+  cycle; nothing breaks chunks 3, 5–9. Findings, none blocking:
+  (1) `inject.MODULE_OPTION` duplicates `model.MODULE_OPTIONS`: a
+  second module would be accepted by the loader and silently skipped by
+  the load; make `composed_plan` loop over `model.MODULE_OPTIONS` in the
+  next chunk touching `inject.py` (chunk 6's brief carries it);
+  (2) the several-database refusal sits in both `model` and `inject`:
+  one line in `architecture.md` at the milestone close; (3) the
+  exporter's deprecated `--extend.query-path`, guarded by the build.
+  For chunk 3's brief: add a unit test that `plpgsql` is accepted on a
+  managed-db (engine-19) node.
+- **G4 (security-advisor, post-change): CLEAR for the wave**, `.tech`
+  at 54eb6636. Six images inspected (dpkg-query, diffed against their
+  predecessors): the only package change is plpgsql_check
+  2.12.1-1.pgdg13+1 on 19; OpenSSL floor (D818) held everywhere;
+  `cve-watch check` identical to dev (53 findings, none new). The
+  postgres images now carry glibc deb13u6 (DSA-6693-1 fixed there).
+  **For the owner before the merge:** the 2026-12-09 acceptance covered
+  v1.3's images only; these six still lack libzstd DSA-6657-1 and shadow
+  DSA-6661-1, and the exporter and grafana images glibc DSA-6693-1.
+  Proposed: extend the acceptance to the six v1.4 wave-1 images, review
+  2027-01-15 (or rebuild with the packages named / refreshed base).
+  plpgsql_check classed `exposure = "internal"` like pg_cron/pgaudit.
+- **Owner, 2026-12-21: "yes accept, merge and push".** The Debian
+  updates missing from the six images are accepted (`.tech` f8294c8d,
+  review 2027-01-15); G4 clear for wave 1. Wave 1 merged into `dev`
+  (`--no-ff`) and `dev` pushed. Wave cost: 10 agents, 605 tool calls,
+  50.9M tokens in / 282k out, max context 191k, $15.73.
+- **For wave 2's driver (fresh session):** cut `v1.4-w2` from `dev`;
+  capture W2 first (spec-writer, `interfaces.md` §2); chunk 6's brief
+  carries the architect's finding 1 (`composed_plan` to loop over
+  `model.MODULE_OPTIONS`); chunk 3's brief carries the managed-db
+  `plpgsql` unit test; the live composed load of a module file is
+  wave 2's gate item (first material in chunk 5). Open: O383 (owner,
+  before wave 3; recommended (a)); G4 per wave; G5 at wave 3; G6.

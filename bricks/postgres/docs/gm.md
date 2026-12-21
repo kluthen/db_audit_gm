@@ -2,8 +2,9 @@
 
 GM documentation of the `postgres` brick (`brick.yaml`, master spec 9.1;
 required sections: spec D56). Never shipped to players. Brick version
-0.8.0 (0.7.0 plus the managed mode's way out, v1.3: see "Managed mode";
-0.7.0 was 0.6.0 serving engines 19 and 13, v1.2: see "Engines"; 0.6.0
+0.9.0 (0.8.0 plus plpgsql_check in the engine-19 image and the option
+`plpgsql`, v1.4: see "Option `plpgsql`"; 0.8.0 was 0.7.0 plus the managed
+mode's way out, v1.3: see "Managed mode"; 0.7.0 was 0.6.0 serving engines 19 and 13, v1.2: see "Engines"; 0.6.0
 was 0.5.1 plus the managed mode, v1.1), expected to evolve as games are
 played.
 
@@ -12,8 +13,8 @@ played.
 A PostgreSQL database server on Debian 13 (trixie), with an SSH server
 for the players, one image per engine (see "Engines"): the node's pin
 names its engine, 19 by default, in the image
-`127.0.0.1:5000/dbagm/postgres:0.8.0`, and 13 in
-`127.0.0.1:5000/dbagm/postgres:0.8.0-pg13`. It
+`127.0.0.1:5000/dbagm/postgres:0.9.0`, and 13 in
+`127.0.0.1:5000/dbagm/postgres:0.9.0-pg13`. It
 fills the role `database`: the node the players audit, holding the
 scenario's data and its planted faults. The GM picks it for every
 database node of a scenario; in v0.2 it is still the only database
@@ -54,6 +55,14 @@ The image (19's; 13's differences in "Engine 13"):
   so no mail transfer agent). Both
   sit idle unless the scenario uses them. They add Debian's group
   `crontab` (gid 997), so `pgconf` is gid 996 from 0.4.0 (997 before).
+- From 0.9.0, `postgresql-19-plpgsql-check` from the same repository,
+  pinned exactly (`2.12.1-1.pgdg13+1`, build argument
+  `PLPGSQL_CHECK_PACKAGE`, checked at build with `dpkg-query`; G3 of
+  v1.4, 2.11.1-1.pgdg13+1 the fallback), installed beside `pg_cron` and
+  pgaudit in engine 19's image only, whatever the node's options (v1.4
+  master spec 7.1, D902). Inert until a `CREATE EXTENSION`. Its
+  argument is empty for engine 13 and for the 13-19 pair image, which
+  carry none (the build asserts it absent). It adds no other package.
 - s6-overlay 3.2.3.2 (x86_64), archives verified by SHA-256 at build.
 - Generic: no scenario content and no host keys in the image.
 
@@ -65,12 +74,13 @@ The image (19's; 13's differences in "Engine 13"):
 - **Build**: the command `gmctl fit` and `gmctl deploy` print for the
   node's pin (`fit.build_command`, capture W1 §2.2), run from the
   catalog root with `--pull --no-cache`: for 19, `docker build --pull
-  --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0 -t
-  127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 --build-arg ENGINE=19
+  --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.9.0 -t
+  127.0.0.1:5000/dbagm/postgres:0.9.0-pg19 --build-arg ENGINE=19
   --build-arg ENGINE_SOURCE=pgdg --build-arg
   PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 --build-arg
   PG_CLUU_PACKAGE=5.0-1.pgdg13+1 --build-arg
-  PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 bricks/postgres` (the Dockerfile's
+  PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 --build-arg
+  PLPGSQL_CHECK_PACKAGE=2.12.1-1.pgdg13+1 bricks/postgres` (the Dockerfile's
   defaults are 19's, so a bare `docker build` gives the same image); 13's
   in "Engine 13".
   (`--pull`: the base image's security updates, v1.1 G4; the 0.6.0 build
@@ -621,6 +631,34 @@ wrapper refuses is the GM's design to respect:
   restores the hand-over copy, the node as it was before the players
   built it. The copied `gm_check` is the primary's, and `check-psql`
   works on the built standby (the stack test checks it).
+
+### Option `plpgsql`
+
+The PL/pgSQL module's option (v1.4 master spec 5.2, D905; capture W1
+§1.1). Declared in `brick.yaml`'s `options:` from 0.9.0, it brings no
+secret and no role: a scenario chooses it per node with `options:
+[plpgsql]`, `gmctl render` passes it in `GM_OPTIONS`, and `gm-entrypoint`
+knows it and does nothing at start. A node without it starts as before;
+an option the entrypoint does not know still stops the start.
+
+- **What it brings**: the module material of the domains and purposes
+  loaded on the node, the player documentation's section "Server-side
+  code" (the marked section of `docs/player.md`, shown only in a game
+  whose node chooses the option), and the precondition of the module's
+  faults (`requires_option: plpgsql`, refused by `gmctl` on a node that
+  does not choose it).
+- **Engine 19 only**: the loader refuses the option on a node whose
+  engine is not 19 (chunk 1); the engine-13 image and the 13-19 pair
+  image carry no plpgsql_check.
+- **plpgsql_check**: in the engine-19 image whatever the option (see
+  "Image"), inert: no extension is created in any database and nothing
+  is preloaded. The players create it (`CREATE EXTENSION plpgsql_check`,
+  superuser, as `dba`); a seed may preload it
+  (`shared_preload_libraries`) for the profiler when a scenario wants it.
+- **Defaults**: `track_functions`, `pg_stat_statements.track`,
+  `auto_explain`, `plpgsql.variable_conflict` and `check_function_bodies`
+  stay at upstream's defaults (master spec 7.2); a scenario changes one
+  only as a fault or a story choice.
 
 ### The monitoring role
 
@@ -1629,12 +1667,12 @@ Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59): a fault instance is accepted on a node when the fault's
 `applies_to` names the node's brick and version (`tools/gm/model.py`).
 This list is every catalog fault (`faults/`) whose `applies_to` names
-`postgres` `0.8.0`, and no other; every one of them also names `0.7.0`
-(0.8.0 changes nothing outside the managed mode). Each of them but v1.2's
+`postgres` `0.9.0`, and no other; every one of them also names `0.8.0`
+and `0.7.0` (0.9.0 changes nothing for them). Each of them but v1.2's
 two legacy-only faults also names `0.6.0`, and the version lists below
-leave `0.8.0` and `0.7.0` out. The legacy-only faults (v1.2 master spec
+leave `0.9.0`, `0.8.0` and `0.7.0` out. The legacy-only faults (v1.2 master spec
 5.4, `pg-public-schema-create` with `engines: "<15"` and `pg-password-md5`
-with `engines: "<14"`) name `0.7.0` and `0.8.0` alone and load only on
+with `engines: "<14"`) name `0.7.0`, `0.8.0` and `0.9.0` alone and load only on
 engine 13; the
 provider faults below carry `engines: ">=17"` (spec D798). v1.1's five provider faults (master
 spec 10.5: `managed-pending-reboot`, `cost-idle-server`,
@@ -1686,8 +1724,8 @@ to a managed server.
 | `cost-oversized-server` | provider (seed: the node's `provider.type`) | a server (vm or managed-db) two or more steps of the ladder above parameter `target`, its data and cache well under the target's memory; a resize through Fogbank for the fix |
 | `cost-storage-over-allocated` | provider (seed: the node's `provider.storage.size`) | a server (vm or managed-db) whose data, after the load and the aging, stays a tenth or less of the allocation; report or propose only |
 | `capacity-undersized-server` | provider (seed: the node's `provider.type`) | a server serving a job of a scheduler node (parameter `runner`, where the sealed check runs, `sealed_check.on`) whose queries need more memory than the planted type's; the server scraped by the prometheus brick's node-health companion for the history signature; a resize through Fogbank, or a change to the job (its query) that makes its run fit the type, for the fix (spec D761) |
-| `pg-public-schema-create` | state, after the data load (`engines: "<15"`, 0.7.0 and 0.8.0 alone) | parameter `database`: a database the data file creates; the script grants `CREATE` on `public` to `PUBLIC` (13's default, made sure of); the check reads `nspacl` as `gm_check` |
-| `pg-password-md5` | seed file (`engines: "<14"`, 0.7.0 and 0.8.0 alone) | the seed `postgresql.conf` setting `password_encryption = md5`, so the data file's login roles get MD5 hashes at the data load (the brick's own roles stay SCRAM); the check reads `pg_authid` as `postgres` over the local socket |
+| `pg-public-schema-create` | state, after the data load (`engines: "<15"`, 0.7.0 to 0.9.0 alone) | parameter `database`: a database the data file creates; the script grants `CREATE` on `public` to `PUBLIC` (13's default, made sure of); the check reads `nspacl` as `gm_check` |
+| `pg-password-md5` | seed file (`engines: "<14"`, 0.7.0 to 0.9.0 alone) | the seed `postgresql.conf` setting `password_encryption = md5`, so the data file's login roles get MD5 hashes at the data load (the brick's own roles stay SCRAM); the check reads `pg_authid` as `postgres` over the local socket |
 | `pg-logical-slot-retained` | state, after the data load (0.8.0) | parameters `slot-name`, `database` (a database after the data load), `plugin` (`pgoutput` by default); `wal_level = logical` in effect: a self-managed node's seed `postgresql.conf`, a managed-db server's parameter set seeding the replication switch on (v1.3 capture W1 §1.8); the script creates the logical slot as `postgres` over the local socket, which the managed mode's slot-function revocations do not stop; the check reads `pg_replication_slots` through `check-psql` |
 | `move-role-superuser-attribute` | state, after the data load (0.8.0) | the self-managed source of a move into managed: parameter `role`, a role the data file creates, given `BYPASSRLS`, `REPLICATION` or `SUPERUSER` (parameter `attribute`); parameter `target`, the managed-db server, where the sealed check runs (`sealed_check.on`) and reads `pg_roles` through `check-psql` |
 | `move-objects-owned-by-postgres` | state, after the data load (0.8.0) | the self-managed source of a move into managed: parameters `database`, `tables` and `functions` (comma-separated, objects the data file creates), given to `postgres`; parameter `target`, the managed-db server, where the sealed check runs (`sealed_check.on`) and reads the owners in `database` through `check-psql`, which needs `gm_check` to connect there |
@@ -2022,7 +2060,7 @@ the `postgres-exporter` brick's check.
 From 0.7.0 (v1.2 master spec 5.2, 5.5; capture W1 §1 to §2.3) the brick
 serves two engines, listed in `brick.yaml`'s `engines:` and in the
 catalogue (`bricks/CATALOGUE.md`, `gmctl catalogue`). A node's pin names
-its engine (`brick: {id: postgres, version: 0.8.0, engine: "13"}`), the
+its engine (`brick: {id: postgres, version: 0.9.0, engine: "13"}`), the
 default 19 when it names none. One brick version covers both: the same
 Dockerfile, scripts, wrappers and validator, each reading the major from
 the image's `PG_MAJOR` (see "Start-up"), never a literal; `grep` finds
@@ -2037,19 +2075,19 @@ from 16.
 ### Engine 19
 
 The current engine: built and tested at every release, the image
-`127.0.0.1:5000/dbagm/postgres:0.8.0` (also tagged `0.8.0-pg19`), the same
-packages and behaviour as 0.6.0's. Everything else in these notes
+`127.0.0.1:5000/dbagm/postgres:0.9.0` (also tagged `0.9.0-pg19`), the same
+packages and behaviour as 0.6.0's, with plpgsql_check from 0.9.0. Everything else in these notes
 describes it unless it says otherwise. It alone supports the managed mode
 (`managed: true`).
 
 ### Engine 13
 
 Legacy (upstream support ended 2025-11-13), built on demand
-(`built: false`): the image `127.0.0.1:5000/dbagm/postgres:0.8.0-pg13`,
+(`built: false`): the image `127.0.0.1:5000/dbagm/postgres:0.9.0-pg13`,
 built with the command `gmctl fit` prints for a 13 pin:
 
 ```
-docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg13 \
+docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.9.0-pg13 \
     --build-arg ENGINE=13 --build-arg ENGINE_SOURCE=pgdg \
     --build-arg PG_AUDIT_PACKAGE=1.5.3-2.pgdg13+1 --build-arg PG_CLUU_PACKAGE= \
     --build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 --build-arg PG_PACKAGE=13.23-2.pgdg13+2 \
@@ -2141,7 +2179,7 @@ docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg13 \
 
 13 pairs with 19 (`pair_with: ["19"]`; v1.2 master spec 5.3, 8.2;
 capture W3 §14): a node pinning `{engine: "13", pair: "19"}` runs
-`127.0.0.1:5000/dbagm/postgres:0.8.0-pg13-19`, which serves 13 at the
+`127.0.0.1:5000/dbagm/postgres:0.9.0-pg13-19`, which serves 13 at the
 hand-over and carries 19 beside it, so the players can upgrade it in
 place with `pg_upgrade`. It is built only when a scenario pins it, with
 the command `gmctl fit` prints: 13's arguments, then `PAIR=19`,

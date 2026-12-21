@@ -238,6 +238,7 @@ STANDBY_WAIT = 300                  # seconds, without --timeout: the clone, the
 # The composed load (v0.5 capture W2 item 3).
 EPOCH_VAR = "load_epoch"            # every file's one reference moment
 COMPOSITION_FILE = "composition.yaml"
+MODULE_OPTION = "plpgsql"           # v1.4 (capture W1 §1.4): the option a module file needs
 KEYS_FILE = model.KEYS_FILE         # a core's key functions, pg_temp.core_*; a part's
 CRON_FILE = model.CRON_FILE         # a domain's pg_cron jobs (chunk 29's (d))
 DERIVE_FILE = "data/derive.sql"
@@ -384,6 +385,7 @@ class LoadResult:
     ddl: list = field(default_factory=list)        # [(purpose, part, node, database)]
     read_policies: list = field(default_factory=list)   # [(node, database, tables)]: (2c)
     derived: list = field(default_factory=list)    # [(domain, node, database)]
+    modules: list = field(default_factory=list)    # [(domain, node, database)]: plpgsql
     histories: list = field(default_factory=list)  # [(purpose, node, database)]
     coherence: list = field(default_factory=list)  # [coherence.Outcome]
     coherence_result: str = None                   # pass | fail, None without domains:
@@ -419,6 +421,8 @@ class LoadResult:
         out += [f"  {node}/{db}: {CHECK_ROLE} may read every row of {n} table(s) with row "
                 f"security (policy {CHECK_POLICY})" for node, db, n in self.read_policies]
         out += [f"  {node}/{db}: {domain}'s derivation, unseen" for domain, node, db in self.derived]
+        out += [f"  {node}/{db}: {domain}'s module material (plpgsql), unseen"
+                for domain, node, db in self.modules]
         out += [f"  {node}/{db}: purpose {pid}'s history, unseen"
                 for pid, node, db in self.histories]
         if self.coherence_result:
@@ -967,6 +971,7 @@ class ComposedPlan:
     ddl: list = field(default_factory=list)           # [DdlRun]: step (2b), in order
     read_policies: list = field(default_factory=list) # [(node, database)]: step (2c)
     derivations: list = field(default_factory=list)   # [SourcedRun]
+    modules: list = field(default_factory=list)       # [FileRun]: v1.4 module material
     histories: list = field(default_factory=list)     # [SourcedRun]
     checks: list = field(default_factory=list)        # [CheckRun]
     composition: Path = None        # the record, rewritten after the check
@@ -1226,6 +1231,22 @@ def composed_plan(scenario, impl, catalog_root=model.REPO_ROOT):
             "derive", did, f"{did} {DERIVE_FILE}", node, database,
             _keys(domains, catalog, did) + [path],
             [src for a in after for src in domains[a].sources]))
+    nodes = {n["name"]: n for n in scenario.nodes}
+    for did in order:
+        d = domains[did]
+        rel = (d.data.get("module_material") or {}).get(MODULE_OPTION)
+        if rel is None:
+            continue
+        if d.several:
+            raise GmError(f"domains/{did}/domain.yaml: module_material: {did} has several "
+                          "databases; its module file runs in its part's one database")
+        _, node, database = d.locations[0]
+        if MODULE_OPTION not in localimpl.node_options(nodes[node]):
+            continue
+        path = _file(d.dir, str(rel), f"domains/{did}/domain.yaml module_material", catalog)
+        _check_connected(path, f"domains/{did}/{rel}")
+        plan.modules.append(FileRun(f"{did} {rel}", node, database,
+                                    _keys(domains, catalog, did) + [path]))
     held = {(node, database) for d in domains.values() for _, node, database in d.locations}
     plan.read_policies = list(dict.fromkeys(
         (node, database) for d in domains.values() for _, node, database in d.locations))
@@ -2079,7 +2100,8 @@ def composed_steps(ldir, plans, docker, result, timeout=None, out=print):
     order (its databases, schema, load, partner files and cron file), the
     purposes' DDL (step (2b), W3 addendum), gm_check's read policy on the
     tables with row security (step (2c), W4 item 7), the derivations,
-    the histories, the coherence check and its record; gm_check's role
+    the module material of the nodes choosing plpgsql (v1.4), the histories,
+    the coherence check and its record; gm_check's role
     settings set on every source before the first read, reset after the
     last; GmError at the first that fails, a failed check included."""
     plan, variables, clock = plans.composed, plans.variables, plans.clock
@@ -2111,11 +2133,17 @@ def composed_steps(ldir, plans, docker, result, timeout=None, out=print):
         _exec_sql(ldir, node, check_role_sql(databases), PSQL_ARGV, docker, timeout, out,
                   f"{node} {CHECK_ROLE} unseen, CONNECT on {', '.join(databases)}",
                   f"setting {CHECK_ROLE}'s role settings on {node}")
-    for run in plan.derivations + plan.histories:
-        give_read_rights(ldir, run, plan.below_read_all, docker, timeout=timeout, out=out)
-        run_sourced(ldir, run, variables, docker, timeout=timeout, out=out, clock=clock)
-        (result.derived if run.kind == "derive" else result.histories).append(
-            (run.owner, run.node, run.database))
+    def sourced(runs):
+        for run in runs:
+            give_read_rights(ldir, run, plan.below_read_all, docker, timeout=timeout, out=out)
+            run_sourced(ldir, run, variables, docker, timeout=timeout, out=out, clock=clock)
+            (result.derived if run.kind == "derive" else result.histories).append(
+                (run.owner, run.node, run.database))
+    sourced(plan.derivations)
+    for run in plan.modules:        # after every derivation, before the first history
+        run_file(ldir, run, variables, docker, timeout=timeout, out=out, clock=clock)
+        result.modules.append((run.what.split(" ", 1)[0], run.node, run.database))
+    sourced(plan.histories)
     if plan.checks:
         run_at = localimpl.now_iso()
         outcomes = []
