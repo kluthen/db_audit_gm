@@ -128,3 +128,15 @@ reads the first container's log before the update. No behaviour change.
   exporter's deprecated `--extend.query-path`, guarded by the build.
   For chunk 3's brief: add a unit test that `plpgsql` is accepted on a
   managed-db (engine-19) node.
+- **G4 (security-advisor, post-change): CLEAR for the wave**, `.tech`
+  at 54eb6636. Six images inspected (dpkg-query, diffed against their
+  predecessors): the only package change is plpgsql_check
+  2.12.1-1.pgdg13+1 on 19; OpenSSL floor (D818) held everywhere;
+  `cve-watch check` identical to dev (53 findings, none new). The
+  postgres images now carry glibc deb13u6 (DSA-6693-1 fixed there).
+  **For the owner before the merge:** the 2026-12-09 acceptance covered
+  v1.3's images only; these six still lack libzstd DSA-6657-1 and shadow
+  DSA-6661-1, and the exporter and grafana images glibc DSA-6693-1.
+  Proposed: extend the acceptance to the six v1.4 wave-1 images, review
+  2027-01-15 (or rebuild with the packages named / refreshed base).
+  plpgsql_check classed `exposure = "internal"` like pg_cron/pgaudit.
