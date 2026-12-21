@@ -511,6 +511,32 @@
 # built that day: the note "Debian updates missing from v1.3's images" in
 # the accepted risks below.
 #
+# v1.4 wave 1's gate G4 (2026-12-21, branch v1.4-w1, post-change check; v1.4
+# master spec 7.1, D902): postgres 0.9.0 (plpgsql_check on engine 19 only) as
+# 0.9.0/0.9.0-pg19 974a239b9abf, 0.9.0-pg13 ad38fd61f14f and 0.9.0-pg13-19
+# 5acfa94e5a12, postgres-exporter 0.3.0 7fba1fe6a409 (the functions queries)
+# and grafana 0.5.0 2f60ded4c37a, built on armenelos 2026-12-21. dpkg-query in
+# a throwaway container of each, diffed against its predecessor (postgres
+# 0.8.0 images, postgres-exporter 0.2.2, grafana 0.4.1): the only package
+# change in the six images is postgresql-19-plpgsql-check 2.12.1-1.pgdg13+1,
+# new in 0.9.0 and 0.9.0-pg19 (154 packages, was 153); 0.9.0-pg13 (151) and
+# 0.9.0-pg13-19 (157) carry none, postgres-exporter 0.3.0 (129) and grafana
+# 0.5.0 (129) are identical to their predecessors' lists. plpgsql_check has
+# no CPE on NVD, no OSV ecosystem and no GitHub advisory (G3 preflight and
+# the same lookups at G4: cve-watch latest cpe:2.3:a:okbob:plpgsql_check, 0).
+# OpenSSL floor (D818) held in all six: libssl3t64 3.5.10-1~deb13u1, openssl
+# 3.5.10-1~deb13u1 in the four postgres images. cve-watch check on the
+# branch: exit 1, 53 findings (45 exposed, 8 internal), 108 accepted, finding
+# keys identical to those of the dev checkout's check the same day: the wave
+# introduced no finding. Debian updates accepted for v1.3 (owner, 2026-12-09,
+# scope "v1.3's twelve images as built that day"): the postgres images now
+# carry glibc 2.41-12+deb13u6 (DSA-6693-1, the rebuild took trixie-security's
+# libc-bin) and no longer lack it; they still lack libzstd1 1.5.7+dfsg-1
+# (DSA-6657-1) and login/passwd 1:4.17.4-2 (DSA-6661-1); postgres-exporter
+# 0.3.0 and grafana 0.5.0 still lack all three (glibc 2.41-12+deb13u5). The
+# acceptance does not cover these builds: proposed to the owner at G4, the
+# same reasons and review date 2027-01-15, not written.
+#
 # Exposure class (owner ruling D648, applied from v1.1's dependency checks on
 # by D681; v1.2 master spec 10). Each [[platform]] carries `exposure`:
 # - "exposed": full treatment (to-do items, per-CVE triage and acceptance).
@@ -562,7 +588,7 @@
 # one kept by neglect rather than by design: those get the full treatment,
 # and a CVE reaching the host is flagged whatever the class.
 schema = 1
-updated = 2026-12-09
+updated = 2026-12-21
 
 [stack]
 languages = ["Python 3.13", "POSIX shell", "Perl 5.40 (postgres brick: vault-post with core HTTP::Tiny, pgBadger, pgCluu; health-check brick: check_postgres, health-run; bastion brick: html-ids, and from 0.9.0 render-console, the fogbank CLI and pgBadger, on core JSON::PP)"]
@@ -571,9 +597,9 @@ runtime = ["Docker Engine 29 (swarm mode)", "s6-overlay 3.2", "cron 3.0pl1 (Debi
 base_image = ["debian:13-slim (Debian 13.8 trixie, debian@sha256:8aa5a7bf5a19, in every brick, all rebuilt --no-cache --pull 2026-12-09 for the v1.3 release gate)"]
 web = ["nginx 1.26 (Debian, bastion web front and health-check status page)", "fcgiwrap 1.1 with libfcgi 2.4.5 and spawn-fcgi 1.6 (Debian; bastion 0.9.0, the Fogbank console's form handler as www-data)"]
 privilege = ["sudo 1.9.16p2 (Debian; the bricks' sudo wrappers, and from bastion 0.9.0 the Fogbank request wrapper alone)"]
-data = ["PostgreSQL 19 (PGDG, server, client and libpq in every brick using one; TLS on from postgres 0.5.0, now 0.7.0)", "PostgreSQL 13.23 (PGDG, legacy engine from postgres 0.7.0, image 0.7.0-pg13; end of life, internal; libpq stays 19)", "pg_cron 1.6 (PGDG, both engines)", "pgaudit 19.0 (PGDG; 1.5.3 on 13)", "PgBouncer 1.26 (PGDG)"]
+data = ["PostgreSQL 19 (PGDG, server, client and libpq in every brick using one; TLS on from postgres 0.5.0, now 0.7.0)", "PostgreSQL 13.23 (PGDG, legacy engine from postgres 0.7.0, image 0.7.0-pg13; end of life, internal; libpq stays 19)", "pg_cron 1.6 (PGDG, both engines)", "pgaudit 19.0 (PGDG; 1.5.3 on 13)", "plpgsql_check 2.12 (PGDG, engine 19 only, from postgres 0.9.0)", "PgBouncer 1.26 (PGDG)"]
 monitoring = ["Prometheus 3.16", "postgres_exporter 0.21", "Grafana 13.3 (bundled Prometheus data source 13.2)", "pgwatch 6.2 (pgwatch brick, Prometheus sink)", "check_postgres 2.26 (Debian, health-check brick)", "pgBadger 13.4 (PGDG, postgres and bastion bricks)", "pgCluu 5.0 (PGDG, postgres brick)"]
-bricks = ["postgres 0.8.0 (engines 19 and 13)", "bastion 0.11.0", "prometheus 0.2.3", "postgres-exporter 0.2.2", "grafana 0.4.1", "scheduler 0.6.0", "pgbouncer 0.1.2", "api 0.1.1", "pgwatch 0.1.2", "health-check 0.1.1"]
+bricks = ["postgres 0.9.0 (engines 19 and 13)", "bastion 0.11.0", "prometheus 0.2.3", "postgres-exporter 0.3.0", "grafana 0.5.0", "scheduler 0.6.0", "pgbouncer 0.1.2", "api 0.1.1", "pgwatch 0.1.2", "health-check 0.1.1"]
 rendering = ["cmark-gfm 0.29 (Debian, bastion starter-pack page)"]
 clients = ["curl 8.14 (Debian; the bastion players' HTTP client from bastion 0.5.0, now 0.9.0, and in seven other bricks)"]
 tools = ["jq 1.7 (Debian; bastion 0.11.0, grafana 0.4.0, postgres-exporter 0.2.1)", "tmux 3.5 (Debian; bastion 0.11.0)"]
@@ -770,6 +796,12 @@ name = "pgaudit (PostgreSQL extension, postgres brick)"
 exposure = "internal"
 version = "19.0"
 source = "bricks/postgres/Dockerfile ARG PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 (PGDG postgresql-19-pgaudit, pinned and asserted by dpkg-query and pgaudit.so at build; v0.5 gate G5) in postgres 0.5.1 since v0.6 wave 4's G9.2 (image a7ba8baf3a3e, dpkg-query 2026-11-19; postgresql-18-pgaudit 18.0-3.pgdg13+2 on 18 before, spec D539). The release build, Depends postgresql-19 (>> 19.0); PGDG's 19~rc1 builds are never used. Writes DDL, WRITE and ROLE lines to the file log the players read and redacts passwords in role statements itself (password <REDACTED>); PostgreSQL's own statement logging does not, so the password sessions run with pgaudit.log and statement logging off. 19.0 logs differently from 18.0 (only a statement's own permission check, no inserted/updated columns against the SELECT grant, COPY row counts; the changes 18.1 brought on 18): the faults reading audit lines are re-checked on 19 by chunk 17c, a game-content matter, not a security one. No CPE exists on NVD (checked 2026-11-03), no OSV ecosystem (CVE-2025-23413 is F5's, not pgaudit's), no repository advisory (2026-11-19, G9.2 preflight). postgres 0.6.0 (v1.1 wave 1, 2026-11-24) keeps the pin. v1.2 wave 2 (dpkg-query 2026-12-03): postgres 0.7.0's 19 image keeps postgresql-19-pgaudit 19.0-1.pgdg13+1; its 13 image (92098b2af9e6) runs postgresql-13-pgaudit 1.5.3-2.pgdg13+1 (pgaudit's 1.5 branch for PostgreSQL 13; brick.yaml's 13 engine, PG_AUDIT_PACKAGE, G3's pin; `version` stays 19.0, the 13 build named here). No CPE, OSV Debian:13 pgaudit 0, no repository advisory on pgaudit/pgaudit (2026-12-03). v1.2 wave 3 (dpkg-query 2026-12-04): the 13+19 pair image (0effd1d18efe) carries both builds, postgresql-13-pgaudit 1.5.3-2.pgdg13+1 and postgresql-19-pgaudit 19.0-1.pgdg13+1 (pinned and asserted at build). Watch: github.com/pgaudit/pgaudit security advisories and releases, PGDG pgaudit-19 and pgaudit-1.5"
+
+[[platform]]
+name = "plpgsql_check (PostgreSQL extension, postgres brick, engine 19 only)"
+exposure = "internal"
+version = "2.12.1"
+source = "bricks/postgres/Dockerfile ARG PLPGSQL_CHECK_PACKAGE=2.12.1-1.pgdg13+1 for engine 19 (PGDG postgresql-19-plpgsql-check, pinned and asserted by dpkg-query and plpgsql_check.so at build; v1.4 G3, D902) in postgres 0.9.0 and 0.9.0-pg19 (image 974a239b9abf, dpkg-query 2026-12-21, G4); absent, asserted absent, from 0.9.0-pg13 and 0.9.0-pg13-19. Inert until a CREATE EXTENSION. No CPE on NVD (cve-watch cpe, 2026-12-21), no OSV ecosystem, no GitHub advisory (G3 and G4 lookups): documented, not checked. Class internal as pg_cron and pgaudit are (postgres brick, no published port); the extension is the nodes' own, not an exposed one's package."
 
 [[platform]]
 name = "cmark-gfm (bastion starter-pack page)"
