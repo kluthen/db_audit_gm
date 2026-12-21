@@ -119,5 +119,5 @@ The scenario's GM notes retain a watch note for delayed evaluations.
 
 The gate evidence and replay fix are merged into `dev` at `bdf1217f`,
 which also retains D904 (`vet-noshow-calls`). The separate Aldermoor
-test is outside this release gate. Publishing `main` and tagging v1.3
-have not yet been done.
+test is outside this release gate. `main` was published from `dev`
+`bd4abfe8` as `0d35d0df` and tagged v1.3 on 2026-12-20.
