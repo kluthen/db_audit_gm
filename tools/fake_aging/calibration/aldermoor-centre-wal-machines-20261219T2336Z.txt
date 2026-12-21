@@ -1,0 +1,7 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre wal --node machines --playground noshow-real --from-mark --record wal-machines
+commit: bdf1217f
+start: 2026-12-19T23:36:07Z
+wall time: 1 s
+
+machines: wal_bytes 153727760 at 2026-12-19T23:15:49Z to 154694460 at 2026-12-19T23:36:07Z (20.3 min)
+bytes_per_hour: 2856497

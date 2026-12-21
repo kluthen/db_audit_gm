@@ -1,0 +1,48 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre keys --node interfaces --playground noshow-real --since 2026-12-19T12:11:22Z --until 2026-12-19T13:15:00Z --record keys-interfaces
+commit: bdf1217f
+start: 2026-12-19T23:15:56Z
+wall time: 1 s
+
+node interfaces; key lines 2026-12-19T12:11:22Z to 2026-12-19T13:15:00Z
+key                            min   calls errors  share    p50 s  hold s   median sigma
+bookings.book-requests          63      63      0  0.000   0.2264     0.0   0.2260     -
+bookings.cancel-deceased        63      63      0  0.000   0.2254     0.0   0.2250     -
+bookings.check-in               63      63      0  0.000   0.2272     0.0   0.2268     -
+exchanges.sync                  12      12      0  0.000   0.8624     0.0   0.8620     -
+imaging.fetch                   12      12      0  0.000   0.9103     0.0   0.9099     -
+imaging.post                    63      63      0  0.000   0.2170     0.0   0.2166     -
+lab-orders.fetch                12      12      0  0.000   0.8136     0.0   0.8133     -
+lab-orders.fetch/api            12      12      0  0.000   0.0961     0.0   0.0958     -
+lab-orders.post                 63      63      0  0.000   0.1251     0.0   0.1247     -
+messages.notices                12      12      0  0.000   0.8086     0.0   0.8083     -
+messages.send                   63      63      0  0.000   0.1255     0.0   0.1251     -
+messages.send/partner            7      10      0  0.000   0.0661     0.0   0.0657  1.36
+notify.escalate                  4       4      0  0.000   0.9063     0.0   0.9059     -
+notify.lab                      12      12      0  0.000   0.7160     0.0   0.7157     -
+notify.vet                      12      12      0  0.000   0.7176     0.0   0.7172     -
+portal.identity                 12      12      0  0.000   0.9217     0.0   0.9213     -
+portal.records                  12      12      0  0.000   0.9133     0.0   0.9130     -
+portal.results                  12      12      0  0.000   0.9914     0.0   0.9910     -
+practice-results.deliver        63      63      0  0.000   0.1320     0.0   0.1316     -
+send-outs.chase                  4       4      0  0.000   0.7560     0.0   0.7557     -
+service-times.yaml keys (median/sigma, seconds):
+  bookings.book-requests: {median: 0.23, sigma: 0}
+  bookings.cancel-deceased: {median: 0.23, sigma: 0}
+  bookings.check-in: {median: 0.23, sigma: 0}
+  exchanges.sync: {median: 0.86, sigma: 0}
+  imaging.fetch: {median: 0.91, sigma: 0}
+  imaging.post: {median: 0.22, sigma: 0}
+  lab-orders.fetch: {median: 0.81, sigma: 0}
+  lab-orders.fetch/api: {median: 0.096, sigma: 0}
+  lab-orders.post: {median: 0.12, sigma: 0}
+  messages.notices: {median: 0.81, sigma: 0}
+  messages.send: {median: 0.13, sigma: 0}
+  messages.send/partner: {median: 0.066, sigma: 1.4}
+  notify.escalate: {median: 0.91, sigma: 0}
+  notify.lab: {median: 0.72, sigma: 0}
+  notify.vet: {median: 0.72, sigma: 0}
+  portal.identity: {median: 0.92, sigma: 0}
+  portal.records: {median: 0.91, sigma: 0}
+  portal.results: {median: 0.99, sigma: 0}
+  practice-results.deliver: {median: 0.13, sigma: 0}
+  send-outs.chase: {median: 0.76, sigma: 0}

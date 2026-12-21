@@ -1,0 +1,32 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre keys --node lis --playground noshow-real --since 2026-12-19T12:11:22Z --until 2026-12-19T13:15:00Z --record keys-lis
+commit: bdf1217f
+start: 2026-12-19T23:15:54Z
+wall time: 1 s
+
+node lis; key lines 2026-12-19T12:11:22Z to 2026-12-19T13:15:00Z
+key                            min   calls errors  share    p50 s  hold s   median sigma
+lab.add-on                      63       0      0  0.000        -     0.0        -     -
+lab.amend                       63       0      0  0.000        -     0.0        -     -
+lab.analyser.run                63       0      0  0.000        -     0.0        -     -
+lab.bench.result                63       0      0  0.000        -     0.0        -     -
+lab.courier.receive             63       0      0  0.000        -     0.0        -     -
+lab.critical.call               63       6      0  0.000   0.0134     0.0   0.0130     -
+lab.identity                    63      63      0  0.000   0.0113     0.0   0.0109     -
+lab.notify                      63       2      0  0.000   0.0104     0.0   0.0100     -
+lab.order.view                  63       5      0  0.000   0.0040     0.0   0.0036  0.22
+lab.orders.cancel               63       0      0  0.000        -     0.0        -     -
+lab.qc.rerun                    63       4      0  0.000   0.0033     0.0   0.0029     -
+lab.release.urgent              63      10      0  0.000   0.0072     0.0   0.0068     -
+lab.samples.receive             63      15      0  0.000   0.0042     0.0   0.0038     -
+lab.validate.technical          63       3      0  0.000   0.0372     0.0   0.0368     -
+lab.worklist                    63       3      0  0.000   0.0043     0.0   0.0039     -
+service-times.yaml keys (median/sigma, seconds):
+  lab.critical.call: {median: 0.013, sigma: 0}
+  lab.identity: {median: 0.011, sigma: 0}
+  lab.notify: {median: 0.0100, sigma: 0}
+  lab.order.view: {median: 0.0036, sigma: 0.22}
+  lab.qc.rerun: {median: 0.0029, sigma: 0}
+  lab.release.urgent: {median: 0.0068, sigma: 0}
+  lab.samples.receive: {median: 0.0038, sigma: 0}
+  lab.validate.technical: {median: 0.037, sigma: 0}
+  lab.worklist: {median: 0.0039, sigma: 0}

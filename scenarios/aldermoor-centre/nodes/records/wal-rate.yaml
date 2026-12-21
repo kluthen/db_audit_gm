@@ -1,0 +1,15 @@
+# The WAL rate of node records (v0.6 master spec 9.9 fix 4; capture W2 item 11,
+# W3 item 10): gmctl clean-restart pads a fake game's WAL to a day's worth,
+# 24 times bytes_per_hour. Beside the node's seed files, never mapped into
+# it. Not scaled to the day's mean: the measured rate as it stands
+# (ISS-011).
+source: >-
+  the real-aging test of purpose vet-noshow-calls (playground noshow-real,
+  game aldermoor-cosk46, dev bdf1217f, armenelos and the VPS, 2026-12-19 to
+  20), tools/fake_aging/calibration/aldermoor-centre-wal-records-20261219T2336Z.txt:
+  pg_stat_wal.wal_bytes 464678027 at 23:15:48Z to 466400693 at 23:36:06Z, 20.3 minutes
+  of the scenario's load about 11 hours after its start (T0 12:11:22Z), at
+  09:15 to 09:36 company time (UTC+10) on a Sunday, the data load and the
+  plantings excluded; measured, not scaled to the day's mean, one window
+  only
+bytes_per_hour: 5090282    # WAL the node writes in an hour at the scenario's load, measured in one 20-minute window

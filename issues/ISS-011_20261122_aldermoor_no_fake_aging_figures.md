@@ -4,7 +4,7 @@
 **Ref:** `ISS-011`
 **Date:** 2026-11-22
 **Severity:** Low
-**Status:** Open
+**Status:** In Progress
 **Target:** later, before aldermoor-centre is next played fake (not this week: it is not one of the junior week's scenarios)
 **Component:** `scenarios/aldermoor-centre/nodes/`
 **Affects:** `tools/gm/fill.py` (`gmctl fill`), `tools/gm/cleanrestart.py` (`gmctl clean-restart`), `scenarios/aldermoor-centre/README.md` ("Fake aging", "Measured figures"), `tools/fake_aging/calibration/`
@@ -119,7 +119,45 @@ all eleven files, and a short fake game of the clinic sets up
 
 ## Extra data
 
-None.
+### Progress, 2026-12-21: WAL rates written, service times still short
+
+The real-aging test of purpose vet-noshow-calls (`aldermoor-cosk46`, dev
+bdf1217f, playground `noshow-real`, T0 2026-12-19T12:11:22Z, torn down
+2026-12-20T07:15Z) recorded eleven files under
+`tools/fake_aging/calibration/`
+(`aldermoor-centre-keys-<node>-20261219T2315Z.txt`, `-2316Z` for
+partners-backend, and `aldermoor-centre-wal-<node>-20261219T2336Z.txt`).
+
+- **WAL rates: done.** The four `nodes/<node>/wal-rate.yaml` (records
+  5090282, lab 1053365, machines 2856497, partners-db 776317 bytes an
+  hour) are written from a single 20-minute window, 23:15 to 23:36Z (09:15
+  to 09:36 company time, a Sunday). They are not scaled to the day's mean
+  as skerrow-ferries-cloud's are, and each `source:` says so.
+- **Service times: not written.** The key records cover only the load's
+  first 63 minutes (`--since` T0 `--until` 13:15Z), so most keys that run
+  at set hours or rarely had no call. `gmctl fill` needs 155 keys over the
+  seven nodes; 65 are measured. A partial file would make the scenario
+  document read "present" while fill still refuses, so none is written:
+
+  | node | keys fill needs | measured | missing |
+  |---|---|---|---|
+  | pms | 48 | 9 | 39 |
+  | lis | 19 | 9 | 10 |
+  | ward | 6 | 3 | 3 (`ward.care`, `ward.disinfect`, `ward.feed`) |
+  | equipment | 24 | 13 | 11 |
+  | interfaces | 22 | 18 | 4 (`archive.ship`, `exchanges.chase`, `messages.reminders`, `send-outs.send`) |
+  | backoffice | 16 | 0 | 16 (jobs only: `noshow.*`, `meds.*`, `amu.*`, `charges.*`, `figures.*`, `worktime.*`, `notify.copy`) |
+  | partners-backend | 21 | 13 | 8 |
+
+  The missing names per node come from `fill.schedule_keys` (the node's
+  `schedule.yaml` and `jobs.yaml`) set against each record's
+  "service-times.yaml keys" block.
+
+What remains: a real run whose key window covers a whole company day,
+`calibrate.py keys --since T0` with no early `--until`, recorded before
+teardown. Then backoffice's jobs, moved into the window as skerrow's
+settlement jobs were (run A), or timed with psql (D578). Then the seven
+`service-times.yaml` files, and the short fake game of the Test entry.
 
 ---
 
@@ -135,3 +173,8 @@ None.
 ## Change log
 
 - **2026-11-22**: filed.
+- **2026-12-21**: In Progress. The 2026-12-19 real-aging test's records
+  are committed, along with the four `wal-rate.yaml` files and the scenario
+  document's "Measured figures" line. The seven `service-times.yaml` files
+  are not written: only 65 of the 155 keys fill needs were measured (see
+  "Progress").

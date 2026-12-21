@@ -1,0 +1,42 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre keys --node partners-backend --playground noshow-real --since 2026-12-19T12:11:22Z --until 2026-12-19T13:15:00Z --record keys-partners-backend
+commit: bdf1217f
+start: 2026-12-19T23:16:00Z
+wall time: 3 s
+
+node partners-backend; key lines 2026-12-19T12:11:22Z to 2026-12-19T13:15:00Z
+key                            min   calls errors  share    p50 s  hold s   median sigma
+authority.normal                63      63      0  0.000   0.0082     0.0   0.0078     -
+centres.normal                  63      63      0  0.000   0.0080     0.0   0.0076     -
+centres.request.abroad          63       0      0  0.000        -     0.0        -     -
+centres.request.central         63       0      0  0.000        -     0.0        -     -
+centres.request.south           63       0      0  0.000        -     0.0        -     -
+centres.tick.abroad             63      12      0  0.000   0.0410     0.0   0.0406     -
+centres.tick.central            63      12      0  0.000   0.0480     0.0   0.0476     -
+centres.tick.south              63      12      0  0.000   0.0438     0.0   0.0434     -
+coldstore.normal                63      63      0  0.000   0.0079     0.0   0.0075     -
+headoffice.normal               63      63      0  0.000   0.0080     0.0   0.0076     -
+messaging.normal                63      63      0  0.000   0.0080     0.0   0.0076     -
+owners.activate                 63       2      0  0.000   0.0779     0.0   0.0775     -
+owners.close                    63       0      0  0.000        -     0.0        -     -
+owners.keeper                   63       0      0  0.000        -     0.0        -     -
+owners.reset                    63       0      0  0.000        -     0.0        -     -
+owners.unsubscribe              63       1      0  0.000   0.3773     0.0   0.3769     -
+owners.visit                    63       8      0  0.000   0.2180     0.0   0.2176  0.49
+practices.normal                63      63      0  0.000   0.0082     0.0   0.0078     -
+practices.order                 63       0      0  0.000        -     0.0        -     -
+xlab.answer                     63       0      0  0.000        -     0.0        -     -
+xlab.normal                     63      63      0  0.000   0.0079     0.0   0.0075     -
+service-times.yaml keys (median/sigma, seconds):
+  authority.normal: {median: 0.0078, sigma: 0}
+  centres.normal: {median: 0.0076, sigma: 0}
+  centres.tick.abroad: {median: 0.041, sigma: 0}
+  centres.tick.central: {median: 0.048, sigma: 0}
+  centres.tick.south: {median: 0.043, sigma: 0}
+  coldstore.normal: {median: 0.0075, sigma: 0}
+  headoffice.normal: {median: 0.0076, sigma: 0}
+  messaging.normal: {median: 0.0076, sigma: 0}
+  owners.activate: {median: 0.078, sigma: 0}
+  owners.unsubscribe: {median: 0.38, sigma: 0}
+  owners.visit: {median: 0.22, sigma: 0.49}
+  practices.normal: {median: 0.0078, sigma: 0}
+  xlab.normal: {median: 0.0075, sigma: 0}

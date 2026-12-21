@@ -1,0 +1,62 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre keys --node pms --playground noshow-real --since 2026-12-19T12:11:22Z --until 2026-12-19T13:15:00Z --record keys-pms
+commit: bdf1217f
+start: 2026-12-19T23:15:53Z
+wall time: 1 s
+
+node pms; key lines 2026-12-19T12:11:22Z to 2026-12-19T13:15:00Z
+key                            min   calls errors  share    p50 s  hold s   median sigma
+alerts.record                   63       0      0  0.000        -     0.0        -     -
+animals.file                    63       0      0  0.000        -     0.0        -     -
+animals.register                63       0      0  0.000        -     0.0        -     -
+consultations.close             63      42      0  0.000   0.0074     0.0   0.0070     -
+consultations.emergency         63       0      0  0.000        -     0.0        -     -
+consultations.herd-visit        63       0      0  0.000        -     0.0        -     -
+consultations.sign              63       0      0  0.000        -     0.0        -     -
+consultations.ward              63       0      0  0.000        -     0.0        -     -
+exchanges.decide                63       0      0  0.000        -     0.0        -     -
+exchanges.report                63       0      0  0.000        -     0.0        -     -
+exchanges.request               63       0      0  0.000        -     0.0        -     -
+housing.fast                    63       0      0  0.000        -     0.0        -     -
+housing.move                    63       0      0  0.000        -     0.0        -     -
+housing.place                   63       6      0  0.000   0.0029     0.0   0.0024     -
+housing.release                 63       6      0  0.000   0.0025     0.0   0.0021     -
+housing.stay-log                63       0      0  0.000        -     0.0        -     -
+housing.ward-view               63      12      0  0.000   0.0063     0.0   0.0059     -
+owners.register                 63       0      0  0.000        -     0.0        -     -
+ownerships.transfer             63       0      0  0.000        -     0.0        -     -
+portal.desk-consent             63       0      0  0.000        -     0.0        -     -
+referrals.accept                63       0      0  0.000        -     0.0        -     -
+referrals.close                 63       0      0  0.000        -     0.0        -     -
+referrals.receive               63       0      0  0.000        -     0.0        -     -
+requests.cancel                 63       0      0  0.000        -     0.0        -     -
+requests.pending                63       0      0  0.000        -     0.0        -     -
+sched.absences.record           63       0      0  0.000        -     0.0        -     -
+sched.agenda.day                63       0      0  0.000        -     0.0        -     -
+sched.bookings.arrive           63      42      0  0.000   0.0011     0.0   0.0007     -
+sched.bookings.cancel           63       0      0  0.000        -     0.0        -     -
+sched.bookings.make             63       0      0  0.000        -     0.0        -     -
+sched.bookings.move             63       0      0  0.000        -     0.0        -     -
+sched.bookings.no-show          63      10      0  0.000   0.0076     0.0   0.0072     -
+sched.enrolments.cancel         63       0      0  0.000        -     0.0        -     -
+sched.rota.week                 63       0      0  0.000        -     0.0        -     -
+sched.sessions.attend           63       0      0  0.000        -     0.0        -     -
+sched.sessions.close            63       0      0  0.000        -     0.0        -     -
+sched.sessions.open             63       0      0  0.000        -     0.0        -     -
+sched.shifts.clock              63      31      0  0.000   0.0096     0.0   0.0092     -
+sched.slots.find                63       0      0  0.000        -     0.0        -     -
+sched.surgery.plan              63       0      0  0.000        -     0.0        -     -
+sched.theatre.board             63       6      0  0.000   0.0023     0.0   0.0019     -
+sched.trainees.enrol            63       0      0  0.000        -     0.0        -     -
+stays.admit                     63       0      0  0.000        -     0.0        -     -
+stays.discharge                 63       0      0  0.000        -     0.0        -     -
+wards.list                      63      12      0  0.000   0.0020     0.0   0.0016     -
+service-times.yaml keys (median/sigma, seconds):
+  consultations.close: {median: 0.0070, sigma: 0}
+  housing.place: {median: 0.0024, sigma: 0}
+  housing.release: {median: 0.0021, sigma: 0}
+  housing.ward-view: {median: 0.0059, sigma: 0}
+  sched.bookings.arrive: {median: 0.00070, sigma: 0}
+  sched.bookings.no-show: {median: 0.0072, sigma: 0}
+  sched.shifts.clock: {median: 0.0092, sigma: 0}
+  sched.theatre.board: {median: 0.0019, sigma: 0}
+  wards.list: {median: 0.0016, sigma: 0}

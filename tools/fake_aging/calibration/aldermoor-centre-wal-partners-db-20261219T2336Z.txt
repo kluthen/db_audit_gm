@@ -1,0 +1,7 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre wal --node partners-db --playground noshow-real --from-mark --record wal-partners-db
+commit: bdf1217f
+start: 2026-12-19T23:36:07Z
+wall time: 5 s
+
+partners-db: wal_bytes 34561177 at 2026-12-19T23:15:53Z to 34824169 at 2026-12-19T23:36:13Z (20.3 min)
+bytes_per_hour: 776317

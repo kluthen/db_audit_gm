@@ -1,0 +1,47 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre keys --node equipment --playground noshow-real --since 2026-12-19T12:11:22Z --until 2026-12-19T13:15:00Z --record keys-equipment
+commit: bdf1217f
+start: 2026-12-19T23:15:55Z
+wall time: 1 s
+
+node equipment; key lines 2026-12-19T12:11:22Z to 2026-12-19T13:15:00Z
+key                            min   calls errors  share    p50 s  hold s   median sigma
+biomed.dashboard                63       0      0  0.000        -     0.0        -     -
+biomed.events                   63       1      0  0.000   0.0151     0.0   0.0147     -
+biomed.events.ack               63       0      0  0.000        -     0.0        -     -
+biomed.maintenance              63       0      0  0.000        -     0.0        -     -
+biomed.readings                 63      63      0  0.000   0.0032     0.0   0.0028     -
+mach.census                     12      12      0  0.000   0.0190     0.0   0.0186     -
+mach.census/clinic              12      12      0  0.000   0.0045     0.0   0.0041     -
+mach.identity                   63      63      0  0.000   0.0117     0.0   0.0113     -
+pacs.mwl.query                  63     126      0  0.000   0.0012     0.0   0.0008  0.18
+pacs.report.addendum            63       0      0  0.000        -     0.0        -     -
+pacs.report.final               63       0      0  0.000        -     0.0        -     -
+pacs.report.preliminary         63       4      0  0.000   0.0032     0.0   0.0027     -
+pacs.study.acquire              63       0      0  0.000        -     0.0        -     -
+pacs.study.reconcile            63       0      0  0.000        -     0.0        -     -
+pacs.study.unscheduled          63       0      0  0.000        -     0.0        -     -
+pacs.viewer.open                63       0      0  0.000        -     0.0        -     -
+pacs.worklist.cancel            63       0      0  0.000        -     0.0        -     -
+pacs.worklist.schedule          63      10      0  0.000   0.0017     0.0   0.0013     -
+vitals.alarm                    63       1      0  0.000   0.0111     0.0   0.0107     -
+vitals.alarm.ack                63      21      0  0.000   0.0017     0.0   0.0013     -
+vitals.anaesthesia.end          63       6      0  0.000   0.0016     0.0   0.0012     -
+vitals.anaesthesia.start        63       0      0  0.000        -     0.0        -     -
+vitals.chart                    12      12      0  0.000   0.0043     0.0   0.0039     -
+vitals.sample                   63     378      0  0.000   0.0029     0.0   0.0025  0.27
+vitals.station                  63      63      0  0.000   0.0023     0.0   0.0019     -
+service-times.yaml keys (median/sigma, seconds):
+  biomed.events: {median: 0.015, sigma: 0}
+  biomed.readings: {median: 0.0028, sigma: 0}
+  mach.census: {median: 0.019, sigma: 0}
+  mach.census/clinic: {median: 0.0041, sigma: 0}
+  mach.identity: {median: 0.011, sigma: 0}
+  pacs.mwl.query: {median: 0.00080, sigma: 0.18}
+  pacs.report.preliminary: {median: 0.0027, sigma: 0}
+  pacs.worklist.schedule: {median: 0.0013, sigma: 0}
+  vitals.alarm: {median: 0.011, sigma: 0}
+  vitals.alarm.ack: {median: 0.0013, sigma: 0}
+  vitals.anaesthesia.end: {median: 0.0012, sigma: 0}
+  vitals.chart: {median: 0.0039, sigma: 0}
+  vitals.sample: {median: 0.0025, sigma: 0.27}
+  vitals.station: {median: 0.0019, sigma: 0}

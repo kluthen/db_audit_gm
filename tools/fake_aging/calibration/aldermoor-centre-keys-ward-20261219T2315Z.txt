@@ -1,0 +1,17 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre keys --node ward --playground noshow-real --since 2026-12-19T12:11:22Z --until 2026-12-19T13:15:00Z --record keys-ward
+commit: bdf1217f
+start: 2026-12-19T23:15:55Z
+wall time: 1 s
+
+node ward; key lines 2026-12-19T12:11:22Z to 2026-12-19T13:15:00Z
+key                            min   calls errors  share    p50 s  hold s   median sigma
+ward.board                      63    4032      0  0.000   0.0049     0.0   0.0045  0.09
+ward.board-loop                 63    3780      0  0.000   0.0050     0.0   0.0046  0.08
+ward.care                       63       0      0  0.000        -     0.0        -     -
+ward.check                      63      11      0  0.000   0.0040     0.0   0.0036  0.47
+ward.disinfect                  63       0      0  0.000        -     0.0        -     -
+ward.feed                       63       0      0  0.000        -     0.0        -     -
+service-times.yaml keys (median/sigma, seconds):
+  ward.board: {median: 0.0045, sigma: 0.094}
+  ward.board-loop: {median: 0.0046, sigma: 0.081}
+  ward.check: {median: 0.0036, sigma: 0.47}

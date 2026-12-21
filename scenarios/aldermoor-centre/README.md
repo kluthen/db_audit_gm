@@ -1786,11 +1786,9 @@ bastion, the starter pack or a handout.
   `gmctl fill` refuses; `nodes/interfaces/service-times.yaml` missing:
   `gmctl fill` refuses; `nodes/backoffice/service-times.yaml` missing:
   `gmctl fill` refuses; `nodes/partners-backend/service-times.yaml`
-  missing: `gmctl fill` refuses; `nodes/records/wal-rate.yaml` missing:
-  `gmctl clean-restart` refuses; `nodes/lab/wal-rate.yaml` missing:
-  `gmctl clean-restart` refuses; `nodes/machines/wal-rate.yaml` missing:
-  `gmctl clean-restart` refuses; `nodes/partners-db/wal-rate.yaml`
-  missing: `gmctl clean-restart` refuses.
+  missing: `gmctl fill` refuses; `nodes/records/wal-rate.yaml` present;
+  `nodes/lab/wal-rate.yaml` present; `nodes/machines/wal-rate.yaml`
+  present; `nodes/partners-db/wal-rate.yaml` present.
 
 ### Limits that touch its evidence
 

@@ -106,6 +106,16 @@ G13 run 1: `load-data` 1671 s. Run 2: 1652 s. Coherence 27/27 both times. The
 composed load-only fixture (`fixture-clinic-load`) takes 903–908 s on one
 host.
 
+2026-12-19, the real-aging test of purpose vet-noshow-calls
+(`aldermoor-cosk46`, dev bdf1217f, armenelos + VPS, playground
+`noshow-real`): `load-data` 11:45:53Z to 12:11:12Z, 1519 s (25 min 19 s),
+exit 0, coherence 27/27. Lab's server log
+(`postgresql-2026-12-19_114508.log`) holds 63 `vault-post` HTTP 503 lines,
+all before T0 (12:11:22Z), none after; records and machines hold none.
+The outage is still there, slightly shorter than G13's 66. The logs stay
+in the local collection folder `evening-run-2026-12-17/aldermoor/`
+(`19-post-maintenance-load-time.txt`, `19-post-maintenance-vault-503s.log`).
+
 ---
 
 ## References
@@ -119,3 +129,6 @@ host.
 ## Change log
 
 - **2026-11-14**: filed.
+- **2026-12-21**: measured again in the 2026-12-19 aldermoor real-aging
+  test: load-data 1519 s; 63 vault-post 503s, all before T0. Unchanged in
+  kind; still open.

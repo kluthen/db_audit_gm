@@ -1,0 +1,8 @@
+command: tools/fake_aging/calibrate.py scenarios/aldermoor-centre keys --node backoffice --playground noshow-real --since 2026-12-19T12:11:22Z --until 2026-12-19T13:15:00Z --record keys-backoffice
+commit: bdf1217f
+start: 2026-12-19T23:15:56Z
+wall time: 3 s
+
+node backoffice; key lines 2026-12-19T12:11:22Z to 2026-12-19T13:15:00Z
+key                            min   calls errors  share    p50 s  hold s   median sigma
+service-times.yaml keys (median/sigma, seconds):

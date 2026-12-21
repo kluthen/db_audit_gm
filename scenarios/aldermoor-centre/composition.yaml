@@ -29,3 +29,4 @@ scale:
 order: [vet-core, vet-housing, vet-scheduling, vet-lab, vet-machinery, vet-portal]
 derive:
   - {domain: vet-portal, after: [vet-core, vet-lab], reason: "the portal copies the signed record and the released results, read through gm_src_vet_core and gm_src_vet_lab (spec D404)"}
+coherence: {run_at: '2026-12-19T12:09:44Z', result: pass}
