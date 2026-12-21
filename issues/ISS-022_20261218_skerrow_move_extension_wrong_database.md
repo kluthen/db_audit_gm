@@ -4,7 +4,7 @@
 **Ref:** `ISS-022`
 **Date:** 2026-12-18
 **Severity:** High
-**Status:** Open
+**Status:** Resolved
 **Component:** `scenarios/skerrow-ferries-repatriation/scenario.yaml`
 **Affects:** The move's extension check, dump-and-restore play, and release gate step 3.
 **Seen on:** `3088b221`, real-aged Skerrow release-gate play on armenelos, PostgreSQL 19.
@@ -65,3 +65,4 @@ Live `pg_extension` reads showed `pg_stat_statements` in source `postgres`, abse
 
 - **2026-12-18**: filed from the real-aged release-gate play.
 - **2026-12-18**: verified the fix on a fresh PostgreSQL 19 stack (`skerrow-ferries-repatriati-nkrlvb`). Source `ferries` had `pg_stat_statements` 1.13. The sealed target check failed before the copy and passed after `pg_dump -Fc` and `pg_restore`, with matching counts and a matching digest of all 120,000 booking IDs. This replay covered the extension carry-over only.
+- **2026-12-21**: Resolved by `1c313d12` (merged into dev via `bdf1217f`): `data/bookings.sql` now runs `\connect ferries` then `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;`, the database the sealed `checks/move-extensions.sh` judges. Covered by `tools/tests/test_skerrow_repatriation_seed.py` (passes, as does `tools.tests.test_changes`); the seed's sha256 in `gm/network-overview.yaml` matches the file. `skerrow-ferries-cloud` has no move extension check and is unaffected. The 2026-12-18 replay confirmed the carry-over on a live stack.
