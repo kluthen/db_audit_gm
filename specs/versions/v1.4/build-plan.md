@@ -1,7 +1,7 @@
 # v1.4 — Build plan
 
 Status: v1 (2026-12-09): written from the approved master spec (spec
-D900–D903); awaiting the owner's approval (G1).
+D900–D903); approved by the owner 2026-12-21 (G1).
 
 Written from [master-spec.md](master-spec.md), [access-model.md](access-model.md)
 and [trap-catalogue.md](trap-catalogue.md) as approved at `v1.4-spec`
@@ -49,7 +49,7 @@ beside it, is the driver's.
 
 | Gate | What | Cleared by | Blocks | Status |
 |---|---|---|---|---|
-| G1 | This plan approved | the owner | every chunk | open |
+| G1 | This plan approved | the owner | every chunk | done (2026-12-21, the owner: "start working on v1.4") |
 | G2 | The master spec, access model and trap catalogue approved; O381, O382 settled | the owner | G1 | done (2026-12-09, spec D900–D902) |
 | G3 | Dependency preflights: `postgresql-19-plpgsql-check` 2.11.1-1.pgdg13+1 clear, no new package (done 2026-12-09, spec D903); 2.12.1 checked at chunk 2's start if the trixie index then carries it; whatever the exporter's query carrier adds, at chunk 4's start, only if it adds a package or flag-bearing binary | security-advisor, called by the driver | chunk 2's pin; chunk 4 if its carrier adds a dependency | open (2.11.1 done) |
 | G4 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.9.0 on 19 and 13 and the pair, `postgres-exporter` and `grafana` at wave 1; any image a later wave rebuilds): plpgsql_check at its pin on 19 only, no other new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date; a finding that needs accepting goes to the owner before the merge | security-advisor, called by the driver; the owner for an acceptance | each wave's merge | open |
@@ -60,7 +60,7 @@ beside it, is the driver's.
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 2, 1, 4 | G1; v1.3 released into `dev` | planned |
+| 1 | 2, 1, 4 | G1; v1.3 released into `dev` | in progress (v1.4-w1 from `dev` 5620782d) |
 | 2 | 5, 6, 3 | wave 1 | planned |
 | 3 | 7, 8, 9 | wave 2; its gate is G5 | planned |
 
