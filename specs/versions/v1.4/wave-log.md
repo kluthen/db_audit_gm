@@ -81,3 +81,39 @@ The driver's execution record for [build-plan.md](build-plan.md).
   composed-load tests are in `test_coherence.py`. No Docker run (fake
   `exec_node`): the live load is the wave gate's. Figures: 1 agents, 46 tool calls, 2.8M tokens in / 22k out, max context 82k, $0.69 at API prices.
 - **All wave 1 chunks merged.** Wave gate next.
+
+### Wave 1 gate (2026-12-21, ~12:30–15:30 UTC, armenelos, under the lock)
+
+All items pass; one fix, **cfd0c5fa** (test bug, traced to v0.5 chunk
+3a): the postgres stack test grepped `docker service logs` for db2's
+initdb line after a forced update had replaced the container; it now
+reads the first container's log before the update. No behaviour change.
+
+| Item | Result | Time |
+|---|---|---|
+| Unit suite | 2424 OK, 26 skipped | 655 s |
+| Scheduler units | 145 OK | 259 s |
+| `sh -n` / `perl -c` / `py_compile` | 367+ / 6+ / 525, clean | — |
+| postgres 0.9.0 stack, 19 / 13 / pair | 507 / 380 / 382 PASS, 0 FAIL | ~11 min each |
+| postgres-exporter 0.3.0 stack | 123 PASS | 320 s |
+| grafana 0.5.0 stack | 139 PASS | 274 s |
+| fault-engines 19 (3 runs) | 24 passed | 378 + 658 + 778 s |
+| fault-engines 13 (3 runs) | 24 passed | 449 + 784 + 1049 s |
+| managed / provider / request stack | 107 / 37 / 28 PASS | 444 / 258 / 292 s |
+| provider-faults-test | 28 PASS | 931 s |
+| panel stack | 42 PASS, press median 5017 ms | 397 s |
+| smoke `bookshop-new-server` | 19/19 | 22 s |
+
+- **Live panel check** (`v14test-live`, 19 with `monitoring plpgsql`,
+  `track_functions=pl`, `FUNCTION_STATS=on`): Grafana panel 6 returned
+  `public.gmlive_fn(x integer)`; panel 7 both wait events and the SLRU
+  rate (zeros, none waiting). Live composed load of a module file left
+  to wave 2 (no material exists before chunk 5).
+- **Registers/overviews:** not regenerated: their bodies read nothing
+  the pin bumps changed; `load_scenario` checks every digest and passes
+  on all 10 scenarios; fixtures pass in the suite.
+- **Image sizes:** postgres 0.9.0 (19) 291 MB (0.8.0: 290; plpgsql_check
+  ≈1 MB), pg13 458 MB and pair 487 MB (unchanged); postgres-exporter
+  0.3.0 176 MB, grafana 0.5.0 855 MB (unchanged).
+- Next: architect's structural review; G4 (security-advisor's
+  post-change check, `.tech`).
