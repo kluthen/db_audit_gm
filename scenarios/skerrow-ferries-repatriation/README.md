@@ -87,7 +87,7 @@ The story as the players read it: `player/story.md`.
 | `bookings-home` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
 | `booking-app` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
 | `prometheus` | `prometheus` 0.2.3 | monitoring | yes | backend | report-only |
-| `exporter` | `postgres-exporter` 0.2.2 | monitoring | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
 
@@ -277,7 +277,7 @@ No knobs.
 
 #### Node `exporter`
 
-- **Brick**: `postgres-exporter`, version 0.2.2 (pinned).
+- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The office's PostgreSQL exporter, set up after last

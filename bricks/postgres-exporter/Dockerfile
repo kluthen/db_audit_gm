@@ -3,7 +3,7 @@
 # Generic image: no scenario content. The seed file (the database's address,
 # the user, the extra collectors) and the secrets arrive at run time at the
 # fixed paths declared in brick.yaml.
-# Build:  docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2 bricks/postgres-exporter
+# Build:  docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
 # Architecture: x86_64 only (the s6-overlay and postgres_exporter archives below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -71,7 +71,11 @@ RUN set -eux; \
     grep -qx database /usr/local/lib/gm/exporter-collectors; \
     # exporter-conf passes the data source as flags (0.21 deprecates the variables)
     /usr/local/bin/postgres_exporter --help 2>&1 | grep -q -- '--datasource.uri='; \
-    /usr/local/bin/postgres_exporter --help 2>&1 | grep -q -- '--datasource.pass-file='
+    /usr/local/bin/postgres_exporter --help 2>&1 | grep -q -- '--datasource.pass-file='; \
+    # exporter-conf's FUNCTION_STATS=on passes queries-functions.yaml as the
+    # custom-query file (v1.4 capture W1 1.5); a release that drops the flag
+    # fails the build, and the carrier is then a plan revision
+    /usr/local/bin/postgres_exporter --help 2>&1 | grep -q -- '--extend.query-path='
 
 # Accounts: `exporter` runs the server and is the only account, with root,
 # that reads the monitoring password; `player` (SSH by key only) is in
@@ -112,7 +116,7 @@ RUN set -eux; \
         /etc/s6-overlay/s6-rc.d/postgres-exporter/run /etc/s6-overlay/s6-rc.d/postgres-exporter/finish \
         /etc/s6-overlay/s6-rc.d/sshd/run; \
     chmod 0644 /etc/ssh/sshd_config /etc/motd /usr/local/lib/gm/exporter-collectors \
-        /usr/local/lib/gm/postgres_exporter.yml; \
+        /usr/local/lib/gm/postgres_exporter.yml /usr/local/lib/gm/queries-functions.yaml; \
     chmod 0440 /etc/sudoers.d/gm-player; \
     visudo -c; \
     # brick.yaml `receives`: each command on an s6 service's PATH

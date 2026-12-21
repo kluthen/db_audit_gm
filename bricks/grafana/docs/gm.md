@@ -3,12 +3,12 @@
 GM documentation of the `grafana` brick (`brick.yaml`, v0.2 master spec 7
 and 7.4; required sections: v0.2 master spec 6.2; interface: capture W3 in
 `specs/versions/v0.2/wave-log.md`). Never shipped to players. Brick
-version 0.4.1, expected to evolve as games are played.
+version 0.5.0, expected to evolve as games are played.
 
 ## Purpose
 
 Grafana OSS 13.3.1 on Debian 13 (trixie), with an SSH server for the
-players, in the image `127.0.0.1:5000/dbagm/grafana:0.4.1`. It fills the
+players, in the image `127.0.0.1:5000/dbagm/grafana:0.5.0`. It fills the
 role `monitoring`: the customer's dashboards and alerting, built on the
 game's Prometheus, which the players audit and read through its UI. There
 is no separate alerting brick: Grafana's own alerting evaluates the alert
@@ -44,7 +44,7 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image. The
   image must be on the engine that runs the game: deployment never pulls
   it (`gmctl deploy` deploys with `--resolve-image never`).
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/grafana:0.4.1 bricks/grafana`.
+- **Build**: `docker build -t 127.0.0.1:5000/dbagm/grafana:0.5.0 bricks/grafana`.
 - **How many**: one per scenario. Prometheus and Grafana always keep
   separate nodes.
 - **Next to which node**: any host; it reaches Prometheus by node name over
@@ -131,7 +131,17 @@ metric name and the `node` label, never by `job`.
   CONNECTED or DISCONNECTED); statement calls per second; execution time
   per second, mean time per call and calls per second for the ten heaviest
   statements (`pg_stat_statements_calls_total`,
-  `pg_stat_statements_seconds_total`, by `queryid`).
+  `pg_stat_statements_seconds_total`, by `queryid`); from 0.5.0, panel 6
+  (self time per second of the ten heaviest functions, from
+  `pg_stat_user_functions_self_seconds_total`) and panel 7 (backends
+  waiting on `SubtransSLRU` and `SubtransBuffer`, and the subtransaction
+  SLRU's reads per second, on a right axis), at `y: 23`. They carry no
+  text about why they may be empty, which is the evidence of a trap: panel 6
+  stays empty until `track_functions` is on in the database the exporter
+  reads (v1.4 master spec 10), and panel 7's series read 0 until
+  subtransactions wait. They are fed by `postgres-exporter` 0.3.0's
+  `FUNCTION_STATS=on`; a game whose exporter has the key off or absent shows
+  both empty.
 - **`pgwatch.json`**, optional: the databases as pgwatch 6.2.0's `basic`
   preset reads them, from its Prometheus sink (series `pgwatch_*`, one per
   source, label `dbname`, the pgwatch source name). Whether each source
@@ -582,7 +592,7 @@ How each volume is copied at hand-over (`snapshot:` in `brick.yaml`):
 
 Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59). This list is every catalog fault (`faults/`) whose `applies_to`
-names `grafana` `0.4.1`, and no other; all also name `0.4.0`, `0.3.0` and
+names `grafana` `0.5.0`, and no other; all also name `0.4.1`, `0.4.0`, `0.3.0` and
 `0.2.0`.
 
 | Fault | Kind | What it needs from the brick |

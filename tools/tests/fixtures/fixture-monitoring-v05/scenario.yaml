@@ -167,7 +167,7 @@ nodes:
   - name: grafana
     brick:
       id: grafana
-      version: 0.4.1
+      version: 0.5.0
     role: monitoring
     stateful: true
     networks: [backend]
