@@ -1435,12 +1435,82 @@ def documented_bricks(scenario):
     return list(out.items())
 
 
-def brick_doc_configs(scenario, game_id):
+BRICK_DOCS_DIR = "brick-docs"
+_OPTION_MARKER_RE = re.compile(r"^<!-- (/?)gm-option ([^ ]*) -->$")
+_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+
+
+def _doc_markers(text, brick, where):
+    """`[(line index, closing, option)]` of the option markers in a brick's
+    page (capture W1 §1.4), outside code fences; GmError for one malformed,
+    unclosed, nested or naming an option the brick does not declare."""
+    declared = {o.get("name") for o in brick.data.get("options") or [] if isinstance(o, dict)}
+    found, fenced, opened = [], False, None
+    for number, line in enumerate(text.split("\n"), 1):
+        if _FENCE_RE.match(line):
+            fenced = not fenced
+        if fenced:
+            continue
+        if "gm-option" in line:
+            m = _OPTION_MARKER_RE.match(line.rstrip("\r"))
+            if not m or not m.group(2):
+                raise GmError(f"{where}:{number}: malformed option marker (a whole line, "
+                              "`<!-- gm-option <name> -->` or `<!-- /gm-option <name> -->`)")
+            closing, name = bool(m.group(1)), m.group(2)
+            if name not in declared:
+                raise GmError(f"{where}:{number}: option marker names {name!r}, an option "
+                              f"brick {brick.id} does not declare")
+            if closing and opened != name:
+                raise GmError(f"{where}:{number}: closing marker for {name!r} without its "
+                              "opening line")
+            if not closing and opened is not None:
+                raise GmError(f"{where}:{number}: option marker {name!r} opens inside "
+                              f"{opened!r}'s section (no nesting)")
+            opened = None if closing else name
+            found.append((number - 1, closing, name))
+    if opened is not None:
+        raise GmError(f"{where}: the {opened!r} section is never closed")
+    return found
+
+
+def brick_doc_text(scenario, brick):
+    """The text of a brick's served page when its source holds option
+    markers (capture W1 §1.4), else None: the source with every marker line
+    removed, each marked section removed whole unless a node of the scenario
+    running this brick chooses its option. GmError for a bad marker."""
+    source = Path(brick.dir) / BRICK_DOC_SOURCE
+    text = source.read_text(encoding="utf-8")
+    where = f"brick {brick.id}: {BRICK_DOC_SOURCE}"
+    markers = _doc_markers(text, brick, where)
+    if not markers:
+        return None
+    chosen = set()
+    for node in scenario.nodes:
+        if scenario.bricks[node["name"]].id == brick.id:
+            chosen.update(node_options(node))
+    lines = text.split("\n")
+    drop, start = set(), None
+    for index, closing, name in markers:
+        drop.add(index)
+        if not closing:
+            start = index
+        elif name not in chosen:
+            drop.update(range(start, index + 1))
+    return "\n".join(l for i, l in enumerate(lines) if i not in drop)
+
+
+def brick_doc_file(playground, bid):
+    """A brick page render writes, relative to the scenario folder."""
+    return f"local/{playground}/{BRICK_DOCS_DIR}/{bid}.md"
+
+
+def brick_doc_configs(scenario, game_id, playground):
     """`{bastion node: [config]}`: the brick pages the bastion serves, one
     config per documented brick (capture W2 item 1), its `file` the brick's
-    docs/player.md relative to the scenario folder; `{}` without a bastion.
-    GmError when a page is missing or empty (Swarm refuses an empty
-    config)."""
+    docs/player.md relative to the scenario folder, or, for a page holding
+    option markers, the page render writes (brick_doc_text, capture W1
+    §1.4); `{}` without a bastion. GmError when a page is missing or empty
+    (Swarm refuses an empty config) or a marker is bad."""
     bastion = bastion_node(scenario)
     if bastion is None:
         return {}
@@ -1450,8 +1520,10 @@ def brick_doc_configs(scenario, game_id):
         if not source.is_file() or source.stat().st_size == 0:
             raise GmError(f"brick {bid}: {BRICK_DOC_SOURCE} is missing or empty: the bastion "
                           "serves it as the brick's page (master spec 7.3)")
+        served = (brick_doc_file(playground, bid) if brick_doc_text(scenario, brick) is not None
+                  else _scenario_relative(scenario, source))
         configs.append({"kind": BRICK_DOC_CONFIG, "name": f"{game_id}_{bastion}_doc-{bid}",
-                        "file": _scenario_relative(scenario, source),
+                        "file": served,
                         "path": posixpath.join(BRICK_DOC_DIR, f"{bid}.md"),
                         "uid": BRICK_DOC_UID, "gid": BRICK_DOC_GID, "mode": BRICK_DOC_MODE})
     return {bastion: configs}
@@ -1633,7 +1705,7 @@ def build_implementation(scenario, playground, game_id, created_at, hosts, snaps
     gid = game_id
     local_rel = f"local/{playground}"
     mounted = mounted_configs(scenario, node_parameters(scenario), playground, gid)
-    brick_docs = brick_doc_configs(scenario, gid)
+    brick_docs = brick_doc_configs(scenario, gid, playground)
     fogbank_state = fogbank_state_configs(scenario, playground, gid)
     panel_state = panel_state_configs(scenario, playground, gid)
     releases = release_configs(scenario, gid)

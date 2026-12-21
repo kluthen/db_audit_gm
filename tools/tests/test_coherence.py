@@ -224,6 +224,41 @@ class TestComposedPlan(unittest.TestCase):
     def plan(self):
         return inject.composed_plan(self.scenario, self.impl, self.catalog)
 
+    def with_module(self, options=("plpgsql",), domain="fx-docs"):
+        """The fx-docs domain naming a module file; the records node choosing `options`."""
+        folder = self.catalog / "domains" / domain
+        (folder / "data" / "plpgsql.sql").write_text("-- fx module material\n")
+        path = folder / "domain.yaml"
+        if "module_material" not in path.read_text():
+            path.write_text(path.read_text() + "module_material:\n  plpgsql: data/plpgsql.sql\n")
+        for node in self.scenario.nodes:
+            if node["name"] == "records":
+                node["options"] = list(options)
+
+    def test_a_module_file_only_on_a_node_choosing_the_option(self):
+        self.assertEqual(self.plan().modules, [])        # no domain names one
+        self.with_module(options=())
+        self.assertEqual(self.plan().modules, [])
+        self.with_module()
+        modules = self.plan().modules
+        self.assertEqual([(r.what, r.node, r.database) for r in modules],
+                         [("fx-docs data/plpgsql.sql", "records", "docs")])
+        derive = next(r for r in self.plan().derivations if r.owner == "fx-docs")
+        self.assertEqual(modules[0].paths[:-1], derive.paths[:-1])      # the keys, as a load's
+        self.assertEqual(modules[0].paths[-1], self.catalog / "domains/fx-docs/data/plpgsql.sql")
+
+    def test_a_module_file_missing_is_refused_on_a_node_choosing_the_option(self):
+        self.with_module()
+        (self.catalog / "domains/fx-docs/data/plpgsql.sql").unlink()
+        with self.assertRaisesRegex(GmError, "plpgsql.sql: missing file"):
+            self.plan()
+
+    def test_a_module_file_creating_a_database_is_refused(self):
+        self.with_module()
+        (self.catalog / "domains/fx-docs/data/plpgsql.sql").write_text("CREATE DATABASE x;\n")
+        with self.assertRaisesRegex(GmError, "plpgsql.sql:1"):
+            self.plan()
+
     def test_no_domains_no_plan(self):
         self.scenario.data.pop("domains")
         plan = self.plan()
@@ -726,6 +761,37 @@ class TestComposedSteps(unittest.TestCase):
         self.assertEqual(len(loads), 2)
         for run in loads:
             self.assertTrue(any(a.startswith("load_epoch=") for a in run["argv"]))
+
+    def test_the_module_file_after_every_derivation_before_the_first_history(self):
+        path = self.fixture / "catalog/domains/fx-docs"
+        (path / "data" / "plpgsql.sql").write_text("-- fx module material\n")
+        (path / "domain.yaml").write_text(
+            (path / "domain.yaml").read_text() + "module_material:\n  plpgsql: data/plpgsql.sql\n")
+        self.scenario.nodes[0]["options"] = ["plpgsql"]
+        result = self.load()
+        stdin = [r["stdin"] for r in self.runs]
+        module = next(i for i, s in enumerate(stdin) if "fx module material" in s)
+        derive = next(i for i, s in enumerate(stdin) if "The test part's derivation" in s)
+        history = next(i for i, s in enumerate(stdin) if "fx-weekly's history" in s)
+        self.assertLess(derive, module)
+        self.assertLess(module, history)
+        run = self.runs[module]
+        self.assertEqual((run["node"], run["user"], run["argv"][-2:]),
+                         ("records", "postgres", ["-d", "docs"]))
+        self.assertTrue(run["stdin"].startswith(inject.UNSEEN_SQL))
+        self.assertEqual(result.modules, [("fx-docs", "records", "docs")])
+        text = result.text()
+        self.assertIn("records/docs: fx-docs's module material (plpgsql), unseen", text)
+        self.assertLess(text.index("fx-docs's derivation"), text.index("module material"))
+
+    def test_no_module_file_runs_on_a_node_without_the_option(self):
+        path = self.fixture / "catalog/domains/fx-docs"
+        (path / "data" / "plpgsql.sql").write_text("-- fx module material\n")
+        (path / "domain.yaml").write_text(
+            (path / "domain.yaml").read_text() + "module_material:\n  plpgsql: data/plpgsql.sql\n")
+        result = self.load()
+        self.assertFalse([r for r in self.runs if "fx module material" in r["stdin"]])
+        self.assertEqual(result.modules, [])
 
     def test_the_keys_in_the_session_of_each_load_never_a_schema(self):
         self.load()
