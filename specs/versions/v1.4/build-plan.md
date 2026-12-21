@@ -65,7 +65,7 @@ beside it, is the driver's.
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 2, 1, 4 | G1; v1.3 released into `dev` | merged into `dev` (2026-12-21) |
-| 2 | 5, 6, 3 | wave 1 | planned |
+| 2 | 5, 6, 3 | wave 1 | in progress |
 | 3 | 7, 8, 9 | wave 2; its gate is G5 | planned |
 
 ```
@@ -404,7 +404,8 @@ Docker: heavy
 
 ### Chunk 5 — The module material
 
-Status: planned
+Status: merged (w2, 88af03f9)
+Record: f95e7edc, merged 88af03f9; built to capture W2 §2.1–§2.3 and D910 (no customers' trigger). Finding (wave log): the loader's statement splitter folds the psql `\gset`/`\if` guard into `order_backlog()`'s statement, so `_check_security_definer` does not see that function (chunk 1's limitation; for the wave gate's architect review).
 Wave: 2
 Depends on: wave 1 (chunks 1, 2)
 Architecture capture: W2 §2.1 to §2.3: each routine the material

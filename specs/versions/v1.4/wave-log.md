@@ -179,3 +179,22 @@ reads the first container's log before the update. No behaviour change.
   audit triggers on orders only in v1.4 (spec D910, 42ccd194, plan v4).
   Chunk 5's owner told: no customers' trigger, no placeholder, merge
   gate gone, merge itself.
+- **Chunk 5 merged** (f95e7edc, merge 88af03f9): the shop's file
+  (`orders_touch_updated_at`, `orders_log_status` definer with
+  `order_status_history`, `order_customs_status(integer)` definer to
+  `shop_app`, guarded `order_backlog()` to `monitoring`), the
+  purpose's `rpt.load_product_sales()` and job `load-product-sales`
+  (`products.load`). Done when: all six routines pinned and clean under
+  `plpgsql_check_function_tb` on `v14test-c5` (19); the job runs
+  through the real scheduler in `test_module_material` (counts, sums,
+  ledger, idempotent rerun, NULL-category failure rolls back); purpose
+  tests 3/3 (856 s); `fault-engines-test.sh` 19 `campaign` 5/5 (twice);
+  unit suite 2424 OK. "Without the option nothing lands" rests on chunk
+  1's composed load, not re-run: covered by the wave gate's live
+  composed load. Findings: (1) the loader's splitter folds the
+  `\gset`/`\if` guard into `order_backlog()`'s statement, so its
+  pinned-path check misses that function (chunk 1's limitation; to the
+  architect at the gate, a candidate splitter fix or issue); (2)
+  `changed_by` is `session_user`, so `SET ROLE` tests show `postgres`.
+  Left for the gate: `smoke-fake-aging.sh`. Figures: 1 agents, 64 tool
+  calls, 5.2M tokens in / 35k out, max context 111k, $1.13 at API prices.
