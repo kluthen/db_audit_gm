@@ -391,7 +391,7 @@ nodes:
 - name: records
   brick:
     id: postgres
-    version: 0.8.0
+    version: 0.9.0
   role: database
   description: The record's database server, the medical record, the agenda and the wards, the back
     office's registers and reports, the owners' portal.
@@ -512,7 +512,7 @@ nodes:
 - name: standby
   brick:
     id: postgres
-    version: 0.8.0
+    version: 0.9.0
   role: database
   description: The record's standby, a streaming replica of records where the back office's reports
     run their heavy reads.
@@ -572,7 +572,7 @@ nodes:
 - name: lab
   brick:
     id: postgres
-    version: 0.8.0
+    version: 0.9.0
   role: database
   description: The laboratory's database server, its orders, samples and results, the practices'
     accounts and their billing.
@@ -632,7 +632,7 @@ nodes:
 - name: machines
   brick:
     id: postgres
-    version: 0.8.0
+    version: 0.9.0
   role: database
   description: The machines' database server, the imaging worklist and reports, the monitors'
     readings and the biomedical events.
@@ -1209,7 +1209,7 @@ nodes:
 - name: partners-db
   brick:
     id: postgres
-    version: 0.8.0
+    version: 0.9.0
   role: database
   stateful: true
   networks:

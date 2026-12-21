@@ -8,13 +8,13 @@
 # secrets arrive at run time at the fixed paths declared in brick.yaml.
 # Build: the command gmctl fit and deploy print for a pin (fit.build_command),
 #   for the current engine (19):
-#     docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0 \
-#         -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 --build-arg ENGINE=19 \
+#     docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.9.0 \
+#         -t 127.0.0.1:5000/dbagm/postgres:0.9.0-pg19 --build-arg ENGINE=19 \
 #         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
 #   (--pull: the base's security updates, v1.1 G4)
 #   for a pair (capture W3 §14.1), the engine's arguments, then PAIR,
 #   PAIR_SOURCE and the pair entry's packages as PAIR_<NAME>, tagged
-#   <version>-<suffix>-<pair> alone (127.0.0.1:5000/dbagm/postgres:0.8.0-pg13-19).
+#   <version>-<suffix>-<pair> alone (127.0.0.1:5000/dbagm/postgres:0.9.0-pg13-19).
 # Architecture: x86_64 only in v0.1 (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -52,6 +52,11 @@ ARG PG_CRON_PACKAGE=1.6.8-1.pgdg13+3
 # 19.0, always installed, turned on by a seed only (v0.5 master spec 7.1).
 # The release build, never PGDG's 19~rc1 ones (v0.6 G9.2).
 ARG PG_AUDIT_PACKAGE=19.0-1.pgdg13+1
+# plpgsql_check, pinned exactly (G3, specs/versions/v1.4/wave-log.md; v1.4
+# master spec 7.1, D902): engine 19's image only, installed beside pg_cron and
+# pgaudit, inert until a CREATE EXTENSION. Empty: none, asserted absent (the
+# engine-13 image and the 13-19 pair image carry none).
+ARG PLPGSQL_CHECK_PACKAGE=
 # pgCluu, pinned exactly (G9, specs/versions/v0.5/wave-log.md): PGDG's 5.0,
 # which collects from PostgreSQL 17 and later (Debian's 4.0 does not; 19
 # exercised by the stack test, v0.6 G9.2); a
@@ -99,7 +104,8 @@ RUN set -eux; \
         "postgresql-${PG_MAJOR}${PG_PACKAGE:+=${PG_PACKAGE}}" "postgresql-client-${PG_MAJOR}${PG_PACKAGE:+=${PG_PACKAGE}}" \
         pgbadger ${PG_CLUU_PACKAGE:+"pgcluu=${PG_CLUU_PACKAGE}"} \
         "postgresql-${PG_MAJOR}-cron=${PG_CRON_PACKAGE}" \
-        "postgresql-${PG_MAJOR}-pgaudit=${PG_AUDIT_PACKAGE}" cron \
+        "postgresql-${PG_MAJOR}-pgaudit=${PG_AUDIT_PACKAGE}" \
+        ${PLPGSQL_CHECK_PACKAGE:+"postgresql-${PG_MAJOR}-plpgsql-check=${PLPGSQL_CHECK_PACKAGE}"} cron \
         openssh-server openssh-client sudo procps less nano vim-tiny zlib1g; \
     tar -C / -Jxpf /tmp/s6-overlay-noarch.tar.xz; \
     tar -C / -Jxpf /tmp/s6-overlay-x86_64.tar.xz; \
@@ -145,6 +151,14 @@ RUN set -eux; \
     test -f "/usr/lib/postgresql/${PG_MAJOR}/lib/pg_cron.so"; \
     test "$(dpkg-query -W -f '${Version}' "postgresql-${PG_MAJOR}-pgaudit")" = "${PG_AUDIT_PACKAGE}"; \
     test -f "/usr/lib/postgresql/${PG_MAJOR}/lib/pgaudit.so"; \
+    # plpgsql_check (v1.4): the pinned package, or none at all
+    if [ -n "${PLPGSQL_CHECK_PACKAGE}" ]; then \
+        test "$(dpkg-query -W -f '${Version}' "postgresql-${PG_MAJOR}-plpgsql-check")" = "${PLPGSQL_CHECK_PACKAGE}"; \
+        test -f "/usr/lib/postgresql/${PG_MAJOR}/lib/plpgsql_check.so"; \
+    else \
+        if dpkg-query -W -f '${Status}' "postgresql-${PG_MAJOR}-plpgsql-check" 2>/dev/null | grep -q 'ok installed'; then exit 1; fi; \
+        test ! -e "/usr/lib/postgresql/${PG_MAJOR}/lib/plpgsql_check.so"; \
+    fi; \
     # TLS (G5): OpenSSL at or above the floor; ssl-cert's snakeoil pair, the
     # same in every game built from this image, deleted: a game's TLS
     # certificate and key are per-game secrets (brick.yaml)
@@ -189,6 +203,9 @@ ARG PAIR_PG_PACKAGE=
 ARG PAIR_PG_CRON_PACKAGE=
 ARG PAIR_PG_AUDIT_PACKAGE=
 ARG PAIR_PG_CLUU_PACKAGE=
+# Declared for the pair build's PAIR_<NAME> arguments, never installed: the
+# 13-19 image carries no plpgsql_check (v1.4 D902).
+ARG PAIR_PLPGSQL_CHECK_PACKAGE=
 RUN set -eux; \
     if [ -z "${PAIR}" ]; then exit 0; fi; \
     case "${PAIR}" in *[!0-9]*) echo "PAIR ${PAIR}: not a major" >&2; exit 1 ;; esac; \

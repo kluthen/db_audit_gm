@@ -195,7 +195,7 @@ class ManagedTest(unittest.TestCase):
 
     def context(self, stype="mem.m"):
         timeline = {"virtual_t0": "2026-11-24T00:00:00Z"} if self.fake_game else {}
-        nodes = {"db": {"brick": {"id": "postgres", "version": "0.8.0", "engine": self.engine}}}
+        nodes = {"db": {"brick": {"id": "postgres", "version": "0.9.0", "engine": self.engine}}}
         return types.SimpleNamespace(
             ldir="/tmp/no-such-game", impl={"game_id": GAME, localimpl.TIMELINE: timeline,
                                             "nodes": nodes},

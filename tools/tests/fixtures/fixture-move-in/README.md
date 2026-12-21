@@ -80,8 +80,8 @@ The story as the players read it: `player/story.md`.
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
-| `shop-db` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
-| `cloud-db` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
+| `shop-db` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
+| `cloud-db` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
 | `shop` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
 
 #### Node `bastion`
@@ -110,7 +110,7 @@ No knobs.
 
 #### Node `shop-db`
 
-- **Brick**: `postgres`, version 0.8.0 (pinned).
+- **Brick**: `postgres`, version 0.9.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The shop's own database server in the warehouse
@@ -151,7 +151,7 @@ Data, restored from `data/shop-db.sql`:
 
 #### Node `cloud-db`
 
-- **Brick**: `postgres`, version 0.8.0 (pinned).
+- **Brick**: `postgres`, version 0.9.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The Fogbank managed server the owner ordered last

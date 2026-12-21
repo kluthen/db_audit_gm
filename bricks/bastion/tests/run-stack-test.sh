@@ -149,7 +149,7 @@
 #
 # Needs: a swarm manager (docker swarm init), both images built locally:
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
 # debian:13-slim (the stub's image), an OpenSSH client (8.4 or later) and
 # curl on this host, and free TCP ports GMTEST_BASTION_PORT (default 22222)
 # and GMTEST_BASTION_WEB_PORT (default 28080).
@@ -161,7 +161,7 @@ PG_FIXTURES=$HERE/../../postgres/tests/fixtures
 STARTER=$HERE/fixtures/starter
 STACK=gmtest-bastion
 IMAGE=127.0.0.1:5000/dbagm/bastion:0.11.0
-PG_IMAGE=127.0.0.1:5000/dbagm/postgres:0.8.0
+PG_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
 BASTION=${STACK}_bastion
 DB=${STACK}_db
 NET=${STACK}_net

@@ -140,12 +140,12 @@
 #
 # Needs: a swarm manager (docker swarm init), the engine's image built
 # locally, with the command gmctl fit prints for its pin (fit.build_command):
-#   19: docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.8.0 \
-#         -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 --build-arg ENGINE=19 \
+#   19: docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.9.0 \
+#         -t 127.0.0.1:5000/dbagm/postgres:0.9.0-pg19 --build-arg ENGINE=19 \
 #         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
-#   13: the same with the 13 entry's arguments, tagged 0.8.0-pg13
+#   13: the same with the 13 entry's arguments, tagged 0.9.0-pg13
 #   the pair: 13's arguments, then PAIR=19, PAIR_SOURCE and 19's packages as
-#     PAIR_<NAME>, tagged 0.8.0-pg13-19 alone (capture W3 §14.1)
+#     PAIR_<NAME>, tagged 0.9.0-pg13-19 alone (capture W3 §14.1)
 # Usage: [GMTEST_ENGINE=13 [GMTEST_PAIR=19]] sh bricks/postgres/tests/run-stack-test.sh
 #   GMTEST_ENGINE=<major> the engine, the brick's default by default.
 #   GMTEST_PAIR=<major> the pair image of the engine and that major (one of
@@ -183,7 +183,7 @@ print(f"GMTEST_PGDATA_TARGET={shlex.quote(target)}")
 print(f"IMAGE={shlex.quote(model.image_key(brick))}")
 print(f"MANAGED={'yes' if entry.get('managed') is True else 'no'}")
 packages = (entry.get("source") or {}).get("packages") or {}
-for arg in ("PG_AUDIT_PACKAGE", "PG_CRON_PACKAGE", "PG_CLUU_PACKAGE"):
+for arg in ("PG_AUDIT_PACKAGE", "PG_CRON_PACKAGE", "PG_CLUU_PACKAGE", "PLPGSQL_CHECK_PACKAGE"):
     print(f"{arg}={shlex.quote(str(packages.get(arg, '')))}")
 knob = ((entry.get("knobs") or {}).get("password_encryption") or {}).get("default", "scram-sha-256")
 print(f"PW_DEFAULT={shlex.quote(str(knob))}")
@@ -1263,6 +1263,42 @@ w=$(gm sh -c 'ls /run/gm | grep -c "^check-psql" || true')
 # --- v0.5: the image's G5 conditions (chunk 3a) -------------------------------------------
 w=$(gm sh -c "dpkg-query -W -f '\${Version}' postgresql-$ENGINE-pgaudit; echo \" \$(test -f /usr/lib/postgresql/$ENGINE/lib/pgaudit.so && echo so)\"" 2>&1)
 [ "$w" = "$PG_AUDIT_PACKAGE so" ] && pass "pgaudit pinned exactly, its library in place ($w)" || fail "pgaudit package: $w"
+# plpgsql_check (v1.4 chunk 2; master spec 7.1, 7.2, 5.2, D902): in engine 19's
+# image at its pin, in no other (13, the pair); inert until created by dba, then
+# reporting a planted error; the option plpgsql changing nothing at start; the
+# seeds' defaults of 7.2 as upstream's.
+if [ -n "$PLPGSQL_CHECK_PACKAGE" ]; then
+w=$(gm sh -c "dpkg-query -W -f '\${Version}' postgresql-$ENGINE-plpgsql-check; echo \" \$(test -f /usr/lib/postgresql/$ENGINE/lib/plpgsql_check.so && echo so)\"" 2>&1)
+[ "$w" = "$PLPGSQL_CHECK_PACKAGE so" ] && pass "plpgsql_check pinned exactly, its library in place ($w)" || fail "plpgsql_check package: $w"
+dba_sql() { docker exec -e PGPASSWORD="$DBA_PASSWORD" "$CLIENT" psql -h db -U dba -d postgres -X -q -At -v ON_ERROR_STOP=1 -c "$1"; }
+w=$(dba_sql "select count(*) from pg_extension where extname = 'plpgsql_check'" 2>&1)
+[ "$w" = 0 ] && pass "plpgsql_check inert: created in no database at start" || fail "plpgsql_check at start: $w"
+w=$(dba_sql "select count(*) from pg_available_extensions where name = 'plpgsql_check'" 2>&1)
+[ "$w" = 1 ] && pass "plpgsql_check available to CREATE EXTENSION" || fail "plpgsql_check available: $w"
+w=$(dba_sql "create extension plpgsql_check; select extname from pg_extension where extname = 'plpgsql_check'" 2>&1)
+[ "$w" = plpgsql_check ] && pass "dba creates plpgsql_check" || fail "CREATE EXTENSION plpgsql_check as dba: $w"
+dba_sql "create function gm_pc_bad() returns int language plpgsql as \$\$ begin return (select no_such_column from pg_class limit 1); end \$\$; create function gm_pc_good() returns int language plpgsql as \$\$ begin return 1; end \$\$" >/dev/null 2>&1
+w=$(dba_sql "select count(*) from plpgsql_check_function('gm_pc_bad()') as r where r::text like '%no_such_column%'" 2>&1)
+[ "$w" -ge 1 ] 2>/dev/null && pass "plpgsql_check_function reports the planted error (a missing column)" || fail "plpgsql_check_function on the planted error: $w"
+w=$(dba_sql "select count(*) from plpgsql_check_function('gm_pc_good()')" 2>&1)
+[ "$w" = 0 ] && pass "plpgsql_check_function reports nothing on a clean function" || fail "plpgsql_check_function on a clean function: $w"
+dba_sql "drop function gm_pc_bad(); drop function gm_pc_good(); drop extension plpgsql_check" >/dev/null 2>&1
+w=$(dba_sql "select count(*) from pg_extension where extname = 'plpgsql_check'" 2>&1)
+[ "$w" = 0 ] && pass "the test's plpgsql_check and functions removed again" || fail "plpgsql_check left behind: $w"
+else
+w=$(gm sh -c "dpkg-query -W -f '\${Status}' postgresql-$ENGINE-plpgsql-check 2>/dev/null; ls /usr/lib/postgresql/*/lib/plpgsql_check.so /usr/share/postgresql/*/extension/plpgsql_check* 2>/dev/null; echo end" 2>&1)
+[ "$w" = end ] && pass "plpgsql_check absent from the engine $ENGINE image${PAIR:+ and its $PAIR pair} (no package, library or extension file)" \
+    || fail "plpgsql_check on engine $ENGINE: $w"
+fi
+# the seeds' defaults, master spec 7.2, on a fresh node
+# (plpgsql.variable_conflict exists in a session once PL/pgSQL has loaded: a DO first)
+w=$(docker exec -e PGPASSWORD="$DBA_PASSWORD" "$CLIENT" psql -h db -U dba -d postgres -X -q -At -F ' ' -c 'do $$ begin null; end $$' -c "select name, setting from pg_settings where name in ('track_functions', 'pg_stat_statements.track', 'plpgsql.variable_conflict', 'check_function_bodies') order by name" 2>&1 | tr '\n' ';')
+[ "$w" = "check_function_bodies on;pg_stat_statements.track top;plpgsql.variable_conflict error;track_functions none;" ] \
+    && pass "master spec 7.2's defaults on a fresh node ($w)" || fail "7.2 defaults: $w"
+w=$(docker exec -e PGPASSWORD="$DBA_PASSWORD" "$CLIENT" psql -h db -U dba -d postgres -X -q -At -c "select current_setting('shared_preload_libraries') ~ 'auto_explain' or exists (select 1 from pg_settings where name like 'auto_explain.%')" 2>&1)
+[ "$w" = f ] && pass "auto_explain not loaded (7.2)" || fail "auto_explain loaded: $w"
+w=$(docker exec "$C" sh -c 'echo "$GM_OPTIONS"; pgrep -c -x postgres | grep -qv "^0$" && echo up' 2>&1 | tr '\n' ' ')
+[ "$w" = "monitoring plpgsql up " ] && pass "db chooses the option plpgsql beside monitoring and starts (nothing done at start)" || fail "db with option plpgsql: $w"
 w=$(gm sh -c 'dpkg --compare-versions "$(dpkg-query -W -f "\${Version}" libssl3t64)" ge 3.5.7-1~deb13u3 && dpkg-query -W -f "\${Version}" libssl3t64' 2>&1)
 [ -n "$w" ] && pass "libssl3t64 at or above the floor 3.5.7-1~deb13u3 ($w)" || fail "libssl3t64 floor"
 check "ssl-cert's snakeoil key and certificate deleted" gm sh -c 'test ! -e /etc/ssl/private/ssl-cert-snakeoil.key && test ! -e /etc/ssl/certs/ssl-cert-snakeoil.pem'

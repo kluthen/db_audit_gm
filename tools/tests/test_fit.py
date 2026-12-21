@@ -34,14 +34,15 @@ class TestGameId(unittest.TestCase):
         self.assertRegex(gid, r"^ab-[a-z0-9]{6}$")
 
 
-POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.8.0"
-# the catalog's postgres pin on its current engine (0.8.0; since 0.7.0, v1.2 chunk 4): its
+POSTGRES = "127.0.0.1:5000/dbagm/postgres:0.9.0"
+# the catalog's postgres pin on its current engine (0.9.0; since 0.7.0, v1.2 chunk 4): its
 # build's tags, arguments and folder (capture W1 §2.2)
-POSTGRES_BUILD = (f"-t {POSTGRES} -t 127.0.0.1:5000/dbagm/postgres:0.8.0-pg19 "
+POSTGRES_BUILD = (f"-t {POSTGRES} -t 127.0.0.1:5000/dbagm/postgres:0.9.0-pg19 "
                   "--build-arg ENGINE=19 --build-arg ENGINE_SOURCE=pgdg "
                   "--build-arg PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 "
                   "--build-arg PG_CLUU_PACKAGE=5.0-1.pgdg13+1 "
-                  "--build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 bricks/postgres")
+                  "--build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 "
+                  "--build-arg PLPGSQL_CHECK_PACKAGE=2.12.1-1.pgdg13+1 bricks/postgres")
 BASTION = "127.0.0.1:5000/dbagm/bastion:0.11.0"
 M = 1024 ** 2
 # the fixture's two images on the default fake engine: the shared base once
@@ -275,12 +276,12 @@ class TestEngineImages(unittest.TestCase):
         import dataclasses
         db = dataclasses.replace(self.audit.bricks["db"], engine="13", pair="19")
         args = dict(model.image_build_args(db))
-        self.assertEqual(model.image_key(db), POSTGRES.rsplit(":", 1)[0] + ":0.8.0-pg13-19")
+        self.assertEqual(model.image_key(db), POSTGRES.rsplit(":", 1)[0] + ":0.9.0-pg13-19")
         self.assertEqual((args["ENGINE"], args["PAIR"], args["PAIR_SOURCE"],
                           args["PG_PACKAGE"]), ("13", "19", "pgdg", "13.23-2.pgdg13+2"))
         self.assertEqual(sorted(k for k in args if k.startswith("PAIR_")),
                          ["PAIR_PG_AUDIT_PACKAGE", "PAIR_PG_CLUU_PACKAGE",
-                          "PAIR_PG_CRON_PACKAGE", "PAIR_SOURCE"])
+                          "PAIR_PG_CRON_PACKAGE", "PAIR_PLPGSQL_CHECK_PACKAGE", "PAIR_SOURCE"])
 
     def test_an_engine_overlay_is_the_build_file(self):
         db = self.pin("13")
@@ -325,8 +326,8 @@ class TestFit(ScenarioCopyTest):
         self.assertEqual(impl["stack"], gid)
         self.assertEqual(impl["network"], gid + "_backend")   # the scenario's network
         db = impl["nodes"]["db"]
-        self.assertEqual(db["brick"], {"id": "postgres", "version": "0.8.0", "engine": "19"})
-        self.assertEqual(db["image"], "127.0.0.1:5000/dbagm/postgres:0.8.0")
+        self.assertEqual(db["brick"], {"id": "postgres", "version": "0.9.0", "engine": "19"})
+        self.assertEqual(db["image"], "127.0.0.1:5000/dbagm/postgres:0.9.0")
         self.assertEqual(db["resources"]["limits"], {"cpu": 1, "memory": "1G"})
         self.assertEqual(db["service"], gid + "_db")
         self.assertEqual(db["published_ports"], [])
