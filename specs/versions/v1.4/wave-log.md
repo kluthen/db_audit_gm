@@ -295,3 +295,10 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   `monitoring` role, its guard holds); without the option, no function
   and no trigger. Chunk 5's "without the option nothing lands" proven
   for the composed path.
+- **O383 ruled**: the owner, 2026-12-21, "agreed with a": the setup
+  skill turns `FUNCTION_STATS` on wherever the companion's function
+  panel is seeded, module or not (spec D914, f093913a, plan v7; chunk 7
+  carries it, depends on waves 1 and 2 only).
+- **Owner, 2026-12-21: "Once it's done, merge push and proceed on next
+  wave"**: wave 2 merges into `dev` and is pushed once the gate is
+  green; wave 3 follows in this session.

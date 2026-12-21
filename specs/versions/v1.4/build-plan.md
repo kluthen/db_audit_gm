@@ -363,7 +363,7 @@ Docker: heavy
 ### Chunk 4 — Monitoring: the function query and the Grafana panel
 
 Status: merged (w1, 2c9a145a)
-Record: 723a56c4; postgres-exporter 0.3.0, grafana 0.5.0; no deviation. Scenario seeds' `nodes/grafana/postgresql.json` keep the two-panel copy (chunk 7, O383).
+Record: 723a56c4; postgres-exporter 0.3.0, grafana 0.5.0; no deviation. Scenario seeds' `nodes/grafana/postgresql.json` keep the two-panel copy (chunk 7, spec D914).
 Wave: 1
 Depends on: G1 (G3's part for it does not arise: capture W1 §1.5)
 Architecture capture: W1 §1.5: how the query is carried
