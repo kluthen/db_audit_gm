@@ -210,3 +210,26 @@ reads the first container's log before the update. No behaviour change.
   the wave gate's. Noted: the scenario-format template comment still
   lists `pg_cron` on the allowlist (stale since v1.1; a gate fix).
   Figures: 1 agents, 101 tool calls, 4.6M tokens in / 29k out, max context 94k, $1.13 at API prices
+- **Chunk 6 merged** (06161679, merge d4b391a3): faults
+  `pg-definer-path-unpinned` and `pg-etl-swallowed-exceptions`
+  (`requires_option: plpgsql`, engines >=19, fake aging supported);
+  overlays `tools/tests/module-faults/`, the `module` group,
+  `fixture-fogbank/planted/pg-definer-path-unpinned/` (f5 in
+  `provider-faults-test.sh`), new `module-faults-test.sh` and
+  `test_module_faults.py`; `composed_plan` loops over
+  `model.MODULE_OPTIONS` (architect's wave-1 finding 1 done). Done
+  when: `fault-engines-test.sh 19 module` 2/2 (308 s), 13 refuses both
+  at fit; four states per sealed check in `module-faults-test.sh`
+  (101 s, live game); `provider-faults-test.sh` no failure (1034 s),
+  f5 present / present / fixed on managed `db`; option-less node and
+  engine 13 refused (unit); `publish.py --check-only` no finding.
+  Full suite had 4 failures (brick docs, catalogue), fixed, touched
+  suites rerun, full suite not: the gate's. Deviations from W2 §2.4
+  (to spec-writer): ETL fault's `node` parameter and `scheduler` in
+  `applies_to`; definer planting also grants `TEMPORARY` to `PUBLIC`
+  (pre-15 default). Risks: a player revoking `TEMPORARY` or the check
+  membership makes the definer check read exit 2 (cannot judge), never a
+  verdict. Brick docs changed, not baked into images: no rebuild, no
+  image for G4 this wave. Figures:  (over 250k context: a long chunk,
+  139 calls, past the ~100-call rotation point).
+- **All wave 2 chunks merged.** Wave gate next.

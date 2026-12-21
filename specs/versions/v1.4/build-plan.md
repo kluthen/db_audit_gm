@@ -456,7 +456,8 @@ Docker: light
 
 ### Chunk 6 — The two faults
 
-Status: planned
+Status: merged (w2, d4b391a3)
+Record: 06161679, merged d4b391a3. Differs from capture W2 §2.4 (sent to spec-writer, wave log): the ETL fault takes a `node` parameter (default `reporting`) and lists `scheduler` 0.6.0 in `applies_to`; the definer fault's planting also grants `TEMPORARY` on the database to `PUBLIC` (its behaviour check's shadow tables). Also touched: `bricks/postgres/docs/gm.md`, `bricks/scheduler/docs/gm.md`, `bricks/CATALOGUE.md` (the suites require them; docs not baked into the images).
 Wave: 2
 Depends on: chunk 5 (capture W2); wave 1 (chunks 1, 2)
 Architecture capture: W2 §2.4: the sealed check's way to call a
