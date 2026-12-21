@@ -32,3 +32,18 @@ The driver's execution record for [build-plan.md](build-plan.md).
   dependency), chunk 1 gains `render.py`, chunk 4 its query file and
   docs. **O383** for the owner before wave 3 (function panel copied into
   a module-less game stays empty; recommendation (a)).
+- **Chunk 4 merged** 2c9a145a (723a56c4): postgres-exporter 0.3.0,
+  grafana 0.5.0. Exporter stack test shows the eight series with
+  `FUNCTION_STATS=on` and `track_functions=pl`, none at `none` or with
+  the key off/absent; `--extend.query-path` still runs in 0.21.1
+  (load_error 0). Grafana stack test 139 PASS; smoke-monitoring 43 PASS
+  (third attempt: the first two met chunk 2's leftover overlay networks,
+  "Pool overlaps"). Exporter adds `server=` label to custom series.
+  Left for the wave gate: the full unit suite (not re-run after its
+  fixes); a live check that panels 6–7 draw; regenerate aldermoor's and
+  skerrow's `gm/data-register.yaml` and `gm/network-overview.yaml`
+  through their skills (chunk 4 refreshed only their `generated_from`
+  digests by hand, after the pin bumps). Scenario seeds'
+  `nodes/grafana/postgresql.json` keep the old copy (chunk 7, O383).
+  Figures: 1 agent, 80 tool calls, 6.9M tokens in / 37k out, max
+  context 125k, $1.34.
