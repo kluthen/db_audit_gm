@@ -1666,3 +1666,15 @@ Take the next number from `doc-ids`; no ID is reused.
   that needs it, with its data-register entries. Closes O384 (a); G7
   done. Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 6.3,
   [v1.4 interfaces](versions/v1.4/interfaces.md) §2.1.
+- **D911 (2026-12-21, spec-writer for the wave driver, chunk 6 as
+  built): the definer fault's planting also grants `TEMPORARY` on the
+  database to `PUBLIC`.** It restates PostgreSQL's default on every
+  engine, which the check's shadow tables need; the one trace is an
+  explicit ACL in `\l`. A revoked `TEMPORARY` or membership is exit 2.
+  Now in: [v1.4 interfaces](versions/v1.4/interfaces.md) §2.4.
+- **D912 (2026-12-21, spec-writer for the wave driver, chunk 6 as
+  built): the swallowed-exceptions fault names its target node and its
+  runner's brick.** A `node` parameter (default `reporting`), since the
+  check runs on the runner; `scheduler` 0.6.0 in `applies_to`, as the
+  loader requires the check node's brick. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.4.

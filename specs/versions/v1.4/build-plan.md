@@ -1,6 +1,6 @@
 # v1.4 — Build plan
 
-Status: v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
+Status: v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
 [interfaces.md](interfaces.md) §1 (spec D905, D906): G3 done, chunk 4
 depends on G1 only, chunk 1's and chunk 4's **Files** completed; O383
 open for wave 3. v1 (2026-12-09): written from the approved master spec
@@ -531,7 +531,9 @@ Docker: none
   `game-master-setup` (with the exporter's database and its function
   query's key, W3 §3.2); `scenario-document` (the module with the node's
   options); `specs/formats.md`, `specs/bricks-and-faults.md` (the two
-  faults and their families), `specs/concept.md`'s glossary (master
+  faults and their families, with their parameters and `applies_to` as
+  capture W2 §2.4 states them: the ETL fault's `node`, its runner's
+  `scheduler` 0.6.0), `specs/concept.md`'s glossary (master
   spec 4's terms); v1.1's master spec's status note pointing at v1.4's
   master spec 9. `network-overview` is unchanged.
 - Files: `.claude/skills/scenario-format/SKILL.md`,
@@ -564,7 +566,11 @@ Docker: heavy
 - Scope: in: `fixture-plpgsql`: one engine-19 node choosing
   `plpgsql` carrying the shop and the sales reporting purpose's target,
   the runner with the module job, the panel with `run-job` for it, both
-  faults planted, fake aging; if the fixture carries monitoring, the
+  faults planted, fake aging; the ETL fault's `node`, `database` and
+  `runner` naming that node, the target's database and the runner (a
+  `scheduler` 0.6.0 node), the node's `pg_hba.conf` admitting
+  `gm_check` from the game network (capture W2 §2.4); if the fixture
+  carries monitoring, the
   exporter pointed at the module's database with its function query
   turned on; prepared as W3 says;
   complete by the format check; its scenario document, panel page and

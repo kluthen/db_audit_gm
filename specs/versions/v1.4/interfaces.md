@@ -1,6 +1,10 @@
 # v1.4 — Interfaces (captures W1 to W3)
 
-Status: v3 (2026-12-21): O384 ruled (a) (spec D910): §2.1 has no
+Status: v4 (2026-12-21): §2.4 states chunk 6 as built (spec D911,
+D912): the definer planting's `TEMPORARY` grant and its check's exit 2,
+the ETL fault's `node` parameter and `scheduler` in `applies_to`, its
+bad rows' ids, the overlays' dropped instances and test-time data file.
+v3 (2026-12-21): O384 ruled (a) (spec D910): §2.1 has no
 customers' audit trigger. v2 (2026-12-21): capture W2 (§2) recorded at
 wave 2's start, before any code (spec D907–D909); chunks 5, 6 and 3
 build to it. v1
@@ -547,10 +551,18 @@ GRANT EXECUTE ON FUNCTION public.order_backlog() TO monitoring;
 - **Seen by the players**: `\drg` shows `gm_check` may `SET` to
   `shop_app`. It names the application's role, not the function; the
   fault's `gm.md` says so (master spec 6.4).
-- The state may be judged by behaviour as well: as the role, a
-  temporary table shadowing a table the function reads (`pg_temp` is
-  searched first unless the path places it last) is read by an unpinned
-  function only. The form is chunk 6's, within master spec 8.3.
+- **The state is judged by behaviour as well** (built in chunk 6): in a
+  second transaction rolled back, as the role on its own path, the
+  check creates temporary tables `customs_outbox` and `customs_acks`
+  (the names the function reads), filled for order ids 0 to 99 and
+  granted to `PUBLIC` (the definer's owner is another role, as an
+  attacker's `GRANT` would make them), and runs the call again. A
+  function that reads them is captured (`pg_temp` is searched first
+  unless the path places it last). Exit 0: the call works and reads no
+  temporary table; 1: the call fails, or reads them; 2, `cannot judge`:
+  no membership, `TEMPORARY` revoked from `PUBLIC`, or no connection.
+  A player who revokes either leaves the check unable to judge, never
+  a verdict (spec D911).
 
 **`pg-definer-path-unpinned` against the fill** (master spec 11.4):
 `public.order_customs_status(integer)` is run by nothing the fill runs
@@ -562,8 +574,14 @@ under the cover like any routine, and restored.
 **`pg-definer-path-unpinned`**:
 
 - `injection.kind: state` (the membership needs a script; a seed-file
-  fault runs none): `ALTER FUNCTION {FUNCTION} RESET search_path`,
-  `GRANT CREATE ON SCHEMA public TO PUBLIC`, the membership.
+  fault runs none), `inject/10-unpin.sh`: `ALTER FUNCTION {FUNCTION}
+  RESET search_path`, `GRANT CREATE ON SCHEMA public TO PUBLIC`,
+  `GRANT TEMPORARY ON DATABASE {DATABASE} TO PUBLIC`, the membership.
+  The `TEMPORARY` grant restates PostgreSQL's own default (on every
+  engine, 19 included), in case a data file revoked it; the shadow
+  tables of the check need it. It leaves the database's ACL explicit
+  (`\l` shows `=Tc/postgres` where it showed none): the one trace
+  beyond master spec 11.2's two changes and the membership (spec D911).
 - `applies_to`: `postgres` `0.9.0`, `engines:` 19, a self-hosted node
   and a `managed-db` server alike (master spec 11.2);
   `requires_option: plpgsql`.
@@ -578,28 +596,47 @@ under the cover like any routine, and restored.
 
 **`pg-etl-swallowed-exceptions`**:
 
-- `injection.kind: state`: `rpt.load_product_sales()` replaced by its
-  degraded body (`inject/` material), and the bad rows inserted into
-  `stg.order_lines` with `loaded_run` `NULL`. **The bad rows sit in the
-  function's source, the landing table**, on the target's node: a fault
-  plants on one node, and the purpose's source (`shop`) is another node
-  wherever the target has its own (`campaign`). The degraded handler
-  leaves the rows it swallows unmarked, so a fixed function's next run
-  loads them or fails loudly.
-- `applies_to`: `postgres` `0.9.0`, `engines:` 19, self-hosted,
+- `injection.kind: state`, `inject/10-swallow.sh`, run on the target's
+  node: `rpt.load_product_sales()` replaced by its degraded body (each
+  line in a block of its own ending `WHEN OTHERS THEN NULL`), and the
+  bad rows inserted into `stg.order_lines` with `loaded_run` `NULL`.
+  **The bad rows sit in the function's source, the landing table**, on
+  the target's node: a fault plants on one node, and the purpose's
+  source (`shop`) is another node wherever the target has its own
+  (`campaign`). They are category-less lines (as if the shop sold a
+  product not yet categorised), a few days old, one a day, one shop
+  product each, with ids from 9000000001; the check knows them by that
+  range. The degraded handler leaves the rows it swallows unmarked, so
+  a fixed function's next run loads them or fails loudly.
+- `applies_to`: `postgres` `0.9.0`, `engines:` 19, self-hosted, and
+  `scheduler` `0.6.0`, the runner's brick (the loader requires the brick
+  of the node the sealed check runs on; spec D912);
   `purposes: [shop-sales-reporting]`; `requires_option: plpgsql`;
-  `sealed_check: {"on": runner, judges: runs}`, reading the job's runs
+  `aging.minimum: 0m` (the handler and the lines are state at once),
+  `aging.fake: {support: supported, plant_in: any}`,
+  `history: [{kind: none}]`; precondition: the target node's
+  `pg_hba.conf` admits `gm_check` from the game network.
+- `sealed_check: {"on": runner, judges: runs}`, reading the job's runs
   with `check-runs` and the target with `check-sql` as `gm_check` (no
-  call as a role).
+  call as a role), on the node `{NODE}`; it never runs a job. The run
+  judged is the latest `phase=end` of `{JOB}` since `CHECK_SINCE`.
+  Exit 0 (fixed): it ended ok with every landed line loaded and
+  published, the planted ones included, or it ended in an error with
+  its sqlstate (master spec 11.2's "fails loudly": the lines wait for
+  the next run). Exit 1 (present): it ended ok with a landed line
+  unloaded, a planted line gone, or the published units or revenue
+  differing from the lines marked loaded. Exit 3 (too soon): no run
+  since, `remaining=` to the job's next time. Exit 2: cannot judge.
 - Parameters:
 
 | Parameter | Default | What |
 |---|---|---|
 | `function` | `rpt.load_product_sales()` | the ETL function |
+| `node` | `reporting` | the purpose's target node, holding the function and the landing table; the check's `check-sql` host (spec D912) |
 | `database` | `reporting` | the target database |
 | `runner` | `bi` | the runner node (the check's `"on"`) |
 | `job` | `load-product-sales` | the module job `run-job` runs |
-| `bad-rows` | `3` | how many; their shape is chunk 6's: rows `rpt.product_sales_daily` refuses, landed as from the shop |
+| `bad-rows` | `3` | how many, 1 to 9: category-less lines `rpt.product_sales_daily` refuses, ids from 9000000001 |
 
 **The overlays**:
 
@@ -615,15 +652,22 @@ under the cover like any routine, and restored.
   the runner file merged into `nodes/bi/jobs.yaml` and `queries.yaml`;
   then each named fault's overlay (`tools/tests/module-faults/<fault
   id>/`: `scenario.yaml` and `answer-key.yaml` fragments, as
-  `planted.py` merges them). Dropping the scenario's own instances to
-  keep the run short is the chunk's call.
-- `provider-faults-test.sh` plants the definer fault on
+  `planted.py` merges them). The campaign's own fault instances, issues
+  and answer-key entries are dropped, the difficulty score following:
+  its f5 expires `shop_etl`, which would end the module job's runs, and
+  each instance is a minute of the run.
+- `tools/tests/module-faults-test.sh` and
+  `tools/tests/test_module_faults.py` (new) run each sealed check on
+  the four states of Measurements on a live game.
+- `provider-faults-test.sh` plants the definer fault, as f5, on
   `fixture-fogbank`'s managed `db` through that fixture's
   `planted/merge.py` (its `nodes:` merge and data files exist): an
-  overlay `planted/pg-definer-path-unpinned/` giving `db`
-  `options: [plpgsql]`, a data file of the shop's `schema.sql` and
-  module file (no load: the function runs on empty tables) and the
-  database `shop`, and the instance.
+  overlay `planted/pg-definer-path-unpinned/` (`gm/scenario.yaml` and
+  `gm/answer-key.yaml` fragments) giving `db` `options: [plpgsql]`, the
+  database `shop`, and the instance. The data file, the shop's
+  `schema.sql` then its module file (no load: the function runs on
+  empty tables), is written into the copy's `data/db.sql` by
+  `provider-faults-test.sh` at each run, not committed.
 
 **`inject.py`**: `composed_plan` loops over `model.MODULE_OPTIONS` for
 the domain's key and the node's option alike; `inject.MODULE_OPTION` is
