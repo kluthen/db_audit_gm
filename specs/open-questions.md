@@ -693,6 +693,20 @@ v1.3 is archived.
   (b) the GM drops panels 6 and 7 from the copy in a game without the
   module; (c) leave it. Refs:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5.
+- **O384** (before chunk 5 merges; raised 2026-12-21 by capture W2,
+  D907) — The customers' audit trigger (master spec 6.3). An audit row
+  naming a customer is `customer-linked` by the shop's classification.
+  Its table either sits outside `classification.yaml` and the register
+  fragment, which a player auditing the register rightly flags as a
+  gap the answer key does not hold, or inside them, which lists a table
+  that games without the module lack. (a) The audit triggers on orders
+  only in v1.4: the status history of §2.1. The customers' trigger
+  comes with the first scenario that needs it, through the domain
+  procedure with its register entries (recommended: no false finding,
+  no format change). (b) A module-only classification and register
+  fragment (a format addition). (c) The customers' trigger with a table
+  left unclassified, accepting the false finding. Refs:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.1.
 
 ## Roadmap: gaps and cross-version risks
 

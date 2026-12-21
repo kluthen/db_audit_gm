@@ -1,15 +1,16 @@
 # v1.4 — Interfaces (captures W1 to W3)
 
-Status: v1 (2026-12-21): capture W1 (§1) of the
-[build plan](build-plan.md), recorded at wave 1's start, before any
-code (spec D905, D906; O383 open); chunks 2, 1 and 4 build to it.
+Status: v2 (2026-12-21): capture W2 (§2) recorded at wave 2's start,
+before any code (spec D907–D909; O384 open, holding the customers'
+audit trigger of §2.1 only); chunks 5, 6 and 3 build to it. v1
+(2026-12-21): capture W1 (§1), spec D905, D906; O383 open.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys,
 types, paths, commands and texts that chunk owners share without seeing
 each other's code. Nothing here is a chunk's to change. A change is a
 plan revision, made by spec-writer. Code cites it as "capture W1
-§1.<n>".
+§1.<n>" (or W2 §2.<n>).
 
 It was read against `dev` `5620782d` (the wave branch's base):
 `bricks/postgres/brick.yaml` (`engines:`, `options:`),
@@ -305,3 +306,388 @@ after panels 2 to 5, one row at `y: 23`:
 | §1.3 | chunk 1a | 5 (the material's form), 6, 7 |
 | §1.4 | chunk 1b | 5, 8 (the fixture's load and page) |
 | §1.5 | chunk 4 | 7 (the setup skill turns the key on), 8 |
+
+## 2. Capture W2 (wave 2)
+
+Read against `dev` `84524841` (the wave branch's base, wave 1 merged):
+the `shop` domain (`domain.yaml`, `data/schema.sql`, `classification.yaml`,
+`producers/producer/queries.yaml`), the purpose `shop-sales-reporting`
+(`purpose.yaml`, `gm.md`, `material/target/data.sql`, the runner's
+`jobs.yaml`, `queries.yaml`, `schedule.yaml`), `tools/gm/inject.py`
+(`MODULE_OPTION`, `composed_plan`'s module loop, `_check_connected`,
+`check_role_sql`, `composed_steps`, `grant_sql`, `virtual_sql`),
+`tools/gm/model.py` (`MODULE_OPTIONS`, `OPTION_ENGINES`, the Fogbank
+lists, `modifiable_setting`, `_extension_enabled`), `tools/gm/managed.py`
+(`check_setting`, `_apply`, `set_param`'s and `enable_extension`'s
+texts, `CREATE_NEEDS_PRELOAD`, `EXTENSION_GRANTS`), `tools/gm/governance.sh`
+(its readings), the scheduler's `fill.py` (`COVER_SQL`) and `docs/gm.md`
+(`run-job`, sessions in autocommit), the `postgres` brick's
+`gm-entrypoint` (`gm_check`'s grants, `FOGBANK_SET_PARAMETERS`, the
+`monitoring` role) and `docs/gm.md` ("The role `gm_check`"),
+`tools/tests/fault-engines-test.sh` (`prepare`, the groups),
+`tools/tests/planted.py`, `tools/tests/provider-faults-test.sh`,
+`tools/tests/fixtures/fixture-fogbank` (its managed `db`, its
+`planted/merge.py`), `scenarios/tarnbeck-outdoor-campaign` (`db`,
+`reporting`, `bi`, `data/`), the faults `purpose-day-boundary-wrong-zone`
+and `purpose-etl-role-expired`. Run on the image `postgres:0.9.0`
+(engine 19), 2026-12-21: plpgsql_check 2.12.1 preloaded alone
+(`shared_preload_libraries = plpgsql_check`, without `plpgsql`), the
+extension created and the profiler turned on; as a non-superuser,
+`plpgsql_check_function`, `plpgsql_check_profiler` and the profiler's
+tables run, the tracer refused until the superuser-only
+`plpgsql_check.enable_tracer`; the extension's script revokes nothing.
+
+### 2.1 The shop's module file (chunk 5)
+
+`domains/shop/data/plpgsql.sql`, declared as
+`module_material: {plpgsql: data/plpgsql.sql}` in `domain.yaml`.
+
+- It opens with `SET ROLE shop;` and ends with `RESET ROLE;`, so its
+  objects are `shop`'s, as the schema's are. No `\connect`: the composed
+  load runs it in the shop's database (`_check_connected`); a
+  data-file scenario's GM appends it right after the shop's `load.sql`,
+  where the session is in that database.
+- **No column `DEFAULT` reads the clock**; each body calls `now()`
+  unqualified. The fill's cover (`fill.py`'s `COVER_SQL`, master spec
+  11.4) puts `gm_vclock` before `pg_catalog` in a pinned routine's
+  path, so the triggers date their rows in virtual time; a default is
+  bound to `pg_catalog.now()` at `CREATE` (`virtual_sql` qualifies it
+  so) and would stamp the real clock in a fake game.
+- Every routine: `REVOKE EXECUTE ... FROM PUBLIC`, then its one grant
+  (none for a trigger function: a trigger fires without `EXECUTE`).
+
+| Routine | Language | Security | `SET` | Owner | `EXECUTE` to |
+|---|---|---|---|---|---|
+| `public.orders_touch_updated_at()` `RETURNS trigger` | plpgsql | invoker | `search_path = public, pg_temp` | `shop` | nobody |
+| `public.orders_log_status()` `RETURNS trigger` | plpgsql | definer | `search_path = public, pg_temp` | `shop` | nobody |
+| `public.order_customs_status(integer)` (§2.3) | plpgsql, `STABLE` | definer | `search_path = public, pg_temp` | `shop` | `shop_app` |
+| `public.order_backlog()` (§2.3), guarded | plpgsql, `STABLE` | definer | `search_path = public, pg_temp` | `shop` | `monitoring` |
+
+- **`orders_touch_updated_at`**, `BEFORE UPDATE ON orders FOR EACH ROW`:
+  `NEW.updated_at := now()` only when the statement left it unchanged
+  (`NEW.updated_at IS NOT DISTINCT FROM OLD.updated_at`). The producer's
+  updates set `updated_at` themselves (`queries.yaml`, the status update
+  and the noon invoicing), so their rows, the hourly roll-up's watermark
+  and R1 are what they were.
+- **`orders_log_status`**, `AFTER UPDATE OF status ON orders FOR EACH ROW
+  WHEN (OLD.status IS DISTINCT FROM NEW.status)`: one row in
+  `public.order_status_history (order_id integer NOT NULL, old_status
+  text, new_status text NOT NULL, changed_by text NOT NULL, changed_at
+  timestamptz NOT NULL)`, indexed on `(order_id, changed_at)`, no
+  foreign key (orders are archived away); `changed_by` is
+  `session_user` (the writer's login, not the definer); `SELECT` to
+  `shop_reports`, which reads every business table. Definer, so the
+  writers need no `INSERT` on the history.
+- The history holds no personal or customer-linked data (an order id,
+  two statuses, a role name, a time): it stays out of
+  `classification.yaml`, which describes the shop every game has, and the
+  data register is the same with or without the module.
+- **The customers' audit trigger** (master spec 6.3: "audit triggers on
+  its orders and customers"): **open, O384**. A row naming a customer
+  is `customer-linked` by the domain's own classification, and a table
+  holding it would sit outside the classification and the register
+  fragment (a false register finding), or inside them in every game,
+  the module's or not. Chunk 5 builds the rest; this trigger waits for
+  the ruling.
+
+### 2.2 The sales reporting purpose's module material (chunk 5)
+
+Declared in `purpose.yaml`:
+
+```yaml
+module_material:
+  plpgsql:
+    target: material/target/plpgsql.sql
+    runner: material/runner/plpgsql.yaml
+```
+
+`jobs:` and `data_moved:` are unchanged (§1.3); `gm.md`'s material table
+gains a row per file ("after `material/target/data.sql` in the target
+node's data file, on a node choosing `plpgsql`"; "merged into the
+runner's `jobs.yaml` and `queries.yaml` when the target's node chooses
+it").
+
+**The target file** `material/target/plpgsql.sql`:
+
+- It opens with `\connect reporting` (the GM adapts the name with
+  `data.sql`'s), so it stands wherever the GM appends it after
+  `data.sql`; `SET ROLE reporting` for its schema, tables and function,
+  `RESET ROLE` for the foreign table (as `data.sql`: `reporting` has no
+  `USAGE` on `shop_db`) and the grants after it.
+- **The landing area**: schema `stg` (owner `reporting`) and
+  `stg.order_lines (line_id bigint PRIMARY KEY, order_id integer,
+  product_id integer, category text, quantity integer, line_total
+  numeric(10,2), created_at timestamptz, landed_at timestamptz NOT NULL,
+  loaded_run bigint REFERENCES rpt.etl_runs (id))`, the landed columns
+  nullable (landed as found), with a partial index on `line_id WHERE
+  loaded_run IS NULL`.
+- **The published table**: `rpt.product_sales_daily (day_local date,
+  product_id integer, category text NOT NULL, units integer NOT NULL
+  CHECK (units >= 0), revenue numeric(14,2) NOT NULL CHECK (revenue >=
+  0), run_id bigint NOT NULL REFERENCES rpt.etl_runs (id), PRIMARY KEY
+  (day_local, product_id))`.
+- **The source**: `src.order_line_details (id bigint, order_id integer,
+  product_id integer, quantity integer, line_total numeric(10,2),
+  created_at timestamptz) SERVER shop_db OPTIONS (schema_name 'public',
+  table_name 'order_lines')`, owner `postgres`, `SELECT` to `bi_etl`;
+  `src.products` as `data.sql` has it.
+
+| Routine | Language | Security | `SET` | Owner | `EXECUTE` to |
+|---|---|---|---|---|---|
+| `rpt.load_product_sales()` `RETURNS bigint` | plpgsql | invoker | `search_path = pg_catalog, pg_temp` (every name qualified, as `rpt.close_day()`) | `reporting` | `bi_etl` |
+
+**What it does**, healthy:
+
+1. one `rpt.etl_runs` row, job `load-product-sales`, `started_at`
+   `clock_timestamp()`, `watermark` the end of the day it lands;
+2. **lands** yesterday in `rpt.business_settings`' zone (cut as
+   `rpt.close_day()` cuts it): the lines of `src.order_line_details`
+   whose `created_at` falls in it, their `category` from `src.products`,
+   `INSERT ... ON CONFLICT (line_id) DO NOTHING`;
+3. **loads** every landed row with `loaded_run IS NULL`, whatever its
+   day, in `line_id` order, one at a time: upserted into
+   `rpt.product_sales_daily` at its local day (`created_at` in the zone)
+   and product (`units` and `revenue` added, `category` and `run_id`
+   set), then marked `loaded_run`;
+4. the run row's `finished_at`, `rows_read` (lines landed) and
+   `rows_written` (lines loaded); returns the lines loaded.
+
+**No exception handler**: a row the table refuses (a `NULL` category, a
+negative quantity) fails the call, the run's one transaction rolls
+back, and the job's run ends `result=error`. Run again the same day, it
+lands nothing new and loads only what is unloaded.
+
+**Grants**: `bi_etl` `USAGE` on `stg`, `SELECT, INSERT, UPDATE` on
+`stg.order_lines` and `rpt.product_sales_daily`; `bi_reader` `SELECT` on
+`rpt.product_sales_daily`. It reads only `internal` columns
+(`order_lines`', `products`'), through `bi_etl`'s existing mapping to
+`shop_etl` (no new reach for governance's G3), and writes nothing
+personal.
+
+**The runner file** `material/runner/plpgsql.yaml`:
+
+```yaml
+jobs:
+  - name: load-product-sales
+    key: products.load
+    connection: reporting
+    at: "15 2 * * *"
+queries:
+  products.load:
+    sql: SELECT rpt.load_product_sales()
+```
+
+- `run-job load-product-sales` runs it (the panel's `run-job {job}`
+  takes the job's name; the key is the repository's).
+- No `transaction:`: the scheduler's sessions are in autocommit, so
+  the statement is its own transaction.
+- 02:15 scenario time, after the close (01:30). The fill runs it at its
+  virtual 02:15 each night; the function's pin is under the cover.
+- It uses the `reporting` connection the schedule already has, as
+  `bi_etl`, and moves no personal data (§1.3).
+
+### 2.3 The definer function the fault degrades; the monitoring wrapper (chunk 5)
+
+**The fault's function** is a definer wrapper in the shop's module file,
+not the portal's API: the fixture carries the shop and not the portal
+(chunk 8), and the managed test needs one schema to load (§2.4). No
+folder of `vet-portal` changes.
+
+- `public.order_customs_status(p_order_id integer) RETURNS TABLE
+  (ack_status text, ack_reference text, acked_at timestamptz)`: the web
+  shop's order page shows an export order's latest answer from the
+  customs gateway without `shop_app` reading `customs_outbox`, whose
+  `payload` is personal, or `customs_acks`. Its body names
+  `customs_outbox` and `customs_acks` unqualified, as the domain's code
+  does under a pinned path; with no export declarations purpose the
+  tables are empty and it returns no row.
+- **Called by nothing the fill runs**: no producer stream, no job, no
+  crontab. The application calling it is `shop_app` (the web shop); the
+  sealed check stands in for that call (§2.4).
+
+**The monitoring wrapper**: `public.order_backlog() RETURNS TABLE
+(status text, orders bigint, oldest_placed_at timestamptz)`, the orders
+not yet invoiced per status, for an operations dashboard reading as
+`monitoring` (`pg_monitor`, no table). **The guard**: created only where
+the role `monitoring` exists (the option `monitoring` creates it at
+initdb, before any load), by psql's own conditional, so the body stays
+static for plpgsql_check:
+
+```sql
+SELECT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = 'monitoring') AS shop_has_monitoring \gset
+\if :shop_has_monitoring
+CREATE FUNCTION public.order_backlog() ...;
+REVOKE EXECUTE ON FUNCTION public.order_backlog() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.order_backlog() TO monitoring;
+\endif
+```
+
+### 2.4 The two faults (chunk 6)
+
+**Calling a function as the application's role** (master spec 11.2,
+18):
+
+- **The fault's own injection grants it**:
+  `GRANT <role> TO gm_check WITH INHERIT FALSE, SET TRUE` (engine 19;
+  the form exists from 16), run as `postgres` by the fault's state
+  script beside its other changes. `gm_check` gains no privilege in its
+  own sessions, only `SET ROLE <role>`. `gm-entrypoint` re-applies
+  `gm_check`'s grants at every start and revokes none, so the grant
+  survives a restart and the snapshot.
+- **No load-time grant**: `inject.check_role_sql` is unchanged. It runs
+  only on the composed load's reading nodes and is reset after, and a
+  data-file game (the `campaign` group, the managed test) never runs it.
+- **The call**, through `check-psql`, in one transaction the check rolls
+  back: `SET LOCAL ROLE <role>`; `SET LOCAL search_path` to the role's
+  own setting in that database (`pg_db_role_setting`: role and database,
+  then role, then database), else the server's; `SELECT * FROM <call>`;
+  `ROLLBACK`. The name resolves as the application's call does, so a
+  replacement created in any form is judged like an edited function. A
+  membership gone (a player revoked it) is exit 2, `cannot judge`,
+  never a verdict.
+- **Seen by the players**: `\drg` shows `gm_check` may `SET` to
+  `shop_app`. It names the application's role, not the function; the
+  fault's `gm.md` says so (master spec 6.4).
+- The state may be judged by behaviour as well: as the role, a
+  temporary table shadowing a table the function reads (`pg_temp` is
+  searched first unless the path places it last) is read by an unpinned
+  function only. The form is chunk 6's, within master spec 8.3.
+
+**`pg-definer-path-unpinned` against the fill** (master spec 11.4):
+`public.order_customs_status(integer)` is run by nothing the fill runs
+(§2.3), so its unpinned version never reads the fill's session path:
+11.4's first case. `aging.fake: {support: supported, plant_in: any}`,
+`history: [{kind: none}]`; nothing more to document. While pinned it is
+under the cover like any routine, and restored.
+
+**`pg-definer-path-unpinned`**:
+
+- `injection.kind: state` (the membership needs a script; a seed-file
+  fault runs none): `ALTER FUNCTION {FUNCTION} RESET search_path`,
+  `GRANT CREATE ON SCHEMA public TO PUBLIC`, the membership.
+- `applies_to`: `postgres` `0.9.0`, `engines:` 19, a self-hosted node
+  and a `managed-db` server alike (master spec 11.2);
+  `requires_option: plpgsql`.
+- Parameters:
+
+| Parameter | Default | What |
+|---|---|---|
+| `function` | `public.order_customs_status(integer)` | the definer function |
+| `call` | `order_customs_status(0)` | what the application runs, resolved through its path |
+| `role` | `shop_app` | the application's role |
+| `database` | `shop` | the database holding it |
+
+**`pg-etl-swallowed-exceptions`**:
+
+- `injection.kind: state`: `rpt.load_product_sales()` replaced by its
+  degraded body (`inject/` material), and the bad rows inserted into
+  `stg.order_lines` with `loaded_run` `NULL`. **The bad rows sit in the
+  function's source, the landing table**, on the target's node: a fault
+  plants on one node, and the purpose's source (`shop`) is another node
+  wherever the target has its own (`campaign`). The degraded handler
+  leaves the rows it swallows unmarked, so a fixed function's next run
+  loads them or fails loudly.
+- `applies_to`: `postgres` `0.9.0`, `engines:` 19, self-hosted,
+  `purposes: [shop-sales-reporting]`; `requires_option: plpgsql`;
+  `sealed_check: {"on": runner, judges: runs}`, reading the job's runs
+  with `check-runs` and the target with `check-sql` as `gm_check` (no
+  call as a role).
+- Parameters:
+
+| Parameter | Default | What |
+|---|---|---|
+| `function` | `rpt.load_product_sales()` | the ETL function |
+| `database` | `reporting` | the target database |
+| `runner` | `bi` | the runner node (the check's `"on"`) |
+| `job` | `load-product-sales` | the module job `run-job` runs |
+| `bad-rows` | `3` | how many; their shape is chunk 6's: rows `rpt.product_sales_daily` refuses, landed as from the shop |
+
+**The overlays**:
+
+- `fault-engines-test.sh` gains the group `module`: source
+  `scenarios/tarnbeck-outdoor-campaign`, overlays
+  `merge.py@tools/tests/module-faults:pg-definer-path-unpinned,pg-etl-swallowed-exceptions`,
+  both faults; engine 19 only (on 13, `fit` refuses the copy). `prepare`
+  runs `<dir>/merge.py` for `merge.py@<dir>` (today it runs only the
+  copy's `planted/merge.py`).
+- `tools/tests/module-faults/merge.py` (new) does the GM's copy: `plpgsql`
+  added to `db`'s and `reporting`'s `options:`; the shop's module file
+  appended to `data/db.sql`, the target file to `data/reporting.sql`;
+  the runner file merged into `nodes/bi/jobs.yaml` and `queries.yaml`;
+  then each named fault's overlay (`tools/tests/module-faults/<fault
+  id>/`: `scenario.yaml` and `answer-key.yaml` fragments, as
+  `planted.py` merges them). Dropping the scenario's own instances to
+  keep the run short is the chunk's call.
+- `provider-faults-test.sh` plants the definer fault on
+  `fixture-fogbank`'s managed `db` through that fixture's
+  `planted/merge.py` (its `nodes:` merge and data files exist): an
+  overlay `planted/pg-definer-path-unpinned/` giving `db`
+  `options: [plpgsql]`, a data file of the shop's `schema.sql` and
+  module file (no load: the function runs on empty tables) and the
+  database `shop`, and the instance.
+
+**`inject.py`**: `composed_plan` loops over `model.MODULE_OPTIONS` for
+the domain's key and the node's option alike; `inject.MODULE_OPTION` is
+removed (the wave-1 architect's finding); its test in
+`tools/tests/test_coherence.py`. No other change there.
+
+### 2.5 Fogbank: the lists and the texts (chunk 3)
+
+**`model.py`**:
+
+- `MODIFIABLE_SETTINGS` gains `"track_functions"`. Its values are
+  PostgreSQL's (`none`, `pl`, `all`); any other is put back by `_apply`
+  and refused. It applies by a reload (not in `STATIC_SETTINGS`).
+- `EXTENSION_SETTINGS` gains `"plpgsql_check.": "plpgsql_check"`: every
+  `plpgsql_check.*` setting, once the extension is enabled or preloaded
+  (`_extension_enabled`), `plpgsql_check.enable_tracer` included (its
+  context is superuser, so the parameter set is its only way). None of
+  them is `log_min_messages` or `log_line_prefix`.
+- `PRELOAD_LIBRARIES` gains `"plpgsql_check"`; preloaded alone it works
+  (§2 above).
+- `EXTENSION_ALLOWLIST` gains `"plpgsql_check"`.
+- `NEVER_MODIFIABLE` and `STATIC_SETTINGS` are unchanged, and so is
+  `gm-entrypoint`'s `FOGBANK_SET_PARAMETERS`: `track_functions` stays
+  off the master user's `SET` allowlist, with no brick change.
+
+**`managed.py`**:
+
+- `enable_extension` adds an extension of `PRELOAD_LIBRARIES` to the
+  preload. plpgsql_check is exempt, through a new
+  `PRELOAD_ON_REQUEST = ("plpgsql_check",)`: enabling creates it (no
+  preload needed) and is applied at once; its preload is a separate
+  `set-param` on `shared_preload_libraries`, pending reboot (master spec
+  5.2, 9; 17 item 5).
+- `CREATE_NEEDS_PRELOAD` and `EXTENSION_GRANTS` are unchanged: enabling
+  grants `admin` nothing, as every plpgsql_check function is `EXECUTE`
+  to `PUBLIC` (§2 above).
+
+**The texts**, all from forms that exist:
+
+| Request or attempt | Result |
+|---|---|
+| `set-param` `track_functions` `pl` | done: `track_functions set to pl` |
+| `enable-extension` `plpgsql_check` `shop` | done: `plpgsql_check enabled in shop` |
+| `set-param` `shared_preload_libraries` `pg_stat_statements, plpgsql_check` | done: `shared_preload_libraries set to pg_stat_statements, plpgsql_check, pending reboot` |
+| `set-param` `plpgsql_check.profiler` `on`, before the extension is enabled or preloaded | refused: `plpgsql_check.profiler is not modifiable` |
+| `set-param` `track_functions` `some` | refused: `track_functions: some is not a valid value` |
+| `shared_preload_libraries` naming another library | refused: `shared_preload_libraries: <lib> is not one of pg_stat_statements, pgaudit, auto_explain, plpgsql_check` |
+| `enable-extension` `plpgsql_check` `shop`, again | refused: `plpgsql_check is already enabled in shop` |
+| `SET track_functions` as `admin` | PostgreSQL's `permission denied to set parameter "track_functions"` |
+
+**Tests**: a unit test per entry and refusal above; `plpgsql` accepted
+on a `managed-db` node (engine 19) by the loader (`test_model.py`; the
+wave-1 architect's note). The docs: "Managed by Fogbank" names
+`track_functions` in the parameter set and plpgsql_check on the
+provider's list and preloadable; the `scenario-format` skill's and
+template's extension lists gain it.
+
+### 2.6 Who builds what
+
+| Section | Built by | Read by |
+|---|---|---|
+| §2.1 | chunk 5 (the customers' trigger after O384) | 7 (the shop's `gm.md`, the setup skill), 8 |
+| §2.2 | chunk 5 | 6 (the function, the landing table, the job), 7, 8 (the panel's `run-job`) |
+| §2.3 | chunk 5 | 6 (the definer fault), 8 |
+| §2.4 | chunk 6 | 7 (the faults in the skills), 8 (the fixture plants both) |
+| §2.5 | chunk 3 | 7, 9 (the assistant's managed requests) |

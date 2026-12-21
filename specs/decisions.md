@@ -1637,3 +1637,25 @@ Take the next number from `doc-ids`; no ID is reused.
   dependency is added and G3's chunk-4 part does not arise; two panels,
   as the series have three units. Now in:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5.
+- **D907 (2026-12-21, spec-writer for the wave driver, capture W2):
+  the module material is fixed.** The shop: `updated_at` and status
+  history triggers on orders; the fault's definer function a new
+  customs-status wrapper for `shop_app`, not the portal's API (the
+  fixture has no portal; the fill never runs it); the `monitoring`
+  wrapper behind a psql `\if`. The purpose: `rpt.load_product_sales()`
+  through a landing table on the target, job `load-product-sales`
+  (`products.load`) at 02:15. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.1–§2.3.
+- **D908 (2026-12-21, spec-writer for the wave driver, capture W2):
+  the faults' mechanics.** A check calls as the application's role
+  through a `SET`-only membership of `gm_check` that the fault's own
+  state injection grants (`check_role_sql` runs on composed loads
+  only); the swallowed exceptions' bad rows sit in the landing table (a
+  fault plants on one node); overlays on `campaign` and
+  `fixture-fogbank`. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.4.
+- **D909 (2026-12-21, spec-writer for the wave driver, capture W2):
+  enabling plpgsql_check on Fogbank does not preload it.** Its preload
+  is a request of its own, pending reboot, as master spec 17 item 5
+  reads two requests; no grant to `admin` is needed. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.5.
