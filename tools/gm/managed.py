@@ -104,6 +104,9 @@ RESTART_DB = "/usr/local/sbin/gm-restart-db"
 NOT_APPLIED = "setting could not be applied"
 # Extensions `CREATE EXTENSION` refuses until their library is preloaded.
 CREATE_NEEDS_PRELOAD = ("pgaudit",)
+# Preloadable libraries that enabling the extension does not preload (v1.4 spec D909):
+# plpgsql_check's profiler is a separate preload request, pending a reboot.
+PRELOAD_ON_REQUEST = ("plpgsql_check",)
 # What a managed service's master user gets on an extension beyond its
 # predefined roles (pg_monitor reads pg_buffercache, pg_stat_scan_tables
 # runs pgstattuple): pg_stat_statements' reset.
@@ -728,7 +731,8 @@ def enable_extension(ctx, request):
                                + (f" in {database}" if database else ""))
     after = st.include.copy()
     preloads = _preloads(after, st.settings)
-    if name in model.PRELOAD_LIBRARIES and name not in preloads:
+    if name in model.PRELOAD_LIBRARIES and name not in PRELOAD_ON_REQUEST \
+            and name not in preloads:
         after.set("shared_preload_libraries", ", ".join(preloads + [name]))
     check_shared_memory(after, ctx.type, st.settings)
     loaded = name in _libraries(st.settings.get("shared_preload_libraries"))

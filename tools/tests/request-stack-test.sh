@@ -263,6 +263,8 @@ loc=$(form kind=fogbank verb=set-param server=db setting=work_mem value=16MB)
 same "form set-param: done" "done: work_mem set to 16MB" "$(page_outcome "$loc")"
 same "work_mem is 16MB on db" 16MB \
     "$(printf '%s\n' "psql -XAtq -c 'SHOW work_mem'" | on_node db postgres)"
+loc=$(form kind=fogbank verb=set-param server=db setting=track_functions value=pl)
+same "form set-param track_functions: done" "done: track_functions set to pl" "$(page_outcome "$loc")"
 loc=$(form kind=fogbank verb=enable-extension server=db extension=pgstattuple database=)
 # (db still pending the reboot f4 planted: managed.py says so)
 same "form enable-extension: done" "done: pgstattuple enabled, pending reboot" "$(page_outcome "$loc")"

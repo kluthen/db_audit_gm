@@ -742,14 +742,14 @@ the loader too but the network overview's, which come with its checks:
     optional): every setting on the modifiable list of master spec 7.4
     (`model.modifiable_setting`; an extension's settings once it is
     listed in `extensions` or preloaded); `shared_preload_libraries` from
-    `pg_stat_statements`, `pg_cron`, `pgaudit`, `auto_explain`; a formula
+    `pg_stat_statements`, `pg_cron`, `pgaudit`, `auto_explain`, `plpgsql_check`; a formula
     uses `{memory}` (the type's memory in MB), `{cpu}`, numbers and `+ -
     * /` only, computed by `fogbank.evaluate`; every value, computed for
     the type, lies within the node's knob envelope unless a provider
     fault instance on the node plants that setting; `pending` names
     static settings only (`model.STATIC_SETTINGS`). Its `extensions` are
     on the allowlist (`pg_stat_statements`, `pg_cron`, `pgaudit`,
-    `pg_buffercache`, `pgstattuple`, `pg_prewarm`).
+    `pg_buffercache`, `pgstattuple`, `pg_prewarm`, `plpgsql_check`).
   - **v1.3's replication settings and log rules** (master spec 6.1,
     6.4; capture W1 §1.2, §1.3), whatever the node's knobs:
     `fogbank.logical_replication` (the switch, static: `set` or

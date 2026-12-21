@@ -383,7 +383,7 @@ nodes:                              # one entry per node (one service, one conta
           <shared_preload_libraries>: <"pg_stat_statements">
       extensions: [<pg_stat_statements>]   # optional: managed-db only; from the allowlist
                                     # pg_stat_statements, pg_cron, pgaudit, pg_buffercache,
-                                    # pgstattuple, pg_prewarm (master spec 7.5)
+                                    # pgstattuple, pg_prewarm, plpgsql_check (master spec 7.5)
     resources:                      # optional: required on every node but a server (provider:),
                                     # refused on one. Absolute: never recomputed per playground;
                                     # includes what mounted companion material adds to the node

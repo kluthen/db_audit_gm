@@ -9068,21 +9068,23 @@ MODIFIABLE_SETTINGS = (
     "max_connections", "idle_in_transaction_session_timeout", "statement_timeout",
     "lock_timeout", "shared_preload_libraries",
     # v1.3: the replication switch and the slot bounds (capture W1 §1.3)
-    "fogbank.logical_replication", "max_slot_wal_keep_size", "idle_replication_slot_timeout")
+    "fogbank.logical_replication", "max_slot_wal_keep_size", "idle_replication_slot_timeout",
+    # v1.4: function statistics (a superuser setting: the parameter set is its only way)
+    "track_functions")
 MODIFIABLE_PREFIXES = ("autovacuum_",)
 # An extension's settings, modifiable once it is enabled: {prefix: what enables it}.
 # No cron.*: pg_cron is off the allowlist in v1.1 (master spec 7.4, 7.5; spec D689).
 EXTENSION_SETTINGS = {"pg_stat_statements.": "pg_stat_statements", "pgaudit.": "pgaudit",
-                      "auto_explain.": "auto_explain"}
+                      "auto_explain.": "auto_explain", "plpgsql_check.": "plpgsql_check"}
 # pg_cron's three stay closed should it return to the allowlist (spec D690).
 NEVER_MODIFIABLE = (
     "archive_command", "restore_command", "archive_library", "ssl_passphrase_command",
     "log_directory", "data_directory", "hba_file", "config_file", "dynamic_library_path",
     "session_preload_libraries", "local_preload_libraries", "allow_alter_system",
     "cron.database_name", "cron.use_background_workers", "cron.enable_superuser_jobs")
-PRELOAD_LIBRARIES = ("pg_stat_statements", "pgaudit", "auto_explain")
+PRELOAD_LIBRARIES = ("pg_stat_statements", "pgaudit", "auto_explain", "plpgsql_check")
 EXTENSION_ALLOWLIST = ("pg_stat_statements", "pgaudit", "pg_buffercache", "pgstattuple",
-                       "pg_prewarm")
+                       "pg_prewarm", "plpgsql_check")
 # The static settings of the modifiable list: context postmaster in
 # pg_settings, applied only by a reboot (master spec 7.4, PostgreSQL 19).
 STATIC_SETTINGS = (
