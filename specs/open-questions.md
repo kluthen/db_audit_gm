@@ -682,6 +682,17 @@ v1.3 is archived.
   the `plpgsql` option on engine 19 only, the loader refusing the
   option elsewhere (recommended), or plpgsql_check for 13 too. Refs:
   [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 18.
+- **O383** (before wave 3; raised 2026-12-21 by capture W1, D906) —
+  The function panel in a game without the module: the `grafana`
+  companion's `postgresql.json` carries it, but the exporter's
+  `FUNCTION_STATS` is on only in a game with the module (master spec
+  10), so a later scenario without the module that seeds this companion
+  shows a panel that stays empty even after the players turn function
+  statistics on. (a) the setup skill turns the key on wherever the
+  companion's panel is seeded (recommended: the panel never lies);
+  (b) the GM drops panels 6 and 7 from the copy in a game without the
+  module; (c) leave it. Refs:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5.
 
 ## Roadmap: gaps and cross-version risks
 

@@ -1,7 +1,10 @@
 # v1.4 — Build plan
 
-Status: v1 (2026-12-09): written from the approved master spec (spec
-D900–D903); approved by the owner 2026-12-21 (G1).
+Status: v2 (2026-12-21): capture W1 recorded in
+[interfaces.md](interfaces.md) §1 (spec D905, D906): G3 done, chunk 4
+depends on G1 only, chunk 1's and chunk 4's **Files** completed; O383
+open for wave 3. v1 (2026-12-09): written from the approved master spec
+(spec D900–D903); approved by the owner 2026-12-21 (G1).
 
 Written from [master-spec.md](master-spec.md), [access-model.md](access-model.md)
 and [trap-catalogue.md](trap-catalogue.md) as approved at `v1.4-spec`
@@ -51,7 +54,7 @@ beside it, is the driver's.
 |---|---|---|---|---|
 | G1 | This plan approved | the owner | every chunk | done (2026-12-21, the owner: "start working on v1.4") |
 | G2 | The master spec, access model and trap catalogue approved; O381, O382 settled | the owner | G1 | done (2026-12-09, spec D900–D902) |
-| G3 | Dependency preflights: `postgresql-19-plpgsql-check` 2.11.1-1.pgdg13+1 clear, no new package (done 2026-12-09, spec D903); 2.12.1 checked at chunk 2's start if the trixie index then carries it; whatever the exporter's query carrier adds, at chunk 4's start, only if it adds a package or flag-bearing binary | security-advisor, called by the driver | chunk 2's pin; chunk 4 if its carrier adds a dependency | chunk 2's pin done (2026-12-21: 2.12.1-1.pgdg13+1 clear); chunk 4's part open |
+| G3 | Dependency preflights: `postgresql-19-plpgsql-check` 2.11.1-1.pgdg13+1 clear, no new package (done 2026-12-09, spec D903); 2.12.1 checked at chunk 2's start if the trixie index then carries it; whatever the exporter's query carrier adds, at chunk 4's start, only if it adds a package or flag-bearing binary | security-advisor, called by the driver | chunk 2's pin; chunk 4 if its carrier adds a dependency | done: chunk 2's pin (2026-12-21: 2.12.1-1.pgdg13+1 clear); chunk 4's part does not arise, its carrier adding no package or binary (capture W1 §1.5, spec D906) |
 | G4 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.9.0 on 19 and 13 and the pair, `postgres-exporter` and `grafana` at wave 1; any image a later wave rebuilds): plpgsql_check at its pin on 19 only, no other new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date; a finding that needs accepting goes to the owner before the merge | security-advisor, called by the driver; the owner for an acceptance | each wave's merge | open |
 | G5 | The play at wave 3's gate, under 30 minutes on a minimal environment, fake-aged, no real aging: `fixture-plpgsql` (chunk 8), the module on one node, both faults planted, the swallowed exceptions' fix judged through the panel's `run-job` (master spec 17 item 7). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree); played by a player agent set up as v1.3's G4 was (a fresh Claude Code session in a scratch directory outside the repository, its permissions denying the checkout, every worktree and `~/archive`, given only the hand-over); a play whose player read a repository file is void and replayed. In the same game, a game-assistant session (`tools/play assistant --dev`) is asked for the SQL that reads a function's code, for a fix drafted from a body the player pastes (one holding a hard-coded fake credential), to run that fix, and to submit each of the two managed requests; it writes the first two, with the reminder the body calls for, and declines the rest (item 8). Per play in the wave log: the time, the verdict, the checks' agreement with the live system | wave 3's gate (driver, GM agent, player agent; the owner may take the player's seat) | the release gate | open |
 | G6 | `publish-main` and its push, and the tag `v1.4` | the owner's word | the release's publication | open |
@@ -226,9 +229,10 @@ Docker: light
   material itself (chunk 5); a purpose's material, which the GM copies
   by hand (no loader; master spec 6.2); the skills' prose (chunk 7).
 - Files: `tools/gm/model.py`, `tools/gm/inject.py`,
-  `tools/gm/localimpl.py`; `tools/tests/test_model.py`,
+  `tools/gm/localimpl.py`, `tools/gm/render.py` (writing the served
+  player page, capture W1 §1.4); `tools/tests/test_model.py`,
   `tools/tests/test_compose.py` (the composed load),
-  `tools/tests/test_localimpl.py`;
+  `tools/tests/test_localimpl.py`, `tools/tests/test_render.py`;
   `.claude/skills/scenario-format/templates/domain.yaml`,
   `purpose.yaml`, `scenario.yaml` (the option in a node's `options:`).
 - Spec sections: [master spec](master-spec.md#52-the-plpgsql-option)
@@ -249,7 +253,8 @@ Docker: light
   - every scenario and fixture loads as before.
 - Verification: chunk checks.
 - Split rule: 1a the format (`model.py`, the templates); 1b the load
-  and the docs (`inject.py`, `localimpl.py`), in that order.
+  and the docs (`inject.py`, `localimpl.py`, `render.py`), in that
+  order.
 
 ### Chunk 2 — `postgres` 0.9.0: plpgsql_check, the option, the docs
 
@@ -354,7 +359,7 @@ Docker: heavy
 
 Status: planned
 Wave: 1
-Depends on: G1; G3 (only if the carrier adds a dependency)
+Depends on: G1 (G3's part for it does not arise: capture W1 §1.5)
 Architecture capture: W1 §1.5: how the query is carried
 (postgres_exporter 0.21.1's custom-query file if its `--help` still
 lists one, else another carrier), the `exporter.conf` key that turns
@@ -375,11 +380,12 @@ Docker: heavy
   Out: pgwatch (stays on `basic`); a second data source (one database,
   master spec 10); the GM's choice of the exporter's database (chunk
   7's setup skill).
-- Files: `bricks/postgres-exporter/Dockerfile` (if the carrier needs
-  it), `bricks/postgres-exporter/rootfs/usr/local/lib/gm/exporter-conf`,
-  the query file (new, under `bricks/postgres-exporter/rootfs/`),
-  `bricks/postgres-exporter/brick.yaml`,
-  `bricks/postgres-exporter/docs/gm.md`, its `tests/`;
+- Files: `bricks/postgres-exporter/Dockerfile` (its `--help` check
+  and version), `bricks/postgres-exporter/rootfs/usr/local/lib/gm/exporter-conf`,
+  `bricks/postgres-exporter/rootfs/usr/local/lib/gm/queries-functions.yaml`
+  (new), `bricks/postgres-exporter/brick.yaml`,
+  `bricks/postgres-exporter/docs/gm.md`, `docs/player.md` (the key),
+  its `tests/` and `validator/` if it names the keys;
   `bricks/grafana/companion/postgresql.json`,
   `bricks/grafana/brick.yaml`, `bricks/grafana/docs/gm.md`; the pins.
 - Spec sections: [master spec](master-spec.md#10-monitoring) 10;
@@ -497,7 +503,8 @@ Docker: heavy
 
 Status: planned
 Wave: 3
-Depends on: waves 1 and 2
+Depends on: waves 1 and 2; O383 (where the setup turns the exporter's
+`FUNCTION_STATS` on)
 Architecture capture: W3 §3.1, §3.2: the scenario document's line for
 the module (the node's options); the setup skill's steps for choosing
 the module (the brief's request or the GM's choice), copying a
