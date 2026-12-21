@@ -11,6 +11,7 @@ The driver's execution record for [build-plan.md](build-plan.md).
 - Wave branch `v1.4-w1` cut from `dev` 5620782d, worktree
   `/home/bastien/work/db_audit_gm-wt/v1.4-w1`. κ = 2.
 - No documentalist preflight (no intent record, plan "Read first").
-- Capture W1 (`interfaces.md` §1): dispatched to `architect`.
+- Capture W1 (`interfaces.md` §1): dispatched to `spec-writer` on the
+  driver's behalf, as v1.3's were.
 - G3 (plpgsql_check 2.12.1 vs 2.11.1 pin at chunk 2's start):
   dispatched to `security-advisor`.
