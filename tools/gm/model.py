@@ -3742,6 +3742,7 @@ def check_domain_dir(domain_dir, label_base=None):
         else:
             _check_producers(path, base, out)
     _check_variants(domain_dir, data, base, label, out)
+    _check_domain_module_material(domain_dir, data, base, label, out)
     for path in _domain_sql_files(domain_dir, data):
         _check_security_definer(path, _rel(path, base), out)
     _check_part_sql(domain_dir, data, base, out)
@@ -3900,6 +3901,7 @@ def check_purpose_dir(purpose_dir, label_base=None, catalog_root=None):
             out.append(f"{label}: roles[{_item_label(role, i)}].part: {role['part']} is not a "
                        f"declared database part ({', '.join(databases)})")
     _check_purpose_v05(purpose_dir, data, label, base, parts, jobs, out)
+    _check_purpose_module_material(purpose_dir, data, parts, base, label, out)
     return out
 
 
@@ -5122,6 +5124,11 @@ def _check_jobs(rel, content, keys, connections, node, data, faults, out, script
 # --- W1-z, W2 items 0 and 1; spec D350, D353, D354, D358, D360, D363) ---
 
 MONITORING_OPTION = "monitoring"
+# v1.4 (capture W1 §1.2, spec D902/D905): a brick's option that runs on those
+# engines only.
+OPTION_ENGINES = {("postgres", "plpgsql"): ("19",)}
+# v1.4 (capture W1 §1.3): the keys `module_material:` may hold.
+MODULE_OPTIONS = ("plpgsql",)
 OWNERS_HOST = "owners"              # the owners' browsers: a hostname, never a node or a party
 PARTNERS_DATABASE = "partners"      # the partners' database (W2 item 0)
 PARTNER_PREFIX_RE = re.compile(r"^[a-z][a-z0-9]{0,15}$")      # W2 item 0
@@ -5337,6 +5344,18 @@ def _check_node_options(node, brick, p, out):
                 else "it declares none"
             out.append(f"{label}: {p}.options: {option} is not an option of brick {brick.id} "
                        f"{brick.version} ({offers}; brick.yaml options:, master spec 6.5)")
+            continue
+        engines = OPTION_ENGINES.get((brick.id, option))
+        if engines is None:
+            continue
+        pair = getattr(brick, "pair", None)
+        if pair:
+            out.append(f"{label}: {p}.options: {option} runs on engine {' or '.join(engines)} "
+                       f"only (master spec 5.2), but the node runs the pair image "
+                       f"{brick.engine}-{pair}")
+        elif brick.engine not in engines:
+            out.append(f"{label}: {p}.options: {option} runs on engine {' or '.join(engines)} "
+                       f"only (master spec 5.2), but the node runs engine {brick.engine}")
 
 
 def _check_fault_options(data, label, out):
@@ -6766,6 +6785,107 @@ def _domain_sql_files(domain_dir, data):
         if path is not None and path.is_file() and path not in seen:
             seen.append(path)
     return seen
+
+
+def _module_sql_problems(path, rel, out):
+    """A module material SQL file: the pinned path of its SECURITY DEFINER
+    routines, and no role or database created (capture W1 §1.3; master spec
+    5.2)."""
+    _check_security_definer(path, rel, out)
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return                               # reported by the pinned-path check
+    for number, line in enumerate(lines, 1):
+        if _CREATE_NAME_RE.match(line):
+            out.append(f"{rel}:{number}: the module material creates no role or database "
+                       "(master spec 5.2); its grants go to the domain's roles")
+
+
+def _module_material_mapping(data, label, out):
+    """`module_material:` as a mapping of known keys (capture W1 §1.3), or {}."""
+    material = data.get("module_material")
+    if material is None:
+        return {}
+    if not isinstance(material, dict):
+        out.append(f"{label}: module_material: not a mapping ({', '.join(MODULE_OPTIONS)} -> "
+                   "its files)")
+        return {}
+    for key in material:
+        if key not in MODULE_OPTIONS:
+            out.append(f"{label}: module_material.{key}: not a module "
+                       f"({', '.join(MODULE_OPTIONS)})")
+    return {k: v for k, v in material.items() if k in MODULE_OPTIONS}
+
+
+def _module_file(root, rel, suffix, what, base, label, out):
+    """A module material file: a path inside `root` ending in `suffix`, existing;
+    its Path, or None (reported)."""
+    path = _inside(root, rel) if isinstance(rel, str) else None
+    if path is None or path.suffix != suffix:
+        out.append(f"{label}: {what}: {rel!r} is not a path inside the folder ending in {suffix}")
+    elif not path.is_file():
+        out.append(f"{_rel(root / rel, base)}: missing file ({label} {what})")
+    else:
+        return path
+    return None
+
+
+def _check_domain_module_material(domain_dir, data, base, label, out):
+    """A domain's `module_material:` (capture W1 §1.3; master spec 6.2): one .sql
+    file per module, none on a domain with databases:."""
+    for key, rel in _module_material_mapping(data, label, out).items():
+        what = f"module_material.{key}"
+        if "databases" in data:
+            out.append(f"{label}: module_material: a domain with databases: has no module "
+                       "material yet; one file runs in one database")
+            break
+        path = _module_file(domain_dir, rel, ".sql", what, base, label, out)
+        if path is not None:
+            _module_sql_problems(path, _rel(path, base), out)
+
+
+def _check_purpose_module_material(purpose_dir, data, parts, base, label, out):
+    """A purpose's `module_material:` (capture W1 §1.3; master spec 6.2): per part,
+    a database part's .sql or a runner part's .yaml holding only jobs: and
+    queries:; read only, the GM copies it."""
+    for key, by_part in _module_material_mapping(data, label, out).items():
+        if not isinstance(by_part, dict) or not by_part:
+            out.append(f"{label}: module_material.{key}: not a mapping of parts to files")
+            continue
+        for part, rel in by_part.items():
+            what = f"module_material.{key}.{part}"
+            database, runner = is_database_part(part), is_runner_part(part)
+            if part not in parts or not (database or runner):
+                out.append(f"{label}: {what}: not a database or runner part of the purpose")
+                continue
+            path = _module_file(purpose_dir, rel, ".sql" if database else ".yaml", what, base,
+                                label, out)
+            if path is None:
+                continue
+            if database:
+                _module_sql_problems(path, _rel(path, base), out)
+            else:
+                _check_module_runner_file(path, _rel(path, base), out)
+
+
+def _check_module_runner_file(path, rel, out):
+    """A runner part's module file: a mapping holding only jobs: (a list of
+    mappings) and queries: (a mapping), at least one."""
+    content = _load_yaml(path, rel, out)
+    if content is None:
+        return
+    if not isinstance(content, dict) or not content \
+            or any(k not in ("jobs", "queries") for k in content):
+        out.append(f"{rel}: top level: not a mapping holding only jobs: and queries: "
+                   "(at least one)")
+        return
+    jobs, queries = content.get("jobs"), content.get("queries")
+    if "jobs" in content and not (isinstance(jobs, list)
+                                  and all(isinstance(j, dict) for j in jobs)):
+        out.append(f"{rel}: jobs: not a list of jobs")
+    if "queries" in content and not isinstance(queries, dict):
+        out.append(f"{rel}: queries: not a mapping of queries")
 
 
 def http_part(name):

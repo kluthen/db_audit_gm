@@ -71,5 +71,10 @@ engines: <">=17">                   # optional: the engines the domain loads on 
                                     #   5.4, spec D772), as a fault's applies_to.bricks[].engines;
                                     #   absent: every engine. The loader refuses a domains: entry
                                     #   placing it on a node whose engine is outside it
+module_material:                    # optional: the domain's module code (v1.4 master spec 6.2),
+                                    #   refused on a domain with databases:
+  plpgsql: data/plpgsql.sql         # one .sql file inside the folder, run on a node choosing the
+                                    #   option plpgsql, after the schema, load and derivations;
+                                    #   creates no role or database, pins its SECURITY DEFINER paths
 purposes: [<shop-sales-reporting>]  # the purpose ids that fit this domain; may be []. Each id's
                                     # form is checked, not that the purpose exists

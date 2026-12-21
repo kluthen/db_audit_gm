@@ -318,7 +318,9 @@ nodes:                              # one entry per node (one service, one conta
                                     # postgres); no player account, no sudo wrappers, no route
                                     # on the bastion, not in the starter pack
     options: [<monitoring>]         # optional: the options the node chooses (v0.5 master spec
-                                    # 6.2, 6.8, 7.1); a non-empty list of unique option names its
+                                    # 6.2, 6.8, 7.1): monitoring, standby_build, and plpgsql (v1.4
+                                    # master spec 5.2: engine 19 only, no pair image); a
+                                    # non-empty list of unique option names its
                                     # brick declares (brick.yaml options:), off unless listed; an
                                     # empty list is refused. On every node an exporter targets
     standby_of: <records>           # optional: a postgres standby (v0.5 master spec 6.2, 7.1,
