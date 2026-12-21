@@ -15,3 +15,12 @@ The driver's execution record for [build-plan.md](build-plan.md).
   driver's behalf, as v1.3's were.
 - G3 (plpgsql_check 2.12.1 vs 2.11.1 pin at chunk 2's start):
   dispatched to `security-advisor`.
+- **G3, chunk 2's part: CLEAR** (security-advisor, 2026-12-21). PGDG's
+  trixie index carries `postgresql-19-plpgsql-check` 2.12.1-1.pgdg13+1
+  (also 2.11.1-1.pgdg13+1, 2.10.16-1.pgdg13+2); no advisory on any
+  source (NVD, CPE okbob:plpgsql_check, OSV, GitHub). Per the plan, chunk
+  2 pins `2.12.1-1.pgdg13+1` in the Dockerfile; 2.11.1 stays the
+  fallback. No other package pulled. G4 confirms it with `dpkg-query`
+  on the 19 image and records it in `.tech`. `cve-watch query` can't vet
+  PGDG packages (OSV 400): a tool gap, noted. G3's chunk-4 part stays
+  open.
