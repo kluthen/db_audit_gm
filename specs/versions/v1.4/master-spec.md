@@ -462,6 +462,12 @@ blind spot is the trap, and the panel's emptiness is its evidence.
 pgwatch stays on its `basic` preset: its function metric needs a
 preset with initialisation SQL, which the brick avoids.
 
+**Where the query is on.** The setup turns the exporter's function
+query on wherever the game seeds the `grafana` companion's function
+panel, module or not, so the panel never lies: a game without the
+module shows it empty only until the players turn function statistics
+on, as in a game with it (spec D914).
+
 **The exporter's reach.** The exporter has one data source, which names
 one database, and function statistics are per database. Its series
 cover the database its data source names. A scenario whose module code

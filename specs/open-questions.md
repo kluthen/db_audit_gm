@@ -682,7 +682,8 @@ v1.3 is archived.
   the `plpgsql` option on engine 19 only, the loader refusing the
   option elsewhere (recommended), or plpgsql_check for 13 too. Refs:
   [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 18.
-- **O383** (before wave 3; raised 2026-12-21 by capture W1, D906) —
+- **O383** (closed by D914, 2026-12-21, (a); raised 2026-12-21 by
+  capture W1, D906) —
   The function panel in a game without the module: the `grafana`
   companion's `postgresql.json` carries it, but the exporter's
   `FUNCTION_STATS` is on only in a game with the module (master spec

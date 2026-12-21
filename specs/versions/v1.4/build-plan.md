@@ -1,6 +1,6 @@
 # v1.4 — Build plan
 
-Status: v6 (2026-12-21): a domain's module file has two runners (spec D913, master spec 6.2 refined): chunk 7's capture W3 §3.2 adds the setup skill's step for a copied domain's file, and its Scope states both runners; chunk 6's **Files** completed as built. v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
+Status: v7 (2026-12-21): O383 ruled (a) (spec D914): chunk 7's setup skill turns the exporter's `FUNCTION_STATS` on wherever the function panel is seeded, module or not; chunk 7 no longer waits on O383. v6 (2026-12-21): a domain's module file has two runners (spec D913, master spec 6.2 refined): chunk 7's capture W3 §3.2 adds the setup skill's step for a copied domain's file, and its Scope states both runners; chunk 6's **Files** completed as built. v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
 [interfaces.md](interfaces.md) §1 (spec D905, D906): G3 done, chunk 4
 depends on G1 only, chunk 1's and chunk 4's **Files** completed; O383
 open for wave 3. v1 (2026-12-09): written from the approved master spec
@@ -515,17 +515,18 @@ Docker: heavy
 
 Status: planned
 Wave: 3
-Depends on: waves 1 and 2; O383 (where the setup turns the exporter's
-`FUNCTION_STATS` on)
+Depends on: waves 1 and 2
 Architecture capture: W3 §3.1, §3.2: the scenario document's line for
 the module (the node's options); the setup skill's steps for choosing
 the module (the brief's request or the GM's choice), copying a
 purpose's module files, appending a copied (`domain:`) domain's module
 file right after its `load.sql` in the data file of the node holding
 the business, only when that node chooses the option (spec D913,
-master spec 6.2), picking the exporter's database and turning on
-chunk 4's `exporter.conf` key in a game with the module; which chunk 8
-follows.
+master spec 6.2), picking the exporter's database, and turning on
+chunk 4's `exporter.conf` key (`FUNCTION_STATS`) wherever the game
+seeds the `grafana` companion's function panel (panels 6 and 7 of
+`postgresql.json`), module or not (spec D914, master spec 10); which
+chunk 8 follows.
 Docker: none
 
 - Goal: the GM can choose, set up and document the module; the specs
@@ -538,7 +539,8 @@ Docker: none
   copied one (master spec 6.2 already says so, spec D913: no further
   spec text there);
   `game-master-setup` (with the exporter's database and its function
-  query's key, W3 §3.2); `scenario-document` (the module with the node's
+  query's key, on wherever the function panel is seeded, module or
+  not, spec D914, W3 §3.2); `scenario-document` (the module with the node's
   options); `specs/formats.md`, `specs/bricks-and-faults.md` (the two
   faults and their families, with their parameters and `applies_to` as
   capture W2 §2.4 states them: the ETL fault's `node`, its runner's

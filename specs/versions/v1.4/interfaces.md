@@ -1,6 +1,7 @@
 # v1.4 — Interfaces (captures W1 to W3)
 
-Status: v4 (2026-12-21): §2.4 states chunk 6 as built (spec D911,
+Status: v5 (2026-12-21): O383 ruled (a) (spec D914): §1.5's key is on
+wherever the function panel is seeded, module or not. v4 (2026-12-21): §2.4 states chunk 6 as built (spec D911,
 D912): the definer planting's `TEMPORARY` grant and its check's exit 2,
 the ETL fault's `node` parameter and `scheduler` in `applies_to`, its
 bad rows' ids, the overlays' dropped instances and test-time data file.
@@ -298,9 +299,10 @@ after panels 2 to 5, one row at `y: 23`:
 - **No panel text names `track_functions`** or says why panel 6 is
   empty: its emptiness is the trap's evidence (master spec 10). The
   grafana brick's `docs/gm.md` says it.
-- A game without the module that seeds this companion shows panel 6
-  empty whatever the players turn on, its exporter's key being off:
-  O383, for the owner before wave 3 (chunk 7's setup steps).
+- Wherever a game seeds this companion with panels 6 and 7, module or
+  not, the setup skill turns the exporter's `FUNCTION_STATS` on, so
+  panel 6 fills once the players turn function statistics on (spec
+  D914, chunk 7). The key's default stays `off` in the brick.
 
 ### 1.6 Who builds what
 

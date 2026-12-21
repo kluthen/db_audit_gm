@@ -1686,3 +1686,10 @@ Take the next number from `doc-ids`; no ID is reused.
   it. Refines 6.2's text, reverses nothing. Now in:
   [v1.4 master spec](versions/v1.4/master-spec.md) 6.2,
   [v1.4 build plan](versions/v1.4/build-plan.md) chunk 7.
+- **D914 (2026-12-21, the owner): the exporter's function query is on
+  wherever the function panel is seeded.** The setup skill turns
+  `FUNCTION_STATS` on wherever the `grafana` companion's panels 6 and 7
+  are seeded, module or not, so the panel never lies. Closes O383 (a).
+  Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 10,
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5,
+  [v1.4 build plan](versions/v1.4/build-plan.md) chunk 7.
