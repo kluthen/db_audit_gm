@@ -258,7 +258,7 @@ Docker: light
 
 ### Chunk 2 — `postgres` 0.9.0: plpgsql_check, the option, the docs
 
-Status: planned
+Status: in progress
 Wave: 1
 Depends on: G1; G3 (the pin)
 Architecture capture: W1 §1.1: `postgres` 0.9.0; `plpgsql` in
@@ -357,7 +357,7 @@ Docker: heavy
 
 ### Chunk 4 — Monitoring: the function query and the Grafana panel
 
-Status: planned
+Status: in progress
 Wave: 1
 Depends on: G1 (G3's part for it does not arise: capture W1 §1.5)
 Architecture capture: W1 §1.5: how the query is carried
