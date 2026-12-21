@@ -284,3 +284,14 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   gain the copied domain's step; chunk 6's Files completed. Small:
   `managed.PRELOAD_ON_REQUEST` to move beside `model.PRELOAD_LIBRARIES`
   if a second library ever needs it.
+- Gate, more results: fault-engines 13, all groups incl. `module`: 26
+  passed (both module faults refused on 13 by the loader), 2259 s
+  under queued load; managed stack: all checks passed, 561 s.
+- **Live composed load** (patched catalogue copy, `v14test-comp-yes` /
+  `-no`, `records` on 19): with `plpgsql`, functions
+  `order_customs_status`, `orders_log_status`,
+  `orders_touch_updated_at` and triggers `orders_set_updated_at`,
+  `orders_status_history` land (`order_backlog` absent: no
+  `monitoring` role, its guard holds); without the option, no function
+  and no trigger. Chunk 5's "without the option nothing lands" proven
+  for the composed path.
