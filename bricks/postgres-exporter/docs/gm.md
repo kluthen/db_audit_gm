@@ -8,7 +8,7 @@ played.
 ## Purpose
 
 `postgres_exporter` 0.21.1 on Debian 13 (trixie), with an SSH server for
-the players, in the image `127.0.0.1:5000/dbagm/postgres-exporter:0.2.2`.
+the players, in the image `127.0.0.1:5000/dbagm/postgres-exporter:0.3.0`.
 It fills the role `monitoring`: the node that reads PostgreSQL's
 statistics with a monitoring role and serves them as Prometheus metrics
 (`pg_up`, the default collectors' metrics, and the query statistics of
@@ -40,7 +40,7 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image. The
   image must be on the engine that runs the game: deployment never pulls
   it (`gmctl deploy` deploys with `--resolve-image never`).
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2 bricks/postgres-exporter`.
+- **Build**: `docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter`.
 - **How many**: one per watched database; it watches the one database
   its seed file names.
 - **Next to which node**: any host; it reaches the database by node name
@@ -95,11 +95,12 @@ COLLECTORS=--collector.stat_statements
 | `DATA_SOURCE_URI` | yes | `<db node>:5432/postgres?sslmode=disable`: host, port, database, options, without user or password. `sslmode=disable` because `postgres` 0.4.0 runs without SSL. |
 | `DATA_SOURCE_USER` | yes | `monitoring`, the role `postgres` 0.4.0 creates. |
 | `COLLECTORS` | no | space-separated `--collector.<name>` and `--no-collector.<name>` words, `<name>` one of the release's collectors (`/usr/local/lib/gm/exporter-collectors`). `--collector.stat_statements` turns the query statistics on; it is off by default. Absent or empty: the default collectors. |
+| `FUNCTION_STATS` | no | `on` or `off`; `off` when absent, and then the exporter runs exactly as 0.2.2 did. `on` adds `--extend.query-path=/usr/local/lib/gm/queries-functions.yaml` (postgres_exporter's custom-query file, marked deprecated upstream; the Dockerfile fails the build if a release drops the flag). The file adds, for the database the data source names (function statistics are per database): `pg_stat_user_functions_{calls,seconds,self_seconds}_total` (labels `schemaname`, `function` with its identity arguments; the top 20 by self time; no row, so no series, while `track_functions` is `none`), `pg_subtrans_waits_backends{wait_event}` (backends waiting on `SubtransSLRU` and `SubtransBuffer`, 0 when none) and `pg_stat_slru_subtransaction_blks_{hit,read,zeroed,written}_total`. The two Grafana panels 6 and 7 read them (`grafana` 0.5.0). A scenario with the module sets the key `on` in its seed; the panel for functions stays empty until the players turn `track_functions` on, by design. |
 
 The file is not valid, and the service does not start, when it has an
 unknown key, a key set twice, a required key missing or empty, a value
 holding a space, a quote or one of `` \ ` $ ; ``, or a `COLLECTORS` word
-outside the two forms or naming no collector; or when it is missing, not
+outside the two forms or naming no collector, a `FUNCTION_STATS` other than `on` or `off`; or when it is missing, not
 a regular file, or a symbolic link. The validator's `config` rule says
 which line. Its messages give line numbers and key names, never values.
 
@@ -175,7 +176,8 @@ DATA_SOURCE_USER=<from the file> \
 postgres_exporter --datasource.uri=<DATA_SOURCE_URI from the file> \
   --datasource.pass-file=/opt/gm/secrets/monitoring_password \
   --web.listen-address=:9187 --web.telemetry-path=/metrics \
-  --config.file=/usr/local/lib/gm/postgres_exporter.yml <COLLECTORS>
+  --config.file=/usr/local/lib/gm/postgres_exporter.yml \
+  [--extend.query-path=/usr/local/lib/gm/queries-functions.yaml] <COLLECTORS>
 ```
 
 `exporter.conf` keeps its keys; 0.21 deprecates the variables
@@ -492,7 +494,7 @@ Output: `GREEN: ...` and exit 0; one `RED <rule>: ...` line per broken
 rule and exit 1, for example
 
 ```
-RED config: /etc/postgres-exporter/exporter.conf is not valid, postgres_exporter does not start with it: line 12: unknown key DATA_SOURCE_PASS (known: DATA_SOURCE_URI, DATA_SOURCE_USER, COLLECTORS); line 13: COLLECTORS is set twice (first on line 11)
+RED config: /etc/postgres-exporter/exporter.conf is not valid, postgres_exporter does not start with it: line 12: unknown key DATA_SOURCE_PASS (known: DATA_SOURCE_URI, DATA_SOURCE_USER, COLLECTORS, FUNCTION_STATS); line 13: COLLECTORS is set twice (first on line 11)
 RED pending: /etc/postgres-exporter/exporter.conf changed at 2026-10-21T16:52:11Z, after postgres_exporter started (2026-10-21T16:51:58Z); run sudo gm-restart-exporter
 ```
 

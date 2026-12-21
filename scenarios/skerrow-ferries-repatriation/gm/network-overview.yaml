@@ -4,7 +4,7 @@
 # designed, before any fault is planted (master spec 8.2, 8.4). No register (no
 # domains:), so no entry's databases name one.
 generated_from:
-  scenario.yaml: sha256:90669b37e38f54ad54b5cc398b4be6ae56d4b2663bbcbb98edac839cb4a2b5f9
+  scenario.yaml: sha256:1689ff2b04dd5edaad8290e9a6f7ed450e671ec83ec423919ded908045366ea9
   nodes/bookings/postgresql.conf: sha256:0d0e1e14684a0d11c7077a25c2b4ee40b5d81e3d843f67a0a16e86030b98f57b
   data/bookings.sql: sha256:75ddc353c437d38a4eaf73a6a947a7c2c80abff8726d948a3cc97ad7a7468635
   nodes/bookings-home/postgresql.conf: sha256:e50a9a9066ee3a509570c9c216d68802f2853a3db9861d3f2e4334e399d2c8a1
@@ -16,7 +16,7 @@ generated_from:
   catalog/bricks/postgres/brick.yaml: sha256:bcdd526207a4e93c2bd90aa9300a6f3e37bc9141f8bbb1cdfdc669692a4330ee
   catalog/bricks/scheduler/brick.yaml: sha256:78f927d334d6518ccd9030b1a8e95910992f3bb4c8d3c119cc737d11a18e6cc8
   catalog/bricks/prometheus/brick.yaml: sha256:eb62ee858a29808408f1ab2e63419c473f81dfe7121c7ab314989e9f950ba2fe
-  catalog/bricks/postgres-exporter/brick.yaml: sha256:43927b431aa087f1c18fe378aa6b9afb955789d57d40a5796194e1285f46c936
+  catalog/bricks/postgres-exporter/brick.yaml: sha256:609a3bdc6381b9c417ad0fc4ca83fcc4619cc78041a31ca2d3e0662b26e6c499
   gm/answer-key.yaml: sha256:559edb00894b6d85f77b003c7c94d6b0fff330d3f251310089adc9d8420a3a2e
   player/story.md: sha256:942b9beec1798eb449c66dcc76dba593818bbb7889fca02332821b95932f7b1e
 header:

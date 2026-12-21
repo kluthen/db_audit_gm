@@ -42,14 +42,14 @@
 #
 # Needs: a swarm manager (docker swarm init), the images built locally (the
 # postgres image is the test client: it has ssh and perl):
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.2.2 bricks/postgres-exporter
+#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
 # Usage: sh bricks/postgres-exporter/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=gmtest-pgexp
-IMAGE=127.0.0.1:5000/dbagm/postgres-exporter:0.2.2
+IMAGE=127.0.0.1:5000/dbagm/postgres-exporter:0.3.0
 CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.8.0
 SERVICE=${STACK}_exporter
 DB_SERVICE=${STACK}_db
@@ -374,6 +374,83 @@ else
 fi
 out=$(pssh sudo -n gm-validate 2>&1); rc=$?
 [ "$rc" -eq 0 ] && pass "validator green after the restart (exit 0)" || fail "after restart: exit $rc: $out"
+
+# --- function statistics: FUNCTION_STATS, the custom-query file (v1.4 capture W1 1.5) ------
+# Key absent: the exporter runs as 0.2.2 did, no function or subtransaction series.
+# on: --extend.query-path runs the three queries beside the collectors (the
+# legacy path still executing in 0.21.1); with track_functions none the
+# function series are absent, with pl they fill.
+FSERIES='^(pg_stat_user_functions_|pg_subtrans_waits_|pg_stat_slru_subtransaction_)'
+m=$(metrics)
+if ! printf '%s\n' "$m" | grep -Eq "$FSERIES" && [ -z "$(printf '%s' "$(gm ps -o args= -C postgres_export)" | grep -- '--extend.query-path')" ]; then
+    pass "FUNCTION_STATS absent: no --extend.query-path, no function or subtransaction series"
+else
+    fail "FUNCTION_STATS absent, yet: $(printf '%s\n' "$m" | grep -E "$FSERIES" | head -n 2)"
+fi
+check "the image carries queries-functions.yaml, root-owned 0644" \
+    sh -c "[ \"\$(docker exec $C stat -c '%a %U:%G' /usr/local/lib/gm/queries-functions.yaml)\" = '644 root:root' ]"
+check "both subtransaction wait events exist in pg_wait_events" \
+    sh -c "[ \"\$(docker exec -i -u postgres $DB psql -X -q -At -d postgres -c \"SELECT count(*) FROM pg_wait_events WHERE name IN ('SubtransSLRU','SubtransBuffer')\")\" = 2 ]"
+check "pg_stat_slru has a subtransaction row" \
+    sh -c "[ \"\$(docker exec -i -u postgres $DB psql -X -q -At -d postgres -c \"SELECT count(*) FROM pg_stat_slru WHERE lower(name) IN ('subtransaction','subtrans')\")\" = 1 ]"
+pssh "printf 'FUNCTION_STATS=maybe\n' >> $CONF" >/dev/null 2>&1
+out=$(pssh sudo -n gm-validate 2>&1)
+if printf '%s' "$out" | grep -q '^RED config: .*line [0-9]*: FUNCTION_STATS is not on or off'; then
+    pass "FUNCTION_STATS=maybe: the validator names the line and the key"
+else
+    fail "FUNCTION_STATS=maybe: $out"
+fi
+pssh "sed -i 's/^FUNCTION_STATS=.*/FUNCTION_STATS=on/' $CONF" >/dev/null 2>&1
+out=$(pssh sudo -n gm-restart-exporter 2>&1); rc=$?
+[ "$rc" -eq 0 ] && pass "FUNCTION_STATS=on applied by gm-restart-exporter" || fail "restart with FUNCTION_STATS=on: exit $rc: $out"
+check "postgres_exporter runs with --extend.query-path=/usr/local/lib/gm/queries-functions.yaml" \
+    sh -c "docker exec $C ps -o args= -C postgres_export | grep -q -- '--extend.query-path=/usr/local/lib/gm/queries-functions.yaml'"
+check "the starting line says function statistics: on" \
+    sh -c "docker service logs --since 5m $SERVICE 2>&1 | grep -q 'postgres-exporter: starting: .*function statistics: on'"
+dbsql "CREATE FUNCTION gmtest_fn(x int) RETURNS int LANGUAGE plpgsql AS \$\$ BEGIN RETURN x + 1; END \$\$" >/dev/null
+# track_functions at its default (none): the functions are not counted
+docker exec -i -u postgres "$DB" psql -X -q -At -d postgres -c "SELECT gmtest_fn(g) FROM generate_series(1, 50) g" >/dev/null
+fstat() {  # fstat <regex>: wait for a series, up to 30 s; prints the last scrape
+    i=0
+    while [ "$i" -lt 30 ]; do
+        m=$(metrics)
+        printf '%s\n' "$m" | grep -Eq "$1" && break
+        sleep 3; i=$((i + 3))
+    done
+    printf '%s\n' "$m"
+}
+# the exporter adds a server label (db:5432) to every custom-query series
+m=$(fstat '^pg_stat_slru_subtransaction_blks_hit_total\{')
+if printf '%s\n' "$m" | grep -Eq '^pg_subtrans_waits_backends\{[^}]*wait_event="SubtransSLRU"[^}]*\} 0$' \
+   && printf '%s\n' "$m" | grep -Eq '^pg_subtrans_waits_backends\{[^}]*wait_event="SubtransBuffer"[^}]*\} 0$' \
+   && printf '%s\n' "$m" | grep -Eq '^pg_stat_slru_subtransaction_blks_(hit|read|zeroed|written)_total\{' \
+   && ! printf '%s\n' "$m" | grep -q '^pg_stat_user_functions_'; then
+    pass "on, track_functions none: the custom queries run (subtransaction series, waits 0), no function series"
+else
+    fail "on, none: $(printf '%s\n' "$m" | grep -E "$FSERIES|custom|error" | head -n 6 | tr '\n' ' ')"
+fi
+docker exec -i -u postgres "$DB" psql -X -q -At -d postgres \
+    -c "SET track_functions = 'pl'; SELECT gmtest_fn(g) FROM generate_series(1, 50) g" >/dev/null
+m=$(fstat '^pg_stat_user_functions_calls_total\{')
+if printf '%s\n' "$m" | grep -Eq '^pg_stat_user_functions_calls_total\{function="gmtest_fn\(x integer\)",schemaname="public"[^}]*\} 50$' \
+   && printf '%s\n' "$m" | grep -q '^pg_stat_user_functions_seconds_total{' \
+   && printf '%s\n' "$m" | grep -q '^pg_stat_user_functions_self_seconds_total{'; then
+    pass "track_functions pl: calls, seconds and self seconds series for gmtest_fn(x integer), 50 calls"
+else
+    fail "on, pl: $(printf '%s\n' "$m" | grep -E '^pg_stat_user_functions_' | head -n 4 | tr '\n' ' ')"
+fi
+# off again, as a player turns it back; the key absent is the same as off
+pssh "sed -i 's/^FUNCTION_STATS=.*/FUNCTION_STATS=off/' $CONF" >/dev/null 2>&1
+pssh sudo -n gm-restart-exporter >/dev/null 2>&1
+m=$(metrics)
+if ! printf '%s\n' "$m" | grep -Eq "$FSERIES" && [ "$(printf '%s\n' "$m" | grep -c '^pg_up 1')" -eq 1 ]; then
+    pass "FUNCTION_STATS=off: the series are gone, the exporter connected"
+else
+    fail "off: $(printf '%s\n' "$m" | grep -E "$FSERIES|^pg_up" | head -n 3 | tr '\n' ' ')"
+fi
+dbsql "DROP FUNCTION gmtest_fn(int)" >/dev/null
+pssh "sed -i '/^FUNCTION_STATS=/d' $CONF" >/dev/null 2>&1
+pssh sudo -n gm-restart-exporter >/dev/null 2>&1
 
 # --- a file that is not valid: validator red, restart refused, exporter left running ------
 pssh "cp $CONF ~/exporter.conf.good && printf 'DATA_SOURCE_PASS=x\nCOLLECTORS=--collector.nope\n' >> $CONF"

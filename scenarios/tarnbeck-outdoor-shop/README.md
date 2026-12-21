@@ -95,8 +95,8 @@ The story as the players read it: `player/story.md`.
 | `producer` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
 | `consumer` | `scheduler` 0.6.0 | consumer | yes | backend | report-only |
 | `prometheus` | `prometheus` 0.2.3 | monitoring | yes | backend | report-only |
-| `exporter` | `postgres-exporter` 0.2.2 | monitoring | yes | backend | fixable |
-| `grafana` | `grafana` 0.4.1 | monitoring | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
+| `grafana` | `grafana` 0.5.0 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
 
@@ -305,7 +305,7 @@ No knobs.
 
 #### Node `exporter`
 
-- **Brick**: `postgres-exporter`, version 0.2.2 (pinned).
+- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -326,7 +326,7 @@ No knobs.
 
 #### Node `grafana`
 
-- **Brick**: `grafana`, version 0.4.1 (pinned).
+- **Brick**: `grafana`, version 0.5.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.

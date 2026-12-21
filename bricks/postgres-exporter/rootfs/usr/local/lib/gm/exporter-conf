@@ -22,6 +22,10 @@
 #   COLLECTORS        optional: --collector.<name> and --no-collector.<name>
 #                     words, space-separated, <name> one of this release's
 #                     collectors (/usr/local/lib/gm/exporter-collectors)
+#   FUNCTION_STATS    optional: on or off, default off (absent). on adds
+#                     --extend.query-path=/usr/local/lib/gm/queries-functions.yaml
+#                     (function and subtransaction statistics); absent or
+#                     off runs the exporter as 0.2.2 did
 # An unknown key, a key set twice, a missing or empty required key, or a
 # value with spaces or quotes makes the file invalid. Problems name line
 # numbers and keys, never values: whatever file the path leads to, nothing
@@ -41,13 +45,15 @@ export LC_ALL
 
 CONF=/etc/postgres-exporter/exporter.conf
 COLLECTORS_LIST=/usr/local/lib/gm/exporter-collectors
+QUERIES_FUNCTIONS=/usr/local/lib/gm/queries-functions.yaml
 PASS_FILE=/opt/gm/secrets/monitoring_password
 LISTEN=:9187
 TELEMETRY=/metrics
 STAMP=/run/postgres-exporter/loaded
 
 # parse: one line per result, `ERR <problem>` or `URI <v>`, `USER <v>`,
-# `COLLECTORS <words>`; the values only when there is no ERR line.
+# `COLLECTORS <words>`, `FUNCS <on|off>`; the values only when there is no
+# ERR line.
 parse() {
     if [ -L "$CONF" ]; then
         echo "ERR $CONF is a symbolic link; it must be a regular file"; return
@@ -66,6 +72,7 @@ parse() {
             allowed["DATA_SOURCE_URI"] = 1
             allowed["DATA_SOURCE_USER"] = 1
             allowed["COLLECTORS"] = 1
+            allowed["FUNCTION_STATS"] = 1
         }
         {
             line = $0
@@ -82,7 +89,7 @@ parse() {
             }
             if (!(key in allowed)) {
                 err("line " NR ": unknown key " (length(key) <= 40 ? key : substr(key, 1, 40) "...") \
-                    " (known: DATA_SOURCE_URI, DATA_SOURCE_USER, COLLECTORS)")
+                    " (known: DATA_SOURCE_URI, DATA_SOURCE_USER, COLLECTORS, FUNCTION_STATS)")
                 next
             }
             if (key in seen) {
@@ -99,6 +106,11 @@ parse() {
                 else if (value[key] == "") err("line " seen[key] ": " key " is empty (required)")
                 else if (value[key] ~ /[ \t"\047\\`$;]/)
                     err("line " seen[key] ": " key " holds a space, a quote or one of \\ ` $ ;")
+            }
+            funcs = "off"
+            if ("FUNCTION_STATS" in seen) {
+                if (value["FUNCTION_STATS"] == "on" || value["FUNCTION_STATS"] == "off") funcs = value["FUNCTION_STATS"]
+                else err("line " seen["FUNCTION_STATS"] ": FUNCTION_STATS is not on or off")
             }
             words = ""
             if ("COLLECTORS" in seen) {
@@ -121,6 +133,7 @@ parse() {
             print "URI " value["DATA_SOURCE_URI"]
             print "USER " value["DATA_SOURCE_USER"]
             print "COLLECTORS " words
+            print "FUNCS " funcs
         }
     ' "$CONF" || echo "ERR $CONF could not be read"
 }
@@ -150,10 +163,13 @@ run)
     uri=$(printf '%s\n' "$out" | sed -n 's/^URI //p')
     user=$(printf '%s\n' "$out" | sed -n 's/^USER //p')
     collectors=$(printf '%s\n' "$out" | sed -n 's/^COLLECTORS //p')
+    funcs=$(printf '%s\n' "$out" | sed -n 's/^FUNCS //p')
+    extend=
+    [ "$funcs" = on ] && extend=--extend.query-path=$QUERIES_FUNCTIONS
     { printf 'mtime=%s\nstarted=%s\n' "$mtime" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" > "$STAMP.new" \
         && chmod 0644 "$STAMP.new" && mv -f "$STAMP.new" "$STAMP"; } \
         || echo "postgres-exporter: warning: could not write $STAMP" >&2
-    echo "postgres-exporter: starting: DATA_SOURCE_URI=$uri DATA_SOURCE_USER=$user collectors: ${collectors:-defaults}" >&2
+    echo "postgres-exporter: starting: DATA_SOURCE_URI=$uri DATA_SOURCE_USER=$user collectors: ${collectors:-defaults} function statistics: $funcs" >&2
     set -f
     # A clean environment: only what the exporter is meant to read, so no
     # PG_EXPORTER_* variable reaches it. The listening address and path are
@@ -168,7 +184,7 @@ run)
         --web.listen-address="$LISTEN" \
         --web.telemetry-path="$TELEMETRY" \
         --config.file=/usr/local/lib/gm/postgres_exporter.yml \
-        $collectors
+        $extend $collectors
     ;;
 *)
     echo "usage: exporter-conf check | run" >&2

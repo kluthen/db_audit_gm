@@ -330,8 +330,8 @@ class TestMonitoringFixture(ScenarioCopyTest):
             "bastion": ("bastion", "0.11.0", "catalog"),
             "db": ("postgres", "0.8.0", "catalog"),
             "prometheus": ("prometheus", "0.2.3", "catalog"),
-            "exporter": ("postgres-exporter", "0.2.2", "catalog"),
-            "grafana": ("grafana", "0.4.1", "catalog")})
+            "exporter": ("postgres-exporter", "0.3.0", "catalog"),
+            "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertEqual(sc.node("prometheus")["parameters"]["node_health"],
                          {n: "default" for n in self.NODES})
         self.assertEqual(sc.node("bastion")["parameters"]["web_routes"],
@@ -400,8 +400,8 @@ class TestLoadFixture(ScenarioCopyTest):
             "producer": ("scheduler", "0.6.0", "catalog"),
             "consumer": ("scheduler", "0.6.0", "catalog"),
             "prometheus": ("prometheus", "0.2.3", "catalog"),
-            "exporter": ("postgres-exporter", "0.2.2", "catalog"),
-            "grafana": ("grafana", "0.4.1", "catalog")})
+            "exporter": ("postgres-exporter", "0.3.0", "catalog"),
+            "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertTrue(model.has_scheduler_nodes(sc.data))
         self.assertEqual(sc.data["aging"], {"minimum": "8h", "handover_at": "14:00"})
         self.assertEqual([n["name"] for n in sc.nodes if n["write_policy"] == "report-only"],
@@ -3007,7 +3007,7 @@ class TestCampaignFixture(ScenarioCopyTest):
             "consumer": ("scheduler", "0.6.0"), "reporting": ("postgres", "0.8.0"),
             "bi": ("scheduler", "0.6.0"), "crm": ("scheduler", "0.6.0"),
             "gateway": ("scheduler", "0.6.0"), "prometheus": ("prometheus", "0.2.3"),
-            "exporter": ("postgres-exporter", "0.2.2"), "grafana": ("grafana", "0.4.1")})
+            "exporter": ("postgres-exporter", "0.3.0"), "grafana": ("grafana", "0.5.0")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes
                           if n["brick"]["id"] == "scheduler"},
@@ -3263,7 +3263,7 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("exporter", lambda n: n.update(options=["monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: [] is not a non-empty list",
                            f"{self.S}: nodes[exporter].options: monitoring is not an option of "
-                           "brick postgres-exporter 0.2.2 (it declares none")
+                           "brick postgres-exporter 0.3.0 (it declares none")
 
     def test_unknown_and_twice(self):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))

@@ -1,0 +1,76 @@
+# postgres_exporter's custom queries for function statistics (v1.4 master
+# spec 10; capture W1 1.5): DO NOT TAMPER. Passed as --extend.query-path by
+# exporter-conf when exporter.conf says FUNCTION_STATS=on. A metric is
+# <query name>_<column>. Every query is master: true (the data source's
+# database; function statistics are per database).
+#
+# The function query returns no row while track_functions is none, so its
+# series are absent; the other two always report.
+
+pg_stat_user_functions:
+  query: |
+    SELECT schemaname,
+           funcname || '(' || pg_get_function_identity_arguments(funcid) || ')' AS function,
+           calls::float8 AS calls_total,
+           (total_time / 1000.0)::float8 AS seconds_total,
+           (self_time / 1000.0)::float8 AS self_seconds_total
+      FROM pg_stat_user_functions
+     ORDER BY self_time DESC
+     LIMIT 20
+  master: true
+  metrics:
+    - schemaname:
+        usage: "LABEL"
+        description: "Schema of the function"
+    - function:
+        usage: "LABEL"
+        description: "Function name with its identity arguments"
+    - calls_total:
+        usage: "COUNTER"
+        description: "Number of times the function was called"
+    - seconds_total:
+        usage: "COUNTER"
+        description: "Total time in the function and the functions it calls, in seconds"
+    - self_seconds_total:
+        usage: "COUNTER"
+        description: "Time in the function itself, in seconds"
+
+pg_subtrans_waits:
+  query: |
+    SELECT w.wait_event,
+           count(a.pid)::float8 AS backends
+      FROM (VALUES ('SubtransSLRU'), ('SubtransBuffer')) AS w(wait_event)
+      LEFT JOIN pg_stat_activity a
+        ON a.wait_event_type = 'LWLock' AND a.wait_event = w.wait_event
+     GROUP BY w.wait_event
+  master: true
+  metrics:
+    - wait_event:
+        usage: "LABEL"
+        description: "Subtransaction wait event"
+    - backends:
+        usage: "GAUGE"
+        description: "Backends waiting on this event"
+
+pg_stat_slru_subtransaction:
+  query: |
+    SELECT blks_hit::float8 AS blks_hit_total,
+           blks_read::float8 AS blks_read_total,
+           blks_zeroed::float8 AS blks_zeroed_total,
+           blks_written::float8 AS blks_written_total
+      FROM pg_stat_slru
+     WHERE lower(name) IN ('subtransaction', 'subtrans')
+  master: true
+  metrics:
+    - blks_hit_total:
+        usage: "COUNTER"
+        description: "Subtransaction SLRU blocks found in cache"
+    - blks_read_total:
+        usage: "COUNTER"
+        description: "Subtransaction SLRU blocks read from disk"
+    - blks_zeroed_total:
+        usage: "COUNTER"
+        description: "Subtransaction SLRU blocks zeroed"
+    - blks_written_total:
+        usage: "COUNTER"
+        description: "Subtransaction SLRU blocks written"

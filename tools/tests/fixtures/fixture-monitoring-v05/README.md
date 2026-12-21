@@ -63,7 +63,7 @@ The story as the players read it: `player/story.md`.
 | `records` | `postgres` 0.8.0, engine 19 | database | yes | backend | fixable |
 | `prometheus` | `prometheus` 0.2.3 | monitoring | yes | backend | fixable |
 | `pgwatch` | `pgwatch` 0.1.2 | monitoring | yes | backend | fixable |
-| `grafana` | `grafana` 0.4.1 | monitoring | yes | backend | fixable |
+| `grafana` | `grafana` 0.5.0 | monitoring | yes | backend | fixable |
 | `health` | `health-check` 0.1.1 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
@@ -196,7 +196,7 @@ No knobs.
 
 #### Node `grafana`
 
-- **Brick**: `grafana`, version 0.4.1 (pinned).
+- **Brick**: `grafana`, version 0.5.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
