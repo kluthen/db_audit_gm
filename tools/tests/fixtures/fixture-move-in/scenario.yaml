@@ -103,7 +103,7 @@ nodes:
   - name: shop-db
     brick:
       id: postgres
-      version: 0.8.0
+      version: 0.9.0
       engine: "19"
     description: The shop's own database server in the warehouse office, PostgreSQL 19, tuned in 2025.
     role: database
@@ -163,7 +163,7 @@ nodes:
   - name: cloud-db
     brick:
       id: postgres
-      version: 0.8.0                # the managed mode (v1.1 master spec 7.2; v1.3 capture W1 §1.7)
+      version: 0.9.0                # the managed mode (v1.1 master spec 7.2; v1.3 capture W1 §1.7)
       engine: "19"
     description: The Fogbank managed server the owner ordered last week, PostgreSQL 19, empty.
     role: database

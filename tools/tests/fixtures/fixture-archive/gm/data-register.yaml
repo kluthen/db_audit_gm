@@ -3,7 +3,7 @@
 # hand: change an input and regenerate. It describes the system as designed and
 # composed, before any fault is planted.
 generated_from:
-  scenario.yaml: sha256:d687a197f716a1429b6ea9def8367ec89db1b92e598f3d1d2c8ab87394123acc
+  scenario.yaml: sha256:9ce7ff2e71c1df39077c6794be922866d795a94ffffc132c1974d640a3e4cd17
   composition.yaml: sha256:b67f8334d2bf2cc14746c68e86087901bd13fc52b55c64ef8ba125082d05efa7
   data/classification.yaml: sha256:73cd34489def405b8674279bbf7117411777f8d6c36a5ee8865fca8292e79b8d
   player/data-policy.md: sha256:377c648f1378915add8f36a7e65d116b64f80cf463217393b321772dff5289df
