@@ -233,3 +233,12 @@ reads the first container's log before the update. No behaviour change.
   image for G4 this wave. Figures:  (over 250k context: a long chunk,
   139 calls, past the ~100-call rotation point).
 - **All wave 2 chunks merged.** Wave gate next.
+- **Capture W2 §2.4 revised to chunk 6 as built** (spec-writer,
+  6f2c18b0, plan v5): D911 (the definer planting's `TEMPORARY` grant to
+  `PUBLIC` re-asserts PostgreSQL's default on every engine; its only
+  trace is `\l` showing `=Tc/postgres`; no spec contradiction), D912
+  (the ETL fault's `node` parameter, `scheduler` 0.6.0 in
+  `applies_to`). Chunks 7 and 8 lines updated (chunk 8's fixture puts
+  shop and target on one node: `node`, `database`, `runner` and
+  `pg_hba` for `gm_check` named). The faults' "as before PostgreSQL 15"
+  wording passed to the gate executor as a text fix.
