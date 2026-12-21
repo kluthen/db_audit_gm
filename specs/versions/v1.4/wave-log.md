@@ -117,3 +117,14 @@ reads the first container's log before the update. No behaviour change.
   0.3.0 176 MB, grafana 0.5.0 855 MB (unchanged).
 - Next: architect's structural review; G4 (security-advisor's
   post-change check, `.tech`).
+- **Architect's structural review: ON COURSE.** No new dependency, no
+  cycle; nothing breaks chunks 3, 5–9. Findings, none blocking:
+  (1) `inject.MODULE_OPTION` duplicates `model.MODULE_OPTIONS`: a
+  second module would be accepted by the loader and silently skipped by
+  the load; make `composed_plan` loop over `model.MODULE_OPTIONS` in the
+  next chunk touching `inject.py` (chunk 6's brief carries it);
+  (2) the several-database refusal sits in both `model` and `inject`:
+  one line in `architecture.md` at the milestone close; (3) the
+  exporter's deprecated `--extend.query-path`, guarded by the build.
+  For chunk 3's brief: add a unit test that `plpgsql` is accepted on a
+  managed-db (engine-19) node.
