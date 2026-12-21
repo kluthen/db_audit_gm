@@ -534,8 +534,9 @@
 # libc-bin) and no longer lack it; they still lack libzstd1 1.5.7+dfsg-1
 # (DSA-6657-1) and login/passwd 1:4.17.4-2 (DSA-6661-1); postgres-exporter
 # 0.3.0 and grafana 0.5.0 still lack all three (glibc 2.41-12+deb13u5). The
-# acceptance does not cover these builds: proposed to the owner at G4, the
-# same reasons and review date 2027-01-15, not written.
+# 2026-12-09 acceptance did not cover these builds; the owner accepted them
+# on 2026-12-21: the note "Debian updates missing from v1.4 wave 1's
+# images" in the accepted risks below.
 #
 # Exposure class (owner ruling D648, applied from v1.1's dependency checks on
 # by D681; v1.2 master spec 10). Each [[platform]] carries `exposure`:
@@ -1262,6 +1263,24 @@ until = 2027-05-01
 # newuidmap and newgidmap, is in no image. Review at the next brick rebuild
 # or 2027-01-15, whichever comes first. Not covered: CVE-2026-146837 and
 # -146838 (glibc, open on deb13u6 too, no trixie fix).
+
+# Debian updates missing from v1.4 wave 1's images (postgres 0.9.0,
+# 0.9.0-pg19 974a239b9abf, 0.9.0-pg13 ad38fd61f14f, 0.9.0-pg13-19
+# 5acfa94e5a12, postgres-exporter 0.3.0 7fba1fe6a409, grafana 0.5.0
+# 2f60ded4c37a; built on armenelos 2026-12-21, v1.4 wave 1 gate G4)
+#
+# Accepted with no [[ignore]] (no platform entry covers these Debian
+# packages): libzstd1 1.5.7+dfsg-1 in all six, DSA-6657-1
+# (CVE-2026-124851); login.defs and passwd 1:4.17.4-2 in all six,
+# DSA-6661-1 (CVE-2026-135901); glibc 2.41-12+deb13u5 in postgres-exporter
+# 0.3.0 and grafana 0.5.0, DSA-6693-1 (the CVEs listed in the v1.3 note
+# above; the postgres images carry deb13u6). Owner's decision of
+# 2026-12-21 ("yes accept, merge and push", in the owner's own turn,
+# answering the wave driver's question naming these updates, these six
+# images and the review date), as the advisor proposed at G4 (54eb6636).
+# Scope: these six images as built 2026-12-21, nothing else. Reason: as
+# for v1.3's note (none reachable). Review at the next brick rebuild or
+# 2027-01-15, whichever comes first.
 
 # Go modules in the release binaries
 
