@@ -1167,6 +1167,9 @@ while [ "$i" -lt 30 ] && ! j pg_isready -q -h /run/postgresql; do sleep 1; i=$((
 w=$(j /command/s6-svstat -o up /run/service/cron)$(j /command/s6-svstat -o up /run/service/postgres)
 [ "$w" = truetrue ] && pass "db2: both back up" || fail "db2: after s6-rc -u: $w"
 
+# The first container's start-up log, read before the forced update removes the
+# container: `docker service logs` only shows the tasks' containers still there.
+DB2_FIRST_LOG=$(docker service logs "$SERVICE2" 2>&1 || true)
 info "forcing a new container for db2"
 docker service update --force --detach "$SERVICE2" >/dev/null 2>&1
 if J2=$(wait_healthy "$J" "$SERVICE2"); then
@@ -1382,7 +1385,7 @@ w=$(rec_tls "$MON_PASSWORD" monitoring "select pg_has_role(current_user, 'pg_mon
 w=$(docker exec -u postgres "$J" psql -XAtc "select count(*) from pg_roles where rolname = 'monitoring'" 2>&1)
 [ "$w" = 0 ] && pass "db2 (no option monitoring): no role monitoring" || fail "db2's monitoring role: $w"
 check "db2 (no option monitoring): no monitoring_password mounted" docker exec "$J" test ! -e /opt/gm/secrets/monitoring_password
-w=$(docker service logs "$SERVICE2" 2>&1 | grep -c 'roles dba (option monitoring off)')
+w=$(printf '%s\n' "$DB2_FIRST_LOG" | grep -c 'roles dba (option monitoring off)')
 [ "$w" -ge 1 ] && pass "db2's start-up log: roles dba (option monitoring off)" || fail "db2's initdb line: $w"
 w=$(docker run --rm --read-only --tmpfs /run --network none -e GM_OPTIONS="monitoring pgcluu" "$IMAGE" 2>&1); rc=$?
 case $rc:$w in 1:*"GM_OPTIONS names pgcluu, not an option of this brick"*) pass "an unknown option fails the container (exit 1)" ;; *) fail "unknown option: exit $rc: $w" ;; esac
