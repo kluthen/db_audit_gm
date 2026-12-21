@@ -2035,6 +2035,105 @@ class TestV04Fixture(unittest.TestCase):
                                                  "CREATE EXTENSION pg_cronx;\n", "y").pg_cron)
 
 
+class TestModuleMaterial(V04CopyTest):
+    """`module_material:` in a domain and a purpose (v1.4 capture W1 §1.3;
+    master spec 5.2, 6.2)."""
+
+    D = "catalog/domains/fixture-shop"
+    P = "catalog/purposes/fixture-sales-copy"
+    HEALTHY = ("CREATE FUNCTION shop.touch() RETURNS trigger LANGUAGE plpgsql\n"
+               "SECURITY DEFINER SET search_path = shop, pg_catalog AS $$ BEGIN RETURN NEW; END $$;\n")
+
+    def write(self, relpath, text):
+        path = self.scenario / relpath
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def domain_module(self, text=HEALTHY, rel="data/plpgsql.sql"):
+        self.write(f"{self.D}/{rel}", text)
+        return self.domain_problems(lambda d: d.update(module_material={"plpgsql": rel}))
+
+    def test_domain_module_file_accepted(self):
+        self.assertEqual(self.domain_module(), "")
+
+    def test_domain_missing_file_refused(self):
+        problems = self.domain_problems(
+            lambda d: d.update(module_material={"plpgsql": "data/absent.sql"}))
+        self.assertIn("domains/fixture-shop/data/absent.sql: missing file "
+                      "(domains/fixture-shop/domain.yaml module_material.plpgsql)", problems)
+
+    def test_domain_unknown_module_refused(self):
+        problems = self.domain_problems(lambda d: d.update(module_material={"plperl": "x.sql"}))
+        self.assertIn("module_material.plperl: not a module (plpgsql)", problems)
+
+    def test_domain_file_must_be_sql_inside_the_folder(self):
+        self.assertIn("module_material.plpgsql: 'data/plpgsql.txt' is not a path inside the "
+                      "folder ending in .sql", self.domain_module(rel="data/plpgsql.txt"))
+        self.assertIn("module_material.plpgsql: '../outside.sql' is not a path",
+                      self.domain_problems(
+                          lambda d: d.update(module_material={"plpgsql": "../outside.sql"})))
+
+    def test_domain_with_databases_refused(self):
+        self.write(f"{self.D}/data/plpgsql.sql", self.HEALTHY)
+        problems = self.domain_problems(lambda d: d.update(
+            databases=["shop"], module_material={"plpgsql": "data/plpgsql.sql"}))
+        self.assertIn("module_material: a domain with databases: has no module material yet; "
+                      "one file runs in one database", problems)
+
+    def test_domain_unpinned_security_definer_refused(self):
+        problems = self.domain_module("CREATE FUNCTION f() RETURNS int LANGUAGE sql "
+                                      "SECURITY DEFINER AS 'select 1';\n")
+        self.assertIn("SECURITY DEFINER without SET search_path", problems)
+
+    def test_domain_module_creates_no_role_or_database(self):
+        problems = self.domain_module("-- header\nCREATE ROLE shop_ops;\n")
+        self.assertIn("plpgsql.sql:2: the module material creates no role or database "
+                      "(master spec 5.2); its grants go to the domain's roles", problems)
+        self.assertIn("plpgsql.sql:1: the module material", self.domain_module(
+            "CREATE DATABASE other;\n"))
+
+    def purpose_module(self, material, files=()):
+        for rel, text in files:
+            self.write(f"{self.P}/{rel}", text)
+        return self.purpose_problems(lambda d: d.update(module_material={"plpgsql": material}))
+
+    def test_purpose_parts_accepted(self):
+        problems = self.purpose_module(
+            {"target": "material/target/plpgsql.sql", "runner": "material/runner/plpgsql.yaml"},
+            [("material/target/plpgsql.sql", self.HEALTHY),
+             ("material/runner/plpgsql.yaml",
+              "jobs:\n  - name: purge\n    key: x.purge\nqueries:\n  x.purge: {}\n")])
+        self.assertEqual(problems, "")
+
+    def test_purpose_unknown_part_refused(self):
+        problems = self.purpose_module({"consumer": "material/c.sql", "nowhere": "material/n.sql"})
+        for part in ("consumer", "nowhere"):
+            self.assertIn(f"module_material.plpgsql.{part}: not a database or runner part of "
+                          "the purpose", problems)
+
+    def test_purpose_missing_file_refused(self):
+        problems = self.purpose_module({"target": "material/target/absent.sql"})
+        self.assertIn("material/target/absent.sql: missing file", problems)
+
+    def test_purpose_sql_checks(self):
+        problems = self.purpose_module({"target": "material/target/plpgsql.sql"}, [
+            ("material/target/plpgsql.sql",
+             "CREATE USER x;\nCREATE FUNCTION f() RETURNS int LANGUAGE sql SECURITY DEFINER "
+             "AS 'select 1';\n")])
+        self.assertIn("plpgsql.sql:1: the module material creates no role or database", problems)
+        self.assertIn("SECURITY DEFINER without SET search_path", problems)
+
+    def test_purpose_runner_file_shape(self):
+        for text in ("jobs: []\nextra: 1\n", "{}\n", "- a\n", "jobs: x\n", "queries: [a]\n"):
+            with self.subTest(text=text):
+                problems = self.purpose_module({"runner": "material/runner/plpgsql.yaml"},
+                                               [("material/runner/plpgsql.yaml", text)])
+                self.assertIn("plpgsql.yaml: ", problems)
+        problems = self.purpose_module({"runner": "material/runner/plpgsql.sql"},
+                                       [("material/runner/plpgsql.sql", "")])
+        self.assertIn("ending in .yaml", problems)
+
+
 class TestScenarioPurposeRefusals(V04CopyTest):
     """purposes: (master spec 6.1, 6.9; W1 item 1)."""
 
@@ -3278,6 +3377,33 @@ class TestOptionRefusals(V05CopyTest):
         sc = model.load_scenario(self.scenario)
         self.assertEqual(sc.node("db")["options"], ["monitoring", "standby_build"])
         self.assertEqual(model.brick_options(sc.bricks["db"].data), ["monitoring", "standby_build", "plpgsql"])
+
+    def test_plpgsql_on_engine_19_loads(self):
+        """v1.4 capture W1 §1.2: plpgsql runs on engine 19 only; 19 is accepted."""
+        self.on_node("db", lambda n: n.update(options=["monitoring", "plpgsql"]))
+        sc = model.load_scenario(self.scenario)
+        self.assertEqual(sc.bricks["db"].engine, "19")
+        self.assertEqual(sc.node("db")["options"], ["monitoring", "plpgsql"])
+
+    def test_plpgsql_refused_on_engine_13(self):
+        self.on_node("db", lambda n: (n.update(options=["plpgsql"]),
+                                      n["brick"].update(engine="13")))
+        self.assertRefused(f"{self.S}: nodes[db].options: plpgsql runs on engine 19 only (master "
+                           "spec 5.2), but the node runs engine 13")
+
+    def test_plpgsql_refused_on_a_pair(self):
+        self.on_node("db", lambda n: (n.update(options=["plpgsql"]),
+                                      n["brick"].update(engine="13", pair="19")))
+        self.assertRefused(f"{self.S}: nodes[db].options: plpgsql runs on engine 19 only (master "
+                           "spec 5.2), but the node runs the pair image 13-19")
+
+    def test_fault_requiring_plpgsql(self):
+        self.local_fault("fx-plpgsql", lambda d: d.update(requires_option="plpgsql"))
+        self.instance("f9", "fx-plpgsql", "db")
+        self.assertRefused(f"{self.S}: fault_instances[f9].node: fault fx-plpgsql requires "
+                           "option plpgsql, which node db does not choose")
+        self.on_node("db", lambda n: n.update(options=["monitoring", "plpgsql"]))
+        model.load_scenario(self.scenario)
 
     def test_no_access_only_on_a_brick_declaring_it(self):
         self.on_node("exporter", lambda n: n.update(write_policy="no-access"))
