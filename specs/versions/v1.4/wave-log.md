@@ -63,3 +63,10 @@ The driver's execution record for [build-plan.md](build-plan.md).
   148 tool calls, 14.5M tokens in / 53k out, max context 161k, $2.35.
 - **Chunk 1** split per its rule: 1a (format) then 1b (load and docs),
   each its own owner.
+- **Chunk 1a merged** 6bd4d5d9 (c3511d0b): engine refusal (13, pair) via
+  `OPTION_ENGINES`, `module_material:` checks for domain and purpose
+  (missing file, non-.sql, unknown key, domain with `databases:`,
+  unpinned SECURITY DEFINER, CREATE ROLE/USER/DATABASE, purpose part
+  keys, runner file shape). Full suite 2410 OK (629 s). No deviation.
+  Figures: 1 agents, 27 tool calls, 1.3M tokens in / 17k out, max context 65k, $0.44 at API prices.
+- **Chunk 1b** dispatched.

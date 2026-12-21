@@ -197,7 +197,8 @@ wave 3 gate (G5) ──> release gate
 
 ### Chunk 1 — The loader: the option, its engine, the module material
 
-Status: in progress (1a)
+Status: in progress (1a merged w1 6bd4d5d9; 1b running)
+Record: 1a c3511d0b (model.py OPTION_ENGINES, MODULE_OPTIONS; templates); no deviation.
 Wave: 1
 Depends on: G1; chunk 2 (capture W1)
 Architecture capture: W1 §1.2 to §1.4: the loader refusing `plpgsql`
