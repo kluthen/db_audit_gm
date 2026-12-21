@@ -270,3 +270,17 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   composable) as the gate's evidence; who honours the shop's
   `module_material` when copying (the setup skill's module steps) goes
   to chunk 7 via spec-writer and to the architect.
+- **Architect's structural review: ON COURSE.** No new dependency or
+  cycle; wave-1 finding 1 closed (`composed_plan` over
+  `model.MODULE_OPTIONS`). Findings: (1) `sql_statements` folded psql
+  meta-commands into the next statement, so a guarded definer escaped
+  the pinned-path check: **gate fix a451f611** (a meta-command is its
+  own statement; `check_cron_file` still refuses it; `test_cron_file`'s
+  expected text changed accordingly; new `TestSqlStatements`; full
+  suite 2444 OK, every scenario loads); (2) the shop's
+  `module_material` rests on the GM's copy (a copied domain), a text
+  gap, not structural: **spec D913** (86a03ce0, plan v6): master spec
+  6.2 names both runners; chunk 7's capture line (W3 §3.2) and Scope
+  gain the copied domain's step; chunk 6's Files completed. Small:
+  `managed.PRELOAD_ON_REQUEST` to move beside `model.PRELOAD_LIBRARIES`
+  if a second library ever needs it.
