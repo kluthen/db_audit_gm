@@ -24,3 +24,11 @@ The driver's execution record for [build-plan.md](build-plan.md).
   on the 19 image and records it in `.tech`. `cve-watch query` can't vet
   PGDG packages (OSV 400): a tool gap, noted. G3's chunk-4 part stays
   open.
+- **Capture W1** written: `interfaces.md` §1, c2cd0ec8 (spec-writer),
+  with D905 (the option, loader engine table, module_material, the
+  marked player page served from render) and D906 (exporter carrier
+  `--extend.query-path`, `FUNCTION_STATS` default off; two Grafana
+  panels). Plan v2 in the same commit: G3 done (chunk 4 adds no
+  dependency), chunk 1 gains `render.py`, chunk 4 its query file and
+  docs. **O383** for the owner before wave 3 (function panel copied into
+  a module-less game stays empty; recommendation (a)).
