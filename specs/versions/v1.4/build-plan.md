@@ -63,7 +63,7 @@ beside it, is the driver's.
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 2, 1, 4 | G1; v1.3 released into `dev` | in progress (v1.4-w1 from `dev` 5620782d) |
+| 1 | 2, 1, 4 | G1; v1.3 released into `dev` | gate (all chunks merged) |
 | 2 | 5, 6, 3 | wave 1 | planned |
 | 3 | 7, 8, 9 | wave 2; its gate is G5 | planned |
 
@@ -197,8 +197,8 @@ wave 3 gate (G5) ──> release gate
 
 ### Chunk 1 — The loader: the option, its engine, the module material
 
-Status: in progress (1a merged w1 6bd4d5d9; 1b running)
-Record: 1a c3511d0b (model.py OPTION_ENGINES, MODULE_OPTIONS; templates); no deviation.
+Status: merged (w1, 1a 6bd4d5d9, 1b 467f5480)
+Record: 1a c3511d0b (model.py OPTION_ENGINES, MODULE_OPTIONS; templates); 1b 77cdde70 (ComposedPlan.modules; served brick pages under local/<playground>/brick-docs/). 1b also refuses a several-database domain naming a module file in composed_plan, and its composed-load tests sit in test_coherence.py, not test_compose.py (wave log).
 Wave: 1
 Depends on: G1; chunk 2 (capture W1)
 Architecture capture: W1 §1.2 to §1.4: the loader refusing `plpgsql`

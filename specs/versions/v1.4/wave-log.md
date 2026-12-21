@@ -70,3 +70,14 @@ The driver's execution record for [build-plan.md](build-plan.md).
   keys, runner file shape). Full suite 2410 OK (629 s). No deviation.
   Figures: 1 agents, 27 tool calls, 1.3M tokens in / 17k out, max context 65k, $0.44 at API prices.
 - **Chunk 1b** dispatched.
+- **Chunk 1b merged** 467f5480 (77cdde70): `ComposedPlan.modules` run
+  after derivations, before histories, as `postgres`, unseen, on
+  nodes choosing `plpgsql` only; `brick_doc_configs` takes the
+  playground; render writes marked brick pages to
+  `local/<playground>/brick-docs/`, sections kept only with the option;
+  marker errors are `GmError`s naming the line. Full suite 2424 OK
+  (577 s). Deviations, minor, within the capture: a several-database
+  domain naming a module file is also refused in `composed_plan`; the
+  composed-load tests are in `test_coherence.py`. No Docker run (fake
+  `exec_node`): the live load is the wave gate's. Figures: 1 agents, 46 tool calls, 2.8M tokens in / 22k out, max context 82k, $0.69 at API prices.
+- **All wave 1 chunks merged.** Wave gate next.
