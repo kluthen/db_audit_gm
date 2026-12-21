@@ -1637,3 +1637,9 @@ Take the next number from `doc-ids`; no ID is reused.
   dependency is added and G3's chunk-4 part does not arise; two panels,
   as the series have three units. Now in:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5.
+- **D915 (2026-12-21, the owner): a version right after v1.4, provisionally
+  v1.4.1, for a repeatable procedure to add supported versions of a
+  brick's tool, reachable by the GM.** A procedure, not a one-off
+  addition of PostgreSQL 15 and 17; for any brick, `bastion`, `api` and
+  `scheduler` possibly excepted. Its design is not ruled (O386–O393).
+  Now in: [versions/v1.4.1/](versions/v1.4.1/README.md).
