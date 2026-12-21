@@ -209,16 +209,28 @@ domain or purpose that carries module material declares it with a new
 optional key, `module_material:`, in the form its other material
 already takes.
 
-**A domain** (`domain.yaml`, loaded by the domain loader):
+**A domain** (`domain.yaml`):
 
 ```yaml
 module_material:
   plpgsql: data/plpgsql.sql      # run after the schema, the load and the derivation
 ```
 
-- The file runs on a node only when that node chooses the option,
-  after the domain's own schema, load and derivation, under the same
-  contract as its `load:` file.
+- The file runs only on a node that chooses the option, after the
+  domain's own schema and load, under the same contract as its `load:`
+  file. Who runs it depends on how the scenario takes the domain
+  (D913):
+  - **composed** (`domains:`): `gmctl load-data` runs it after the
+    derivations, on a node choosing the option;
+  - **copied** (`domain:`, the domain's files copied into the scenario
+    at design time): the GM appends it right after the domain's
+    `load.sql` in the data file of the node holding the business, and
+    only when that node chooses the option. It has no `\connect` of its
+    own: it relies on the session `load.sql` left in the domain's
+    database.
+- The loader checks the file statically either way; for a copied
+  domain, its placement and "without the option nothing lands" rest on
+  the GM's copy.
 
 **A purpose** (`purpose.yaml`) has no loader: its material sits per
 part under `material/<part>/`, and the GM copies it into each part's

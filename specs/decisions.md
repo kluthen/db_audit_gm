@@ -1678,3 +1678,11 @@ Take the next number from `doc-ids`; no ID is reused.
   check runs on the runner; `scheduler` 0.6.0 in `applies_to`, as the
   loader requires the check node's brick. Now in:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §2.4.
+- **D913 (2026-12-21, spec-writer for the wave driver, wave 2's
+  structural review): a domain's module file has two runners.**
+  Composed (`domains:`): `load-data` runs it after the derivations;
+  copied (`domain:`): the GM appends it after `load.sql`, only on a node
+  choosing the option, as the shop is copied and `load-data` refuses
+  it. Refines 6.2's text, reverses nothing. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 6.2,
+  [v1.4 build plan](versions/v1.4/build-plan.md) chunk 7.

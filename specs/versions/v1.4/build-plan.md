@@ -1,6 +1,6 @@
 # v1.4 — Build plan
 
-Status: v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
+Status: v6 (2026-12-21): a domain's module file has two runners (spec D913, master spec 6.2 refined): chunk 7's capture W3 §3.2 adds the setup skill's step for a copied domain's file, and its Scope states both runners; chunk 6's **Files** completed as built. v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
 [interfaces.md](interfaces.md) §1 (spec D905, D906): G3 done, chunk 4
 depends on G1 only, chunk 1's and chunk 4's **Files** completed; O383
 open for wave 3. v1 (2026-12-09): written from the approved master spec
@@ -491,9 +491,11 @@ Docker: heavy
   and `tools/tests/fixtures/fixture-fogbank/planted/pg-definer-path-unpinned/`
   (new; W2 §2.4); `tools/tests/fault-engines-test.sh` (the `module`
   group, `prepare`'s `merge.py@<dir>`),
-  `tools/tests/provider-faults-test.sh`; `tools/gm/inject.py`
+  `tools/tests/provider-faults-test.sh`; `tools/tests/module-faults-test.sh`
+  and `tools/tests/test_module_faults.py` (new); `tools/gm/inject.py`
   (`composed_plan`'s loop over `model.MODULE_OPTIONS` only) and
-  `tools/tests/test_coherence.py`.
+  `tools/tests/test_coherence.py`; `bricks/postgres/docs/gm.md`,
+  `bricks/scheduler/docs/gm.md`, `bricks/CATALOGUE.md`.
 - Spec sections: [master spec](master-spec.md#112-from-the-catalogue-to-faults)
   11.2, [8.3](master-spec.md#83-what-players-may-do),
   [11.4](master-spec.md#114-fake-agings-cover-of-pinned-paths);
@@ -518,7 +520,10 @@ Depends on: waves 1 and 2; O383 (where the setup turns the exporter's
 Architecture capture: W3 §3.1, §3.2: the scenario document's line for
 the module (the node's options); the setup skill's steps for choosing
 the module (the brief's request or the GM's choice), copying a
-purpose's module files, picking the exporter's database and turning on
+purpose's module files, appending a copied (`domain:`) domain's module
+file right after its `load.sql` in the data file of the node holding
+the business, only when that node chooses the option (spec D913,
+master spec 6.2), picking the exporter's database and turning on
 chunk 4's `exporter.conf` key in a game with the module; which chunk 8
 follows.
 Docker: none
@@ -528,6 +533,10 @@ Docker: none
 - Scope: in: `scenario-format` (`SKILL.md`: the option and its engine,
   `module_material:` in both forms, `requires_option: plpgsql` for the
   module's faults; the templates already carry the keys, chunk 1);
+  `SKILL.md` and `specs/formats.md` both state a domain's module file's
+  two runners: `load-data` for a composed domain, the GM's copy for a
+  copied one (master spec 6.2 already says so, spec D913: no further
+  spec text there);
   `game-master-setup` (with the exporter's database and its function
   query's key, W3 §3.2); `scenario-document` (the module with the node's
   options); `specs/formats.md`, `specs/bricks-and-faults.md` (the two
