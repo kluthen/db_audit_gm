@@ -265,8 +265,11 @@ v1.4 writes the module material its fixture scenario and its two faults
 need (section 11.2), and enough around them that the code reads as a
 real shop's:
 
-- **the shop**: `updated_at` and audit triggers on its orders and
-  customers;
+- **the shop**: `updated_at` and audit triggers on its orders only. A
+  customers' audit row is customer-linked data, which the shop's
+  classification and register would have to list in every game; that
+  trigger comes with the first scenario that needs it, with its
+  register entries (D910);
 - **the shop's sales reporting purpose**: an ETL function on the
   reporting target, called by a module job of its runner (6.2),
   the function the swallowed exceptions fault degrades;

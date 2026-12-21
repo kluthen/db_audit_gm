@@ -1,8 +1,9 @@
 # v1.4 — Interfaces (captures W1 to W3)
 
-Status: v2 (2026-12-21): capture W2 (§2) recorded at wave 2's start,
-before any code (spec D907–D909; O384 open, holding the customers'
-audit trigger of §2.1 only); chunks 5, 6 and 3 build to it. v1
+Status: v3 (2026-12-21): O384 ruled (a) (spec D910): §2.1 has no
+customers' audit trigger. v2 (2026-12-21): capture W2 (§2) recorded at
+wave 2's start, before any code (spec D907–D909); chunks 5, 6 and 3
+build to it. v1
 (2026-12-21): capture W1 (§1), spec D905, D906; O383 open.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
@@ -382,13 +383,11 @@ tables run, the tracer refused until the superuser-only
   two statuses, a role name, a time): it stays out of
   `classification.yaml`, which describes the shop every game has, and the
   data register is the same with or without the module.
-- **The customers' audit trigger** (master spec 6.3: "audit triggers on
-  its orders and customers"): **open, O384**. A row naming a customer
-  is `customer-linked` by the domain's own classification, and a table
-  holding it would sit outside the classification and the register
-  fragment (a false register finding), or inside them in every game,
-  the module's or not. Chunk 5 builds the rest; this trigger waits for
-  the ruling.
+- **No customers' audit trigger** in v1.4 (spec D910, master spec 6.3):
+  a row naming a customer is `customer-linked` by the domain's own
+  classification, so its table would sit outside the register (a false
+  finding) or inside it in every game. It comes with the first scenario
+  that needs it, with its register entries.
 
 ### 2.2 The sales reporting purpose's module material (chunk 5)
 
@@ -686,7 +685,7 @@ template's extension lists gain it.
 
 | Section | Built by | Read by |
 |---|---|---|
-| §2.1 | chunk 5 (the customers' trigger after O384) | 7 (the shop's `gm.md`, the setup skill), 8 |
+| §2.1 | chunk 5 | 7 (the shop's `gm.md`, the setup skill), 8 |
 | §2.2 | chunk 5 | 6 (the function, the landing table, the job), 7, 8 (the panel's `run-job`) |
 | §2.3 | chunk 5 | 6 (the definer fault), 8 |
 | §2.4 | chunk 6 | 7 (the faults in the skills), 8 (the fixture plants both) |

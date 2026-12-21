@@ -693,8 +693,8 @@ v1.3 is archived.
   (b) the GM drops panels 6 and 7 from the copy in a game without the
   module; (c) leave it. Refs:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5.
-- **O384** (before chunk 5 merges; raised 2026-12-21 by capture W2,
-  D907) — The customers' audit trigger (master spec 6.3). An audit row
+- **O384** (closed by D910, 2026-12-21, (a); raised 2026-12-21 by
+  capture W2, D907) — The customers' audit trigger (master spec 6.3). An audit row
   naming a customer is `customer-linked` by the shop's classification.
   Its table either sits outside `classification.yaml` and the register
   fragment, which a player auditing the register rightly flags as a

@@ -1659,3 +1659,10 @@ Take the next number from `doc-ids`; no ID is reused.
   is a request of its own, pending reboot, as master spec 17 item 5
   reads two requests; no grant to `admin` is needed. Now in:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §2.5.
+- **D910 (2026-12-21, the owner): the shop's audit triggers on orders
+  only in v1.4.** No customers' audit trigger: its rows are
+  customer-linked, so its table would either be a false register
+  finding or be listed in every game. It comes with the first scenario
+  that needs it, with its data-register entries. Closes O384 (a); G7
+  done. Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 6.3,
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.1.
