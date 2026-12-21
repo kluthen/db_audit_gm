@@ -175,3 +175,7 @@ reads the first container's log before the update. No behaviour change.
   the plan at 7aeb93fe). Chunk 5 builds without the customers' audit
   trigger and has G7 as its merge gate; chunk 6 waits for chunk 5's
   merge.
+- **G7 cleared**: the owner, 2026-12-21, "let's go with a": O384 → (a),
+  audit triggers on orders only in v1.4 (spec D910, 42ccd194, plan v4).
+  Chunk 5's owner told: no customers' trigger, no placeholder, merge
+  gate gone, merge itself.
