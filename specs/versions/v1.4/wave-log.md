@@ -152,3 +152,22 @@ reads the first container's log before the update. No behaviour change.
   `plpgsql` unit test; the live composed load of a module file is
   wave 2's gate item (first material in chunk 5). Open: O383 (owner,
   before wave 3; recommended (a)); G4 per wave; G5 at wave 3; G6.
+
+## Wave 2 (chunks 5, 6, 3) — started 2026-12-21
+
+- Wave 1 merged into `dev` (c3524922) and pushed. Wave branch `v1.4-w2`
+  cut from `dev` 84524841 (wave 1 plus the README feature list),
+  worktree `/home/bastien/work/db_audit_gm-wt/v1.4-w2`. κ = 2.
+- No documentalist preflight (no intent record, plan "Read first").
+- Capture W2 (`interfaces.md` §2): dispatched to `spec-writer` on the
+  driver's behalf, with the wave-1 architect's two carried items
+  (`composed_plan` over `model.MODULE_OPTIONS` in chunk 6; the
+  managed-db `plpgsql` unit test in chunk 3).
+- **Capture W2** written: `interfaces.md` §2, e3314947 (spec-writer),
+  with D907 (the module material), D908 (the faults' check role, bad
+  rows in the landing table, the test overlays), D909 (enabling
+  plpgsql_check on Fogbank does not preload it); plan v3. Checked on
+  `postgres:0.9.0` (19) under the lock. New gate **G7 = O384** (audit
+  trigger on customers vs the data register; recommended (a): orders
+  only in v1.4): blocks only chunk 5's customers' trigger, asked of
+  the owner. O383 still open (before wave 3).
