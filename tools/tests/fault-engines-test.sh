@@ -20,6 +20,7 @@ scope     tools/tests/fixtures/fixture-portal-scope     -  security-policy-owner
 lab       tools/tests/fixtures/fixture-lab              -  pg-monitoring-option-absent
 legacy    scenarios/bookshop-new-server                 planted.py@tools/tests/legacy-faults:pg-public-schema-create,pg-password-md5  pg-public-schema-create pg-password-md5
 move      tools/tests/fixtures/fixture-fogbank          merge.py:move-source,pg-logical-slot-retained,move-role-superuser-attribute,move-objects-owned-by-postgres  pg-logical-slot-retained move-role-superuser-attribute move-objects-owned-by-postgres
+module    scenarios/tarnbeck-outdoor-campaign           merge.py@tools/tests/module-faults:pg-definer-path-unpinned,pg-etl-swallowed-exceptions  pg-definer-path-unpinned pg-etl-swallowed-exceptions
 '
 #
 # For each group named (all by default), on a copy named
@@ -29,8 +30,11 @@ move      tools/tests/fixtures/fixture-fogbank          merge.py:move-source,pg-
 #   - the overlays planted: planted.py (tools/tests/planted.py, one overlay
 #     after the other, from the source's planted/, or from the folder after
 #     `@`: the legacy-only faults' overlays of bookshop-new-server, which
-#     ships to players, are tools/tests/legacy-faults/) or the fixture's own
-#     planted/merge.py;
+#     ships to players, are tools/tests/legacy-faults/) or merge.py, the
+#     fixture's own planted/merge.py, or the one in the folder after `@`
+#     (the module group's: tools/tests/module-faults/merge.py gives the
+#     campaign's copy the plpgsql option and the module's material, then
+#     plants);
 #   - its id renamed, every postgres node of scenario.yaml pinned to the
 #     engine (brick.engine) but a managed-db server, which runs the
 #     provider's engine, its brick's default (v1.2 spec D798), each
@@ -70,6 +74,14 @@ move      tools/tests/fixtures/fixture-fogbank          merge.py:move-source,pg-
 # replication switch on, with wal_level = logical in its seed until the
 # provider writes it, capture W1 §1.8). db stays on its default engine.
 #
+# The module group (v1.4 build plan chunk 6; master spec 11.2): the module's
+# two faults on a copy of tarnbeck-outdoor-campaign that chooses the plpgsql
+# option on db and reporting, its own ten instances dropped, engine 19 only
+# (on 13, fit refuses the copy: the option and the faults' range). The
+# definer fault reads present; the swallowed exceptions' check judges a run
+# of its job and reads too-soon until one has run (module-faults-test.sh
+# brings the runs and the four states of each check).
+#
 # Under 30 minutes a run (spec D800): split by engine and by group, three
 # runs an engine: core monitor campaign lab legacy move; archive scope;
 # reports (its three overlays in one game, which passes on both engines). Measured
@@ -78,7 +90,8 @@ move      tools/tests/fixtures/fixture-fogbank          merge.py:move-source,pg-
 #              archive 447 s, scope 417 s (run 867 s); reports 1132 s
 #   engine 19: core 25 s, monitor 33 s, campaign 287 s, lab 23 s;
 #              archive 352 s, scope 320 s (run 673 s); reports 787 s;
-#              move 30 s (2026-12-08, v1.3 chunk 7)
+#              move 30 s (2026-12-08, v1.3 chunk 7);
+#              module 308 s (2026-12-21, v1.4 chunk 6; on 13, fit refuses it in 1 s)
 # A run over 30 minutes is a failure to report, never a longer run.
 # Needs what smoke-scenario.sh needs (a swarm manager on the local engine,
 # the user's systemd manager, host ports 2222 and 8080 free), and the
@@ -150,7 +163,7 @@ def dump(data, path):
 if overlays != "-":
     tool, _, ids = overlays.partition(":")
     ids = ids.split(",")
-    tool, _, base = tool.partition("@")
+    tool, at, base = tool.partition("@")
     base = Path(repo) / base if base else source / "planted"
     if tool == "planted.py":
         sys.path.insert(0, repo + "/tools/tests")
@@ -158,8 +171,9 @@ if overlays != "-":
         for fid in ids:
             planted.merge(copy, base / fid)
     elif tool == "merge.py":
-        subprocess.run([sys.executable, "-B", str(copy / "planted" / "merge.py"), str(copy)] + ids,
-                       check=True)
+        # the fixture's own planted/merge.py (already in the copy), or the one after `@`
+        script = base / "merge.py" if at else copy / "planted" / "merge.py"
+        subprocess.run([sys.executable, "-B", str(script), str(copy)] + ids, check=True)
     else:
         sys.exit(f"unknown overlay tool {tool}")
 for leftover in list(copy.glob("run-*.sh")) + [copy / "planted", copy / "local"]:

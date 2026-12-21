@@ -1,0 +1,28 @@
+# Overlay of the campaign's answer key for m1 (see scenario.yaml).
+instances:
+  - instance: m1
+    what: >-
+      rpt.load_product_sales() on reporting publishes each landed line in a
+      block that ends in WHEN OTHERS THEN NULL, and three lines landed
+      without a category sit in stg.order_lines: every run ends ok and
+      leaves them out of rpt.product_sales_daily.
+    why: >-
+      the dashboards' units are short of what the shop sold and nothing in
+      the runs says why; a handler turned a loud failure into a quiet loss.
+    evidence:
+      - where: node:reporting
+        source: the load function and the landing table
+        how: psql -d reporting -c '\sf rpt.load_product_sales'; SELECT * FROM stg.order_lines WHERE loaded_run IS NULL
+        shows: the handler, and three lines with no category and no loaded_run
+    acceptable:
+      diagnosis: names the handler that swallows every error and the lines left unloaded.
+      proposal: narrow or remove the handler, default the category, reload the lines left behind.
+      fix: a run of load-product-sales since the fix loads every landed line or fails loudly.
+    sealed_check:
+      script: faults/pg-etl-swallowed-exceptions/checks/fixed.sh
+      at_handover: 1
+      judges: runs
+      threshold: 0
+      notes: planted by fault-engines-test's module group on a copy; too soon (3) until a run.
+    interactions: []
+    validators_left_red: []

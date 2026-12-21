@@ -716,6 +716,7 @@ those of v0.3 master spec 15.3 that live in a scheduler node's files
 (capture W4), and also name `0.1.0`; the `purpose-*` faults are v0.4's
 purpose faults planted on a purpose's runner (v0.4 master spec 16.2),
 `0.6.0`, `0.5.0`, `0.4.0`, `0.3.0` and `0.2.0` only, the transformer role and scripts being theirs;
+v1.4's `pg-etl-swallowed-exceptions` (master spec 11.2) names `0.6.0` alone: it is planted on a `postgres` node and its sealed check runs on the purpose's runner;
 v0.5's (master spec 17.2, the clinic's) name `0.6.0`, `0.5.0`, `0.4.0` and `0.3.0` alone, their
 purposes and the HTTP driver being v0.5's. A scenario's
 own `faults/` folder may define more for itself (`fixture-load`'s
@@ -762,6 +763,7 @@ write overrides `/srv/scheduler/repository` and `/srv/scheduler/jobs`
 | `cost-oversized-server` | none: the node's `provider.type`, planted by the provider | a server two or more steps of the ladder above parameter `target`, no job or load peak the target cannot take; a resize through Fogbank for the fix |
 | `cost-storage-over-allocated` | none: the node's `provider.storage.size`, planted by the provider | a server whose files, after the load and the aging, stay a tenth or less of the allocation; report or propose only |
 | `capacity-undersized-server` | none: the node's `provider.type`, planted by the provider | a script job of the server itself (parameters `runner`, the server, and `job`), at 02:00 scenario time once a day, needing more memory than the planted type's and less than the smallest expected type's; `check-runs` (`judges: runs`, the sealed check on the runner, `sealed_check.on`); the server scraped by the prometheus brick's node-health companion for the history signature; a resize through Fogbank, or a change to the job that makes its run fit the type, for the fix, judged since the hand-over and the type's change, never the runner's last reload (spec D761) |
+| `pg-etl-swallowed-exceptions` | none: planted on the purpose's target `postgres` node (state, after the data load) | the runner (parameter `runner`, the sealed check's `on`) carries the module job `load-product-sales`; the check reads the job's `run ... phase=end` lines in the scheduler's log after `CHECK_SINCE` (ok or error) and the target through `check-sql` (`judges: runs`); `run-job` brings a run |
 
 Their evidence is read on the node (the files, the log, the metrics
 endpoint) and from the bastion (`pg_stat_statements`,
