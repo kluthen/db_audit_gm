@@ -312,7 +312,8 @@ Docker: heavy
 
 ### Chunk 3 — Fogbank: `track_functions` and plpgsql_check
 
-Status: planned
+Status: merged (w2, 2cebb1f3)
+Record: 708e15ee, merged 2cebb1f3; built to capture W2 §2.5 and D909 (`managed.PRELOAD_ON_REQUEST`); no deviation.
 Wave: 2
 Depends on: wave 1 (chunk 2's image)
 Architecture capture: W2 §2.5: the list entries (`track_functions`

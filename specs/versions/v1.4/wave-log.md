@@ -198,3 +198,15 @@ reads the first container's log before the update. No behaviour change.
   `changed_by` is `session_user`, so `SET ROLE` tests show `postgres`.
   Left for the gate: `smoke-fake-aging.sh`. Figures: 1 agents, 64 tool
   calls, 5.2M tokens in / 35k out, max context 111k, $1.13 at API prices.
+- **Chunk 3 merged** (708e15ee, merge 2cebb1f3): `track_functions`,
+  `plpgsql_check.`, `plpgsql_check` on Fogbank's lists;
+  `managed.PRELOAD_ON_REQUEST` (D909); player.md and the
+  scenario-format extension list. Done when: a unit test per entry and
+  refusal (incl. the wave-1 architect's managed-db `plpgsql` test);
+  `managed-stack-test.sh` 19: 119 PASS, 0 FAIL (v1.3 managed-mode
+  cases included); `request-stack-test.sh` 29 PASS; `test_managed`
+  78 OK. Not run by the chunk: the full unit suite (killed after ~25
+  min with no failure, `test_model` not rerun whole after a test fix):
+  the wave gate's. Noted: the scenario-format template comment still
+  lists `pg_cron` on the allowlist (stale since v1.1; a gate fix).
+  Figures: 1 agents, 101 tool calls, 4.6M tokens in / 29k out, max context 94k, $1.13 at API prices
