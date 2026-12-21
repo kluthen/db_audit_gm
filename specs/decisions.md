@@ -50,7 +50,13 @@ v1.2's rulings and approval, and D766 to D772, its re-reading against
 v1.1 as built; each kept live until its version's archive. D837 was
 reserved at the joint release test's step 6 and never used. D838,
 v1.0's gating list dropped, goes with v1.0's archive; D839, a change's
-window, with v1.2's.
+window, with v1.2's. D734 and D735, the roadmap's v1.4 and v1.5; D736
+to D739, D756 to D758 and D885 to D888 (D752 to D755 on branch
+`v1.4-spec` until 2026-12-09, renumbered at the merge of `dev`), v1.4's
+rulings and consolidation, D889 to D892, its revision for v1.3 as
+built and its review, and D900 onward, its approval and build plan,
+kept live until v1.4's archive. D893 to D899 were left on branch
+`v1.4-spec` to v1.3's release gate (branch `v1.3-rg`).
 Take the next number from `doc-ids`; no ID is reused.
 
 - **D601 (2026-11-20, the owner, G11: wave 4's items, all as
@@ -1493,6 +1499,121 @@ Take the next number from `doc-ids`; no ID is reused.
   Spoiler words, fault ids and titles still match the unmasked field.
   Chunk 11 builds it. Now in: [v1.3 interfaces](versions/v1.3/interfaces.md)
   §3.4; [build plan](versions/v1.3/build-plan.md) v6, chunk 11.
+- **D734 (2026-12-02, the owner, "add plsql capabilities (both in usage,
+  and failure points)", relayed by the top-level session): v1.4 is
+  PL/pgSQL,** read as PL/pgSQL plus the other server-side languages where
+  they share failure points (plpython3u, plperl), Oracle-heritage code
+  as a usage pattern. Proposed for v1.3, moved since v1.3 holds provider
+  moves (D677). Now in: [versions/README.md](versions/README.md) (roadmap); [research/plpgsql/](research/plpgsql/README.md) (O336).
+- **D735 (2026-12-02, the owner, relayed by the top-level session): v1.5
+  is other databases and data-pipeline tools:** MySQL (placing D672's
+  "version not set"), TimescaleDB and columnar databases (out of D47's
+  "beyond v1.0" list), Kafka and the like, dbt and the like. Research on
+  branch `research/v1.5-engines`. Now in: [versions/README.md](versions/README.md) (roadmap).
+- **D736 (2026-12-02, the owner, "this is an optionnal module (at the
+  discretion of both the GM and the initiator ...)"): PL/pgSQL is an
+  optional module** of a game: present at the GM's discretion, or when
+  the initiator's brief asks for that tech. Not every scenario's
+  baseline; the code the domains carry today stays. A full scenario
+  built around it comes in a later version, not v1.4. Now in:
+  [research/plpgsql/usage-draft.md](research/plpgsql/usage-draft.md) 1, 4 (PL-Q9 open: the opt-in's form).
+- **D737 (2026-12-02, the owner, "we will keep to trusted pl (pl pgsql,
+  mostly)"): trusted languages only,** narrowing D734: no plpython3u or
+  plperl(u) in the brick (PL-Q3 closed). Oracle heritage kept only in
+  its trusted forms (package schemas, package variables); orafce and
+  dblink later. Now in: [research/plpgsql/trap-catalogue.md](research/plpgsql/trap-catalogue.md) 5, 9; [versions/README.md](versions/README.md).
+- **D738 (2026-12-02, the owner): the players may report the fault,
+  edit an existing function or procedure, or create a new one** (PL-Q2
+  closed, creation included). Sealed checks judge behaviour, never the
+  code's text. Now in: [research/plpgsql/usage-draft.md](research/plpgsql/usage-draft.md) 5.
+- **D739 (2026-12-02, the owner, "Keep the test short and to the
+  point"): v1.4's tests use the short traps only** (aging class S);
+  tail and real-load traps stay in the catalogue, untested in v1.4
+  (PL-Q1 closed). Now in: [research/plpgsql/trap-catalogue.md](research/plpgsql/trap-catalogue.md) intro, 8.
+- **D885 (2026-12-02, the owner, "have the spec writer consolidate these
+  new versions"): v1.4 is consolidated** into its master spec, access
+  model and trap catalogue, on branch `v1.4-spec`, awaiting approval;
+  the research record closes. Now in: [versions/v1.4/](versions/v1.4/README.md).
+- **D886 (2026-12-02, the owner, "i'll bow to your recomendations"):
+  the players' tool is plpgsql_check 2.11.1, not preloaded;** no
+  plprofiler or pldebugger (PL-Q4; O336). Read with the options model:
+  in every image, inert until created. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 5.2, 18.
+- **D887 (2026-12-02, the owner, as recommended): the module's code
+  lives in the existing domains and purposes,** landing only with the
+  option through `module_material:` (PL-Q5; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 6.2, 6.3.
+- **D888 (2026-12-02, the owner, as recommended): v1.4 uses v1.2's
+  control panel `run-job` for short tests, and leaves the version traps
+  to upgrade missions;** it needs no v1.2 engine (PL-Q6; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 13.
+- **D756 (2026-12-02, the owner, as recommended): Fogbank's managed
+  lists gain `track_functions` and plpgsql_check** (allowlist and
+  preload); event-trigger traps self-hosted only. An amendment of
+  [v1.1 master spec](versions/v1.1/master-spec.md) 7.4, 7.5 by v1.4,
+  not applied on v1.1's branches (PL-Q7; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 9.
+- **D757 (2026-12-02, the owner, as recommended): an exporter query for
+  function statistics and subtransaction waits, and a Grafana panel;**
+  the seeds keep the defaults, so the panel stays empty until players
+  turn statistics on (PL-Q8; O336). Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 10.
+- **D758 (2026-12-02, the owner, as recommended): the opt-in is a
+  `postgres` brick option, `options: [plpgsql]`;** the module's faults
+  declare `option_present: plpgsql` (PL-Q9; O336 closed with D886–D888, D756, D757).
+  Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 5.2.
+- **D889 (2026-12-09, spec-writer, at `dev`'s merge into `v1.4-spec`,
+  v1.3 built first by D851): v1.4 takes the `postgres` brick version
+  after v1.3's 0.8.0 (0.9.0), adds to the managed mode's lists beside
+  v1.3's without touching its log rules, and revises v1.3's access
+  model;** the grounding re-read at `dev` `999183aa`. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 9, 16, 17;
+  [v1.4 access model](versions/v1.4/access-model.md) header.
+- **D890 (2026-12-09, spec-writer, same merge): v1.4 adds no move or
+  move trap; a move of a database carrying the module meets v1.3's
+  rows as they stand** (owners under `--no-owner`, event triggers,
+  plpgsql_check as a preload library once allowlisted, triggers not
+  firing for replicated rows, a move's restore as a restore drill).
+  Replaces "v1.3 is unrelated". Now in: [v1.4 master spec](versions/v1.4/master-spec.md)
+  13; [trap catalogue](versions/v1.4/trap-catalogue.md) intro, 5;
+  [access model](versions/v1.4/access-model.md) 9.
+- **D891 (2026-12-09, spec-writer, same merge): the game assistant in
+  v1.4 reaches no database and its deny rules stay as they are;** it
+  writes the SQL that reads the code and reads only what players show
+  it, under its minimisation rules. The consolidation's "reads the code
+  as the players do" contradicted its v0.7 stance (`psql` denied). Now
+  in: [v1.4 master spec](versions/v1.4/master-spec.md) 3, 8.1, 12, 15,
+  17 item 8; [access model](versions/v1.4/access-model.md) 1, 5, 9.
+- **D892 (2026-12-09, spec-writer, after the independent review of
+  v1.4's revision): a purpose's module material takes the purpose's
+  per-part form,** `module_material: {plpgsql: {<part>: <file>}}`, SQL
+  for a database part, module jobs for the runner, copied by the GM as
+  the rest of its material; the database part's node's option governs.
+  Purposes have no loader, so the domain form could not apply. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 6.2, 6.3, 15, 16.
+- **D900 (2026-12-09, the owner, "specs are approved"): v1.4 is
+  approved,** its master spec, access model and trap catalogue,
+  D885–D892 with them and master spec 18's three readings; the extra
+  trap row offered with it (audit triggers on a logical-replication
+  target's unpublished tables) is not taken. Read by the wave driver as
+  settling O381 and O382 as recommended (D901, D902). Now in:
+  [versions/v1.4/](versions/v1.4/README.md); [v1.4 master spec](versions/v1.4/master-spec.md) 18.
+- **D901 (2026-12-09, the owner, with the approval, as recommended):
+  the module's faults declare the existing `requires_option: plpgsql`;
+  no `option_present` field** (supersedes that part of D758). Closes
+  O381. Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 5.2,
+  11.2, 17 item 1, 18.
+- **D902 (2026-12-09, the owner, with the approval, as recommended):
+  plpgsql_check and the `plpgsql` option on engine 19 only;** the
+  loader refuses the option on another engine, the 13 and 13-19 images
+  carry no plpgsql_check. Closes O382. Now in:
+  [v1.4 master spec](versions/v1.4/master-spec.md) 5.2, 7.1, 17 items 1, 2, 18.
+- **D903 (2026-12-09, the wave driver, from the security-advisor's
+  preflight): plpgsql_check is pinned at 2.12.1 if the trixie index
+  carries it when the build installs it, else at 2.11.1-1.pgdg13+1,**
+  found clear with no new package; 2.12.1 (a crash fix) was in PGDG's
+  pool, not the index. 7.1's "newer than 19.0-1" was wrong: 19.0-1
+  meets the dependency. Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 7.1, 14.
 - **D904 (2026-12-17, the owner): aldermoor-centre gains a seventeenth
   purpose, vet-noshow-calls, as the reference pipeline for an external
   data-governance course file.** It has no fault and is outside v1.3's

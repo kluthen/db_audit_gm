@@ -1,7 +1,7 @@
 # Roadmap
 
 The versions from the first milestone to the first release and beyond, as
-set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), and v1.3 opened on 2026-12-08 (D840). Each version has its own page; a version's
+set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), v1.4 and v1.5 on 2026-12-02 (D734, D735), and v1.3 opened on 2026-12-08 (D840). Each version has its own page; a version's
 master spec lands in its folder when it is consolidated, and its page
 says when the owner approves it. Everything after
 v0.1 is draft.
@@ -19,19 +19,17 @@ v0.1 is draft.
 | [v1.1](v1.1/README.md) | Fogbank Cloud, the fictional cloud provider: servers with types, a managed database, the console and its budget page, capacity and cost faults (D625, D643) | master spec, access model and build plan approved 2026-11-24 (D678); building, wave by wave, from `dev` |
 | [v1.2](v1.2/README.md) | Several versions of a tool (a brick's engines, PostgreSQL 13 first), the players' control panel (requests to the customer's teams, buttons the GM's choice), change missions (measured downtime; replication set-up, a major upgrade, a schema-to-schema migration) (D644–D673, D677) | [master spec](v1.2/master-spec.md) and [access model](v1.2/access-model.md) approved 2026-11-24 (D670), kept as approved (D677); builds after v1.1; its overlaps re-read against v1.1 as built (D766–D772) and its [build plan](v1.2/build-plan.md) drafted 2026-12-03, awaiting the owner's approval |
 | [v1.3](v1.3/README.md) | Provider moves: a live database moved between self-managed PostgreSQL and Fogbank's managed database, either way, as a change mission; Fogbank's way out by logical replication behind a switch and a provider-made replication role; the application team's new password through the panel; egress as a planning figure (D677, D840–D853, D855) | opened 2026-12-08 on the owner's ruling (D840–D852); [master spec](v1.3/master-spec.md), [access model](v1.3/access-model.md) and [trap catalogue](v1.3/trap-catalogue.md) consolidated the same day on branch `v1.3-spec`, approved under the owner's delegation (D856, D857); builds first (D851); its [build plan](v1.3/build-plan.md) approved under the owner's delegation (D858) |
-| v1.4 | PL/pgSQL, an optional module (research `research/plpgsql`) | master spec consolidated on branch `v1.4-spec`, awaiting the owner's approval; **builds after v1.3** and rebases on it (D851) |
+| [v1.4](v1.4/README.md) | PL/pgSQL, an optional module at the GM's or the initiator's choice (D734, D736): server-side code in the customer's systems, as usage (players meet it, read it, measure it, edit or create some to fix things, D738) and as failure points, planted as faults; trusted languages only, Oracle-heritage code in its trusted forms (D737); tests short, on the short traps (D739); a full scenario around it later | **consolidated 2026-12-02, awaiting the owner's approval**, on branch `v1.4-spec`: [v1.4's page](v1.4/README.md), its master spec, access model and trap catalogue (D885–D888, D756–D758, O336 closed); **builds after v1.3** (D851): `dev` merged in on 2026-12-09 and the spec brought in line with v1.3 as built; no build plan yet |
 | v1.5 | Data pipelines around PostgreSQL (research `research/v1.5-engines`) | master spec consolidated on branch `v1.5-spec`, awaiting the owner's approval; **builds after v1.4** and rebases on v1.3 (D851) |
 
-**Build order (D851)**: v1.3, then v1.4, then v1.5. The v1.4 and v1.5
-pages and their decisions live on their branches until they rebase on
-v1.3; `dev` holds only these rows.
+**Build order (D851)**: v1.3, then v1.4, then v1.5. The v1.5 page and
+its decisions live on its branch until it rebases on v1.3; v1.4's
+arrive with branch `v1.4-spec`.
 
 **Beyond v1.0**:
 
-- integrating other tools and databases, such as TimescaleDB, columnar
-  databases, MySQL and others (D47); MySQL 8.4 is designed in
-  [v1.2](v1.2/master-spec.md) 14 (D654), for later, version not set
-  (D672);
+- integrating other tools and databases (D47), beyond those v1.5 takes
+  (D735);
 - the GM playing the customer during the game, and the GM giving hints,
   node resets or extra time (D48).
 - the fictional cloud provider's later dimensions (burst, a storage
