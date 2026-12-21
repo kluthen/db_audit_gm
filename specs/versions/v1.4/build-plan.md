@@ -197,7 +197,7 @@ wave 3 gate (G5) ──> release gate
 
 ### Chunk 1 — The loader: the option, its engine, the module material
 
-Status: planned
+Status: in progress (1a)
 Wave: 1
 Depends on: G1; chunk 2 (capture W1)
 Architecture capture: W1 §1.2 to §1.4: the loader refusing `plpgsql`
@@ -258,7 +258,8 @@ Docker: light
 
 ### Chunk 2 — `postgres` 0.9.0: plpgsql_check, the option, the docs
 
-Status: in progress
+Status: merged (w1, a4920127)
+Record: 2f79b337; postgres 0.9.0, plpgsql_check 2.12.1-1.pgdg13+1 on 19 only; no deviation.
 Wave: 1
 Depends on: G1; G3 (the pin)
 Architecture capture: W1 §1.1: `postgres` 0.9.0; `plpgsql` in

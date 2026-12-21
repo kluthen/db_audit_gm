@@ -47,3 +47,19 @@ The driver's execution record for [build-plan.md](build-plan.md).
   `nodes/grafana/postgresql.json` keep the old copy (chunk 7, O383).
   Figures: 1 agent, 80 tool calls, 6.9M tokens in / 37k out, max
   context 125k, $1.34.
+- **Chunk 2 merged** a4920127 (2f79b337): postgres 0.9.0 on 19, 13 and
+  the pair (`--pull --no-cache`); `dpkg-query` on 19 reads
+  plpgsql_check 2.12.1-1.pgdg13+1, absent from 13 and the pair. Stack
+  test's new cases pass (extension created as `dba`, planted error
+  reported, 7.2 defaults); managed-stack-test passes; unit suite 2394
+  OK on the chunk and on the merged wave. Re-pin 0.8.0→0.9.0 across
+  scenarios, fixtures, 69 `applies_to`, test tags; CATALOGUE
+  regenerated; register/overview digests recomputed by hand (wave gate
+  regenerates through the skills). Merge conflicts with chunk 4 in
+  shared lists only, resolved. Left for the wave gate: **postgres stack
+  test `FAIL db2's initdb line: 0`**, also failing on the wave tree
+  before this chunk (pre-existing; to trace); the 13-engine stack run;
+  `.tech` (postgres 0.8.0, no plpgsql_check) at G4. Figures: 1 agent,
+  148 tool calls, 14.5M tokens in / 53k out, max context 161k, $2.35.
+- **Chunk 1** split per its rule: 1a (format) then 1b (load and docs),
+  each its own owner.
