@@ -1,0 +1,11 @@
+# Overlay of the campaign for pg-definer-path-unpinned (v1.4 build plan
+# chunk 6), merged by merge.py: the shop's definer function on db's shop
+# database. Hidden. Never read by the loader.
+fault_instances:
+  - id: m2
+    fault:
+      id: pg-definer-path-unpinned
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: hidden

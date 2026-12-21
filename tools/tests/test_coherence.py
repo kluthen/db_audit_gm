@@ -247,6 +247,19 @@ class TestComposedPlan(unittest.TestCase):
         self.assertEqual(modules[0].paths[:-1], derive.paths[:-1])      # the keys, as a load's
         self.assertEqual(modules[0].paths[-1], self.catalog / "domains/fx-docs/data/plpgsql.sql")
 
+    def test_the_module_loop_reads_the_models_options_not_a_name_of_its_own(self):
+        self.assertFalse(hasattr(inject, "MODULE_OPTION"))
+        self.with_module(options=())
+        path = self.catalog / "domains/fx-docs/domain.yaml"
+        path.write_text(path.read_text().replace(
+            "  plpgsql: data/plpgsql.sql\n", "  plpgsql: data/plpgsql.sql\n  other: data/other.sql\n"))
+        (self.catalog / "domains/fx-docs/data/other.sql").write_text("-- fx other material\n")
+        self.scenario.nodes[[n["name"] for n in self.scenario.nodes].index("records")][
+            "options"] = ["other"]
+        with mock.patch.object(model, "MODULE_OPTIONS", ("plpgsql", "other")):
+            modules = self.plan().modules
+        self.assertEqual([r.what for r in modules], ["fx-docs data/other.sql"])
+
     def test_a_module_file_missing_is_refused_on_a_node_choosing_the_option(self):
         self.with_module()
         (self.catalog / "domains/fx-docs/data/plpgsql.sql").unlink()

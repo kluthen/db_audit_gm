@@ -238,7 +238,6 @@ STANDBY_WAIT = 300                  # seconds, without --timeout: the clone, the
 # The composed load (v0.5 capture W2 item 3).
 EPOCH_VAR = "load_epoch"            # every file's one reference moment
 COMPOSITION_FILE = "composition.yaml"
-MODULE_OPTION = "plpgsql"           # v1.4 (capture W1 §1.4): the option a module file needs
 KEYS_FILE = model.KEYS_FILE         # a core's key functions, pg_temp.core_*; a part's
 CRON_FILE = model.CRON_FILE         # a domain's pg_cron jobs (chunk 29's (d))
 DERIVE_FILE = "data/derive.sql"
@@ -1234,19 +1233,20 @@ def composed_plan(scenario, impl, catalog_root=model.REPO_ROOT):
     nodes = {n["name"]: n for n in scenario.nodes}
     for did in order:
         d = domains[did]
-        rel = (d.data.get("module_material") or {}).get(MODULE_OPTION)
-        if rel is None:
-            continue
-        if d.several:
-            raise GmError(f"domains/{did}/domain.yaml: module_material: {did} has several "
-                          "databases; its module file runs in its part's one database")
-        _, node, database = d.locations[0]
-        if MODULE_OPTION not in localimpl.node_options(nodes[node]):
-            continue
-        path = _file(d.dir, str(rel), f"domains/{did}/domain.yaml module_material", catalog)
-        _check_connected(path, f"domains/{did}/{rel}")
-        plan.modules.append(FileRun(f"{did} {rel}", node, database,
-                                    _keys(domains, catalog, did) + [path]))
+        for option in model.MODULE_OPTIONS:   # v1.4 (capture W1 §1.4): the option a module file needs
+            rel = (d.data.get("module_material") or {}).get(option)
+            if rel is None:
+                continue
+            if d.several:
+                raise GmError(f"domains/{did}/domain.yaml: module_material: {did} has several "
+                              "databases; its module file runs in its part's one database")
+            _, node, database = d.locations[0]
+            if option not in localimpl.node_options(nodes[node]):
+                continue
+            path = _file(d.dir, str(rel), f"domains/{did}/domain.yaml module_material", catalog)
+            _check_connected(path, f"domains/{did}/{rel}")
+            plan.modules.append(FileRun(f"{did} {rel}", node, database,
+                                        _keys(domains, catalog, did) + [path]))
     held = {(node, database) for d in domains.values() for _, node, database in d.locations}
     plan.read_policies = list(dict.fromkeys(
         (node, database) for d in domains.values() for _, node, database in d.locations))

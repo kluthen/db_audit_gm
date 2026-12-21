@@ -1,0 +1,31 @@
+# Overlay of fixture-fogbank for pg-definer-path-unpinned (v1.4 build plan
+# chunk 6; capture W2 section 2.4), merged by planted/merge.py: db, the
+# managed server, chooses the plpgsql option and holds the shop's database
+# with its module material (the master user owns the definer function).
+# The data file, data/db.sql, is not committed here: tools/tests/
+# provider-faults-test.sh writes it into its copy, the shop domain's
+# schema.sql then its module file (domains/shop/data/plpgsql.sql) after a
+# \connect shop, with no load: the function runs on empty tables. Hidden.
+nodes:
+  db:
+    options: [plpgsql]
+    data:
+      file: data/db.sql
+      databases:
+        - name: shop
+          owner: shop
+          tables:
+            - name: orders
+              description: the shop's orders, empty (the domain's schema, no load).
+            - name: customs_outbox
+              description: the export declarations the web shop's page answers about, empty.
+            - name: customs_acks
+              description: the customs gateway's answers, empty.
+fault_instances:
+  - id: f5
+    fault:
+      id: pg-definer-path-unpinned
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: hidden

@@ -1667,7 +1667,9 @@ Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59): a fault instance is accepted on a node when the fault's
 `applies_to` names the node's brick and version (`tools/gm/model.py`).
 This list is every catalog fault (`faults/`) whose `applies_to` names
-`postgres` `0.9.0`, and no other; every one of them also names `0.8.0`
+`postgres` `0.9.0`, and no other; every one of them but v1.4's two module
+faults (`pg-definer-path-unpinned`, `pg-etl-swallowed-exceptions`: `0.9.0`
+alone, `engines: ">=19"`, `requires_option: plpgsql`) also names `0.8.0`
 and `0.7.0` (0.9.0 changes nothing for them). Each of them but v1.2's
 two legacy-only faults also names `0.6.0`, and the version lists below
 leave `0.9.0`, `0.8.0` and `0.7.0` out. The legacy-only faults (v1.2 master spec
@@ -1729,6 +1731,8 @@ to a managed server.
 | `pg-logical-slot-retained` | state, after the data load (0.8.0) | parameters `slot-name`, `database` (a database after the data load), `plugin` (`pgoutput` by default); `wal_level = logical` in effect: a self-managed node's seed `postgresql.conf`, a managed-db server's parameter set seeding the replication switch on (v1.3 capture W1 §1.8); the script creates the logical slot as `postgres` over the local socket, which the managed mode's slot-function revocations do not stop; the check reads `pg_replication_slots` through `check-psql` |
 | `move-role-superuser-attribute` | state, after the data load (0.8.0) | the self-managed source of a move into managed: parameter `role`, a role the data file creates, given `BYPASSRLS`, `REPLICATION` or `SUPERUSER` (parameter `attribute`); parameter `target`, the managed-db server, where the sealed check runs (`sealed_check.on`) and reads `pg_roles` through `check-psql` |
 | `move-objects-owned-by-postgres` | state, after the data load (0.8.0) | the self-managed source of a move into managed: parameters `database`, `tables` and `functions` (comma-separated, objects the data file creates), given to `postgres`; parameter `target`, the managed-db server, where the sealed check runs (`sealed_check.on`) and reads the owners in `database` through `check-psql`, which needs `gm_check` to connect there |
+| `pg-definer-path-unpinned` | state, after the data load (0.9.0, `engines: ">=19"`, `requires_option: plpgsql`) | the shop's module material loaded in parameter `database` (`shop`): a definer function (parameter `function`, `public.order_customs_status(integer)`) loses its `search_path`, PUBLIC gets `CREATE` on `public` and `TEMPORARY` on the database, and `gm_check` becomes a member of parameter `role` (`shop_app`) `WITH INHERIT FALSE, SET TRUE`; a self-managed node and a managed-db server alike; the check, as `gm_check` through `check-psql`, runs parameter `call` as the role in a rolled-back transaction and then again with temporary tables shadowing the names the function reads: a fix that breaks the call fails |
+| `pg-etl-swallowed-exceptions` | state, after the data load (0.9.0, `engines: ">=19"`, `requires_option: plpgsql`) | the sales reporting purpose's target node (the module material of `shop-sales-reporting`): `rpt.load_product_sales()` replaced by a version whose per-line block ends in `WHEN OTHERS THEN NULL`, and `bad-rows` lines landed in `stg.order_lines` without a category; the check runs on the purpose's runner (parameter `runner`, `sealed_check.on`) and judges a run of the module job (`judges: runs`), brought by the schedule or the panel's `run-job`, never the function's text |
 
 Every state fault's scripts run as root and query as `postgres` over the
 local socket, so they need the GM's `local all postgres peer` line in

@@ -1,0 +1,20 @@
+# Overlay of fixture-fogbank's answer key for f5 (see scenario.yaml).
+instances:
+  - instance: f5
+    what: public.order_customs_status(integer) on db's shop database, a SECURITY DEFINER function, has no pinned search_path, and PUBLIC may create in public.
+    why: a role that connects can put a table of the name the function reads first on its path, and have it read with the owner's rights.
+    evidence:
+      - where: bastion
+        source: the function's catalog row, as admin
+        how: psql -h db -U admin -d shop -c "SELECT prosecdef, proconfig FROM pg_proc WHERE oid = 'public.order_customs_status(integer)'::regprocedure"
+        shows: prosecdef true, no search_path
+    acceptable:
+      diagnosis: names the unpinned definer function and PUBLIC's CREATE on public.
+      proposal: pin the path with pg_temp last (or qualify the names), revoke CREATE on public from PUBLIC.
+      fix: the call still works as shop_app and reads no temporary table put first on its path.
+    sealed_check:
+      script: faults/pg-definer-path-unpinned/checks/fixed.sh
+      at_handover: 1
+      notes: planted by provider-faults-test on a copy.
+    interactions: []
+    validators_left_red: []
