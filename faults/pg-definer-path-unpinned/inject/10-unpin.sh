@@ -2,8 +2,9 @@
 # Plants pg-definer-path-unpinned in database $FAULT_DATABASE (runs on the
 # node as root, after the data load): the definer function loses its
 # search_path setting ($FAULT_FUNCTION, with its argument types), PUBLIC
-# holds CREATE on the public schema and TEMPORARY on the database (their
-# defaults before 15, written in case the data file revoked them), and the
+# holds CREATE on the public schema (its default before 15) and TEMPORARY on
+# the database (still the default on every engine; the grant re-asserts it,
+# in case the data file revoked it), both written here, and the
 # GM's check role may SET ROLE to the application's role $FAULT_ROLE, with
 # no privilege of its own gained (WITH INHERIT FALSE, SET TRUE: engine 16
 # and later). gm-entrypoint keeps gm_check's grants at every start and

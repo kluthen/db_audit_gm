@@ -3,7 +3,11 @@
 **What.** The shop's `public.order_customs_status(integer)`, a
 `SECURITY DEFINER` function the web shop's order page calls, has lost the
 `SET search_path` it was written with, and `PUBLIC` holds `CREATE` on the
-`public` schema (and `TEMPORARY` on the database) as before PostgreSQL 15.
+`public` schema as before PostgreSQL 15. The planting also writes
+`GRANT TEMPORARY ON DATABASE ... TO PUBLIC`, which only re-asserts the
+default (on every engine) in case the data file revoked it; the grant
+leaves a visible trace: `\l` then shows `=Tc/postgres` in the database's
+access list (spec D911, interfaces.md section 2.4).
 The function names `customs_outbox` and `customs_acks` without a schema;
 with no pinned path they resolve through the caller's path, whose
 `pg_temp` comes first unless the path places it elsewhere. A role that can
