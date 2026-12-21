@@ -6681,7 +6681,10 @@ def third_party_nodes(data, sdir=None, catalog_root=REPO_ROOT):
 def sql_statements(text):
     """(line, statement) of each statement of a SQL file, comments and
     dollar-quoted bodies blanked (their newlines kept), single-quoted
-    literals kept; split at each `;` outside them. No SQL parser."""
+    literals kept; split at each `;` outside them. A backslash outside
+    them (a psql meta-command) ends the statement before it and the
+    meta-command, up to the end of its line, is a statement of its own.
+    No SQL parser."""
     out, buf, line, start = [], [], 1, 1
     i, n = 0, len(text)
     while i < n:
@@ -6724,6 +6727,17 @@ def sql_statements(text):
                 line += chunk.count("\n")
                 i = end
                 continue
+        if c == "\\":
+            statement = "".join(buf)
+            if statement.strip():
+                out.append((start, statement))
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            out.append((line, text[i:j]))
+            buf = []
+            i = j
+            start = line
+            continue
         if c == ";":
             statement = "".join(buf)
             if statement.strip():

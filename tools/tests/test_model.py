@@ -4603,6 +4603,15 @@ class TestDomainV05Refusals(V05ComposedTest):
                             "DEFINER without SET search_path")
         self.assertNotIn("FUNCTION d", text)
 
+    def test_security_definer_behind_a_meta_command(self):
+        """A psql meta-command line without a `;` ends its statement: the
+        routine behind `\\if` is still seen."""
+        self.write("data/load.sql", (
+            "SELECT true AS x \\gset\n\\if :x\nCREATE FUNCTION e() RETURNS int LANGUAGE sql\n"
+            "SECURITY DEFINER AS $$ SELECT 1 $$;\n\\endif\n"))
+        self.assertIn("domains/fx-clinic/data/load.sql: line 3: FUNCTION e: SECURITY DEFINER "
+                      "without SET search_path", self.domain_problems())
+
     def test_in_a_partner_data_file(self):
         self.write("producers/partners/xlab/data.sql",
                    "CREATE FUNCTION xlab.f() RETURNS int LANGUAGE sql SECURITY DEFINER "
@@ -4636,7 +4645,7 @@ class TestDomainV05Refusals(V05ComposedTest):
         text = self.domain_problems()
         self.assertProblems(text, f"{rel}:1: SELECT cron.schedule('a', '0 3 * * *', 'SELECT 1'): "
                             "a cron.sql holds SELECT cron.schedule_in_database(...) calls only",
-                            f"{rel}:2: \\connect clinic SELECT cron.schedule_in_database",
+                            f"{rel}:2: \\connect clinic: a cron.sql holds",
                             f"{rel}:4: DELETE FROM cron.job: a cron.sql holds")
         self.write("data/cron.sql", "-- nothing\n")
         self.assertIn(f"{rel}: schedules no job", self.domain_problems())
@@ -4650,6 +4659,39 @@ class TestDomainV05Refusals(V05ComposedTest):
                       "partners' database (a coherence check's reads), never a domain (W2 item "
                       "0)", text)
         self.assertNotIn("is not the folder name", text)
+
+
+class TestSqlStatements(unittest.TestCase):
+    """The SQL splitter: `;` and psql meta-command lines end a statement."""
+
+    def test_meta_commands_are_statements_of_their_own(self):
+        got = model.sql_statements("SELECT 1 \\gset\n\\if :x\nSELECT 2;\n\\endif\n")
+        self.assertEqual([(n, s.strip()) for n, s in got],
+                         [(1, "SELECT 1"), (1, "\\gset"), (2, "\\if :x"), (3, "SELECT 2"),
+                          (4, "\\endif")])
+
+    def test_backslash_in_a_string_or_a_body_does_not_split(self):
+        text = "SELECT E'a\\nb', 'c\\d';\nCREATE FUNCTION f() RETURNS text AS $$ \\if x $$;\n" \
+               "-- \\if\nSELECT 3 /* \\if */;\n"
+        got = model.sql_statements(text)
+        self.assertEqual(len(got), 3)
+        self.assertTrue(all("\\if" not in s or s.startswith("SELECT E") or "$body$" in s
+                            for _, s in got))
+        self.assertEqual([n for n, _ in got], [1, 2, 4])
+
+    def test_shop_order_backlog_is_a_routine_statement(self):
+        text = (REPO_ROOT / "domains/shop/data/plpgsql.sql").read_text()
+        names = [m.group(2) for _, s in model.sql_statements(text)
+                 if (m := model._ROUTINE_RE.match(s))]
+        self.assertIn("public.order_backlog", names)
+
+    def test_cron_file_refuses_a_meta_command(self):
+        problems = model.check_cron_file(
+            "\\if :x\nSELECT cron.schedule_in_database('a', '* * * * *', 'SELECT 1', 'd');\n"
+            "\\endif\n", "cron.sql")
+        self.assertEqual(len(problems), 2)
+        self.assertIn("cron.sql:1: \\if :x: a cron.sql holds", problems[0])
+        self.assertIn("cron.sql:3: \\endif", problems[1])
 
 
 class TestPartKeys(unittest.TestCase):
