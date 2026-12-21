@@ -102,6 +102,71 @@ The assistant writes the players' report, its drafts and the tracking
 files they ask for in the clone, under `play/` by default, never on the
 bastion. The bastion's own documentation has a page on the assistant.
 
+## What the game offers
+
+Everything below is in the game today, built release by release since
+v0.1.
+
+### The customers' systems
+
+- **Ten scenarios**, from a first audit of a single restored PostgreSQL
+  server to a multi-site veterinary clinic: an online bookshop, outdoor
+  shops and their marketing campaigns, a monitoring audit, a theatre's
+  standby, a cycle shop's upgrade, an allotment society's migration,
+  and a ferry company's moves to and from the cloud.
+- **Businesses with real data**: an online shop and a veterinary
+  clinic's six domains (records, lab, scheduling, housing, machinery and
+  the clients' portal), loaded with realistic data and kept busy by
+  their applications.
+- **What the business does with its data**: twenty-two side uses of it
+  (reporting, mailing, customs declarations, lab results exchanges,
+  regulatory registers, head-office figures and more), each with its own
+  jobs, pipelines and obligations.
+- **Third parties**: partner systems, a mail provider, a customs gateway
+  and an off-site archive, reached the way a real customer reaches them.
+- **Systems with a past**: the stack arrives with days or weeks of
+  history behind it: its logs, statistics, dashboards, backups and
+  scheduled jobs show what happened before the hand-over.
+- **PostgreSQL 19 and 13**, with pgaudit, pg_cron, TLS, pgBadger,
+  backups and readable standbys, and the stack around them:
+  PgBouncer, an application API, scheduled producers and consumers, and
+  health checks.
+- **Monitoring as the customer runs it**: Prometheus, postgres_exporter,
+  Grafana with its dashboards and alerts, pgwatch, and node health on
+  every server.
+- **Governance**: the customer's data register and classification, and
+  a network overview of their systems, handed to the players as the
+  customer wrote them.
+- **Fogbank Cloud**, a fictional cloud provider: managed PostgreSQL,
+  servers, a web console and a CLI, prices and a bill that runs on the
+  game's clock.
+- **Missions**: upgrades between PostgreSQL versions, migrations, and
+  moves of a database into or out of Fogbank's managed service, with the
+  application's cutover, its credentials and a downtime budget.
+
+### The players' side
+
+- **One bastion**, the players' single way in: a home page of the
+  customer's sites and documents, the documentation site, the handouts,
+  and the report tools. No password to reach it.
+- **A control panel** with the buttons the customer allows: maintenance
+  windows, cutovers, running a job.
+- **The game assistant**, a PostgreSQL DBA colleague who coaches the
+  players, writes their SQL and commands, and helps them write their
+  report.
+- **An audit grid** (`references/`) to work from, and **post-mortems**
+  of public database incidents, handed out after a game.
+
+### The game master
+
+- Designs or picks a scenario with you, sets the game up and hands it
+  over, keeps its role during play, evaluates the players' report and
+  final answer against the live system, and gives feedback both as the
+  customer and as a teacher.
+- Runs a game on one machine or across several (a classroom swarm of
+  laptops, a server), restarts a game on request, and tears it down.
+- Runs in Claude Code or OpenCode, as does the assistant.
+
 ## Layout
 
 | Path | What |
