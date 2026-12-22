@@ -363,3 +363,19 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   then. Delta note: opencode 2.6.3's command is `opencode debug
   agents`. Figures: 1 agent, 20 tool calls, 659k tokens in / 9k out,
   max context 59k, $0.30.
+- **Chunk 7 merged** (697bf992, merge 44a0bebd). Every item of master
+  spec 15 that is chunk 7's is written: `scenario-format`,
+  `game-master-setup` (module steps, exporter's database and
+  `FUNCTION_STATS`; Setup step 2 checks the GM's copy, step 8 the key
+  against panels), `scenario-document` (the **PL/pgSQL module** line,
+  **missing** for a file not in place), `specs/formats.md` (draft
+  v44), `specs/bricks-and-faults.md` (v12), `specs/concept.md`'s
+  glossary, v1.1's status note. `publish.py --check-only`, `doc-ids
+  lint spec`, `doc-get lint plan` pass; unit suite 2444 OK on the
+  chunk branch (the merged tree's run is the gate's). Choices where
+  the spec is silent: the copy check's trigger; the families
+  `security`, `data-integrity` (the latter not in the older purpose
+  faults' sentence, left as is). Risk: the GM's copy is checked by
+  reading only (D913). Figures: 2 agents, 72 tool calls, 4.1M tokens
+  in / 32k out, max context 151k, $1.86 (the first agent count
+  includes a cut-off suite run).

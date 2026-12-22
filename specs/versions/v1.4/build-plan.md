@@ -515,7 +515,8 @@ Docker: heavy
 
 ### Chunk 7 — The GM's skills, the specs and the docs
 
-Status: planned
+Status: merged (w3, 44a0bebd)
+Record: 697bf992, merged 44a0bebd; built to capture W3 §3.1, §3.2 and D913, D914, D916, D917; no deviation. Setup step 2 checks the GM's copy when a node chooses `plpgsql` or a domain or purpose has `module_material:`; `scenario-format` names the module faults' families `security` and `data-integrity` (wave log).
 Wave: 3
 Depends on: waves 1 and 2
 Architecture capture: W3 §3.1, §3.2: the scenario document's line for
