@@ -595,3 +595,27 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   entry) carry D939's SET grant. GM-side only; the brick's docs are not
   in the image (no rebuild). `test_module_faults` + `test_model` 813 OK;
   `publish.py --check-only` clean.
+- **Hand-over recheck of the definer fix** (coding-executor, throwaway
+  `v14test-recheck-6m0fj6`, `fixture-plpgsql` fake-aged with a 15m
+  tail, H 15:00Z, 28 min in all): PASS. After the hand-over check
+  (both faults present) and after hand-over, `pg_stat_statements` and
+  every server log file hold nothing of `pg-definer-path-unpinned`
+  (`customs_outbox`, `order_customs_status`, `search_path`,
+  `pg_has_role`: no row, no line). The one `gm_check` row left is the
+  ETL fault's check (ISS-027, deferred); `gm_check` appears in the log
+  only as connection lines. Limit: in a fake game `clean-restart`
+  resets the statistics after the planting, so the planting's silence
+  rests on `module-faults-test.sh`. ISS-024 met again (the early check
+  fired after hand-over and refused; no new defect). Torn down, nothing
+  left; chunk 8's leftover game folder (passwords) deleted.
+- **Final tree**: full unit suite 2448 OK, 25 skipped (690 s).
+  `doc-ids compare dev v1.4-w3`: 0 collisions. G5 done; wave 3 gated,
+  waiting for the owner's merge word.
+- **Figures** (`agent-stats wave 3`): 18 agents, 673 calls, 59.0M
+  tokens in / 451k out, max context 330k, $32.33 at API prices. The
+  count includes two agents of other sessions in the window, not this
+  wave's: the architect's v1.4.1 structural design ($5.97, the 330k
+  context) and security-advisor's PG13 tool vetting ($1.00); wave 3
+  proper is about $25.36. By chunk: 7 $1.33, 8 $2.67, 9 $0.30;
+  outside chunks (gate, G5, fixes, plan, issues) the rest. No agent of
+  this wave passed 350k.
