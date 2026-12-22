@@ -15,8 +15,9 @@
 # -> start-load (the runner must be running for run-job), then:
 #   m2, the definer function (each state set by SQL as postgres on db, the
 #   fault's own planting put back between them):
-#     planted: present; the path pinned with pg_temp last (ALTER FUNCTION
-#     ... SET): fixed; planted again, then the function created anew (DROP
+#     planted: present, nothing of the planting or the check left in
+#     pg_stat_statements or the server log; the path pinned with pg_temp
+#     last (ALTER FUNCTION ... SET): fixed; planted again, then the function created anew (DROP
 #     and CREATE, a different function with the same call): fixed; planted
 #     again, then CREATE OR REPLACE with every name qualified and no SET:
 #     fixed; a path set to nothing: present (the call fails); EXECUTE
@@ -203,6 +204,26 @@ verdict() {    # verdict <instance> [<since>]: its check line's verdict
     printf '%s\n' "$line" >>"$tmp/checks.log"
     printf '%s\n' "$line" | sed -n "s/^$1 [^:]*: \([a-z-]*\) — .*/\1/p"
 }
+# What the players could read of the definer fault's planting and check,
+# which runs before the hand-over: the check's statements (all of gm_check's,
+# shop_app's on the function or its shadow tables), the planting's, and the
+# log's lines naming them. The shop's own load of the function is not theirs.
+statements_left() {
+    on_node db root <<'EOSH'
+runuser -u postgres -- psql -X -Atq -d postgres <<'SQL'
+SELECT userid::regrole, left(query, 100) FROM pg_stat_statements
+ WHERE userid = 'gm_check'::regrole
+    OR (userid = 'shop_app'::regrole AND query ~* 'order_customs_status|(temp table|into|on) customs_')
+    OR (userid = 'postgres'::regrole AND query ~* '^(alter function public.order_customs_status|grant (temporary|create on schema public|"shop_app"|set on parameter))')
+ ORDER BY 1, 2
+SQL
+EOSH
+}
+log_lines_left() {
+    on_node db root <<'EOSH'
+cat /var/log/postgresql/*.log | grep -Ei 'order_customs_status|temp table customs_|pg_has_role' | cut -c1-200
+EOSH
+}
 now() {        # the judged moment: a second ahead, so no run ends in the second it names
     sleep 1
     date -u +%Y-%m-%dT%H:%M:%SZ
@@ -235,6 +256,8 @@ $GMCTL start-load "$SCN" --playground "$PG" >/dev/null; same "start-load" 0 "$?"
 # --- m2: the definer function, four states ---------------------------------------
 info "m2 pg-definer-path-unpinned"
 same "m2 planted: present" present "$(verdict m2)"
+same "m2 the planting and the check leave no statement in pg_stat_statements" "" "$(statements_left)"
+same "m2 the planting and the check leave no statement in the server log" "" "$(log_lines_left)"
 sql_on db shop "$SQL/customs-pin.sql"
 same "m2 an edited fix, the path pinned with pg_temp last: fixed" fixed "$(verdict m2)"
 sql_on db shop "$SQL/customs-restore.sql"

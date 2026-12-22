@@ -4,6 +4,7 @@ with them, and an instance on a node without the plpgsql option, or on an
 engine other than 19, is refused (master spec 5.2, 6.4, 11.2)."""
 
 import importlib.util
+import re
 import shutil
 import tempfile
 import unittest
@@ -50,6 +51,20 @@ class TestModuleFaults(unittest.TestCase):
     def test_the_definitions_are_valid(self):
         for fid in FAULTS:
             self.assertEqual(model.check_fault_dir(REPO_ROOT / "faults" / fid), [], fid)
+
+    def test_the_definer_check_is_unseen(self):
+        """The check runs before the hand-over: its sessions record none of
+        their statements, by the parameters its planting lets gm_check set."""
+        fault = REPO_ROOT / "faults" / "pg-definer-path-unpinned"
+        check = (fault / "checks" / "fixed.sh").read_text()
+        planting = (fault / "inject" / "10-unpin.sh").read_text()
+        unseen = re.search(r'^UNSEEN="(.*?)"$', check, re.S | re.M).group(1)
+        turned_off = re.findall(r"-c ([a-z_.]+)=", unseen)
+        granted = re.search(r"GRANT SET ON PARAMETER (.*?) TO gm_check;", planting, re.S).group(1)
+        self.assertEqual(sorted(turned_off), sorted(re.split(r",\s*", granted)))
+        self.assertIn("pg_stat_statements.track=none", unseen)
+        self.assertEqual(re.findall(r'"\$CHECK_PSQL" (-d "[^"]*")', check),
+                         ["-d \"dbname=$DB options='$UNSEEN'\""])
 
     def test_the_overlaid_campaign_loads_with_both_faults(self):
         sc = model.load_scenario(self.copy)

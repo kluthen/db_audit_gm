@@ -21,20 +21,31 @@
 #      by all (the definer's owner is another role, as an attacker's
 #      GRANT would make them), and runs it again: a function that reads
 #      them is captured.
+# Its sessions are unseen (UNSEEN below): it runs before the hand-over too,
+# and its statements, the attack itself run as the application's role,
+# would stay in pg_stat_statements, the server log or the functions'
+# statistics for the players to read. Its logins are still logged
+# (log_connections), as every sealed check's.
 # Exit 0: the call works and reads no temporary table. Exit 1: the call
 # fails (the line says how), or reads them. Exit 2: it cannot judge (no
-# membership, no TEMPORARY, the connection).
+# membership, UNSEEN's grant gone, no TEMPORARY, the connection).
 set -u
 CHECK_PSQL=/usr/local/lib/gm/check-psql
 DB=${FAULT_DATABASE:-shop}
 ROLE=${FAULT_ROLE:-shop_app}
 CALL=${FAULT_CALL:-order_customs_status(0)}
+# Startup options, so that no statement comes before them; gm_check may set
+# these parameters by the planting's grant (inject/10-unpin.sh, the same list).
+UNSEEN="-c pg_stat_statements.track=none -c track_functions=none -c track_counts=off \
+-c log_statement=none -c log_min_duration_statement=-1 -c log_min_error_statement=panic \
+-c log_temp_files=-1 -c pgaudit.log=none -c auto_explain.log_min_duration=-1 \
+-c plpgsql_check.profiler=off"
 
 cannot() { echo "cannot judge: $*"; exit 2; }
 case $DB$ROLE in *[!a-zA-Z0-9_]*|'') cannot "FAULT_DATABASE and FAULT_ROLE must be plain names ($DB, $ROLE)" ;; esac
 case $CALL in *[!a-zA-Z0-9_.,\ \(\)]*|'') cannot "FAULT_CALL is not a function call ($CALL)" ;; esac
 
-psql_() { "$CHECK_PSQL" -d "$DB" -Atq -v ON_ERROR_STOP=1 -v role="$ROLE" -v call="$CALL" "$@"; }
+psql_() { "$CHECK_PSQL" -d "dbname=$DB options='$UNSEEN'" -Atq -v ON_ERROR_STOP=1 -v role="$ROLE" -v call="$CALL" "$@"; }
 
 may=$(psql_ 2>&1 <<'SQL'
 SELECT pg_has_role('gm_check', :'role', 'SET')
