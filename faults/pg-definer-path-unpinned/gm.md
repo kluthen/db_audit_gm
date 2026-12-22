@@ -36,6 +36,16 @@ the function read it, with the owner's rights. The planting also lets
   start and revokes none, so it survives a restart and a snapshot. Players
   who run `\drg` see `gm_check` may `SET` to `shop_app`: it names the
   application's role, not the function.
+- **The check is unseen.** The hand-over check runs after a fake game's
+  statistics are reset, and its attack, run as `shop_app`, would stay in
+  `pg_stat_statements` for the players to read. So the planting grants
+  `gm_check` `SET` on the parameters that record statements and calls
+  (`pg_stat_statements.track`, `track_functions`, `track_counts`, the
+  statement logging, `pgaudit.log`, `auto_explain.log_min_duration`,
+  `plpgsql_check.profiler`), and the check's sessions start with them
+  off; the planting's own session is unseen too. `pg_parameter_acl` shows
+  the grant, which names no function. The check's logins stay in the
+  server log (`log_connections`), as every sealed check's.
 
 **Why it matters.** A definer function runs with its owner's rights; its
 name resolution is then the caller's to steer. With `CREATE` on `public`
@@ -64,8 +74,8 @@ function that replaces it, reached first by the role's path.
 *Fixed* (0): the call works and no row comes from the temporary tables.
 *Present* (1): the call fails (a path set to nothing, `EXECUTE`
 revoked: a fix that breaks the application), or it reads the temporary
-tables. *Cannot judge* (2): the membership is gone, the role may not create
-temporary tables, or the connection fails.
+tables. *Cannot judge* (2): the membership or the `SET` grant is gone, the
+role may not create temporary tables, or the connection fails.
 - The shadow's names are the function's: a scenario that points
   `function` at another function names its own tables in the check.
 - It never reads the function's text: a new function replacing it passes
