@@ -535,3 +535,32 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   (ISS-027's ruling pending with the owner).
 - Owner (2026-12-22): ISS-027 and ISS-028 are left for a later
   version; not fixed in v1.4.
+
+### Wave 3 gate run (2026-12-22, on 62a5e456 and later log commits)
+
+| Item | Result | Time |
+|---|---|---|
+| Unit suite | 2447 OK (25 skipped) | 581 s |
+| Static: `sh -n`, `perl -c`, `py_compile` | 372, 6, 525; 0 errors | 12 s |
+| Scheduler units | OK | 228 s |
+| `module-faults-test.sh` | all passed | 106 s |
+| `fault-engines-test.sh 19` | 26 passed | 2201 s |
+| `fault-engines-test.sh 13` | 26 passed | 2549 s |
+| managed stack | passed | 539 s |
+| provider stack | passed | 276 s |
+| request stack | passed | 307 s |
+| panel stack | passed, press median 4933 ms | 396 s |
+| smoke `bookshop-new-server` | 19/19 | 22 s |
+| `provider-faults-test.sh` | passed | 1279 s |
+| `smoke-fake-aging.sh` (campaign) | 64 passed, 0 failed | 1693 s |
+
+- No brick image rebuilt in wave 3: no G4 item, no security-advisor
+  post-change check.
+- Assistant recheck of defect 8 (headless, G5's prompt b): the draft
+  now pins `search_path = pg_catalog, pg_temp`, qualifies names,
+  revokes EXECUTE from PUBLIC and grants to the caller, and says when
+  to drop the definer; the credential reminder leads. $0.19, no
+  denial.
+- Dispatched: the hand-over recheck of the definer leak through a
+  fake-aged `fixture-plpgsql` setup (coding-executor); the architect's
+  structural review.
