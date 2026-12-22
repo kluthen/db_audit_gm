@@ -1,5 +1,4 @@
-"""The BI agency's hourly sales roll-up (the sales reporting purpose,
-rollup-hourly; v0.4 master spec 7.1, 10.1).
+"""The BI agency's hourly sales roll-up (rollup-hourly).
 
 Called by the scheduler as hourly(conns, options, log): `conns["source"]`
 reads the shop's database as shop_etl, `conns["target"]` writes the

@@ -7,7 +7,8 @@ let it run the `fogbank` CLI's read verbs and deny its write verbs. v1.2
 (master spec 11, spec D816): both let it read the panel (`panel state`,
 `panel history`) and deny a press (`panel press`, `gm-panel-press`). v1.3
 (master spec 14, 18 item 11): both deny the three new provider requests
-and any command naming either password file."""
+and any command naming either password file. v1.4 (master spec 12): its
+two new managed requests meet the denies already there."""
 
 import fnmatch
 import json
@@ -54,7 +55,9 @@ FOGBANK_READS = ["fogbank servers", "fogbank show db1", "fogbank types",
                  "fogbank params db1", "fogbank logs db1"]
 FOGBANK_WRITES = ["fogbank resize db1 std.m", "fogbank reboot db1",
                   "fogbank set-param db1 work_mem 8MB",
+                  "fogbank set-param db1 track_functions pl",
                   "fogbank enable-extension db1 pg_trgm shop",
+                  "fogbank enable-extension db1 plpgsql_check shop",
                   "fogbank logs db1 --download postgresql.log",
                   "fogbank replication-role db1 appdb db1-own",
                   "fogbank drop-replication-role db1 appdb",

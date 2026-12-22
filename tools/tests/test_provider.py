@@ -460,14 +460,6 @@ class TestChecks(ProviderTest):
             self.assertEqual(self.refused("set-param", {"server": "db", "setting": "work_mem",
                                                         "value": "8MB"}), "not available")
 
-    @unittest.skipIf(provider.resolve("tools.gm.managed:set_param") is not None,
-                     "chunk 7 has merged: its verbs are available")
-    def test_chunk_7s_verbs_are_not_available_until_it_merges(self):
-        self.handed_over()
-        self.assertEqual(self.refused("set-param", {"server": "db", "setting": "work_mem",
-                                                    "value": "8MB"}), "not available")
-        self.assertEqual(self.refused("download-log", {"server": "db", "file": "x.log"}),
-                         "not available")
 
     def test_a_type_outside_the_ladder_and_the_current_type(self):
         self.handed_over()

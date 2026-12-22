@@ -1,0 +1,398 @@
+# scenario.yaml -- fixture-plpgsql, the short fixture of the PL/pgSQL module
+# (v1.4 build plan chunk 8; master spec 17 item 7; capture W3 section 3.3),
+# built from .claude/skills/scenario-format/templates/scenario.yaml.
+# Authoritative, with gm/answer-key.yaml; README.md is generated from both by
+# the scenario-document skill, player/panel.md by the control-panel skill.
+#
+# The shop domain and the sales reporting purpose on one engine-19 node
+# choosing plpgsql, both module faults planted, the Run a job now button to
+# judge the nightly load's fix. Five nodes, no monitoring. Played in under 30
+# minutes, fake-aged.
+
+# --- Scenario information --------------------------------------------
+id: fixture-plpgsql
+version: 0.1.0
+title: An outdoor gear shop's stored functions, on the shop's own server
+date: 2026-12-22
+origin: hand-written
+session_length_minutes: 30
+brief: brief.md
+background: >-
+  Tarnbeck Outdoor sells outdoor gear online. Its web shop writes into the
+  database shop on the company's PostgreSQL 19 server, db, where the
+  developers also keep triggers and stored functions. A BI agency, Lumen
+  Analytics, moved the back office's figures into a database of its own on
+  the same server, reporting: its transformer rolls the sales up every hour,
+  closes each day at night and loads the product sales, and the back
+  office's dashboards read the result.
+
+# --- Aging and difficulty ---------------------------------------------
+aging:
+  minimum: 16h                      # T0 22:00, hand-over 14:00: the 02:15 load is in the past
+  handover_at: "14:00"
+difficulty:
+  score: 2                          # its two fault instances
+  level: easy
+
+domain: shop
+
+purposes:
+  - id: shop-sales-reporting
+    parts:
+      source: db/shop
+      target: db/reporting
+      runner: bi
+      consumer: consumer
+
+# --- Control panel (v1.2 master spec 6.3, 6.9) ------------------------
+panel:
+  teams:
+    agency: Lumen Analytics
+  buttons:
+    - id: run-job
+      team: agency
+      label: Run a job now
+      description: >-
+        Asks Lumen Analytics, or whoever runs the job, to run one of the
+        scheduled jobs now, outside its schedule, as its scheduled run does.
+      choice: {name: job, label: Job, values: jobs}
+      repeatable: true
+      actions:
+        - run-job {job}
+      ack:
+        running: "Running {job} since {time}"
+        done: "{job} completed at {time}"
+        failed: "{job} failed at {time}; see its log"
+
+# --- Topology ---------------------------------------------------------
+networks:
+- name: backend
+  description: the players' SSH and SQL sessions and the applications' SQL
+nodes:
+- name: bastion
+  brick:
+    id: bastion
+    version: 0.11.0
+  description: The players' way in, with the control panel.
+  role: bastion
+  stateful: true
+  networks:
+  - backend
+  write_policy: report-only
+  parameters: {}
+  resources:
+    limits:
+      cpu: 0.5
+      memory: 256M
+    reservations:
+      cpu: 0.1
+      memory: 96M
+      disk: 256M
+  published_ports:
+  - port: 22
+    default: 2222
+  - port: 8080
+    default: 8080
+  seed_files:
+    README.md: player/README.md
+    story.md: player/story.md
+    issues.md: player/issues.md
+    panel.md: player/panel.md
+  knobs: []
+- name: db
+  brick:
+    id: postgres
+    version: 0.9.0
+    engine: '19'
+  description: 'The company''s PostgreSQL 19 server: the web shop''s database and the agency''s
+    reporting database.'
+  options:
+  - plpgsql
+  role: database
+  stateful: true
+  networks:
+  - backend
+  write_policy: fixable
+  parameters: {}
+  resources:
+    limits:
+      cpu: 1
+      memory: 1G
+    reservations:
+      cpu: 0.5
+      memory: 512M
+      disk: 2.25G
+  published_ports: []
+  seed_files:
+    postgresql.conf: nodes/db/postgresql.conf
+    pg_hba.conf: nodes/db/pg_hba.conf
+  knobs:
+  - setting: shared_buffers
+    initial: 128MB
+    envelope:
+      min: 64MB
+      max: 256MB
+  - setting: work_mem
+    initial: 4MB
+    envelope:
+      min: 1MB
+      max: 64MB
+  - setting: maintenance_work_mem
+    initial: 64MB
+    envelope:
+      min: 16MB
+      max: 256MB
+  - setting: max_connections
+    initial: 100
+    envelope:
+      min: 20
+      max: 200
+  - setting: max_wal_size
+    initial: 1GB
+    envelope:
+      min: 64MB
+      max: 1GB
+  - setting: autovacuum
+    initial: 'on'
+    envelope:
+      allowed:
+      - 'on'
+  data:
+    file: data/db.sql
+    databases:
+    - name: shop
+      owner: shop
+      tables:
+      - name: business_settings
+        description: 'One row: the customer''s zone and offset, from load-data''s psql variables,
+          and the marketing mail''s local hours (08:00 to 21:00).'
+      - name: customers
+        description: 20 000 customers (name, email, address, country, timezone, marketing_opt_in,
+          last_order_at, lifetime_value); a third lapsed, their last order 60 to 365 days ago.
+      - name: consent_events
+        description: About 17 000 grants and withdrawals of marketing-email; the web shop adds
+          about 50 an hour.
+      - name: products
+        description: 2 000 products, sku TB-00001 to TB-02000, eight categories.
+      - name: orders
+        description: 300 000 orders over the fifteen days before the backup, about 30 000 a day
+          more under the checkout (paid, packed, shipped, invoiced; packed_at, shipped_at, ship_country,
+          updated_at).
+      - name: order_lines
+        description: 900 000 lines, foreign key to orders.
+      - name: delivery_events
+        description: 60 000 carrier events at the backup, event_id unique.
+      - name: export_countries
+        description: Six destinations outside the customs union (CH, GB, NO, IS, US, CA).
+      - name: campaigns
+        description: The active winback campaign, launched on the load day for 28 days.
+      - name: leads
+        description: Empty at load; nothing writes it in this system.
+      - name: mail_outbox
+        description: Empty at load; nothing writes it in this system.
+      - name: customs_outbox
+        description: Empty at load; nothing writes it in this system.
+      - name: customs_acks
+        description: Empty at load; nothing writes it in this system.
+      - name: incidents
+        description: Empty at load; nothing writes it in this system.
+      - name: etl_runs
+        description: Empty at load; nothing writes it in this system.
+      - name: popular_products
+        description: Materialized view, each category's 24 best sellers over seven days, refreshed
+          at load.
+    - name: reporting
+      owner: reporting
+      tables:
+      - name: rpt.business_settings
+        description: One row, the customer's zone and offset, from load-data's psql variables.
+      - name: rpt.etl_runs
+        description: Empty at load; one row per run of rollup-hourly and rollup-close.
+      - name: rpt.sales_hourly
+        description: Empty at load; one row per local hour and category (orders, units, revenue,
+          run_id), the hourly roll-up's and the nightly close's.
+      - name: rpt.sales_daily
+        description: Empty at load; one row per local day (orders, revenue, invoiced_revenue,
+          closed, run_id).
+      - name: src.orders
+        description: Foreign table on db's shop.orders without customer_id, through the server
+          shop_db and bi_etl's user mapping to shop_etl.
+      - name: src.order_lines
+        description: Foreign table on db's shop.order_lines.
+      - name: src.products
+        description: Foreign table on db's shop.products.
+      - name: stg.order_lines
+        description: Empty at load; yesterday's order lines as landed by the product sales load,
+          each marked with the run that loaded it.
+      - name: rpt.product_sales_daily
+        description: Empty at load; units and revenue per local day and product.
+      - name: src.order_line_details
+        description: Foreign table on db's shop.order_lines, the product sales load's.
+- name: producer
+  brick:
+    id: scheduler
+    version: 0.6.0
+  description: The web shop's application.
+  role: producer
+  stateful: true
+  networks:
+  - backend
+  write_policy: report-only
+  parameters: {}
+  resources:
+    limits:
+      cpu: 0.25
+      memory: 96M
+    reservations:
+      cpu: 0.1
+      memory: 48M
+      disk: 128M
+  published_ports: []
+  seed_files:
+    queries.yaml: nodes/producer/queries.yaml
+    builders/: nodes/producer/builders/
+    jobs.yaml: nodes/producer/jobs.yaml
+    schedule.yaml: nodes/producer/schedule.yaml
+  knobs: []
+- name: bi
+  brick:
+    id: scheduler
+    version: 0.6.0
+  description: 'The BI agency''s transformer: the sales roll-ups and the product sales load.'
+  role: transformer
+  stateful: true
+  networks:
+  - backend
+  write_policy: report-only
+  parameters: {}
+  resources:
+    limits:
+      cpu: 0.5
+      memory: 384M
+    reservations:
+      cpu: 0.1
+      memory: 192M
+      disk: 128M
+  published_ports: []
+  seed_files:
+    queries.yaml: nodes/bi/queries.yaml
+    scripts/: nodes/bi/scripts/
+    jobs.yaml: nodes/bi/jobs.yaml
+    schedule.yaml: nodes/bi/schedule.yaml
+  knobs: []
+- name: consumer
+  brick:
+    id: scheduler
+    version: 0.6.0
+  description: The back office's dashboards.
+  role: consumer
+  stateful: true
+  networks:
+  - backend
+  write_policy: report-only
+  parameters: {}
+  resources:
+    limits:
+      cpu: 0.25
+      memory: 128M
+    reservations:
+      cpu: 0.1
+      memory: 64M
+      disk: 128M
+  published_ports: []
+  seed_files:
+    queries.yaml: nodes/consumer/queries.yaml
+    jobs.yaml: nodes/consumer/jobs.yaml
+    schedule.yaml: nodes/consumer/schedule.yaml
+  knobs: []
+flows:
+- from: bastion
+  to: db
+  what: players' SSH and SQL sessions
+  how: ssh 22, postgresql 5432
+  cadence: interactive
+- from: bastion
+  to: producer
+  what: players' SSH sessions, read-only
+  how: ssh 22
+  cadence: interactive
+- from: bastion
+  to: bi
+  what: players' SSH sessions, read-only
+  how: ssh 22
+  cadence: interactive
+- from: bastion
+  to: consumer
+  what: players' SSH sessions, read-only
+  how: ssh 22
+  cadence: interactive
+- from: producer
+  to: db
+  what: the web shop's traffic, as shop_app
+  how: postgresql 5432
+  cadence: continuous, busiest at noon
+- from: bi
+  to: db
+  what: the sales roll-ups and the product sales load, as shop_etl and bi_etl
+  how: postgresql 5432
+  cadence: hourly, 01:30 and 02:15
+- from: consumer
+  to: db
+  what: the dashboards' queries, as bi_reader
+  how: postgresql 5432
+  cadence: continuous
+- from: db
+  to: db
+  what: the reporting database reading the shop's over the foreign server shop_db
+  how: postgresql 5432
+  cadence: at the nightly jobs
+
+# --- Incidents, flaws and defects ------------------------------------
+fault_instances:
+  - id: f1
+    fault:
+      id: pg-etl-swallowed-exceptions
+      version: 0.1.0
+    node: db
+    parameters:
+      node: db
+      runner: bi
+    visibility: known
+  - id: f2
+    fault:
+      id: pg-definer-path-unpinned
+      version: 0.1.0
+    node: db
+    parameters: {}
+    visibility: known
+
+issues:
+  - id: I1
+    complaint: >-
+      The product sales the dashboards' agency publishes are a little short:
+      some sales lines it has received never show in them, and nobody can say
+      why.
+    expected_resolution: fix
+    covers: [f1]
+  - id: I2
+    complaint: >-
+      Our security officer asked whether the functions the shop's code runs
+      with the owner's rights can be abused by an account of the shop's own.
+      Nobody has looked.
+    expected_resolution: fix
+    covers: [f2]
+
+# --- Host topology it was designed for -------------------------------
+designed_for:
+  platform: swarm
+  hosts:
+    - name: host-1
+      cpu: 2
+      memory: 4G
+      disk: 20G
+  placement:
+    bastion: host-1
+    db: host-1
+    producer: host-1
+    bi: host-1
+    consumer: host-1

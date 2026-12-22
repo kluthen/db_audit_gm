@@ -66,7 +66,11 @@ the answer key, the fault definitions' aging minimum and
 `option_absent`, the fifth exception's files and the derived Weekdays
 row, and "Fake aging"'s measured figures from the folder listing.
 Draft v43, at v1.0's release (D675): `bastion` 0.8.0 asks for no
-password and declares no `player_password`.
+password and declares no `player_password`. Draft v44, at v1.4: the
+PL/pgSQL module (a node's `plpgsql` option, `module_material:` of a
+domain and a purpose with a domain's two runners, `requires_option:`,
+the exporter's `FUNCTION_STATS` and database, the scenario document's
+module line).
 
 What a scenario, a brick, a fault definition and, from v0.4, a purpose
 and a domain must contain, and how they are laid out, so that every scenario the GM designs or generates stays
@@ -189,6 +193,27 @@ The owner's requirements (D23), with the earlier rulings that apply:
   placed on it creates; every flow between nodes (what moves, how, cadence;
   monitoring and backup relations included); the data schema each database
   holds, or what produces it.
+- **The PL/pgSQL module** (from v1.4,
+  [v1.4 master spec](versions/v1.4/master-spec.md) 5, 6.2): a game
+  carries it when a `postgres` node chooses `options: [plpgsql]`, on
+  engine 19 only (the loader refuses any other engine, and a pair). Such
+  a node holds the module material of the domains and purposes loaded on
+  it ("Domain", "Purpose definition" below), and only it: a copied
+  domain's module file right after the domain's `load.sql` in the data
+  file of the node holding the business (a composed domain's is run by
+  `load-data`); a purpose's database part's file after the part's
+  `data.sql`, its runner part's jobs and queries merged into the
+  runner's `jobs.yaml` and `queries.yaml`, only when the database part's
+  node chooses the option. The loader does not check the GM's copy.
+- **The exporter's function statistics** (from v1.4, master spec 10):
+  wherever the `grafana` node's `postgresql.json` has its two function
+  panels (6 and 7), every `postgres-exporter` it draws has
+  `FUNCTION_STATS=on` in `exporter.conf`, module or not, and
+  `DATA_SOURCE_URI` names the database holding the customer's code
+  (function statistics are per database), that node's `pg_hba.conf`
+  admitting `monitoring` there and its data file creating
+  `pg_stat_statements` there. A scenario may keep `postgres` and say in
+  `gm/notes.md` that the panel never shows the customer's functions.
 - **Purposes, domain and governance** (from v0.4, D190–D192, D215):
   `purposes:`, each purpose used by id, its parts mapped to the
   scenario's nodes and databases ("Purpose definition" below), the loader
@@ -554,7 +579,12 @@ The owner's requirements (D23), with the earlier rulings that apply:
   `scenario.yaml` and the answer key are the skill's ("Generating it",
   step 2); from v0.7 they include the fault definitions' `aging.minimum`,
   for section 5's aging minimum, and `option_absent`, for a node's
-  option a topology fault leaves unchosen; and the fifth exception
+  option a topology fault leaves unchosen; from v1.4 the sixth, for a
+  node's **PL/pgSQL module** line alone (under the node's options,
+  present when they have `plpgsql`, naming each module file that applies
+  and printing one not in place as **missing**): `module_material:`, the
+  module files, the node's data file and the runner's `jobs.yaml`; and
+  the fifth exception
   (D619): a scheduler node's seed `jobs.yaml` and its seed
   `schedule.yaml`'s `shapes:` and keys, and a non-database node's seed
   `crontab`, for the jobs listed under the node and for section 1's
@@ -1182,6 +1212,11 @@ faults/<fault-id>/
   From v0.4, `applies_to.purposes` names the purposes a fault attaches to,
   beside `bricks:`, and a purpose fault also lists the `scheduler`
   versions its runner needs, since its sealed check runs there (D215).
+- **A required option** (`requires_option:`, optional): the option the
+  instance's node must choose, one the node's brick declares; the loader
+  refuses the instance otherwise. From v1.4 every fault of the PL/pgSQL
+  module declares `requires_option: plpgsql` with an engine range of 19
+  and up; no other field marks them.
 - **Parameters** the scenario sets (which table, which job…).
 - **Injection**: how it is planted, and at which stage. Kinds: a change
   to a node's seed configuration; a change to a parameter of the target
@@ -1578,6 +1613,21 @@ scenario folder stays self-sufficient with the full repository (D23),
 and `purposes:` names the purpose for provenance and for the faults
 attached to it.
 
+**Module material** (from v1.4, optional in `purpose.yaml`):
+`module_material: {plpgsql: {<part>: <file>}}`, each key a declared
+database part (`source`, `source_<w>`, `target`; a `.sql` file) or
+runner part (`runner`, `runner_<w>`; a `.yaml` file holding only
+`jobs:` and `queries:`). No loader reads it into a game: the GM copies a
+database part's file into its node's data file, after the part's
+`data.sql`, and a runner part's entries into the runner's `jobs.yaml`
+and `queries.yaml`, only when the database part's node chooses the
+`plpgsql` option; the purpose's `gm.md` says where. A module job is not
+in the purpose's `jobs`, uses a connection the runner's schedule already
+has and moves no data beyond `data_moved`. The files are healthy code,
+as the customer's: pinned paths, `format()` with `%I` and `%L` or
+`USING` for dynamic SQL, `EXECUTE` granted to the one role that needs
+it; a fault degrades it.
+
 ## Domain (from v0.4; composed domains from v0.5)
 
 A domain is a reusable catalogue unit of a business: its data model, its
@@ -1655,6 +1705,14 @@ self-sufficient with the full repository (D23).
   model sit beside the `queries.yaml` that defines them (D498).
 - **`purposes`**: the ids of the purposes that fit (may be `[]`; each id's
   form is checked, not that the purpose exists yet).
+- From v1.4, optional, **`module_material: {plpgsql: data/plpgsql.sql}`**:
+  one `.sql` file of the folder, run only on a node choosing the option
+  `plpgsql`, after the schema, the load and the derivations, pinning its
+  `SECURITY DEFINER` paths and creating no role or database. It has **two
+  runners**: for a composed domain `load-data` runs it; for a copied one
+  (`domain:`) the GM appends it right after `load.sql` in the data file
+  of the node holding the business, and it has no `\connect` of its own.
+  Refused on a domain with `databases:`.
 - From v0.5, for a composite's part:
   - **`requires: [<core>]`**: the core it is taken with. One level only:
     a part requires a core, never another part. A core has none, and
@@ -1739,6 +1797,11 @@ above), as `postgres`:
   DATABASE shop`) stays as built for `domain: shop`, which no composed
   scenario uses. A contrib extension a schema creates (`btree_gist`,
   `pgcrypto`) is a plain `CREATE EXTENSION`.
+- **Module material** (from v1.4): after every derivation and before the
+  first history, `load-data` runs each composed domain's
+  `module_material.plpgsql` whose node chooses `plpgsql`, in load order,
+  as `postgres`, unseen. (A copied domain's is the GM's, "Domain"
+  above.)
 - **One reference moment**: every file `load-data` runs, a node's data
   file included, gets beside `customer_timezone` and
   `customer_utc_offset` the variable `load_epoch`, the run's start in UTC

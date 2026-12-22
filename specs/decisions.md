@@ -1693,3 +1693,38 @@ Take the next number from `doc-ids`; no ID is reused.
   Now in: [v1.4 master spec](versions/v1.4/master-spec.md) 10,
   [v1.4 interfaces](versions/v1.4/interfaces.md) §1.5,
   [v1.4 build plan](versions/v1.4/build-plan.md) chunk 7.
+- **D916 (2026-12-22, spec-writer for the wave driver, capture W3):
+  the GM's module steps, the scenario document's module line and the
+  game assistant's texts are fixed.** The line names each module file
+  and prints one not in place as missing, as no loader checks the GM's
+  copy (D913); the assistant may draft database code, an exception to
+  "you don't write scripts". Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §3.1, §3.2, §3.4.
+- **D917 (2026-12-22, spec-writer for the wave driver, capture W3):
+  with `FUNCTION_STATS` on, the exporter names the database holding the
+  customer's code; `fixture-plpgsql` carries no monitoring.** Function
+  statistics are per database and every exporter reads `postgres` today,
+  so panel 6 would stay empty for good; the fixture is kept minimal
+  (master spec 17 item 7), on five nodes. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §3.2, §3.3.
+- **D939 (2026-12-22, spec-writer for the wave driver, G5's gate fix):
+  the definer fault's check and planting run unrecorded.** The check's
+  attack, run as `shop_app`, stayed in `pg_stat_statements` after a fake
+  game's reset, readable by the players; its planting now grants
+  `gm_check` `SET` on the ten recording parameters, seen in
+  `pg_parameter_acl`; revoked, the check exits 2. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.4.
+- **D940 (2026-12-22, spec-writer for the wave driver, the architect's
+  wave 3 gate review): the release play's tail floor is 20m, and the
+  release gate names the open issues it tolerates.** At 15m the early
+  check always falls after the hand-over (ISS-024). `module-faults-test.sh`
+  joins both gates, and a query after the hand-over checks D939.
+  ISS-024 to ISS-026 stay subject to the owner's confirmation. Now in:
+  [v1.4 build plan](versions/v1.4/build-plan.md), "Release gate".
+- **D941 (2026-12-22, spec-writer for the wave driver, the architect's
+  wave 3 gate review): D917's exporter recipe ships untried in a game,
+  and the release notes say so.** A probe would need an exporter,
+  Prometheus and Grafana beside a fixture kept without monitoring; the
+  first scenario to use the recipe checks it at its setup. Now in:
+  [v1.4 build plan](versions/v1.4/build-plan.md), "Release gate" step 4,
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §3.2.

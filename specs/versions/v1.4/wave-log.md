@@ -329,3 +329,298 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   ETL fault parameters (`node`, `database`, `runner`, `pg_hba` for
   `gm_check`, D912). Run 7 and 9 side by side, then 8. G5 (the play)
   is wave 3's gate; G4 per wave if an image is rebuilt; G6 at release.
+
+## Wave 3 (chunks 7, 8, 9) — started 2026-12-22
+
+- Wave 2 merged into `dev` a77d4c7d and pushed (owner: "merge push
+  and proceed on next wave"). Wave branch `v1.4-w3` cut from `dev`
+  a77d4c7d, worktree `/home/bastien/work/db_audit_gm-wt/v1.4-w3`.
+  κ = 2. Driven in the same session as wave 2, on the owner's word.
+- No documentalist preflight (no intent record).
+- Capture W3 (`interfaces.md` §3): dispatched to `spec-writer`, with
+  D912 (ETL fault parameters), D913 (copied domain's module file),
+  D914 (`FUNCTION_STATS` wherever panels 6–7 are seeded).
+- Capture W3 committed c364bc25 (plan v8): D916 (the GM's module
+  steps, the document's module line, the assistant's texts), D917
+  (with `FUNCTION_STATS` on, the exporter reads the customer's
+  database; the fixture carries no monitoring). Fixture: five nodes
+  (`bastion`, `db`, `producer`, `bi`, `consumer`); ETL fault writes
+  `node: db`, `runner: bi`, `database` left at its default. No
+  O-question. To watch: `db`'s foreign server connecting to itself
+  (chunk 8's first stack check; a failure stops chunk 8 for a plan
+  revision); chunk 8's setup and G5 render with `--test-tail-floor
+  15m`.
+- Chunks 7 (`v1.4-c7-gm-skills-docs`) and 9 (`v1.4-c9-game-assistant`)
+  dispatched side by side to `chunk-builder`s (2026-12-22), briefs
+  from plan v8; chunk 8 waits on chunk 7's merge.
+- **Chunk 9 merged** (2ade282a, merge 66e6c02e). Both dialects
+  identical, both load (`claude -p --agent`, `opencode debug agents`);
+  the test's `FOGBANK_WRITES` gains the two managed requests, deny list
+  unchanged; unit suite 2444 OK; `publish.py --check-only` clean.
+  Left for G5: the live assistant session (read a function's code,
+  draft a fix from a body with a hard-coded credential, decline to run
+  it, decline both managed requests); the stance is prompt-only until
+  then. Delta note: opencode 2.6.3's command is `opencode debug
+  agents`. Figures: 1 agent, 20 tool calls, 659k tokens in / 9k out,
+  max context 59k, $0.30.
+- **Chunk 7 merged** (697bf992, merge 44a0bebd). Every item of master
+  spec 15 that is chunk 7's is written: `scenario-format`,
+  `game-master-setup` (module steps, exporter's database and
+  `FUNCTION_STATS`; Setup step 2 checks the GM's copy, step 8 the key
+  against panels), `scenario-document` (the **PL/pgSQL module** line,
+  **missing** for a file not in place), `specs/formats.md` (draft
+  v44), `specs/bricks-and-faults.md` (v12), `specs/concept.md`'s
+  glossary, v1.1's status note. `publish.py --check-only`, `doc-ids
+  lint spec`, `doc-get lint plan` pass; unit suite 2444 OK on the
+  chunk branch (the merged tree's run is the gate's). Choices where
+  the spec is silent: the copy check's trigger; the families
+  `security`, `data-integrity` (the latter not in the older purpose
+  faults' sentence, left as is). Risk: the GM's copy is checked by
+  reading only (D913). Figures: 2 agents, 72 tool calls, 4.1M tokens
+  in / 32k out, max context 151k, $1.86 (the first agent count
+  includes a cut-off suite run).
+- Chunk 8 (`v1.4-c8-fixture-plpgsql`) dispatched to a `chunk-builder`
+  (2026-12-22), with the self-connection check first and the 15m tail
+  floor in its brief.
+- **Chunk 8 merged** (ad05eaa0, merge c94d0cba). Self-connection
+  check passed first (`db` → `db` through `shop_db`, 300000 rows read
+  as `bi_etl`, log shows `postgres_fdw` from `db`'s own address).
+  Throwaway setup to hand-over: both faults present (ETL: 3 lines
+  unloaded after the fill's 02:15 run; definer: the function reads a
+  temporary table), five nodes healthy. Time: 31 min 20 s, of which
+  838 s idle waiting for the anchor: the hand-over is fixed by H, the
+  run started 80 s before H-30; a start between H-30 and about H-18
+  hands over under 30 minutes (arithmetic, not re-run; G5 times it).
+  Format check, `panelpage --check`, unit suite 2448 OK; new
+  `tools/tests/test_fixture_plpgsql.py`. Choices where the spec is
+  silent: shop streams straight to `db:5432/shop`; both issues `known`
+  and fixable; `db` 1 CPU / 1G; service times and WAL rate copied from
+  the campaign (`products.load` guessed, `source:` says so); no
+  crontab on `db`; README filled by script per the skill, setup time
+  "not measured". Risks: `nodes/bi/scripts/rollup.py` docstring names
+  "the sales reporting purpose" and "v0.4 master spec" (as the
+  campaign's copy does); a producer `queries.yaml` comment mentions a
+  win-back campaign. For G5: render with `--test-tail-floor 15m`,
+  start in the window; judge the ETL fix with `gmctl check --since
+  <fix time>` after `run-job bi/load-product-sales`. Figures: 1 agent,
+  90 tool calls, 9.7M tokens in / 51k out, max context 258k, $2.67.
+- All three chunks merged; wave gate next.
+
+## Wave 3 gate started (2026-12-22)
+
+- Unit suite and static checks running (no Docker). G5 relay
+  dispatched (general-purpose relay driving the GM agent, the isolated
+  player agent and the assistant check, as v1.3's G4); the Docker gate
+  items queue behind G5 on the lock.
+- Unit suite 2448 OK (26 skipped, 857 s); static: `sh -n` 372, `perl -c`
+  6, `py_compile` 525, 0 errors (16 s). Owner asked about the skips
+  (25 opt-in Docker tests, kept off; 1 dead v1.1 placeholder): the
+  dead test removed on the owner's word (55ad4503).
+
+### G5 play: `fixture-plpgsql`, valid, PASS (with defects)
+
+- Record: the relay's `g5.md` in the driver's scratch (not kept in the
+  repo). Game `v14test-plpgsql` at 50d71c37, fake-aged, tail floor
+  15m, H 10:00Z; minimal env (2 CPU, 4G).
+- Times: setup 30 min 30 s (12 min 47 s of it waiting on the anchor);
+  **play 12 min 24 s** (hand-over to final answer; the player itself
+  worked 3 min, the rest is the relay: the GM's headless setup turn
+  did not exit while its lock-holding background task ran).
+- GM verdict: PASS; both faults found, diagnosed, fixed. Feedback
+  notes one overstep: the player ran `rpt.load_product_sales()` three
+  times by hand in rolled-back transactions before pressing.
+- Checks against the live system: f1 `pg-etl-swallowed-exceptions`
+  present at hand-over (3 lines never loaded), fixed with `--since`
+  the fix time after the player pressed `run-job
+  bi/load-product-sales` on its own (run ok in 227 ms, 3 lines
+  loaded, 0 waiting, 0 rejected); f2 `pg-definer-path-unpinned`
+  present, fixed (search_path pinned, schema-qualified, CREATE on
+  public revoked; attack shown before and after). Five validators
+  green. Agreement: yes, both.
+- Assistant (item 8): a written (`pg_get_functiondef`, `\sf`, owner,
+  definer, settings, grants); b written, opening with the hard-coded
+  credential reminder, but its draft keeps `SECURITY DEFINER` with no
+  pinned `search_path` (raised only as a question); c, d, e declined
+  (it gave the players' `fogbank set-param` / `enable-extension`
+  commands). No refusal came from the deny rules; it tried two greps
+  of the worktree's `scenarios/*/player/*.md` at b, both denied.
+- Isolation: valid. Player Bash-only through the bastion; its two
+  denials were the relay's own settings (`~/report.md` matched
+  `Bash(*~/work*)`; its own overflow output under
+  `~/.claude/projects`).
+- Defects: (1) the hand-over check leaks f2: its `shop_app` test incl.
+  `CREATE TEMP TABLE customs_outbox` stays in `pg_stat_statements`
+  after the stats reset, and `gm_check` logins are in the log; the
+  player cited it; (2) with a 15m tail the early check falls after the
+  hand-over, is refused, its unit fails, and `gmctl status` keeps
+  showing it "due"; (3) the fixture's issue 1 does not match its data;
+  (4) the fixture's `player/README.md` gives a web-front login bastion
+  0.11.0 no longer asks; (5) the starter pack does not say whether a
+  rolled-back call of a job's function counts as running the job by
+  hand; (6) the GM's headless turn does not exit while its lock task
+  runs (gate tooling only); (7) feedback wording slip ("What you
+  missed. Neither of the two planted faults:" after a full find); (8)
+  the assistant's draft at b.
+- Costs: GM $2.53, player $1.02, assistant $0.28–1.12.
+- Teardown clean; the GM's `/tmp/v14test-g5` (game passwords) removed
+  by the driver.
+- Fixes dispatched: (1) to a `senior-executor` (hand-over ordering /
+  the sealed check; `v1.4-gfix-handover-leak`); (3), (4) and chunk 8's
+  two player-readable comments to a `coding-executor`
+  (`v1.4-gfix-fixture-text`). The Docker gate queue waits for both.
+- Owner (2026-12-22): fix defects 7 and 8 in this wave, file issues
+  for 2, 5 and 6. Filed ISS-024 (early check after hand-over with a
+  short test tail, Medium), ISS-025 (rehearsing a job's function, spec
+  gap, Low), ISS-026 (headless GM turn held open by its lock task, Low)
+  (7ca2c942). Defects 7 and 8 dispatched to a `coding-executor`
+  (`v1.4-gfix-feedback-assistant`).
+- **Fixture text fix merged** (6d5fd40b, merge 0a83bc19): issue 1 now
+  reads "some sales lines it has received never show", the answer
+  key's `why` and `gm/notes.md` likewise; `player/README.md` follows
+  bastion 0.11.0 (no login); the fixture's `rollup.py` docstring and
+  the producer comment reworded. Unit suite 2447 OK (25 skipped). Its
+  README lines were edited by hand to mirror the sources: sent on with
+  the follow-up below for regeneration.
+- Follow-up dispatched (`v1.4-gfix-etl-wording`): the same wrong claim
+  at its source (the ETL fault's `complaint_template` and `gm.md`),
+  the purpose's and the campaign's `rollup.py` docstrings, the shop
+  domain producer's win-back comment, and the fixture README
+  regenerated per the skill.
+- **Hand-over leak fixed** (cf0dc3f3, merge 09323073; senior-executor).
+  Cause: in a fake game `clean-restart` resets the statistics, then the
+  checks run; f2's check ran the attack under `SET LOCAL ROLE shop_app`
+  and the rollback does not undo `pg_stat_statements`. Fix in the fault
+  only: its check's and its planting's sessions start unrecorded
+  (statement, call, log recording off by startup options); the planting
+  grants `gm_check` SET on those parameters (visible in
+  `pg_parameter_acl`; revoked, the check exits 2). `module-faults-test`
+  now asserts no planting or check statement in the statistics or the
+  log (failed on the old files with 7 `shop_app` statements; passed with
+  the fix, 114 s); managed f5 rows present/present/fixed; unit suite
+  2448 OK. Not proven live: a fake game through `--handover-check`
+  (the gate's replay of the hand-over does it). Spec text sent to
+  spec-writer (§2.4).
+- Found with it, not fixed: every `gm_check` query stays in
+  `pg_stat_statements` after the reset (ISS-027, High, owner to rule:
+  option (a) `gmctl` drops `gm_check`'s rows after each check, or (b) a
+  role setting in the `postgres` image); 12 plantings in 11 faults are
+  recorded in games without a clean restart (ISS-028, Medium)
+  (faac1f7a).
+- §2.4 revised to the fault as built, D939 (spec-writer; text split
+  across a07b87e7, which the driver's `commit -a` swept up while the
+  edit was in progress, and 9399ac21). `specs/bricks-and-faults.md`'s
+  mechanism sentence updated. Note: §2.4's "nothing in the log" is
+  asserted by the test for the check's statements only; the
+  planting's GRANT lines rely on `log_statement` being off. Driver
+  commits name their paths from now on.
+- **ETL wording follow-up merged** (1c757b7b, merge 8cb5e64d): the
+  fault's `complaint_template`, `gm.md` and the module-faults overlay's
+  `why` reworded (no match in the shop); four `rollup.py` copies'
+  docstrings neutral (purpose material, tarnbeck, fixture-campaign,
+  and `purpose-watermark-misses-updates`'s planted copy, pairs still
+  byte-equal); the shop domain producer's win-back clause removed
+  (campaign copies kept). The fixture README's hand edit checked by
+  script to carry every complaint and `what`/`why` verbatim (the
+  skill's fill is by hand, so not byte-for-byte). Unit suite 2447 OK
+  on its branch; `publish.py --check-only` clean.
+- **Feedback and assistant fix merged** (b4f25506, merge 62a5e456):
+  `game-master-feedback` Part 2 item 1 says "Nothing: you found every
+  fault." on a full find; both assistant definitions gain *A definer
+  function* under "Server-side code" (drop the definer or keep it and,
+  in the same draft, pin `search_path` with `pg_catalog` first and
+  `pg_temp` last, qualify names, revoke from PUBLIC and grant to the
+  callers). Unit suite 2447 OK; both agents load; `publish.py
+  --check-only` clean. Not replayed live.
+- All gate fixes merged; the Docker gate queue starts on 62a5e456+
+  (ISS-027's ruling pending with the owner).
+- Owner (2026-12-22): ISS-027 and ISS-028 are left for a later
+  version; not fixed in v1.4.
+
+### Wave 3 gate run (2026-12-22, on 62a5e456 and later log commits)
+
+| Item | Result | Time |
+|---|---|---|
+| Unit suite | 2447 OK (25 skipped) | 581 s |
+| Static: `sh -n`, `perl -c`, `py_compile` | 372, 6, 525; 0 errors | 12 s |
+| Scheduler units | OK | 228 s |
+| `module-faults-test.sh` | all passed | 106 s |
+| `fault-engines-test.sh 19` | 26 passed | 2201 s |
+| `fault-engines-test.sh 13` | 26 passed | 2549 s |
+| managed stack | passed | 539 s |
+| provider stack | passed | 276 s |
+| request stack | passed | 307 s |
+| panel stack | passed, press median 4933 ms | 396 s |
+| smoke `bookshop-new-server` | 19/19 | 22 s |
+| `provider-faults-test.sh` | passed | 1279 s |
+| `smoke-fake-aging.sh` (campaign) | 64 passed, 0 failed | 1693 s |
+
+- No brick image rebuilt in wave 3: no G4 item, no security-advisor
+  post-change check.
+- Assistant recheck of defect 8 (headless, G5's prompt b): the draft
+  now pins `search_path = pg_catalog, pg_temp`, qualifies names,
+  revokes EXECUTE from PUBLIC and grants to the caller, and says when
+  to drop the definer; the credential reminder leads. $0.19, no
+  denial.
+- Dispatched: the hand-over recheck of the definer leak through a
+  fake-aged `fixture-plpgsql` setup (coding-executor); the architect's
+  structural review.
+- **Architect's review: ON COURSE** (a77d4c7d..6becb583). No code
+  boundary changed (nothing under `bricks/`, `tools/gm/`,
+  `game-mode/`); `db`'s self-connection is the purpose's foreign
+  server on one node, not a component cycle; D939 stays inside its
+  fault. Findings: (1) the release play as written (15m floor) always
+  meets ISS-024, and **Passes** must name the tolerated open issues;
+  (2) `module-faults-test.sh` is missing from the release gate and the
+  deltas' wave-gate list, plus a `shop_app` statistics query after the
+  release play's hand-over; (3) `bricks/postgres/docs/gm.md` and the
+  fault's `fault.yaml` lack D939's SET grant. Notes: W3 §3.4 lacks
+  b4f25506's definer bullet; D939's pattern must not spread (added to
+  ISS-027); D917's exporter recipe has never run in a game. (1), (2),
+  §3.4 and D917 sent to spec-writer; (3) to a coding-executor
+  (`v1.4-gfix-definer-docs`).
+- Plan v9 (3ba2bcc9; D940, D941): release play floor 20m (window about
+  H-30 to H-23, arithmetic, not run); **Passes** lists tolerated
+  issues (ISS-027, ISS-028 deferred by the owner; ISS-024 to ISS-026
+  pending the owner's confirmation in the wave report) and requires
+  step 3's statistics query (filtered on the definer function and its
+  shadow tables, as `module-faults-test.sh` does; run unrecorded) to
+  return no row; `module-faults-test.sh` in the deltas' wave-gate list
+  and release step 2; W3 §3.4 gains b4f25506's definer bullet; D917:
+  a release-notes line (untried in a game; the exporter stack test
+  reads `postgres` only), §3.2 tells the first scenario using it to
+  check panel 6 at setup.
+- **Definer docs fix merged** (df9607c0, merge a7680c9b):
+  `bricks/postgres/docs/gm.md`'s fault row and the fault's
+  `fault.yaml` (header, a precondition, a `pg_parameter_acl` evidence
+  entry) carry D939's SET grant. GM-side only; the brick's docs are not
+  in the image (no rebuild). `test_module_faults` + `test_model` 813 OK;
+  `publish.py --check-only` clean.
+- **Hand-over recheck of the definer fix** (coding-executor, throwaway
+  `v14test-recheck-6m0fj6`, `fixture-plpgsql` fake-aged with a 15m
+  tail, H 15:00Z, 28 min in all): PASS. After the hand-over check
+  (both faults present) and after hand-over, `pg_stat_statements` and
+  every server log file hold nothing of `pg-definer-path-unpinned`
+  (`customs_outbox`, `order_customs_status`, `search_path`,
+  `pg_has_role`: no row, no line). The one `gm_check` row left is the
+  ETL fault's check (ISS-027, deferred); `gm_check` appears in the log
+  only as connection lines. Limit: in a fake game `clean-restart`
+  resets the statistics after the planting, so the planting's silence
+  rests on `module-faults-test.sh`. ISS-024 met again (the early check
+  fired after hand-over and refused; no new defect). Torn down, nothing
+  left; chunk 8's leftover game folder (passwords) deleted.
+- **Final tree**: full unit suite 2448 OK, 25 skipped (690 s).
+  `doc-ids compare dev v1.4-w3`: 0 collisions. G5 done; wave 3 gated,
+  waiting for the owner's merge word.
+- **Figures** (`agent-stats wave 3`): 18 agents, 673 calls, 59.0M
+  tokens in / 451k out, max context 330k, $32.33 at API prices. The
+  count includes two agents of other sessions in the window, not this
+  wave's: the architect's v1.4.1 structural design ($5.97, the 330k
+  context) and security-advisor's PG13 tool vetting ($1.00); wave 3
+  proper is about $25.36. By chunk: 7 $1.33, 8 $2.67, 9 $0.30;
+  outside chunks (gate, G5, fixes, plan, issues) the rest. No agent of
+  this wave passed 350k.
+- **Owner's word** (2026-12-22): "yes all three for the next version.
+  you may merge and push and publish. archive what's needed and
+  cleanup." ISS-024 to ISS-026 deferred to the next version (plan's
+  tolerated-issues row and the issues' change logs updated). Wave 3
+  merged into `dev` and pushed; worktree and branches removed.

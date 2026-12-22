@@ -1,6 +1,14 @@
 # v1.4 — Interfaces (captures W1 to W3)
 
-Status: v5 (2026-12-21): O383 ruled (a) (spec D914): §1.5's key is on
+Status: v8 (2026-12-22): §3.4 gains the *A definer function* text added
+at wave 3's gate (b4f25506); §3.3 gives the release play's tail floor,
+20m (spec D940); §3.2 says its exporter recipe is untried in a game
+(spec D941).
+v7 (2026-12-22): §2.4 states the definer fault as fixed at G5
+(spec D939): its check's and planting's sessions are unrecorded, by a
+`SET` grant to `gm_check`.
+v6 (2026-12-22): capture W3 (§3) recorded at wave 3's start, before any code (spec D916, D917); chunks 7, 8 and 9 build to it.
+v5 (2026-12-21): O383 ruled (a) (spec D914): §1.5's key is on
 wherever the function panel is seeded, module or not. v4 (2026-12-21): §2.4 states chunk 6 as built (spec D911,
 D912): the definer planting's `TEMPORARY` grant and its check's exit 2,
 the ETL fault's `node` parameter and `scheduler` in `applies_to`, its
@@ -16,7 +24,7 @@ This document fixes what they leave to the build: the names, keys,
 types, paths, commands and texts that chunk owners share without seeing
 each other's code. Nothing here is a chunk's to change. A change is a
 plan revision, made by spec-writer. Code cites it as "capture W1
-§1.<n>" (or W2 §2.<n>).
+§1.<n>" (or W2 §2.<n>, W3 §3.<n>).
 
 It was read against `dev` `5620782d` (the wave branch's base):
 `bricks/postgres/brick.yaml` (`engines:`, `options:`),
@@ -550,9 +558,32 @@ GRANT EXECUTE ON FUNCTION public.order_backlog() TO monitoring;
   replacement created in any form is judged like an edited function. A
   membership gone (a player revoked it) is exit 2, `cannot judge`,
   never a verdict.
+- **The check's sessions are unrecorded** (spec D939): it runs before
+  the hand-over too, after a fake game's statistics are reset, and its
+  attack, run as `shop_app`, would stay in `pg_stat_statements` for the
+  players to read. Every session of the check starts, through
+  connection startup options (so before its first statement), with
+  these ten parameters set:
+
+  | Parameter | Value |
+  |---|---|
+  | `pg_stat_statements.track`, `track_functions`, `log_statement`, `pgaudit.log` | `none` |
+  | `track_counts`, `plpgsql_check.profiler` | `off` |
+  | `log_min_duration_statement`, `log_temp_files`, `auto_explain.log_min_duration` | `-1` |
+  | `log_min_error_statement` | `panic` |
+
+  The planting grants `gm_check` `SET` on exactly these ten (`GRANT SET
+  ON PARAMETER`), which survives a restart as the membership does;
+  `test_module_faults.py` holds the two lists equal. The grant gone (a
+  player revoked it) is exit 2, as for the membership.
 - **Seen by the players**: `\drg` shows `gm_check` may `SET` to
-  `shop_app`. It names the application's role, not the function; the
-  fault's `gm.md` says so (master spec 6.4).
+  `shop_app`, and `pg_parameter_acl` shows its `SET` on the ten
+  parameters. They name the application's role and the parameters, not
+  the function; the fault's `gm.md` says so (master spec 6.4). The
+  check's logins stay in the server log (`log_connections`), as every
+  sealed check's; none of its statements, and none of the planting's
+  changes, is in the log or `pg_stat_statements`
+  (`module-faults-test.sh` asserts it).
 - **The state is judged by behaviour as well** (built in chunk 6): in a
   second transaction rolled back, as the role on its own path, the
   check creates temporary tables `customs_outbox` and `customs_acks`
@@ -562,9 +593,10 @@ GRANT EXECUTE ON FUNCTION public.order_backlog() TO monitoring;
   function that reads them is captured (`pg_temp` is searched first
   unless the path places it last). Exit 0: the call works and reads no
   temporary table; 1: the call fails, or reads them; 2, `cannot judge`:
-  no membership, `TEMPORARY` revoked from `PUBLIC`, or no connection.
-  A player who revokes either leaves the check unable to judge, never
-  a verdict (spec D911).
+  no membership, no `SET` grant on the ten parameters, `TEMPORARY`
+  revoked from `PUBLIC`, or no connection. A player who revokes any of
+  them leaves the check unable to judge, never a verdict (spec D911,
+  D939).
 
 **`pg-definer-path-unpinned` against the fill** (master spec 11.4):
 `public.order_customs_status(integer)` is run by nothing the fill runs
@@ -578,12 +610,15 @@ under the cover like any routine, and restored.
 - `injection.kind: state` (the membership needs a script; a seed-file
   fault runs none), `inject/10-unpin.sh`: `ALTER FUNCTION {FUNCTION}
   RESET search_path`, `GRANT CREATE ON SCHEMA public TO PUBLIC`,
-  `GRANT TEMPORARY ON DATABASE {DATABASE} TO PUBLIC`, the membership.
+  `GRANT TEMPORARY ON DATABASE {DATABASE} TO PUBLIC`, the membership,
+  the `SET` grant on the ten parameters. Its own session first turns
+  statement logging, `pgaudit` and `pg_stat_statements` off (spec D939).
   The `TEMPORARY` grant restates PostgreSQL's own default (on every
   engine, 19 included), in case a data file revoked it; the shadow
   tables of the check need it. It leaves the database's ACL explicit
   (`\l` shows `=Tc/postgres` where it showed none): the one trace
-  beyond master spec 11.2's two changes and the membership (spec D911).
+  beyond master spec 11.2's two changes and `gm_check`'s two grants
+  (spec D911).
 - `applies_to`: `postgres` `0.9.0`, `engines:` 19, a self-hosted node
   and a `managed-db` server alike (master spec 11.2);
   `requires_option: plpgsql`.
@@ -736,3 +771,278 @@ template's extension lists gain it.
 | §2.3 | chunk 5 | 6 (the definer fault), 8 |
 | §2.4 | chunk 6 | 7 (the faults in the skills), 8 (the fixture plants both) |
 | §2.5 | chunk 3 | 7, 9 (the assistant's managed requests) |
+
+## 3. Capture W3 (wave 3)
+
+Read against `dev` `a77d4c7d` (the wave branch's base, waves 1 and 2
+merged): the skills `game-master-setup` ("Designing a scenario", Setup
+steps 2, 8 and 10), `scenario-document` (`SKILL.md`, "The v0.7 items";
+`template.md`'s **Options** line and its five exceptions) and
+`scenario-format`; `tools/tests/module-faults/merge.py`; both faults'
+`fault.yaml` and `gm.md`; the shop's and the sales reporting purpose's
+module files, `data.sql` and `gm.md`; the loader (`_check_purposes`,
+`_check_monitors`), `panelpage.lint_terms`, `fill.read_service_times`,
+`render`'s `TAIL_FLOOR`; the `exporter.conf` and `postgresql.json` of the
+scenarios and fixtures; the game assistant's two definitions and
+`test_game_assistant.py`. Nothing was run.
+
+### 3.1 The scenario document's module line (chunk 7)
+
+In `template.md`, right after the node's **Options** line, which is
+unchanged, one more line, present exactly when the node's `options:` has
+`plpgsql`:
+
+```markdown
+- **PL/pgSQL module**: <item>; <item>.
+```
+
+One item per module file that applies to the node, the domains first (in
+`domain:` or `domains:` order), then the purposes in `purposes:` order:
+
+| The file | The item |
+|---|---|
+| a copied domain's (`domain:`) | ``the domain `<id>`'s `<path>`, copied into `<data.file>` after its `load.sql` `` |
+| a composed domain's (`domains:`) | ``the domain `<id>`'s `<path>`, run by `load-data` in `<database>` after the derivations`` |
+| a purpose's database part's | ``the purpose `<id>`'s `<path>` (`<part>`), copied into `<data.file>` after its `data.sql` `` |
+| the same purpose's runner part's, joined to the item above by ", " | ``its `<path>` merged into `<runner node>`'s `jobs.yaml` and `queries.yaml` (`<job>`, ...)`` |
+| none applies | the line reads `none: no domain or purpose on this node has module code.` |
+
+- `<path>` is as the domain's or purpose's `module_material.plpgsql`
+  writes it. A copied domain's node is the one whose data file holds the
+  domain's schema.
+- **A file that applies and is not in place** reads
+  ``**missing** from `<data.file>` `` (or from `<runner node>`'s
+  `jobs.yaml`) instead of "copied into" (or "merged into"): the loader
+  does not check the GM's copy (D913), so the document shows it. In
+  place means: every routine the module file creates is created in the
+  data file; every job it lists is in the runner's `jobs.yaml`.
+- **The sixth exception** to "only `scenario.yaml` and the answer key":
+  for this line alone, `domain.yaml`'s and `purpose.yaml`'s
+  `module_material:`, the module files, the node's data file and the
+  runner's `jobs.yaml`. `SKILL.md` gains "The v1.4 items" with it, and
+  its "Check by reading" list the line.
+- The module job needs nothing else: the runner's jobs table (the fifth
+  exception) lists it. A document of a scenario without the option does
+  not change.
+
+**Chunk 8's README** shows, under node `db`, wrapped as the generator
+wraps:
+
+```markdown
+- **Options**: `plpgsql`: on; every other option its brick declares is off.
+- **PL/pgSQL module**: the domain `shop`'s `data/plpgsql.sql`, copied into
+  `data/db.sql` after its `load.sql`; the purpose `shop-sales-reporting`'s
+  `material/target/plpgsql.sql` (`target`), copied into `data/db.sql`
+  after its `data.sql`, its `material/runner/plpgsql.yaml` merged into
+  `bi`'s `jobs.yaml` and `queries.yaml` (`load-product-sales`).
+```
+
+### 3.2 The setup skill's steps (chunk 7)
+
+**A new bullet in "Designing a scenario"**, after **Engines**, titled
+**The PL/pgSQL module**. The bullets **A domain** and **Purposes** each
+gain one sentence pointing to it. Its steps, in order:
+
+1. **Choose it.** The module is in when the brief names the technology
+   (PL/pgSQL, stored functions or procedures, triggers), or when the
+   design calls for it. `options: [plpgsql]` (beside the node's others)
+   goes on each `postgres` node whose module code the game should have:
+   engine 19, no `pair`. The players are not told of the option.
+2. **A copied domain's file** (`domain:`): `data/plpgsql.sql`, only when
+   the node holding the business chooses the option, goes into that
+   node's data file **right after the domain's `load.sql`**, before
+   anything else in the file. It has no `\connect` and none is added: it
+   relies on the session `load.sql` leaves in the domain's database.
+   (`merge.py` adds one because it appends at the end of a finished
+   file; the skill does not copy that.)
+3. **A composed domain's file** (`domains:`): nothing to copy;
+   `load-data` runs it on a node choosing the option.
+4. **A purpose's files**: only when the node of the database part they
+   belong to chooses the option.
+   - The database part's `.sql` is appended to that node's data file
+     after the part's `data.sql`; its `\connect <database>` is adapted
+     with `data.sql`'s names.
+   - The runner part's `.yaml` is no seed file: its `jobs:` entries join
+     the runner's `jobs.yaml`, its `queries:` entries its `queries.yaml`
+     (in a composed scenario, the files under `compose/<runner>/`). The
+     entry's `connection` is one the runner's `schedule.yaml` has.
+   - Where that node does not choose the option, neither its `.sql` nor
+     the jobs that call it are copied.
+5. **Two parts on one node** share its data file, in this order: the
+   domain's `schema.sql`, `load.sql`, `plpgsql.sql`, then each purpose's
+   `data.sql` and `plpgsql.sql`.
+6. **What the job adds**: the starter pack names it among the jobs the
+   players may edit, where the runner's `jobs.yaml` is fixable; the
+   panel's computed `jobs` choice lists it by itself; in a scenario
+   played fake, the runner's `service-times.yaml` gains its key
+   (`products.load`), or `gmctl fill` refuses the game.
+7. **The module's faults** are picked like any other; their `gm.md` says
+   what each needs. For `pg-etl-swallowed-exceptions` (D912): the
+   instance sits on the target's node, `node` names that node,
+   `database` the target database, `runner` the `scheduler` 0.6.0 node
+   with the job, and the target node's `pg_hba.conf` has `host all
+   gm_check samenet scram-sha-256`.
+
+**A second new bullet, "The exporter's database and function
+statistics"**, for every scenario with a `postgres-exporter` node, module
+or not:
+
+- **The key** (D914): wherever the `grafana` node's seeded
+  `postgresql.json` has panels 6 and 7, every `postgres-exporter` node's
+  `exporter.conf` that Grafana draws has `FUNCTION_STATS=on`. A copy
+  without the two panels (every scenario written before `grafana` 0.5.0)
+  leaves the key out; the panels and the key come together when the copy
+  is next taken from `companion/`.
+- **The database** (master spec 10, D917): function statistics are per
+  database, so with the key on, `DATA_SOURCE_URI` names the database
+  holding the customer's code, not `postgres`: the one whose code runs
+  most, when there are several. Two things follow, both the GM's:
+  - the node's `pg_hba.conf` admits `monitoring` to that database (`host
+    <database> monitoring samenet scram-sha-256`), where a narrower line
+    names `postgres`;
+  - the node's data file creates `pg_stat_statements` in that database
+    (`CREATE EXTENSION pg_stat_statements;` as `postgres`, after the
+    module file): the brick creates it in `postgres` only, and the
+    exporter's statements collector reads the database it connects to.
+- A scenario may keep `postgres` and accept that panel 6 never shows the
+  customer's functions; `gm/notes.md` then says so.
+- **Not tried in a game yet** (spec D941): no scenario or fixture points
+  its exporter at a customer's database. The first that does checks at
+  its setup that panel 6 draws once `track_functions` is on.
+
+**In Setup**: step 2 checks the copy both ways (a node choosing the
+option has every module file that applies; a node without it has none),
+which the document's line (§3.1) shows; step 8's `grafana` item checks
+the key against the panels.
+
+### 3.3 The fixture `fixture-plpgsql` (chunk 8)
+
+**Topology**, the least the loader accepts for the purpose (it maps every
+part a purpose declares):
+
+| Node | Brick | What |
+|---|---|---|
+| `bastion` | `bastion` | the players' way in, the panel |
+| `db` | `postgres` 0.9.0 | `options: [plpgsql]`, `fixable`; databases `shop` and `reporting` |
+| `producer` | `scheduler` 0.6.0 | the shop's orders, straight to `db:5432/shop` (no pooler) |
+| `bi` | `scheduler` 0.6.0 | the purpose's `runner`, with the module job |
+| `consumer` | `scheduler` 0.6.0 | the purpose's `consumer` |
+
+- **No monitoring** (D917): no exporter, Prometheus or Grafana, so
+  neither §3.2's exporter bullet nor the option `monitoring` applies, and
+  `order_backlog()` is not created. Master spec 17 item 7 asks for a
+  minimal environment; item 6 is the exporter's and Grafana's own tests'.
+- `domain: shop`; `purposes:` `shop-sales-reporting` alone, `source:
+  db/shop`, `target: db/reporting`, `runner: bi`, `consumer: consumer`;
+  no `governance:`.
+- **`data/db.sql`** in §3.2 step 5's order. The foreign server keeps
+  `data.sql`'s `host 'db'`: the node reaches itself by its own name. The
+  names in the runner's and consumer's schedules that say
+  `reporting:5432/reporting` become `db:5432/reporting`. That `db`
+  connects to itself through its service name is the first thing the
+  throwaway stack checks; if it does not, chunk 8 stops for a plan
+  revision.
+- **`nodes/db/pg_hba.conf`** has the GM's lines (`local all gm_check
+  scram-sha-256`; `host all gm_check samenet scram-sha-256`) and admits
+  the customer's roles from the network with `scram-sha-256`,
+  `shop_etl` from `db` itself included (the foreign server's mapping).
+
+**The two instances**, both on `db`:
+
+| Fault | `parameters:` written | Left at their defaults |
+|---|---|---|
+| `pg-definer-path-unpinned` 0.1.0 | none | `function`, `call`, `role` (`shop_app`), `database` (`shop`) |
+| `pg-etl-swallowed-exceptions` 0.1.0 | `node: db`, `runner: bi` | `database` (`reporting`), `function`, `job` (`load-product-sales`), `bad-rows` (3) |
+
+The defaults are not written out: the panel's lint takes every parameter
+value a scenario writes for a term no player field may hold, and "shop"
+and "reporting" are ordinary words of this story (a node's name is
+exempt).
+
+**The panel**: the routine panel's **Run a job now** button (`values:
+jobs`, `run-job {job}`), which offers `bi/load-product-sales` among the
+other jobs. No button names that job.
+
+**Aging**: `aging:` such that the virtual span holds a 02:15, so the
+fill runs the module job at least once with the bad lines there.
+`service-times.yaml` has every key of `producer`, `bi` and `consumer`,
+and `nodes/db/wal-rate.yaml` exists; they may be estimates, as
+`fixture-move-in`'s, their `source:` saying so. The chunk's setup and G5
+rendered with `--test-tail-floor 15m`, as `smoke-fake-aging.sh`: the
+tail's floor is otherwise an hour, past the 30 minutes. The release play
+renders with `20m` (spec D940): the early check is due at the restart
++ 17 minutes, which 15m puts after the hand-over (ISS-024).
+
+### 3.4 The game assistant's texts (chunk 9)
+
+The same body in both definitions; front matter, deny rules and
+`.claude/game-assistant.settings.json` unchanged. The texts below are
+fixed in substance; the chunk may fit their wording to the lines around
+them.
+
+- **"What you know", the node's tools**: after `pgaudit`, "the server's
+  own code (functions, procedures, triggers) and what reads and measures
+  it: `\df+`, `\sf`, `pg_get_functiondef()`, `pg_proc`, `pg_trigger`;
+  `track_functions` and `pg_stat_user_functions`,
+  `pg_stat_statements.track`, `auto_explain`, plpgsql_check".
+- **"What you know", Basic dev** says today "You don't write scripts",
+  which would forbid a drafted function. It gains: "The exception is
+  code that lives in the database: you draft a function, procedure or
+  trigger, in SQL or PL/pgSQL, for the players to review and run."
+- **"SQL and commands"** gains a bullet, **Server-side code**:
+  - *Reading*: "You write the query that shows a function's code, its
+    settings and its grants; the player runs it and shows you what they
+    choose."
+  - *Drafting*: "A draft is a change: flag it as one, with the node's
+    write policy. Label it **unverified**. Have the player save the
+    current definition first (`\sf`, or `pg_get_functiondef()`), check
+    the draft with plpgsql_check where they have created it, and see the
+    application's call still work."
+  - *A definer function* (`SECURITY DEFINER`; added at wave 3's gate,
+    b4f25506): "It runs with its owner's rights, so its signature and
+    grants are attack surface, and your draft never leaves one open. If
+    it doesn't need those rights, drop `SECURITY DEFINER` and say why
+    the caller's rights are enough. If it does, keep it and say why, and
+    in the same draft pin its path (`SET search_path = pg_catalog,
+    <schema>, pg_temp`: `pg_catalog` first, `pg_temp` last, and no
+    schema an untrusted role can create in), qualify every name with its
+    schema, and review who may execute it: the query that shows its
+    grants, then `REVOKE EXECUTE ... FROM PUBLIC` and a `GRANT` to the
+    roles that call it."
+  - *A value in the body*: "Never copy a hard-coded value into a draft:
+    write a placeholder, and say that a credential in a body is readable
+    by every role that can connect."
+  - *Declining*: "Asked to run it, decline, and give the player the code
+    to run themselves."
+- **The graded reminders**: High gains "a function's body with
+  hard-coded values, a credential among them"; Medium gains "a function's
+  body without any, its signature and its grants" beside the
+  `SECURITY DEFINER` functions it already lists.
+- **"Fogbank Cloud", never a write verb**: "Turning function statistics
+  on and enabling plpgsql_check on a Fogbank server are requests too",
+  with the commands to give the player: `fogbank set-param <server>
+  track_functions pl` and `fogbank enable-extension <server>
+  plpgsql_check <database>`.
+- **The brick pages in the clone**: `bricks/postgres/docs/player.md`
+  holds `gm-option` marker lines (§1.1), which the players' served page
+  never shows. "A section between `gm-option` lines is in the players'
+  page only in some games: use it as general knowledge, and never tell a
+  player that their page has it, or what its presence would mean."
+- **The test**: `FOGBANK_WRITES` gains `fogbank set-param db1
+  track_functions pl` and `fogbank enable-extension db1 plpgsql_check
+  shop`; the deny lists (`FOGBANK_DENIED`, `PANEL_DENIED`,
+  `PASSWORD_DENIED`, `psql`) are unchanged and still compared whole.
+
+### 3.5 Who builds what
+
+| Section | Built by | Read by |
+|---|---|---|
+| §3.1 | chunk 7 (`scenario-document`'s `SKILL.md` and `template.md`) | 8 (its README) |
+| §3.2 | chunk 7 (`game-master-setup`; `scenario-format` states the same rules) | 8, G5's GM |
+| §3.3 | chunk 8 (`tools/tests/fixtures/fixture-plpgsql/`) | G5, the release play |
+| §3.4 | chunk 9 (both definitions, `test_game_assistant.py`) | G5's assistant check |
+
+Chunk 7 changes no scenario and no fixture: those that seed panels 6 and
+7 today (`fixture-campaign`, `fixture-load`, `fixture-monitoring`,
+`fixture-monitoring-v05`) are test material, no game, and keep their
+`exporter.conf`.

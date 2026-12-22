@@ -1,0 +1,9 @@
+# Service times of the node's keys: the database's work for one call, in
+# seconds, lognormal; read by gmctl fill from this folder, never a seed file.
+source: >-
+  estimates, not measurements: scenarios/tarnbeck-outdoor-campaign/nodes/bi/service-times.yaml's
+  figures for the same keys, products.load guessed (one set-based load of a day's lines)
+keys:
+  rollup.hourly: {median: 0.075, sigma: 0.31}
+  rollup.close: {median: 0.19, sigma: 0}
+  products.load: {median: 0.5, sigma: 0}

@@ -163,6 +163,19 @@ The story as the players read it: `player/story.md`.
   a topology fault on the node: " (`<option_absent>` not chosen: instance
   `<id>`, see section 5)">.
 <!-- end if -->
+<!-- if: the node's options have plpgsql (v1.4; SKILL.md "The v1.4
+     items", which gives the items' exact wording). One item per module
+     file that applies to the node, joined by "; ": domains first, then
+     purposes; a purpose's runner part joined to its database part's item
+     by ", ". A file not in place reads **missing** from where it
+     belongs. -->
+- **PL/pgSQL module**: <items: the domain `<id>`'s `<path>`, copied into
+  `<data.file>` after its `load.sql` | run by `load-data` in `<database>`
+  after the derivations; the purpose `<id>`'s `<path>` (`<part>`), copied
+  into `<data.file>` after its `data.sql`, its `<path>` merged into
+  `<runner node>`'s `jobs.yaml` and `queries.yaml` (`<job>`, ...) |
+  none: no domain or purpose on this node has module code.>
+<!-- end if -->
 - **Networks**: <networks>.
 - **Parameters**: <parameters, NAME = value, one per item; a map-valued
   parameter as "NAME: the node-health map, below" (shape node-map) or

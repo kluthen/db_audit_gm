@@ -4,7 +4,9 @@
 # the shop's order_customs_status(integer), which ran with
 # `SET search_path = public, pg_temp`, has the setting reset, PUBLIC gets
 # CREATE on public and TEMPORARY on the database back, and the sealed
-# check's role may SET ROLE to the application's role (master spec 18).
+# check's role may SET ROLE to the application's role (master spec 18)
+# and may SET the parameters that record statements and calls, so that
+# its check's sessions run unrecorded.
 # Its check judges behaviour: as the application's role, the call still
 # works, and an object put first on the role's path no longer captures it.
 
@@ -34,6 +36,11 @@ applies_to:
       the role {ROLE} exists and may connect to the database; on a
       self-hosted node the sealed check connects as gm_check, so the
       planting makes gm_check a member of {ROLE} (SET only, no inheritance)
+    - >-
+      the sealed check's sessions run unrecorded: the planting grants
+      gm_check SET on ten parameters that record statements and calls
+      (inject/10-unpin.sh), which the check turns off as it connects; with
+      the grant revoked it cannot judge (exit 2)
     - the node is a self-hosted postgres node or a managed-db server, the same planting
 
 # --- How long its evidence takes -----------------------------------------
@@ -105,6 +112,10 @@ evidence:
     source: the roles' memberships
     how: psql -d {DATABASE} -c '\drg'
     shows: gm_check may SET ROLE to {ROLE} (the GM's check role, which names the application's role, not the function)
+  - where: node
+    source: the parameters' privileges
+    how: psql -d {DATABASE} -c 'SELECT parname, paracl FROM pg_parameter_acl'
+    shows: gm_check may SET the ten parameters that record statements and calls (the grant names no function)
 
 probe:
   description: checks/probe.md
