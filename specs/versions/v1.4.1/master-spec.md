@@ -3,8 +3,8 @@
 Status: **approved by the owner on 2026-12-22**, its four working choices
 and the pinning of PostgreSQL 19 included. Revised the same day for the
 owner's added requirement on new bricks (4.7), the pinned 19 (4.6), and
-six precisions made while planning, which still wait for the owner's
-word (section 16). Built from the [build plan](build-plan.md).
+six precisions made while planning, approved with the plan on the same
+day (section 16). Built from the [build plan](build-plan.md).
 
 Companions: the [access model](access-model.md), a delta;
 [version ranges](ranges.md), item by item; the architect's
@@ -140,8 +140,7 @@ has proven. The cost: "`postgres` 0.10.0" no longer says which versions a
 copy of the game has. `gmctl engine list` does.
 
 Nor is it raised by stating why a brick has no recipe, or by editing a
-version file's `proven`, `status` or end of life: no image changes
-(proposed, section 16).
+version file's `proven`, `status` or end of life: no image changes.
 
 ### 4.3 The recipe
 
@@ -187,7 +186,7 @@ A brick without a recipe says why instead (4.7).
 | absent | being added, or its test failed | refused |
 | by addition, on this brick version | its brick's test passed once | accepted, with the exact release |
 | by addition, on an older brick version | the brick changed since | refused, naming `gmctl engine test` |
-| by release | ours: its pins go with the brick's version. Tested by a release of the game or, between two releases, by the brick's test until the next gate (proposed, section 16) | accepted |
+| by release | ours: its pins go with the brick's version. Tested by a release of the game or, between two releases, by the brick's test until the next gate | accepted |
 
 **A version is fully supported when a release of the game has tested
 it**: the brick's test, every catalogue fault in its range seen planted
@@ -609,8 +608,8 @@ proposed into `dev`, completed by us (6); fully supported once a release
 of the game has tested it (4.4); PostgreSQL 19 pinned (4.6); a new brick
 for an outside tool comes with its recipe (4.7).
 
-**Precisions made while planning**, not part of what was approved. They
-wait for the owner's word, with the plan:
+**Precisions made while planning**, approved by the owner with the build
+plan:
 
 1. A scenario where a monitoring tool is blind on purpose says so in its
    answer key, or the new hand-over check would forbid it (7).
@@ -621,9 +620,8 @@ wait for the owner's word, with the plan:
 4. `health-check` counts as an outside tool without a recipe yet, since it
    carries check_postgres (4.7).
 5. Between two releases, an updated version of ours stays "by release" on
-   the strength of the brick's test (4.4, 4.6). The alternative is a third
-   state, "updated, awaiting the gate".
+   the strength of the brick's test (4.4, 4.6). There is no third state.
 6. Stating why a brick has no recipe, or editing a version file's
    `proven`, `status` or end of life, does not raise the brick (4.2).
 
-No other question is left open on what the version does.
+No question is left open on what the version does.

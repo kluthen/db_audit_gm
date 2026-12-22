@@ -1,11 +1,11 @@
 # v1.4.1 — Adding a version of a tool
 
 Status: **[master spec](master-spec.md) approved 2026-12-22 (D933); the
-[build plan](build-plan.md) awaits the owner's approval**, on branch
+[build plan](build-plan.md) approved the same day (D937)**, on branch
 `v1.4.1-spec` (from `dev` `84524841`; re-read against `a77d4c7d`, v1.4's
 wave 2 merged). Nothing is built; nothing starts before v1.4's release.
 
-**Register IDs used on this branch**: D915, D918–D936, O386–O398, from
+**Register IDs used on this branch**: D915, D918–D938, O386–O398, from
 `doc-ids`. The merge into `dev` must run `doc-ids compare`.
 
 ## The goal (the owner, D924)
@@ -31,13 +31,13 @@ D919's was then replaced by D929.
 | D928 | "it's possible that some tests/fault could only work from / up to a certain version. Unless specify we will expect those to work for all, but add appropriate field in the scheme to handle that." | [ranges.md](ranges.md) |
 | The architect's ten, D930 | "otherwise i agree with your propositions." | [design.md](design.md), "Agreed" |
 | The master spec, D933, D934, D935 | "agreed with your recomendations. i approve the specs (but i expect that when we add mysql or other tools, they'll be added to the engine add acceptable list)" | Approved, 19 pinned; a new brick for an outside tool comes with its recipe |
+| The build plan, D937; O398, D938 | "approved. we don't quite write code here, it's mostly documents" | Approved with D936's six precisions; no written coding rules |
 
 ## What waits for the owner
 
-1. **The build plan's approval**, and with it six precisions of the
-   master spec made while planning (D936).
-2. **O398**: written coding rules for the project, and when. It blocks
-   nothing.
+Nothing to decide. The next step is the plan's
+[G1](build-plan.md#gates): v1.4's release, the owner's word to merge this
+branch into `dev`, then the plan re-read against `dev` as released.
 
 O395 and O396 are deferred to later versions.
 

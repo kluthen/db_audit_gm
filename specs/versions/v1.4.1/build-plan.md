@@ -1,8 +1,8 @@
 # v1.4.1 — Build plan
 
 Status: v1 (2026-12-22): written from the approved master spec (D933),
-corrected after the architect's structural review. **Awaiting the owner's
-approval (G2).**
+corrected after the architect's structural review. **Approved by the owner
+on 2026-12-22 (D937).** Nothing starts before G1.
 
 Written from [master-spec.md](master-spec.md) and
 [access-model.md](access-model.md) as approved, [design.md](design.md)
@@ -40,7 +40,7 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 | Gate | What | Cleared by | Blocks | Status |
 |---|---|---|---|---|
 | G1 | v1.4 released; `v1.4.1-spec` merged into `dev` (`doc-ids compare dev v1.4.1-spec` first); this plan re-read against `dev` as released, its paths, brick versions and the wave 3 changes corrected | the owner for the release; the driver for the merge, on the owner's word; spec-writer for the re-read | every chunk | open |
-| G2 | This plan approved, with the master spec's six precisions (section 16, D936) | the owner | every chunk | open |
+| G2 | This plan approved, with the master spec's six precisions (section 16, D936) | the owner | every chunk | cleared 2026-12-22 (D937) |
 | G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left: PostgreSQL 19's exact pin, the newest 19 when chunk 9 starts; then, before each wave's merge, the post-change check of its rebuilt images and `.tech` | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
 | G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it | the owner | waves 3 and 4 | open |
 | G5 | The scenario on 15 and 17, under thirty minutes, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player` | wave 4's gate (driver, GM agent) | the release gate | open |

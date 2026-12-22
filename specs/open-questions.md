@@ -698,16 +698,14 @@ v1.3 is archived.
 
 Raised 2026-12-21 by the first draft
 ([versions/v1.4.1/](versions/v1.4.1/README.md), D915). The owner
-answered O386 to O394 (D918 to D930) and O397 (D934), and approved the
-master spec (D933). O398 is the owner's; the rest is deferred.
+answered O386 to O394 (D918 to D930), O397 (D934) and O398 (D938), and
+approved the master spec (D933) and the build plan (D937). The rest is
+deferred.
 
-- **O398** (next, the owner's; blocks nothing) — Does the project adopt
-  written coding rules, and when? Its instructions have no such section,
-  and each new version is the moment to ask. (a) At v1.5's spec, reviewed
-  together then, their checks opening v1.5's plan (recommended: v1.4.1
-  moves existing code unchanged, and new limits would mix with that move).
-  (b) In v1.4.1: a chunk is added at the head of its first wave. (c) No
-  written rules.
+- **O397** (closed by D934, 2026-12-22) — Is PostgreSQL 19 pinned to an
+  exact release? Yes.
+- **O398** (closed by D938, 2026-12-22) — Does the project adopt written
+  coding rules? No.
 - **O395** (later version) — Handwritten substitutes for a tool that
   does not fit the database's version, a small cron script in pgwatch's
   place for example. The owner, 2026-12-22: "nah, leave the scheduler

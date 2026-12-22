@@ -1732,8 +1732,17 @@ Take the next number from `doc-ids`; no ID is reused.
   added to the engine add acceptable list". A recipe is what makes a brick
   accepted, so an outside tool's needs one; the guard's form is ours. Now
   in: [master spec](versions/v1.4.1/master-spec.md#47-a-new-brick-comes-with-its-recipe).
-- **D936 (2026-12-22, spec-writer; awaiting the owner, with the build
-  plan): six precisions made while planning,** among them how a tool blind
+- **D936 (2026-12-22, spec-writer; approved by the owner, D937): six
+  precisions made while planning,** among them how a tool blind
   on purpose is declared, `list --newer`, and an updated 19 staying "by
   release" until the next gate. Now in:
   [master spec](versions/v1.4.1/master-spec.md#16-settled-at-the-approval).
+- **D937 (2026-12-22, the owner): v1.4.1's build plan approved,** with
+  D936's six precisions: "approved." It clears G2. The next step is G1:
+  v1.4 released, the branch merged on the owner's word, the plan re-read
+  against `dev` as released. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#gates).
+- **D938 (2026-12-22, the owner; closes O398): no written coding rules.**
+  "we don't quite write code here, it's mostly documents", answering
+  whether to leave them for v1.5. Read as: none wanted, and the question
+  is not carried to v1.5.
