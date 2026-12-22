@@ -577,8 +577,9 @@ GRANT EXECUTE ON FUNCTION public.order_backlog() TO monitoring;
   parameters. They name the application's role and the parameters, not
   the function; the fault's `gm.md` says so (master spec 6.4). The
   check's logins stay in the server log (`log_connections`), as every
-  sealed check's; its statements and the planting's are in neither the
-  log nor `pg_stat_statements`.
+  sealed check's; none of its statements, and none of the planting's
+  changes, is in the log or `pg_stat_statements`
+  (`module-faults-test.sh` asserts it).
 - **The state is judged by behaviour as well** (built in chunk 6): in a
   second transaction rolled back, as the role on its own path, the
   check creates temporary tables `customs_outbox` and `customs_acks`
