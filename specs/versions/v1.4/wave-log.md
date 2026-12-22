@@ -506,3 +506,10 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   role setting in the `postgres` image); 12 plantings in 11 faults are
   recorded in games without a clean restart (ISS-028, Medium)
   (faac1f7a).
+- §2.4 revised to the fault as built, D939 (spec-writer; text split
+  across a07b87e7, which the driver's `commit -a` swept up while the
+  edit was in progress, and 9399ac21). `specs/bricks-and-faults.md`'s
+  mechanism sentence updated. Note: §2.4's "nothing in the log" is
+  asserted by the test for the check's statements only; the
+  planting's GRANT lines rely on `log_statement` being off. Driver
+  commits name their paths from now on.
