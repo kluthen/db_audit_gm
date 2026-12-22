@@ -371,7 +371,7 @@ cut 4.
 ## 12. Checked by probe
 
 In throwaway copies of `a77d4c7d`, outside the repository. No image was
-built and no container started: wave 3 was using this machine.
+built and no container started, to stay out of wave 3's way.
 
 | Idea | Result |
 |---|---|
