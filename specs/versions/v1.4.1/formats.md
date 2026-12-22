@@ -1,6 +1,6 @@
 # v1.4.1 — Formats
 
-Status: draft v2. Everything is `(proposed)`. Field names are drafts;
+Status: draft v3. Everything is `(proposed)` unless cited to a decision. Field names are drafts;
 their shape is what matters.
 
 ## The brick's declaration
@@ -58,7 +58,8 @@ It holds:
   none; `notes` is text, not an anchor in a tracked document;
 - the brick's id and version it was tested with;
 - the exact pins, checksums included;
-- the test's result, date and log;
+- the test's result, date and log, with the parts not applicable and
+  their ranges ([ranges.md](ranges.md));
 - the vulnerability check: `none`, or its result ([proof.md](proof.md));
 - a format number, and nothing about the machine, the game or the
   scenario, so that the file can later be sent upstream as it is (O396).
@@ -69,7 +70,7 @@ the two engines, their pins and the pair's own test.
 `status` is `supported` before the end of life, `legacy` after. Never
 `current`: the brick's default does not change.
 
-**The record travels with the scenario** (D919, a reading). A scenario pinning an
+**The record travels with the scenario** (D919). A scenario pinning an
 added engine gets a copy, `scenarios/<id>/engines/`. Without it the
 scenario breaks on another machine, and the game's README tells its
 users to start from a fresh clone, which has no record. A copy lets the

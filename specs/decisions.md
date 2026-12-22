@@ -1677,3 +1677,22 @@ Take the next number from `doc-ids`; no ID is reused.
   is to streamline 'adding a version' to a brick." Its scope is tested
   against that. Closes O393. Now in:
   [versions/v1.4.1/](versions/v1.4.1/README.md#the-goal-the-owner-d924).
+- **D925 (2026-12-22, the owner: "otherwise agreed"): what passes before a
+  hand-over on an added version.** The brick's own test at the addition,
+  then the scenario's faults by the hand-over check every game runs; no
+  catalogue run at each addition. Closes O386 (a). Now in:
+  [proof.md](versions/v1.4.1/proof.md#three-levels).
+- **D926 (2026-12-22, the owner: "otherwise agreed"): four bricks get a
+  recipe in v1.4.1:** `postgres`, `postgres-exporter`, `pgwatch` and
+  `prometheus`, the last as data only, to test the goal; the others give
+  their reason. Closes O394 (a). Now in:
+  [grounding.md](versions/v1.4.1/grounding.md#brick-by-brick).
+- **D927 (2026-12-22, the owner: "otherwise agreed"): the readings of
+  D918 to D923 are confirmed,** the PL/pgSQL module on 13 by name, which
+  widens D902. Now in:
+  [v1.4.1's page](versions/v1.4.1/README.md#the-owners-answers-2026-12-21-and-22).
+- **D928 (2026-12-22, the owner): faults and tests work on every version
+  unless a range says otherwise.** "Unless specify we will expect those to
+  work for all, but add appropriate field in the scheme to handle that."
+  The field is v1.2's `engines:`; how it is carried out is `(proposed)`.
+  Now in: [ranges.md](versions/v1.4.1/ranges.md).

@@ -13,7 +13,8 @@ in progress on `v1.4-w3`).
 - **The module now has material**: the shop's triggers and definer
   functions, the sales reporting's function and job. The shop's part was
   loaded on 13, 15, 17 and 19 with no error, two triggers and four
-  functions each time. The sales reporting's part was not tried.
+  functions each time. The sales reporting's part loaded on 13 and 19
+  with no error; its job was not run.
 - **Two new faults** (`pg-definer-path-unpinned`,
   `pg-etl-swallowed-exceptions`) say `">=19"`, because the option runs
   only there. 30 faults apply to `postgres` now, not 28.
@@ -80,7 +81,8 @@ Every failure is the test's, not the brick's:
   what a later cloud version needs (D922).
 
 The test must therefore read what an engine can do from the engine, not
-from two known majors. Monitoring probes ran beside the 15 run, so its
+from two known majors; [ranges.md](ranges.md) says which parts are fixed
+and which get a range. Monitoring probes ran beside the 15 run, so its
 time is on the high side.
 
 It needs a swarm manager on the local Docker engine. How it runs against

@@ -1,6 +1,6 @@
 # v1.4.1 — What is proven, and when
 
-Status: draft v2. Everything is `(proposed)`.
+Status: draft v3. Everything is `(proposed)` unless cited to a decision.
 
 ## Three levels
 
@@ -16,19 +16,25 @@ whole catalogue run at each addition: some 42 minutes, by a script and
 fixtures a game clone does not have. Yet `gmctl check --handover-check`
 already judges **every planted fault** in every game, and a failure
 forbids the hand-over. So the picked faults are proven where they will be
-played, and the others cost nothing (O386).
+played, and the others cost nothing (D925).
 
 ## Fault states on an added engine
+
+A fault without a range is expected to work on every version (D928;
+[ranges.md](ranges.md)).
 
 - **excluded**: outside the fault's range. The loader refuses it.
 - **expected**: inside the range, or no range, never seen here. It may be
   picked.
+- **failed here**: the hand-over check did not read it present on this
+  version in this clone. It may still be picked, with a warning, since
+  the scenario may be at fault; the record keeps the check's words.
 - **seen**: read present on this engine by a hand-over check in this
   clone. The check writes it to the record.
 
 21 of the 30 catalogue faults on `postgres` have no range, so they claim
 every engine; five more say `">=17"`. Fault runs exist on 13 and 19 only.
-The states above keep those claims from reading as proof.
+The states above keep a claim apart from a proof.
 
 **What stays unproven**: that a fault's check reads *fixed* after a
 correct fix. The planted half is seen before the hand-over, the fixed
@@ -48,7 +54,8 @@ development run on 14 to 18 is part of this version.
 
 ## Domains
 
-A domain may carry an engine range; none does today. A schema that does
+A domain may carry an engine range; none does today. A purpose gains one
+([ranges.md](ranges.md)). A schema that does
 not load on an engine fails at `load-data`, which tears the game down and
 says why. That is loud enough: no proof at `add`.
 

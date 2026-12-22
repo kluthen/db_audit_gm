@@ -1,6 +1,6 @@
 # v1.4.1 — The procedure
 
-Status: draft v2. Everything is `(proposed)` unless cited to a decision.
+Status: draft v3. Everything is `(proposed)` unless cited to a decision.
 
 ## Words
 
@@ -43,7 +43,9 @@ and messages say "Docker engine" for that one.
    a newer one dropped, defaults that differ on the brick's knobs. For
    13 this was done by hand, from `postgres --describe-config` on both
    images.
-5. **Test.** The brick's stack test, on that engine.
+5. **Test.** The brick's stack test, on that engine. Parts outside their
+   range are reported as not applicable, and do not fail it
+   ([ranges.md](ranges.md)).
 6. **Record.** Written only when the test passed.
 7. **Report** to the GM: the exact release, its end of life, what this
    engine lacks, the faults by state ([proof.md](proof.md)), and for

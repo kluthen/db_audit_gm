@@ -698,27 +698,8 @@ v1.3 is archived.
 
 Raised 2026-12-21 by the first draft
 ([versions/v1.4.1/](versions/v1.4.1/README.md), D915). The owner
-answered O387 to O393 (D918 to D924); where an entry of the log says
-"reading", the owner has not confirmed it.
+answered O386 to O394 (D918 to D928); what is left is deferred.
 
-- **O386** (next, the owner's; not answered) — What must pass before a
-  game is handed over on an added version? (a) the brick's own test at
-  the addition, then the scenario's faults by the hand-over check every
-  game runs (recommended, and the draft's working assumption: 8 to
-  12 minutes for PostgreSQL); (b) every catalogue fault, planted and fixed,
-  at each addition (some 42 minutes more on 13, and test tools published
-  in the game clone); (c) a successful build only. With (a), a check
-  reading "fixed" stays unproven until the evaluation. Refs:
-  [proof.md](versions/v1.4.1/proof.md).
-- **O394** (next, the owner's) — Which bricks get a recipe in v1.4.1?
-  O389's answer settled the official versions, not this. Two bricks are
-  too few to show that adding a version is streamlined for any brick.
-  (a) `postgres`, `postgres-exporter`, `pgwatch` (13 needs its second
-  version) and `prometheus`, whose recipe is written last as data only
-  and so tests the goal; `grafana` and `pgbouncer` declare "not yet", as
-  each needs a new kind of source (recommended); (b) those two as well;
-  (c) `postgres` and `postgres-exporter` only, pgwatch 4.2 added by
-  hand. Refs: [grounding.md](versions/v1.4.1/grounding.md#brick-by-brick).
 - **O395** (later version) — Handwritten substitutes for a tool that
   does not fit the database's version, a small cron script in pgwatch's
   place for example. The owner, 2026-12-22: "nah, leave the scheduler
