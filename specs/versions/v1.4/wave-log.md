@@ -523,3 +523,13 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   script to carry every complaint and `what`/`why` verbatim (the
   skill's fill is by hand, so not byte-for-byte). Unit suite 2447 OK
   on its branch; `publish.py --check-only` clean.
+- **Feedback and assistant fix merged** (b4f25506, merge 62a5e456):
+  `game-master-feedback` Part 2 item 1 says "Nothing: you found every
+  fault." on a full find; both assistant definitions gain *A definer
+  function* under "Server-side code" (drop the definer or keep it and,
+  in the same draft, pin `search_path` with `pg_catalog` first and
+  `pg_temp` last, qualify names, revoke from PUBLIC and grant to the
+  callers). Unit suite 2447 OK; both agents load; `publish.py
+  --check-only` clean. Not replayed live.
+- All gate fixes merged; the Docker gate queue starts on 62a5e456+
+  (ISS-027's ruling pending with the owner).
