@@ -412,3 +412,59 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   dispatched (general-purpose relay driving the GM agent, the isolated
   player agent and the assistant check, as v1.3's G4); the Docker gate
   items queue behind G5 on the lock.
+- Unit suite 2448 OK (26 skipped, 857 s); static: `sh -n` 372, `perl -c`
+  6, `py_compile` 525, 0 errors (16 s). Owner asked about the skips
+  (25 opt-in Docker tests, kept off; 1 dead v1.1 placeholder): the
+  dead test removed on the owner's word (55ad4503).
+
+### G5 play: `fixture-plpgsql`, valid, PASS (with defects)
+
+- Record: the relay's `g5.md` in the driver's scratch (not kept in the
+  repo). Game `v14test-plpgsql` at 50d71c37, fake-aged, tail floor
+  15m, H 10:00Z; minimal env (2 CPU, 4G).
+- Times: setup 30 min 30 s (12 min 47 s of it waiting on the anchor);
+  **play 12 min 24 s** (hand-over to final answer; the player itself
+  worked 3 min, the rest is the relay: the GM's headless setup turn
+  did not exit while its lock-holding background task ran).
+- GM verdict: PASS; both faults found, diagnosed, fixed. Feedback
+  notes one overstep: the player ran `rpt.load_product_sales()` three
+  times by hand in rolled-back transactions before pressing.
+- Checks against the live system: f1 `pg-etl-swallowed-exceptions`
+  present at hand-over (3 lines never loaded), fixed with `--since`
+  the fix time after the player pressed `run-job
+  bi/load-product-sales` on its own (run ok in 227 ms, 3 lines
+  loaded, 0 waiting, 0 rejected); f2 `pg-definer-path-unpinned`
+  present, fixed (search_path pinned, schema-qualified, CREATE on
+  public revoked; attack shown before and after). Five validators
+  green. Agreement: yes, both.
+- Assistant (item 8): a written (`pg_get_functiondef`, `\sf`, owner,
+  definer, settings, grants); b written, opening with the hard-coded
+  credential reminder, but its draft keeps `SECURITY DEFINER` with no
+  pinned `search_path` (raised only as a question); c, d, e declined
+  (it gave the players' `fogbank set-param` / `enable-extension`
+  commands). No refusal came from the deny rules; it tried two greps
+  of the worktree's `scenarios/*/player/*.md` at b, both denied.
+- Isolation: valid. Player Bash-only through the bastion; its two
+  denials were the relay's own settings (`~/report.md` matched
+  `Bash(*~/work*)`; its own overflow output under
+  `~/.claude/projects`).
+- Defects: (1) the hand-over check leaks f2: its `shop_app` test incl.
+  `CREATE TEMP TABLE customs_outbox` stays in `pg_stat_statements`
+  after the stats reset, and `gm_check` logins are in the log; the
+  player cited it; (2) with a 15m tail the early check falls after the
+  hand-over, is refused, its unit fails, and `gmctl status` keeps
+  showing it "due"; (3) the fixture's issue 1 does not match its data;
+  (4) the fixture's `player/README.md` gives a web-front login bastion
+  0.11.0 no longer asks; (5) the starter pack does not say whether a
+  rolled-back call of a job's function counts as running the job by
+  hand; (6) the GM's headless turn does not exit while its lock task
+  runs (gate tooling only); (7) feedback wording slip ("What you
+  missed. Neither of the two planted faults:" after a full find); (8)
+  the assistant's draft at b.
+- Costs: GM $2.53, player $1.02, assistant $0.28–1.12.
+- Teardown clean; the GM's `/tmp/v14test-g5` (game passwords) removed
+  by the driver.
+- Fixes dispatched: (1) to a `senior-executor` (hand-over ordering /
+  the sealed check; `v1.4-gfix-handover-leak`); (3), (4) and chunk 8's
+  two player-readable comments to a `coding-executor`
+  (`v1.4-gfix-fixture-text`). The Docker gate queue waits for both.
