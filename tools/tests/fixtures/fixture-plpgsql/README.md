@@ -327,9 +327,9 @@ Placement and the reservations it was sized with:
 
 #### Issue `I1`: expected resolution fix
 
-> The product sales the dashboards' agency publishes each night are a
-> little short of what the web shop says it sold, and nobody can say
-> why.
+> The product sales the dashboards' agency publishes are a little short:
+> some sales lines it has received never show in them, and nobody can
+> say why.
 
 Covers: `f1`.
 
@@ -348,7 +348,7 @@ Longer explanations for feedback: `gm/notes.md`.
 ### `f1`: `pg-etl-swallowed-exceptions` on `db`, known
 
 - **What is wrong**: rpt.load_product_sales() on db's reporting database publishes each landed line in a block that ends in WHEN OTHERS THEN NULL, and three lines landed without a category sit in stg.order_lines: every run ends ok and leaves them out of rpt.product_sales_daily.
-- **Why it matters**: the dashboards' units are short of what the shop sold and nothing in the runs says why; a handler turned a loud failure into a quiet loss.
+- **Why it matters**: the dashboards' units are short of the lines the agency has received and nothing in the runs says why; a handler turned a loud failure into a quiet loss.
 
 Evidence, as the `player` user (and `dba` in psql):
 
