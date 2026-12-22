@@ -1,6 +1,6 @@
 # Bricks and faults
 
-Status: draft v11
+Status: draft v12
 
 The catalog of reusable bricks and fault definitions, and the rules that
 keep scenarios fair. What a brick or fault definition must contain is in
@@ -166,6 +166,36 @@ declare such dependencies explicitly (proposed).
 | Rules | a node whose initial configuration is out of bounds and cannot be fixed by the player (see [planes-and-access.md](planes-and-access.md)) |
 | Documentation | from v0.6, a handout describing the system planted wrong: the network overview's `docs-overview-*` faults (a node missing or invented, a stale version, a wrong sizing, a claimed backup, a task, user or third party wrong or missing, a vague page; [v0.6 master spec](versions/v0.6/master-spec.md) 8.5), resolved by *propose* against `overview_diff:`; the data register's faults stay `governance-*` (D330). Never the README, the rules, the data policy or `partners.md`, and never the overview's **Your access** or its absence (D502, D505) |
 | Network | exposure through the routing mesh, wrong segmentation (only if O12 allows it) |
+
+### The PL/pgSQL module's faults (v1.4)
+
+From v1.4 ([v1.4 master spec](versions/v1.4/master-spec.md) 5, 11.2) a
+game may carry the PL/pgSQL module: a `postgres` node choosing
+`options: [plpgsql]`, on engine 19, holds more server-side code, and the
+module's faults are planted in it. Each declares `requires_option:
+plpgsql`, and `applies_to` `postgres` 0.9.0 with `engines: ">=19"`. v1.4
+builds two, both state faults planted after the data load, with `aging:`
+minimum `0m` and fake aging `supported`; the trap catalogue holds the
+rest for later versions.
+
+| Fault (0.1.0) | Family | What is planted | Also `applies_to` |
+|---|---|---|---|
+| `pg-definer-path-unpinned` | `security` | the shop's `SECURITY DEFINER` function `order_customs_status(integer)` loses its pinned `search_path`, `PUBLIC` gets `CREATE` on `public` (and `TEMPORARY` on the database, restating the default) | a self-hosted node and a `managed-db` server alike |
+| `pg-etl-swallowed-exceptions` | `data-integrity` | `rpt.load_product_sales()` swallows each line's error (`WHEN OTHERS THEN NULL`) and lines it cannot publish are landed in `stg.order_lines` | `scheduler` 0.6.0, the runner, where its check runs; `purposes: [shop-sales-reporting]`; self-hosted |
+
+Parameters, with their defaults:
+
+- `pg-definer-path-unpinned`: `function`
+  (`public.order_customs_status(integer)`), `call`
+  (`order_customs_status(0)`, what the application runs), `role`
+  (`shop_app`), `database` (`shop`). Its sealed check calls the function
+  as the role, which its planting lets `gm_check` `SET ROLE` to.
+- `pg-etl-swallowed-exceptions`: `node` (`reporting`, the purpose's
+  target node), `database` (`reporting`), `runner` (`bi`, required),
+  `function` (`rpt.load_product_sales()`), `job` (`load-product-sales`),
+  `bad-rows` (3, 1 to 9). Its sealed check judges a run of the job
+  (`judges: runs`, `"on": runner`), never the function's text; the
+  target node's `pg_hba.conf` admits `gm_check` from the game network.
 
 v0.1's faults are limited to the restored database and its configuration
 (D17).

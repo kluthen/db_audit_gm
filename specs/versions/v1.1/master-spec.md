@@ -2,7 +2,11 @@
 
 Status: **approved by the owner on 2026-11-24** ("Approved, merge and
 start"; spec D678), with its access model and build plan, as written
-below. Amended in wave 1: the request machinery built generically,
+below. **Amended by v1.4** (sections 7.4 and 7.5: `track_functions` on
+the modifiable list, plpgsql_check on the extension and preload
+allowlists with its settings): see
+[v1.4's master spec](../v1.4/master-spec.md) 9; the text below is left
+as v1.1 wrote it. Amended in wave 1: the request machinery built generically,
 Fogbank its first kind (5, 6.2, 8.5, 11, 13, 18; spec D680); from the
 G4 preflight, the form handler as `www-data` through the wrapper, and
 how `fcgiwrap` runs (8.3, 8.5, 11; spec D683), `sudo` on the bastion

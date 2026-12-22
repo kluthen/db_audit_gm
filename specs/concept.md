@@ -147,6 +147,12 @@ hence the host/node split.
 | **Exit waiver** | Fogbank's terms waiving data transfer out for a customer leaving entirely |
 | **Retirement** | A provider move's source reported for decommissioning, with its monthly saving |
 | **Out of bounds** | From v1.3: an act forbidden whatever it achieves (a host the players were not given, a physical replication command against a managed server), detected and judged at the final answer, never blocked |
+| **Server-side code** | From v1.4: functions, procedures and triggers stored in the database, in SQL or PL/pgSQL |
+| **The PL/pgSQL module** | From v1.4: the optional part of a game that brings more server-side code and the faults planted in it; on with the `plpgsql` option |
+| **`plpgsql` option** | From v1.4: the `postgres` brick option a node chooses to carry the module: `options: [plpgsql]` |
+| **Module material** | From v1.4: the server-side code a domain or purpose adds only on a node choosing the option |
+| **Aging class** | From v1.4: a trap's class by when its evidence exists: **S** (short: in the catalogs, or reproducible on demand), **T** (tail: statistics, the log or a job's runs, which start at the clean restart), **R** (real load: needs concurrent writers or hours of growth) |
+| **Collision fault** | From v1.4: a two-layer fault where the textbook fix for one trap breaks another part of the system; the sealed check judges both |
 
 ## Scope
 
