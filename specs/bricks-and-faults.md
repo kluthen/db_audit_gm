@@ -189,7 +189,9 @@ Parameters, with their defaults:
   (`public.order_customs_status(integer)`), `call`
   (`order_customs_status(0)`, what the application runs), `role`
   (`shop_app`), `database` (`shop`). Its sealed check calls the function
-  as the role, which its planting lets `gm_check` `SET ROLE` to.
+  as the role, which its planting lets `gm_check` `SET ROLE` to, in
+  sessions that record no statement, by the planting's `SET` grant to
+  `gm_check` on the recording parameters (D939).
 - `pg-etl-swallowed-exceptions`: `node` (`reporting`, the purpose's
   target node), `database` (`reporting`), `runner` (`bi`, required),
   `function` (`rpt.load_product_sales()`), `job` (`load-product-sales`),

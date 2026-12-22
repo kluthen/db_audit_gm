@@ -1707,3 +1707,10 @@ Take the next number from `doc-ids`; no ID is reused.
   so panel 6 would stay empty for good; the fixture is kept minimal
   (master spec 17 item 7), on five nodes. Now in:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §3.2, §3.3.
+- **D939 (2026-12-22, spec-writer for the wave driver, G5's gate fix):
+  the definer fault's check and planting run unrecorded.** The check's
+  attack, run as `shop_app`, stayed in `pg_stat_statements` after a fake
+  game's reset, readable by the players; its planting now grants
+  `gm_check` `SET` on the ten recording parameters, seen in
+  `pg_parameter_acl`; revoked, the check exits 2. Now in:
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §2.4.

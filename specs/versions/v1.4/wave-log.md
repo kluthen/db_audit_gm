@@ -486,3 +486,23 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   the purpose's and the campaign's `rollup.py` docstrings, the shop
   domain producer's win-back comment, and the fixture README
   regenerated per the skill.
+- **Hand-over leak fixed** (cf0dc3f3, merge 09323073; senior-executor).
+  Cause: in a fake game `clean-restart` resets the statistics, then the
+  checks run; f2's check ran the attack under `SET LOCAL ROLE shop_app`
+  and the rollback does not undo `pg_stat_statements`. Fix in the fault
+  only: its check's and its planting's sessions start unrecorded
+  (statement, call, log recording off by startup options); the planting
+  grants `gm_check` SET on those parameters (visible in
+  `pg_parameter_acl`; revoked, the check exits 2). `module-faults-test`
+  now asserts no planting or check statement in the statistics or the
+  log (failed on the old files with 7 `shop_app` statements; passed with
+  the fix, 114 s); managed f5 rows present/present/fixed; unit suite
+  2448 OK. Not proven live: a fake game through `--handover-check`
+  (the gate's replay of the hand-over does it). Spec text sent to
+  spec-writer (§2.4).
+- Found with it, not fixed: every `gm_check` query stays in
+  `pg_stat_statements` after the reset (ISS-027, High, owner to rule:
+  option (a) `gmctl` drops `gm_check`'s rows after each check, or (b) a
+  role setting in the `postgres` image); 12 plantings in 11 faults are
+  recorded in games without a clean restart (ISS-028, Medium)
+  (faac1f7a).

@@ -1,6 +1,9 @@
 # v1.4 — Interfaces (captures W1 to W3)
 
-Status: v6 (2026-12-22): capture W3 (§3) recorded at wave 3's start, before any code (spec D916, D917); chunks 7, 8 and 9 build to it.
+Status: v7 (2026-12-22): §2.4 states the definer fault as fixed at G5
+(spec D939): its check's and planting's sessions are unrecorded, by a
+`SET` grant to `gm_check`.
+v6 (2026-12-22): capture W3 (§3) recorded at wave 3's start, before any code (spec D916, D917); chunks 7, 8 and 9 build to it.
 v5 (2026-12-21): O383 ruled (a) (spec D914): §1.5's key is on
 wherever the function panel is seeded, module or not. v4 (2026-12-21): §2.4 states chunk 6 as built (spec D911,
 D912): the definer planting's `TEMPORARY` grant and its check's exit 2,
@@ -551,9 +554,31 @@ GRANT EXECUTE ON FUNCTION public.order_backlog() TO monitoring;
   replacement created in any form is judged like an edited function. A
   membership gone (a player revoked it) is exit 2, `cannot judge`,
   never a verdict.
+- **The check's sessions are unrecorded** (spec D939): it runs before
+  the hand-over too, after a fake game's statistics are reset, and its
+  attack, run as `shop_app`, would stay in `pg_stat_statements` for the
+  players to read. Every session of the check starts, through
+  connection startup options (so before its first statement), with
+  these ten parameters set:
+
+  | Parameter | Value |
+  |---|---|
+  | `pg_stat_statements.track`, `track_functions`, `log_statement`, `pgaudit.log` | `none` |
+  | `track_counts`, `plpgsql_check.profiler` | `off` |
+  | `log_min_duration_statement`, `log_temp_files`, `auto_explain.log_min_duration` | `-1` |
+  | `log_min_error_statement` | `panic` |
+
+  The planting grants `gm_check` `SET` on exactly these ten (`GRANT SET
+  ON PARAMETER`), which survives a restart as the membership does;
+  `test_module_faults.py` holds the two lists equal. The grant gone (a
+  player revoked it) is exit 2, as for the membership.
 - **Seen by the players**: `\drg` shows `gm_check` may `SET` to
-  `shop_app`. It names the application's role, not the function; the
-  fault's `gm.md` says so (master spec 6.4).
+  `shop_app`, and `pg_parameter_acl` shows its `SET` on the ten
+  parameters. They name the application's role and the parameters, not
+  the function; the fault's `gm.md` says so (master spec 6.4). The
+  check's logins stay in the server log (`log_connections`), as every
+  sealed check's; its statements and the planting's are in neither the
+  log nor `pg_stat_statements`.
 - **The state is judged by behaviour as well** (built in chunk 6): in a
   second transaction rolled back, as the role on its own path, the
   check creates temporary tables `customs_outbox` and `customs_acks`
@@ -563,9 +588,10 @@ GRANT EXECUTE ON FUNCTION public.order_backlog() TO monitoring;
   function that reads them is captured (`pg_temp` is searched first
   unless the path places it last). Exit 0: the call works and reads no
   temporary table; 1: the call fails, or reads them; 2, `cannot judge`:
-  no membership, `TEMPORARY` revoked from `PUBLIC`, or no connection.
-  A player who revokes either leaves the check unable to judge, never
-  a verdict (spec D911).
+  no membership, no `SET` grant on the ten parameters, `TEMPORARY`
+  revoked from `PUBLIC`, or no connection. A player who revokes any of
+  them leaves the check unable to judge, never a verdict (spec D911,
+  D939).
 
 **`pg-definer-path-unpinned` against the fill** (master spec 11.4):
 `public.order_customs_status(integer)` is run by nothing the fill runs
@@ -579,12 +605,15 @@ under the cover like any routine, and restored.
 - `injection.kind: state` (the membership needs a script; a seed-file
   fault runs none), `inject/10-unpin.sh`: `ALTER FUNCTION {FUNCTION}
   RESET search_path`, `GRANT CREATE ON SCHEMA public TO PUBLIC`,
-  `GRANT TEMPORARY ON DATABASE {DATABASE} TO PUBLIC`, the membership.
+  `GRANT TEMPORARY ON DATABASE {DATABASE} TO PUBLIC`, the membership,
+  the `SET` grant on the ten parameters. Its own session first turns
+  statement logging, `pgaudit` and `pg_stat_statements` off (spec D939).
   The `TEMPORARY` grant restates PostgreSQL's own default (on every
   engine, 19 included), in case a data file revoked it; the shadow
   tables of the check need it. It leaves the database's ACL explicit
   (`\l` shows `=Tc/postgres` where it showed none): the one trace
-  beyond master spec 11.2's two changes and the membership (spec D911).
+  beyond master spec 11.2's two changes and `gm_check`'s two grants
+  (spec D911).
 - `applies_to`: `postgres` `0.9.0`, `engines:` 19, a self-hosted node
   and a `managed-db` server alike (master spec 11.2);
   `requires_option: plpgsql`.
