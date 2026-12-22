@@ -1714,8 +1714,26 @@ Take the next number from `doc-ids`; no ID is reused.
   known vulnerabilities and no fixed release reads 13. The owner was told
   and may object. Web interface off and asserted, no route, no port;
   review on 2027-06-01. Now in: [master spec](versions/v1.4.1/master-spec.md#9-postgresql-13s-tools).
-- **D932 (2026-12-22, spec-writer; awaiting the owner): four working
-  choices,** settled by the master spec's approval: no brick version raise
-  for a pure addition; a scenario names an added version's release; one
-  commit into `dev`, completed by us; fully supported once a release
-  tested it. Now in: [master spec](versions/v1.4.1/master-spec.md#16-for-the-owner).
+- **D932 (2026-12-22, spec-writer; approved by the owner, D933): four
+  working choices.** No brick version raise for a pure addition; a
+  scenario names an added version's release; one commit into `dev`,
+  completed by us; fully supported once a release tested it. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#16-settled-at-the-approval).
+- **D933 (2026-12-22, the owner): v1.4.1's master spec and access model
+  approved,** at `80f34f15`, D932's four choices included. "agreed with
+  your recomendations. i approve the specs". Now in:
+  [master spec](versions/v1.4.1/master-spec.md).
+- **D934 (2026-12-22, the owner, as recommended; closes O397): PostgreSQL
+  19 is pinned to an exact release.** Every machine builds the same 19; a
+  minor update becomes a change made on purpose. Who notices and how it is
+  applied: [master spec](versions/v1.4.1/master-spec.md#46-postgresql-19-is-pinned-and-updated-on-purpose).
+- **D935 (2026-12-22, the owner): a new brick is accepted by `engine
+  add`.** "i expect that when we add mysql or other tools, they'll be
+  added to the engine add acceptable list". A recipe is what makes a brick
+  accepted, so an outside tool's needs one; the guard's form is ours. Now
+  in: [master spec](versions/v1.4.1/master-spec.md#47-a-new-brick-comes-with-its-recipe).
+- **D936 (2026-12-22, spec-writer; awaiting the owner, with the build
+  plan): six precisions made while planning,** among them how a tool blind
+  on purpose is declared, `list --newer`, and an updated 19 staying "by
+  release" until the next gate. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#16-settled-at-the-approval).

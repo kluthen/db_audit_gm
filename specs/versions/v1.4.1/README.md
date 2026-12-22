@@ -1,11 +1,11 @@
 # v1.4.1 — Adding a version of a tool
 
-Status: **[master spec](master-spec.md) consolidated 2026-12-22, awaiting
-the owner's approval**, on branch `v1.4.1-spec` (from `dev` `84524841`;
-re-read against `a77d4c7d`, v1.4's wave 2 merged). Nothing is built. No
-build plan before the approval.
+Status: **[master spec](master-spec.md) approved 2026-12-22 (D933); the
+[build plan](build-plan.md) awaits the owner's approval**, on branch
+`v1.4.1-spec` (from `dev` `84524841`; re-read against `a77d4c7d`, v1.4's
+wave 2 merged). Nothing is built; nothing starts before v1.4's release.
 
-**Register IDs used on this branch**: D915, D918–D932, O386–O397, from
+**Register IDs used on this branch**: D915, D918–D936, O386–O398, from
 `doc-ids`. The merge into `dev` must run `doc-ids compare`.
 
 ## The goal (the owner, D924)
@@ -30,12 +30,14 @@ D919's was then replaced by D929.
 | O386, D925; O394, D926 | "otherwise agreed" | The brick's test at the addition, then the hand-over check; recipes for `postgres`, `postgres-exporter`, `pgwatch` and `prometheus` |
 | D928 | "it's possible that some tests/fault could only work from / up to a certain version. Unless specify we will expect those to work for all, but add appropriate field in the scheme to handle that." | [ranges.md](ranges.md) |
 | The architect's ten, D930 | "otherwise i agree with your propositions." | [design.md](design.md), "Agreed" |
+| The master spec, D933, D934, D935 | "agreed with your recomendations. i approve the specs (but i expect that when we add mysql or other tools, they'll be added to the engine add acceptable list)" | Approved, 19 pinned; a new brick for an outside tool comes with its recipe |
 
 ## What waits for the owner
 
-1. **The approval of the master spec**, and with it four working choices
-   it marks (D932).
-2. **O397**: PostgreSQL 19 pinned to an exact release, or not.
+1. **The build plan's approval**, and with it six precisions of the
+   master spec made while planning (D936).
+2. **O398**: written coding rules for the project, and when. It blocks
+   nothing.
 
 O395 and O396 are deferred to later versions.
 
@@ -45,6 +47,7 @@ O395 and O396 are deferred to later versions.
 |---|---|
 | [master-spec.md](master-spec.md) | What the version does, and when it is done |
 | [access-model.md](access-model.md) | Who may add a version, commit it, send it |
+| [build-plan.md](build-plan.md) | The chunks, waves and gates it is built by |
 | [ranges.md](ranges.md) | Version ranges: the field, where it goes, which items need one |
 | [design.md](design.md) | The architect's structural design |
 | [map.md](map.md) | The architect's map of the code it touches |

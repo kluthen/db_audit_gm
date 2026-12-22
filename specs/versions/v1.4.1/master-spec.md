@@ -1,11 +1,10 @@
 # db_audit_gm v1.4.1 — Master specification: adding a version of a tool
 
-Status: **consolidated 2026-12-22, awaiting the owner's approval.** No
-build plan is written before it.
-
-Every point is stated as fact, except four working choices the owner has
-not yet seen, marked **[to approve]**, and one open question (section
-16). Approving this document approves the four.
+Status: **approved by the owner on 2026-12-22**, its four working choices
+and the pinning of PostgreSQL 19 included. Revised the same day for the
+owner's added requirement on new bricks (4.7), the pinned 19 (4.6), and
+six precisions made while planning, which still wait for the owner's
+word (section 16). Built from the [build plan](build-plan.md).
 
 Companions: the [access model](access-model.md), a delta;
 [version ranges](ranges.md), item by item; the architect's
@@ -36,7 +35,9 @@ The deliverable is the procedure, for any brick, not PostgreSQL 15.
 - The command `gmctl engine` (section 5).
 - One file per version in the brick, and the brick's recipe (section 4).
 - Recipes for `postgres`, `postgres-exporter`, `pgwatch` and
-  `prometheus`. Every other brick states why it has none.
+  `prometheus`. Every other brick states why it has none, and a new brick
+  for an outside tool must come with its recipe (4.7).
+- PostgreSQL 19 pinned to an exact release (4.6).
 - What PostgreSQL 13 lacks: pgwatch 4.2, pgCluu 4.0, plpgsql_check 2.7
   (section 9).
 - The PL/pgSQL module from PostgreSQL 13 up.
@@ -123,7 +124,7 @@ existing one takes the version as an argument, and the new image is built
 from it. A version whose build truly differs brings its own Dockerfile
 beside it, named in its file: a developer's work.
 
-### 4.2 The brick's own version number **[to approve]**
+### 4.2 The brick's own version number
 
 A change that only adds files under `engines/`, or a Dockerfile one of
 them names, **does not raise the brick's version**. The brick gains a
@@ -138,13 +139,17 @@ pages, the default engine, and changing the pins of a version a release
 has proven. The cost: "`postgres` 0.10.0" no longer says which versions a
 copy of the game has. `gmctl engine list` does.
 
+Nor is it raised by stating why a brick has no recipe, or by editing a
+version file's `proven`, `status` or end of life: no image changes
+(proposed, section 16).
+
 ### 4.3 The recipe
 
 `brick.yaml` gains `additions:`, as data:
 
 ```yaml
 additions:
-  engines: ">=13,<19"          # what the recipe is written for
+  engines: ">=13,<=19"         # what the recipe is written for
   line: 1                      # an engine is "15"; 2 for "3.13"
   sources:
     pgdg: {type: apt, url: ..., suite: trixie-pgdg, component: main}
@@ -161,7 +166,7 @@ additions:
   test: {script: tests/run-stack-test.sh, needs: [postgres]}
 ```
 
-or `additions: {none: "<reason>"}`.
+A brick without a recipe says why instead (4.7).
 
 - Two kinds of source: an APT repository, and GitHub releases. They
   belong to the brick, so MySQL's repository will need no code.
@@ -169,15 +174,11 @@ or `additions: {none: "<reason>"}`.
   prints what differs from the current engine: settings missing or
   removed, defaults that differ. Only `postgres` has one.
 - `needs` names the images the test uses, built first.
-- A test in development refuses a brick with neither a recipe nor a
-  reason. `grafana` and `pgbouncer` say "not yet": each needs a source of
-  its own. `bastion`, `api`, `scheduler` and `health-check` have no
-  version worth choosing.
 - **An exact release and its checksum live in the version's file alone.**
   The converted Dockerfiles keep no default: a build without arguments
   fails, and `gmctl fit` prints the command.
 
-### 4.4 Supported by whom **[to approve]**
+### 4.4 Supported by whom
 
 `status` is the publisher's support. `proven` is ours:
 
@@ -186,7 +187,7 @@ or `additions: {none: "<reason>"}`.
 | absent | being added, or its test failed | refused |
 | by addition, on this brick version | its brick's test passed once | accepted, with the exact release |
 | by addition, on an older brick version | the brick changed since | refused, naming `gmctl engine test` |
-| by release | tested by a release of the game | accepted |
+| by release | ours: its pins go with the brick's version. Tested by a release of the game or, between two releases, by the brick's test until the next gate (proposed, section 16) | accepted |
 
 **A version is fully supported when a release of the game has tested
 it**: the brick's test, every catalogue fault in its range seen planted
@@ -198,7 +199,7 @@ brick does not oblige us to test every addition again.
 13 and 19 start "by release", on the strength of the releases that
 shipped them.
 
-### 4.5 The exact release **[to approve]**
+### 4.5 The exact release
 
 A scenario on an added version names its release:
 `brick: {id: postgres, version: 0.10.0, engine: "15", release: "15.20"}`.
@@ -214,11 +215,77 @@ A scenario on an added version names its release:
   line. After some months 15.20 can no longer be installed this way, and
   the refusal says so.
 
+### 4.6 PostgreSQL 19 is pinned, and updated on purpose
+
+19 names its exact release and packages, as 13 does. Every machine builds
+the same 19, and a minor update no longer arrives by itself.
+
+**Who notices that one is due:**
+
+- **A security fix**: the daily vulnerability sweep, which compares the
+  recorded version with the published vulnerabilities and files what it
+  finds. The security-advisor sorts it and tells the owner. To let it, the
+  list of technologies names the pinned release exactly.
+- **Any other update**: whoever runs a release's gate, where
+  `gmctl engine list --newer` is a step. It asks each publisher whether a
+  newer release exists, for every version of every brick with a recipe.
+  PostgreSQL's next planned minor releases are due on 2027-02-11.
+
+**How it is applied**, in development:
+
+1. The brick's version is raised, since a version a release has proven
+   changes its pins (4.2).
+2. `gmctl engine add postgres 19 --release 19.1` replaces the pins, builds,
+   tests and commits. Everything else in the file is kept. The command
+   accepts this for a version proven by a release only when the brick's
+   version is newer than the one the file records, and it then records the
+   new one. In a copy of the game the two are equal, so it is refused.
+3. The security check, and the list of technologies.
+4. The version stays "by release", so no existing scenario has to name
+   its release, and the next release's gate tests it before anyone plays
+   on it. For a security fix worth not waiting, that release is made for
+   it.
+
+**At each release**, every version proven by a release records the brick
+version being released; the publication is refused otherwise.
+
+Only the server is pinned. The client tools in the other bricks keep
+following the newest 19, as today.
+
+### 4.7 A new brick comes with its recipe
+
+**A new brick for an outside tool, MySQL or any other, is accepted by
+`engine add` as soon as it is added.** There is no list of accepted bricks
+to maintain: the command accepts any brick that carries a recipe, and
+such a brick is not complete without one.
+
+Every brick states one of three things in `additions:`:
+
+| Form | For | Today |
+|---|---|---|
+| a recipe | an outside tool | `postgres`, `postgres-exporter`, `pgwatch`, `prometheus` |
+| `none: "<reason>"` | the game's own program, or the players' way in: no outside version to choose | `scheduler`, `api`, `bastion` |
+| `not_yet: "<reason>"` | an outside tool whose recipe is not written | `grafana`, `pgbouncer`, `health-check` (each needs a source the command does not read) |
+
+**The guard**, a test in development:
+
+- It refuses a brick that states none of the three, or two.
+- **It holds the exact list of bricks allowed to go without a recipe**,
+  each with its form and the owner's decision behind it. A brick that is
+  not on the list and has no recipe fails, whatever reason it gives. So a
+  new brick cannot opt out quietly: someone must add it to the list, and
+  name the owner's word.
+- It refuses a list entry whose brick now has a recipe.
+
+`gmctl engine list` shows the reason of each brick without a recipe. The
+brick template and the completeness checklist carry the requirement, so
+it is met when a brick is written, not found missing later.
+
 ## 5. The command
 
 | Verb | What it does |
 |---|---|
-| `list [<brick>]` | the versions of each brick, their support, by whom proven, and what may be added |
+| `list [<brick>] [--newer]` | the versions of each brick, their support, by whom proven, and what may be added; with `--newer`, the newer releases published |
 | `add <brick> <engine> [--release <r>]` | the steps below |
 | `add postgres <engine> --upgrade-to <engine>` | the in-place upgrade image of two versions present: same steps |
 | `test <brick> <engine>` | runs the test again on this brick version, and records it |
@@ -227,7 +294,8 @@ A scenario on an added version names its release:
 ### 5.1 Steps of `add`
 
 1. **Refuse early**: the brick has a reason instead of a recipe; the
-   version is outside the recipe's range, or already usable; a game is
+   version is outside the recipe's range, or already usable (unless
+   `--release` replaces it, sections 4.5 and 4.6); a game is
    deployed on this Docker engine; the brick's folder has other
    uncommitted changes; git has no author name; the local branch is
    behind `main` (section 6.1).
@@ -257,7 +325,7 @@ What differs between bricks is in the brick. A committed check refuses a
 brick's or a product's name in the command's code. This is what "for any
 brick" rests on, and `prometheus` tests it (section 14).
 
-## 6. From a copy of the game to everyone **[to approve]**
+## 6. From a copy of the game to everyone
 
 ### 6.1 Where it commits
 
@@ -323,6 +391,9 @@ of `dev`, completed in the same change, published to `main` later.
 - **One check is new there**: a monitoring tool with no data from a
   database it watches fails the hand-over. On 13, pgwatch 6.2 reports the
   database up while collecting nothing, and today no check would see it.
+  A scenario where a tool is blind on purpose says so in its answer key,
+  with the reason; the check then expects it. It is the game master's
+  check: the players' validators still say nothing about a tool's data.
 - **What stays unproven** on an added version: that a check reads "fixed"
   after a right fix. If a check and the players' evidence disagree at the
   evaluation, the game master looks at the live system before judging.
@@ -462,7 +533,8 @@ The owner agreed to the architect's recommendations; the reasons are in
 **Neighbours.** v1.4 is released first. v1.5 adds PostgreSQL 18 with its
 own packages: an ordinary change of the brick, using this format. v1.6's
 MySQL writes its recipe; its repository was resolved in a probe with no
-code changed.
+code changed. Both come under 4.7: a brick they add for an outside tool
+carries its recipe.
 
 ## 14. Definition of done
 
@@ -486,8 +558,9 @@ In a copy of the game built as a publish builds it:
 In development:
 
 6. **The measure of the objective**: `prometheus`' recipe, written last,
-   changes no file under `tools/`. If one must change, the work stops:
-   the design has failed.
+   changes no program under `tools/`. If one must change, the work stops:
+   the design has failed. Data that names versions or bricks (the pins of
+   test scenarios, the guard's list) is not a program.
 7. pgwatch 4.2 is added by the command and completed as section 6.3
    says. On a 13 server, its dashboard, the pgCluu report and
    plpgsql_check all work. Its web interface is shown closed.
@@ -499,7 +572,10 @@ In development:
     check prints "not applicable" with its range. No test names a version
     it does not depend on.
 11. A monitoring tool that collects nothing fails the hand-over check.
-12. A brick with neither a recipe nor a reason fails a test.
+12. The guard of 4.7 refuses a planted brick with nothing stated, one
+    that gives a reason without being on the list, and a stale list
+    entry. A planted brick with a recipe is accepted by `engine add` with
+    no other file changed.
 13. No page of the players shows how a version came into the game.
 
 ## 15. To prove first
@@ -525,25 +601,29 @@ old builds, though all are there today; a fake-aged game imitates the
 queries of the current exporter whatever version is used, and the report
 says so.
 
-## 16. For the owner
+## 16. Settled at the approval
 
-**To approve, with this document** (working choices that follow from what
-the owner agreed):
+**By the owner**: a brick keeps its number when a version is added (4.2);
+a scenario names an added version's exact release (4.5); one commit,
+proposed into `dev`, completed by us (6); fully supported once a release
+of the game has tested it (4.4); PostgreSQL 19 pinned (4.6); a new brick
+for an outside tool comes with its recipe (4.7).
 
-1. Adding a version does not raise the brick's own version number (4.2).
-2. A scenario names the exact release of an added version (4.5).
-3. One commit, proposed into `dev`, completed by us (6).
-4. Fully supported only once a release of the game has tested it (4.4).
+**Precisions made while planning**, not part of what was approved. They
+wait for the owner's word, with the plan:
 
-**Open: should PostgreSQL 19 be pinned to an exact release, as 13 is?**
-Today its image takes the newest 19 on the day it is built.
+1. A scenario where a monitoring tool is blind on purpose says so in its
+   answer key, or the new hand-over check would forbid it (7).
+2. "Changes nothing under `tools/`", the test of the objective, means no
+   program: pins in test scenarios are data (14, item 6).
+3. `gmctl engine list --newer`, so that somebody notices updates that are
+   not security fixes (4.6).
+4. `health-check` counts as an outside tool without a recipe yet, since it
+   carries check_postgres (4.7).
+5. Between two releases, an updated version of ours stays "by release" on
+   the strength of the brick's test (4.4, 4.6). The alternative is a third
+   state, "updated, awaiting the gate".
+6. Stating why a brick has no recipe, or editing a version file's
+   `proven`, `status` or end of life, does not raise the brick (4.2).
 
-- **Pinned (recommended)**: two machines build the same 19, and the
-  refusal of section 4.5 covers it. A minor update, security fixes
-  included, becomes a change we make.
-- **Not pinned**: updates keep arriving by themselves at each build. Two
-  machines may run different 19s, and nothing says so.
-
-Either fits. If pinned, 19's file names its release like any other. If
-not, its file says it follows the line, a scenario may not name a release
-for it, and the comparison of section 4.5 skips it.
+No other question is left open on what the version does.

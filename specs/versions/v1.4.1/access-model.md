@@ -1,7 +1,7 @@
 # db_audit_gm v1.4.1 — Access model: adding a version of a tool
 
-Status: companion of the [master spec](master-spec.md), awaiting the
-owner's approval with it.
+Status: companion of the [master spec](master-spec.md), approved with it
+on 2026-12-22.
 
 It revises [v1.4's access model](../v1.4/access-model.md), which stays in
 force in everything this document does not change. It states only who may
@@ -40,6 +40,8 @@ The `gm` is an agent acting for the `initiator`.
 | Update the local branch from `main` | on the initiator's word | yes | no | — |
 | Push, or open a request | **no**, unless the initiator gives their word for it | yes, from their fork | no | on the owner's word |
 | Complete a request; set "proven by release" | no | no | no | yes |
+| Replace the pins of a version a release has proven | **no** | no | no | yes, once the brick's version is raised |
+| Let a brick go without a recipe | no | no | no | on the owner's decision, recorded |
 | Merge into `dev`; publish `main` | no | no | no | on the owner's word |
 
 ## 4. When it is refused

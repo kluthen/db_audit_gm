@@ -260,7 +260,7 @@ then left behind in the old clone, and adding it again is the way.
 
 ```yaml
 additions:
-  engines: ">=13,<19"
+  engines: ">=13,<=19"
   line: 1                      # an engine is "15"; 2 for "3.13"
   sources:                     # the names an engine's source.kind may take
     pgdg: {type: apt, url: ..., suite: trixie-pgdg, component: main}
