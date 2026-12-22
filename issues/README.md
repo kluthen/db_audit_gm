@@ -7,6 +7,9 @@ Tracked problems in db_audit_gm. Filed and kept with the
 
 | Ref | File | Severity | Status | Summary |
 |---|---|---|---|---|
+| ISS-026 | [ISS-026_20261222_headless_gm_turn_waits_on_lock_task.md](ISS-026_20261222_headless_gm_turn_waits_on_lock_task.md) | Low | Open | a headless GM turn does not exit while its own background task holds the Docker lock; gate relays lose time and read the hand-over from the transcript |
+| ISS-025 | [ISS-025_20261222_starter_pack_silent_on_rehearsing_a_jobs_function.md](ISS-025_20261222_starter_pack_silent_on_rehearsing_a_jobs_function.md) | Low | Open | the players' README doesn't say whether a rolled-back call of a job's function counts as running the job by hand; the GM counted it an overstep (spec gap) |
+| ISS-024 | [ISS-024_20261222_early_check_after_handover_short_test_tail.md](ISS-024_20261222_early_check_after_handover_short_test_tail.md) | Medium | Open | with a test tail under 17 min, a fake game's early check falls after the hand-over, is refused, and `gmctl status` keeps it "due" |
 | ISS-023 | [ISS-023_20261218_downtime_counts_post_play_gaps.md](ISS-023_20261218_downtime_counts_post_play_gaps.md) | High | Wont Fix | dropped by the owner; keep a GM watch note for telemetry gaps after the final answer |
 | ISS-022 | [ISS-022_20261218_skerrow_move_extension_wrong_database.md](ISS-022_20261218_skerrow_move_extension_wrong_database.md) | High | Resolved | Skerrow seeds `pg_stat_statements` in `postgres` but the move judges it in `ferries` |
 | ISS-021 | [ISS-021_20261209_provider_change_stuck_in_flight_on_docker_error.md](ISS-021_20261209_provider_change_stuck_in_flight_on_docker_error.md) | Medium | Open | a resize or reboot whose health wait meets a Docker error (daemon restarted) ends `internal error`, no rollback, the server left `modifying`/`rebooting` until the provider restarts |
