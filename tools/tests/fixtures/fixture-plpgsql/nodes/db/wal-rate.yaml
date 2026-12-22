@@ -1,0 +1,6 @@
+# The WAL rate of node db (gmctl clean-restart pads a fake game's WAL to a
+# day's worth). Beside the node's seed files, never mapped into it.
+source: >-
+  an estimate, not a measurement: scenarios/tarnbeck-outdoor-campaign/nodes/db/wal-rate.yaml's
+  figure, the same shop's traffic (this fixture adds the two roll-ups on the same node)
+bytes_per_hour: 25418671

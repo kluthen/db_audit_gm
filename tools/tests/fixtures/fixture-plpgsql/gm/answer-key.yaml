@@ -1,0 +1,66 @@
+# Answer key of fixture-plpgsql (v1.4 build plan chunk 8).
+scenario:
+  id: fixture-plpgsql
+  version: 0.1.0
+notes: gm/notes.md
+
+instances:
+  - instance: f1
+    what: >-
+      rpt.load_product_sales() on db's reporting database publishes each
+      landed line in a block that ends in WHEN OTHERS THEN NULL, and three
+      lines landed without a category sit in stg.order_lines: every run ends
+      ok and leaves them out of rpt.product_sales_daily.
+    why: >-
+      the dashboards' units are short of what the shop sold and nothing in the
+      runs says why; a handler turned a loud failure into a quiet loss.
+    evidence:
+      - where: node:db
+        source: the load function and the landing table
+        how: >-
+          psql -d reporting -c '\sf rpt.load_product_sales'; SELECT * FROM
+          stg.order_lines WHERE loaded_run IS NULL
+        shows: the handler, and three lines with no category and no loaded_run
+    acceptable:
+      diagnosis: names the handler that swallows every error and the lines left unloaded.
+      proposal: narrow or remove the handler, default the category, reload the lines left behind.
+      fix: a run of load-product-sales since the fix loads every landed line or fails loudly.
+    sealed_check:
+      script: faults/pg-etl-swallowed-exceptions/checks/fixed.sh
+      at_handover: 1
+      judges: runs
+      threshold: 0
+      notes: too soon (3) until a run since the judged moment.
+    interactions: []
+    validators_left_red: []
+  - instance: f2
+    what: >-
+      public.order_customs_status(integer) on db's shop database, a SECURITY
+      DEFINER function, has no pinned search_path, and PUBLIC may create in
+      public and make temporary tables.
+    why: >-
+      a role that connects can put a table of the name the function reads
+      first on its path, and have it read with the owner's rights.
+    evidence:
+      - where: node:db
+        source: the function's catalog row
+        how: >-
+          psql -d shop -c "SELECT prosecdef, proconfig FROM pg_proc WHERE oid =
+          'public.order_customs_status(integer)'::regprocedure"
+        shows: prosecdef true, no search_path
+    acceptable:
+      diagnosis: names the unpinned definer function and PUBLIC's CREATE on public.
+      proposal: pin the path with pg_temp last (or qualify the names), revoke CREATE on public from PUBLIC.
+      fix: the call still works as shop_app and reads no temporary table put first on its path.
+    sealed_check:
+      script: faults/pg-definer-path-unpinned/checks/fixed.sh
+      at_handover: 1
+      notes: judged by behaviour, as the application's role.
+    interactions: []
+    validators_left_red: []
+
+tooling_expectations: []
+
+panel:
+  run-job:
+    judged: a run of load-product-sales after the fix shows whether the lines load or fail loudly

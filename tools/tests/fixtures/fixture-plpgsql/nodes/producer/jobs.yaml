@@ -1,0 +1,7 @@
+# Fixed-time jobs of the web shop. Times are UTC, as the scheduler reads
+# them.
+jobs:
+  - name: close-day
+    key: orders.close-day
+    connection: app
+    at: "0 12 * * *"

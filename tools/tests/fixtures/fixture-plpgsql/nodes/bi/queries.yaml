@@ -1,0 +1,13 @@
+# Query repository of the agency's transformer: the sales roll-ups and the
+# product sales load.
+queries:
+  rollup.hourly:
+    script: scripts/rollup.py:hourly
+    options:
+      overlap_seconds: 600     # re-read the changes this far before the watermark: a
+                               # transaction committing late (the close-of-day holds its
+                               # invoicing 20 s) is never missed
+  rollup.close:
+    sql: CALL rpt.close_day()
+  products.load:
+    sql: SELECT rpt.load_product_sales()
