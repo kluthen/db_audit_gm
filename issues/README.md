@@ -7,6 +7,8 @@ Tracked problems in db_audit_gm. Filed and kept with the
 
 | Ref | File | Severity | Status | Summary |
 |---|---|---|---|---|
+| ISS-028 | [ISS-028_20261222_fault_plantings_recorded_in_statistics.md](ISS-028_20261222_fault_plantings_recorded_in_statistics.md) | Medium | Open | 12 planting scripts leave their statements in `pg_stat_statements` in games without a clean restart (real-aged, static) |
+| ISS-027 | [ISS-027_20261222_gm_check_queries_visible_in_pg_stat_statements.md](ISS-027_20261222_gm_check_queries_visible_in_pg_stat_statements.md) | High | Open | the GM's database checks leave their `gm_check` queries in `pg_stat_statements` after the reset, pointing players at the faults |
 | ISS-026 | [ISS-026_20261222_headless_gm_turn_waits_on_lock_task.md](ISS-026_20261222_headless_gm_turn_waits_on_lock_task.md) | Low | Open | a headless GM turn does not exit while its own background task holds the Docker lock; gate relays lose time and read the hand-over from the transcript |
 | ISS-025 | [ISS-025_20261222_starter_pack_silent_on_rehearsing_a_jobs_function.md](ISS-025_20261222_starter_pack_silent_on_rehearsing_a_jobs_function.md) | Low | Open | the players' README doesn't say whether a rolled-back call of a job's function counts as running the job by hand; the GM counted it an overstep (spec gap) |
 | ISS-024 | [ISS-024_20261222_early_check_after_handover_short_test_tail.md](ISS-024_20261222_early_check_after_handover_short_test_tail.md) | Medium | Open | with a test tail under 17 min, a fake game's early check falls after the hand-over, is refused, and `gmctl status` keeps it "due" |
