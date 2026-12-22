@@ -513,3 +513,13 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   asserted by the test for the check's statements only; the
   planting's GRANT lines rely on `log_statement` being off. Driver
   commits name their paths from now on.
+- **ETL wording follow-up merged** (1c757b7b, merge 8cb5e64d): the
+  fault's `complaint_template`, `gm.md` and the module-faults overlay's
+  `why` reworded (no match in the shop); four `rollup.py` copies'
+  docstrings neutral (purpose material, tarnbeck, fixture-campaign,
+  and `purpose-watermark-misses-updates`'s planted copy, pairs still
+  byte-equal); the shop domain producer's win-back clause removed
+  (campaign copies kept). The fixture README's hand edit checked by
+  script to carry every complaint and `what`/`why` verbatim (the
+  skill's fill is by hand, so not byte-for-byte). Unit suite 2447 OK
+  on its branch; `publish.py --check-only` clean.
