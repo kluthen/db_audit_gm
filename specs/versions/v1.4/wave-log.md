@@ -468,3 +468,21 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   the sealed check; `v1.4-gfix-handover-leak`); (3), (4) and chunk 8's
   two player-readable comments to a `coding-executor`
   (`v1.4-gfix-fixture-text`). The Docker gate queue waits for both.
+- Owner (2026-12-22): fix defects 7 and 8 in this wave, file issues
+  for 2, 5 and 6. Filed ISS-024 (early check after hand-over with a
+  short test tail, Medium), ISS-025 (rehearsing a job's function, spec
+  gap, Low), ISS-026 (headless GM turn held open by its lock task, Low)
+  (7ca2c942). Defects 7 and 8 dispatched to a `coding-executor`
+  (`v1.4-gfix-feedback-assistant`).
+- **Fixture text fix merged** (6d5fd40b, merge 0a83bc19): issue 1 now
+  reads "some sales lines it has received never show", the answer
+  key's `why` and `gm/notes.md` likewise; `player/README.md` follows
+  bastion 0.11.0 (no login); the fixture's `rollup.py` docstring and
+  the producer comment reworded. Unit suite 2447 OK (25 skipped). Its
+  README lines were edited by hand to mirror the sources: sent on with
+  the follow-up below for regeneration.
+- Follow-up dispatched (`v1.4-gfix-etl-wording`): the same wrong claim
+  at its source (the ETL fault's `complaint_template` and `gm.md`),
+  the purpose's and the campaign's `rollup.py` docstrings, the shop
+  domain producer's win-back comment, and the fixture README
+  regenerated per the skill.
