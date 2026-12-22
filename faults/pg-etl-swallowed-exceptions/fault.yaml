@@ -164,5 +164,6 @@ interactions:
 
 # --- When the fault is known ---------------------------------------------
 complaint_template: >-
-  The product sales on the dashboard are a little short of what the shop
-  says it sold, and nobody can say why. The figures are the agency's.
+  The product sales the dashboards' agency publishes are a little short:
+  some sales lines it has received never show in them, and nobody can say
+  why.

@@ -7,7 +7,10 @@ in a block of its own that ends in `EXCEPTION WHEN OTHERS THEN NULL`.
 category, which `rpt.product_sales_daily` refuses (`category NOT NULL`):
 every night's run ends `ok`, loads what it can, and leaves them unmarked,
 so they are tried and dropped again at each run. The dashboards' units
-stay short of what the shop sold; nothing in the run says why.
+stay short of the lines the landing table has received; nothing in the run
+says why. The planted lines exist only in `stg.order_lines` (no order
+number, no match in the shop), so comparing the published figures with the
+shop's does not show them.
 
 **Writing it into a scenario.**
 - The target node chooses the `plpgsql` option and the purpose's module
