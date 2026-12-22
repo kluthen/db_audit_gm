@@ -94,3 +94,4 @@ that opens an unrecorded session.
 ## Change log
 
 - **2026-12-22**: filed.
+- **2026-12-22**: the owner leaves it for a later version (v1.4 wave 3 gate).

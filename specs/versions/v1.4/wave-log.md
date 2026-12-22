@@ -533,3 +533,5 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   --check-only` clean. Not replayed live.
 - All gate fixes merged; the Docker gate queue starts on 62a5e456+
   (ISS-027's ruling pending with the owner).
+- Owner (2026-12-22): ISS-027 and ISS-028 are left for a later
+  version; not fixed in v1.4.
