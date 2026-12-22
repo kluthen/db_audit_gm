@@ -350,3 +350,6 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   (chunk 8's first stack check; a failure stops chunk 8 for a plan
   revision); chunk 8's setup and G5 render with `--test-tail-floor
   15m`.
+- Chunks 7 (`v1.4-c7-gm-skills-docs`) and 9 (`v1.4-c9-game-assistant`)
+  dispatched side by side to `chunk-builder`s (2026-12-22), briefs
+  from plan v8; chunk 8 waits on chunk 7's merge.
