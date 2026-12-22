@@ -1,6 +1,6 @@
 # v1.4 — Build plan
 
-Status: v8 (2026-12-22): capture W3 recorded in interfaces.md §3 (spec D916, D917): chunk 8's fixture has five nodes and no monitoring, chunk 9 builds to §3.4. v7 (2026-12-21): O383 ruled (a) (spec D914): chunk 7's setup skill turns the exporter's `FUNCTION_STATS` on wherever the function panel is seeded, module or not; chunk 7 no longer waits on O383. v6 (2026-12-21): a domain's module file has two runners (spec D913, master spec 6.2 refined): chunk 7's capture W3 §3.2 adds the setup skill's step for a copied domain's file, and its Scope states both runners; chunk 6's **Files** completed as built. v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
+Status: v9 (2026-12-22): the architect's wave 3 gate review (spec D940, D941): the release play's tail floor is 20m, with a statistics query after its hand-over; `module-faults-test.sh` joins the wave gate and the release gate; **Passes** names the open issues it tolerates; the release notes say what was not tried in a game. v8 (2026-12-22): capture W3 recorded in interfaces.md §3 (spec D916, D917): chunk 8's fixture has five nodes and no monitoring, chunk 9 builds to §3.4. v7 (2026-12-21): O383 ruled (a) (spec D914): chunk 7's setup skill turns the exporter's `FUNCTION_STATS` on wherever the function panel is seeded, module or not; chunk 7 no longer waits on O383. v6 (2026-12-21): a domain's module file has two runners (spec D913, master spec 6.2 refined): chunk 7's capture W3 §3.2 adds the setup skill's step for a copied domain's file, and its Scope states both runners; chunk 6's **Files** completed as built. v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
 [interfaces.md](interfaces.md) §1 (spec D905, D906): G3 done, chunk 4
 depends on G1 only, chunk 1's and chunk 4's **Files** completed; O383
 open for wave 3. v1 (2026-12-09): written from the approved master spec
@@ -178,7 +178,9 @@ wave 3 gate (G5) ──> release gate
   minutes: the full unit suite and the scheduler's; `sh -n`, `perl -c`,
   `py_compile` over every file of their kind; the wave's brick builds
   and stack tests; `fault-engines-test.sh` (on 19, and on 13 for the
-  faults that claim it); v1.1's managed, provider and request stack
+  faults that claim it); `module-faults-test.sh` from wave 2 on (the
+  module faults' four states, master spec 17 item 4; no statement left
+  by the definer fault, D939); v1.1's managed, provider and request stack
   tests and `provider-faults-test.sh` from wave 1 on (the image
   changes there); v1.2's panel stack test; `smoke-fake-aging.sh` from
   wave 2 on (the fill's cover meets the module's routines); the
@@ -651,20 +653,56 @@ minutes; no real aging (master spec 17 item 7).
    the full unit suite and the scheduler's; `sh -n`, `perl -c`,
    `py_compile` over every file; every brick's stack test (never across
    03:30 UTC); v1.1's managed, provider and request stack tests,
-   `provider-faults-test.sh`, `fault-engines-test.sh`, v1.2's panel
-   stack test; `smoke-fake-aging.sh`, `smoke-monitoring.sh`; the regression smoke on
+   `provider-faults-test.sh`, `fault-engines-test.sh`,
+   `module-faults-test.sh` (17 item 4, and D939's "no statement left"),
+   v1.2's panel stack test; `smoke-fake-aging.sh`, `smoke-monitoring.sh`; the regression smoke on
    `bookshop-new-server`. A failure is fixed on `v1.4-rg` and its check
    rerun.
 3. **The release play**: `fixture-plpgsql` on the rebuilt images,
    fake-aged, set up, handed over and evaluated by the GM agent, played
    by a player agent as G5's, under 30 minutes, with feedback. A
-   tooling defect is fixed on `v1.4-rg` and the play rerun.
-4. **Release notes** on [v1.4's page](README.md).
+   tooling defect is fixed on `v1.4-rg` and the play rerun, unless
+   **Passes** tolerates it. Two differences from G5 (spec D940):
+   - **The tail's floor is 20m** (`--test-tail-floor 20m`; G5 used
+     15m), so the early check, due at the restart + 17 minutes, runs
+     before the hand-over (ISS-024). Start the setup between about H-30
+     and H-23, so that it stays near 30 minutes. That window is
+     arithmetic from chunk 8's and G5's times: no setup has been run
+     with this floor yet.
+   - **After the hand-over, before the player starts**, one query on
+     `db`, as `postgres` in the database `postgres`, shows that the
+     definer fault's check left nothing (D939). It returns no row. Its
+     session is unrecorded too
+     (`PGOPTIONS='-c pg_stat_statements.track=none -c log_statement=none
+     -c log_min_duration_statement=-1'`), or the players could read it:
+
+     ```sql
+     SELECT left(query, 100) FROM pg_stat_statements
+      WHERE userid = 'shop_app'::regrole
+        AND query ~* 'order_customs_status|(temp table|into|on) customs_';
+     ```
+
+     The shop's own load runs as `shop_app` as well: its other rows are
+     expected, and so are `gm_check`'s (ISS-027).
+4. **Release notes** on [v1.4's page](README.md). They name the open
+   issues **Passes** tolerates, and say that the exporter reading a
+   customer's database for the function panel (D917: `FUNCTION_STATS=on`
+   with `DATA_SOURCE_URI` on that database, its `pg_hba.conf` line, the
+   extension created there) has not been tried in a game: the
+   exporter's stack test reads function series from the database
+   `postgres` only, and no scenario or fixture uses the recipe (D941).
 5. **`publish-main`** from the release commit, and the tag `v1.4`, on
    the owner's word (G6); the push likewise.
 
 **Passes** when steps 1 and 2 are green, the release play reaches its
 hand-over with both faults present at the hand-over check and ends in
 a final answer the GM evaluates with checks agreeing with the live
-system, and no tooling defect stands. The player agent's score is not
-the criterion.
+system, step 3's query returns no row, and no tooling defect stands
+but these open issues:
+
+| Tolerated | What | On whose word |
+|---|---|---|
+| ISS-027, ISS-028 | the GM's checks', and most plantings', statements in the statistics | the owner, 2026-12-22: left for a later version |
+| ISS-024, ISS-025, ISS-026 | the early check under a short test tail; the starter pack silent on rehearsing a job's function; a headless GM turn held open by its lock task | filed on the owner's word at wave 3's gate; their deferral **awaits the owner's confirmation** (wave 3's report). One the owner doesn't defer is fixed before the gate passes |
+
+The player agent's score is not the criterion.

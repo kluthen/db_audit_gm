@@ -1,6 +1,10 @@
 # v1.4 — Interfaces (captures W1 to W3)
 
-Status: v7 (2026-12-22): §2.4 states the definer fault as fixed at G5
+Status: v8 (2026-12-22): §3.4 gains the *A definer function* text added
+at wave 3's gate (b4f25506); §3.3 gives the release play's tail floor,
+20m (spec D940); §3.2 says its exporter recipe is untried in a game
+(spec D941).
+v7 (2026-12-22): §2.4 states the definer fault as fixed at G5
 (spec D939): its check's and planting's sessions are unrecorded, by a
 `SET` grant to `gm_check`.
 v6 (2026-12-22): capture W3 (§3) recorded at wave 3's start, before any code (spec D916, D917); chunks 7, 8 and 9 build to it.
@@ -902,6 +906,9 @@ or not:
     exporter's statements collector reads the database it connects to.
 - A scenario may keep `postgres` and accept that panel 6 never shows the
   customer's functions; `gm/notes.md` then says so.
+- **Not tried in a game yet** (spec D941): no scenario or fixture points
+  its exporter at a customer's database. The first that does checks at
+  its setup that panel 6 draws once `track_functions` is on.
 
 **In Setup**: step 2 checks the copy both ways (a node choosing the
 option has every module file that applies; a node without it has none),
@@ -961,8 +968,10 @@ fill runs the module job at least once with the bad lines there.
 `service-times.yaml` has every key of `producer`, `bi` and `consumer`,
 and `nodes/db/wal-rate.yaml` exists; they may be estimates, as
 `fixture-move-in`'s, their `source:` saying so. The chunk's setup and G5
-render with `--test-tail-floor 15m`, as `smoke-fake-aging.sh`: the tail's
-floor is otherwise an hour, past the 30 minutes.
+rendered with `--test-tail-floor 15m`, as `smoke-fake-aging.sh`: the
+tail's floor is otherwise an hour, past the 30 minutes. The release play
+renders with `20m` (spec D940): the early check is due at the restart
++ 17 minutes, which 15m puts after the hand-over (ISS-024).
 
 ### 3.4 The game assistant's texts (chunk 9)
 
@@ -989,6 +998,17 @@ them.
     current definition first (`\sf`, or `pg_get_functiondef()`), check
     the draft with plpgsql_check where they have created it, and see the
     application's call still work."
+  - *A definer function* (`SECURITY DEFINER`; added at wave 3's gate,
+    b4f25506): "It runs with its owner's rights, so its signature and
+    grants are attack surface, and your draft never leaves one open. If
+    it doesn't need those rights, drop `SECURITY DEFINER` and say why
+    the caller's rights are enough. If it does, keep it and say why, and
+    in the same draft pin its path (`SET search_path = pg_catalog,
+    <schema>, pg_temp`: `pg_catalog` first, `pg_temp` last, and no
+    schema an untrusted role can create in), qualify every name with its
+    schema, and review who may execute it: the query that shows its
+    grants, then `REVOKE EXECUTE ... FROM PUBLIC` and a `GRANT` to the
+    roles that call it."
   - *A value in the body*: "Never copy a hard-coded value into a draft:
     write a placeholder, and say that a credential in a body is readable
     by every role that can connect."

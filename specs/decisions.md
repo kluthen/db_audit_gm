@@ -1714,3 +1714,17 @@ Take the next number from `doc-ids`; no ID is reused.
   `gm_check` `SET` on the ten recording parameters, seen in
   `pg_parameter_acl`; revoked, the check exits 2. Now in:
   [v1.4 interfaces](versions/v1.4/interfaces.md) §2.4.
+- **D940 (2026-12-22, spec-writer for the wave driver, the architect's
+  wave 3 gate review): the release play's tail floor is 20m, and the
+  release gate names the open issues it tolerates.** At 15m the early
+  check always falls after the hand-over (ISS-024). `module-faults-test.sh`
+  joins both gates, and a query after the hand-over checks D939.
+  ISS-024 to ISS-026 stay subject to the owner's confirmation. Now in:
+  [v1.4 build plan](versions/v1.4/build-plan.md), "Release gate".
+- **D941 (2026-12-22, spec-writer for the wave driver, the architect's
+  wave 3 gate review): D917's exporter recipe ships untried in a game,
+  and the release notes say so.** A probe would need an exporter,
+  Prometheus and Grafana beside a fixture kept without monitoring; the
+  first scenario to use the recipe checks it at its setup. Now in:
+  [v1.4 build plan](versions/v1.4/build-plan.md), "Release gate" step 4,
+  [v1.4 interfaces](versions/v1.4/interfaces.md) §3.2.
