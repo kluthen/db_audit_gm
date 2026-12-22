@@ -329,3 +329,24 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   ETL fault parameters (`node`, `database`, `runner`, `pg_hba` for
   `gm_check`, D912). Run 7 and 9 side by side, then 8. G5 (the play)
   is wave 3's gate; G4 per wave if an image is rebuilt; G6 at release.
+
+## Wave 3 (chunks 7, 8, 9) — started 2026-12-22
+
+- Wave 2 merged into `dev` a77d4c7d and pushed (owner: "merge push
+  and proceed on next wave"). Wave branch `v1.4-w3` cut from `dev`
+  a77d4c7d, worktree `/home/bastien/work/db_audit_gm-wt/v1.4-w3`.
+  κ = 2. Driven in the same session as wave 2, on the owner's word.
+- No documentalist preflight (no intent record).
+- Capture W3 (`interfaces.md` §3): dispatched to `spec-writer`, with
+  D912 (ETL fault parameters), D913 (copied domain's module file),
+  D914 (`FUNCTION_STATS` wherever panels 6–7 are seeded).
+- Capture W3 committed c364bc25 (plan v8): D916 (the GM's module
+  steps, the document's module line, the assistant's texts), D917
+  (with `FUNCTION_STATS` on, the exporter reads the customer's
+  database; the fixture carries no monitoring). Fixture: five nodes
+  (`bastion`, `db`, `producer`, `bi`, `consumer`); ETL fault writes
+  `node: db`, `runner: bi`, `database` left at its default. No
+  O-question. To watch: `db`'s foreign server connecting to itself
+  (chunk 8's first stack check; a failure stops chunk 8 for a plan
+  revision); chunk 8's setup and G5 render with `--test-tail-floor
+  15m`.
