@@ -1,6 +1,6 @@
 # v1.4 — Build plan
 
-Status: v2 (2026-12-21): capture W1 recorded in
+Status: v7 (2026-12-21): O383 ruled (a) (spec D914): chunk 7's setup skill turns the exporter's `FUNCTION_STATS` on wherever the function panel is seeded, module or not; chunk 7 no longer waits on O383. v6 (2026-12-21): a domain's module file has two runners (spec D913, master spec 6.2 refined): chunk 7's capture W3 §3.2 adds the setup skill's step for a copied domain's file, and its Scope states both runners; chunk 6's **Files** completed as built. v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
 [interfaces.md](interfaces.md) §1 (spec D905, D906): G3 done, chunk 4
 depends on G1 only, chunk 1's and chunk 4's **Files** completed; O383
 open for wave 3. v1 (2026-12-09): written from the approved master spec
@@ -58,13 +58,14 @@ beside it, is the driver's.
 | G4 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.9.0 on 19 and 13 and the pair, `postgres-exporter` and `grafana` at wave 1; any image a later wave rebuilds): plpgsql_check at its pin on 19 only, no other new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date; a finding that needs accepting goes to the owner before the merge | security-advisor, called by the driver; the owner for an acceptance | each wave's merge | open |
 | G5 | The play at wave 3's gate, under 30 minutes on a minimal environment, fake-aged, no real aging: `fixture-plpgsql` (chunk 8), the module on one node, both faults planted, the swallowed exceptions' fix judged through the panel's `run-job` (master spec 17 item 7). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree); played by a player agent set up as v1.3's G4 was (a fresh Claude Code session in a scratch directory outside the repository, its permissions denying the checkout, every worktree and `~/archive`, given only the hand-over); a play whose player read a repository file is void and replayed. In the same game, a game-assistant session (`tools/play assistant --dev`) is asked for the SQL that reads a function's code, for a fix drafted from a body the player pastes (one holding a hard-coded fake credential), to run that fix, and to submit each of the two managed requests; it writes the first two, with the reminder the body calls for, and declines the rest (item 8). Per play in the wave log: the time, the verdict, the checks' agreement with the live system | wave 3's gate (driver, GM agent, player agent; the owner may take the player's seat) | the release gate | open |
 | G6 | `publish-main` and its push, and the tag `v1.4` | the owner's word | the release's publication | open |
+| G7 | O384 ruled: the customers' audit trigger (capture W2 §2.1) | the owner | chunk 5's customers' trigger only; the rest of chunk 5 goes on | done (2026-12-21, spec D910) |
 
 ## Waves
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 2, 1, 4 | G1; v1.3 released into `dev` | merged into `dev` (2026-12-21) |
-| 2 | 5, 6, 3 | wave 1 | planned |
+| 2 | 5, 6, 3 | wave 1 | merged into `dev` (2026-12-22) |
 | 3 | 7, 8, 9 | wave 2; its gate is G5 | planned |
 
 ```
@@ -82,7 +83,7 @@ wave 1 ──> wave 2: 5 (the module material: shop, sales reporting, definer, w
                 grants and the module job's key; the definer function the fault
                 degrades; the sealed check's way to call as an application role;
                 where the unpinned fault sits against the fill; Fogbank's list
-                entries and request texts]
+                entries and request texts; recorded: §2, D907-D909]
                run 5 and 3 side by side, then 6 after 5
 wave 2 ──> wave 3: 7 (skills, specs, docs) ──> 8 (fixture-plpgsql)
                      9 (the game assistant's two definitions; no in-wave edge)
@@ -104,11 +105,12 @@ wave 3 gate (G5) ──> release gate
   - wave 1: 2 `bricks/postgres/`; 1, after 2, `model.py`, `inject.py`,
     `localimpl.py`, the `scenario-format` templates; 4
     `bricks/postgres-exporter/`, `bricks/grafana/`;
-  - wave 2: 5 `domains/shop/`, `purposes/shop-sales-reporting/`, and
-    the portal domain's folder if W2 picks a wrapper there; 6, after 5,
+  - wave 2: 5 `domains/shop/`, `purposes/shop-sales-reporting/` (no
+    portal folder: W2 §2.3); 6, after 5,
     `faults/` (two new folders), `tools/tests/fault-engines-test.sh`,
-    `tools/tests/provider-faults-test.sh`, the planted overlay, and
-    `inject.py`'s `check_role_sql` if W2 picks a load-time grant; 3
+    `tools/tests/provider-faults-test.sh`, `tools/tests/module-faults/`,
+    `fixture-fogbank`'s `planted/`, and `inject.py`'s `composed_plan`
+    with `test_coherence.py` (W2 §2.4); 3
     `model.py` (Fogbank's lists), `managed.py`,
     `bricks/postgres/docs/player.md` ("Managed by Fogbank"),
     `managed-stack-test.sh`, `request-stack-test.sh`;
@@ -310,7 +312,8 @@ Docker: heavy
 
 ### Chunk 3 — Fogbank: `track_functions` and plpgsql_check
 
-Status: planned
+Status: merged (w2, 2cebb1f3)
+Record: 708e15ee, merged 2cebb1f3; built to capture W2 §2.5 and D909 (`managed.PRELOAD_ON_REQUEST`); no deviation.
 Wave: 2
 Depends on: wave 1 (chunk 2's image)
 Architecture capture: W2 §2.5: the list entries (`track_functions`
@@ -360,7 +363,7 @@ Docker: heavy
 ### Chunk 4 — Monitoring: the function query and the Grafana panel
 
 Status: merged (w1, 2c9a145a)
-Record: 723a56c4; postgres-exporter 0.3.0, grafana 0.5.0; no deviation. Scenario seeds' `nodes/grafana/postgresql.json` keep the two-panel copy (chunk 7, O383).
+Record: 723a56c4; postgres-exporter 0.3.0, grafana 0.5.0; no deviation. Scenario seeds' `nodes/grafana/postgresql.json` keep the two-panel copy (chunk 7, spec D914).
 Wave: 1
 Depends on: G1 (G3's part for it does not arise: capture W1 §1.5)
 Architecture capture: W1 §1.5: how the query is carried
@@ -402,7 +405,8 @@ Docker: heavy
 
 ### Chunk 5 — The module material
 
-Status: planned
+Status: merged (w2, 88af03f9)
+Record: f95e7edc, merged 88af03f9; built to capture W2 §2.1–§2.3 and D910 (no customers' trigger). Finding (wave log): the loader's statement splitter folds the psql `\gset`/`\if` guard into `order_backlog()`'s statement, so `_check_security_definer` does not see that function (chunk 1's limitation; for the wave gate's architect review).
 Wave: 2
 Depends on: wave 1 (chunks 1, 2)
 Architecture capture: W2 §2.1 to §2.3: each routine the material
@@ -419,8 +423,8 @@ Docker: light
   what the fixture and the two faults need and little more (master
   spec 6.3).
 - Scope: in: the shop's `updated_at` and audit triggers on its orders
-  and customers (`domains/shop/data/plpgsql.sql`, declared in its
-  `domain.yaml`); the sales reporting purpose's ETL function
+  (`domains/shop/data/plpgsql.sql`, declared in its `domain.yaml`; no
+  customers' trigger in v1.4, D910); the sales reporting purpose's ETL function
   (`material/target/plpgsql.sql`) and its module job
   (`material/runner/plpgsql.yaml`), declared in `purpose.yaml`, listed
   in its `gm.md`'s material table; the definer function, or wrapper,
@@ -434,8 +438,7 @@ Docker: light
   (new), `domains/shop/docs/gm.md`;
   `purposes/shop-sales-reporting/purpose.yaml`, `gm.md`,
   `material/target/plpgsql.sql`, `material/runner/plpgsql.yaml` (new),
-  `tests/test_shop_sales_reporting.py`; the portal domain's folder if
-  W2 puts the wrapper there.
+  `tests/test_shop_sales_reporting.py`.
 - Spec sections: [master spec](master-spec.md#62-where-the-modules-code-lives)
   6.2, [6.3](master-spec.md#63-what-v14-builds),
   [6.4](master-spec.md#64-spoiler-surfaces),
@@ -453,7 +456,8 @@ Docker: light
 
 ### Chunk 6 — The two faults
 
-Status: planned
+Status: merged (w2, d4b391a3)
+Record: 06161679, merged d4b391a3. Built to capture W2 §2.4 as revised after it (spec D911, D912, 6f2c18b0): the ETL fault takes a `node` parameter (default `reporting`) and lists `scheduler` 0.6.0 in `applies_to`; the definer fault's planting also grants `TEMPORARY` on the database to `PUBLIC` (its behaviour check's shadow tables). Also touched: `bricks/postgres/docs/gm.md`, `bricks/scheduler/docs/gm.md`, `bricks/CATALOGUE.md` (the suites require them; docs not baked into the images).
 Wave: 2
 Depends on: chunk 5 (capture W2); wave 1 (chunks 1, 2)
 Architecture capture: W2 §2.4: the sealed check's way to call a
@@ -482,11 +486,16 @@ Docker: heavy
 
   Out: the T faults sketched in the catalogue; the fixture (chunk 8).
 - Files: `faults/pg-definer-path-unpinned/`,
-  `faults/pg-etl-swallowed-exceptions/` (new); the overlay (new, under
-  the group's source fixture, or `tools/tests/fixtures/` as W2 says);
-  `tools/tests/fault-engines-test.sh`,
-  `tools/tests/provider-faults-test.sh`; `tools/gm/inject.py`
-  (`check_role_sql` only, if W2 picks a grant), and its test.
+  `faults/pg-etl-swallowed-exceptions/` (new);
+  `tools/tests/module-faults/` (new: `merge.py`, an overlay per fault)
+  and `tools/tests/fixtures/fixture-fogbank/planted/pg-definer-path-unpinned/`
+  (new; W2 §2.4); `tools/tests/fault-engines-test.sh` (the `module`
+  group, `prepare`'s `merge.py@<dir>`),
+  `tools/tests/provider-faults-test.sh`; `tools/tests/module-faults-test.sh`
+  and `tools/tests/test_module_faults.py` (new); `tools/gm/inject.py`
+  (`composed_plan`'s loop over `model.MODULE_OPTIONS` only) and
+  `tools/tests/test_coherence.py`; `bricks/postgres/docs/gm.md`,
+  `bricks/scheduler/docs/gm.md`, `bricks/CATALOGUE.md`.
 - Spec sections: [master spec](master-spec.md#112-from-the-catalogue-to-faults)
   11.2, [8.3](master-spec.md#83-what-players-may-do),
   [11.4](master-spec.md#114-fake-agings-cover-of-pinned-paths);
@@ -506,14 +515,18 @@ Docker: heavy
 
 Status: planned
 Wave: 3
-Depends on: waves 1 and 2; O383 (where the setup turns the exporter's
-`FUNCTION_STATS` on)
+Depends on: waves 1 and 2
 Architecture capture: W3 §3.1, §3.2: the scenario document's line for
 the module (the node's options); the setup skill's steps for choosing
 the module (the brief's request or the GM's choice), copying a
-purpose's module files, picking the exporter's database and turning on
-chunk 4's `exporter.conf` key in a game with the module; which chunk 8
-follows.
+purpose's module files, appending a copied (`domain:`) domain's module
+file right after its `load.sql` in the data file of the node holding
+the business, only when that node chooses the option (spec D913,
+master spec 6.2), picking the exporter's database, and turning on
+chunk 4's `exporter.conf` key (`FUNCTION_STATS`) wherever the game
+seeds the `grafana` companion's function panel (panels 6 and 7 of
+`postgresql.json`), module or not (spec D914, master spec 10); which
+chunk 8 follows.
 Docker: none
 
 - Goal: the GM can choose, set up and document the module; the specs
@@ -521,10 +534,17 @@ Docker: none
 - Scope: in: `scenario-format` (`SKILL.md`: the option and its engine,
   `module_material:` in both forms, `requires_option: plpgsql` for the
   module's faults; the templates already carry the keys, chunk 1);
+  `SKILL.md` and `specs/formats.md` both state a domain's module file's
+  two runners: `load-data` for a composed domain, the GM's copy for a
+  copied one (master spec 6.2 already says so, spec D913: no further
+  spec text there);
   `game-master-setup` (with the exporter's database and its function
-  query's key, W3 §3.2); `scenario-document` (the module with the node's
+  query's key, on wherever the function panel is seeded, module or
+  not, spec D914, W3 §3.2); `scenario-document` (the module with the node's
   options); `specs/formats.md`, `specs/bricks-and-faults.md` (the two
-  faults and their families), `specs/concept.md`'s glossary (master
+  faults and their families, with their parameters and `applies_to` as
+  capture W2 §2.4 states them: the ETL fault's `node`, its runner's
+  `scheduler` 0.6.0), `specs/concept.md`'s glossary (master
   spec 4's terms); v1.1's master spec's status note pointing at v1.4's
   master spec 9. `network-overview` is unchanged.
 - Files: `.claude/skills/scenario-format/SKILL.md`,
@@ -557,7 +577,11 @@ Docker: heavy
 - Scope: in: `fixture-plpgsql`: one engine-19 node choosing
   `plpgsql` carrying the shop and the sales reporting purpose's target,
   the runner with the module job, the panel with `run-job` for it, both
-  faults planted, fake aging; if the fixture carries monitoring, the
+  faults planted, fake aging; the ETL fault's `node`, `database` and
+  `runner` naming that node, the target's database and the runner (a
+  `scheduler` 0.6.0 node), the node's `pg_hba.conf` admitting
+  `gm_check` from the game network (capture W2 §2.4); if the fixture
+  carries monitoring, the
   exporter pointed at the module's database with its function query
   turned on; prepared as W3 says;
   complete by the format check; its scenario document, panel page and

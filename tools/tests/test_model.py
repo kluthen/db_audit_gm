@@ -4603,6 +4603,15 @@ class TestDomainV05Refusals(V05ComposedTest):
                             "DEFINER without SET search_path")
         self.assertNotIn("FUNCTION d", text)
 
+    def test_security_definer_behind_a_meta_command(self):
+        """A psql meta-command line without a `;` ends its statement: the
+        routine behind `\\if` is still seen."""
+        self.write("data/load.sql", (
+            "SELECT true AS x \\gset\n\\if :x\nCREATE FUNCTION e() RETURNS int LANGUAGE sql\n"
+            "SECURITY DEFINER AS $$ SELECT 1 $$;\n\\endif\n"))
+        self.assertIn("domains/fx-clinic/data/load.sql: line 3: FUNCTION e: SECURITY DEFINER "
+                      "without SET search_path", self.domain_problems())
+
     def test_in_a_partner_data_file(self):
         self.write("producers/partners/xlab/data.sql",
                    "CREATE FUNCTION xlab.f() RETURNS int LANGUAGE sql SECURITY DEFINER "
@@ -4636,7 +4645,7 @@ class TestDomainV05Refusals(V05ComposedTest):
         text = self.domain_problems()
         self.assertProblems(text, f"{rel}:1: SELECT cron.schedule('a', '0 3 * * *', 'SELECT 1'): "
                             "a cron.sql holds SELECT cron.schedule_in_database(...) calls only",
-                            f"{rel}:2: \\connect clinic SELECT cron.schedule_in_database",
+                            f"{rel}:2: \\connect clinic: a cron.sql holds",
                             f"{rel}:4: DELETE FROM cron.job: a cron.sql holds")
         self.write("data/cron.sql", "-- nothing\n")
         self.assertIn(f"{rel}: schedules no job", self.domain_problems())
@@ -4650,6 +4659,39 @@ class TestDomainV05Refusals(V05ComposedTest):
                       "partners' database (a coherence check's reads), never a domain (W2 item "
                       "0)", text)
         self.assertNotIn("is not the folder name", text)
+
+
+class TestSqlStatements(unittest.TestCase):
+    """The SQL splitter: `;` and psql meta-command lines end a statement."""
+
+    def test_meta_commands_are_statements_of_their_own(self):
+        got = model.sql_statements("SELECT 1 \\gset\n\\if :x\nSELECT 2;\n\\endif\n")
+        self.assertEqual([(n, s.strip()) for n, s in got],
+                         [(1, "SELECT 1"), (1, "\\gset"), (2, "\\if :x"), (3, "SELECT 2"),
+                          (4, "\\endif")])
+
+    def test_backslash_in_a_string_or_a_body_does_not_split(self):
+        text = "SELECT E'a\\nb', 'c\\d';\nCREATE FUNCTION f() RETURNS text AS $$ \\if x $$;\n" \
+               "-- \\if\nSELECT 3 /* \\if */;\n"
+        got = model.sql_statements(text)
+        self.assertEqual(len(got), 3)
+        self.assertTrue(all("\\if" not in s or s.startswith("SELECT E") or "$body$" in s
+                            for _, s in got))
+        self.assertEqual([n for n, _ in got], [1, 2, 4])
+
+    def test_shop_order_backlog_is_a_routine_statement(self):
+        text = (REPO_ROOT / "domains/shop/data/plpgsql.sql").read_text()
+        names = [m.group(2) for _, s in model.sql_statements(text)
+                 if (m := model._ROUTINE_RE.match(s))]
+        self.assertIn("public.order_backlog", names)
+
+    def test_cron_file_refuses_a_meta_command(self):
+        problems = model.check_cron_file(
+            "\\if :x\nSELECT cron.schedule_in_database('a', '* * * * *', 'SELECT 1', 'd');\n"
+            "\\endif\n", "cron.sql")
+        self.assertEqual(len(problems), 2)
+        self.assertIn("cron.sql:1: \\if :x: a cron.sql holds", problems[0])
+        self.assertIn("cron.sql:3: \\endif", problems[1])
 
 
 class TestPartKeys(unittest.TestCase):
@@ -6663,7 +6705,7 @@ class TestParameterSetRefusals(FogbankCopyTest):
     def test_preload_libraries(self):
         self.parameter_set("pending", shared_preload_libraries="pg_stat_statements, timescaledb")
         self.assertRefused(f"{self.P}.pending.shared_preload_libraries: timescaledb is not one "
-                           "of pg_stat_statements, pgaudit, auto_explain")
+                           "of pg_stat_statements, pgaudit, auto_explain, plpgsql_check")
 
     def test_pg_cron_refused_as_an_extension_a_preload_and_its_settings(self):
         # master spec 7.5, 14 item 5 (spec D689, D690)
@@ -6672,9 +6714,31 @@ class TestParameterSetRefusals(FogbankCopyTest):
                            **{"cron.enable_superuser_jobs": "on", "cron.log_run": "off"})
         self.assertRefused("nodes[db].provider.extensions: pg_cron is not on the allowlist",
                            f"{self.P}.set.shared_preload_libraries: pg_cron is not one of "
-                           "pg_stat_statements, pgaudit, auto_explain",
+                           "pg_stat_statements, pgaudit, auto_explain, plpgsql_check",
                            f"{self.P}.set.cron.enable_superuser_jobs: not modifiable",
                            f"{self.P}.set.cron.log_run: not modifiable")
+
+    def test_track_functions_modifiable(self):
+        # v1.4 capture W2 §2.5
+        self.parameter_set("set", track_functions="pl")
+        self.load()
+
+    def test_plpgsql_check_settings_need_the_extension_or_its_preload(self):
+        self.parameter_set("set", **{"plpgsql_check.profiler": "on"})
+        self.assertRefused(f"{self.P}.set.plpgsql_check.profiler: not modifiable")
+        self.provider("db", extensions=["pg_stat_statements", "plpgsql_check"])
+        self.load()
+
+    def test_plpgsql_check_on_the_extension_allowlist(self):
+        self.provider("db", extensions=["pg_stat_statements", "plpgsql_check"])
+        self.load()
+
+    def test_the_plpgsql_option_loads_on_a_managed_db_node(self):
+        # the wave-1 architect's note: engine 19, a managed-db server
+        def edit(d):
+            self.node(d, "db").setdefault("options", []).append("plpgsql")
+        self.scenario_yaml(edit)
+        self.assertIn("plpgsql", self.load().node("db")["options"])
 
     def test_extensions_on_the_allowlist(self):
         self.provider("db", extensions=["pg_stat_statements", "plpython3u"])

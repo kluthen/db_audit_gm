@@ -1,0 +1,12 @@
+# Overlay of the campaign for pg-etl-swallowed-exceptions (v1.4 build plan
+# chunk 6), merged by merge.py: the product sales load on reporting, whose
+# runner is bi. Hidden. Never read by the loader.
+fault_instances:
+  - id: m1
+    fault:
+      id: pg-etl-swallowed-exceptions
+      version: 0.1.0
+    node: reporting
+    parameters:
+      runner: bi
+    visibility: hidden

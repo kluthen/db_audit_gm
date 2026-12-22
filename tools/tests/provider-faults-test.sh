@@ -27,6 +27,13 @@
 #     types (master spec 6.3; spec D718);
 #   - once the hour of db's resize has closed and its record is in the
 #     usage file: f3 fixed;
+# and, v1.4 (build plan chunk 6; master spec 11.2), f5 pg-definer-path-unpinned
+# planted on db, the managed server, through the fixture's planted/merge.py
+# (its overlay gives db the plpgsql option and the shop's database, the
+# domain's schema and module file written into the copy's data/db.sql):
+# present; ALTER FUNCTION ... SET search_path = '' (the application's call
+# then fails as shop_app): still present; the path pinned with pg_temp last:
+# fixed;
 # then teardown, which leaves nothing labelled. f1 and f4 stay the
 # fixture's own, never planted and never checked here.
 #
@@ -106,6 +113,14 @@ trap 'exit 130' INT TERM
 
 # --- the copy: fixture-fogbank, export added, f2 and f3 swapped --------------
 cp -R "$REPO/tools/tests/fixtures/fixture-fogbank" "$SCN"
+python3 "$SCN/planted/merge.py" "$SCN" pg-definer-path-unpinned
+rm -rf "${SCN:?}/planted"
+mkdir -p "$SCN/data"
+{
+    cat "$REPO/domains/shop/data/schema.sql"
+    printf '\\connect shop\n'
+    cat "$REPO/domains/shop/data/plpgsql.sql"
+} > "$SCN/data/db.sql"
 mkdir -p "$SCN/nodes/export"
 cp -R "$REPO/tools/tests/fixtures/fogbank-export/." "$SCN/nodes/export/"
 rm -f "$SCN/nodes/export/node.yaml"
@@ -250,6 +265,16 @@ $GMCTL inject "$SCN" --playground "$PG" >/dev/null; same "inject" 0 "$?"
 
 same "planted: f2 capacity-undersized-server present" present "$(verdict f2)"
 same "planted: f3 cost-oversized-server present" present "$(verdict f3)"
+same "planted: f5 pg-definer-path-unpinned present, on the managed server" present "$(verdict f5)"
+
+# --- f5: a fix that breaks the call, then the fix -----------------------------
+shop_sql() {   # shop_sql <statement>: as postgres on db, in the shop database
+    printf 'runuser -u postgres -- psql -X -q -v ON_ERROR_STOP=1 -d shop -c "%s"\n' "$1" | on_node db root
+}
+shop_sql "ALTER FUNCTION public.order_customs_status(integer) SET search_path = ''"
+same "f5: a path set to nothing breaks the call: still present" present "$(verdict f5)"
+shop_sql "ALTER FUNCTION public.order_customs_status(integer) SET search_path = public, pg_temp"
+same "f5: the path pinned with pg_temp last: fixed" fixed "$(verdict f5)"
 
 # --- f3: db downsized to its target ------------------------------------------
 info "f3's resolution: db resized to mem.s"

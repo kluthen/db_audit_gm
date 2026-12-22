@@ -323,8 +323,17 @@ reach over SSH; on a managed server, this section applies instead.
 - **Logs**: `select * from pg_ls_logdir();` lists the server's log files;
   the console and `fogbank logs` list and download them to your home on
   the bastion, where pgBadger runs.
+- **Function statistics**: `track_functions` (`none`, `pl` or `all`) is a
+  setting of the server's parameter set. `admin` cannot `SET` it, as it is
+  a superuser setting: change it in the console or with the `fogbank`
+  command, and `pg_stat_user_functions` fills.
 - **Extensions**: the trusted ones as a database's owner; the others
-  only through the provider's "enable extension", from its list.
+  only through the provider's "enable extension", from its list, where
+  `plpgsql_check` is. Enabling it creates it in the database at once; its
+  profiler is a library to preload: ask for it in the parameter set
+  (`shared_preload_libraries`), and the server shows **pending reboot**
+  until you reboot it. Its `plpgsql_check.*` settings join the parameter
+  set once it is enabled or preloaded.
 - **Jobs**: no cron daemon. `pg_cron`, where the provider offers it, once
   enabled.
 - **`pg_hba.conf`** is the provider's.

@@ -209,16 +209,28 @@ domain or purpose that carries module material declares it with a new
 optional key, `module_material:`, in the form its other material
 already takes.
 
-**A domain** (`domain.yaml`, loaded by the domain loader):
+**A domain** (`domain.yaml`):
 
 ```yaml
 module_material:
   plpgsql: data/plpgsql.sql      # run after the schema, the load and the derivation
 ```
 
-- The file runs on a node only when that node chooses the option,
-  after the domain's own schema, load and derivation, under the same
-  contract as its `load:` file.
+- The file runs only on a node that chooses the option, after the
+  domain's own schema and load, under the same contract as its `load:`
+  file. Who runs it depends on how the scenario takes the domain
+  (D913):
+  - **composed** (`domains:`): `gmctl load-data` runs it after the
+    derivations, on a node choosing the option;
+  - **copied** (`domain:`, the domain's files copied into the scenario
+    at design time): the GM appends it right after the domain's
+    `load.sql` in the data file of the node holding the business, and
+    only when that node chooses the option. It has no `\connect` of its
+    own: it relies on the session `load.sql` left in the domain's
+    database.
+- The loader checks the file statically either way; for a copied
+  domain, its placement and "without the option nothing lands" rest on
+  the GM's copy.
 
 **A purpose** (`purpose.yaml`) has no loader: its material sits per
 part under `material/<part>/`, and the GM copies it into each part's
@@ -265,8 +277,11 @@ v1.4 writes the module material its fixture scenario and its two faults
 need (section 11.2), and enough around them that the code reads as a
 real shop's:
 
-- **the shop**: `updated_at` and audit triggers on its orders and
-  customers;
+- **the shop**: `updated_at` and audit triggers on its orders only. A
+  customers' audit row is customer-linked data, which the shop's
+  classification and register would have to list in every game; that
+  trigger comes with the first scenario that needs it, with its
+  register entries (D910);
 - **the shop's sales reporting purpose**: an ETL function on the
   reporting target, called by a module job of its runner (6.2),
   the function the swallowed exceptions fault degrades;
@@ -446,6 +461,12 @@ blind spot is the trap, and the panel's emptiness is its evidence.
 
 pgwatch stays on its `basic` preset: its function metric needs a
 preset with initialisation SQL, which the brick avoids.
+
+**Where the query is on.** The setup turns the exporter's function
+query on wherever the game seeds the `grafana` companion's function
+panel, module or not, so the panel never lies: a game without the
+module shows it empty only until the players turn function statistics
+on, as in a game with it (spec D914).
 
 **The exporter's reach.** The exporter has one data source, which names
 one database, and function statistics are per database. Its series

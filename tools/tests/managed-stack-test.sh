@@ -23,6 +23,10 @@
 #     fixed shared_buffers 256MB the same downsize is refused;
 #   - enable-extension pgstattuple; pg_cron refused, as an extension and
 #     as a preload;
+#   - v1.4 (master spec 9; capture W2 §2.5): track_functions pl applied,
+#     pg_stat_user_functions filling, a bad value refused, admin's SET
+#     denied; plpgsql_check's settings refused until it is enabled, then
+#     enabled with no preload, a preload request waiting for a reboot;
 #   - the logs: listed in the state file, one downloaded into
 #     ~player/fogbank-logs/db/ on the bastion, owned by player;
 #   - v1.3 (master spec 6.1 to 6.5; capture W2 §2.1 to §2.7): db's service
@@ -533,6 +537,49 @@ wait_status 'pending reboot'
 same "the switch off: reboot done" "done: rebooted" "$(gm_request reboot '{"server": "db"}')"
 wait_status available
 same "the switch off: wal_level after the reboot" replica "$(sql 'SHOW wal_level')"
+
+# --- v1.4: track_functions and plpgsql_check (master spec 9; capture W2 §2.5) -----------------
+info "v1.4: track_functions, plpgsql_check"
+lmm=$(sql 'SHOW log_min_messages'); prefix=$(sql 'SHOW log_line_prefix')
+same "track_functions: done" "done: track_functions set to pl" \
+    "$(gm_request set-param '{"server": "db", "setting": "track_functions", "value": "pl"}')"
+wait_status available
+same "track_functions: applied" pl "$(sql 'SHOW track_functions')"
+out=$(gm_request set-param '{"server": "db", "setting": "track_functions", "value": "some"}')
+same "track_functions: a bad value refused" "refused: track_functions: some is not a valid value" "$out"
+same "track_functions: still pl" pl "$(sql 'SHOW track_functions')"
+same "track_functions: admin's SET denied" 'permission denied to set parameter "track_functions"' \
+    "$(admin_set "SET track_functions = 'all'")"
+sql "CREATE OR REPLACE FUNCTION public.v14_probe() RETURNS int LANGUAGE plpgsql AS 'BEGIN RETURN 1; END'" appdb >/dev/null
+sql 'SELECT public.v14_probe(); SELECT public.v14_probe()' appdb >/dev/null
+same "track_functions: pg_stat_user_functions fills" yes \
+    "$(sql "SELECT calls >= 2 FROM pg_stat_user_functions WHERE funcname = 'v14_probe'" appdb | grep -q t && echo yes)"
+same "plpgsql_check.profiler: refused before the extension" \
+    "refused: plpgsql_check.profiler is not modifiable" \
+    "$(gm_request set-param '{"server": "db", "setting": "plpgsql_check.profiler", "value": "on"}')"
+same "plpgsql_check: enabled, not preloaded" "done: plpgsql_check enabled in appdb" \
+    "$(gm_request enable-extension '{"server": "db", "extension": "plpgsql_check", "database": "appdb"}')"
+wait_status available
+same "plpgsql_check: in appdb" 1 "$(sql "SELECT count(*) FROM pg_extension WHERE extname = 'plpgsql_check'" appdb)"
+same "plpgsql_check: no preload with the enabling" 0 \
+    "$(sql 'SHOW shared_preload_libraries' | grep -c plpgsql_check || true)"
+same "plpgsql_check_function reports on a function" 0 \
+    "$(sql "SELECT count(*) FROM plpgsql_check_function('public.v14_probe()')" appdb)"
+same "plpgsql_check.profiler: now modifiable" "done: plpgsql_check.profiler set to on" \
+    "$(gm_request set-param '{"server": "db", "setting": "plpgsql_check.profiler", "value": "on"}')"
+pre=$(sql 'SHOW shared_preload_libraries')
+same "plpgsql_check preload: waits for a reboot" \
+    "done: shared_preload_libraries set to $pre, plpgsql_check, pending reboot" \
+    "$(gm_request set-param "{\"server\": \"db\", \"setting\": \"shared_preload_libraries\", \"value\": \"$pre, plpgsql_check\"}")"
+wait_status 'pending reboot'
+same "plpgsql_check preload: not loaded before the reboot" 0 \
+    "$(sql 'SHOW shared_preload_libraries' | grep -c plpgsql_check || true)"
+same "plpgsql_check preload: reboot done" "done: rebooted" "$(gm_request reboot '{"server": "db"}')"
+wait_status available
+same "plpgsql_check preload: loaded after the reboot" 1 \
+    "$(sql 'SHOW shared_preload_libraries' | grep -c plpgsql_check)"
+same "log_min_messages and the prefix untouched by plpgsql_check" "$lmm|$prefix" \
+    "$(sql 'SHOW log_min_messages')|$(sql 'SHOW log_line_prefix')"
 
 $GMCTL provider status "$SCN" --playground "$PG" | sed -n '/provider:/,$p'
 

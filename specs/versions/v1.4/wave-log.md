@@ -152,3 +152,180 @@ reads the first container's log before the update. No behaviour change.
   `plpgsql` unit test; the live composed load of a module file is
   wave 2's gate item (first material in chunk 5). Open: O383 (owner,
   before wave 3; recommended (a)); G4 per wave; G5 at wave 3; G6.
+
+## Wave 2 (chunks 5, 6, 3) — started 2026-12-21
+
+- Wave 1 merged into `dev` (c3524922) and pushed. Wave branch `v1.4-w2`
+  cut from `dev` 84524841 (wave 1 plus the README feature list),
+  worktree `/home/bastien/work/db_audit_gm-wt/v1.4-w2`. κ = 2.
+- No documentalist preflight (no intent record, plan "Read first").
+- Capture W2 (`interfaces.md` §2): dispatched to `spec-writer` on the
+  driver's behalf, with the wave-1 architect's two carried items
+  (`composed_plan` over `model.MODULE_OPTIONS` in chunk 6; the
+  managed-db `plpgsql` unit test in chunk 3).
+- **Capture W2** written: `interfaces.md` §2, e3314947 (spec-writer),
+  with D907 (the module material), D908 (the faults' check role, bad
+  rows in the landing table, the test overlays), D909 (enabling
+  plpgsql_check on Fogbank does not preload it); plan v3. Checked on
+  `postgres:0.9.0` (19) under the lock. New gate **G7 = O384** (audit
+  trigger on customers vs the data register; recommended (a): orders
+  only in v1.4): blocks only chunk 5's customers' trigger, asked of
+  the owner. O383 still open (before wave 3).
+- Chunks 5 and 3 dispatched side by side (chunk-builders; briefs from
+  the plan at 7aeb93fe). Chunk 5 builds without the customers' audit
+  trigger and has G7 as its merge gate; chunk 6 waits for chunk 5's
+  merge.
+- **G7 cleared**: the owner, 2026-12-21, "let's go with a": O384 → (a),
+  audit triggers on orders only in v1.4 (spec D910, 42ccd194, plan v4).
+  Chunk 5's owner told: no customers' trigger, no placeholder, merge
+  gate gone, merge itself.
+- **Chunk 5 merged** (f95e7edc, merge 88af03f9): the shop's file
+  (`orders_touch_updated_at`, `orders_log_status` definer with
+  `order_status_history`, `order_customs_status(integer)` definer to
+  `shop_app`, guarded `order_backlog()` to `monitoring`), the
+  purpose's `rpt.load_product_sales()` and job `load-product-sales`
+  (`products.load`). Done when: all six routines pinned and clean under
+  `plpgsql_check_function_tb` on `v14test-c5` (19); the job runs
+  through the real scheduler in `test_module_material` (counts, sums,
+  ledger, idempotent rerun, NULL-category failure rolls back); purpose
+  tests 3/3 (856 s); `fault-engines-test.sh` 19 `campaign` 5/5 (twice);
+  unit suite 2424 OK. "Without the option nothing lands" rests on chunk
+  1's composed load, not re-run: covered by the wave gate's live
+  composed load. Findings: (1) the loader's splitter folds the
+  `\gset`/`\if` guard into `order_backlog()`'s statement, so its
+  pinned-path check misses that function (chunk 1's limitation; to the
+  architect at the gate, a candidate splitter fix or issue); (2)
+  `changed_by` is `session_user`, so `SET ROLE` tests show `postgres`.
+  Left for the gate: `smoke-fake-aging.sh`. Figures: 1 agents, 64 tool
+  calls, 5.2M tokens in / 35k out, max context 111k, $1.13 at API prices.
+- **Chunk 3 merged** (708e15ee, merge 2cebb1f3): `track_functions`,
+  `plpgsql_check.`, `plpgsql_check` on Fogbank's lists;
+  `managed.PRELOAD_ON_REQUEST` (D909); player.md and the
+  scenario-format extension list. Done when: a unit test per entry and
+  refusal (incl. the wave-1 architect's managed-db `plpgsql` test);
+  `managed-stack-test.sh` 19: 119 PASS, 0 FAIL (v1.3 managed-mode
+  cases included); `request-stack-test.sh` 29 PASS; `test_managed`
+  78 OK. Not run by the chunk: the full unit suite (killed after ~25
+  min with no failure, `test_model` not rerun whole after a test fix):
+  the wave gate's. Noted: the scenario-format template comment still
+  lists `pg_cron` on the allowlist (stale since v1.1; a gate fix).
+  Figures: 1 agents, 101 tool calls, 4.6M tokens in / 29k out, max context 94k, $1.13 at API prices
+- **Chunk 6 merged** (06161679, merge d4b391a3): faults
+  `pg-definer-path-unpinned` and `pg-etl-swallowed-exceptions`
+  (`requires_option: plpgsql`, engines >=19, fake aging supported);
+  overlays `tools/tests/module-faults/`, the `module` group,
+  `fixture-fogbank/planted/pg-definer-path-unpinned/` (f5 in
+  `provider-faults-test.sh`), new `module-faults-test.sh` and
+  `test_module_faults.py`; `composed_plan` loops over
+  `model.MODULE_OPTIONS` (architect's wave-1 finding 1 done). Done
+  when: `fault-engines-test.sh 19 module` 2/2 (308 s), 13 refuses both
+  at fit; four states per sealed check in `module-faults-test.sh`
+  (101 s, live game); `provider-faults-test.sh` no failure (1034 s),
+  f5 present / present / fixed on managed `db`; option-less node and
+  engine 13 refused (unit); `publish.py --check-only` no finding.
+  Full suite had 4 failures (brick docs, catalogue), fixed, touched
+  suites rerun, full suite not: the gate's. Deviations from W2 §2.4
+  (to spec-writer): ETL fault's `node` parameter and `scheduler` in
+  `applies_to`; definer planting also grants `TEMPORARY` to `PUBLIC`
+  (pre-15 default). Risks: a player revoking `TEMPORARY` or the check
+  membership makes the definer check read exit 2 (cannot judge), never a
+  verdict. Brick docs changed, not baked into images: no rebuild, no
+  image for G4 this wave. Figures:  (over 250k context: a long chunk,
+  139 calls, past the ~100-call rotation point).
+- **All wave 2 chunks merged.** Wave gate next.
+- **Capture W2 §2.4 revised to chunk 6 as built** (spec-writer,
+  6f2c18b0, plan v5): D911 (the definer planting's `TEMPORARY` grant to
+  `PUBLIC` re-asserts PostgreSQL's default on every engine; its only
+  trace is `\l` showing `=Tc/postgres`; no spec contradiction), D912
+  (the ETL fault's `node` parameter, `scheduler` 0.6.0 in
+  `applies_to`). Chunks 7 and 8 lines updated (chunk 8's fixture puts
+  shop and target on one node: `node`, `database`, `runner` and
+  `pg_hba` for `gm_check` named). The faults' "as before PostgreSQL 15"
+  wording passed to the gate executor as a text fix.
+
+### Wave 2 gate (2026-12-21, from ~17:30 UTC, armenelos, under the lock)
+
+Run by a coding-executor (rotated at ~100 calls); its queue
+(`drive.sh`, scratchpad) finishes the remaining items.
+
+| Item | Result | Time |
+|---|---|---|
+| Unit suite | 2439 OK, 26 skipped | 562 s |
+| Scheduler units | 145 OK | 190 s |
+| `sh -n` / `perl -c` / `py_compile` | 372 / 6 / 522, clean | 2 s |
+| Brick images | none changed (only CATALOGUE.md and three docs pages): no build, no G4 image | — |
+| fault-engines 19, all 10 groups incl. `module` | 26 passed (m1 too-soon, m2 present, as expected) | 2188 s (over 30 min, queued load) |
+
+- Gate fixes, text only: 6012aad8 (`scenario-format` template's
+  allowlist comment: `pg_cron` out, the real allowlist in);
+  b1df8ee7 (definer fault's gm.md and plant comment: `TEMPORARY`
+  re-asserts the default, `\l` trace, D911).
+- **Finding, live composed load:** the shop domain is a design-time
+  source (its `schema.sql`/`load.sql` create and `\connect` to `shop`),
+  so `gmctl load-data` refuses it and no catalogue scenario composes
+  it; the purpose's module files are GM-copied by design. So no
+  scenario loads the shop's `module_material` through the composed
+  load: the GM copies it, as for purposes. The driver accepts the
+  loader's proof on a patched catalogue copy (shop files made
+  composable) as the gate's evidence; who honours the shop's
+  `module_material` when copying (the setup skill's module steps) goes
+  to chunk 7 via spec-writer and to the architect.
+- **Architect's structural review: ON COURSE.** No new dependency or
+  cycle; wave-1 finding 1 closed (`composed_plan` over
+  `model.MODULE_OPTIONS`). Findings: (1) `sql_statements` folded psql
+  meta-commands into the next statement, so a guarded definer escaped
+  the pinned-path check: **gate fix a451f611** (a meta-command is its
+  own statement; `check_cron_file` still refuses it; `test_cron_file`'s
+  expected text changed accordingly; new `TestSqlStatements`; full
+  suite 2444 OK, every scenario loads); (2) the shop's
+  `module_material` rests on the GM's copy (a copied domain), a text
+  gap, not structural: **spec D913** (86a03ce0, plan v6): master spec
+  6.2 names both runners; chunk 7's capture line (W3 §3.2) and Scope
+  gain the copied domain's step; chunk 6's Files completed. Small:
+  `managed.PRELOAD_ON_REQUEST` to move beside `model.PRELOAD_LIBRARIES`
+  if a second library ever needs it.
+- Gate, more results: fault-engines 13, all groups incl. `module`: 26
+  passed (both module faults refused on 13 by the loader), 2259 s
+  under queued load; managed stack: all checks passed, 561 s.
+- **Live composed load** (patched catalogue copy, `v14test-comp-yes` /
+  `-no`, `records` on 19): with `plpgsql`, functions
+  `order_customs_status`, `orders_log_status`,
+  `orders_touch_updated_at` and triggers `orders_set_updated_at`,
+  `orders_status_history` land (`order_backlog` absent: no
+  `monitoring` role, its guard holds); without the option, no function
+  and no trigger. Chunk 5's "without the option nothing lands" proven
+  for the composed path.
+- **O383 ruled**: the owner, 2026-12-21, "agreed with a": the setup
+  skill turns `FUNCTION_STATS` on wherever the companion's function
+  panel is seeded, module or not (spec D914, f093913a, plan v7; chunk 7
+  carries it, depends on waves 1 and 2 only).
+- **Owner, 2026-12-21: "Once it's done, merge push and proceed on next
+  wave"**: wave 2 merges into `dev` and is pushed once the gate is
+  green; wave 3 follows in this session.
+- Gate, last items, all green (2026-12-21 evening):
+
+| Item | Result | Time |
+|---|---|---|
+| provider stack | all checks passed | 258 s |
+| request stack | all checks passed | 302 s |
+| panel stack | all checks passed, press median 3937 ms | 436 s |
+| `module-faults-test.sh` (merged wave) | all checks passed | 114 s |
+| smoke `bookshop-new-server` | 19/19 | 23 s |
+| `provider-faults-test.sh` | all checks passed | 1554 s |
+| `smoke-fake-aging.sh` (campaign) | 64 passed, 0 failed | 1692 s |
+
+- No wave sync: no intent record; no dependency changed (no image
+  rebuilt, no package), so no security-advisor post-change check and
+  no image for G4 this wave. `doc-ids compare dev v1.4-w2`: 0
+  collisions.
+- **Wave 2 closed.** Merged into `dev` and pushed on the owner's word
+  (2026-12-21). Wave cost: 12 agents, 638 tool calls, 69.0M tokens in
+  / 399k out, max context 287k (chunk 6's owner, 139 calls: one long
+  chunk, past the rotation point, finished clean), $20.96.
+- **For wave 3's driver:** cut `v1.4-w3` from `dev`; capture W3 first
+  (spec-writer, `interfaces.md` §3): the setup skill's module steps,
+  incl. the copied domain's module file after `load.sql` (D913) and
+  `FUNCTION_STATS` wherever panels 6–7 are seeded (D914); chunk 8's
+  ETL fault parameters (`node`, `database`, `runner`, `pg_hba` for
+  `gm_check`, D912). Run 7 and 9 side by side, then 8. G5 (the play)
+  is wave 3's gate; G4 per wave if an image is rebuilt; G6 at release.

@@ -120,8 +120,8 @@ an application role.
 | [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-12-09 |
 | [access-model.md](access-model.md) | Its access model, a delta on v1.3's: no right added on a self-hosted node; the provider's two new requests |
 | [trap-catalogue.md](trap-catalogue.md) | The module's trap catalogue: security, performance, concurrency, correctness, operations, monitoring blind spots, fixes that collide, and the later traps |
-| [build-plan.md](build-plan.md) | The build plan: nine chunks in three waves, its gates and release gate; approved 2026-12-21 (G1), v2 |
-| [interfaces.md](interfaces.md) | The build's captures: W1 (the option, the loader, the module material, the served player page, the exporter's query and panels; D905, D906) |
+| [build-plan.md](build-plan.md) | The build plan: nine chunks in three waves, its gates and release gate; approved 2026-12-21 (G1), v4 |
+| [interfaces.md](interfaces.md) | The build's captures: W1 (the option, the loader, the module material, the served player page, the exporter's query and panels; D905, D906); W2 (the shop's and the sales reporting purpose's module material, the two faults' mechanics, Fogbank's lists; D907–D909; no customers' audit trigger, D910) |
 | [wave-log.md](wave-log.md) | The wave driver's record |
 
 **The research behind it** is

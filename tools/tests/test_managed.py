@@ -39,6 +39,7 @@ SEED = {"shared_buffers": "256MB", "work_mem": "4MB", "max_connections": "100",
 STATIC = tuple(n for n in model.STATIC_SETTINGS if n != model.REPLICATION_SWITCH) + (
     "wal_level", "max_wal_senders", "max_replication_slots")
 _MIB = 1024 ** 2
+BAD_VALUES = ("banana", "some")      # what the fake server's PostgreSQL refuses
 
 
 HBA_SEED = (managed.HBA_BEGIN + "\n" + managed.HBA_END + "\n"
@@ -97,14 +98,14 @@ class FakeServer:
 
     def reload(self):
         for name, value in self.effective().items():
-            if name not in STATIC and value != "banana":
+            if name not in STATIC and value not in BAD_VALUES:
                 self.running[name] = value
 
     def status(self):
         eff = self.effective()
         pending = {n for n in STATIC if n in eff and eff[n] != self.running.get(n)}
         errors = [(n, managed.NOT_APPLIED) for n, v in self.file_values().items()
-                  if v == "banana" or n in pending]
+                  if v in BAD_VALUES or n in pending]
         settings = {"shared_buffers": model.pg_value(self.running["shared_buffers"])[1],
                     "wal_buffers": None if self.running["wal_buffers"] == "-1" else
                     model.pg_value(self.running["wal_buffers"])[1],
@@ -318,11 +319,29 @@ class TestParameterSet(ManagedTest):
                          "shared_buffers: from 64MB to 256MB")
         self.assertEqual((self.server.writes, self.statuses), ([], []))
 
+    def test_track_functions_set_and_a_bad_value_put_back(self):
+        # v1.4 capture W2 §2.5: modifiable by a request, PostgreSQL's three values
+        self.assertEqual(self.set_param("track_functions", "pl").message,
+                         "track_functions set to pl")
+        self.assertEqual(managed.parse_include(self.server.text).value("track_functions"), "pl")
+        before = self.server.text
+        self.assertEqual(self.refused(lambda: self.set_param("track_functions", "some")),
+                         "track_functions: some is not a valid value")
+        self.assertEqual(self.server.text, before)
+
+    def test_track_functions_stays_off_the_master_users_set_allowlist(self):
+        # `SET track_functions` as admin is PostgreSQL's "permission denied": the brick's
+        # FOGBANK_SET_PARAMETERS (gm-entrypoint) does not list it
+        text = (FIXTURES.parents[2] / "bricks/postgres/rootfs/usr/local/sbin/gm-entrypoint"
+                ).read_text()
+        line = next(l for l in text.splitlines() if l.startswith("FOGBANK_SET_PARAMETERS="))
+        self.assertNotIn("track_functions", line)
+
     def test_a_preload_off_the_list_refused(self):
         self.assertEqual(self.refused(lambda: self.set_param("shared_preload_libraries",
                                                              "pg_stat_statements, pg_cron")),
                          "shared_preload_libraries: pg_cron is not one of pg_stat_statements, "
-                         "pgaudit, auto_explain")
+                         "pgaudit, auto_explain, plpgsql_check")
         self.assertEqual(self.server.writes, [])
 
     def test_a_formula_outside_the_grammar_refused(self):
@@ -414,7 +433,7 @@ class TestExtensions(ManagedTest):
         for name in ("pg_cron", "plpython3u"):
             self.assertEqual(self.refused(lambda: self.enable(name)),
                              f"{name} is not on the allowlist (pg_stat_statements, pgaudit, "
-                             "pg_buffercache, pgstattuple, pg_prewarm)")
+                             "pg_buffercache, pgstattuple, pg_prewarm, plpgsql_check)")
         self.assertEqual((self.server.writes, self.server.sqls), ([], []))
 
     def test_an_unknown_database_and_a_second_enable_refused(self):
@@ -435,6 +454,45 @@ class TestExtensions(ManagedTest):
         self.assertIn('CREATE EXTENSION IF NOT EXISTS "pgaudit";', self.server.sqls[-1][1])
         self.assertEqual(managed.parse_include(self.server.text).extensions[-1],
                          ["pgaudit", None, False])
+
+    def test_plpgsql_check_enabled_at_once_and_not_preloaded(self):
+        # v1.4 spec D909, capture W2 §2.5: no preload with the enabling
+        outcome = self.enable("plpgsql_check", "shop")
+        self.assertEqual(outcome.message, "plpgsql_check enabled in shop")
+        self.assertEqual(self.server.sqls[-1][0], "shop")
+        self.assertIn('CREATE EXTENSION IF NOT EXISTS "plpgsql_check";', self.server.sqls[-1][1])
+        self.assertNotIn("GRANT", self.server.sqls[-1][1])
+        self.assertEqual(managed.parse_include(self.server.text).value(
+            "shared_preload_libraries"), "pg_stat_statements")
+        self.assertEqual(self.statuses[-1], ("available", ""))
+        self.assertEqual(self.refused(lambda: self.enable("plpgsql_check", "shop")),
+                         "plpgsql_check is already enabled in shop")
+
+    def test_plpgsql_check_preload_is_its_own_request_pending_reboot(self):
+        outcome = self.set_param("shared_preload_libraries", "pg_stat_statements, plpgsql_check")
+        self.assertEqual(outcome.message, "shared_preload_libraries set to pg_stat_statements, "
+                         "plpgsql_check, pending reboot")
+        self.assertEqual(self.statuses[-1], ("pending reboot", ""))
+
+    def test_plpgsql_check_settings_need_the_extension_or_its_preload(self):
+        self.assertEqual(self.refused(lambda: self.set_param("plpgsql_check.profiler", "on")),
+                         "plpgsql_check.profiler is not modifiable")
+        self.enable("plpgsql_check", "shop")
+        self.assertEqual(self.set_param("plpgsql_check.profiler", "on").message,
+                         "plpgsql_check.profiler set to on")
+        self.assertEqual(self.set_param("plpgsql_check.enable_tracer", "on").message,
+                         "plpgsql_check.enable_tracer set to on")
+
+    def test_plpgsql_check_settings_leave_the_log_rules_alone(self):
+        self.enable("plpgsql_check", "shop")
+        self.set_param("plpgsql_check.profiler", "on")
+        values = managed.parse_include(self.server.text)
+        for name in ("log_min_messages", "log_line_prefix"):
+            self.assertIsNone(values.value(name))
+        for name in model.MODIFIABLE_SETTINGS:
+            if name.startswith("plpgsql_check"):
+                self.fail(name)
+        self.assertNotIn("log_min_messages", model.EXTENSION_SETTINGS)
 
     def test_pg_stat_statements_grants_its_reset(self):
         sql = managed.create_extension_sql("pg_stat_statements")
