@@ -302,3 +302,30 @@ Run by a coding-executor (rotated at ~100 calls); its queue
 - **Owner, 2026-12-21: "Once it's done, merge push and proceed on next
   wave"**: wave 2 merges into `dev` and is pushed once the gate is
   green; wave 3 follows in this session.
+- Gate, last items, all green (2026-12-21 evening):
+
+| Item | Result | Time |
+|---|---|---|
+| provider stack | all checks passed | 258 s |
+| request stack | all checks passed | 302 s |
+| panel stack | all checks passed, press median 3937 ms | 436 s |
+| `module-faults-test.sh` (merged wave) | all checks passed | 114 s |
+| smoke `bookshop-new-server` | 19/19 | 23 s |
+| `provider-faults-test.sh` | all checks passed | 1554 s |
+| `smoke-fake-aging.sh` (campaign) | 64 passed, 0 failed | 1692 s |
+
+- No wave sync: no intent record; no dependency changed (no image
+  rebuilt, no package), so no security-advisor post-change check and
+  no image for G4 this wave. `doc-ids compare dev v1.4-w2`: 0
+  collisions.
+- **Wave 2 closed.** Merged into `dev` and pushed on the owner's word
+  (2026-12-21). Wave cost: 12 agents, 638 tool calls, 69.0M tokens in
+  / 399k out, max context 287k (chunk 6's owner, 139 calls: one long
+  chunk, past the rotation point, finished clean), $20.96.
+- **For wave 3's driver:** cut `v1.4-w3` from `dev`; capture W3 first
+  (spec-writer, `interfaces.md` §3): the setup skill's module steps,
+  incl. the copied domain's module file after `load.sql` (D913) and
+  `FUNCTION_STATS` wherever panels 6–7 are seeded (D914); chunk 8's
+  ETL fault parameters (`node`, `database`, `runner`, `pg_hba` for
+  `gm_check`, D912). Run 7 and 9 side by side, then 8. G5 (the play)
+  is wave 3's gate; G4 per wave if an image is rebuilt; G6 at release.

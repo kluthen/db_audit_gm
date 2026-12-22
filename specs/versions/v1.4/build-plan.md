@@ -65,7 +65,7 @@ beside it, is the driver's.
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 2, 1, 4 | G1; v1.3 released into `dev` | merged into `dev` (2026-12-21) |
-| 2 | 5, 6, 3 | wave 1 | in progress |
+| 2 | 5, 6, 3 | wave 1 | merged into `dev` (2026-12-22) |
 | 3 | 7, 8, 9 | wave 2; its gate is G5 | planned |
 
 ```
