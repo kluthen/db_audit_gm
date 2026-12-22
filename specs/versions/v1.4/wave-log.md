@@ -578,3 +578,14 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   ISS-027); D917's exporter recipe has never run in a game. (1), (2),
   §3.4 and D917 sent to spec-writer; (3) to a coding-executor
   (`v1.4-gfix-definer-docs`).
+- Plan v9 (3ba2bcc9; D940, D941): release play floor 20m (window about
+  H-30 to H-23, arithmetic, not run); **Passes** lists tolerated
+  issues (ISS-027, ISS-028 deferred by the owner; ISS-024 to ISS-026
+  pending the owner's confirmation in the wave report) and requires
+  step 3's statistics query (filtered on the definer function and its
+  shadow tables, as `module-faults-test.sh` does; run unrecorded) to
+  return no row; `module-faults-test.sh` in the deltas' wave-gate list
+  and release step 2; W3 §3.4 gains b4f25506's definer bullet; D917:
+  a release-notes line (untried in a game; the exporter stack test
+  reads `postgres` only), §3.2 tells the first scenario using it to
+  check panel 6 at setup.
