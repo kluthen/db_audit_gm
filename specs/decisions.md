@@ -1643,3 +1643,37 @@ Take the next number from `doc-ids`; no ID is reused.
   addition of PostgreSQL 15 and 17; for any brick, `bastion`, `api` and
   `scheduler` possibly excepted. Its design is not ruled (O386–O393).
   Now in: [versions/v1.4.1/](versions/v1.4.1/README.md).
+- **D918 (2026-12-22, the owner): security does not limit added
+  versions.** "security within the game isn't much of an issue: the game
+  by itself isn't exposed to internet and is temporary." Reading: any
+  version of any brick, web-front tools included (widens D836). Closes
+  O387. Now in: [proof.md](versions/v1.4.1/proof.md#security-d918).
+- **D919 (2026-12-22, the owner): contributing added versions comes
+  later.** "maybe we should push request to gather new versions later."
+  Reading: the record stays in the clone with a copy in the scenario, and
+  can later be sent upstream (O396). Closes O388. Now in:
+  [formats.md](versions/v1.4.1/formats.md#the-record).
+- **D920 (2026-12-22, the owner): v1.4.1 ships no new version, tools for
+  PostgreSQL 13 excepted.** "we won't add new version in this setup
+  except ... tooling adapted to pg13 if that's not already done." Closes
+  O389; which bricks get a recipe is O394. Now in:
+  [proof.md](versions/v1.4.1/proof.md#tools-on-postgresql-13).
+- **D921 (2026-12-22, the owner): a tool that does not fit the database's
+  version is never offered.** "if the tool isn't adaptable to the db
+  version then it can't be proposed." Handwritten substitutes go to a
+  later version (O395). Closes O390. Now in:
+  [proof.md](versions/v1.4.1/proof.md#tools-against-databases-d921).
+- **D922 (2026-12-22, the owner): the PL/pgSQL module on added versions,
+  the cloud later.** "pl/sql yes, cloud ... in a later version. but
+  expect cloud version to be selectable as well." Reading: from 13,
+  widening D902; the formats leave room for the managed mode. Closes
+  O391. Now in: [formats.md](versions/v1.4.1/formats.md).
+- **D923 (2026-12-22, the owner): upgrade missions between added versions
+  are allowed.** "of course they are allowed." Reading: between two
+  servers and in place. Closes O392. Now in:
+  [proof.md](versions/v1.4.1/proof.md#upgrades-between-added-versions-d923).
+- **D924 (2026-12-22, the owner): the version is v1.4.1, and its goal is
+  the streamlining.** "1.4.1: really the major objective for this version
+  is to streamline 'adding a version' to a brick." Its scope is tested
+  against that. Closes O393. Now in:
+  [versions/v1.4.1/](versions/v1.4.1/README.md#the-goal-the-owner-d924).

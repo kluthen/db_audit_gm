@@ -1,6 +1,6 @@
 # v1.4.1 — The procedure
 
-Status: draft v1. Everything is `(proposed)` unless cited to a decision.
+Status: draft v2. Everything is `(proposed)` unless cited to a decision.
 
 ## Words
 
@@ -18,6 +18,7 @@ The players see neither word: a version is what the customer runs.
 |---|---|
 | `gmctl engine list [<brick>]` | official and added engines, and what may be added |
 | `gmctl engine add <brick> <engine> [--endpoint]` | the stages below |
+| `gmctl engine add postgres <engine> --upgrade-to <engine>` | the in-place upgrade image for two engines already official or added: the same stages, on the pair |
 | `gmctl engine check` | after an update of the clone: which records still hold, and the command that renews each |
 | `gmctl engine remove <brick> <engine>` | drops the record and its image; refused while a scenario or a game in this clone pins it |
 
@@ -35,7 +36,8 @@ and messages say "Docker engine" for that one.
    SHA-256. Print them. Nothing is written.
 3. **Build.** The brick's own Dockerfile with those pins as build
    arguments, tagged with the added engine's suffix. The Dockerfile's
-   own assertions (security floors, no second major) apply.
+   own assertions (the base libraries' floors, no second major) apply;
+   none sets a floor on the tool's own version.
 4. **Read the image.** What differs from the brick's current engine is
    read from the image, not typed: settings this engine lacks, settings
    a newer one dropped, defaults that differ on the brick's knobs. For
@@ -44,8 +46,8 @@ and messages say "Docker engine" for that one.
 5. **Test.** The brick's stack test, on that engine.
 6. **Record.** Written only when the test passed.
 7. **Report** to the GM: the exact release, its end of life, what this
-   engine lacks (pgCluu below 17, for example), the faults by state
-   ([proof.md](proof.md)), the tools that do not declare it.
+   engine lacks, the faults by state ([proof.md](proof.md)), and for
+   each tool the version that reads this engine, or that none does.
 
 A failure at any stage writes no record, removes the image it built,
 keeps the log and names the stage. The GM does not repair a recipe: it
@@ -53,7 +55,8 @@ offers an official version instead, and the failure is a development
 issue.
 
 **Time.** The `postgres` stack test took 457 to 520 s on engines 13 and
-19 (v1.2's wave log). The build's time is not measured. The GM tells the
+19 (v1.2's wave log), 699 s on 15 and 596 s on 17; the build under 30 s
+once the base layers are there, longer on a first build. The GM tells the
 initiator before starting.
 
 **Rebuild.** An image missing later, or on another host, is built from
@@ -102,4 +105,4 @@ In development only. `gmctl engine add --official` runs the same stages
 and prints the `brick.yaml` entry in place of writing a record. The rest
 is a normal brick change: the brick's version, its documentation, the
 fault runs on that engine, the security-advisor's check, `.tech`, the
-release.
+release. This version uses it once, for pgwatch 4.2.

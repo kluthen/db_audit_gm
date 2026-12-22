@@ -1,6 +1,6 @@
 # v1.4.1 — Formats
 
-Status: draft v1. Everything is `(proposed)`. Field names are drafts;
+Status: draft v2. Everything is `(proposed)`. Field names are drafts;
 their shape is what matters.
 
 ## The brick's declaration
@@ -17,7 +17,10 @@ additions:                      # postgres
       PG_PACKAGE: {name: "postgresql-{engine}"}
       PG_CRON_PACKAGE: {name: "postgresql-{engine}-cron"}
       PG_AUDIT_PACKAGE: {name: "postgresql-{engine}-pgaudit"}
-      PG_CLUU_PACKAGE: {name: pgcluu, engines: ">=17"}
+      PG_PLPGSQL_CHECK_PACKAGE: {name: "postgresql-{engine}-plpgsql-check"}
+      PG_CLUU_PACKAGE:          # by engine: 5.0 collects from 17 only
+        - {name: pgcluu, engines: ">=17"}
+        - {name: pgcluu, engines: "<17", version: "4.0"}
   suffix: "pg{engine}"
   test: tests/run-stack-test.sh
 ```
@@ -28,7 +31,8 @@ additions:                      # scheduler
 ```
 
 - **Data, not a script per brick.** A new brick writes the block; code
-  is needed only for a new kind of source. MySQL's repository is an
+  is needed only for a new kind of source. This is the goal (D924) on
+  the developer's side. MySQL's repository is an
   `apt` source with another address and key.
 - **A development test refuses a brick with neither form**, so a new
   brick cannot forget the question.
@@ -55,12 +59,17 @@ It holds:
 - the brick's id and version it was tested with;
 - the exact pins, checksums included;
 - the test's result, date and log;
-- the vulnerability check: `none`, or its result ([proof.md](proof.md)).
+- the vulnerability check: `none`, or its result ([proof.md](proof.md));
+- a format number, and nothing about the machine, the game or the
+  scenario, so that the file can later be sent upstream as it is (O396).
+
+An in-place pair has its own record, `<brick>-<from>-<to>.yaml`, naming
+the two engines, their pins and the pair's own test.
 
 `status` is `supported` before the end of life, `legacy` after. Never
 `current`: the brick's default does not change.
 
-**The record travels with the scenario** (O388). A scenario pinning an
+**The record travels with the scenario** (D919, a reading). A scenario pinning an
 added engine gets a copy, `scenarios/<id>/engines/`. Without it the
 scenario breaks on another machine, and the game's README tells its
 users to start from a fresh clone, which has no record. A copy lets the
@@ -97,7 +106,23 @@ must never list added engines. `gmctl engine list` shows both, and
 ## Options limited to some engines
 
 The `plpgsql` option's limit to 19 is a table in `tools/gm/model.py`
-(`OPTION_ENGINES`; spec D902, D905). v1.5's TimescaleDB option needs one
-too. An `engines:` range on the option in `brick.yaml` would put the rule
-with the brick. No behaviour changes: an added engine does not have the
-option (O391).
+(`OPTION_ENGINES`; spec D902, D905), read by an exact list of engines.
+v1.5's TimescaleDB option needs one too. An `engines:` range on the
+option in `brick.yaml` puts the rule with the brick, and an added engine
+in the range has the option without an edit.
+
+For `plpgsql` the range becomes `">=13"` (D922), wider than v1.4's D902,
+which kept 13 out because its plpgsql_check is frozen at 2.7.15. The
+pair image has no plpgsql_check and keeps refusing the option. The
+module's two faults say `">=19"` only because the option did: their range
+follows it once each has been run on 13 and 17.
+
+## A managed server on an added version
+
+Not in this version, but nothing here may prevent it (D922). Today's
+format already allows it: a managed node pins its engine as any node
+does, and the loader refuses the managed mode only where the engine's
+entry lacks `managed: true`. An added engine's record says
+`managed: false`. Later work is the recipe's own range for the mode (it
+needs 17 or newer today), the managed test on that engine, and Fogbank's
+lists of settings, which are written for 19. No field changes meaning.

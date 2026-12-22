@@ -1,12 +1,12 @@
 # v1.4.1 — What is proven, and when
 
-Status: draft v1. Everything is `(proposed)`.
+Status: draft v2. Everything is `(proposed)`.
 
 ## Three levels
 
 | Level | Shows | When | Cost |
 |---|---|---|---|
-| The brick | the tool serves, its wrappers, validator, snapshot and GM access work | at `add` | about 8 min for `postgres` |
+| The brick | the tool serves, its wrappers, validator, snapshot and GM access work | at `add` | 8 to 12 min for `postgres` |
 | The scenario | its data loads, its load runs, each planted fault reads present | at setup, by the hand-over check | none added |
 | The catalogue | every fault, planted and fixed | in development, for official engines | on 13: 511 + 867 + 1132 s, about 42 min |
 
@@ -26,8 +26,8 @@ played, and the others cost nothing (O386).
 - **seen**: read present on this engine by a hand-over check in this
   clone. The check writes it to the record.
 
-21 of the 28 catalogue faults on `postgres` have no range, so they claim
-every engine; five more say `">=17"`. Tests have run on 13 and 19 only.
+21 of the 30 catalogue faults on `postgres` have no range, so they claim
+every engine; five more say `">=17"`. Fault runs exist on 13 and 19 only.
 The states above keep those claims from reading as proof.
 
 **What stays unproven**: that a fault's check reads *fixed* after a
@@ -43,9 +43,8 @@ them. So before a real-aged game's first use of an added engine, the GM
 runs the scenario once through its planting and check, tears it down,
 then starts the real one. A quick, fake-aged game needs no such run.
 
-Fake aging picks its queries by major, with thresholds at 14 to 17 that
-have never run on those majors. A development run on 14 to 18 is part of
-this version.
+Fake aging picks its queries by major, with thresholds at 14 to 17. A
+development run on 14 to 18 is part of this version.
 
 ## Domains
 
@@ -53,7 +52,10 @@ A domain may carry an engine range; none does today. A schema that does
 not load on an engine fails at `load-data`, which tears the game down and
 says why. That is loud enough: no proof at `add`.
 
-## Tools against databases (O390)
+## Tools against databases (D921)
+
+**A tool that cannot work with the database's version is never offered**
+(the owner).
 
 No brick states which PostgreSQL versions it works with. v1.2's rule is
 that clients stay at the latest and read older servers, which covers most
@@ -69,26 +71,67 @@ than the tool still reads, and an engine that is not PostgreSQL.
   proves it, as for faults. A monitoring tool collecting nothing fails
   the hand-over check only if a check looks: this version adds a check
   that each watched database answers its tool.
-- `add` does not search for another tool version. It names the tools
-  that leave the new engine out, and the GM adds one. A version nobody
-  has declared has no range to search by.
+- `add`'s report names, for each tool, the known version that reads the
+  new engine. When the only fitting one is not in the clone, the GM adds
+  it with the same command. When none fits, the tool is left out of the
+  design.
 
-## Security (O387)
+## Tools on PostgreSQL 13
 
-- **Accepted already** (spec D836): old versions run on purpose, on
-  nodes the players alone reach. Its limits: listed in the brick's
-  `engines:`, recorded in `.tech`, never on something exposed.
-- **An added engine meets neither formality.** It is not in the tracked
-  list, and a game clone has no `.tech` and no vulnerability check.
-- **Exposed tools fall outside it.** Prometheus, Grafana and the health
-  page are reached through the bastion's web front. pgwatch has no page
-  of its own, though v1.2 lists it as exposed.
+Run on 2026-12-22 against throwaway 13 and 19 servers, each tool from its
+current image:
 
-Proposed: an internal tool may be added at any version its recipe covers;
-an exposed one only newer than its current engine. Always the newest
-release of the line; never over the build's security floors. The record
-says `vulnerability check: none`, and the GM tells the initiator so for a
-game on a machine reachable from the internet.
+| Tool | On 13 today | Fix |
+|---|---|---|
+| **pgwatch 6.2.0** | **broken, silently.** It connects and reports the instance up, but collects no database statistics, size or WAL: from 5.0 its queries start at 14. The Grafana dashboard is empty | pgwatch **4.2** as a second official engine. 4.2.0 (2026-07-30) returned every series checked on 13, eleven of eleven |
+| **pgCluu** | absent from the image; 5.0 collects from 17 only | pgCluu **4.0** (4.0-2.pgdg130+1, in PGDG's index) in the 13 image: it collected from 13 and wrote its report |
+| **plpgsql_check** | absent: v1.4 left the module out of 13 (D902) | **2.7.15**, the last for 13, in the 13 image: it found the planted mistake |
+| postgres_exporter 0.21.1 | works: every collector succeeds, every PostgreSQL series the Grafana panels read is there. Three series that 13 has no source for are absent, none on a panel | none |
+| check_postgres | works: seven of the eight actions answer as on 19; `hot_standby_delay` needs a standby and was not run | none |
+| PgBouncer | works: SCRAM login by the lookup function, then a pooled query | none |
+| pgBadger, pg_cron, pgaudit | in the 13 image and covered by its stack test | none |
+
+The two packages change the `postgres` brick's 13 entry, so the brick's
+version moves. The player and GM pages that say 13 has no pgCluu and no
+module change with them.
+
+## Upgrades between added versions (D923)
+
+**Between two servers**: nothing to build. Each side is an ordinary
+added engine.
+
+**In place**: an image holding both majors, tested as a pair.
+
+- **It works on added versions**: 15 to 17 ran through the players'
+  wrappers in a throwaway build, five seconds of outage, with no change
+  to the image's recipe ([grounding.md](grounding.md)).
+- **What it adds for the GM**: one more command per pair of versions,
+  about 12 minutes of test and a 513 MB image, on top of the two
+  engines.
+- **What it adds to the build**: the command's pair form, a pair record,
+  and a stack test that knows what each target version does. That is
+  modest, so it stays in this version.
+- The limit is by design: a pair node has no standby and no PL/pgSQL
+  module.
+- What a player meets depends on the pair. From 13 to 19 the new
+  cluster's checksums block `pg_upgrade`; from 15 to 17 they do not,
+  because `initdb` turns them on only from 18. The GM must read the
+  report before writing the mission.
+
+## Security (D918)
+
+Any version of any brick may be added, the web front's tools included:
+the game is temporary and not exposed to the internet (the owner). This
+widens v1.2's D836, which accepted old versions only on nodes behind the
+bastion, listed in `brick.yaml` and recorded in `.tech`. For an added
+version the record replaces both; it says `vulnerability check: none`.
+
+**Where the premise fails**: a game whose bastion runs on a host with a
+public address. Its SSH and web ports are published there with no
+password (D675), so an old Prometheus or Grafana is open to anyone. The
+standing rule already forbids it (the ports stay on the playground's
+network, D686); the GM reminds the initiator when an added version is
+used on such a host.
 
 **Trust in a download.** Packages are verified by the repository's
 signature. A GitHub download is checked against the checksum published

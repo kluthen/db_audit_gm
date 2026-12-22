@@ -697,54 +697,39 @@ v1.3 is archived.
 ## v1.4.1: adding a version of a tool
 
 Raised 2026-12-21 by the first draft
-([versions/v1.4.1/](versions/v1.4.1/README.md), D915), all the owner's,
-ranked. None is ruled.
+([versions/v1.4.1/](versions/v1.4.1/README.md), D915). The owner
+answered O387 to O393 (D918 to D924); where an entry of the log says
+"reading", the owner has not confirmed it.
 
-- **O386** (next) — What must pass before a game is handed over on an
-  added version? (a) the brick's own test at the addition, then the
-  scenario's faults by the hand-over check every game runs
-  (recommended: about 8 minutes for PostgreSQL); (b) every catalogue
-  fault, planted and fixed, at each addition (some 42 minutes more on
-  13, and test tools published in the game clone); (c) a successful
-  build only. With (a), a check reading "fixed" stays unproven until
-  the evaluation. Refs: [proof.md](versions/v1.4.1/proof.md).
-- **O387** (next) — Does the accepted risk of old versions (D836) cover
-  one the GM adds, with no vulnerability check in a game clone, and
-  what of tools reached through the web front, which D836 leaves out?
-  (a) internal tools at any version, exposed ones only newer than the
-  current (recommended); (b) any version of either; (c) nothing without
-  a check, so additions need development. Refs:
-  [proof.md](versions/v1.4.1/proof.md#security-o387).
-- **O388** (next) — Where does an added version's record live? (a) in
-  the clone, untracked, with a copy in each scenario using it
-  (recommended: a scenario stays playable from a fresh clone); (b) in
-  the clone only; (c) in the scenario only. Refs:
+- **O386** (next, the owner's; not answered) — What must pass before a
+  game is handed over on an added version? (a) the brick's own test at
+  the addition, then the scenario's faults by the hand-over check every
+  game runs (recommended, and the draft's working assumption: 8 to
+  12 minutes for PostgreSQL); (b) every catalogue fault, planted and fixed,
+  at each addition (some 42 minutes more on 13, and test tools published
+  in the game clone); (c) a successful build only. With (a), a check
+  reading "fixed" stays unproven until the evaluation. Refs:
+  [proof.md](versions/v1.4.1/proof.md).
+- **O394** (next, the owner's) — Which bricks get a recipe in v1.4.1?
+  O389's answer settled the official versions, not this. Two bricks are
+  too few to show that adding a version is streamlined for any brick.
+  (a) `postgres`, `postgres-exporter`, `pgwatch` (13 needs its second
+  version) and `prometheus`, whose recipe is written last as data only
+  and so tests the goal; `grafana` and `pgbouncer` declare "not yet", as
+  each needs a new kind of source (recommended); (b) those two as well;
+  (c) `postgres` and `postgres-exporter` only, pgwatch 4.2 added by
+  hand. Refs: [grounding.md](versions/v1.4.1/grounding.md#brick-by-brick).
+- **O395** (later version) — Handwritten substitutes for a tool that
+  does not fit the database's version, a small cron script in pgwatch's
+  place for example. The owner, 2026-12-22: "nah, leave the scheduler
+  brick alone, we ll discuss handwritten solution in a later version".
+  Seen before the stop: `health-check` already runs a customer's own
+  scripts from the scenario's folder, keeping only a status and one
+  line; no brick turns a script's figures into Prometheus series.
+- **O396** (later version) — Sending an added version's record upstream
+  as a pull request, so that later releases carry it (D919). The record
+  holds nothing of the machine or the game, for this. Refs:
   [formats.md](versions/v1.4.1/formats.md#the-record).
-- **O389** (soon) — Which bricks take additions in the first cut?
-  (a) `postgres` and `postgres-exporter`, every other brick declaring
-  its recipe or reason, built later (recommended); (b) also `pgwatch`,
-  `prometheus`, `grafana` and `pgbouncer`; (c) `postgres` alone. Refs:
-  [grounding.md](versions/v1.4.1/grounding.md#brick-by-brick).
-- **O390** (soon) — A tool that does not support the added database
-  version: (a) each tool declares its range, the loader refuses a
-  mismatch and the GM adds another tool version if wanted
-  (recommended); (b) the command searches for a fitting tool version
-  and adds it too; (c) no declaration, the GM judges. Refs:
-  [proof.md](versions/v1.4.1/proof.md#tools-against-databases-o390).
-- **O391** (soon) — What an added PostgreSQL goes without: Fogbank's
-  managed mode and the PL/pgSQL module, both on 19 only today (D902).
-  (a) neither, in this version (recommended); (b) the module from 14,
-  its package existing for 14 to 18; (c) both where the engine allows,
-  the managed mode from 17. Refs:
-  [formats.md](versions/v1.4.1/formats.md#options-limited-to-some-engines).
-- **O392** (soon) — An upgrade mission between added versions, 15 to 17
-  say: (a) between two servers only, tried in this version, the
-  in-place image later (recommended); (b) both now; (c) none. Refs:
-  [README](versions/v1.4.1/README.md#scope).
-- **O393** (later) — The number. (a) v1.4.1, the slot right after v1.4
-  (recommended: v1.5 and v1.6 are already named on their branch);
-  (b) v1.5, the next two moving up, as a new command and format are more
-  than a patch. Refs: [README](versions/v1.4.1/README.md).
 
 ## Roadmap: gaps and cross-version risks
 
