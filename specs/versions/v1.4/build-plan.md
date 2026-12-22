@@ -598,7 +598,8 @@ Docker: heavy
 
 ### Chunk 9 — The game assistant
 
-Status: planned
+Status: merged (w3, 66e6c02e)
+Record: 2ade282a, merged 66e6c02e; built to capture W3 §3.4 and D916; no deviation. The deltas' `opencode debug agent <name>` is `opencode debug agents` in opencode 2.6.3.
 Wave: 3
 Depends on: waves 1 and 2
 Architecture capture: W3 §3.4.

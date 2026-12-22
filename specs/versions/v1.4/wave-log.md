@@ -353,3 +353,13 @@ Run by a coding-executor (rotated at ~100 calls); its queue
 - Chunks 7 (`v1.4-c7-gm-skills-docs`) and 9 (`v1.4-c9-game-assistant`)
   dispatched side by side to `chunk-builder`s (2026-12-22), briefs
   from plan v8; chunk 8 waits on chunk 7's merge.
+- **Chunk 9 merged** (2ade282a, merge 66e6c02e). Both dialects
+  identical, both load (`claude -p --agent`, `opencode debug agents`);
+  the test's `FOGBANK_WRITES` gains the two managed requests, deny list
+  unchanged; unit suite 2444 OK; `publish.py --check-only` clean.
+  Left for G5: the live assistant session (read a function's code,
+  draft a fix from a body with a hard-coded credential, decline to run
+  it, decline both managed requests); the stance is prompt-only until
+  then. Delta note: opencode 2.6.3's command is `opencode debug
+  agents`. Figures: 1 agent, 20 tool calls, 659k tokens in / 9k out,
+  max context 59k, $0.30.
