@@ -589,3 +589,9 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   a release-notes line (untried in a game; the exporter stack test
   reads `postgres` only), §3.2 tells the first scenario using it to
   check panel 6 at setup.
+- **Definer docs fix merged** (df9607c0, merge a7680c9b):
+  `bricks/postgres/docs/gm.md`'s fault row and the fault's
+  `fault.yaml` (header, a precondition, a `pg_parameter_acl` evidence
+  entry) carry D939's SET grant. GM-side only; the brick's docs are not
+  in the image (no rebuild). `test_module_faults` + `test_model` 813 OK;
+  `publish.py --check-only` clean.
