@@ -105,3 +105,4 @@ G5: hand-over 11:00:36 CET; the relay read it from the transcript 9 min
 ## Change log
 
 - **2026-12-22**: filed.
+- **2026-12-22**: the owner defers it to the next version (v1.4 wave 3 report).

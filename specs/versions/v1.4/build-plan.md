@@ -703,6 +703,6 @@ but these open issues:
 | Tolerated | What | On whose word |
 |---|---|---|
 | ISS-027, ISS-028 | the GM's checks', and most plantings', statements in the statistics | the owner, 2026-12-22: left for a later version |
-| ISS-024, ISS-025, ISS-026 | the early check under a short test tail; the starter pack silent on rehearsing a job's function; a headless GM turn held open by its lock task | filed on the owner's word at wave 3's gate; their deferral **awaits the owner's confirmation** (wave 3's report). One the owner doesn't defer is fixed before the gate passes |
+| ISS-024, ISS-025, ISS-026 | the early check under a short test tail; the starter pack silent on rehearsing a job's function; a headless GM turn held open by its lock task | filed on the owner's word at wave 3's gate; deferred to the next version by the owner (2026-12-22, wave 3's report) |
 
 The player agent's score is not the criterion.

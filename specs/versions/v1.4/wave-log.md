@@ -619,3 +619,8 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   proper is about $25.36. By chunk: 7 $1.33, 8 $2.67, 9 $0.30;
   outside chunks (gate, G5, fixes, plan, issues) the rest. No agent of
   this wave passed 350k.
+- **Owner's word** (2026-12-22): "yes all three for the next version.
+  you may merge and push and publish. archive what's needed and
+  cleanup." ISS-024 to ISS-026 deferred to the next version (plan's
+  tolerated-issues row and the issues' change logs updated). Wave 3
+  merged into `dev` and pushed; worktree and branches removed.

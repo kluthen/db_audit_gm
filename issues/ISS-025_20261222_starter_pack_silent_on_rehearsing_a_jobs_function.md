@@ -107,3 +107,4 @@ said the rehearsals were rolled back.
 ## Change log
 
 - **2026-12-22**: filed.
+- **2026-12-22**: the owner defers it to the next version (v1.4 wave 3 report).
