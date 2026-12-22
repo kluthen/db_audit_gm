@@ -382,3 +382,26 @@ Run by a coding-executor (rotated at ~100 calls); its queue
 - Chunk 8 (`v1.4-c8-fixture-plpgsql`) dispatched to a `chunk-builder`
   (2026-12-22), with the self-connection check first and the 15m tail
   floor in its brief.
+- **Chunk 8 merged** (ad05eaa0, merge c94d0cba). Self-connection
+  check passed first (`db` → `db` through `shop_db`, 300000 rows read
+  as `bi_etl`, log shows `postgres_fdw` from `db`'s own address).
+  Throwaway setup to hand-over: both faults present (ETL: 3 lines
+  unloaded after the fill's 02:15 run; definer: the function reads a
+  temporary table), five nodes healthy. Time: 31 min 20 s, of which
+  838 s idle waiting for the anchor: the hand-over is fixed by H, the
+  run started 80 s before H-30; a start between H-30 and about H-18
+  hands over under 30 minutes (arithmetic, not re-run; G5 times it).
+  Format check, `panelpage --check`, unit suite 2448 OK; new
+  `tools/tests/test_fixture_plpgsql.py`. Choices where the spec is
+  silent: shop streams straight to `db:5432/shop`; both issues `known`
+  and fixable; `db` 1 CPU / 1G; service times and WAL rate copied from
+  the campaign (`products.load` guessed, `source:` says so); no
+  crontab on `db`; README filled by script per the skill, setup time
+  "not measured". Risks: `nodes/bi/scripts/rollup.py` docstring names
+  "the sales reporting purpose" and "v0.4 master spec" (as the
+  campaign's copy does); a producer `queries.yaml` comment mentions a
+  win-back campaign. For G5: render with `--test-tail-floor 15m`,
+  start in the window; judge the ETL fix with `gmctl check --since
+  <fix time>` after `run-job bi/load-product-sales`. Figures: 1 agent,
+  90 tool calls, 9.7M tokens in / 51k out, max context 258k, $2.67.
+- All three chunks merged; wave gate next.

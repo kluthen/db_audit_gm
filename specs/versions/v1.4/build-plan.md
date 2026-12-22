@@ -569,7 +569,8 @@ Docker: none
 
 ### Chunk 8 — Fixture: `fixture-plpgsql`
 
-Status: planned
+Status: merged (w3, c94d0cba)
+Record: ad05eaa0, merged c94d0cba; built to capture W3 §3.1–§3.3; no deviation. `db` reaches itself through `shop_db` (checked on a throwaway stack); hand-over time is fixed by H, so a start between H-30 and about H-18 hands over in under 30 minutes (wave log); adds `tools/tests/test_fixture_plpgsql.py`.
 Wave: 3
 Depends on: chunk 7 (capture W3); waves 1 and 2
 Architecture capture: W3 §3.1 (its README's line), §3.2, §3.3.
