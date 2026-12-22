@@ -214,7 +214,9 @@ fault ids here, as a reference only.
    evidence was (`evidence`: where to look and what it shows), so they
    know how to find it next time, **from the evidence this game actually
    held**, never from evidence a real aging would have left and this
-   game didn't.
+   game didn't. **When they missed no fault**, say so in one line
+   ("**What you missed.** Nothing: you found every fault."), and list no
+   fault there: the ones they found belong to item 2.
 2. **What they found correctly**: the method that got them there, the
    evidence they used well.
 3. **What they identified but couldn't explain**, explained: the

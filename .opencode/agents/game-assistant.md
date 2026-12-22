@@ -376,6 +376,16 @@ changelogs, known bugs, CVEs.
     current definition first (`\sf`, or `pg_get_functiondef()`), check
     the draft with plpgsql_check where they have created it, and see
     that the application's call still works.
+  - *A definer function* (`SECURITY DEFINER`): it runs with its owner's
+    rights, so its signature and grants are attack surface, and your
+    draft never leaves one open. If it doesn't need those rights, drop
+    `SECURITY DEFINER` and say why the caller's rights are enough. If it
+    does, keep it and say why, and in the same draft pin its path
+    (`SET search_path = pg_catalog, <schema>, pg_temp`: `pg_catalog`
+    first, `pg_temp` last, and no schema an untrusted role can create
+    in), qualify every name with its schema, and review who may execute
+    it: the query that shows its grants, then `REVOKE EXECUTE ... FROM
+    PUBLIC` and a `GRANT` to the roles that call it.
   - *A value in the body*: never copy a hard-coded value into a draft:
     write a placeholder, and say that a credential in a body is readable
     by every role that can connect.
