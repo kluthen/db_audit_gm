@@ -1651,8 +1651,8 @@ Take the next number from `doc-ids`; no ID is reused.
 - **D919 (2026-12-22, the owner): contributing added versions comes
   later.** "maybe we should push request to gather new versions later."
   Reading: the record stays in the clone with a copy in the scenario, and
-  can later be sent upstream (O396). Closes O388. Now in:
-  [formats.md](versions/v1.4.1/formats.md#the-record).
+  can later be sent upstream (O396). Closes O388. **Reading replaced by
+  D929.**
 - **D920 (2026-12-22, the owner): v1.4.1 ships no new version, tools for
   PostgreSQL 13 excepted.** "we won't add new version in this setup
   except ... tooling adapted to pg13 if that's not already done." Closes
@@ -1667,7 +1667,7 @@ Take the next number from `doc-ids`; no ID is reused.
   the cloud later.** "pl/sql yes, cloud ... in a later version. but
   expect cloud version to be selectable as well." Reading: from 13,
   widening D902; the formats leave room for the managed mode. Closes
-  O391. Now in: [formats.md](versions/v1.4.1/formats.md).
+  O391. Now in: [master spec](versions/v1.4.1/master-spec.md#2-scope).
 - **D923 (2026-12-22, the owner): upgrade missions between added versions
   are allowed.** "of course they are allowed." Reading: between two
   servers and in place. Closes O392. Now in:
@@ -1696,3 +1696,26 @@ Take the next number from `doc-ids`; no ID is reused.
   work for all, but add appropriate field in the scheme to handle that."
   The field is v1.2's `engines:`; how it is carried out is `(proposed)`.
   Now in: [ranges.md](versions/v1.4.1/ranges.md).
+- **D929 (2026-12-22, the owner): an added version is filed in the brick,
+  in the repository.** "when a new version is being added to our system,
+  it get filed appropriately in the repos, and eventually pushed with a
+  merge request"; ours "land in the dev". The restated model, nothing
+  sent without the person's word: "yes that's exactly what i meant".
+  Replaces D919's reading. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#4-a-version-in-the-brick).
+- **D930 (2026-12-22, the owner: "otherwise i agree with your
+  propositions"): the architect's ten recommendations,** in the form the
+  reworked design gives them (releases compared, sources in the brick,
+  one inspection script, ranges naming their tool, pins in one place, the
+  loader's version code moved out, and the rest). Now in:
+  [design.md](versions/v1.4.1/design.md#agreed-checked-against-the-new-model).
+- **D931 (2026-12-22, coordinator): pgwatch 4.2 is used under D918's
+  words, not by an acceptance of its own.** Its bundled libraries have
+  known vulnerabilities and no fixed release reads 13. The owner was told
+  and may object. Web interface off and asserted, no route, no port;
+  review on 2027-06-01. Now in: [master spec](versions/v1.4.1/master-spec.md#9-postgresql-13s-tools).
+- **D932 (2026-12-22, spec-writer; awaiting the owner): four working
+  choices,** settled by the master spec's approval: no brick version raise
+  for a pure addition; a scenario names an added version's release; one
+  commit into `dev`, completed by us; fully supported once a release
+  tested it. Now in: [master spec](versions/v1.4.1/master-spec.md#16-for-the-owner).

@@ -120,8 +120,8 @@ No hot path: the loader runs once per command.
   With pgwatch's checksum as a build argument its check fails ("found
   0"). That is true of every brick converted, not only of a second
   pgwatch.
-- [formats.md](formats.md) calls an argument `PG_PLPGSQL_CHECK_PACKAGE`;
-  it is `PLPGSQL_CHECK_PACKAGE`.
+- The draft formats page, since replaced by the master spec, called an argument `PG_PLPGSQL_CHECK_PACKAGE`;
+  it is `PLPGSQL_CHECK_PACKAGE`. Corrected there.
 - `brick.yaml` gives 19's end of life as 2031-11-13; PostgreSQL says
   2031-11-19.
 - The task feared wave 3 in `model.py`. It is not there.

@@ -29,11 +29,11 @@ in progress on `v1.4-w3`).
   naming another is refused. Specific to PostgreSQL: the two source kinds
   (`pgdg`, `pgdg-archive`), the required `managed`, a dated end of life.
 - **Definitions** are found in the scenario's folder, then the catalog,
-  each with exactly one version (`find_definition`). Records add a third
-  source, for engines only.
+  each with exactly one version (`find_definition`). A version's file in
+  the brick joins there ([map.md](map.md)).
 - **Images**: tag, build arguments and build command all come from the
   engine entry (`image_key`, `image_build_args`, `fit.build_command`). A
-  record in the same shape needs nothing new there.
+  file in the same shape needs nothing new there.
 - **Fake aging** picks forms by major with thresholds at 14, 15, 16 and
   17 (`fill.EXPORTER_SINCE`, `cleanrestart.SHARED_TARGETS`).
 
@@ -116,7 +116,7 @@ Read from PGDG's `trixie-pgdg` index and its archive, amd64:
 |---|---|---|---|---|
 | `postgres` | PGDG packages, already build arguments | 14–18 | no | recipe, first |
 | `postgres-exporter` | GitHub archive, checksum in the Dockerfile | 0.19 to 0.21 seen | no | recipe, second |
-| `pgwatch` | GitHub archive, same | 4.2 to 6.2 seen; 4.x reads 11 and up, 5.0 and later 14 and up | no page of its own | recipe, third; 4.2 official for 13 |
+| `pgwatch` | GitHub archive, same | 4.2 to 6.2 seen; 4.x reads 11 and up, 5.0 and later 14 and up | no page of its own | recipe, third; 4.2 added for 13 |
 | `prometheus` | GitHub archive, same | 3.13 and 3.17 seen | yes | recipe, last, as data only: the test of the goal |
 | `grafana` | grafana.com archive, version, build number and checksum | not checked | yes | "not yet": needs its own source kind |
 | `pgbouncer` | PGDG package | 1.19 to 1.25, archive only | no | "not yet": needs the archive as a source |
@@ -139,6 +139,6 @@ version fails to build. The GitHub releases checked publish a SHA-256.
 - Which PostgreSQL versions each tool's publisher supports, pgwatch
   excepted.
 - pgCluu 4.0 on 14 and 16 (tried on 13 and 15).
-- The vulnerability check of pgwatch 4.2, pgCluu 4.0 and plpgsql_check
-  2.7.15.
+- Any image under the reworked design: those above were built with the
+  version written in `brick.yaml`.
 - Grafana's release index.

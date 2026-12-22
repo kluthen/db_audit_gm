@@ -1,7 +1,8 @@
 # v1.4.1 — Version ranges
 
-Status: draft v3. The rule is the owner's (D928); how it is carried out is
-`(proposed)`.
+Status: companion of the [master spec](master-spec.md), section 8. The
+rule is the owner's (D928); its forms are the architect's design, agreed
+(D930).
 
 ## The rule
 
@@ -18,7 +19,8 @@ that reads it, and everything below uses it.
 Two outcomes outside a range, by what the thing does:
 
 - **What is put into a game is refused**, with its range and the node's
-  version: a fault, a domain, a purpose, module material, an option.
+  version: a fault, a domain, an option (later a purpose or a module
+  file).
 - **What only observes is reported "not applicable"**, with its range and
   the version it met: a test, a change check. It is counted apart from
   passes and failures, never dropped from the output, and never makes a
@@ -32,14 +34,14 @@ version by habit is fixed instead.
 | Item | Declared | Today | Outside the range |
 |---|---|---|---|
 | Fault | `fault.yaml`, `applies_to.bricks[].engines` | exists | refused |
-| Fault on a change's source that also depends on the target | same entry, new `to_engines` | prose in `preconditions` | refused, when the change's `to` is outside |
+| Fault on a change's source that also depends on the target | same entry, new `to: {id: postgres, engines: ">=16"}` | prose in `preconditions` | refused, when the target of any change from that node is outside, or there is none |
 | Domain | `domain.yaml`, `engines` | exists | refused |
-| Purpose | `purpose.yaml`, new `engines`, by part (`{target: ">=15"}`) | none | refused for the node holding that part |
-| Module material | `module_material`, a file, or `{file, engines}` when narrower than the option | none | refused on a node choosing the option |
-| Option | `brick.yaml`, `engines` on the option | a table in the loader | refused |
+| Purpose, **at its first use** | `purpose.yaml`, by part: `{target: {postgresql: ">=15"}}` | none | refused for the node holding that part |
+| Module material, **at its first use** | `{file, engines}` when narrower than the option | none | refused on a node choosing the option |
+| Option | `brick.yaml`, `engines` on the option, and `pairs: false` where an upgrade image lacks it | a table in the loader | refused |
 | Change check | answer key, `changes[].end_state[].engines` | none | not applicable |
 | A brick's own test, part by part | in the test script, `applies "<range>" "<check>"` before the part | hand-written comparisons | not applicable |
-| Tool reading a database | `reads` on the tool's engine entry, same form | none | refused ([proof.md](proof.md#tools-against-databases-d921)) |
+| Tool reading a database | `reads: {postgresql: ">=13"}` in the version's file | none | refused ([proof.md](proof.md#tools-against-databases-d921)) |
 
 - **A sealed check has no range of its own.** It judges one fault, so a
   version its check cannot read is one the fault cannot be judged on:
@@ -66,7 +68,8 @@ N/A   the image refuses the managed mode (engines <17; this is 17)
 stack test: 383 passed, 0 failed, 1 not applicable
 ```
 
-`gmctl engine add` accepts that result, keeps the list in the record and
+`gmctl engine add` accepts that result, keeps the list in the version's
+file and
 repeats it in its report. `gmctl check` prints a change check's line the
 same way, and leaves it out of the comparison with `at_handover`.
 
@@ -81,8 +84,8 @@ an added version. The owner's rule settles its middle state: no range is
 a claim to work everywhere, so an untried fault is **expected** to work
 and may be picked without asking. The hand-over check then confirms it or
 not. A fault that fails there for the version's sake shows that a range
-is missing: the clone's record notes it, and adding the range, or making
-the fault general, is development.
+is missing: an issue; adding the range, or making the fault general, is
+development. Nothing about it is written into the version's file.
 
 ## What needs a range now
 
@@ -102,7 +105,7 @@ the fault general, is development.
 |---|---|---|
 | Option `plpgsql` | 19 alone, in the loader | `>=13`, in `brick.yaml` |
 | `pg-definer-path-unpinned`, `pg-etl-swallowed-exceptions` | `>=19` | `>=13`, once seen planted and fixed on 13 and 17 |
-| `upgrade-removed-settings` | target "of 16 or later", in prose | `to_engines: ">=16"` |
+| `upgrade-removed-settings` | target "of 16 or later", in prose | `to: {id: postgres, engines: ">=16"}` |
 
 **No range needed.** The other 21 faults on `postgres`: 18 have read planted on
 13 and 19. The three about moves (`pg-logical-slot-retained`,
@@ -135,7 +138,7 @@ below 14) check something in both forms, so they need no range.
   `bastion` match 19 literally, and the image is typed in all five. They
   take the database's version as a parameter. An added tool version is
   tested on the current one if it reads it, else on the newest it reads.
-  An official one is tested in development on every official version it
+  One a release ships is tested in development on every shipped version it
   reads. This is how pgwatch 4.2 gets its run on 13.
 - `tools/tests/test_module_faults.py` expects the module faults refused on
   13; it changes with their range.
