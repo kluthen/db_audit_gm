@@ -564,3 +564,17 @@ Run by a coding-executor (rotated at ~100 calls); its queue
 - Dispatched: the hand-over recheck of the definer leak through a
   fake-aged `fixture-plpgsql` setup (coding-executor); the architect's
   structural review.
+- **Architect's review: ON COURSE** (a77d4c7d..6becb583). No code
+  boundary changed (nothing under `bricks/`, `tools/gm/`,
+  `game-mode/`); `db`'s self-connection is the purpose's foreign
+  server on one node, not a component cycle; D939 stays inside its
+  fault. Findings: (1) the release play as written (15m floor) always
+  meets ISS-024, and **Passes** must name the tolerated open issues;
+  (2) `module-faults-test.sh` is missing from the release gate and the
+  deltas' wave-gate list, plus a `shop_app` statistics query after the
+  release play's hand-over; (3) `bricks/postgres/docs/gm.md` and the
+  fault's `fault.yaml` lack D939's SET grant. Notes: W3 §3.4 lacks
+  b4f25506's definer bullet; D939's pattern must not spread (added to
+  ISS-027); D917's exporter recipe has never run in a game. (1), (2),
+  §3.4 and D917 sent to spec-writer; (3) to a coding-executor
+  (`v1.4-gfix-definer-docs`).

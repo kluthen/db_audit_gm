@@ -95,6 +95,12 @@ and the engine-13 path in `check-psql`; images rebuilt, stack tests rerun.
 Don't add `log_statement` to that role setting
 (`governance-statement-log-personal`'s check would refuse to judge).
 
+**Architect's note (v1.4 wave 3 review):** choose one central mechanism
+and fold D939's per-fault grant (`pg-definer-path-unpinned`) into it; a
+fault-by-fault copy of the parameter list does not scale. Option (b)'s
+role setting should also cover sessions that then `SET ROLE`
+(reasoning, untested).
+
 **Test:** a stack test asserting no `gm_check` row in
 `pg_stat_statements` after the hand-over check.
 
