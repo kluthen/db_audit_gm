@@ -405,3 +405,10 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   <fix time>` after `run-job bi/load-product-sales`. Figures: 1 agent,
   90 tool calls, 9.7M tokens in / 51k out, max context 258k, $2.67.
 - All three chunks merged; wave gate next.
+
+## Wave 3 gate started (2026-12-22)
+
+- Unit suite and static checks running (no Docker). G5 relay
+  dispatched (general-purpose relay driving the GM agent, the isolated
+  player agent and the assistant check, as v1.3's G4); the Docker gate
+  items queue behind G5 on the lock.
