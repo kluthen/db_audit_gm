@@ -30,9 +30,13 @@ SSH port and its web front port are reachable.
 
 ## The web front
 
-The game master gives you the web front's port and the **tools password**.
-`http://<bastion address>:<web port>/` holds your documents and the control
-panel (user `player`, the tools password).
+The game master gives you the web front's port. In your browser,
+`http://<bastion address>:<web port>/` asks for no login. Its home page
+opens with **Access**, every credential your tools need, then lists the
+**Control panel** under Sites and your documents under Documents; under
+Tools, **The control panel** says how its buttons behave and **This game's
+control panel** what you can ask for. The `panel` command on the bastion
+shows the same as text and makes the same requests (`panel help`).
 
 ## Each node in short
 

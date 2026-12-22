@@ -369,8 +369,9 @@ fault_instances:
 issues:
   - id: I1
     complaint: >-
-      The product sales the dashboards' agency publishes each night are a
-      little short of what the web shop says it sold, and nobody can say why.
+      The product sales the dashboards' agency publishes are a little short:
+      some sales lines it has received never show in them, and nobody can say
+      why.
     expected_resolution: fix
     covers: [f1]
   - id: I2

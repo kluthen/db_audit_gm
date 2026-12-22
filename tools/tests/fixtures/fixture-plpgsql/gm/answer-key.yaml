@@ -12,8 +12,9 @@ instances:
       lines landed without a category sit in stg.order_lines: every run ends
       ok and leaves them out of rpt.product_sales_daily.
     why: >-
-      the dashboards' units are short of what the shop sold and nothing in the
-      runs says why; a handler turned a loud failure into a quiet loss.
+      the dashboards' units are short of the lines the agency has received and
+      nothing in the runs says why; a handler turned a loud failure into a
+      quiet loss.
     evidence:
       - where: node:db
         source: the load function and the landing table
