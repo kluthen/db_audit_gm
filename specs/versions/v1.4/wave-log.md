@@ -379,3 +379,6 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   reading only (D913). Figures: 2 agents, 72 tool calls, 4.1M tokens
   in / 32k out, max context 151k, $1.86 (the first agent count
   includes a cut-off suite run).
+- Chunk 8 (`v1.4-c8-fixture-plpgsql`) dispatched to a `chunk-builder`
+  (2026-12-22), with the self-connection check first and the 15m tail
+  floor in its brief.
