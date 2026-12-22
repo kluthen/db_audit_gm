@@ -1,0 +1,10 @@
+# Service times of the node's keys: the database's work for one call, in
+# seconds, lognormal; read by gmctl fill from this folder, never a seed file.
+source: >-
+  estimates, not measurements: scenarios/tarnbeck-outdoor-campaign/nodes/consumer/service-times.yaml's
+  figures for the same keys
+keys:
+  dashboard.today: {median: 0.0013, sigma: 0.29}
+  dashboard.revenue: {median: 0.00070, sigma: 0}
+  dashboard.categories: {median: 0.0013, sigma: 0}
+  dashboard.freshness: {median: 0.00070, sigma: 0.30}

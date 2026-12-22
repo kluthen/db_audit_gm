@@ -1,0 +1,17 @@
+# Fixed-time jobs of the agency's transformer. Times are UTC, as the
+# scheduler reads them.
+jobs:
+  - name: rollup-hourly
+    key: rollup.hourly
+    connections:               # the script's names -> the schedule's connections
+      source: shop
+      target: reporting
+    at: "5 * * * *"
+  - name: rollup-close
+    key: rollup.close
+    connection: reporting
+    at: "30 1 * * *"
+  - name: load-product-sales
+    key: products.load
+    connection: reporting
+    at: "15 2 * * *"
