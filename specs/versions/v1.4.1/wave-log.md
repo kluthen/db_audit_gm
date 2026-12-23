@@ -137,3 +137,12 @@ The driver's execution record for [build-plan.md](build-plan.md).
   function for `lib.sh`, `_cmd_engine` and chunk 5. The architect's
   context passed 350k (407k): it has carried G1's re-measure, the probe
   verdict and this review in one session; a fresh one for wave 2.
+- **Plan v7** (spec-writer, 34e9f543; D955 a written version file counts
+  only once the loader accepts the brick, else the previous state is put
+  back; D956 chunk 4's choices confirmed, build-argument names refused;
+  capture W1 v4, §3.7 corrected: `pair` is never filled). Chunks 5, 6, 9
+  (split rule: the stack test's switch to `engine show` moves into 9a),
+  12 adjusted; one find-a-brick-by-id function in `model.py` (chunks 5
+  and 7 both edit `model.py` in wave 2, flagged and argued safe); chunk 5
+  refuses a brick that already has a missing item before writing.
+  Nothing moved; no open question.
