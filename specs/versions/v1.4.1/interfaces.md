@@ -1,7 +1,9 @@
 # v1.4.1 — Interfaces (capture W1)
 
-Status: v1 (2026-12-23): capture W1 recorded at wave 1's start, before
-any code (spec D949, D950, D951). Chunks 2, 3 and 4 build to it.
+Status: v2 (2026-12-23): §1.2, §1.4 and §1.5, the base check alone is not
+a success (spec D952); a correction to chunk 2's kit, still to build. v1
+(2026-12-23): capture W1 recorded at wave 1's start, before any code
+(spec D949, D950, D951). Chunks 2, 3 and 4 build to it.
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys, types,
@@ -54,7 +56,7 @@ own.
 | `kit_start <brick-dir>` | resolves the brick under test; sets the counts to 0; sets `KIT_BRICK`, `KIT_VERSION` (the brick's), `KIT_ENGINE`, `KIT_PAIR` (empty without one); exports `GMTEST_IMAGE` |
 | `kit_image <brick-id>` | another brick's image, at its default engine; exports `GMTEST_<ID>_IMAGE` |
 | `kit_reads <brick-id>` | the same for the database the brick reads, at `GMTEST_READS_ENGINE`; sets `KIT_READS_ENGINE` too |
-| `kit_ready` | every image resolved so far is on this Docker engine, else exit 2; then `check-base.sh` on `GMTEST_IMAGE`, a pass or a fail |
+| `kit_ready` | every image resolved so far is on this Docker engine, else exit 2; then `check-base.sh` on `GMTEST_IMAGE`, a pass or a fail, its pass counted and kept apart for `kit_end` (§1.5) |
 | `pass <text>`, `fail <text>` | one line, one more in its count |
 | `check <text> <command...>` | `pass` if the command succeeds, else `fail`; its output dropped, as today |
 | `info <text>` | `....  <text>`, counted nowhere |
@@ -76,6 +78,9 @@ if applies "<18" "the checksums block the upgrade" &&
    applies ">=18" "the checksums block the upgrade" "$KIT_PAIR"; then
 ```
 
+- **`applies` guards only a part that [ranges.md](ranges.md#what-needs-a-range-now)
+  lists as bound to a version**: two, both in `postgres`' test. Anything
+  else is made general, never ranged.
 - `kit_reads` is called by `postgres-exporter`, `pgwatch`,
   `health-check`, `pgbouncer` and `bastion`. `api` and `prometheus` call
   `kit_image postgres`; `grafana`, `kit_image prometheus`. `kit_end`
@@ -128,8 +133,9 @@ stack test: 383 passed, 0 failed, 1 not applicable
   `(engines <range>; this is <engine>)`.
 - The `stack test:` line is always the three counts, once, printed by
   `kit_end`. It replaces "all checks passed" and "<n> check(s) failed",
-  which no program reads. With no pass, a second line follows: `stack
-  test: nothing was checked`.
+  which no program reads. The base check's pass is in the first count.
+  With no other pass, a second line follows: `stack test: no check of its
+  own passed`.
 - Whatever a script prints after a failure (service logs) comes after
   that line. `gmctl engine add` (W2 §1) reads the one line starting
   `stack test: ` and holding `passed`, and the `N/A` lines.
@@ -138,10 +144,15 @@ stack test: 383 passed, 0 failed, 1 not applicable
 
 | Code | When |
 |---|---|
-| 0 | no failure and at least one pass |
-| 1 | a failure, or no pass at all |
+| 0 | no failure, and at least one pass beside the base check's |
+| 1 | a failure, or no pass but the base check's |
 | 2 | the test could not run: a bad input, an image missing, a stack already there, material it could not make |
 | 130 | interrupted, as today |
+
+Ranged parts that are all "not applicable" don't fail a run whose other
+checks passed. On PostgreSQL 17 alone, both of `postgres`' ranged parts
+are out, and the run is good. The `N/A` lines and their count say what
+was left out, and the version's file keeps them.
 
 ### W1 §2 — `base.py` and `engines.py` (chunk 3)
 

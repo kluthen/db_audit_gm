@@ -313,3 +313,9 @@ Take the next number from `doc-ids`; no ID is reused.
   (D932) asks it of every added version. A record without them is filled
   in from the brick, as one without `engine` is. Now in:
   [interfaces.md](versions/v1.4.1/interfaces.md#36-the-pin-and-its-refusals).
+- **D952 (2026-12-23, spec-writer): the test kit's own base check never
+  makes a run green by itself.** A run needs one pass of the script's own;
+  otherwise a script with every part "not applicable" would exit 0. A run
+  whose ranged parts are all "not applicable" while its other checks pass
+  stays green: `postgres` on 17 is that case. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#15-exit-codes).

@@ -1,8 +1,8 @@
 # v1.4.1 — Build plan
 
-Status: v4 (2026-12-23): capture W1 recorded in
-[interfaces.md](interfaces.md) (D949–D951), chunks 2, 4, 12 and 15
-adjusted to it. v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+Status: v5 (2026-12-23): the test kit's base check alone is not a success
+(D952; chunks 2, 9, 11). v4 recorded capture W1 in
+[interfaces.md](interfaces.md) (D949–D951). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
 
@@ -274,7 +274,8 @@ Docker: heavy
   holds another brick's version, and no `stack.test.yml` a version of any
   brick of ours; the published-tree
   test fails on a planted missing call; a script whose
-  every part is "not applicable" does not exit 0; the ten bricks'
+  every part is "not applicable" does not exit 0, its base check having
+  passed or not; the ten bricks'
   versions are unchanged.
 - Verification: chunk checks, but only `postgres-exporter`'s and `api`'s
   stack tests are run here; the ten run at the wave gate.
@@ -605,7 +606,8 @@ Docker: heavy
 - Done when: the three existing images build from the files, 13-to-19
   without pgCluu or plpgsql_check; the stack test passes on 13, 19 and
   13-to-19, and on 15 and 17 as added by the command; no literal major
-  decides a check that is not bound to it; pgCluu's report and
+  decides a check that is not bound to it, and `applies` guards the two
+  parts of ranges.md alone; pgCluu's report and
   plpgsql_check work on 13; no `OPTION_ENGINES` left; the build without
   arguments fails; 19 resolves through the recipe; `13.yaml` has no
   `pair_with`, its pair being `13-19.yaml`.
@@ -699,7 +701,7 @@ Docker: heavy
 - Done when: the guard refuses a planted brick stating nothing, one
   stating a reason without being on the list, an entry without its
   decision, and an entry whose brick has a recipe; every fixture's brick
-  still loads without the block; `gmctl engine list` prints the reasons; the three tests pass on 13 and on 19; no
+  still loads without the block; `gmctl engine list` prints the reasons; the three tests pass on 13 and on 19, none calling `applies`; no
   brick's version moved.
 - Verification: chunk checks.
 
