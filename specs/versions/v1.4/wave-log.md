@@ -683,3 +683,36 @@ publish. archive what's needed and cleanup").
   recommended); D445 tags: seven bricks keep v1.3 tags with changed
   packages (bump recommended; the v1.2 rebuild waived it). Publishing
   waits for these rulings.
+
+### Step 3: the release play, PASS (2026-12-23, relay agent)
+
+- `fixture-plpgsql` as `v14test-rg-plpgsql`, fake-aged, `--test-tail-floor
+  20m`, H 01:00Z; code as at 9ac15887 (later commits `.tech` and log
+  only). Setup 00:30:10 → hand-over 01:00:47 (30m37s); the early check
+  ran at 00:57:20, before the hand-over (D940 works; ISS-024 not met).
+  GM turn returned right after the hand-over (ISS-026 not met).
+- D939 query after the hand-over, unrecorded: **0 rows**.
+- Play 01:00:47 → final answer 01:06:57 (6m10s); the player asked
+  nothing and pressed `run-job bi/load-product-sales` unprompted
+  (01:05:46). GM: PASS, both faults fixed, checks agree with the live
+  system (f1 fixed with `--since 01:05:30Z`; f2 search_path pinned and
+  PUBLIC's CREATE on `public` revoked, read live). Feedback given and
+  acknowledged; torn down 01:09:52, nothing left; game folder deleted.
+- Isolation clean (Bash over ssh only, no denials). Cost: GM $2.75–4.63,
+  player $1.82–3.11 (resumed turns' cost reporting unclear).
+- No tooling defect. Record:
+  /tmp/claude-1001/s/759172117408/scratchpad/rgplay/play/rg.md.
+
+### Owner's rulings on the security check (2026-12-23)
+
+- pgbouncer: bump to 1.26.2 now (brick 0.1.3).
+- Tags: bump all seven per D445 (api 0.1.2, bastion 0.11.1,
+  health-check 0.1.2, pgbouncer 0.1.3, pgwatch 0.1.3, prometheus
+  0.2.4, scheduler 0.6.1), scenarios and fixtures re-pinned.
+- Accept the rest (OpenSSL CVE-2026-120664, six nginx CVEs, curl's 13
+  records, Python CVE-2026-147483, eight Go findings), review at the
+  next brick rebuild or by 2027-02-01.
+- Sent: spec-writer (rulings and plan), coding-executor (bumps, rebuild,
+  reruns), then security-advisor (acceptances, post-change on 0.1.3).
+  The release play is not rerun: bastion and scheduler change tag only,
+  their contents are the played images'.
