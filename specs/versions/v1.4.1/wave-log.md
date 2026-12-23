@@ -304,3 +304,24 @@ The driver's execution record for [build-plan.md](build-plan.md).
   database lost in the last ten minutes can still pass (D960's rule);
   the hand-over check asks nodes one after another, up to 30/75/300 s
   each. Figures: 1 agents, 55 tool calls, 4.3M tokens in / 44k out, max context 144k, $1.21 at API prices.
+- **Chunk 6 merged** e037f6d8 (0fe7fb2f). **The G4 trial passed**, 0
+  failures: output `/home/bastien/work/db_audit_gm-wt/v141test-chunk6-trial.txt`,
+  work folder `/home/bastien/work/db_audit_gm-wt/v141test-engine-add`
+  (106 MB, kept until the owner has seen G4). Exporter 0.20.1: resolve
+  0–2 s, build 12 s with `--no-cache`, test 217 s. One commit of one
+  file (`engines/0.20.yaml`), cherry-picked onto the scratch `dev`;
+  `catalogue --check` and `go-sbom check` red on it, green after the
+  second commit (`CATALOGUE.md`, `postgres_exporter-0.20.cdx.json`);
+  the copy's catalogue untouched; `fernway-clinics-monitoring` loads
+  on 0.20's release and is refused on another. Stack test 123/0 on
+  0.21×19, 0.21×13, 0.20×19, 0.20×13. Unit suite 2708 OK on the
+  chunk; 146 related OK on the merged tree. Figures: 1 agents, 91 tool calls, 12.7M tokens in / 64k out, max context 258k, $2.53 at API prices.
+- Chunk 6's notes: **the swarm's VPS worker `vps-5718ad52`** took the
+  13 test database's placement and refused it (pool overlap), eating
+  the 180 s wait: any stack test may flake; nothing ran there, no node
+  changed. Put to the owner before the gate. For chunks 9 and 10 (to
+  spec-writer): pgwatch and pgbouncer tests still use the `postgres`
+  seed, likely failing on 13; the trial script needs a scenario using
+  the brick with no generated overview or register; `.tech` lists
+  only 0.21's inventory, a later addition adds its path by hand (6.3);
+  `.tech`'s image notes still describe exporter 0.3.0.

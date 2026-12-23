@@ -472,7 +472,12 @@ Docker: light
 
 ### Chunk 6 — `postgres-exporter`, end to end
 
-Status: in progress
+Status: merged (w2, e037f6d8)
+Record: 0fe7fb2f. None from the spec; outside its lists, in the brick's
+`tests/` only: `stack.test.yml`'s data directory follows the version
+tested, a `tests/fixtures/postgresql.conf` (the `postgres` seed fails
+on 13), the two wait events looked for in the server program (no
+`pg_wait_events` before 17).
 Wave: 2
 Owner: builder
 Depends on: chunks 1, 2, 4; chunk 5 (capture W2); chunk 17
