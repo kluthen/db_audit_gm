@@ -52,17 +52,20 @@ Archived IDs keep their meaning and are cited as they are. Never issued:
 D232 and D259 (v0.4); D337, D341, D359, D371, D392, D429, D430 and D470
 (reserved during v0.5 and never used); D477–D479 (set aside for v0.5's
 close, unused at its archive); D526 (reserved during v0.6's wave 2,
-never used), D531 and D579 (reserved during v0.6's build, never used); D695–D698 and
-D711 (reserved during v1.1's build, never used); D725 holds no entry;
-D630 and D837 (reserved during v1.2, never used); D854, D863–D869 and
-D883 (reserved during v1.3, never used).
+never used), D531 and D579 (reserved during v0.6's build, never used);
+D630 and D837 (reserved during v1.2, never used); D695–D698 and D711
+(reserved during v1.1's build, never used); D854, D863–D869 and D883
+(reserved during v1.3, never used). D725 holds no entry.
+
 The live entries below: D601, v0.6's last, kept live until what it
-rules is done: O298 (O299 done, D613; ISS-009 resolved, D618). D726, a standing rule: `dev` is pushed as `main` is, on the owner's word
-only. D851, the build order, live until v1.5 is built. D735, the
-roadmap's v1.5, D740 to D750 and D759, its rulings and v1.6's, live
-until their versions' archives, with D946, their approval; D904,
-`vet-noshow-calls`, outside any version; D915 and D918 to D938, v1.4.1's, live until its
-archive; D945, v1.4's release, written at its archive.
+rules is done: O298 (O299 done, D613; ISS-009 resolved, D618); D726, a
+standing rule: `dev` is pushed as `main` is, on the owner's word only;
+D851, the build order, until v1.5 is built; D735, the roadmap's v1.5,
+D740 to D750 and D759, its rulings and v1.6's, with D946, their
+approval, until their versions' archives; D904, `vet-noshow-calls`,
+outside any version; D915 and D918 to D938, v1.4.1's, until its
+archive; D945, v1.4's release, written at its archive; D947, the
+archive of v1.0 to v1.3.
 D885 to D888 were D752 to D755 on branch `v1.4-spec` until 2026-12-09,
 renumbered at the merge of `dev`. D893 to D899 were left on that branch
 to v1.3's release gate (branch `v1.3-rg`) and hold no entry.
@@ -280,3 +283,9 @@ Take the next number from `doc-ids`; no ID is reused.
   your approval"; the coordinator read the answer as that approval.
   Closes O352 and O353 as proposed. Now in:
   [v1.5](versions/v1.5/README.md), [v1.6](versions/v1.6/README.md).
+- **D947 (2026-12-23, the owner, "archive older versions"): v1.0, v1.1,
+  v1.2 and v1.3 archived,** one version at a time, each in its own
+  folder; with v1.4 (D945), every released version now is. Left in
+  place, being cited by skills or an open issue: v1.1's and v1.2's build
+  plans; still pending: the junior week's raw notes. Live as standing
+  rulings: D601, D726 and D851. Now in: [archive/](archive/README.md).

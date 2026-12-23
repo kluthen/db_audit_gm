@@ -41,8 +41,8 @@ owner's confirmation; the register lists the ones with real alternatives.
 | [planes-and-access.md](planes-and-access.md) | Bastion-only rule (the bastion publishes the web interfaces), planes, the GM session, trust, write policies, the scheduler nodes, the customer's data policy kept apart from the game's access, hardening, validators; from v0.7 the game assistant on the player's side, two trust lines; from v1.0 the bastion's open access (D675), its reach accepted (D686); from v1.1 Fogbank Cloud's access, in brief (the [v1.1 access model](versions/v1.1/access-model.md) states it), the console on the open front, the handler as `www-data` (D683–D685) | draft v24 |
 | [platform.md](platform.md) | Hosting, resources and nerfing, scenario content delivery, portability, Swarm facts and pitfalls, the shared VPS | draft v19 |
 | [open-questions.md](open-questions.md) | Open-questions register | live |
-| [decisions.md](decisions.md) | Decisions log: every entry through D615 archived but D601, one file per range, mapped in each milestone's README (D1–D54 with v0.1, D55–D106 with v0.2, D108–D112 and D114–D189 with v0.3, D190–D313's v0.4 entries with v0.4, D107, D113 and D192–D476's v0.5 entries with v0.5, D480–D544, D548, D578–D600 and D602 with v0.6, D545–D547, D549–D577 and D603–D615 with v0.7), then v1.4's, D734 to D944 in eight ranges, with v1.4; live: D601, until O298 is done (O299 done, D613; ISS-009 resolved, D618), D616 and D617, written after v0.7's archive (its release, ISS-009 to v0.8), and D618–D620 (ISS-009 fixed before the junior week, the scenario document's fifth read exception, the derived weekdays), D621–D624 (the junior week as gating) and D674–D676 (v1.0's release, the bastion's open access, the assistant's revision), the entries of v1.1 to v1.3 (not archived yet), D735, D740 to D750 and D759 (v1.5 and v1.6), D904, D915 and D918 to D938 (v1.4.1), D945 (v1.4's release) and D946 (v1.5 and v1.6 approved); take the next number from `doc-ids` | live |
-| [archive/](archive/README.md) | Closed milestones' working records, kept verbatim: v0.1's to v0.7's build plans, v0.3's drafts and review list, four of v0.4's drafts, v0.6's two drafts, v0.7's three drafts, the decisions through D615 but D601, resolved questions | archive |
+| [decisions.md](decisions.md) | Decisions log: every entry through D615 archived but D601, one file per range, mapped in each milestone's README (D1–D54 with v0.1, D55–D106 with v0.2, D108–D112 and D114–D189 with v0.3, D190–D313's v0.4 entries with v0.4, D107, D113 and D192–D476's v0.5 entries with v0.5, D480–D544, D548, D578–D600 and D602 with v0.6, D545–D547, D549–D577 and D603–D615 with v0.7), then v1.0's to v1.4's, D616 to D944, with their versions (the ranges are in the log's header); live: D601, until O298 is done (O299 done, D613; ISS-009 resolved, D618), D726 (`dev` pushed too, on the owner's word), D851 (the build order, until v1.5 is built), D735, D740 to D750 and D759 (v1.5 and v1.6), D904, D915 and D918 to D938 (v1.4.1), D945 (v1.4's release), D946 (v1.5 and v1.6 approved) and D947 (the archive of v1.0 to v1.3); take the next number from `doc-ids` | live |
+| [archive/](archive/README.md) | Closed milestones' working records, kept verbatim: v0.1's to v0.7's build plans, v0.3's drafts and review list, four of v0.4's drafts, v0.6's two drafts, v0.7's three drafts, v1.0's junior-week gating plan, v1.1's four drafts, v1.3's and v1.4's build plans (v1.1's and v1.2's left in place), the released versions' decisions but D601, D726 and D851, resolved questions | archive |
 
 History: the tree was seeded on 2026-10-20 from the owner's pre-spec notes,
 which are no longer a reference (D1).
@@ -423,16 +423,13 @@ access model.
    not built there, retargeted to v0.8 (D617), was fixed on 2026-11-22
    before the junior week (D618); its remaining gaps are ISS-010, target
    v0.8.
-4. v1.0 released on 2026-11-24 ([page](versions/v1.0/README.md)): the
-   junior week runs to Friday 2026-11-27; then its notes are parsed into
-   issues, decisions and the gating digest, judged against v1.1's
-   release gate (D674), ISS-010 retargeted (no v0.8 will come), and
-   v1.0's milestone archive run. O329 (open access's reach) closed by
-   D686.
-5. v1.4 released on 2026-12-23 ([page](versions/v1.4/README.md)) and
-   archived ([archive/v1.4/](archive/v1.4/README.md)); ISS-024 to
-   ISS-028 deferred to a later version. v1.0 to v1.3 are released and
-   still to be archived.
+4. v1.0 to v1.4 are released and archived ([archive/](archive/README.md),
+   D945, D947). Left from v1.0: the junior week's
+   [raw notes](versions/v1.0/junior-week-notes.md) to parse into issues
+   and decisions, and ISS-010 to retarget (no v0.8 will come).
+5. Left from v1.1 to v1.4, for a later version: O335 and O355; v1.2's
+   built defaults, the owner's to confirm (O356–O364, O366); the joint
+   release test's findings (O374–O379); ISS-024 to ISS-028.
 6. v1.4.1 builds next ([page](versions/v1.4.1/README.md)): its approved
    build plan re-read against `dev` as released, then wave 1. After it,
    v1.5 ([page](versions/v1.5/README.md)): O400 and O401 answered, then

@@ -4,7 +4,7 @@
 > recommendation except the build order, fixed as v1.3, v1.4, v1.5
 > (D840–D852); the PM-Q5 prototype settled by D853. Consolidated into
 > [v1.3's master spec](../../versions/v1.3/master-spec.md), which wins
-> where they differ. Kept as the working record until v1.3 is archived.
+> where they differ. Kept in place as the research record; v1.3 was archived on 2026-12-23.
 
 Status: research, 2026-12-08, on branch `research/provider-moves`
 (from dev `04470bbc`). Research and objective-shaping only: no master

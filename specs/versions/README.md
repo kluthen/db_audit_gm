@@ -4,8 +4,8 @@ The versions from the first milestone to the first release and beyond, as
 set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), v1.4 and v1.5 on 2026-12-02 (D734, D735), v1.6 split from v1.5 the same day (D740), v1.3 opened on
 2026-12-08 (D840) and v1.4.1 on 2026-12-21 (D915). Each version has its own page; a version's
 master spec lands in its folder when it is consolidated, and its page
-says when the owner approves it. Everything after
-v0.1 is draft.
+says when the owner approves it. v0.1 to v1.4 are released and
+[archived](../archive/README.md).
 
 | Version | Theme | Status |
 |---|---|---|
