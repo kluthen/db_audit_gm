@@ -92,3 +92,13 @@ The driver's execution record for [build-plan.md](build-plan.md).
   71k, $0.41.
 - Chunk 4 waits for spec-writer's plan revision from the probes (its
   join instructions), then starts (senior-executor).
+- **Plan v6** (spec-writer, 0f7b741e; D953 version differences live in
+  the brick's programs, D954 `inspect` reads two images; capture W1 v3):
+  chunks 4, 5, 6, 8, 9, 10, 14 and G3, G4 adjusted, nothing moved.
+  Master spec 4.3 (`inspect`) worded as a precision, no acceptance item
+  changed: told to the owner.
+- **Kit fix merged** d0a0c05c (e6a351bd, D952): `kit_end` needs a pass
+  beside the base check. Unit suite 2469 OK before the merge;
+  `test_brick_kit` 18 OK after; api stack test 89 PASS.
+- Chunk 4 dispatched (senior-executor, branch
+  `v1.4.1-c4-engine-files`). Last chunk of the wave.
