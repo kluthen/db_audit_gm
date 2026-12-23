@@ -146,3 +146,38 @@ The driver's execution record for [build-plan.md](build-plan.md).
   and 7 both edit `model.py` in wave 2, flagged and argued safe); chunk 5
   refuses a brick that already has a missing item before writing.
   Nothing moved; no open question.
+- **Gate: PASSED** (coding-executor; armenelos, 2026-12-23 14:57–16:53
+  UTC, at 561fb966; later commits touch `specs/` only, lints and
+  publish check rerun clean on f56e0bed). No failure, no fix commit.
+  - Unit suite 2561 OK, 25 skipped, 622 s (one pre-wave
+    `DeprecationWarning`, `model.py:5255`).
+  - `sh -n` 266 files, `py_compile` 536, 24 YAML files, publish check,
+    `doc-ids lint spec`, `doc-get lint plan` (16 chunks), catalogue
+    check: all clean. `shellcheck` not installed.
+  - Stack tests, images already built, all 0 failed / 0 n/a: api 89,
+    bastion 376 (13.6 min), grafana 139, health-check 97, pgbouncer 121,
+    pgwatch 74, postgres 507 (11.7 min), postgres-exporter 123,
+    prometheus 132, scheduler 239 (24.7 min: 5 min under the limit; its
+    header still says about 20), postgres on 13: 380, 13 with pair 19:
+    382.
+  - Smoke `bookshop-new-server`: 19 PASS, 23 s, torn down.
+  - Docker: nothing of the gate's left. 26 empty anonymous volumes
+    appeared in the window, probably another project's
+    (`rh-melon-redis` recreated meanwhile); left in place.
+- G3: no dependency changed and no image rebuilt in wave 1, so no
+  post-change check is due. No documentalist sync (no intent record).
+- `doc-ids compare dev v1.4.1-w1`: 0 collisions.
+- Wave figures: 8 agents, 407 tool calls, 44.0M tokens in / 377k out,
+  max context 426k (spec-writer, which carried captures and three plan
+  revisions in one session: marked; fresh one for wave 2), $23.20; by
+  role spec-writer $10.22, senior-executor $5.26, chunk-builder $4.47,
+  driver $2.20, coding-executor $1.04. The architect's session (407k)
+  is not counted in the wave's tags.
+- **For a fresh driver**: wave 1 gated, waiting on the owner's word to
+  merge `v1.4.1-w1` into `dev` (not pushed). Branches kept:
+  `v1.4.1-c2-test-kit`, `v1.4.1-c3-engines`, `v1.4.1-c4-engine-files`,
+  `v1.4.1-c2fix-kit` (removed with the wave). Open: O402 (owner, before
+  wave 4's gate); G3 (chunk 9's pin, each later wave's post-change
+  check); G4 (the owner's stop after wave 2; its text carries the two
+  owner notes). Wave 2 (chunks 5, 6, 7, 8) needs capture W2 written by
+  spec-writer at its start, as W1 was.
