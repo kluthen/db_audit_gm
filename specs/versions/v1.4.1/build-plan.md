@@ -529,7 +529,12 @@ Docker: heavy
 
 ### Chunk 7 — Version ranges in the loader
 
-Status: planned
+Status: merged (w2, cc72f71b)
+Record: 31e3cbbd. Fault and domain ranges still judge only the version
+handed over (`ranges.md`); both versions of a pair node count for the
+option, `reads` and the change check (sent to spec-writer). The two
+scenario documents' new table was filled by hand, regenerated at the
+wave gate.
 Wave: 2
 Owner: builder
 Depends on: chunk 4
@@ -584,7 +589,7 @@ Docker: none
 
 ### Chunk 8 — A monitoring tool with no data fails the hand-over
 
-Status: planned
+Status: in progress
 Wave: 2
 Owner: builder
 Depends on: chunk 7 (capture W2)

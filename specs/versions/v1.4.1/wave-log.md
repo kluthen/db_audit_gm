@@ -211,3 +211,21 @@ The driver's execution record for [build-plan.md](build-plan.md).
   and 7 both touch `aldermoor-centre`'s digests, the second to merge
   recomputes them; chunk 8 makes the hand-over check take its full 75 s
   with a blind pgwatch source.
+- Chunks 5 (senior-executor, `v1.4.1-c5-engine-add`) and 7
+  (chunk-builder, `v1.4.1-c7-ranges`) dispatched side by side.
+- **Chunk 7 merged** cc72f71b (31e3cbbd). Targeted suites 955 OK after
+  two existing gap tests gained a `blind_monitoring` entry; the full
+  suite (before that fix) had 6 errors, all traced; full rerun left for
+  the gate. `publish.py --check-only` clean. Reading sent to
+  spec-writer: fault and domain `engines` still judge only the version
+  handed over (as `ranges.md` says; counting both broke
+  `fixture-engines` with `pair: "19"`), while option, `reads` and change
+  check count both versions of a pair node. `aldermoor-centre`'s
+  digests updated by hand (chunk 6 recomputes if it merges second); the
+  two scenario `README.md` tables filled by hand, not regenerated:
+  **regenerate with `scenario-document` at the gate**. Chunk 9:
+  `OPTION_ENGINES` still there, ignored when `brick.yaml` has `engines`.
+  `model.py` +270 lines. Figures: 1 agents, 59 tool calls, 5.2M tokens
+  in / 45k out, max context 161k, $1.36.
+- Chunk 8 dispatched (chunk-builder, `v1.4.1-c8-monitor-data`), beside
+  chunk 5.
