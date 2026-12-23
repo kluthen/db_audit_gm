@@ -1,0 +1,183 @@
+# v1.4.1 — Wave log
+
+The driver's execution record for [build-plan.md](build-plan.md).
+
+## Wave 1 (chunks 1, 2, 3, 4) — started 2026-12-23
+
+- **G1 cleared** 2026-12-23: v1.4 released (D945); `v1.4.1-spec` merged
+  into `dev` (59ed2913); the architect's re-measure of `map.md` and
+  `design.md` (ed65c8d9: every cut holds, cuts 4 and 5 with
+  corrections); spec-writer's re-read, plan v2 7a3ee1bb (D948, O402
+  raised) and v3 94e15247 (the architect's six corrections). G2 cleared
+  2026-12-22 (D937).
+- The owner, 2026-12-23: "ok let's go".
+- Wave branch `v1.4.1-w1` cut from `dev` 94e15247, worktree
+  `/home/bastien/work/db_audit_gm-wt/v1.4.1-w1`. κ = 2.
+- No documentalist preflight (no intent record, plan's deltas).
+- Capture W1 (`interfaces.md` §1–§3, for chunks 2, 3, 4): dispatched to
+  `spec-writer` on the driver's behalf, as v1.3's and v1.4's were.
+- Chunk 1 (probes, no capture) dispatched to a `chunk-builder` in
+  parallel, branch `v1.4.1-c1-probes`.
+- Open for the owner: O402 (G5 without fake aging; blocks only G5).
+- **Capture W1** written: `interfaces.md` §1–§3, d5a43af4 (spec-writer),
+  D949 (the kit asks the loader for every image; 36 names re-exported),
+  D950 (a version's file joined into today's data shape; an unproven
+  file is no fault of the brick; an upgrade image's tag names both
+  releases), D951 (a game's record holds the exact release; an upgrade
+  node names both, `release` and `pair_release`). Plan v4 in the same
+  commit: chunks 2, 4, 12, 15 adjusted, nothing moved. No open question.
+  **For the owner**: `pair_release` reads the approved spec's release
+  key as applying to both versions of an upgrade node; cheap to rename
+  until chunk 4 builds it.
+- Chunk 2 dispatched (chunk-builder, branch `v1.4.1-c2-test-kit`),
+  beside chunk 1 (κ = 2). Chunk 3 next, when a slot frees.
+- **Chunk 2 merged** 29a14e96 (24509fbf). Unit suite 2467 OK, 25
+  skipped; `publish.py --check-only` clean; postgres-exporter stack test
+  123 PASS, api 89 PASS (exit 0, nothing left). Left for the wave gate:
+  the other eight stack tests, postgres with `GMTEST_ENGINE=13` and with
+  `GMTEST_PAIR=19`. Stack test objects are `gmtest-*` (the scripts fix
+  the names), not `v141test-*`. Risk routed to spec-writer: `kit_ready`
+  counts the base check as a pass (W1 §1.2), so a real script whose every
+  `applies` part is not applicable still exits 0 (bears on chunks 9, 11).
+  Figures: 1 agent, 49 tool calls, 5.8M tokens in / 55k out, max context
+  213k, $1.63.
+- Chunk 3 dispatched (chunk-builder, branch `v1.4.1-c3-engines`); its
+  brief notes that `tools/brick-test/lib.sh` now imports seven of the
+  moved names from `tools.gm.model`.
+- **D952** (spec-writer, 0aaa6de1; interfaces v2, plan v5): the base
+  check's pass no longer makes a run green by itself; exit 0 needs a pass
+  of the script's own; health and other unranged checks still count;
+  `applies` may guard only the two parts `ranges.md` lists (`postgres`'
+  test); chunks 9 and 11 get the guard in their Done when. No owner
+  question (enforces the approved rule). Kit fix dispatched to a
+  `coding-executor` on branch `v1.4.1-c2fix-kit`, before the wave gate.
+- **Chunk 1 merged** 74f6252c (c43154fc), probes run at 0e037d6f;
+  results in `grounding.md`. Hold: point 2 with conditions (the version
+  files must be joined in all three readers of `brick.yaml`:
+  `check_brick_dir`, `find_definition`, `catalogue._read`), point 3
+  (123 PASS from a published tree), Prometheus 3.13.7 (132 PASS), point
+  5 (13-to-19), point 6 (13's 11 settings reproduced), the definer fault
+  on 13 with a second form (planted exit 1, pinned 0, broken 1; session
+  `postgres`). **Fail**: postgres_exporter 0.20.1 does not build (no
+  `--datasource.uri`/`--datasource.pass-file` before 0.21; variables give
+  121 of 123) — chunk 6, touches G4; pgwatch 4.2.0 starts but fails 11
+  of 75 (Prometheus sink serves each measurement once; extra labels break
+  `gm-restart-pgwatch`'s match) — chunks 10, 8. `check-psql`'s
+  statements show on 13 in `pg_stat_statements`, point at no fault;
+  chunk 9 should still hide them. One short `docker run` (`--help`, no
+  network) ran without the lock. Figures: 1 agent, 93 tool calls, 12.0M
+  tokens in / 62k out, max context 250k, $2.42.
+- Results sent to the architect (structural verdict), then spec-writer
+  (plan), before chunk 4 starts.
+- **Architect's verdict on chunk 1** (a934beb7, `design.md` facts in
+  6.1, 6.2, 13, 14): no probe breaks a cut or condition; no owner ruling.
+  Join stays one function (`join_engine_files`) for all three readers
+  (chunk 4). Exporter 0.20: per-version start-up form inside the brick,
+  decided at build time, within cut 3 (chunk 6); advised against a config
+  form in `additions:`. pgwatch 4.2: cause confirmed in source (cache
+  cleared on every read); new: the brick's own health check (GET
+  `/metrics` every 10 s) and `gm-validate` empty it too; 4.2 stays the
+  target, Prometheus its only regular reader (chunks 8, 10). `inspect`
+  takes two images (chunks 5, 9). Rest are plain corrections (9, 14).
+  Corrections sent to spec-writer. Owner notes (no ruling): at G4, 0.20
+  adds only because the brick was first taught the older start-up form;
+  on 4.2 a hand reading of pgwatch's page leaves a short gap in graphs.
+- **Chunk 3 merged** c81379c4 (a05e06a2). `engines.py` imports only
+  `base`; 36 names textually identical and the same objects through
+  `model`; structure test 7 tests, fails on a planted upward import;
+  unit suite 2474 OK, 25 skipped (12 min 25 s); `test_brick_kit` 16
+  pass; `publish.py --check-only` clean. Note for chunk 4: patching
+  `model.<moved name>` no longer reaches calls inside `engines`.
+  Figures: 1 agent, 23 tool calls, 996k tokens in / 16k out, max context
+  71k, $0.41.
+- Chunk 4 waits for spec-writer's plan revision from the probes (its
+  join instructions), then starts (senior-executor).
+- **Plan v6** (spec-writer, 0f7b741e; D953 version differences live in
+  the brick's programs, D954 `inspect` reads two images; capture W1 v3):
+  chunks 4, 5, 6, 8, 9, 10, 14 and G3, G4 adjusted, nothing moved.
+  Master spec 4.3 (`inspect`) worded as a precision, no acceptance item
+  changed: told to the owner.
+- **Kit fix merged** d0a0c05c (e6a351bd, D952): `kit_end` needs a pass
+  beside the base check. Unit suite 2469 OK before the merge;
+  `test_brick_kit` 18 OK after; api stack test 89 PASS.
+- Chunk 4 dispatched (senior-executor, branch
+  `v1.4.1-c4-engine-files`). Last chunk of the wave.
+- **Chunk 4 merged** ee22f3f4 (b85ba14e), senior-executor. Each row of
+  4.4 and each refusal of 4.5/W1 §3.6 tested on its text; a tool file
+  without PostgreSQL fields loads; a game recorded before renders (restart
+  itself not run); adding a version changes no overview digest. Full
+  suite 2561, 1 failure (`test_aging` verb list lacked `engine`), fixed
+  in the commit; related 116 OK on the merged branch; full suite not
+  rerun (wave gate). Choices to confirm: see the chunk's Record. Risks:
+  `engines.py` 1186 lines (split is the architect's call); a build
+  argument named like one of `show`'s own variables would overwrite it
+  in an `eval`. For chunk 5: reader/writer names in `engines.py`
+  (`load_brick` … `choose_version`), `RECIPE_REQUIRED`/`_OPTIONAL`,
+  `SOURCE_TYPES`. For chunk 15: `scenario-format/SKILL.md` still says
+  adding an engine bumps the brick. Figures: 1 agent, 58 tool calls,
+  7.5M tokens in / 111k out, max context 323k, $5.26.
+
+### Wave 1 gate — started 2026-12-23 14:56 UTC
+
+- Every chunk merged. Gate run dispatched to a `coding-executor`
+  (verification level: wave gate); the architect's structural review in
+  parallel (reads only).
+- **Architect's structural review: ON COURSE** (read-only, on 561fb966
+  against 94e15247). Five new dependencies, all downward; no new cycle
+  (the existing 25-module knot unchanged; `base`, `engines` outside it).
+  `engines.py` not split (one responsibility; `list --newer` belongs in
+  `engineadd.py`). Chunk 4's choices all confirmed. Findings for later
+  chunks, sent to spec-writer: chunk 5 gains `engines.py` (remove and
+  restore functions, sole writer) and a re-read with `find_definition`
+  after each write, restoring on any missing item (the writer accepted
+  three files the loader refused); `_build_arg_problem` refuses `show`'s
+  own names, `KNOB_`/`READS_`/`KIT_`/`GMTEST_` and `PATH`; chunk 9's
+  `postgres` stack test moves to `engine show` with the files; chunk 12
+  keeps the joined `pair_with`. Suggestion: one find-a-brick-by-id
+  function for `lib.sh`, `_cmd_engine` and chunk 5. The architect's
+  context passed 350k (407k): it has carried G1's re-measure, the probe
+  verdict and this review in one session; a fresh one for wave 2.
+- **Plan v7** (spec-writer, 34e9f543; D955 a written version file counts
+  only once the loader accepts the brick, else the previous state is put
+  back; D956 chunk 4's choices confirmed, build-argument names refused;
+  capture W1 v4, §3.7 corrected: `pair` is never filled). Chunks 5, 6, 9
+  (split rule: the stack test's switch to `engine show` moves into 9a),
+  12 adjusted; one find-a-brick-by-id function in `model.py` (chunks 5
+  and 7 both edit `model.py` in wave 2, flagged and argued safe); chunk 5
+  refuses a brick that already has a missing item before writing.
+  Nothing moved; no open question.
+- **Gate: PASSED** (coding-executor; armenelos, 2026-12-23 14:57–16:53
+  UTC, at 561fb966; later commits touch `specs/` only, lints and
+  publish check rerun clean on f56e0bed). No failure, no fix commit.
+  - Unit suite 2561 OK, 25 skipped, 622 s (one pre-wave
+    `DeprecationWarning`, `model.py:5255`).
+  - `sh -n` 266 files, `py_compile` 536, 24 YAML files, publish check,
+    `doc-ids lint spec`, `doc-get lint plan` (16 chunks), catalogue
+    check: all clean. `shellcheck` not installed.
+  - Stack tests, images already built, all 0 failed / 0 n/a: api 89,
+    bastion 376 (13.6 min), grafana 139, health-check 97, pgbouncer 121,
+    pgwatch 74, postgres 507 (11.7 min), postgres-exporter 123,
+    prometheus 132, scheduler 239 (24.7 min: 5 min under the limit; its
+    header still says about 20), postgres on 13: 380, 13 with pair 19:
+    382.
+  - Smoke `bookshop-new-server`: 19 PASS, 23 s, torn down.
+  - Docker: nothing of the gate's left. 26 empty anonymous volumes
+    appeared in the window, probably another project's
+    (`rh-melon-redis` recreated meanwhile); left in place.
+- G3: no dependency changed and no image rebuilt in wave 1, so no
+  post-change check is due. No documentalist sync (no intent record).
+- `doc-ids compare dev v1.4.1-w1`: 0 collisions.
+- Wave figures: 8 agents, 407 tool calls, 44.0M tokens in / 377k out,
+  max context 426k (spec-writer, which carried captures and three plan
+  revisions in one session: marked; fresh one for wave 2), $23.20; by
+  role spec-writer $10.22, senior-executor $5.26, chunk-builder $4.47,
+  driver $2.20, coding-executor $1.04. The architect's session (407k)
+  is not counted in the wave's tags.
+- **For a fresh driver**: wave 1 gated, waiting on the owner's word to
+  merge `v1.4.1-w1` into `dev` (not pushed). Branches kept:
+  `v1.4.1-c2-test-kit`, `v1.4.1-c3-engines`, `v1.4.1-c4-engine-files`,
+  `v1.4.1-c2fix-kit` (removed with the wave). Open: O402 (owner, before
+  wave 4's gate); G3 (chunk 9's pin, each later wave's post-change
+  check); G4 (the owner's stop after wave 2; its text carries the two
+  owner notes). Wave 2 (chunks 5, 6, 7, 8) needs capture W2 written by
+  spec-writer at its start, as W1 was.

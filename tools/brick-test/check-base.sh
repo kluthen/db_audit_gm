@@ -11,11 +11,11 @@
 # Exit: 0 both match, 1 a difference, 2 either side can't be read (no
 # brick.yaml, no or a malformed `base:`, the image absent, no os-release or
 # no NAME or VERSION_ID in it).
-# Usage: sh tools/tests/check-base.sh <brick-dir> <image>
+# Usage: sh tools/brick-test/check-base.sh <brick-dir> <image>
 set -u
 
 if [ "$#" -ne 2 ]; then
-    echo "usage: sh tools/tests/check-base.sh <brick-dir> <image>" >&2
+    echo "usage: sh tools/brick-test/check-base.sh <brick-dir> <image>" >&2
     exit 2
 fi
 brick_dir=$1

@@ -1,0 +1,12 @@
+engine: "13"
+minor: "13.23"
+status: legacy
+upstream_eol: 2025-11-13
+source: {kind: pgdg, packages: {PG_PACKAGE: "13.23-2.pgdg13+2", PG_CLUU_PACKAGE: "4.0-2.pgdg130+1"}}
+image_suffix: pg13
+proven: {by: release, brick: "0.10.0", date: 2027-01-12}
+knobs:
+  password_encryption: {default: md5}
+settings_removed_after: [db_user_namespace, vacuum_cleanup_index_scale_factor]
+managed: false
+notes: "#engine-13"

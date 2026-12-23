@@ -7166,6 +7166,16 @@ class TestEnginePinRefusals(EnginesCopyTest):
         self.pin(pair="11")
         self.assertRefused("nodes[db].brick.pair: 11 is retired")
 
+    def test_release_compared_with_the_list_s_minor(self):
+        self.pin(release="13.22", pair="19", pair_release="19.1")
+        db = self.load().bricks["db"]
+        self.assertEqual(model.brick_pin(db),                   # no release: not in files
+                         {"id": "postgres", "version": "0.6.0", "engine": "13", "pair": "19"})
+        self.pin(release="13.21", pair_release="19.0")
+        self.assertRefused("nodes[db].brick.release: 13.21, but brick postgres 0.6.0 has 13.22, "
+                           "proven by a release of the game",
+                           "nodes[db].brick.pair_release: 19.0, but brick postgres 0.6.0 has 19.1")
+
     def test_pair_on_a_brick_without_engines(self):
         def edit(d):
             self.node(d, "bastion")["brick"]["pair"] = "19"
@@ -7278,8 +7288,8 @@ class TestBrickEngineRefusals(EnginesCopyTest):
                                 "path in the brick folder")
 
     def test_required_entry_fields(self):
-        self.engine_entry("13", managed=None, image_suffix=None, source=None)
-        self.assertBrickRefused("engines[13].managed: missing", "engines[13].image_suffix: missing",
+        self.engine_entry("13", built=None, image_suffix=None, source=None)
+        self.assertBrickRefused("engines[13].built: missing", "engines[13].image_suffix: missing",
                                 "engines[13].source: missing")
 
     def test_duplicate_engine_and_bad_id(self):
@@ -7291,10 +7301,10 @@ class TestBrickEngineRefusals(EnginesCopyTest):
                                 "engines[4].engine: 'pg12' is not an engine id")
 
     def test_source(self):
-        self.engine_entry("13", source={"kind": "apt", "packages": {
+        self.engine_entry("13", source={"kind": "PGDG main", "packages": {
             "pg_cron": "1", "ENGINE": "13", "PG_AUDIT_PACKAGE": 17}})
         self.assertBrickRefused(
-            "engines[13].source.kind: apt is not one of pgdg, pgdg-archive",
+            "engines[13].source.kind: 'PGDG main' is not a lowercase name (pgdg)",
             "engines[13].source.packages.pg_cron: not a build argument's name",
             "engines[13].source.packages.ENGINE: reserved for the build itself",
             "engines[13].source.packages.PG_AUDIT_PACKAGE: 17 is not a quoted package version")

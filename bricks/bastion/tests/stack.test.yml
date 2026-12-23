@@ -19,10 +19,10 @@
 # v0.6 (chunk 6): the starter pack's seventh file, network-overview.md, and
 # two brick pages (the bastion's and the postgres brick's docs/player.md)
 # as gmctl render delivers them (capture W2 item 1).
-# 0.8.0 (the owner's ruling of 2026-11-23): no player_password secret,
+# The owner's ruling of 2026-11-23: no player_password secret,
 # AUDIT_WRITE added, and a `grafana` route (to the stub) so the home's
 # Access section shows Grafana's login.
-# 0.9.0 (v1.1 chunk 6): run-stack-test.sh later adds the Fogbank initial
+# v1.1 chunk 6: run-stack-test.sh later adds the Fogbank initial
 # state (config fogbank_state) and the master user's secret
 # (fogbank_admin_password) with docker service update, as a game with
 # Fogbank servers mounts them, then turns the request limits on with
@@ -31,7 +31,7 @@ version: "3.8"
 
 services:
   bastion:
-    image: 127.0.0.1:5000/dbagm/bastion:0.11.1
+    image: "${GMTEST_IMAGE:?not set}"
     hostname: bastion
     read_only: true
     cap_drop: [ALL]
@@ -92,7 +92,7 @@ services:
         limits: {cpus: "0.1", memory: 32M}
 
   db:
-    image: 127.0.0.1:5000/dbagm/postgres:0.9.0
+    image: "${GMTEST_POSTGRES_IMAGE:?not set}"
     hostname: db
     read_only: true
     cap_drop: [ALL]

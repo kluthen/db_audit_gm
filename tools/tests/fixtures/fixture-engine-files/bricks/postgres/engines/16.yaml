@@ -1,0 +1,7 @@
+engine: "16"
+minor: "16.16"
+status: supported
+upstream_eol: 2028-11-09
+source: {kind: pgdg, packages: {PG_PACKAGE: "16.16-1.pgdg13+1", PG_CLUU_PACKAGE: "4.0-2.pgdg130+1"}}
+image_suffix: pg16.16
+proven: {by: addition, brick: "0.9.0", date: 2026-12-20, passed: 380, not_applicable: []}

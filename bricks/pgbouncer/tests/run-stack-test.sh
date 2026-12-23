@@ -2,7 +2,7 @@
 # Stack test of the PgBouncer brick (v0.3 build plan, chunk 6, Done when).
 #
 # Deploys the brick as a Swarm stack (stack.test.yml) beside a postgres
-# 0.3.0 node `db` holding the lookup role, with their seed files and
+# node `db` holding the lookup role, with their seed files and
 # secrets as external configs and secrets created here, then checks, from a
 # client container on the stack's network (standing in for the bastion)
 # and from the GM side (docker exec):
@@ -42,17 +42,19 @@
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the images built locally (the
-# postgres image is also the test client: it has ssh and psql):
-#   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.3 bricks/pgbouncer
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
+# postgres image is also the test client: it has ssh and psql; a
+# missing one is named with its build command).
 # On the build host, run it under the docker lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/pgbouncer/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=gmtest-pgb
-IMAGE=127.0.0.1:5000/dbagm/pgbouncer:0.1.3
-DB_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
+. "$HERE/../../../tools/brick-test/lib.sh"
+kit_start "$HERE/.."
+kit_reads postgres
+IMAGE=$GMTEST_IMAGE
+DB_IMAGE=$GMTEST_POSTGRES_IMAGE
 CLIENT_IMAGE=$DB_IMAGE
 SERVICE=${STACK}_pooler
 DB_SERVICE=${STACK}_db
@@ -69,14 +71,6 @@ LOG=/var/log/pgbouncer/pgbouncer.log
 REFUSAL='gm-reload-pgbouncer: this node is report-only: its files cannot be changed, so nothing was reloaded.'
 REFUSE_NAMES="policy override lookup dba"
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-pgb.XXXXXX")
 
@@ -115,11 +109,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-for i in "$IMAGE" "$DB_IMAGE"; do
-    docker image inspect "$i" >/dev/null 2>&1 || { echo "image $i not built" >&2; exit 2; }
-done
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$HERE/../../../tools/tests/check-base.sh" "$HERE/.." "$IMAGE"); then pass "$out"; else fail "$out"; fi
+kit_ready
 if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$STACK" || true)" ]; then
     echo "stack $STACK already exists; remove it first" >&2
     exit 2
@@ -168,9 +158,9 @@ wait_healthy() {  # wait_healthy <service> [old-container-id]: prints the health
 }
 
 if DB=$(wait_healthy "$DB_SERVICE"); then
-    pass "db node (postgres 0.5.0, the lookup role's secret mounted) healthy ($DB)"
+    pass "db node (postgres, the lookup role's secret mounted) healthy ($DB)"
 else
-    fail "db node did not become healthy"
+    fail "db node did not become healthy"; kit_end || true
     docker service ps --no-trunc "$DB_SERVICE" || true
     docker service logs --tail 60 "$DB_SERVICE" 2>&1 || true
     exit 1
@@ -178,7 +168,7 @@ fi
 if C=$(wait_healthy "$SERVICE"); then
     pass "pooler deployed and container healthy ($C)"
 else
-    fail "pooler did not become healthy"
+    fail "pooler did not become healthy"; kit_end || true
     docker service ps --no-trunc "$SERVICE" || true
     docker service logs --tail 60 "$SERVICE" 2>&1 || true
     exit 1
@@ -656,10 +646,8 @@ info "volumes (pooler): $(gm du -sk /etc/pgbouncer /var/log/pgbouncer /home/play
 info "image size: $(docker image inspect -f '{{.Size}}' "$IMAGE") bytes"
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$SERVICE" 2>&1 || true
 exit 1

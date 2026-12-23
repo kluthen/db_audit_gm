@@ -1,0 +1,8 @@
+engine: "0.20"
+minor: "0.20.1"
+status: supported
+upstream_eol: null
+source: {kind: github, packages: {EXPORTER_VERSION: "0.20.1", EXPORTER_SHA256: "aa20"}}
+image_suffix: v0.20.1
+proven: {by: addition, brick: "0.4.0", date: 2027-01-12, passed: 121, not_applicable: []}
+reads: {postgresql: ">=13,<19"}

@@ -10,7 +10,7 @@ from pathlib import Path
 import yaml
 
 from tools.gm import catalogue
-from tools.tests import FIXTURES, REPO_ROOT, run_gmctl
+from tools.tests import ENGINE_FILES, FIXTURES, REPO_ROOT, run_gmctl
 
 
 class TestCatalogueIsCurrent(unittest.TestCase):
@@ -78,8 +78,24 @@ class TestCatalogueStaleness(unittest.TestCase):
         self.assertEqual(rows["13"].faults, rows["19"].faults + 1 - from_17)
         self.assertEqual((rows["19"].legacy_only, rows["13"].legacy_only), (0, 1))
         self.assertIn(("pg-role-superuser", "<15"), by_brick["postgres 0.6.0"])
-        self.assertIn("| postgresql | postgres 0.6.0 | 13 | 13.22 | legacy | 2025-11-13 | no | "
+        self.assertIn("| postgresql | postgres 0.6.0 | 13 | 13.22 | legacy | 2025-11-13 | no | — | "
                       f"{rows['13'].faults} (1 legacy-only) |", catalogue.text(self.root))
+
+    def test_a_brick_with_files_has_a_row_per_version_and_what_proves_it(self):
+        shutil.rmtree(self.root / "bricks" / "postgres")
+        shutil.copytree(ENGINE_FILES / "bricks" / "postgres", self.root / "bricks" / "postgres")
+        self.assertTrue(catalogue.catalogue(self.root).written)
+        rows = [r for r in catalogue.rows(self.root)[0] if r.brick == "postgres 0.10.0"]
+        self.assertEqual([(r.engine, r.built, r.proven) for r in rows],
+                         [("19", "yes", "release"), ("18", "no", "no"), ("17", "no", "addition"),
+                          ("16", "no", "addition (0.9.0)"), ("15", "no", "addition"),
+                          ("13", "no", "release")])
+        text = catalogue.text(self.root)
+        self.assertIn("| Built | Proven | Faults |", text)
+        self.assertIn("bricks/*/engines/*.yaml", text)
+        path = self.root / "bricks" / "postgres" / "engines" / "18.yaml"
+        path.unlink()                                       # a version's file alone makes it stale
+        self.assertTrue(catalogue.catalogue(self.root, check=True).stale)
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 # Stack test of the health-check brick (v0.5 build plan, chunk 10b; G9's
 # build conditions, v0.5 wave log; specs D356, D362).
 #
-# Deploys the brick as a Swarm stack (stack.test.yml) with a postgres 0.5.0
+# Deploys the brick as a Swarm stack (stack.test.yml) with a postgres
 # primary `db` and its standby `standby` (option monitoring, TLS on), and a
 # stand-in for cold storage's GET /manifests (`cold-storage`). The health
 # node starts BEFORE the databases (deployed at 0 replicas, then scaled up;
@@ -36,17 +36,19 @@
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager, the images built locally (the postgres image is
-# the databases, the stand-in and the test client: it has ssh and perl):
-#   docker build -t 127.0.0.1:5000/dbagm/health-check:0.1.2 bricks/health-check
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
+# the databases, the stand-in and the test client: it has ssh and perl; a
+# missing one is named with its build command).
 # Usage: sh bricks/health-check/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
 STACK=gmtest-health
-IMAGE=127.0.0.1:5000/dbagm/health-check:0.1.2
-CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
+. "$HERE/../../../tools/brick-test/lib.sh"
+kit_start "$HERE/.."
+kit_reads postgres
+IMAGE=$GMTEST_IMAGE
+CLIENT_IMAGE=$GMTEST_POSTGRES_IMAGE
 SERVICE=${STACK}_health
 DB_SERVICE=${STACK}_db
 SB_SERVICE=${STACK}_standby
@@ -68,14 +70,6 @@ STATUS=/var/lib/health/www/health/status.txt
 MARKER=/var/lib/gm-state/.gm-seeded
 ACTIONS="connection backends locks txn_wraparound last_autovacuum last_analyze database_size"
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-health.XXXXXX")
 
@@ -114,11 +108,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-for i in "$IMAGE" "$CLIENT_IMAGE"; do
-    docker image inspect "$i" >/dev/null 2>&1 || { echo "image $i not built" >&2; exit 2; }
-done
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$HERE/../../../tools/tests/check-base.sh" "$HERE/.." "$IMAGE"); then pass "$out"; else fail "$out"; fi
+kit_ready
 if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$STACK" || true)" ]; then
     echo "stack $STACK already exists; remove it first" >&2
     exit 2
@@ -175,7 +165,7 @@ wait_healthy() {  # wait_healthy <service> [old-container-id]
 if C=$(wait_healthy "$SERVICE"); then
     pass "health node healthy with db and standby not yet in DNS ($C, $(($(date +%s) - t_deploy))s after the deployment)"
 else
-    fail "health node did not become healthy"
+    fail "health node did not become healthy"; kit_end || true
     docker service ps --no-trunc "$SERVICE" || true
     docker service logs --tail 60 "$SERVICE" 2>&1 || true
     exit 1
@@ -227,8 +217,8 @@ r=$(nhttp GET health 8080 /health/)
 
 info "scaling db and standby to 1"
 docker service scale --detach "$DB_SERVICE=1" "$SB_SERVICE=1" >/dev/null 2>&1
-DB=$(wait_healthy "$DB_SERVICE") && pass "db healthy ($DB)" || { fail "db did not become healthy"; exit 1; }
-SB=$(wait_healthy "$SB_SERVICE") && pass "standby healthy ($SB)" || { fail "standby did not become healthy"; exit 1; }
+DB=$(wait_healthy "$DB_SERVICE") && pass "db healthy ($DB)" || { fail "db did not become healthy"; kit_end || true; exit 1; }
+SB=$(wait_healthy "$SB_SERVICE") && pass "standby healthy ($SB)" || { fail "standby did not become healthy"; kit_end || true; exit 1; }
 # the standby cloned as load-data does (chunk 3: replication_sql, clone-standby)
 (cd "$REPO" && python3 -c 'import sys; from pathlib import Path; from tools.gm import inject
 sys.stdout.write(inject.replication_sql(Path(sys.argv[1]), "standby"))' "$tmp") \
@@ -443,10 +433,8 @@ out=$(docker run --name "${STACK}-secret-missing" --rm -v "$tmp/id.pub:/opt/gm/s
     && pass "the entrypoint refuses a missing password" || fail "missing password: exit $rc: $out"
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$SERVICE" 2>&1 || true
 exit 1

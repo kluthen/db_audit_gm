@@ -32,6 +32,8 @@ Python 3, standard library plus PyYAML. Modules:
                scenario folder, at design time (v0.5).
 - `catalogue`  `catalogue`, the engine catalogue `bricks/CATALOGUE.md`, generated
                from the catalog's bricks and faults (v1.2).
+- `engines`    `engine list` and `engine show`, the versions of each brick, their files,
+               images, pins and checks (v1.4.1).
 - `mapping`    `mapping render` and `mapping reference`, a schema mission's
                handouts and expected figures (v1.2).
 
@@ -75,6 +77,21 @@ def _cmd_catalogue(args):
     result = catalogue.catalogue(check=args.check)
     print(result.text())
     return 1 if args.check and result.stale else 0
+
+
+def _cmd_engine(args):
+    from . import engines, model
+    bricks = engines.load_bricks(model.REPO_ROOT, args.brick)
+    if args.action == "list":
+        print(engines.list_text(bricks))
+        return 0
+    found, problem, missing = model.find_definition(
+        "brick", args.brick, str(bricks[0].get("version")), model.REPO_ROOT, model.REPO_ROOT)
+    if found is None:
+        raise model.GmError(problem or "; ".join(missing))
+    engines.choose_version(found, args.engine, args.pair)
+    print(engines.show_text(found))
+    return 0
 
 
 def _cmd_mapping(args):
@@ -320,6 +337,19 @@ def build_parser():
     p.add_argument("--check", action="store_true",
                    help="write nothing; exit 1 when bricks/CATALOGUE.md is stale")
     p.set_defaults(func=_cmd_catalogue)
+
+    p = sub.add_parser("engine", help="the versions the catalog's bricks serve (no playground)")
+    actions = p.add_subparsers(dest="action", metavar="<action>")
+    actions.required = True
+    a = actions.add_parser("list", help="each brick's versions, the publisher's support, what "
+                                        "proves them, and which may be added")
+    a.add_argument("brick", nargs="?", metavar="<brick>", help="one brick (postgres)")
+    a = actions.add_parser("show", help="one version of a brick as NAME=value lines, quoted for "
+                                        "a shell's eval; proven or not")
+    a.add_argument("brick", metavar="<brick>")
+    a.add_argument("engine", metavar="<engine>", help="a version of the brick (19)")
+    a.add_argument("--pair", metavar="<engine>", help="the second version of an upgrade image")
+    p.set_defaults(func=_cmd_engine)
 
     p = sub.add_parser("mapping", help="a schema mission's mapping: its players' handouts and "
                                        "the reference migration's expected figures")

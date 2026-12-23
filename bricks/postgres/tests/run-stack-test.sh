@@ -138,14 +138,8 @@
 #     slot over the walsender.
 # Everything it creates is removed on exit, volumes included.
 #
-# Needs: a swarm manager (docker swarm init), the engine's image built
-# locally, with the command gmctl fit prints for its pin (fit.build_command):
-#   19: docker build --pull --no-cache -t 127.0.0.1:5000/dbagm/postgres:0.9.0 \
-#         -t 127.0.0.1:5000/dbagm/postgres:0.9.0-pg19 --build-arg ENGINE=19 \
-#         --build-arg ENGINE_SOURCE=pgdg --build-arg PG_AUDIT_PACKAGE=... bricks/postgres
-#   13: the same with the 13 entry's arguments, tagged 0.9.0-pg13
-#   the pair: 13's arguments, then PAIR=19, PAIR_SOURCE and 19's packages as
-#     PAIR_<NAME>, tagged 0.9.0-pg13-19 alone (capture W3 §14.1)
+# Needs: a swarm manager (docker swarm init), the image of the engine (or of
+# the pair) built locally; a missing one is named with its build command.
 # Usage: [GMTEST_ENGINE=13 [GMTEST_PAIR=19]] sh bricks/postgres/tests/run-stack-test.sh
 #   GMTEST_ENGINE=<major> the engine, the brick's default by default.
 #   GMTEST_PAIR=<major> the pair image of the engine and that major (one of
@@ -159,28 +153,24 @@ STACK=${GMTEST_STACK:-gmtest-pg}
 GMTEST_STACK=$STACK                 # read by stack.test.yml's external names
 export GMTEST_STACK
 REPO=$(cd "$HERE/../../.." && pwd)
-# The engine and its image (capture W1 §2.1), as the loader reads brick.yaml.
-eval "$(cd "$REPO" && python3 - "${GMTEST_ENGINE:-}" "${GMTEST_PAIR:-}" <<'PY'
+# The engine and its image come from the kit (capture v1.4.1 W1 §1.3); the
+# rest of the engine's entry, as the loader reads brick.yaml.
+. "$HERE/../../../tools/brick-test/lib.sh"
+kit_start "$HERE/.."
+ENGINE=$KIT_ENGINE
+PAIR=$KIT_PAIR
+IMAGE=$GMTEST_IMAGE
+eval "$(cd "$REPO" && python3 - "$ENGINE" "$PAIR" <<'PY'
 import shlex, sys
 import yaml
 from tools.gm import model
 folder = model.REPO_ROOT / "bricks" / "postgres"
 data = yaml.safe_load((folder / "brick.yaml").read_text())
-engine = model.engine_id(sys.argv[1]) if sys.argv[1] else model.default_engine(data)
-entry = model.brick_engines(data).get(engine)
-if entry is None:
-    sys.exit(f"GMTEST_ENGINE {sys.argv[1]}: not an engine of the postgres brick")
-pair = model.engine_id(sys.argv[2]) if sys.argv[2] else None
-if sys.argv[2] and pair not in [model.engine_id(e) for e in entry.get("pair_with") or []]:
-    sys.exit(f"GMTEST_PAIR {sys.argv[2]}: not in engine {engine}'s pair_with")
-brick = model.Definition("brick", data["id"], str(data["version"]), folder, data, "catalog",
-                         engine=engine, pair=pair)
+engine, pair = sys.argv[1:3]
+entry = model.brick_engines(data)[engine]
 pgdata = next(v for v in data["volumes"] if v["name"] == "pgdata")
 target = pgdata["pair_path"] if pair else pgdata["path"].replace(model.ENGINE_TOKEN, engine)
-print(f"ENGINE={shlex.quote(engine)}")
-print(f"PAIR={shlex.quote(pair or '')}")
 print(f"GMTEST_PGDATA_TARGET={shlex.quote(target)}")
-print(f"IMAGE={shlex.quote(model.image_key(brick))}")
 print(f"MANAGED={'yes' if entry.get('managed') is True else 'no'}")
 packages = (entry.get("source") or {}).get("packages") or {}
 for arg in ("PG_AUDIT_PACKAGE", "PG_CRON_PACKAGE", "PG_CLUU_PACKAGE", "PLPGSQL_CHECK_PACKAGE"):
@@ -188,13 +178,11 @@ for arg in ("PG_AUDIT_PACKAGE", "PG_CRON_PACKAGE", "PG_CLUU_PACKAGE", "PLPGSQL_C
 knob = ((entry.get("knobs") or {}).get("password_encryption") or {}).get("default", "scram-sha-256")
 print(f"PW_DEFAULT={shlex.quote(str(knob))}")
 PY
-)" || { echo "cannot read the engine's image from brick.yaml" >&2; exit 2; }
-GMTEST_IMAGE=$IMAGE
+)" || { echo "cannot read the engine's entry from brick.yaml" >&2; exit 2; }
 V11_REPLICAS=${V11_REPLICAS:-1}
 [ "$MANAGED" = yes ] || V11_REPLICAS=0
-export GMTEST_IMAGE GMTEST_PGDATA_TARGET V11_REPLICAS
+export GMTEST_PGDATA_TARGET V11_REPLICAS
 PGDATA_PATH=/var/lib/postgresql/$ENGINE/data
-info() { printf '....  %s\n' "$*"; }
 info "engine $ENGINE${PAIR:+, pair $PAIR}, image $IMAGE, data volume at $GMTEST_PGDATA_TARGET${MANAGED:+, managed mode $MANAGED}"
 SERVICE=${STACK}_db
 NET=${STACK}_net
@@ -218,14 +206,6 @@ RSTACK=${STACK}r                  # the snapshot restored (chunk 4b)
 RSERVICE=${RSTACK}_db
 SSH_OPTS="-i /root/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o LogLevel=ERROR -o ConnectTimeout=10"
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-pg.XXXXXX")
 
@@ -267,9 +247,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-docker image inspect "$IMAGE" >/dev/null 2>&1 || { echo "image $IMAGE not built" >&2; exit 2; }
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$HERE/../../../tools/tests/check-base.sh" "$HERE/.." "$IMAGE"); then pass "$out"; else fail "$out"; fi
+kit_ready
 for st in "$STACK" "$RSTACK"; do
     if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$st" || true)" ]; then
         echo "stack $st already exists; remove it first" >&2
@@ -379,7 +357,7 @@ wait_healthy() {  # wait_healthy [old-container-id [service]]: prints the health
 if C=$(wait_healthy); then
     pass "service deployed and container healthy ($C)"
 else
-    fail "container did not become healthy"
+    fail "container did not become healthy"; kit_end || true
     docker service ps --no-trunc "$SERVICE" || true
     docker service logs --tail 60 "$SERVICE" 2>&1 || true
     exit 1
@@ -387,7 +365,7 @@ fi
 if J=$(wait_healthy "" "$SERVICE2"); then
     pass "the node with jobs, db2, deployed and healthy ($J)"
 else
-    fail "db2 did not become healthy"
+    fail "db2 did not become healthy"; kit_end || true
     docker service ps --no-trunc "$SERVICE2" || true
     docker service logs --tail 60 "$SERVICE2" 2>&1 || true
     exit 1
@@ -398,7 +376,7 @@ for svc in "$SERVICE3" "$SERVICE4" "$SERVICE5" $V11_SERVICES; do
     if c=$(wait_healthy "" "$svc"); then
         pass "v0.5: $svc deployed and healthy ($c)"
     else
-        fail "$svc did not become healthy"
+        fail "$svc did not become healthy"; kit_end || true
         docker service ps --no-trunc "$svc" || true
         docker service logs --tail 60 "$svc" 2>&1 || true
         exit 1
@@ -412,7 +390,7 @@ MDB=
 i=0
 while [ "$i" -lt 60 ] && [ -z "$(db_container "$VSERVICE")" ]; do sleep 2; i=$((i + 2)); done
 VAULT=$(db_container "$VSERVICE")
-[ -n "$VAULT" ] && pass "the vault's stand-in runs ($VAULT)" || { fail "the vault's stand-in did not start"; exit 1; }
+[ -n "$VAULT" ] && pass "the vault's stand-in runs ($VAULT)" || { fail "the vault's stand-in did not start"; kit_end || true; exit 1; }
 # What a data file and load-data would do on db2 (chunk 7's in a game): the
 # crontab role with its secret's password, the tables its jobs write, the
 # extension pg_cron and a job scheduled for the role. Done now, so that the
@@ -1495,7 +1473,7 @@ w=$(m_ stat -c '%a %U:%G' /etc/postgresql /etc/postgresql/postgresql.conf /etc/p
     && pass "mdb: /etc/postgresql and its files root-owned, read-only for postgres ($w)" || fail "mdb's configuration modes: $w"
 w=$(m_ sh -c "grep -v '^[[:space:]]*\(#.*\)\{0,1\}\$' /etc/postgresql/postgresql.conf | tail -n 3" 2>&1 | tr '\n' '|')
 [ "$w" = "allow_alter_system = off|log_replication_commands = on|include_if_exists = '/etc/fogbank/params.conf'|" ] \
-    && pass "mdb: postgresql.conf ends with allow_alter_system = off, log_replication_commands = on (0.8.0) and the include of the parameter set" || fail "mdb's trailer: $w"
+    && pass "mdb: postgresql.conf ends with allow_alter_system = off, log_replication_commands = on and the include of the parameter set" || fail "mdb's trailer: $w"
 w=$(m_ sh -c 'readlink /etc/fogbank; stat -c "%a %U:%G" /var/lib/gm-state/fogbank /etc/fogbank/params.conf; grep -c "^allow_alter_system = off$" /etc/fogbank/params.conf' 2>&1 | tr '\n' ' ')
 [ "$w" = "/var/lib/gm-state/fogbank 755 root:root 644 root:root 1 " ] \
     && pass "mdb: /etc/fogbank/params.conf on gmstate, root-owned, setting allow_alter_system = off ($w)" || fail "mdb's parameter set: $w"
@@ -2426,10 +2404,8 @@ if [ -n "$PAIR" ]; then
 fi
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$SERVICE" 2>&1 || true
 exit 1

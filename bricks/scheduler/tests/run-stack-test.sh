@@ -62,8 +62,8 @@
 # job is run by hand: each runs at its time, which player moves.
 # Everything it creates is removed on exit, volumes included.
 #
-# Needs: a swarm manager (docker swarm init), the image built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1 bricks/scheduler
+# Needs: a swarm manager (docker swarm init), the image built locally (when
+# missing it is named with its build command).
 # On the build host, run it under the host lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/scheduler/tests/run-stack-test.sh
 set -eu
@@ -71,8 +71,12 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRICK=$(cd "$HERE/.." && pwd)
 STACK=${GM_TEST_PREFIX:-gmtest}-sched           # the build host may ask for another prefix
-IMAGE=127.0.0.1:5000/dbagm/scheduler:0.6.1
-DB_IMAGE=dbagm-test/scheduler-unit:0.6.1
+. "$BRICK/../../tools/brick-test/lib.sh"
+kit_start "$BRICK"
+IMAGE=$GMTEST_IMAGE
+# the second image is this test's own, built below from the brick's folder
+export GMTEST_UNIT_IMAGE=dbagm-test/scheduler-unit:$KIT_VERSION
+DB_IMAGE=$GMTEST_UNIT_IMAGE
 SERVICE=${STACK}_scheduler
 TR_SERVICE=${STACK}_transformer
 CL_SERVICE=${STACK}_caller
@@ -101,14 +105,6 @@ CHECK_SQL=/usr/local/lib/gm/check-sql
 CHECK_RUNS=/usr/local/lib/gm/check-runs
 REFUSAL='gm-reload-scheduler: this node is report-only: its files cannot be changed, so nothing was reloaded.'
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-sched.XXXXXX")
 REFUSE_NAMES="policy override schedule secret"
@@ -153,15 +149,13 @@ if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$STACK" || true)" ]; 
     exit 2
 fi
 
-docker image inspect "$IMAGE" >/dev/null 2>&1 || {
-    echo "image $IMAGE is missing; build it first (see this script's header)" >&2; exit 2; }
+kit_ready
 
 # --- the images: the brick's as built, the test-only stage from this worktree -
 info "image $IMAGE: $(docker image inspect -f '{{.Id}}' "$IMAGE")"
 info "building $DB_IMAGE (the unit-test stage) from $BRICK"
 docker build -q --target unit-test -t "$DB_IMAGE" "$BRICK" >/dev/null
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$BRICK/../../tools/tests/check-base.sh" "$BRICK" "$IMAGE"); then pass "$out"; else fail "$out"; fi
+
 
 # --- per-game material, as render and gmctl deploy would create it ----------
 now() { date -u +%s; }
@@ -361,14 +355,14 @@ wait_healthy() {  # wait_healthy <service> [old-container-id]: prints the health
 if DB=$(wait_healthy "$DB_SERVICE"); then
     pass "db (throwaway PostgreSQL) healthy ($DB)"
 else
-    fail "db did not become healthy"
+    fail "db did not become healthy"; kit_end || true
     docker service logs --tail 40 "$DB_SERVICE" 2>&1
     exit 1
 fi
 if C=$(wait_healthy "$SERVICE"); then
     pass "scheduler deployed and container healthy ($C)"
 else
-    fail "scheduler did not become healthy"
+    fail "scheduler did not become healthy"; kit_end || true
     docker service ps --no-trunc "$SERVICE"
     docker service logs --tail 60 "$SERVICE" 2>&1
     exit 1
@@ -377,7 +371,7 @@ fi
 if TC=$(wait_healthy "$TR_SERVICE"); then
     pass "transformer deployed and container healthy ($TC)"
 else
-    fail "transformer did not become healthy"
+    fail "transformer did not become healthy"; kit_end || true
     docker service ps --no-trunc "$TR_SERVICE"
     docker service logs --tail 60 "$TR_SERVICE" 2>&1
     exit 1
@@ -386,7 +380,7 @@ fi
 if CC=$(wait_healthy "$CL_SERVICE"); then
     pass "caller deployed and container healthy ($CC)"
 else
-    fail "caller did not become healthy"
+    fail "caller did not become healthy"; kit_end || true
     docker service ps --no-trunc "$CL_SERVICE"
     docker service logs --tail 60 "$CL_SERVICE" 2>&1
     exit 1
@@ -1200,10 +1194,8 @@ info "disk: $(gm du -sh /srv/scheduler /var/log/scheduler /var/lib/scheduler /va
 info "log: $(gm sh -c "wc -lc < $LOG") (lines, bytes) after $(( ($(now) - RUN_START) / 60 )) min running"
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$SERVICE" 2>&1 || true
 exit 1

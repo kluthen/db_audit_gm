@@ -4,7 +4,9 @@ Status: **approved by the owner on 2026-12-22**, its four working choices
 and the pinning of PostgreSQL 19 included. Revised the same day for the
 owner's added requirement on new bricks (4.7), the pinned 19 (4.6), and
 six precisions made while planning, approved with the plan on the same
-day (section 16). Built from the [build plan](build-plan.md).
+day (section 16). Wording made precise on 2026-12-23, no behaviour
+changed: what `inspect` reads (4.3). Built from the
+[build plan](build-plan.md).
 
 Companions: the [access model](access-model.md), a delta;
 [version ranges](ranges.md), item by item; the architect's
@@ -169,8 +171,8 @@ A brick without a recipe says why instead (4.7).
 
 - Two kinds of source: an APT repository, and GitHub releases. They
   belong to the brick, so MySQL's repository will need no code.
-- `inspect` is a script of the brick that reads the built image and
-  prints what differs from the current engine: settings missing or
+- `inspect` is a script of the brick that reads the built image and the
+  current version's, and prints what differs from the current engine: settings missing or
   removed, defaults that differ. Only `postgres` has one.
 - `needs` names the images the test uses, built first.
 - **An exact release and its checksum live in the version's file alone.**

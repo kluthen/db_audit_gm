@@ -147,9 +147,8 @@
 #     rule.
 # Everything it creates is removed on exit, volumes included.
 #
-# Needs: a swarm manager (docker swarm init), both images built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
+# Needs: a swarm manager (docker swarm init), both images built locally
+# (a missing one is named with its build command),
 # debian:13-slim (the stub's image), an OpenSSH client (8.4 or later) and
 # curl on this host, and free TCP ports GMTEST_BASTION_PORT (default 22222)
 # and GMTEST_BASTION_WEB_PORT (default 28080).
@@ -160,8 +159,11 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PG_FIXTURES=$HERE/../../postgres/tests/fixtures
 STARTER=$HERE/fixtures/starter
 STACK=gmtest-bastion
-IMAGE=127.0.0.1:5000/dbagm/bastion:0.11.1
-PG_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
+. "$HERE/../../../tools/brick-test/lib.sh"
+kit_start "$HERE/.."
+kit_reads postgres
+IMAGE=$GMTEST_IMAGE
+PG_IMAGE=$GMTEST_POSTGRES_IMAGE
 BASTION=${STACK}_bastion
 DB=${STACK}_db
 NET=${STACK}_net
@@ -178,14 +180,6 @@ PANEL_STATE=$HERE/fixtures/panel-state.json
 PANEL_LOOP_STATE=$HERE/fixtures/panel-state-loop.json
 VOLUMES="bastion_home bastion_hostkeys bastion_run db_pgdata db_pgconf db_home db_gmstate db_pglog db_run db_cronspool"
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-bastion.XXXXXX")
 
@@ -222,11 +216,8 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-for i in "$IMAGE" "$PG_IMAGE" "$STUB_IMAGE"; do
-    docker image inspect "$i" >/dev/null 2>&1 || { echo "image $i not built" >&2; exit 2; }
-done
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$HERE/../../../tools/tests/check-base.sh" "$HERE/.." "$IMAGE"); then pass "$out"; else fail "$out"; fi
+docker image inspect "$STUB_IMAGE" >/dev/null 2>&1 || { echo "image $STUB_IMAGE not built" >&2; exit 2; }
+kit_ready
 if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$STACK" || true)" ]; then
     echo "stack $STACK already exists; remove it first" >&2
     exit 2
@@ -240,7 +231,7 @@ printf '%s' "$DBA_PASSWORD" > "$tmp/dba_password"
 # The tools password (Grafana's administrator's), shown on the home.
 TOOLS_PASSWORD="t00ls:$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 printf '%s' "$TOOLS_PASSWORD" > "$tmp/tools_password"
-# The database node's monitoring role password (postgres 0.5.0); unused here.
+# The database node's monitoring role password (postgres); unused here.
 printf 'mon%s' "$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$tmp/monitoring_password"
 # The external lab's customer credential handed over (W4 item 1): 16
 # characters of the players' alphabet, as gmctl deploy writes one.
@@ -306,7 +297,7 @@ for s in "$BASTION" "$DB"; do
     if c=$(wait_healthy "$s"); then
         pass "$s deployed and container healthy ($c)"
     else
-        fail "$s did not become healthy"
+        fail "$s did not become healthy"; kit_end || true
         docker service ps --no-trunc "$s" || true
         docker service logs --tail 60 "$s" 2>&1 || true
         exit 1
@@ -630,13 +621,13 @@ code=$(page /docs/bricks/postgres)
 code=$(page /docs/bricks/bastion)
 if [ "$code" = 200 ] && grep -q '<h2 id="the-game-assistant">The game assistant</h2>' "$tmp/b" \
    && grep -q 'tools/play assistant' "$tmp/b" && grep -qF "ssh -p &lt;port&gt; player@&lt;address&gt; '&lt;read&gt;'" "$tmp/b"; then
-    pass "/docs/bricks/bastion: \"The game assistant\", how to start it and how it reaches the bastion directly (0.8.0)"
+    pass "/docs/bricks/bastion: \"The game assistant\", how to start it and how it reaches the bastion directly"
 else
     fail "/docs/bricks/bastion: $code $(grep -e '<h2' "$tmp/b")"
 fi
 grep -q '<h2 id="out-of-bounds">Out of bounds</h2>' "$tmp/b" \
     && grep -qF 'A physical replication command against a Fogbank managed' "$tmp/b" \
-    && pass "/docs/bricks/bastion: \"Out of bounds\", the physical replication rule (0.11.0)" \
+    && pass "/docs/bricks/bastion: \"Out of bounds\", the physical replication rule" \
     || fail "/docs/bricks/bastion: no out-of-bounds rule"
 bad=
 for p in /docs/bricks/api /docs/bricks/scheduler /docs/nothing /docs/ /docs/readme.html /docs/bricks/; do
@@ -799,7 +790,7 @@ for s in player_ssh_key dba_password tools_password http_demo_customer; do
 done
 check "no player_password secret any more" sh -c "! docker exec $B test -e /opt/gm/secrets/player_password"
 check "player cannot read /etc/shadow" sh -c "! timeout 30 ssh $SSH_OPTS player@127.0.0.1 cat /etc/shadow </dev/null"
-check "sudo setuid root, for the request wrapper alone (0.9.0; checked with Fogbank below)" \
+check "sudo setuid root, for the request wrapper alone (checked with Fogbank below)" \
     docker exec "$B" sh -c 'test -u /usr/bin/sudo && test "$(stat -c %U /usr/bin/sudo)" = root'
 caps=$(docker inspect -f '{{.HostConfig.CapDrop}} {{.HostConfig.CapAdd}}' "$B")
 info "capabilities: $caps"
@@ -1038,7 +1029,7 @@ code=$(web "$URL/docs/fogbank")
     && grep -qF '<h2 id="replication">Replication</h2>' "$tmp/b" && grep -qF 'fogbank drop-slot' "$tmp/b" \
     && grep -qF '~/fogbank/&lt;server&gt;/replication-&lt;database&gt;' "$tmp/b" \
     && grep -qF '<h2 id="leaving-fogbank">Leaving Fogbank</h2>' "$tmp/b" && grep -qF 'The exit waiver' "$tmp/b" \
-    && pass "/docs/fogbank: the console's and the CLI's documentation, Replication and Leaving Fogbank (0.11.0)" \
+    && pass "/docs/fogbank: the console's and the CLI's documentation, Replication and Leaving Fogbank" \
     || fail "/docs/fogbank: $code"
 # ~/.pgpass: dba's line, then admin's for each managed-db server (W2 §8).
 { cat "$tmp/pgpass.dba"; printf 'bookings:*:*:admin:%s\n' "$(pgpass_escape "$ADMIN_PASSWORD")"; } > "$tmp/pgpass.admin"
@@ -1239,7 +1230,7 @@ for req in 'replication-role bookings appdb bookings-own|"verb": "replication-ro
     id=$(asp ${req%%|*})
     data=$(claim_check "$id")
     printf '%s\n' "$data" | grep -qF "${req#*|}, \"origin\": \"cli\"" \
-        && pass "${req%% *}: one file the claim's syntax takes (0.11.0)" || fail "${req%%|*}: $data"
+        && pass "${req%% *}: one file the claim's syntax takes" || fail "${req%%|*}: $data"
     gm rm -f "$SPOOL/requests/$id.json"
 done
 # outcome_in_state <id> <verb> <server> <outcome> <message>: the request's
@@ -1944,7 +1935,7 @@ code=$(web "$URL/docs/panel")
     && grep -qF '<h2 id="leaving-a-password-for-a-team">Leaving a password for a team</h2>' "$tmp/b" \
     && grep -qF '~/panel/app-passwords/&lt;target&gt;/&lt;role&gt;' "$tmp/b" \
     && grep -qF 'is readable by others than player (chmod 600)' "$tmp/b" \
-    && pass "/docs/panel (the generic page, the password drop of 0.11.0) and /docs/panel-game (the seed file) served" \
+    && pass "/docs/panel (the generic page, the password drop) and /docs/panel-game (the seed file) served" \
     || fail "/docs/panel $code, /docs/panel-game $c2"
 # A schema mission's handouts (v1.2 master spec 8.3; W3 §16.2; spec D806).
 ok=1
@@ -2063,10 +2054,8 @@ done
     || fail "no refusal of a missing issues.md in the logs"
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$BASTION" 2>&1 || true
 exit 1

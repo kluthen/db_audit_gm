@@ -1,5 +1,5 @@
 # Stack test fixture for the pgwatch brick (v0.5 build plan,
-# chunk 10): the pgwatch node and the postgres 0.5.0 node `db` it watches,
+# chunk 10): the pgwatch node and the postgres node `db` it watches,
 # both reading the same monitoring_password secret, each with its own
 # owner and mode.
 # Uses only what a rendered Compose 3.8 stack file can express: no tmpfs
@@ -9,7 +9,7 @@ version: "3.8"
 
 services:
   pgwatch:
-    image: 127.0.0.1:5000/dbagm/pgwatch:0.1.3
+    image: "${GMTEST_IMAGE:?not set}"
     hostname: pgwatch
     read_only: true
     cap_drop: [ALL]
@@ -37,7 +37,7 @@ services:
         limits: {cpus: "0.25", memory: 128M}   # the brick footprint's limits, rounded
 
   db:
-    image: 127.0.0.1:5000/dbagm/postgres:0.9.0
+    image: "${GMTEST_POSTGRES_IMAGE:?not set}"
     hostname: db
     read_only: true
     cap_drop: [ALL]

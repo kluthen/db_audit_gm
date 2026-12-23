@@ -1,0 +1,12 @@
+engine: "15"
+minor: "15.20"
+status: supported
+upstream_eol: 2027-11-11
+source: {kind: pgdg, packages: {PG_PACKAGE: "15.20-1.pgdg13+1", PG_CLUU_PACKAGE: "4.0-2.pgdg130+1"}}
+image_suffix: pg15.20
+proven:
+  by: addition
+  brick: "0.10.0"
+  date: 2027-01-12
+  passed: 382
+  not_applicable: ["the image refuses the managed mode (engines <15; this is 15)"]

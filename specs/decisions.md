@@ -295,3 +295,51 @@ Take the next number from `doc-ids`; no ID is reused.
   below 16, since its planting cannot run on 13 and the approved
   definition of done wants it there; D445's patch versions apply to the
   release gate's rebuild. Now in: [build plan](versions/v1.4.1/build-plan.md#chunk-14--postgresql-14-to-18-and-the-faults-runs).
+- **D949 (2026-12-23, spec-writer, on the driver's behalf): v1.4.1's
+  capture W1 recorded,** before any code. The test kit asks the loader
+  for every image, so it follows versions kept as files with no edit; a
+  test names no version of another brick, headers and messages included.
+  The loader re-exports all 36 moved names. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w1-1--the-test-kit-chunk-2).
+- **D950 (2026-12-23, spec-writer): a version's file is joined into
+  today's shape,** so that the loader's readers don't change. Its keys are
+  checked by `engines.py`, not by a template: one reader, one writer. An
+  unproven file is no fault of the brick, or an addition under way would
+  stop every scenario on it. A pair's image names both releases. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w1-3--one-file-per-version-the-recipe-the-pin-chunk-4).
+- **D951 (2026-12-23, spec-writer): a pin names one release a version,
+  and a game records them.** On an upgrade node `release` is the first
+  version's and `pair_release` the second's, since the approved rule
+  (D932) asks it of every added version. A record without them is filled
+  in from the brick, as one without `engine` is. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#36-the-pin-and-its-refusals).
+- **D952 (2026-12-23, spec-writer): the test kit's own base check never
+  makes a run green by itself.** A run needs one pass of the script's own;
+  otherwise a script with every part "not applicable" would exit 0. A run
+  whose ranged parts are all "not applicable" while its other checks pass
+  stays green: `postgres` on 17 is that case. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#15-exit-codes).
+- **D953 (2026-12-23, spec-writer, on the architect's verdict): what chunk
+  1's probes change in v1.4.1's plan.** No cut falls. Two tools' versions
+  start or answer differently, and their bricks' programs carry both
+  forms, not the recipe: postgres_exporter 0.20 (chunk 6), pgwatch 4.2
+  (chunks 8 and 10). The sessions of `check-psql` and of the definer
+  fault's planting are unseen on every version (chunks 9 and 14). Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunks).
+- **D954 (2026-12-23, spec-writer, on the architect's verdict): a brick's
+  `inspect` script reads two images,** the built one and the current
+  version's. A precision, not a new behaviour: the approved text asks it
+  for what differs from the current engine, which one image cannot tell
+  (chunk 1, point 6). Now in: [master spec](versions/v1.4.1/master-spec.md#43-the-recipe).
+- **D955 (2026-12-23, spec-writer, on the architect's wave 1 review): a
+  written version file counts only once the loader accepts the brick.**
+  The writer sees one file; a wrong one among the others would stop every
+  scenario on that brick. The command re-reads after each write and puts
+  the previous file back on any missing item. `engines.py` stays the
+  folder's only writer, and one module. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-5--the-command-gmctl-engine-add-test-list---newer).
+- **D956 (2026-12-23, spec-writer, on the architect's wave 1 review):
+  chunk 4's choices confirmed where capture W1 was silent,** and a build
+  argument may not take a name `gmctl engine show` or the test kit uses,
+  since the tests evaluate `show`'s output. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w1-3--one-file-per-version-the-recipe-the-pin-chunk-4).

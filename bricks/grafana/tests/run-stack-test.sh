@@ -5,7 +5,7 @@
 #
 # Deploys the brick as a Swarm stack (stack.test.yml), its six seed files
 # (the optional pgwatch.json included) copied from companion/ as a scenario
-# would, with a prometheus 0.2.1 node
+# would, with a prometheus node
 # for the data source; both nodes receive prometheus' node-health script, as
 # the GM mounts it; seed files and secrets are external configs and
 # secrets created here. Checks, from a client container on the stack's
@@ -49,16 +49,18 @@
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the images built locally (the
-# grafana image is also the test client: it has ssh, curl and jq):
-#   docker build -t 127.0.0.1:5000/dbagm/grafana:0.5.0 bricks/grafana
-#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.4 bricks/prometheus
+# grafana image is also the test client: it has ssh, curl and jq; a missing
+# one is named with its build command).
 # Usage: sh bricks/grafana/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=gmtest-grafana
-IMAGE=127.0.0.1:5000/dbagm/grafana:0.5.0
-PROM_IMAGE=127.0.0.1:5000/dbagm/prometheus:0.2.4
+. "$HERE/../../../tools/brick-test/lib.sh"
+kit_start "$HERE/.."
+kit_image prometheus
+IMAGE=$GMTEST_IMAGE
+PROM_IMAGE=$GMTEST_PROMETHEUS_IMAGE
 SERVICE=${STACK}_grafana
 PROM_SERVICE=${STACK}_prometheus
 NET=${STACK}_net
@@ -73,14 +75,6 @@ SSH_OPTS="-i /root/id -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/nul
 PROV=/etc/grafana/provisioning
 API=/usr/local/lib/gm/grafana-api
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-grafana.XXXXXX")
 chmod 0700 "$tmp"
@@ -119,11 +113,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-for i in "$IMAGE" "$PROM_IMAGE"; do
-    docker image inspect "$i" >/dev/null 2>&1 || { echo "image $i not built" >&2; exit 2; }
-done
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$HERE/../../../tools/tests/check-base.sh" "$HERE/.." "$IMAGE"); then pass "$out"; else fail "$out"; fi
+kit_ready
 if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$STACK" || true)" ]; then
     echo "stack $STACK already exists; remove it first" >&2
     exit 2
@@ -191,15 +181,15 @@ start=$(date +%s)
 if C=$(wait_healthy "$SERVICE"); then
     pass "service deployed and container healthy after $(( $(date +%s) - start ))s ($C)"
 else
-    fail "container did not become healthy"
+    fail "container did not become healthy"; kit_end || true
     docker service ps --no-trunc "$SERVICE" || true
     docker service logs --tail 60 "$SERVICE" 2>&1 || true
     exit 1
 fi
 if P=$(wait_healthy "$PROM_SERVICE"); then
-    pass "prometheus node (prometheus 0.2.1) healthy ($P)"
+    pass "prometheus node healthy ($P)"
 else
-    fail "prometheus node did not become healthy"
+    fail "prometheus node did not become healthy"; kit_end || true
     exit 1
 fi
 
@@ -758,10 +748,8 @@ info "image size: $(docker image inspect -f '{{.Size}}' "$IMAGE") bytes"
 info "grafdata volume use: $(gm du -sh /var/lib/grafana | cut -f1)"
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$SERVICE" 2>&1 || true
 exit 1
