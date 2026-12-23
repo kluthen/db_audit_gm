@@ -71,7 +71,7 @@ beside it, is the driver's.
 |---|---|---|---|
 | 1 | 2, 1, 4 | G1; v1.3 released into `dev` | merged into `dev` (2026-12-21) |
 | 2 | 5, 6, 3 | wave 1 | merged into `dev` (2026-12-22) |
-| 3 | 7, 8, 9 | wave 2; its gate is G5 | gated (G5 passed 2026-12-22); waits for the owner's merge word |
+| 3 | 7, 8, 9 | wave 2; its gate is G5 | merged into `dev` 07219326 and pushed (2026-12-22) |
 
 ```
 G1 ──> wave 1: 2 (postgres 0.9.0: plpgsql_check, the option, the docs) ──> 1 (the loader: option, engine, module material)
