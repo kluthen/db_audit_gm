@@ -46,7 +46,8 @@ version by habit is fixed instead.
 - **A sealed check has no range of its own.** It judges one fault, so a
   version its check cannot read is one the fault cannot be judged on:
   the fault's range is narrowed.
-- **The range is judged on the version handed over.** After an in-place
+- **A fault's or a domain's range is judged on the version handed over**,
+  on an upgrade node too: a legacy fault may sit on one. After an in-place
   upgrade a fault's check still runs, on the new major. The GM weighs
   that reading against the live system.
 - **A change check** is judged on the version its node is due to run:

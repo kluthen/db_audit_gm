@@ -1,7 +1,8 @@
 # v1.4.1 — Build plan
 
-Status: v8 (2026-12-23): wave 2's capture recorded, chunks 5 to 8 and 10
-adjusted to it (D957 to D960; no chunk or wave moves). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+Status: v9 (2026-12-23): wave 2's capture recorded, chunks 5 to 8 and 10
+adjusted to it (D957 to D960); which versions a range counts on an
+upgrade node, as chunk 7 built it (D961). No chunk or wave moves. Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
 
@@ -530,9 +531,9 @@ Docker: heavy
 ### Chunk 7 — Version ranges in the loader
 
 Status: merged (w2, cc72f71b)
-Record: 31e3cbbd. Fault and domain ranges still judge only the version
-handed over (`ranges.md`); both versions of a pair node count for the
-option, `reads` and the change check (sent to spec-writer). The two
+Record: 31e3cbbd. Fault and domain ranges judge only the version
+handed over; both versions of a pair node count for the
+option, `reads` and the change check (confirmed, D961). The two
 scenario documents' new table was filled by hand, regenerated at the
 wave gate.
 Wave: 2
@@ -552,7 +553,8 @@ Docker: none
   observes says it does not apply.
 - Scope: the four forms, read by `engines.py`'s one function; a change
   with no applicable check refused; both versions of an upgrade node
-  counted; the answer key's field `blind_monitoring`, its shape and its
+  counted for an option, a tool's `reads` and a change check, not for a
+  fault or a domain (W2 §3's table); the answer key's field `blind_monitoring`, its shape and its
   refusals, one missing where a fault leaves the option `monitoring` out
   included, so its entries in `aldermoor-centre` (three) and `fixture-lab`
   (one), with the scenario documents and digests that follow, and its

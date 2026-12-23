@@ -365,3 +365,9 @@ Take the next number from `doc-ids`; no ID is reused.
   login. Readings over ten minutes old do not count: pgwatch and the
   health page keep what they last had of a lost database. Now in:
   [interfaces.md](versions/v1.4.1/interfaces.md#41-what-counts-as-data).
+- **D961 (2026-12-23, spec-writer): on an upgrade node, a fault's or a
+  domain's range is judged on the version handed over alone;** an option,
+  a tool's `reads` and a change check count both versions. Counting both
+  for faults would refuse a legacy fault on the server due for upgrade.
+  Now in: [ranges.md](versions/v1.4.1/ranges.md#where-the-field-goes) and
+  [interfaces.md](versions/v1.4.1/interfaces.md#w2-3--ranges-in-the-loader-chunk-7).

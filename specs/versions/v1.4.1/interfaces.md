@@ -1,8 +1,9 @@
 # v1.4.1 — Interfaces (captures W1 and W2)
 
-Status: v5 (2026-12-23). W1, for chunks 2, 3 and 4, states them as built
+Status: v6 (2026-12-23). W1, for chunks 2, 3 and 4, states them as built
 (spec D949 to D952, D954 to D956). W2, for chunks 5 to 8, recorded at wave
-2's start, before any code (spec D957 to D960).
+2's start, before any code (spec D957 to D960); §3's opening made exact
+after chunk 7 (D961).
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys, types,
@@ -876,7 +877,15 @@ same `reads`. The bare image name stays its own (W1 §3.3).
 ### W2 §3 — Ranges in the loader (chunk 7)
 
 Every range is read by `engine_in_range` and checked for form by
-`engine_range_problem`. A pair node counts both its versions.
+`engine_range_problem`. **On a pair node, which versions count depends on
+the item** (spec D961):
+
+| Range | Judged on |
+|---|---|
+| a fault's `applies_to.bricks[].engines`, a domain's `engines` | the version handed over, the node's `engine`, alone |
+| an option's `engines`, a tool's `reads` | both, `engine` and `pair` |
+| a change check's `engines` | the versions §3.4 gives: both on an in-place upgrade |
+| a fault's `to` | the change's `to.engine` (§3.2) |
 
 #### 3.1 The option
 
