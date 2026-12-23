@@ -38,6 +38,10 @@ Python 3, standard library plus PyYAML. Modules:
                number to a tested, committed file (v1.4.1).
 - `sources`    the publishers `engineadd` asks: an APT repository, GitHub releases, the
                end of life (v1.4.1).
+- `runner`     runs `engine add` and `test`'s commands, logs them, handles an
+               interruption, keeps a second run out (v1.4.1).
+- `gitrepo`    the repository a version is committed in (v1.4.1).
+- `images`     whether Docker is free; the images a run builds and takes back (v1.4.1).
 - `mapping`    `mapping render` and `mapping reference`, a schema mission's
                handouts and expected figures (v1.2).
 

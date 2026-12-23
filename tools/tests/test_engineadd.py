@@ -21,7 +21,7 @@ from unittest import mock
 
 import yaml
 
-from tools.gm import engineadd, engines, main
+from tools.gm import engineadd, engines, main, runner
 from tools.gm.base import GmError
 from tools.tests import ENGINE_FILES, REPO_ROOT
 from tools.tests.test_sources import PG_INDEX, RELEASES, publishers
@@ -50,8 +50,8 @@ class FakeWorld:
         self.images = {IMAGE: "sha256:current", f"{TOOL_IMAGE}": "sha256:tool"}
         self.swarm, self.games = "true\n", {}
         self.built, self.commands, self.events = [], [], {}
-        self.test = engineadd.Done(0, PASSING)
-        self.inspected = engineadd.Done(0, INSPECTED)
+        self.test = runner.Done(0, PASSING)
+        self.inspected = runner.Done(0, INSPECTED)
         self.build_fails = ()
         self.test_env = None
 
@@ -59,7 +59,7 @@ class FakeWorld:
         assert Path(cwd) == self.root
         self.commands.append(args)
         if args[0] == "git":
-            return engineadd.run_command(args, cwd, env, timeout, on_line)
+            return runner.run_command(args, cwd, env, timeout, on_line)
         if args[0] == "docker":
             done = self.docker(args[1:])
         elif args[0] == "sh":
@@ -81,32 +81,32 @@ class FakeWorld:
 
     def docker(self, args):
         if args[0] == "info":
-            return engineadd.Done(0, self.swarm) if self.swarm \
-                else engineadd.Done(1, "", "Cannot connect to the Docker daemon")
+            return runner.Done(0, self.swarm) if self.swarm \
+                else runner.Done(1, "", "Cannot connect to the Docker daemon")
         if args[0] == "build":
             tags = [args[i + 1] for i, a in enumerate(args) if a == "-t"]
             self.built.append(tags[0])
             self.happen("build")
             if tags[0] in self.build_fails:
-                return engineadd.Done(1, "", "step 1\nERROR: failed to solve")
+                return runner.Done(1, "", "step 1\nERROR: failed to solve")
             self.images.update(dict.fromkeys(tags, f"sha256:new{len(self.built)}"))
-            return engineadd.Done(0)
+            return runner.Done(0)
         if args[:2] == ["image", "inspect"]:
             found = self.images.get(args[-1]) or (args[-1] if args[-1] in self.images.values()
                                                   else None)
-            return engineadd.Done(0, found + "\n") if found else engineadd.Done(1, "", "No such")
+            return runner.Done(0, found + "\n") if found else runner.Done(1, "", "No such")
         if args[:2] == ["image", "tag"]:
             self.images[args[3]] = args[2]
-            return engineadd.Done(0)
+            return runner.Done(0)
         if args[:2] == ["image", "rm"]:
             self.images.pop(args[2], None)
-            return engineadd.Done(0)
+            return runner.Done(0)
         kind = args[0]
         if args[1] == "inspect":
-            return engineadd.Done(0, "".join(f"{g}\n" for g in self.games.get(kind, ())))
+            return runner.Done(0, "".join(f"{g}\n" for g in self.games.get(kind, ())))
         assert "label=dbagm.game" in args, args
         names = self.games.get(kind, ())
-        return engineadd.Done(0, "".join(f"{'id' if '-q' in args else g}\n" for g in names))
+        return runner.Done(0, "".join(f"{'id' if '-q' in args else g}\n" for g in names))
 
 
 class CommandTest(unittest.TestCase):
@@ -259,7 +259,7 @@ class TestRefusals(CommandTest):
         shutil.copytree(self.root / "bricks", inner / "bricks")
         with self.assertRaisesRegex(GmError, "inner is not a git work tree"):
             engineadd.add("postgres", "14", None, engineadd.Outside(
-                inner, engineadd.run_command, self.fetch, lambda: TODAY, self.said.append))
+                inner, runner.run_command, self.fetch, lambda: TODAY, self.said.append))
 
     def test_no_author_name(self):
         (self.tmp / "gitconfig").write_text("")
@@ -354,7 +354,7 @@ class TestBranches(CommandTest):
         self.assertEqual(self.git("branch", "--format=%(refname:short)"), "main")
 
     def test_a_failure_goes_back_and_leaves_no_branch(self):
-        self.world.test = engineadd.Done(1, "FAIL  x\nstack test: 3 passed, 1 failed, 0 not "
+        self.world.test = runner.Done(1, "FAIL  x\nstack test: 3 passed, 1 failed, 0 not "
                                             "applicable\n")
         with self.leaves_nothing("step test: "):
             self.add()
@@ -541,7 +541,7 @@ Note: A sentence of the brick's."""), text)
         self.edit("bricks/postgres/brick.yaml",
                   lambda d: d["additions"]["test"].update(needs=["postgres-exporter"]))
         self.commit_all()
-        self.world.test = engineadd.Done(1, "stack test: 1 passed, 1 failed, 0 not applicable\n")
+        self.world.test = runner.Done(1, "stack test: 1 passed, 1 failed, 0 not applicable\n")
         with self.assertRaises(GmError):
             self.add()
         self.assertEqual(self.world.built, [TOOL_IMAGE, IMAGE, f"{IMAGE}-pg14.25"])
@@ -578,7 +578,7 @@ class TestReplacing(CommandTest):
             self.add(engine="19", release="19.1")
         self.raise_brick()
         before = self.data(FILE_19)
-        self.world.inspected = engineadd.Done(0, "managed: false\nknobs: {a: {default: b}}\n")
+        self.world.inspected = runner.Done(0, "managed: false\nknobs: {a: {default: b}}\n")
         self.add(engine="19", release="19.1")
         after = self.data(FILE_19)
         self.assertEqual(after, {
@@ -608,7 +608,7 @@ Proven by release on postgres 0.11.0: 384 passed, 1 not applicable.""")
         self.raise_brick()
         image = "127.0.0.1:5000/dbagm/postgres:0.11.0"
         self.world.images[image] = "sha256:before"
-        self.world.test = engineadd.Done(1, "stack test: 1 passed, 2 failed, 0 not applicable\n")
+        self.world.test = runner.Done(1, "stack test: 1 passed, 2 failed, 0 not applicable\n")
         with self.leaves_nothing("step test: ", f"{FILE_19} is as it was, no commit"):
             self.add(engine="19", release="19.1")
         self.assertEqual(self.world.images[image], "sha256:before")
@@ -699,11 +699,11 @@ class TestFailures(CommandTest):
         self.fails("step build: ", "ERROR: failed to solve")
 
     def test_inspect(self):
-        for done, text in ((engineadd.Done(3, "", "no such file"), "exit 3: no such file"),
-                           (engineadd.Done(0, ""), "not a map of"),
-                           (engineadd.Done(0, "[a]"), "not a map of"),
-                           (engineadd.Done(0, "knobs: {}\nminor: '14.9'\n"), "not a map of"),
-                           (engineadd.Done(0, "knobs: [a]\n"), "knobs: not a map of setting")):
+        for done, text in ((runner.Done(3, "", "no such file"), "exit 3: no such file"),
+                           (runner.Done(0, ""), "not a map of"),
+                           (runner.Done(0, "[a]"), "not a map of"),
+                           (runner.Done(0, "knobs: {}\nminor: '14.9'\n"), "not a map of"),
+                           (runner.Done(0, "knobs: [a]\n"), "knobs: not a map of setting")):
             self.world.inspected = done
             with self.subTest(text=text):
                 self.fails("step inspect: ", text)
@@ -711,15 +711,15 @@ class TestFailures(CommandTest):
     def test_test(self):
         counts = "stack test: {} passed, {} failed, {} not applicable\n"
         for done, text in (
-                (engineadd.Done(1, "FAIL  x\n" + counts.format(3, 1, 0)), "3 passed, 1 failed"),
-                (engineadd.Done(0, counts.format(3, 1, 0)), "3 passed, 1 failed"),
-                (engineadd.Done(0, counts.format(0, 0, 0)), "0 passed, 0 failed"),
-                (engineadd.Done(1, counts.format(1, 0, 0)), "exit 1"),
-                (engineadd.Done(2, "", "a stack is there"), "could not run: a stack is there"),
-                (engineadd.Done(0, "PASS  x\n"), "0 lines of counts"),
-                (engineadd.Done(0, counts.format(1, 0, 0) * 2), "2 lines of counts"),
-                (engineadd.Done(0, counts.format(1, 0, 1)), "1 not applicable, and names 0"),
-                (engineadd.Done(-2, "", "", True), "it took more than 60 minutes")):
+                (runner.Done(1, "FAIL  x\n" + counts.format(3, 1, 0)), "3 passed, 1 failed"),
+                (runner.Done(0, counts.format(3, 1, 0)), "3 passed, 1 failed"),
+                (runner.Done(0, counts.format(0, 0, 0)), "0 passed, 0 failed"),
+                (runner.Done(1, counts.format(1, 0, 0)), "exit 1"),
+                (runner.Done(2, "", "a stack is there"), "could not run: a stack is there"),
+                (runner.Done(0, "PASS  x\n"), "0 lines of counts"),
+                (runner.Done(0, counts.format(1, 0, 0) * 2), "2 lines of counts"),
+                (runner.Done(0, counts.format(1, 0, 1)), "1 not applicable, and names 0"),
+                (runner.Done(-2, "", "", True), "it took more than 60 minutes")):
             self.world.test = done
             with self.subTest(text=text):
                 self.fails("step test: ", text)
@@ -759,7 +759,7 @@ class TestFailures(CommandTest):
 
         def refuse(args, *rest, **more):
             if "commit" in args:
-                return engineadd.Done(128, "", "fatal: no space left")
+                return runner.Done(128, "", "fatal: no space left")
             return run(args, *rest, **more)
         self.world.run = refuse
         self.fails("step commit: git commit: fatal: no space left")
@@ -806,10 +806,10 @@ class TestFailures(CommandTest):
 
         def stuck(args):
             if args[:2] == ["image", "rm"]:
-                return engineadd.Done(1, "", "conflict: in use")
+                return runner.Done(1, "", "conflict: in use")
             return docker(args)
         self.world.docker = stuck
-        self.world.test = engineadd.Done(2, "", "no")
+        self.world.test = runner.Done(2, "", "no")
         with self.assertRaises(GmError) as caught:
             self.add()
         self.assertIn("not put back: docker image rm: conflict: in use", str(caught.exception))
@@ -817,7 +817,7 @@ class TestFailures(CommandTest):
         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_the_log_holds_every_command_and_its_output(self):
-        self.world.test = engineadd.Done(1, "FAIL  the reason\n")
+        self.world.test = runner.Done(1, "FAIL  the reason\n")
         with self.assertRaises(GmError):
             self.add()
         log = (self.root / "local/engine-logs/postgres-14.log").read_text()
@@ -901,7 +901,7 @@ class TestTest(CommandTest):
                           self.report())
 
     def test_a_failure_leaves_the_file_and_says_its_state(self):
-        self.world.test = engineadd.Done(1, "stack test: 1 passed, 1 failed, 0 not applicable\n")
+        self.world.test = runner.Done(1, "stack test: 1 passed, 1 failed, 0 not applicable\n")
         for engine, state in (("15", "proven by addition on postgres 0.10.0"),
                               ("16", "proven by addition on postgres 0.9.0"),
                               ("18", "not proven")):
@@ -933,10 +933,10 @@ class TestTest(CommandTest):
     def test_a_leftover(self):
         path = "bricks/postgres/engines/14.yaml"
         TestLeftover.leave(self)
-        self.world.test = engineadd.Done(2, "", "no")
+        self.world.test = runner.Done(2, "", "no")
         with self.leaves_nothing("14 stays as it was: not proven"):
             self.again(engine="14")
-        self.world.test = engineadd.Done(0, PASSING)
+        self.world.test = runner.Done(0, PASSING)
         self.again(engine="14")
         self.assertEqual(self.committed_files(), [path])
         self.assertEqual(self.data(path)["minor"], "14.1")
@@ -996,7 +996,7 @@ postgres-exporter 0.4.0 (postgres_exporter)
 class TestRunCommand(unittest.TestCase):
 
     def run_python(self, code, **more):
-        return engineadd.run_command([sys.executable, "-c", code], "/", dict(os.environ), **more)
+        return runner.run_command([sys.executable, "-c", code], "/", dict(os.environ), **more)
 
     def test_its_outputs_apart_and_its_lines_as_they_come(self):
         lines = []
@@ -1017,7 +1017,7 @@ class TestRunCommand(unittest.TestCase):
         self.assertEqual((done.stdout, done.timed_out), ("cleaned\n", True))
 
     def test_the_whole_group_ends(self):
-        with mock.patch.object(engineadd, "CLEAN_UP_SECONDS", 1):
+        with mock.patch.object(runner, "CLEAN_UP_SECONDS", 1):
             done = self.run_python("import signal, time\n"
                                    "signal.signal(signal.SIGINT, signal.SIG_IGN)\n"
                                    "time.sleep(60)", timeout=1)
@@ -1025,7 +1025,7 @@ class TestRunCommand(unittest.TestCase):
 
     def test_a_command_that_is_not_there(self):
         with self.assertRaisesRegex(GmError, "^no-such-command: No such file"):
-            engineadd.run_command(["no-such-command"], "/", {})
+            runner.run_command(["no-such-command"], "/", {})
 
 
 class TestNames(unittest.TestCase):
@@ -1037,7 +1037,7 @@ class TestNames(unittest.TestCase):
         for path in (REPO_ROOT / "bricks").glob("*/brick.yaml"):
             names |= {path.parent.name, yaml.safe_load(path.read_text())["technology"]["name"]}
         self.assertIn("postgresql", names)
-        for module in ("engineadd", "sources"):
+        for module in ("engineadd", "runner", "gitrepo", "images", "sources"):
             text = (REPO_ROOT / "tools" / "gm" / f"{module}.py").read_text()
             text = re.sub(r"https?://\S+", "", text)
             for name in sorted(names):
@@ -1046,11 +1046,15 @@ class TestNames(unittest.TestCase):
 
     def test_the_command_writes_nothing_in_engines_itself(self):
         """engines.py is the folder's only writer (capture W1 §3.4)."""
-        text = (REPO_ROOT / "tools" / "gm" / "engineadd.py").read_text()
-        for word in ("write_text", "write_bytes", "unlink", "os.replace", "os.rename", "shutil"):
-            self.assertNotIn(word, text)
-        self.assertEqual(re.findall(r'open\(([^,)]+), "[wax]', text),
-                         ["self.path", 'folder / "lock"'])      # the log, the lock
+        opened = {"engineadd": [], "gitrepo": [], "images": [],
+                  "runner": ["self.path", 'folder / "lock"']}     # the log, the lock
+        for module, expected in opened.items():
+            text = (REPO_ROOT / "tools" / "gm" / f"{module}.py").read_text()
+            with self.subTest(module=module):
+                for word in ("write_text", "write_bytes", "unlink", "os.replace", "os.rename",
+                             "shutil"):
+                    self.assertNotIn(word, text)
+                self.assertEqual(re.findall(r'open\(([^,)]+), "[wax]', text), expected)
 
 
 if __name__ == "__main__":
