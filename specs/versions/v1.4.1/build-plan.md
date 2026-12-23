@@ -1,9 +1,9 @@
 # v1.4.1 — Build plan
 
-Status: v1 (2026-12-22): written from the approved master spec (D933),
-corrected after the architect's structural review. **Approved by the owner
-on 2026-12-22 (D937).** v1.4 is released and this plan is on `dev` since
-2026-12-23; nothing starts before the rest of G1, its re-read.
+Status: v2 (2026-12-23): v1, **approved by the owner on 2026-12-22
+(D937)**, re-read against `dev` at `59ed2913`, v1.4 released (D948).
+Nothing starts before the rest of G1: the architect's corrections, from
+its new measures of [map.md](map.md) and [design.md](design.md).
 
 Written from [master-spec.md](master-spec.md) and
 [access-model.md](access-model.md) as approved, [design.md](design.md)
@@ -13,10 +13,10 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 
 ## Read first
 
-- **Nothing starts before G1's re-read.** v1.4 is released, but every
-  path below was read on `dev` at `a77d4c7d`, before v1.4's wave 3 and
-  its release gate, which raised seven bricks' patch versions (D943). The
-  re-read corrects the paths, and the brick versions.
+- **Every path below was read on `dev` at `59ed2913`.** What v1.4's wave 3
+  and release gate changed for this version is in
+  [grounding.md](grounding.md#what-v14s-wave-3-and-release-changed);
+  `tools/gm/` is as the design measured it.
 - **No image was ever built under this design.** The trials that built 15,
   17 and 15-to-17 wrote versions into `brick.yaml`. Chunk 1 opens with
   what nobody has tried.
@@ -24,16 +24,20 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
   `postgres-exporter`, from the command to a commit on `dev`, before
   `postgres` is touched. If chunk 6's condition fails, work stops there.
 - **Only pure additions leave a brick's version alone.** Converting a
-  brick raises it once: `postgres-exporter` 0.4.0, `postgres` 0.10.0,
-  `pgwatch` 0.2.0, `prometheus` 0.3.0, or the minor after what v1.4
-  leaves. A change confined to a brick's `tests/`, and the `additions:`
-  reason of a brick without a recipe, raise nothing.
-- **A changed `brick.yaml` makes network overviews stale**: a chunk that
-  changes one recomputes the `generated_from` digests, as earlier
-  versions did.
+  brick raises it once: `postgres-exporter` 0.3.0 to 0.4.0, `postgres`
+  0.9.0 to 0.10.0, `pgwatch` 0.1.3 to 0.2.0, `prometheus` 0.2.4 to 0.3.0.
+  Later changes before the release fold into that version. A change
+  confined to a brick's `tests/`, and the `additions:` reason of a brick
+  without a recipe, raise nothing.
+- **A changed `brick.yaml` makes network overviews stale, and a changed
+  `scenario.yaml` data registers too**: a chunk that changes one
+  recomputes the `generated_from` digests, as earlier versions did.
 - **Pins sit in many files.** The search for a brick's version covers the
-  whole repository, not only the lists below; G1's re-read repeats it.
-  `docs/gm.md` lines that record a past run keep the version they name.
+  whole repository, not only the lists below. A fault lists the brick
+  versions it applies to: the new one is added, the old ones stay.
+  `docs/gm.md` lines that record a past run keep the version they name;
+  `fixture-engines` and `fixture-v04-refusals` keep the `postgres` of
+  their own folder.
 - **15, 17 and exporter 0.20 are test cases.** No chunk leaves their
   files on `dev`.
 
@@ -41,11 +45,11 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 
 | Gate | What | Cleared by | Blocks | Status |
 |---|---|---|---|---|
-| G1 | v1.4 released; `v1.4.1-spec` merged into `dev` (`doc-ids compare dev v1.4.1-spec` first); this plan re-read against `dev` as released, its paths, brick versions and the wave 3 changes corrected | the owner for the release; the driver for the merge, on the owner's word; spec-writer for the re-read | every chunk | open: v1.4 released (D945) and the branch merged, 2026-12-23; the re-read is left |
+| G1 | v1.4 released; `v1.4.1-spec` merged into `dev`; this plan re-read against `dev` as released, its paths, brick versions and the wave 3 changes corrected; the architect's corrections folded in | the owner for the release; the driver for the merge, on the owner's word; spec-writer for the re-read; the architect for its measures | every chunk | open: v1.4 released (D945), the branch merged and the plan re-read (D948), 2026-12-23; the architect's corrections are left |
 | G2 | This plan approved, with the master spec's six precisions (section 16, D936) | the owner | every chunk | cleared 2026-12-22 (D937) |
-| G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left: PostgreSQL 19's exact pin, the newest 19 when chunk 9 starts; then, before each wave's merge, the post-change check of its rebuilt images and `.tech` | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
+| G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left: PostgreSQL 19's exact pin, the newest 19 when chunk 9 starts; then, before each wave's merge, the post-change check of its rebuilt images and `.tech`. The findings accepted for v1.4 (D944) are reviewed at a brick's first rebuild here, by 2027-02-01 at the latest | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
 | G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it | the owner | waves 3 and 4 | open |
-| G5 | The scenario on 15 and 17, under thirty minutes, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player` | wave 4's gate (driver, GM agent) | the release gate | open |
+| G5 | The scenario on 15 and 17, under thirty minutes, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player`. **O402**: "fake-aged" and "under thirty minutes" do not hold together | wave 4's gate (driver, GM agent); the owner for O402 | the release gate | open; O402 is wanted before wave 4's gate |
 | G6 | `publish-main`, its push and the tag `v1.4.1` | the owner's word | the publication | open |
 
 ## Waves
@@ -100,6 +104,10 @@ wave 4 gate (G5) ──> release gate
   --what=sleep:idle:handle-lid-switch`; objects named `v141test-*`; never
   `docker * prune`; a live game is never touched; the VPS is not used.
 - **Tests under thirty minutes each**, no real aging anywhere.
+- **A fake-aged play uses `--test-tail-floor 20m`**: under 17 minutes, the
+  early check falls after the hand-over (ISS-024). `smoke-fake-aging.sh`
+  keeps its 15m. The driver, not the GM agent, holds the Docker lock
+  during a play, or the agent's setup turn does not end (ISS-026).
 - **Branches and worktrees**: `v1.4.1-w<n>`, `v1.4.1-c<id>-<slug>`,
   `v1.4.1-rg`, under `/home/bastien/work/db_audit_gm-wt/`, cut from `dev`.
   Never the main checkout, never another worktree, above all
@@ -107,8 +115,11 @@ wave 4 gate (G5) ──> release gate
 - **Shared lists**: `bricks/CATALOGUE.md`, `tools/tests/__init__.py`, `.tech`,
   `scenarios/*/scenario.yaml`, `scenarios/*/README.md`,
   `scenarios/*/gm/network-overview.yaml`,
+  `scenarios/*/gm/data-register.yaml`,
   `tools/tests/fixtures/*/scenario.yaml`,
   `tools/tests/fixtures/*/gm/network-overview.yaml`,
+  `tools/tests/fixtures/*/gm/data-register.yaml`,
+  `tools/tests/fixtures/*/planted/*/gm/data-register.yaml`,
   `faults/*/fault.yaml`, `scenarios/*/faults/*/fault.yaml`,
   `tools/tests/fixtures/*/faults/*/fault.yaml`,
   `tools/tests/fixtures/*/README.md`, `tools/tests/fixtures/*/run-*.sh`,
@@ -138,7 +149,8 @@ wave 4 gate (G5) ──> release gate
   - `specs/` touched: `doc-ids lint spec`, `doc-get lint plan`.
 - **Wave gate**: the full unit suites; `sh -n` and `py_compile` over every
   file; the wave's brick builds and stack tests; `smoke-monitoring.sh`
-  and `smoke-monitoring-v05.sh` from wave 2; from wave 3 `fault-engines-test.sh` on 13 and 19, the
+  and `smoke-monitoring-v05.sh` from wave 2; from wave 3 `fault-engines-test.sh` on 13 and 19,
+  `module-faults-test.sh`, `provider-faults-test.sh`, the
   managed, provider, request and panel stack tests and
   `smoke-fake-aging.sh`; the regression smoke on `bookshop-new-server`;
   G3's post-change check; at wave 4, G5.
@@ -148,6 +160,7 @@ wave 4 gate (G5) ──> release gate
 | Measurement or check | Who runs it | Records |
 |---|---|---|
 | The six untried points of the master spec, section 15 | chunk 1, in throwaway copies; point 1 is chunk 6 | works or not, and what it changes in this plan |
+| The definer fault planted, read present and read fixed on 13 | chunk 1, in a throwaway copy | the form of its planting and check below 16, for chunk 14 |
 | The time of one addition: resolve, build, test | chunks 6, 9, 10 | seconds per step |
 | One commit, one file; the same commit on `dev`; the clone's update | chunk 6 for the exporter, chunk 16 for `postgres` | the commit's file list; which version won |
 | Files changed by `prometheus`' conversion | chunk 13 | the list; any program under `tools/` stops the work |
@@ -175,7 +188,10 @@ Docker: heavy
   flags and configuration; the 13-to-19 image once 13 has pgCluu 4.0 and
   plpgsql_check, both in a step skipped for a pair; a script that reads
   `postgres --describe-config` from a built image and reproduces 13's
-  hand-written `settings_removed_after`. Out: any change to the
+  hand-written `settings_removed_after`; `pg-definer-path-unpinned` on
+  that 13 image, planted without the two grants 13 does not have and
+  checked by a session that `check-psql` opens as `postgres` (chunk 14
+  says why). Out: any change to the
   repository's code. A probe that fails is reported with what it changes
   here; one that breaks the design goes to the architect and the owner.
 - Changes: `specs/versions/v1.4.1/grounding.md` (a section with the
@@ -183,8 +199,9 @@ Docker: heavy
 - Interfaces: the first design's probes — `specs/versions/v1.4.1/design.md`
 - Spec sections: [master spec](master-spec.md#15-to-prove-first)
 - Atoms: none
-- Done when: each of points 2 to 6 has a result, with the command that
-  gave it and, on a failure, the chunk it changes.
+- Done when: each of points 2 to 6, and the definer fault on 13, has a
+  result, with the command that gave it and, on a failure, the chunk it
+  changes.
 - Verification: chunk checks.
 
 ### Chunk 2 — The test kit, and what a published copy must hold
@@ -229,6 +246,7 @@ Docker: heavy
   `bricks/health-check/tests/stack.test.yml`,
   `bricks/pgbouncer/tests/stack.test.yml`,
   `bricks/pgwatch/tests/stack.test.yml`,
+  `bricks/postgres/tests/stack.test.yml`,
   `bricks/postgres-exporter/tests/stack.test.yml`,
   `bricks/prometheus/tests/stack.test.yml`,
   `bricks/scheduler/tests/stack.test.yml`,
@@ -240,7 +258,8 @@ Docker: heavy
   [ranges](ranges.md#in-the-output)
 - Atoms: none
 - Done when: no script calls `tools/tests/check-base.sh`; no brick's test
-  or `stack.test.yml` holds another brick's version; the published-tree
+  holds another brick's version, and no `stack.test.yml` a version of any
+  brick of ours; the published-tree
   test fails on a planted missing call; a script whose
   every part is "not applicable" does not exit 0; the ten bricks'
   versions are unchanged.
@@ -407,10 +426,14 @@ Docker: heavy
   `bricks/postgres-exporter/tests/run-stack-test.sh`,
   `bricks/postgres-exporter/sbom/postgres_exporter.cdx.json`,
   `tools/go-sbom`, `tools/tests/test_go_sbom.py`
-- Shared: `tools/tests/test_model.py`, `bricks/CATALOGUE.md`, `.tech`, `scenarios/*/scenario.yaml`,
+- Shared: `tools/tests/test_model.py`, `bricks/CATALOGUE.md`, `.tech`, `README.md`,
+  `scenarios/*/scenario.yaml`,
   `scenarios/*/README.md`, `scenarios/*/gm/network-overview.yaml`,
+  `scenarios/*/gm/data-register.yaml`,
   `tools/tests/fixtures/*/scenario.yaml`,
-  `tools/tests/fixtures/*/gm/network-overview.yaml`, `tools/tests/*.sh`
+  `tools/tests/fixtures/*/README.md`, `tools/tests/fixtures/*/run-*.sh`,
+  `tools/tests/fixtures/*/gm/network-overview.yaml`,
+  `tools/tests/fixtures/*/gm/data-register.yaml`, `tools/tests/*.sh`
 - Interfaces: the command — chunk 5; the kit — chunk 2
 - Spec sections: [master spec](master-spec.md#15-to-prove-first),
   [4.3](master-spec.md#43-the-recipe),
@@ -545,9 +568,14 @@ Docker: heavy
   `tools/tests/fixtures/*/faults/*/fault.yaml`,
   `scenarios/*/scenario.yaml`, `scenarios/*/README.md`,
   `scenarios/*/gm/network-overview.yaml`,
+  `scenarios/*/gm/data-register.yaml`,
   `tools/tests/fixtures/*/scenario.yaml`,
   `tools/tests/fixtures/*/README.md`, `tools/tests/fixtures/*/run-*.sh`,
-  `tools/tests/fixtures/*/gm/network-overview.yaml`, `tools/tests/*.sh`
+  `tools/tests/fixtures/*/gm/network-overview.yaml`,
+  `tools/tests/fixtures/*/gm/data-register.yaml`,
+  `tools/tests/fixtures/*/planted/*/gm/data-register.yaml`,
+  `tools/tests/*.sh` (`fault-engines-test.sh`'s header names a 0.8.0
+  image and a `build.sh` that does not exist)
 - Interfaces: `tools/tests/engine-add-test.sh` — chunk 6; the forms of ranges — chunk 7
 - Spec sections: [master spec](master-spec.md#9-postgresql-13s-tools),
   [4.6](master-spec.md#46-postgresql-19-is-pinned-and-updated-on-purpose),
@@ -590,8 +618,11 @@ Docker: heavy
   `bricks/pgwatch/sbom/pgwatch.cdx.json`
 - Shared: `bricks/CATALOGUE.md`, `.tech`, `scenarios/*/scenario.yaml`,
   `scenarios/*/README.md`, `scenarios/*/gm/network-overview.yaml`,
+  `scenarios/*/gm/data-register.yaml`,
   `tools/tests/fixtures/*/scenario.yaml`,
-  `tools/tests/fixtures/*/gm/network-overview.yaml`, `tools/tests/*.sh`
+  `tools/tests/fixtures/*/README.md`,
+  `tools/tests/fixtures/*/gm/network-overview.yaml`,
+  `tools/tests/fixtures/*/gm/data-register.yaml`, `tools/tests/*.sh`
 - Interfaces: `tools/tests/engine-add-test.sh`, `go-sbom` on a folder — chunk 6; the
   dashboard's series — `bricks/grafana/companion/pgwatch.json`
 - Spec sections: [master spec](master-spec.md#9-postgresql-13s-tools),
@@ -707,11 +738,15 @@ Docker: heavy
   `bricks/prometheus/sbom/prometheus.cdx.json`,
   `bricks/prometheus/sbom/promtool.cdx.json`,
   `tools/tests/test_render.py` (its pins)
-- Shared: `tools/tests/test_model.py`, `bricks/CATALOGUE.md`, `.tech`, `faults/*/fault.yaml`,
+- Shared: `tools/tests/test_model.py`, `bricks/CATALOGUE.md`, `.tech`, `README.md`,
+  `faults/*/fault.yaml`,
   `scenarios/*/scenario.yaml`, `scenarios/*/README.md`,
   `scenarios/*/gm/network-overview.yaml`,
+  `scenarios/*/gm/data-register.yaml`,
   `tools/tests/fixtures/*/scenario.yaml`,
+  `tools/tests/fixtures/*/README.md`, `tools/tests/fixtures/*/run-*.sh`,
   `tools/tests/fixtures/*/gm/network-overview.yaml`,
+  `tools/tests/fixtures/*/gm/data-register.yaml`,
   `tools/tests/bricks-without-recipe.yaml`, `tools/tests/*.sh`
 - Interfaces: `tools/tests/engine-add-test.sh` — chunk 6
 - Spec sections: [master spec](master-spec.md#14-definition-of-done);
@@ -727,8 +762,9 @@ Docker: heavy
 Status: planned
 Wave: 4
 Owner: builder
-Depends on: chunk 9; chunk 12 (capture W4)
-Architecture capture: none
+Depends on: chunk 1 (the definer fault on 13); chunk 9; chunk 12 (capture W4)
+Architecture capture: W4 §3: `pg-definer-path-unpinned` below 16, its
+planting and its check's session, from chunk 1's probe.
 Architecture doc: none
 Docker: heavy
 
@@ -737,27 +773,42 @@ Docker: heavy
 - Scope: in a throwaway branch, 14, 16 and 18 added and tested, with 15
   and 17; fake aging on the five; the module's two faults ranged `>=13`,
   seen planted and fixed on 13 and 17; the three faults about moves seen
-  planted on 13; the fault runner taking a group of mixed ranges. A fault
+  planted on 13; the fault runner taking a group of mixed ranges.
+  **`pg-definer-path-unpinned` cannot run on 13 as v1.4 shipped it**: it
+  grants with `WITH INHERIT FALSE, SET TRUE` (from 16) and `SET ON
+  PARAMETER` (from 15), and its check asks `pg_has_role(…, 'SET')` (from
+  16). It gains a second form below 16, where `check-psql` already
+  connects as `postgres` and needs neither grant; from 16 nothing
+  changes, and in both forms the check leaves no statement behind (D939).
+  A fault
   that fails for the version's sake gets a range or a fix. A failure in
   fake aging's own code (`tools/gm/fill.py`, `tools/gm/cleanrestart.py`)
   is reported, and a chunk inserted for it. Out: the
   whole catalogue on 14 to 18: a fault without a range is expected to
   work.
 - Changes: `faults/pg-definer-path-unpinned/fault.yaml`,
+  `faults/pg-definer-path-unpinned/inject/10-unpin.sh`,
+  `faults/pg-definer-path-unpinned/checks/fixed.sh`,
+  `faults/pg-definer-path-unpinned/gm.md`,
   `faults/pg-etl-swallowed-exceptions/fault.yaml`,
+  `faults/pg-etl-swallowed-exceptions/gm.md`,
+  `bricks/postgres/docs/gm.md` (the two faults' ranges),
   `tools/tests/fault-engines-test.sh`, `tools/tests/module-faults-test.sh`,
   `tools/tests/module-faults/merge.py`,
   `tools/tests/test_module_faults.py`, `tools/tests/smoke-fake-aging.sh`,
   `specs/versions/v1.4.1/ranges.md` (the runs)
 - Shared: `bricks/CATALOGUE.md` (it prints the faults' ranges)
 - Interfaces: `EXPORTER_SINCE` — `tools/gm/fill.py`; `SHARED_TARGETS` —
-  `tools/gm/cleanrestart.py`
+  `tools/gm/cleanrestart.py`;
+  `bricks/postgres/rootfs/usr/local/lib/gm/check-psql`
 - Spec sections: [ranges](ranges.md#what-needs-a-range-now);
   [master spec](master-spec.md#14-definition-of-done); items 8, 9, 10
 - Atoms: none
 - Done when: a table of runs, by major, in `ranges.md`; the runner reports
   a fault outside its range as not applicable and runs the group's
-  others; nothing of 14 to 18 is left in the brick.
+  others; `module-faults-test.sh` takes a version and passes on 13, 17
+  and 19, its "no statement left" readings included; nothing of 14 to 18
+  is left in the brick.
 - Verification: chunk checks; each run under thirty minutes, one major at
   a time.
 
@@ -778,7 +829,10 @@ Docker: none
   or pushes); the setup skill's step, the reminder for a public host, the
   dry run before a real-aged game, the check on silent tools; the format
   skill on versions as files, pair files in `pair_with`'s place,
-  `release` and the version rule; the README
+  `release` and the version rule; the PL/pgSQL module "from 13" wherever
+  the two skills, the scenario template, `formats.md` and
+  `bricks-and-faults.md` say "engine 19 only" (its faults by their own
+  range; still no pair); the README
   on proposing and updating; the living specs. Out: the players' pages and
   the game assistant.
 - Changes: `.claude/agents/game-master.md`,
@@ -797,7 +851,8 @@ Docker: none
   [access model](access-model.md#3-who-may-do-what); item 13
 - Atoms: none
 - Done when: both dialects say the same and load; `specs/formats.md` no
-  longer says an added version raises the brick; no page tells the GM to
+  longer says an added version raises the brick; no page limits the
+  PL/pgSQL module to 19; no page tells the GM to
   run a bare `docker build` on a converted brick; the published pages hold
   no development word and no spoiler; no player page names an addition.
 - Verification: chunk checks; `python3 game-mode/publish.py --check-only`.
@@ -845,10 +900,14 @@ Docker under the lock; every step under thirty minutes; no real aging.
 1. **Rebuild every brick** with `--no-cache --pull`, on each version it
    ships and the 13-to-19 pair. The security-advisor's check on the images
    and `.tech`: pgwatch 4.2's entry with its conditions and its review on
-   2027-06-01; 19 at its exact release.
+   2027-06-01; 19 at its exact release. A brick whose image content
+   differs from its released tag's takes its next patch version, its pins
+   with it, before step 2 (D445, as D943 did for v1.4); a brick this
+   version already raised keeps its new number.
 2. **The checks on the merged code**: the definition of done's 13 items;
    the full unit suites; every brick's stack test on the versions it
-   ships; the fault, managed, provider, request, panel, fake-aging and
+   ships; the fault, module-fault, managed, provider, request, panel,
+   fake-aging and
    monitoring runs; `gmctl engine list --newer`, what is due reported to
    the owner.
 3. **pgwatch 4.2 becomes "by release"** once steps 1 and 2 are green. 13,

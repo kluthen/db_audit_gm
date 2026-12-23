@@ -2,12 +2,12 @@
 
 Status: **[master spec](master-spec.md) approved 2026-12-22 (D933); the
 [build plan](build-plan.md) approved the same day (D937)**. Written on
-branch `v1.4.1-spec`, last read against `dev` at `a77d4c7d` (v1.4's wave
-2 merged), and merged into `dev` on 2026-12-23. v1.4 is released
-(`main` `30ba0add`, tag `v1.4`). Nothing is built.
+branch `v1.4.1-spec` and merged into `dev` on 2026-12-23. v1.4 is released
+(`main` `30ba0add`, tag `v1.4`); the build plan was re-read against `dev`
+as released the same day, at `59ed2913` (D948). Nothing is built.
 
-**Register IDs**: D915, D918–D938, O386–O398; none was renumbered at the
-merge.
+**Register IDs**: D915, D918–D938, D948, O386–O398, O402; none was
+renumbered at the merge.
 
 ## The goal (the owner, D924)
 
@@ -36,9 +36,12 @@ D919's was then replaced by D929.
 
 ## What waits for the owner
 
-Nothing to decide. The next step is what is left of the plan's
-[G1](build-plan.md#gates): the plan re-read against `dev` as released,
-after v1.4's wave 3 and its release gate.
+**O402**, before wave 4's gate: the gate's play (G5) is asked to be
+fake-aged and under thirty minutes, and v1.4's two fake-aged setups alone
+took thirty and a half. Recommended: play it without fake aging.
+
+The next step is what is left of the plan's [G1](build-plan.md#gates): the
+architect's corrections, from its new measures of the map and the design.
 
 O395 and O396 are deferred to later versions.
 

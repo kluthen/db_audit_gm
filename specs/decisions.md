@@ -289,3 +289,9 @@ Take the next number from `doc-ids`; no ID is reused.
   place, being cited by skills or an open issue: v1.1's and v1.2's build
   plans; still pending: the junior week's raw notes. Live as standing
   rulings: D601, D726 and D851. Now in: [archive/](archive/README.md).
+- **D948 (2026-12-23, spec-writer): v1.4.1's build plan re-read against
+  `dev` as released,** at `59ed2913`; no chunk or wave moves. Two calls
+  beyond paths and pins: `pg-definer-path-unpinned` gets a second form
+  below 16, since its planting cannot run on 13 and the approved
+  definition of done wants it there; D445's patch versions apply to the
+  release gate's rebuild. Now in: [build plan](versions/v1.4.1/build-plan.md#chunk-14--postgresql-14-to-18-and-the-faults-runs).

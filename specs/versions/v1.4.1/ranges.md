@@ -104,7 +104,7 @@ development. Nothing about it is written into the version's file.
 | Item | From | To |
 |---|---|---|
 | Option `plpgsql` | 19 alone, in the loader | `>=13`, in `brick.yaml` |
-| `pg-definer-path-unpinned`, `pg-etl-swallowed-exceptions` | `>=19` | `>=13`, once seen planted and fixed on 13 and 17 |
+| `pg-definer-path-unpinned`, `pg-etl-swallowed-exceptions` | `>=19` | `>=13`, once seen planted and fixed on 13 and 17; the first needs its own form of planting and check below 16 |
 | `upgrade-removed-settings` | target "of 16 or later", in prose | `to: {id: postgres, engines: ">=16"}` |
 
 **No range needed.** The other 21 faults on `postgres`: 18 have read planted on

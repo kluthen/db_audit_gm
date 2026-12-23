@@ -1,8 +1,36 @@
 # v1.4.1 — Grounding
 
-Status: draft v2. Read on 2026-12-21 at `dev` `84524841`, and re-read on
-2026-12-22 at `dev` `a77d4c7d`, which has v1.4's wave 2 merged (wave 3 is
-in progress on `v1.4-w3`).
+Status: draft v3. Read on 2026-12-21 at `dev` `84524841`, re-read on
+2026-12-22 at `a77d4c7d` (v1.4's wave 2 merged) and on 2026-12-23 at
+`59ed2913` (v1.4 released).
+
+## What v1.4's wave 3 and release changed
+
+Read, not run.
+
+- **`tools/gm/`, `game-mode/` and `tools/go-sbom` are untouched**, so what
+  is said below of the loader, the publisher and the inventory stands.
+- **Seven bricks took a patch version** (D943). The four that get a
+  recipe are `postgres` 0.9.0, `postgres-exporter` 0.3.0, `pgwatch` 0.1.3
+  and `prometheus` 0.2.4; the versions of their tools did not move.
+- **That change shows what raising a brick touches**: beside the lists
+  this version's plan had, the `generated_from` digests of the data
+  registers, which record `scenario.yaml`.
+- **`pg-definer-path-unpinned` cannot be planted or judged on 13.** Its
+  planting grants `WITH INHERIT FALSE, SET TRUE` (PostgreSQL 16; there
+  before wave 3) and, since D939, `SET ON PARAMETER` (15). Its check asks
+  `pg_has_role(…, 'SET')` (16). Below 16 `check-psql` connects as
+  `postgres` with `role=gm_check` in `PGOPTIONS`; the check's own
+  `options=` replaces that, so its session would stay `postgres`, which
+  needs neither grant. On 17 nothing stands in the way.
+- **`pg-etl-swallowed-exceptions` holds nothing bound to a version** in
+  its planting or its check.
+- **`fixture-plpgsql` is new**, on 19, with both faults: one more
+  scenario to pin again when `postgres` is raised.
+- **The two skills now teach the PL/pgSQL module, "engine 19 only"**, as
+  do the scenario template, `formats.md` and `bricks-and-faults.md`.
+- **A fake-aged setup took 30 min 30 s and 30 min 37 s** in v1.4's two
+  plays, with tail floors of 15 and 20 minutes (O402).
 
 ## What v1.4's wave 2 changed
 
