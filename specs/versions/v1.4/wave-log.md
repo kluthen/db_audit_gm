@@ -734,3 +734,17 @@ publish. archive what's needed and cleanup").
   host low-memory kills (other processes); leftovers removed.
   Noted, older than this change: aldermoor-centre's network overview
   says gm-scheduler 0.5.0 (program is 0.6.0).
+- **Security-advisor, post-change after the rulings** (0729bb54):
+  CLEAR. Six images' package lists identical; pgbouncer 0.1.3 differs
+  only by PgBouncer 1.26.2 (its ten CVEs closed). D944's acceptances
+  recorded (8 `[[ignore]]` Go entries until 2027-02-01; the OpenSSL,
+  nginx, curl and Python ones as notes, as cve-watch raises none).
+  `cve-watch check`: 18 exposed at or above medium, 19 below (v1.3's
+  baseline), 116 accepted. Correction for the owner: GO-2026-7049 is
+  an HTTP/2 pooling fault through an HTTPS proxy, not resource
+  exhaustion; no proxy in the game, still accepted as D944 names it.
+  G4 done.
+- **Step 4**: release notes on v1.4's page (spec-writer, 022f4cf3; the
+  security line finished by the driver).
+- **Gate verdict: PASSES** (steps 1–4). Step 5 on the owner's word,
+  given 2026-12-22.

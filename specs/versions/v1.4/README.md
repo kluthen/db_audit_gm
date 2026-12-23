@@ -214,5 +214,4 @@ fixed, and the GM's checks agreeing with the live system. After the
 hand-over the statistics held no trace of the definer fault's check. The
 play used `bastion` 0.11.0 and `scheduler` 0.6.0; their patch versions
 hold the same packages, so it was not rerun. The security check of the
-rebuilt images was still running when these notes were written; its
-result goes in the wave log.
+rebuilt images is clear: no finding that is not accepted (D944).
