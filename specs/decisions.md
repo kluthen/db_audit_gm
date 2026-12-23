@@ -1728,3 +1728,21 @@ Take the next number from `doc-ids`; no ID is reused.
   first scenario to use the recipe checks it at its setup. Now in:
   [v1.4 build plan](versions/v1.4/build-plan.md), "Release gate" step 4,
   [v1.4 interfaces](versions/v1.4/interfaces.md) §3.2.
+- **D942 (2026-12-23, the owner, on the release gate's security check):
+  PgBouncer moves to 1.26.2 in v1.4, as brick `pgbouncer` 0.1.3.** A
+  security release: 10 CVEs, 1.26.1 affected, two of them reachable from
+  a game's network. Now in:
+  [v1.4 build plan](versions/v1.4/build-plan.md), "Release gate" step 1.
+- **D943 (2026-12-23, the owner, on the same check): D445 applies to
+  v1.4's release rebuild; seven bricks take their next patch version.**
+  At their v1.3 tags, a host holding those images would never get the
+  Debian fixes, as deploy builds only missing images. Now in:
+  [v1.4 build plan](versions/v1.4/build-plan.md), "Read first" (the
+  versions) and "Release gate" step 1.
+- **D944 (2026-12-23, the owner, on the same check): the check's other
+  findings are accepted for v1.4, reviewed at the next brick rebuild or
+  by 2027-02-01.** OpenSSL CVE-2026-120664; nginx CVE-2026-141128,
+  -141132, -141133, -141135, -141138, -137663; curl's 13 records; Python
+  CVE-2026-147483; eight Go findings in `grafana`, `prometheus`,
+  `pgwatch`, `postgres-exporter`. No Debian fix, or low risk. Now in:
+  `.tech`, [v1.4 build plan](versions/v1.4/build-plan.md), "Release gate".

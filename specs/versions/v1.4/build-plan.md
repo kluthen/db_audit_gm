@@ -1,10 +1,9 @@
 # v1.4 — Build plan
 
-Status: v9 (2026-12-22): the architect's wave 3 gate review (spec D940, D941): the release play's tail floor is 20m, with a statistics query after its hand-over; `module-faults-test.sh` joins the wave gate and the release gate; **Passes** names the open issues it tolerates; the release notes say what was not tried in a game. v8 (2026-12-22): capture W3 recorded in interfaces.md §3 (spec D916, D917): chunk 8's fixture has five nodes and no monitoring, chunk 9 builds to §3.4. v7 (2026-12-21): O383 ruled (a) (spec D914): chunk 7's setup skill turns the exporter's `FUNCTION_STATS` on wherever the function panel is seeded, module or not; chunk 7 no longer waits on O383. v6 (2026-12-21): a domain's module file has two runners (spec D913, master spec 6.2 refined): chunk 7's capture W3 §3.2 adds the setup skill's step for a copied domain's file, and its Scope states both runners; chunk 6's **Files** completed as built. v5 (2026-12-21): capture W2 §2.4 brought to chunk 6 as built (spec D911, D912); chunks 7 and 8 name the ETL fault's `node` and its runner's brick. v4 (2026-12-21): O384 ruled (a) (spec D910): the shop's audit triggers on orders only, G7 done, chunk 5 whole. v3 (2026-12-21): capture W2 recorded in interfaces.md §2 (spec D907–D909): chunk 5 has no portal folder, chunk 6's overlays and `inject.py` touch are fixed, and G7 (O384) holds only the customers' audit trigger. v2 (2026-12-21): capture W1 recorded in
-[interfaces.md](interfaces.md) §1 (spec D905, D906): G3 done, chunk 4
-depends on G1 only, chunk 1's and chunk 4's **Files** completed; O383
-open for wave 3. v1 (2026-12-09): written from the approved master spec
-(spec D900–D903); approved by the owner 2026-12-21 (G1).
+Status: v10 (2026-12-23): the release ships seven more bricks at their
+next patch version, PgBouncer 1.26.2 among them, and the release gate's
+steps 1, 3 and 4 say so (spec D942–D944). Approved by the owner
+2026-12-21 (G1).
 
 Written from [master-spec.md](master-spec.md), [access-model.md](access-model.md)
 and [trap-catalogue.md](trap-catalogue.md) as approved at `v1.4-spec`
@@ -26,6 +25,12 @@ beside it, is the driver's.
   0.8.x from `v1.3-rg`; master spec 7.1); `postgres-exporter` after
   0.2.2; `grafana` after 0.4.1, or after v1.2.1's 0.5.0 if that has
   landed. The chunk names the version it takes in its commit.
+- **The release also ships seven patch versions**, taken at the release
+  gate for their Debian updates (spec D942, D943): `api` 0.1.2,
+  `bastion` 0.11.1, `health-check` 0.1.2, `pgbouncer` 0.1.3 (on
+  PgBouncer 1.26.2), `pgwatch` 0.1.3, `prometheus` 0.2.4, `scheduler`
+  0.6.1. With the three above, every brick has a new version since
+  v1.3: `postgres` 0.9.0, `postgres-exporter` 0.3.0, `grafana` 0.5.0.
 - **Engine 19 only** (D902): plpgsql_check goes into the engine-19
   image; the engine-13 image and the 13-19 pair image are rebuilt at
   0.9.0 unchanged in content, and the loader refuses the option on any
@@ -648,6 +653,17 @@ minutes; no real aging (master spec 17 item 7).
    OpenSSL floor, D818), no OpenSSL CVE but those under a standing
    acceptance; `.tech` brought to the rebuilt images. A new finding
    that needs accepting goes to the owner (G6's list).
+
+   **The patch versions** (spec D942, D943): the seven bricks listed in
+   "Read first" take their new version, `pgbouncer` with its pin moved
+   to PgBouncer 1.26.2, and every scenario, fixture, fault `applies_to`
+   and hard-coded image tag naming one is re-pinned in the same change.
+   On the seven rebuilt images: their stack tests, then step 2's
+   end-to-end tests again (the managed, provider, request and panel
+   stack tests, `provider-faults-test.sh`, `fault-engines-test.sh`,
+   `module-faults-test.sh`, the three smokes), beside the chunk checks;
+   then security-advisor's post-change check, `.tech` included. The
+   findings accepted for v1.4 (D944) are standing acceptances here.
 2. **The checks on the merged code**, each under 30 minutes: master
    spec 17's items 1 to 10, read against the merged code and the runs;
    the full unit suite and the scheduler's; `sh -n`, `perl -c`,
@@ -684,7 +700,15 @@ minutes; no real aging (master spec 17 item 7).
 
      The shop's own load runs as `shop_app` as well: its other rows are
      expected, and so are `gm_check`'s (ISS-027).
-4. **Release notes** on [v1.4's page](README.md). They name the open
+
+   The play is not rerun for step 1's patch versions: its images are
+   `postgres`, `bastion` and `scheduler`, and the last two change tag
+   only. This holds while `bastion` 0.11.1's and `scheduler` 0.6.1's
+   `dpkg-query` lists equal those of the images played (0.11.0, 0.6.0);
+   if one differs, the driver decides on a rerun before step 5.
+4. **Release notes** on [v1.4's page](README.md). They name the seven
+   patch versions and PgBouncer 1.26.2's security fixes (D942, D943),
+   the findings accepted and their review date (D944), and the open
    issues **Passes** tolerates, and say that the exporter reading a
    customer's database for the function panel (D917: `FUNCTION_STATS=on`
    with `DATA_SOURCE_URI` on that database, its `pg_hba.conf` line, the

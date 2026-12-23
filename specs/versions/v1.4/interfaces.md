@@ -646,7 +646,7 @@ under the cover like any routine, and restored.
   range. The degraded handler leaves the rows it swallows unmarked, so
   a fixed function's next run loads them or fails loudly.
 - `applies_to`: `postgres` `0.9.0`, `engines:` 19, self-hosted, and
-  `scheduler` `0.6.0`, the runner's brick (the loader requires the brick
+  `scheduler` `0.6.1`, the runner's brick (the loader requires the brick
   of the node the sealed check runs on; spec D912);
   `purposes: [shop-sales-reporting]`; `requires_option: plpgsql`;
   `aging.minimum: 0m` (the handler and the lines are state at once),
@@ -879,7 +879,7 @@ gain one sentence pointing to it. Its steps, in order:
 7. **The module's faults** are picked like any other; their `gm.md` says
    what each needs. For `pg-etl-swallowed-exceptions` (D912): the
    instance sits on the target's node, `node` names that node,
-   `database` the target database, `runner` the `scheduler` 0.6.0 node
+   `database` the target database, `runner` the `scheduler` 0.6.1 node
    with the job, and the target node's `pg_hba.conf` has `host all
    gm_check samenet scram-sha-256`.
 
@@ -924,9 +924,9 @@ part a purpose declares):
 |---|---|---|
 | `bastion` | `bastion` | the players' way in, the panel |
 | `db` | `postgres` 0.9.0 | `options: [plpgsql]`, `fixable`; databases `shop` and `reporting` |
-| `producer` | `scheduler` 0.6.0 | the shop's orders, straight to `db:5432/shop` (no pooler) |
-| `bi` | `scheduler` 0.6.0 | the purpose's `runner`, with the module job |
-| `consumer` | `scheduler` 0.6.0 | the purpose's `consumer` |
+| `producer` | `scheduler` 0.6.1 | the shop's orders, straight to `db:5432/shop` (no pooler) |
+| `bi` | `scheduler` 0.6.1 | the purpose's `runner`, with the module job |
+| `consumer` | `scheduler` 0.6.1 | the purpose's `consumer` |
 
 - **No monitoring** (D917): no exporter, Prometheus or Grafana, so
   neither §3.2's exporter bullet nor the option `monitoring` applies, and
