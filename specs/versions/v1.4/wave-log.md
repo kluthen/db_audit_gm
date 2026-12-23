@@ -671,3 +671,15 @@ publish. archive what's needed and cleanup").
   v1.3 while their package lists changed; `.tech`'s 2026-11-10 ruling
   asks for the next patch version. Sent to security-advisor for a
   recommendation.
+- **Security-advisor's post-change check** (96e4f05f, b08ef43e on
+  `.tech`): NEEDS-HUMAN-DECISION. Images clean against the floor; the
+  three Debian-updates acceptances closed (fixes now in). Open for the
+  owner (G6's list): CVE-2026-120664 (OpenSSL, Low, new 2026-12-22:
+  accept recommended); pgbouncer 1.26.2 is a security release (10
+  CVEs, 1.26.1 affected: fix now recommended, pin bump as brick 0.1.3);
+  six nginx CVEs, curl and Python CVE-2026-147483 (no trixie fix:
+  accept recommended); eight Go findings in grafana, prometheus,
+  pgwatch, postgres-exporter (accept until the next brick bump
+  recommended); D445 tags: seven bricks keep v1.3 tags with changed
+  packages (bump recommended; the v1.2 rebuild waived it). Publishing
+  waits for these rulings.
