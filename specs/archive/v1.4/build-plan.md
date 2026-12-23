@@ -1,3 +1,5 @@
+> **Archived 2026-12-23.** v1.4 released on 2026-12-23: every chunk of this plan is built, its release gate passed on `v1.4-rg`, and `main` `30ba0add` was published from `dev` `6b0048f3`, tagged `v1.4` and pushed (G6). Live summary: [v1.4 page](../../versions/v1.4/README.md), "Release notes". Relative links were written from `specs/versions/v1.4/`: `master-spec.md`, `access-model.md`, `trap-catalogue.md`, `interfaces.md`, `wave-log.md` and `README.md` are in `../../versions/v1.4/`.
+
 # v1.4 — Build plan
 
 Status: v11 (2026-12-23): **released**: the release gate passed, `main`

@@ -1,6 +1,6 @@
 # v1.4 — Wave log
 
-The driver's execution record for [build-plan.md](build-plan.md).
+The driver's execution record for [build-plan.md](../../archive/v1.4/build-plan.md).
 
 ## Wave 1 (chunks 2, 1, 4) — started 2026-12-21
 

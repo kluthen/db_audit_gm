@@ -11,7 +11,8 @@ D734–D739, came with the branch. Each merge into `dev` must still run
 `doc-ids compare`.
 
 Status: **released on 2026-12-23**: `main` `30ba0add`, tag `v1.4`
-([release notes](#release-notes)).
+([release notes](#release-notes)); working record archived in
+[archive/v1.4/](../../archive/v1.4/README.md).
 
 **Approved by the owner on 2026-12-09** ("specs are approved",
 D900): the master spec, its access model and its trap catalogue,
@@ -20,7 +21,7 @@ recommended (D901, D902). The documents were written on the owner's
 word ("have the spec writer consolidate these new versions", D885),
 after the owner accepted every recommendation the research still held
 (D886–D888 and D756–D758, closing O336). Its
-[build plan](build-plan.md), nine chunks in three waves, was approved on
+[build plan](../../archive/v1.4/build-plan.md), nine chunks in three waves, was approved on
 2026-12-21 (G1); its waves are merged into `dev` (`07219326`).
 
 **Revised on 2026-12-09** after `dev` (v1.3 built, D851's order) was
@@ -123,7 +124,7 @@ an application role.
 | [master-spec.md](master-spec.md) | The consolidated deliverable, approved 2026-12-09 |
 | [access-model.md](access-model.md) | Its access model, a delta on v1.3's: no right added on a self-hosted node; the provider's two new requests |
 | [trap-catalogue.md](trap-catalogue.md) | The module's trap catalogue: security, performance, concurrency, correctness, operations, monitoring blind spots, fixes that collide, and the later traps |
-| [build-plan.md](build-plan.md) | The build plan: nine chunks in three waves, its gates and release gate; approved 2026-12-21 (G1), v10 |
+| [build-plan.md](../../archive/v1.4/build-plan.md) (archived) | The build plan: nine chunks in three waves, its gates and release gate; approved 2026-12-21 (G1), v11 |
 | [interfaces.md](interfaces.md) | The build's captures: W1 (the option, the loader, the module material, the served player page, the exporter's query and panels; D905, D906); W2 (the shop's and the sales reporting purpose's module material, the two faults' mechanics, Fogbank's lists; D907–D909; no customers' audit trigger, D910); W3 (the setup skill's module steps, the scenario document's module line, the fixture's shape, the game assistant's texts; D916, D917) |
 | [wave-log.md](wave-log.md) | The wave driver's record |
 
