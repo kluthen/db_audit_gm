@@ -2,7 +2,10 @@
 
 Status: **revised, 2026-12-22; re-read 2026-12-23** against `dev` at
 `59ed2913` (v1.4 released): every ruling and cut stands, two counts
-corrected (3.2, 5.2). The architect, on the measures of
+corrected (3.2, 5.2). **Read again the same day against chunk 1's
+probes** ([grounding.md](grounding.md#what-chunk-1s-probes-found)): no
+cut and no condition falls; facts corrected in 6.1, 6.2, 13 and 14.
+The architect, on the measures of
 [map.md](map.md). The owner ruled that adding a
 version upgrades the brick, in the repository, and agreed to the other
 recommendations of the first design. This revision replaces the local
@@ -281,9 +284,12 @@ additions:
   (`mysql-8.4-lts`), so these fields take `{engine}`.
 - `needs`: the images the test uses beside its own, built first. A fresh
   clone has none.
-- **`inspect`** receives the built image's name and prints at most
-  `knobs`, `settings_removed_after` and `managed`. It is where
-  `postgres --describe-config` goes. Only `postgres` has one now.
+- **`inspect`** receives two image names, the built one and the brick's
+  current version's, and prints at most `knobs`, `settings_removed_after`
+  and `managed`. It is where `postgres --describe-config` goes, and "the
+  settings the current version refuses" cannot be read from one image.
+  The command builds the current version's image first when it is missing.
+  Only `postgres` has one now.
 - An entry's fields that mean nothing for Prometheus become optional.
 - A test over `bricks/` requires the block or its reason; the loader does
   not, or every fixture's brick would need one.
@@ -306,6 +312,16 @@ fails as soon as one checksum becomes an argument.
 pgwatch 4.2 runs with its web interface off (`--web-disable=all`). The
 brick starts it so and its test asserts the flag and the closed port.
 Those checks carry no range: they must pass on 4.2.
+
+**A tool's versions may differ in how they are started or read. That is
+the brick's programs' business**, as `postgres`' already are by major: one
+program with both forms, never a key of the recipe. Two cases are known:
+
+- postgres_exporter takes its data source as flags from 0.21, as
+  variables before. The recipe's range starts at the oldest line tried.
+- pgwatch 4.2 empties its metrics page at each reading, whoever reads;
+  6.2 does not. On 4.2 only Prometheus may read it regularly, so the
+  brick's health check and validator stop reading it.
 
 ### 6.3 The upgrade image
 
@@ -465,13 +481,17 @@ built and no container started, to stay out of wave 3's way.
 | What a published tree lacks | `check-base.sh` alone |
 | `go-sbom` on a checksum argument | its check fails |
 
-**Not probed; the plan opens cuts 3 and 4 with them:** the unit suite
-with the folder in place; a tool's stack test on another version; any
-test from a published tree; the upgrade image without pgCluu; `inspect`.
+**Probed since, by chunk 1, with images built:** the unit suite with the
+folder in place, a test from a published tree, the upgrade image without
+pgCluu and Prometheus 3.13 hold; `inspect` holds with two images;
+postgres_exporter 0.20 and pgwatch 4.2 need their brick's programs
+changed (6.2).
 
 ## 14. What is not known
 
-- Whether older exporters and Prometheus 3.13 accept the bricks' flags.
+- Whether any line of a tool but those chunk 1 tried (postgres_exporter
+  0.20, pgwatch 4.2, Prometheus 3.13) runs under its brick's programs. The
+  brick's test says so at the addition, and a failure leaves nothing.
 - Whether contributors can push at all: from outside, GitHub needs a fork
   of the repository, which is the user's to make.
 - Official pins age: PostgreSQL's index keeps up to three builds of a
