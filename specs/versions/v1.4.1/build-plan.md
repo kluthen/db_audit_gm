@@ -1,8 +1,8 @@
 # v1.4.1 — Build plan
 
-Status: v5 (2026-12-23): the test kit's base check alone is not a success
-(D952; chunks 2, 9, 11). v4 recorded capture W1 in
-[interfaces.md](interfaces.md) (D949–D951). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+Status: v6 (2026-12-23): chunk 1's probes and the architect's verdict on
+them folded in (D953, D954; chunks 4, 5, 6, 8, 9, 10, 14, G3 and G4; no
+chunk or wave moves). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
 
@@ -20,7 +20,8 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
   `tools/gm/` is as the design measured it.
 - **No image was ever built under this design.** The trials that built 15,
   17 and 15-to-17 wrote versions into `brick.yaml`. Chunk 1 opens with
-  what nobody has tried.
+  what nobody has tried; its results are in
+  [grounding.md](grounding.md#what-chunk-1s-probes-found).
 - **Wave 2 ends on a stop** (G4). The owner sees one version added to
   `postgres-exporter`, from the command to a commit on `dev`, before
   `postgres` is touched. If chunk 6's condition fails, work stops there.
@@ -48,8 +49,8 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 |---|---|---|---|---|
 | G1 | v1.4 released; `v1.4.1-spec` merged into `dev`; this plan re-read against `dev` as released, its paths, brick versions and the wave 3 changes corrected; the architect's corrections folded in | the owner for the release; the driver for the merge, on the owner's word; spec-writer for the re-read; the architect for its measures | every chunk | cleared 2026-12-23: v1.4 released (D945), the branch merged, the plan re-read (D948) and the architect's corrections folded in; every cut of the design stands |
 | G2 | This plan approved, with the master spec's six precisions (section 16, D936) | the owner | every chunk | cleared 2026-12-22 (D937) |
-| G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left, when chunk 9 starts: PostgreSQL 19's exact pin, the newest 19 (`19.0-1` and `19.0-2` were served on 2026-12-23), and whether PostgreSQL's index still serves the pinned pgaudit and pg_cron of 19 and pg_cron of 13, each the second of the three builds it keeps, so gone after two more; then, before each wave's merge, the post-change check of its rebuilt images and `.tech`. The findings accepted for v1.4 (D944) are reviewed at a brick's first rebuild here, by 2027-02-01 at the latest | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
-| G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it | the owner | waves 3 and 4 | open |
+| G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left, when chunk 9 starts: PostgreSQL 19's exact pin, the newest 19 (`19.0-1` and `19.0-2` were served on 2026-12-23; chunk 1's unpinned build took `19.0-2.pgdg13+1`), and whether PostgreSQL's index still serves the pinned pgaudit and pg_cron of 19 and pg_cron of 13, each the second of the three builds it keeps, so gone after two more; then, before each wave's merge, the post-change check of its rebuilt images and `.tech`. The findings accepted for v1.4 (D944) are reviewed at a brick's first rebuild here, by 2027-02-01 at the latest | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
+| G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it. The owner is also told two things that need no ruling: 0.20 adds only because the brick was first taught the older way to start the exporter; and in chunk 10, on pgwatch 4.2, a player reading the metrics page by hand leaves a short gap in the graphs | the owner | waves 3 and 4 | open |
 | G5 | The scenario on 15 and 17, under thirty minutes, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player`. **O402**: "fake-aged" and "under thirty minutes" do not hold together | wave 4's gate (driver, GM agent); the owner for O402 | the release gate | open; O402 is wanted before wave 4's gate |
 | G6 | `publish-main`, its push and the tag `v1.4.1` | the owner's word | the publication | open |
 
@@ -134,7 +135,7 @@ wave 4 gate (G5) ──> release gate
   `gmctl fit`. **A chunk that raises a brick may change that brick's pin
   in any of these**, whatever its own Shared line names.
 - **Size flags** of `chunk-cost plan` (more than eight files, or a large
-  reading): chunks 2, 4 to 9, 11 to 13 and 15. Most of their files take a
+  reading): chunks 2, 4 to 13 and 15. Most of their files take a
   line or two, or are `model.py`, read in part. No projected peak passes
   the split threshold; 9 and 16 split because their Docker runs are long.
 - **Chunk checks**, beyond the model's:
@@ -335,7 +336,8 @@ Docker: none
 - Goal: the loader reads a brick's versions from its `engines/` folder and
   refuses one that is not proven, or not the release a scenario names.
 - Scope: `engines.py` reads and writes the files and joins them to the
-  brick's data, for the loader, the brick check and the catalogue; a
+  brick's data, by one function, in the three places that read
+  `brick.yaml`: `check_brick_dir`, `find_definition` and the catalogue; a
   brick with both forms refused, one with a list in `brick.yaml` still
   read; what only PostgreSQL has (`knobs`, `settings_removed_after`,
   `managed`) and an end of life made optional; the fixed list of source
@@ -391,7 +393,9 @@ Docker: light
   a tested, committed file.
 - Scope: `sources.py` (an APT repository, GitHub releases; the end of
   life, empty when unknown); `engineadd.py` (refuse early, resolve,
-  build, inspect, test, commit, report), with `--release`, for a version a
+  build, inspect, test, commit, report); the brick's inspection script
+  given the built image and the current version's, that one built first
+  when missing, and kept; with `--release`, for a version a
   release has proven only when the brick's version is newer than the one
   its file records; a replacement changes only the release, packages,
   suffix, end of life, inspection and `proven`, and keeps the rest;
@@ -437,9 +441,17 @@ Docker: heavy
 
 - Goal: the whole path holds on the smallest brick, from a published copy
   to a commit on `dev`.
-- Scope: the brick's `engines/`, recipe and `reads`; its Dockerfile's
-  version and checksum as arguments with no default; its test on any
-  version of itself and any database version; `go-sbom` reading the folder
+- Scope: the brick's `engines/`, recipe (its range from `>=0.20`, the
+  oldest line tried) and `reads`; its Dockerfile's
+  version and checksum as arguments with no default; **the data source
+  passed as the version takes it**: 0.20 has neither `--datasource.uri`
+  nor `--datasource.pass-file`. The Dockerfile reads the program's
+  `--help` and records the form, as it does for the collectors: flags when
+  both are listed, else the variables `DATA_SOURCE_URI` and
+  `DATA_SOURCE_PASS_FILE`; `exporter-conf` follows it, and 0.21 keeps
+  today's exact command line and environment. Its test on any
+  version of itself and any database version, its two checks of the flags
+  asking for the form the image recorded, with no range; `go-sbom` reading the folder
   for every brick that has one. Then the trial, in a clone of a published
   tree: `gmctl engine add postgres-exporter 0.20`, a scenario pinned to
   it, the commit carried onto a branch of `dev`, the failures of item 5.
@@ -449,6 +461,9 @@ Docker: heavy
   `tools/tests/engine-add-test.sh` (the trial, by brick and version)
 - Changes: `bricks/postgres-exporter/brick.yaml`,
   `bricks/postgres-exporter/Dockerfile`,
+  `bricks/postgres-exporter/rootfs/usr/local/lib/gm/exporter-conf`,
+  `bricks/postgres-exporter/rootfs/etc/s6-overlay/s6-rc.d/postgres-exporter/run`
+  (its comment),
   `bricks/postgres-exporter/docs/gm.md`,
   `bricks/postgres-exporter/tests/run-stack-test.sh`,
   `bricks/postgres-exporter/sbom/postgres_exporter.cdx.json`,
@@ -469,7 +484,8 @@ Docker: heavy
 - Atoms: none
 - Done when: from the clone, one command gives one commit of one file; a
   scenario naming 0.20's release loads, and is refused when the release
-  differs; the commit applies to `dev` as one file; the Dockerfile fails
+  differs; the commit applies to `dev` as one file; the exporter 0.21
+  runs with the arguments and environment it has today; the Dockerfile fails
   without arguments and holds no version or checksum; `go-sbom check`
   fails when 0.20's file has no inventory.
 - Verification: chunk checks; `engine-add-test.sh`, its output kept for G4.
@@ -531,8 +547,14 @@ Docker: heavy
   asks the tool, on its own node, for data about it; none fails the
   hand-over unless the answer key says the tool is blind on purpose, and
   then data fails it. It runs after the sealed checks, waits one
-  collection interval at most (five minutes for `health-check`), and
-  prints which tool and database. The three tools' ways of asking sit in
+  collection interval at most (five minutes for `health-check`, 75 s for
+  `pgwatch`), and prints which tool and database. **For `pgwatch`, data
+  is any `pgwatch_*` series of that source but `pgwatch_instance_up`,
+  whatever other labels it carries.** Its page is read by one loop inside
+  the node, every 0.5 s, the series seen adding up; the loop stops once
+  every source has shown data and gives up at 75 s. One reading never
+  decides: 4.2 empties its page each time anyone reads it. The samples
+  Prometheus misses in that minute are accepted. The three tools' ways of asking sit in
   one table; the module imports neither `aging` nor `checks`. Out:
   the players' validators, unchanged; `prometheus` and `grafana`, whose
   silence is a planted fault's business.
@@ -546,7 +568,8 @@ Docker: heavy
   item 11
 - Atoms: none
 - Done when: each of the three tools passes on a healthy database and
-  fails when its login is refused; pgwatch 6.2 watching a 13 node was
+  fails when its login is refused; a page that gives each series once, as
+  4.2's, passes in a unit test; pgwatch 6.2 watching a 13 node was
   seen to fail it once, recorded (chunk 10 makes that pin refused); a
   scenario declaring the tool blind passes with no data and
   fails with some; the ten scenarios need no new declaration, or the
@@ -572,11 +595,15 @@ Docker: heavy
   the recipe for 13 to 19, so that 19 can be updated by it;
   `additions/inspect`; pgCluu 4.0 (its CGI and
   Apache files deleted) and plpgsql_check 2.7.15 on 13, both kept out of
-  a pair; 19's server and packages at exact pins; the option's range,
+  a pair, whose build step asserts that both are absent; `additions/inspect`
+  reading two images, and printing no removed setting when they are the
+  same; 19's server and packages at exact pins; the option's range,
   `OPTION_ENGINES` gone; 19's end of life corrected to 2031-11-19; the
-  pages that say 13 has neither tool; if chunk 1 found that they matter,
-  `check-psql`'s own statements below 14 kept out of `pg_stat_statements`
-  (the rest of ISS-027 stays open); the stack test made general, with a
+  pages that say 13 has neither tool; `check-psql`'s own statements below
+  14 kept out of `pg_stat_statements`, both the session that grants and
+  the call that lists the databases opening with
+  `pg_stat_statements.track=none` (chunk 1 saw them on 13; the remedy is
+  untried; the rest of ISS-027 stays open); the stack test made general, with a
   range on its two bound parts. Then the trial of chunk 6 for 15 and 17,
   neither kept. Out: `--upgrade-to` (chunk 12); 14, 16 and 18 (chunk 14).
 - Creates: `bricks/postgres/engines/13.yaml`,
@@ -584,8 +611,8 @@ Docker: heavy
   `bricks/postgres/additions/inspect`
 - Changes: `bricks/postgres/brick.yaml`, `bricks/postgres/Dockerfile`,
   `bricks/postgres/docs/gm.md`, `bricks/postgres/docs/player.md`,
-  `bricks/postgres/rootfs/usr/local/lib/gm/check-psql` (on chunk 1's
-  finding), `bricks/postgres/tests/run-stack-test.sh`, `tools/gm/model.py`,
+  `bricks/postgres/rootfs/usr/local/lib/gm/check-psql`,
+  `bricks/postgres/tests/run-stack-test.sh`, `tools/gm/model.py`,
   `tools/tests/test_model.py`, `tools/tests/test_fit.py`,
   `tools/tests/test_deploy.py`, `tools/tests/test_brick_docs.py`; its pins,
   where a suite does not follow the catalogue: `tools/tests/test_changes.py`,
@@ -617,7 +644,9 @@ Docker: heavy
   13-to-19, and on 15 and 17 as added by the command; no literal major
   decides a check that is not bound to it, and `applies` guards the two
   parts of ranges.md alone; pgCluu's report and
-  plpgsql_check work on 13; no `OPTION_ENGINES` left; the build without
+  plpgsql_check work on 13; on 13, a call of `check-psql` leaves none of
+  its own statements in `pg_stat_statements`, a check of the stack test;
+  no `OPTION_ENGINES` left; the build without
   arguments fails; 19 resolves through the recipe; `13.yaml` has no
   `pair_with`, its pair being `13-19.yaml`.
 - Verification: chunk checks; `engine-add-test.sh` for 15 and 17.
@@ -637,7 +666,15 @@ Docker: heavy
 - Goal: a 13 server has a pgwatch that reads it, added by the command and
   completed as a proposed version would be.
 - Scope: the brick converted as chunk 6's; `reads` on both versions (6.2
-  from 14, 4.2 from 11); its test on any database version, with the web
+  from 14, 4.2 from 11); **its programs made fit for 4.2, which empties its
+  metrics page each time anyone reads it**, so that Prometheus is its only
+  regular reader. On both versions the health check and the validator test
+  that the port accepts a connection, and never read the page (the health
+  check reads it every 10 s today). `gm-restart-pgwatch` accepts a series
+  with more labels and a timestamp (4.2 adds `real_dbname` and `sys_id`),
+  and adds up its readings. The player's page says that on 4.2 a reading
+  by hand takes those values from Prometheus until the next collection.
+  Its test on any database version, with the web
   interface's flag and closed port asserted on every version; 4.2 added by
   `gmctl engine add`, at the checksum of the master spec, then its
   inventory and the catalogue; the GM's page. Out: `.tech`'s entry, which
@@ -645,6 +682,10 @@ Docker: heavy
 - Creates: `bricks/pgwatch/engines/6.2.yaml`,
   `bricks/pgwatch/engines/4.2.yaml`, `bricks/pgwatch/sbom/pgwatch-4.2.cdx.json`
 - Changes: `bricks/pgwatch/brick.yaml`, `bricks/pgwatch/Dockerfile`,
+  `bricks/pgwatch/rootfs/usr/local/lib/gm/healthcheck`,
+  `bricks/pgwatch/validator/validate.sh`,
+  `bricks/pgwatch/rootfs/usr/local/sbin/gm-restart-pgwatch`,
+  `bricks/pgwatch/rootfs/etc/motd`, `bricks/pgwatch/docs/player.md`,
   `bricks/pgwatch/docs/gm.md`, `bricks/pgwatch/tests/run-stack-test.sh`,
   `bricks/pgwatch/sbom/pgwatch.cdx.json`
 - Shared: `bricks/CATALOGUE.md`, `.tech`, `README.md`, `scenarios/*/scenario.yaml`,
@@ -661,7 +702,9 @@ Docker: heavy
 - Atoms: none
 - Done when: 4.2's test passes on 13 and 6.2's on 19; 4.2 watching a 13
   node passes the hand-over check; every series the
-  Grafana dashboard reads is there on 13 with 4.2; a scenario with 6.2
+  Grafana dashboard reads is present **in Prometheus** over ten minutes, on
+  13 with 4.2 and the health check running (pgwatch's own page does not
+  show it); a scenario with 6.2
   watching 13 is refused; nothing answers on the web interface's port on
   either version.
 - Verification: chunk checks.
@@ -810,10 +853,16 @@ Docker: heavy
   grants with `WITH INHERIT FALSE, SET TRUE` (from 16) and `SET ON
   PARAMETER` (from 15), and its check asks `pg_has_role(…, 'SET')` (from
   16). It gains a second form below 16, where `check-psql` already
-  connects as `postgres` and needs neither grant; from 16 nothing
-  changes, and in both forms the check leaves no statement behind (D939).
-  `module-faults-test.sh`'s filter also looks for `check-psql`'s own
-  statements below 14, which it does not match today; the unit suite's
+  connects as `postgres` and needs neither grant (chunk 1 saw this form
+  read planted, fixed and broken rightly on 13); from 16 nothing
+  changes but the planting's first step, and in both forms the check
+  leaves no statement behind (D939). On every version the planting's
+  session has `pg_stat_statements.track` off before its first statement,
+  by its connection's options: its `SET` lines show today, and a `SET` of
+  that parameter may itself be recorded (not tried).
+  `module-faults-test.sh`'s filter also looks for what it does not match
+  today: `check-psql`'s `SELECT datname` and `DO $gm$`, and the
+  planting's `SET` lines; the unit suite's
   test that the check is unseen covers both forms, and its refusal of 13
   follows the new range. A fault
   that fails for the version's sake gets a range or a fix. A failure in

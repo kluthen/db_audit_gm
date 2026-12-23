@@ -1,7 +1,9 @@
 # v1.4.1 — Interfaces (capture W1)
 
-Status: v2 (2026-12-23): §1.2, §1.4 and §1.5, the base check alone is not
-a success (spec D952); a correction to chunk 2's kit, still to build. v1
+Status: v3 (2026-12-23), after chunk 1's probes: W1 §3.4 says how a file
+that cannot be read is met, §3.5 what `inspect` is given (spec D953,
+D954). v2 (2026-12-23): §1.2, §1.4 and §1.5, the base check alone is not
+a success (spec D952), a correction to chunk 2's kit. v1
 (2026-12-23): capture W1 recorded at wave 1's start, before any code
 (spec D949, D950, D951). Chunks 2, 3 and 4 build to it.
 
@@ -321,8 +323,18 @@ proven: {by: addition, brick: "0.10.0", date: 2027-01-12, passed: 384, not_appli
   entry's `built` is filled in, and its `pair_with` from the pairs'
   files. One key is added, `engine_files: {pairs: [...]}`, which marks a
   brick with files; `brick.yaml` may not hold it.
-- `find_definition`, `check_brick_dir` and `catalogue.py` join.
-  `overview_inputs` does not: its digest stays `brick.yaml`'s alone, so a
+- `find_definition`, `check_brick_dir` and `catalogue.py` join, all
+  three through `join_engine_files` (the catalogue by `load_brick`):
+  `find_definition` reads `brick.yaml` a second time itself, so joining
+  in the check alone is not enough (chunk 1, point 2).
+- `check_brick_dir` checks `brick.yaml` against its template **before**
+  the join; the versions' keys are `engines.py`'s to check (§3.1).
+- `join_engine_files` never raises on a file that cannot be read: it
+  leaves the version out. In `find_definition` that file is a missing
+  item, as `check_brick_dir` reported it, and the scenario is refused.
+- The other readers of the raw file come later: `go-sbom` in chunk 6,
+  `postgres`' stack test in chunk 9.
+- `overview_inputs` does not join: its digest stays `brick.yaml`'s alone, so a
   new version makes no overview stale.
 - **Both forms are refused**: `bricks/postgres/brick.yaml: engines: this
   brick's versions are files (engines/13.yaml, engines/19.yaml): one form
@@ -354,7 +366,7 @@ A recipe:
 | `release` | required | the argument whose resolved version is the release |
 | `image_suffix` | required | holds `{release}`: two releases never share a tag |
 | `eol` | optional | the product's name at the end-of-life publisher |
-| `inspect` | optional | an executable file of the brick |
+| `inspect` | optional | an executable file of the brick, run as `<file> <built image> <current version's image>`; the two names may be the same (W2 §1) |
 | `test` | required | `{script: <file of the brick>, needs: [<brick id>...]}`; `needs` may be `[]` |
 
 A `packages` entry, by the type of the first source:

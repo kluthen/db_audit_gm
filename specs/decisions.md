@@ -319,3 +319,15 @@ Take the next number from `doc-ids`; no ID is reused.
   whose ranged parts are all "not applicable" while its other checks pass
   stays green: `postgres` on 17 is that case. Now in:
   [interfaces.md](versions/v1.4.1/interfaces.md#15-exit-codes).
+- **D953 (2026-12-23, spec-writer, on the architect's verdict): what chunk
+  1's probes change in v1.4.1's plan.** No cut falls. Two tools' versions
+  start or answer differently, and their bricks' programs carry both
+  forms, not the recipe: postgres_exporter 0.20 (chunk 6), pgwatch 4.2
+  (chunks 8 and 10). The sessions of `check-psql` and of the definer
+  fault's planting are unseen on every version (chunks 9 and 14). Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunks).
+- **D954 (2026-12-23, spec-writer, on the architect's verdict): a brick's
+  `inspect` script reads two images,** the built one and the current
+  version's. A precision, not a new behaviour: the approved text asks it
+  for what differs from the current engine, which one image cannot tell
+  (chunk 1, point 6). Now in: [master spec](versions/v1.4.1/master-spec.md#43-the-recipe).
