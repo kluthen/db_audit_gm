@@ -47,10 +47,12 @@ O369–O373) are listed in
 [archive/v1.2/open-questions-resolved.md](archive/v1.2/open-questions-resolved.md)
 (O365 and O369–O372 in its README's map only) and mapped in
 [archive/v1.2/README.md](archive/v1.2/README.md#where-it-now-lives).
+O380, resolved by the close of v1.3, is in
+[archive/v1.3/open-questions-resolved.md](archive/v1.3/open-questions-resolved.md)
+and mapped in [archive/v1.3/README.md](archive/v1.3/README.md#where-it-now-lives).
 Questions resolved by the close of v1.4 (O336 and O381–O384) are listed
 in [archive/v1.4/open-questions-resolved.md](archive/v1.4/open-questions-resolved.md)
-and mapped in [archive/v1.4/README.md](archive/v1.4/README.md#where-it-now-lives);
-v1.3, released, is not archived yet, and its closed entry stays below.
+and mapped in [archive/v1.4/README.md](archive/v1.4/README.md#where-it-now-lives).
 O303 and O313 were never used (O313 reserved on 2026-11-22).
 Take the next number from `doc-ids`; no ID is reused.
 
@@ -407,20 +409,6 @@ after the release (D839).
   700) was left on the host after teardown. Default (proposed): teardown
   (or the GM's skill) removes any temporary copy it made. Refs: wave
   log, "Release test step 5: the short replays".
-
-## v1.3: provider moves
-
-Raised when v1.3 was opened (D840); kept here as closed entries until
-v1.3 is archived.
-
-- **O380** (**closed**, D853: connections yes, commands on an open
-  logical walsender no, mitigated and judged; raised 2026-12-08 from the
-  owner's ruling on PM-Q5, D844) — Can a managed server's
-  `pg_hba.conf` let a logical walsender in while keeping physical
-  replication and base backups out, on the `postgres` brick's managed
-  mode? A prototype on PostgreSQL 19 answers it before the master
-  spec's approval. Refs:
-  [v1.3 master spec](versions/v1.3/master-spec.md#64-the-physical-path-that-remains-detected-judged-not-blocked) 6.4.
 
 ## v1.4.1: adding a version of a tool
 

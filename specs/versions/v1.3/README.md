@@ -8,11 +8,15 @@ reserved elsewhere when W2 took its numbers); D878 at wave 2's gate; on
 worktree, `v1.4-spec` and `v1.5-spec` included. Each merge into `dev`
 must still run `doc-ids compare`.
 
-Status: **master spec, access model and trap catalogue approved
+Status: **released 2026-12-20** ([release notes](#release-notes));
+working record archived in
+[archive/v1.3/](../../archive/v1.3/README.md). Master spec, access model
+and trap catalogue approved
 2026-12-08 by the owner's top-level session under the owner's
-delegation** (D856), not by the owner in person, after an independent
+delegation (D856), not by the owner in person, after an independent
 review (REJECT, settled by D855) and its re-review (OKAY); the
-re-review's notes settled by D857. The [build plan](build-plan.md) was
+re-review's notes settled by D857. The
+[build plan](../../archive/v1.3/build-plan.md) was
 approved the same day, also under the owner's delegation (D858).
 
 The version was opened on 2026-12-08 by the owner's ruling on the
@@ -42,7 +46,7 @@ the panel (D845), egress as a planning figure (D846).
 | [master-spec.md](master-spec.md) | The master spec |
 | [access-model.md](access-model.md) | Delta on v1.2's access model: the replication role, slots, the password drop |
 | [trap-catalogue.md](trap-catalogue.md) | Into managed, out of managed, either way |
-| [build-plan.md](build-plan.md) | Eleven chunks in three waves (chunk 11 inserted in wave 3, D884), the gates, the release gate; approved under the owner's delegation (D858) |
+| [build-plan.md](../../archive/v1.3/build-plan.md) (archived) | Eleven chunks in three waves (chunk 11 inserted in wave 3, D884), the gates, the release gate; approved under the owner's delegation (D858) |
 | [interfaces.md](interfaces.md) | The waves' captures: names, keys, paths, commands and texts chunks share; W1 recorded (D859–D861) |
 
 ## Where it stands among versions
@@ -88,7 +92,7 @@ revisiting:
    fixed values and bounds, `fogbank_repl_<database>`, the three
    request names, the egress rate 0.08 per GiB.
 
-The [build plan](build-plan.md): eleven chunks in three waves (chunk 11
+The [build plan](../../archive/v1.3/build-plan.md): eleven chunks in three waves (chunk 11
 inserted in wave 3, D884).
 
 ## Questions raised and closed in v1.3

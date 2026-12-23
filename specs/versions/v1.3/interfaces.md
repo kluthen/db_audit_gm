@@ -6,7 +6,7 @@ wave 3 for chunk 11 (spec D884). v3 (2026-12-09), settled: capture W3
 chunks 8, 9 and 10 build to it. v2 (2026-12-08): capture W2 (§2) recorded at wave 2's
 start, before any code (spec D862–D869), with wave 1's three accepted
 departures written into W1 (§2.11). Chunks 3, 4 and 6 built to it. v1
-(2026-12-08): capture W1 (§1) of the [build plan](build-plan.md),
+(2026-12-08): capture W1 (§1) of the [build plan](../../archive/v1.3/build-plan.md),
 recorded at wave 1's start (spec D859–D861); chunks 1, 2, 5 and 7 built
 to it.
 

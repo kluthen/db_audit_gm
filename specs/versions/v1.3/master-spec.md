@@ -4,7 +4,7 @@ Status: **approved 2026-12-08 by the owner's top-level session under
 the owner's delegation** ("you're allowed to run the waves without
 interruption"), not by the owner in person, after an independent
 re-review returned OKAY; with its [access model](access-model.md) and
-its [trap catalogue](trap-catalogue.md). Its [build plan](build-plan.md)
+its [trap catalogue](trap-catalogue.md). Its [build plan](../../archive/v1.3/build-plan.md)
 follows.
 
 Consolidated on the owner's word of 2026-12-08 ("ok follow your

@@ -60,7 +60,7 @@ The panel recorded 96 seconds of planned maintenance. The scheduler recorded 17 
 ## References
 
 - `tools/gm/downtime.py:4`, `tools/gm/downtime.py:175`, `tools/gm/downtime.py:198`
-- `specs/versions/v1.3/build-plan.md`, Release gate
+- `specs/archive/v1.3/build-plan.md`, Release gate
 
 ## Change log
 
