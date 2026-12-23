@@ -229,3 +229,11 @@ The driver's execution record for [build-plan.md](build-plan.md).
   in / 45k out, max context 161k, $1.36.
 - Chunk 8 dispatched (chunk-builder, `v1.4.1-c8-monitor-data`), beside
   chunk 5.
+- **Pair-range reading settled** (spec-writer, 79e2a3d0, D961): the
+  builder's reading holds. On an upgrade node a fault's or a domain's
+  range is judged on the version handed over; an option, a tool's
+  `reads` and a change check count both. W2 §3 (interfaces v6) gains a
+  table; one `ranges.md` bullet made precise; plan v9. No code change,
+  nothing moved. **For the owner's wave report**: `ranges.md`, a
+  companion of the approved spec, had that bullet sharpened (D961); no
+  acceptance item changed.
