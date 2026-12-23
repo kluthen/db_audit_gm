@@ -343,3 +343,25 @@ Take the next number from `doc-ids`; no ID is reused.
   argument may not take a name `gmctl engine show` or the test kit uses,
   since the tests evaluate `show`'s output. Now in:
   [interfaces.md](versions/v1.4.1/interfaces.md#w1-3--one-file-per-version-the-recipe-the-pin-chunk-4).
+- **D957 (2026-12-23, spec-writer, on the driver's behalf): how `gmctl
+  engine` leaves a repository.** It works on the branch it will commit to,
+  and a refusal or a failure puts back the branch as well as the file. Its
+  commit skips the user's hooks: one could add a file, or fail after a long
+  test. `test` commits only when the file does not already name this brick
+  version, and a failed one leaves the file as it was. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w2-1--the-command-chunk-5).
+- **D958 (2026-12-23, spec-writer): a recipe may state `reads` and
+  `note`.** No publisher tells which databases a tool's version reads, and
+  the command may name no product, so the brick says both. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#13-two-keys-more-in-the-recipe).
+- **D959 (2026-12-23, spec-writer): a tool blind on purpose is declared in
+  the answer key's `blind_monitoring`,** one entry a tool and database. The
+  loader refuses a missing one where a fault leaves the monitoring role
+  out, so that it is found when the scenario is written and not after its
+  aging. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#35-a-tool-blind-on-purpose).
+- **D960 (2026-12-23, spec-writer): what counts as a tool's data at the
+  hand-over,** read on the three tools with a refused and an accepted
+  login. Readings over ten minutes old do not count: pgwatch and the
+  health page keep what they last had of a lost database. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#41-what-counts-as-data).

@@ -1,7 +1,7 @@
 # v1.4.1 — Build plan
 
-Status: v7 (2026-12-23): the architect's wave 1 review folded in (D955,
-D956; chunks 5, 6, 9 and 12; no chunk or wave moves). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+Status: v8 (2026-12-23): wave 2's capture recorded, chunks 5 to 8 and 10
+adjusted to it (D957 to D960; no chunk or wave moves). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
 
@@ -131,7 +131,10 @@ wave 4 gate (G5) ──> release gate
   (a new module's place) and `tools/tests/test_model.py` (chunks 6 and
   13: the pins they raise, no test); and `tools/gm/model.py`, for chunk
   5's one new function beside `find_definition`: it only adds, and no
-  order matters, so chunk 7 may change its own parts meanwhile. In all the others a chunk changes only its own brick's version, image tag or, in a
+  order matters, so chunk 7 may change its own parts meanwhile. Chunk 7
+  also writes what its `blind_monitoring` entries bring to
+  `aldermoor-centre` and `fixture-lab`: whichever of 6 and 7 merges second
+  recomputes the digests. In all the others a chunk changes only its own brick's version, image tag or, in a
   script, the comment that gives a bare `docker build`, which becomes
   `gmctl fit`. **A chunk that raises a brick may change that brick's pin
   in any of these**, whatever its own Shared line names.
@@ -392,7 +395,8 @@ Wave: 2
 Owner: senior (it commits in someone's repository: no other change may
 enter the commit, and a failure must leave nothing)
 Depends on: chunks 2, 3, 4
-Architecture capture: W2 §1: the resolver's two kinds and what a brick
+Architecture capture: [W2 §1](interfaces.md#w2-1--the-command-chunk-5):
+the resolver's two kinds and what a brick
 declares for each; the steps' order and what each leaves on a failure; the
 branch rules; the report's content; what `test` records and commits,
 for a version proven by a release too; when the brick is read again and
@@ -417,7 +421,8 @@ Docker: light
   functions that remove and restore a version's file, in `engines.py`, the
   folder's only writer, and its writers' docstring corrected (they check
   one file, not the brick); the build arguments' refused names (capture
-  W1 §3.5); one function in `model.py` that finds a brick by its id alone,
+  W1 §3.5); the recipe's two optional keys, `reads` and `note` (W2 §1.3);
+  one function in `model.py` that finds a brick by its id alone,
   used by the command, `gmctl engine show` and `lib.sh`, which each write
   it today, the kit's texts unchanged; the branch `engines` from `main`, refused when behind;
   an interrupted run's file replaced; `publish.py`'s refusal when a
@@ -445,8 +450,12 @@ Docker: light
   unknown source, another version's suffix) is a failure, and a replaced
   file comes back byte for byte; `engineadd.py` writes nothing in
   `engines/` itself; an argument named `IMAGE` is refused; the commit
-  holds one file while other files are modified; on `main` it lands on
-  `engines`; a planted brick with a recipe is accepted with no other file
+  holds one file while other files are modified and staged; on `main` it
+  lands on `engines`, and a failure goes back to `main` and leaves no
+  branch it created; a leftover without `proven` is replaced; an added
+  tool's file has the `reads` of its recipe; `test` commits a raised
+  brick's version by release and commits nothing when the file already
+  names this brick version; a planted brick with a recipe is accepted with no other file
   changed; replacing the current version keeps `status: current`,
   `managed` and its notes, and is refused when the brick was not raised; `sources.py` reads recorded indexes of PostgreSQL, MySQL and
   the exporter.
@@ -459,15 +468,17 @@ Status: planned
 Wave: 2
 Owner: builder
 Depends on: chunks 1, 2, 4; chunk 5 (capture W2)
-Architecture capture: W2 §2: the exporter's recipe; what `go-sbom` reads
+Architecture capture:
+[W2 §2](interfaces.md#w2-2--postgres-exporter-and-go-sbom-chunk-6): the
+exporter's recipe; what `go-sbom` reads
 from a version's file and the names of its inventories.
 Architecture doc: none
 Docker: heavy
 
 - Goal: the whole path holds on the smallest brick, from a published copy
   to a commit on `dev`.
-- Scope: the brick's `engines/`, recipe (its range from `>=0.20`, the
-  oldest line tried) and `reads`; its Dockerfile's
+- Scope: the brick's `engines/` and recipe (its range from `>=0.20`, the
+  oldest line tried; its `reads` and `note`); its Dockerfile's
   version and checksum as arguments with no default; **the data source
   passed as the version takes it**: 0.20 has neither `--datasource.uri`
   nor `--datasource.pass-file`. The Dockerfile reads the program's
@@ -522,7 +533,9 @@ Status: planned
 Wave: 2
 Owner: builder
 Depends on: chunk 4
-Architecture capture: W2 §3: the option's `engines` and `pairs`, the
+Architecture capture:
+[W2 §3](interfaces.md#w2-3--ranges-in-the-loader-chunk-7): the option's
+`engines` and `pairs`, the
 fault's `to`, how the tool's `reads` is enforced, the change check's
 `engines`; the
 refusals and the "not applicable" line; the answer key's field for a tool
@@ -534,16 +547,29 @@ Docker: none
   observes says it does not apply.
 - Scope: the four forms, read by `engines.py`'s one function; a change
   with no applicable check refused; both versions of an upgrade node
-  counted; the answer key's field and its shape. An option's range is read
+  counted; the answer key's field `blind_monitoring`, its shape and its
+  refusals, one missing where a fault leaves the option `monitoring` out
+  included, so its entries in `aldermoor-centre` (three) and `fixture-lab`
+  (one), with the scenario documents and digests that follow, and its
+  table in the scenario document's template; `monitor_sources`, each
+  source's name beside its host. An option's range is read
   from `brick.yaml` when it has one, else from today's table, which chunk
-  9 removes. Out: business processes and module files (first use).
+  9 removes. The brick template's comments also take the recipe's `reads`
+  and `note` (W2 §1.3). Out: business processes and module files (first use).
 - Changes: `tools/gm/model.py`, `tools/gm/changes.py`,
   `tools/gm/checks.py`, `tools/tests/test_model.py`,
   `tools/tests/test_changes.py`, `tools/tests/test_checks.py`,
+  `tools/tests/test_monitoring_v05.py`,
   `scenarios/brackwater-cycles-upgrade/faults/upgrade-removed-settings/fault.yaml`,
+  `scenarios/aldermoor-centre/gm/answer-key.yaml`,
+  `tools/tests/fixtures/fixture-lab/gm/answer-key.yaml`,
+  `.claude/skills/scenario-document/template.md`,
   `.claude/skills/scenario-format/templates/brick.yaml`,
   `.claude/skills/scenario-format/templates/fault.yaml`,
   `.claude/skills/scenario-format/templates/answer-key.yaml`
+- Shared: `scenarios/*/README.md`, `scenarios/*/gm/network-overview.yaml`,
+  `scenarios/*/gm/data-register.yaml`,
+  `tools/tests/fixtures/*/README.md`
 - Interfaces: `engine_in_range` — chunk 3; `monitor_targets` —
   `tools/gm/model.py`
 - Spec sections: [master spec](master-spec.md#8-version-ranges);
@@ -551,7 +577,9 @@ Docker: none
 - Atoms: none
 - Done when: one planted case per form is refused or reported with its
   range and the version met; "not applicable" never makes a check run
-  green alone; Brackwater's fault states its target as `to`.
+  green alone; Brackwater's fault states its target as `to`; every
+  scenario and fixture loads, and `aldermoor-centre` is refused with one
+  `blind_monitoring` entry taken out.
 - Verification: chunk checks.
 
 ### Chunk 8 — A monitoring tool with no data fails the hand-over
@@ -560,7 +588,9 @@ Status: planned
 Wave: 2
 Owner: builder
 Depends on: chunk 7 (capture W2)
-Architecture capture: W2 §4: for each of the three tools, what counts as
+Architecture capture:
+[W2 §4](interfaces.md#w2-4--a-monitoring-tool-with-no-data-chunk-8): for
+each of the three tools, what counts as
 data from a database (not that the tool or the database is up); where the
 check runs in the hand-over; its line and its record in `state.yaml`.
 Architecture doc: none
@@ -574,22 +604,24 @@ Docker: heavy
   hand-over unless the answer key says the tool is blind on purpose, and
   then data fails it. It runs after the sealed checks, waits one
   collection interval at most (five minutes for `health-check`, 75 s for
-  `pgwatch`), and prints which tool and database. **For `pgwatch`, data
-  is any `pgwatch_*` series of that source but `pgwatch_instance_up`,
-  whatever other labels it carries.** Its page is read by one loop inside
+  `pgwatch`, 30 s for the exporter), and prints which tool and database.
+  **For `pgwatch`, data is any `pgwatch_*` series with that source's
+  `dbname` but `pgwatch_instance_up`, whatever other labels it carries.**
+  Readings more than ten minutes old are no data (`pgwatch`,
+  `health-check`). `pgwatch`'s page is read by one loop inside
   the node, every 0.5 s, the series seen adding up; the loop stops once
   every source has shown data and gives up at 75 s. One reading never
   decides: 4.2 empties its page each time anyone reads it. The samples
   Prometheus misses in that minute are accepted. The three tools' ways of asking sit in
-  one table; the module imports neither `aging` nor `checks`. Out:
+  one table; the module imports neither `aging` nor `checks`. The early
+  check does not run it. Out:
   the players' validators, unchanged; `prometheus` and `grafana`, whose
   silence is a planted fault's business.
 - Creates: `tools/gm/monitoring.py`, `tools/tests/test_monitoring_data.py`
 - Changes: `tools/gm/aging.py`, `tools/tests/test_aging.py`,
   `tools/tests/smoke-monitoring.sh`, `tools/tests/smoke-monitoring-v05.sh`
 - Shared: `tools/tests/__init__.py`, `tools/tests/test_structure.py`
-- Interfaces: `monitor_targets` — `tools/gm/model.py`; the answer key's
-  field — chunk 7
+- Interfaces: `monitor_sources` and the answer key's field — chunk 7
 - Spec sections: [master spec](master-spec.md#7-what-is-proven-and-when);
   item 11
 - Atoms: none
@@ -598,8 +630,9 @@ Docker: heavy
   4.2's, passes in a unit test; pgwatch 6.2 watching a 13 node was
   seen to fail it once, recorded (chunk 10 makes that pin refused); a
   scenario declaring the tool blind passes with no data and
-  fails with some; the ten scenarios need no new declaration, or the
-  chunk lists which do and why.
+  fails with some; a page of old readings fails; of the ten scenarios only
+  `aldermoor-centre` declares any (chunk 7), or the chunk lists which
+  others must and why.
 - Verification: chunk checks; `smoke-monitoring.sh`,
   `smoke-monitoring-v05.sh`.
 
@@ -694,8 +727,8 @@ Docker: heavy
 
 - Goal: a 13 server has a pgwatch that reads it, added by the command and
   completed as a proposed version would be.
-- Scope: the brick converted as chunk 6's; `reads` on both versions (6.2
-  from 14, 4.2 from 11); **its programs made fit for 4.2, which empties its
+- Scope: the brick converted as chunk 6's; `reads` on both versions, from
+  the recipe (6.2 from 14, 4.2 from 11); **its programs made fit for 4.2, which empties its
   metrics page each time anyone reads it**, so that Prometheus is its only
   regular reader. On both versions the health check and the validator test
   that the port accepts a connection, and never read the page (the health

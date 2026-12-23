@@ -7,7 +7,7 @@ branch `v1.4.1-spec` and merged into `dev` on 2026-12-23. v1.4 is released
 as released the same day, at `59ed2913` (D948), which cleared G1. Wave 1
 started that day, its capture recorded (D949–D951).
 
-**Register IDs**: D915, D918–D938, D948–D956, O386–O398, O402; none was
+**Register IDs**: D915, D918–D938, D948–D960, O386–O398, O402; none was
 renumbered at the merge.
 
 ## The goal (the owner, D924)
@@ -41,8 +41,9 @@ D919's was then replaced by D929.
 fake-aged and under thirty minutes, and v1.4's two fake-aged setups alone
 took thirty and a half. Recommended: play it without fake aging.
 
-Wave 1 of the [build plan](build-plan.md#waves) is being built; the
-[wave log](wave-log.md) says where it stands.
+Wave 1 of the [build plan](build-plan.md#waves) is merged and wave 2 has
+started, its capture recorded (D957–D960); it ends on G4, the owner's
+stop. The [wave log](wave-log.md) says where it stands.
 
 O395 and O396 are deferred to later versions.
 
