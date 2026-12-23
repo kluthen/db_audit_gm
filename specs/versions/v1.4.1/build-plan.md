@@ -320,7 +320,16 @@ Docker: none
 
 ### Chunk 4 — One file per version, and the pin's exact release
 
-Status: planned
+Status: merged (w1, ee22f3f4)
+Record: b85ba14e. Choices where W1 §3 is silent, sent to the architect
+(wave gate) and spec-writer: a missing `pair` in a record is not filled;
+`show` on a brick without versions prints the tool's version; two
+refusals beyond §3.6 (an unquoted release, `pair_release` without
+`pair`); an unreadable version file is a missing Definition; writers
+refuse what the loader refuses and drop `pair_with` and a default
+`built`; `additions:` a commented block in the template. Tests changed
+beyond its list: `test_aging.py`, `test_structure.py`, `test_model.py`.
+`engines.py` 1186 lines.
 Wave: 1
 Owner: senior (which pins are accepted or refused decides whether a game
 runs on an untested version, and no existing check covers it)

@@ -102,3 +102,23 @@ The driver's execution record for [build-plan.md](build-plan.md).
   `test_brick_kit` 18 OK after; api stack test 89 PASS.
 - Chunk 4 dispatched (senior-executor, branch
   `v1.4.1-c4-engine-files`). Last chunk of the wave.
+- **Chunk 4 merged** ee22f3f4 (b85ba14e), senior-executor. Each row of
+  4.4 and each refusal of 4.5/W1 §3.6 tested on its text; a tool file
+  without PostgreSQL fields loads; a game recorded before renders (restart
+  itself not run); adding a version changes no overview digest. Full
+  suite 2561, 1 failure (`test_aging` verb list lacked `engine`), fixed
+  in the commit; related 116 OK on the merged branch; full suite not
+  rerun (wave gate). Choices to confirm: see the chunk's Record. Risks:
+  `engines.py` 1186 lines (split is the architect's call); a build
+  argument named like one of `show`'s own variables would overwrite it
+  in an `eval`. For chunk 5: reader/writer names in `engines.py`
+  (`load_brick` … `choose_version`), `RECIPE_REQUIRED`/`_OPTIONAL`,
+  `SOURCE_TYPES`. For chunk 15: `scenario-format/SKILL.md` still says
+  adding an engine bumps the brick. Figures: 1 agent, 58 tool calls,
+  7.5M tokens in / 111k out, max context 323k, $5.26.
+
+### Wave 1 gate — started 2026-12-23 14:56 UTC
+
+- Every chunk merged. Gate run dispatched to a `coding-executor`
+  (verification level: wave gate); the architect's structural review in
+  parallel (reads only).
