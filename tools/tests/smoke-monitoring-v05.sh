@@ -22,6 +22,9 @@
 #   - pgCluu on records, as player: a collection, a report in the player's
 #     home, copied to the bastion with scp (O225);
 #   - the footprints at rest (docker stats), the run's time;
+#   - gmctl inject, then the hand-over check: pgwatch and the health node
+#     have data from records; its login refused (pgwatch restarted, the
+#     checks run again), neither has any and the check fails (v1.4.1);
 #   -> teardown, nothing labelled with the game id left.
 #
 # Needs: a swarm manager on the local engine, curl and python3 (PyYAML) on
@@ -276,6 +279,38 @@ for n in $NODES; do
     c=$(docker ps -q --filter "label=com.docker.swarm.service.name=${GAME}_$n")
     info "footprint at rest: $n $(docker stats --no-stream --format '{{.CPUPerc}} {{.MemUsage}}' "$c")"
 done
+
+# --- the hand-over check's monitoring data (v1.4.1 capture W2 §4) ----------------------
+handover() {  # sets $out and $rc
+    out=$($GMCTL check "$SCN" --playground "$PG" --handover-check 2>&1); rc=$?
+    printf '%s\n' "$out"
+}
+has_line() {  # has_line <description> <basic regexp>: a line of $out matches
+    if printf '%s\n' "$out" | grep -q "$2"; then pass "$1"; else fail "$1"; fi
+}
+info "gmctl inject, then the hand-over check"
+$GMCTL inject "$SCN" --playground "$PG"
+same "inject: exit 0" 0 "$?"
+handover
+same "hand-over check: passed" 0 "$rc"
+has_line "hand-over check: pgwatch has data from records" '^pgwatch: pgwatch has data from records (pgwatch_'
+has_line "hand-over check: the health node has data from records" '^health: health-check has data from records ('
+on records postgres <<'EOF' >/dev/null
+psql -XAtq -v ON_ERROR_STOP=1 -c "ALTER ROLE monitoring NOLOGIN" \
+    -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'monitoring'"
+EOF
+same "the monitoring role refused" 0 "$?"
+# pgwatch keeps the last series of a database it has lost, the health page the
+# last results: both start anew
+printf '/command/s6-svc -wr -r /run/service/pgwatch\n' | on pgwatch root
+printf 'sudo -n gm-run-checks >/dev/null\n' | on health player
+info "hand-over check, the login refused (the health node is waited 300 s)"
+handover
+same "hand-over check with the login refused: exit 1" 1 "$rc"
+has_line "... pgwatch collects nothing from records" \
+    '^pgwatch: pgwatch has NO data from records: only pgwatch_instance_up 0, in 75 s$'
+has_line "... nor the health node" \
+    '^health: health-check has NO data from records: nothing but connection, .*, in 300 s$'
 
 echo
 info "run time: $(($(date +%s) - started))s, the deployment included"

@@ -35,7 +35,9 @@ W1 item 7 and W1-y.
   answer key's `at_handover` for that instance is 3 and its
   `interactions` name the instance masking it (`masked-by`): then a 3
   passes and any other reading fails, a 1 included (v0.4 master spec
-  12.2, spec D284). `status --set handed-over` needs the earliest
+  12.2, spec D284). The hand-over check also fails when a monitoring tool
+  has no data from a database it watches (`monitoring`, v1.4.1 capture W2
+  §4). `status --set handed-over` needs the earliest
   hand-over reached, a passed hand-over check run at or after it, and the
   hand-over snapshot taken or recorded as not fitting (W2 item 11; spec
   D172, chunk 11a: `snapshot`).
@@ -58,7 +60,7 @@ from pathlib import Path
 
 import yaml
 
-from . import localimpl, model
+from . import localimpl, model, monitoring
 from .docker import for_local_dir, running_containers
 from .execnode import exec_node
 from .model import REPO_ROOT, GmError, has_scheduler_nodes, is_scheduler_node, parse_duration
@@ -1488,6 +1490,12 @@ def run_check(scenario_dir, playground, kind, docker=None, out=print, now=None,
             line.verdict != "error" and line.returncode == expected
         record["faults"].append(entry)
         run.lines.append(line.text())
+    if kind == HANDOVER_CHECK:      # v1.4.1 capture W2 §4.3
+        found = monitoring.check(scenario, impl, ldir, docker)
+        if found.records:
+            record["monitoring"] = found.records
+        run.lines += found.lines
+        failures += found.failures
 
     if aged:
         not_planted = []

@@ -20,6 +20,7 @@ MAY_IMPORT = {
     "base": ((), ()),
     "engines": (("base",), ()),
     "model": (("base", "engines", "fogbank"), ("panelspec", "panelpage", "mapping")),
+    "monitoring": (("base", "model", "execnode"), ()),
     "sources": (("base",), ()),
     "runner": (("base",), ()),
     "gitrepo": (("base",), ()),
@@ -34,6 +35,7 @@ IMPORTED_ONLY_BY = {
     "gitrepo": ("engineadd",),
     "images": ("engineadd",),
     "engineadd": ("__init__",),
+    "monitoring": ("aging",),
 }
 
 
