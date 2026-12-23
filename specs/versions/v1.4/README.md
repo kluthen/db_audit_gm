@@ -17,8 +17,9 @@ recommended (D901, D902). The documents were written on the owner's
 word ("have the spec writer consolidate these new versions", D885),
 after the owner accepted every recommendation the research still held
 (D886–D888 and D756–D758, closing O336). Its
-[build plan](build-plan.md), v1 of 2026-12-09, awaits the owner's
-approval (its G1): nine chunks in three waves.
+[build plan](build-plan.md), nine chunks in three waves, was approved on
+2026-12-21 (G1); the waves are merged into `dev` (`07219326`), and what
+ships is in the [release notes](#release-notes).
 
 **Revised on 2026-12-09** after `dev` (v1.3 built, D851's order) was
 merged in: the brick version after v1.3's 0.8.0 and the managed mode's
@@ -130,3 +131,88 @@ an application role.
 (the code read, PGDG's packages), the two sourced reports verbatim and
 the owner's questions PL-Q1 to PL-Q9. Where the research and this
 version differ, this version wins.
+
+## Release notes
+
+v1.4 makes the customer's server-side code a subject of the game. In a
+game that opts in, players read PL/pgSQL functions, procedures and
+triggers, measure them, and report, edit or replace the faulty ones.
+
+**What it adds**
+
+- **The module**: `options: [plpgsql]` on a `postgres` node, engine 19
+  only; the loader refuses it on 13 and on the 13-19 pair. The shop
+  domain and the sales reporting purpose carry the code
+  (`module_material:`), and the players' documentation gains a section
+  on server-side code in those games.
+- **plpgsql_check** 2.12.1 in the engine-19 image, inert until created.
+- **Two faults**: `pg-definer-path-unpinned` (a definer function without
+  a pinned `search_path`) and `pg-etl-swallowed-exceptions` (a nightly
+  load that drops lines without saying so).
+- **Fogbank**: `track_functions` can be set on a managed server, and
+  plpgsql_check enabled, and preloaded on request.
+- **Monitoring**: an exporter query for function statistics
+  (`FUNCTION_STATS`, off by default) and two Grafana panels, for the
+  functions and the subtransaction waits. The function panel stays empty
+  until the players turn `track_functions` on.
+- **`fixture-plpgsql`**, a five-node test game with both faults.
+- **The GM's skills** cover the module at design, at setup and in the
+  scenario document. **The game assistant** explains and drafts
+  server-side code, pins the path of any definer function it keeps, and
+  leaves running it, and Fogbank's requests, to the players.
+
+**Brick versions.** Every brick has a new version since v1.3, so a host
+holding v1.3's images builds the new ones:
+
+| Why | Bricks |
+|---|---|
+| The module | `postgres` 0.9.0, `postgres-exporter` 0.3.0, `grafana` 0.5.0 |
+| Debian updates (D943) | `api` 0.1.2, `bastion` 0.11.1, `health-check` 0.1.2, `pgwatch` 0.1.3, `prometheus` 0.2.4, `scheduler` 0.6.1 |
+| Debian updates and PgBouncer 1.26.2 (D942) | `pgbouncer` 0.1.3 |
+
+**Security.** PgBouncer 1.26.2 fixes ten CVEs that 1.26.1 carries
+(CVE-2026-145678 to CVE-2026-145687). Two mattered most here, both
+reachable from inside a game's network: one lets a client log in as a
+role without a password through the brick's `auth_query`, the other can
+leak data between pooled users. The owner accepted the check's other
+findings, **to be reviewed at the next brick rebuild or by 2027-02-01**
+(D944): they have no Debian fix or are low risk.
+
+- OpenSSL CVE-2026-120664 (Low);
+- nginx CVE-2026-141128, -141132, -141133, -141135, -141138 and -137663;
+- curl's 13 records, and Python CVE-2026-147483;
+- eight Go findings in `grafana`, `prometheus`, `pgwatch` and
+  `postgres-exporter`.
+
+**Known limits**
+
+- **Function statistics from a customer's database are untried in a
+  game** (D917, D941). The recipe is `FUNCTION_STATS=on`,
+  `DATA_SOURCE_URI` on that database, its `pg_hba.conf` line and the
+  extension created there. The exporter's stack test reads function
+  series from the database `postgres` only, and no scenario or fixture
+  uses the recipe: the first to do so checks the function panel at its
+  setup.
+- **Five issues stay open**, deferred to a later version by the owner:
+
+| Issue | Severity | What |
+|---|---|---|
+| ISS-024 | Medium | with a test tail under 17 minutes, a fake game's early check falls after the hand-over and stays "due" (test runs only) |
+| ISS-025 | Low | the starter pack does not say whether calling a job's function by hand, rolled back, counts as running the job |
+| ISS-026 | Low | a headless GM turn does not exit while its own task holds the Docker lock (agent-driven plays) |
+| ISS-027 | High | the GM's checks leave their queries in `pg_stat_statements`, where players can read them and see what was checked; `pg-definer-path-unpinned`'s check does not |
+| ISS-028 | Medium | twelve planting scripts, in eleven faults, leave their statements in the statistics of real-aged and static games |
+
+**Release gate** (`v1.4-rg`, 2026-12-22 and 23; figures in the
+[wave log](wave-log.md)). The test list is green on the merged code:
+2448 unit tests, every brick's stack test, both engines' fault tests,
+the module, managed, provider and panel tests, and the smokes. After the
+seven patch versions, the tests they touch were run again, also green.
+The release play of `fixture-plpgsql`, fake-aged, passed: 30 min 37 s
+from setup to hand-over, 6 min 10 s of play, both faults found and
+fixed, and the GM's checks agreeing with the live system. After the
+hand-over the statistics held no trace of the definer fault's check. The
+play used `bastion` 0.11.0 and `scheduler` 0.6.0; their patch versions
+hold the same packages, so it was not rerun. The security check of the
+rebuilt images was still running when these notes were written; its
+result goes in the wave log.
