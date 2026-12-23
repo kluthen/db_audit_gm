@@ -669,6 +669,30 @@ v1.3 is archived.
   spec's approval. Refs:
   [v1.3 master spec](versions/v1.3/master-spec.md#64-the-physical-path-that-remains-detected-judged-not-blocked) 6.4.
 
+## v1.4.1: adding a version of a tool
+
+Raised 2026-12-21 by the first draft
+([versions/v1.4.1/](versions/v1.4.1/README.md), D915). The owner
+answered O386 to O394 (D918 to D930), O397 (D934) and O398 (D938), and
+approved the master spec (D933) and the build plan (D937). The rest is
+deferred.
+
+- **O397** (closed by D934, 2026-12-22) — Is PostgreSQL 19 pinned to an
+  exact release? Yes.
+- **O398** (closed by D938, 2026-12-22) — Does the project adopt written
+  coding rules? No.
+- **O395** (later version) — Handwritten substitutes for a tool that
+  does not fit the database's version, a small cron script in pgwatch's
+  place for example. The owner, 2026-12-22: "nah, leave the scheduler
+  brick alone, we ll discuss handwritten solution in a later version".
+  Seen before the stop: `health-check` already runs a customer's own
+  scripts from the scenario's folder, keeping only a status and one
+  line; no brick turns a script's figures into Prometheus series.
+- **O396** (later version) — A command that opens the merge request for
+  an added version. Until then it is opened by hand, from the commit the
+  command makes (D929). Refs:
+  [master spec](versions/v1.4.1/master-spec.md#6-from-a-copy-of-the-game-to-everyone).
+
 ## Roadmap: gaps and cross-version risks
 
 Raised with the roadmap (D47); O121, raised by the owner's ruling on

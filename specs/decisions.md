@@ -56,7 +56,8 @@ reserved at the joint release test's step 6 and never used. D838,
 v1.0's gating list dropped, goes with v1.0's archive; D839, a change's
 window, with v1.2's; D840 to D884, v1.3's, with v1.3's. D735, the
 roadmap's v1.5, live until v1.5's archive; D904, `vet-noshow-calls`,
-outside any version; D945, v1.4's release, written at its archive.
+outside any version; D915 and D918 to D938, v1.4.1's, live until its
+archive; D945, v1.4's release, written at its archive.
 D885 to D888 were D752 to D755 on branch `v1.4-spec` until 2026-12-09,
 renumbered at the merge of `dev`. D893 to D899 were left on that branch
 to v1.3's release gate (branch `v1.3-rg`) and hold no entry.
@@ -1514,6 +1515,115 @@ Take the next number from `doc-ids`; no ID is reused.
   contain it. Now in: [purposes/vet-noshow-calls/gm.md](../purposes/vet-noshow-calls/gm.md);
   [aldermoor-centre's scenario.yaml](../scenarios/aldermoor-centre/scenario.yaml)
   `purposes:`.
+- **D915 (2026-12-21, the owner): a version right after v1.4, provisionally
+  v1.4.1, for a repeatable procedure to add supported versions of a
+  brick's tool, reachable by the GM.** A procedure, not a one-off
+  addition of PostgreSQL 15 and 17; for any brick, `bastion`, `api` and
+  `scheduler` possibly excepted. Its design is not ruled (O386–O393).
+  Now in: [versions/v1.4.1/](versions/v1.4.1/README.md).
+- **D918 (2026-12-22, the owner): security does not limit added
+  versions.** "security within the game isn't much of an issue: the game
+  by itself isn't exposed to internet and is temporary." Reading: any
+  version of any brick, web-front tools included (widens D836). Closes
+  O387. Now in: [proof.md](versions/v1.4.1/proof.md#security-d918).
+- **D919 (2026-12-22, the owner): contributing added versions comes
+  later.** "maybe we should push request to gather new versions later."
+  Reading: the record stays in the clone with a copy in the scenario, and
+  can later be sent upstream (O396). Closes O388. **Reading replaced by
+  D929.**
+- **D920 (2026-12-22, the owner): v1.4.1 ships no new version, tools for
+  PostgreSQL 13 excepted.** "we won't add new version in this setup
+  except ... tooling adapted to pg13 if that's not already done." Closes
+  O389; which bricks get a recipe is O394. Now in:
+  [proof.md](versions/v1.4.1/proof.md#tools-on-postgresql-13).
+- **D921 (2026-12-22, the owner): a tool that does not fit the database's
+  version is never offered.** "if the tool isn't adaptable to the db
+  version then it can't be proposed." Handwritten substitutes go to a
+  later version (O395). Closes O390. Now in:
+  [proof.md](versions/v1.4.1/proof.md#tools-against-databases-d921).
+- **D922 (2026-12-22, the owner): the PL/pgSQL module on added versions,
+  the cloud later.** "pl/sql yes, cloud ... in a later version. but
+  expect cloud version to be selectable as well." Reading: from 13,
+  widening D902; the formats leave room for the managed mode. Closes
+  O391. Now in: [master spec](versions/v1.4.1/master-spec.md#2-scope).
+- **D923 (2026-12-22, the owner): upgrade missions between added versions
+  are allowed.** "of course they are allowed." Reading: between two
+  servers and in place. Closes O392. Now in:
+  [proof.md](versions/v1.4.1/proof.md#upgrades-between-added-versions-d923).
+- **D924 (2026-12-22, the owner): the version is v1.4.1, and its goal is
+  the streamlining.** "1.4.1: really the major objective for this version
+  is to streamline 'adding a version' to a brick." Its scope is tested
+  against that. Closes O393. Now in:
+  [versions/v1.4.1/](versions/v1.4.1/README.md#the-goal-the-owner-d924).
+- **D925 (2026-12-22, the owner: "otherwise agreed"): what passes before a
+  hand-over on an added version.** The brick's own test at the addition,
+  then the scenario's faults by the hand-over check every game runs; no
+  catalogue run at each addition. Closes O386 (a). Now in:
+  [proof.md](versions/v1.4.1/proof.md#three-levels).
+- **D926 (2026-12-22, the owner: "otherwise agreed"): four bricks get a
+  recipe in v1.4.1:** `postgres`, `postgres-exporter`, `pgwatch` and
+  `prometheus`, the last as data only, to test the goal; the others give
+  their reason. Closes O394 (a). Now in:
+  [grounding.md](versions/v1.4.1/grounding.md#brick-by-brick).
+- **D927 (2026-12-22, the owner: "otherwise agreed"): the readings of
+  D918 to D923 are confirmed,** the PL/pgSQL module on 13 by name, which
+  widens D902. Now in:
+  [v1.4.1's page](versions/v1.4.1/README.md#the-owners-answers-2026-12-21-and-22).
+- **D928 (2026-12-22, the owner): faults and tests work on every version
+  unless a range says otherwise.** "Unless specify we will expect those to
+  work for all, but add appropriate field in the scheme to handle that."
+  The field is v1.2's `engines:`; how it is carried out is `(proposed)`.
+  Now in: [ranges.md](versions/v1.4.1/ranges.md).
+- **D929 (2026-12-22, the owner): an added version is filed in the brick,
+  in the repository.** "when a new version is being added to our system,
+  it get filed appropriately in the repos, and eventually pushed with a
+  merge request"; ours "land in the dev". The restated model, nothing
+  sent without the person's word: "yes that's exactly what i meant".
+  Replaces D919's reading. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#4-a-version-in-the-brick).
+- **D930 (2026-12-22, the owner: "otherwise i agree with your
+  propositions"): the architect's ten recommendations,** in the form the
+  reworked design gives them (releases compared, sources in the brick,
+  one inspection script, ranges naming their tool, pins in one place, the
+  loader's version code moved out, and the rest). Now in:
+  [design.md](versions/v1.4.1/design.md#agreed-checked-against-the-new-model).
+- **D931 (2026-12-22, coordinator): pgwatch 4.2 is used under D918's
+  words, not by an acceptance of its own.** Its bundled libraries have
+  known vulnerabilities and no fixed release reads 13. The owner was told
+  and may object. Web interface off and asserted, no route, no port;
+  review on 2027-06-01. Now in: [master spec](versions/v1.4.1/master-spec.md#9-postgresql-13s-tools).
+- **D932 (2026-12-22, spec-writer; approved by the owner, D933): four
+  working choices.** No brick version raise for a pure addition; a
+  scenario names an added version's release; one commit into `dev`,
+  completed by us; fully supported once a release tested it. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#16-settled-at-the-approval).
+- **D933 (2026-12-22, the owner): v1.4.1's master spec and access model
+  approved,** at `80f34f15`, D932's four choices included. "agreed with
+  your recomendations. i approve the specs". Now in:
+  [master spec](versions/v1.4.1/master-spec.md).
+- **D934 (2026-12-22, the owner, as recommended; closes O397): PostgreSQL
+  19 is pinned to an exact release.** Every machine builds the same 19; a
+  minor update becomes a change made on purpose. Who notices and how it is
+  applied: [master spec](versions/v1.4.1/master-spec.md#46-postgresql-19-is-pinned-and-updated-on-purpose).
+- **D935 (2026-12-22, the owner): a new brick is accepted by `engine
+  add`.** "i expect that when we add mysql or other tools, they'll be
+  added to the engine add acceptable list". A recipe is what makes a brick
+  accepted, so an outside tool's needs one; the guard's form is ours. Now
+  in: [master spec](versions/v1.4.1/master-spec.md#47-a-new-brick-comes-with-its-recipe).
+- **D936 (2026-12-22, spec-writer; approved by the owner, D937): six
+  precisions made while planning,** among them how a tool blind
+  on purpose is declared, `list --newer`, and an updated 19 staying "by
+  release" until the next gate. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#16-settled-at-the-approval).
+- **D937 (2026-12-22, the owner): v1.4.1's build plan approved,** with
+  D936's six precisions: "approved." It clears G2. The next step is G1:
+  v1.4 released, the branch merged on the owner's word, the plan re-read
+  against `dev` as released. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#gates).
+- **D938 (2026-12-22, the owner; closes O398): no written coding rules.**
+  "we don't quite write code here, it's mostly documents", answering
+  whether to leave them for v1.5. Read as: none wanted, and the question
+  is not carried to v1.5.
 - **D945 (2026-12-23, the owner's word on publishing, "you may merge and
   push and publish"): v1.4 released, and its working record archived.**
   `main` `30ba0add` published from `dev` `6b0048f3`, tag `v1.4`, `main`,
