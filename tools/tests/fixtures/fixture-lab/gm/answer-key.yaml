@@ -49,3 +49,7 @@ instances:
     validators_left_red: []
 
 tooling_expectations: []           # none in this fixture
+blind_monitoring:
+  - node: exporter
+    database: lab
+    why: lab was built without the option monitoring, so the exporter cannot log in (s10)

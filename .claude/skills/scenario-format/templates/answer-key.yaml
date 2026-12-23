@@ -170,6 +170,14 @@ tooling_expectations:               # the GM's silent tooling expectations, apar
     acceptable: <what is acceptable, e.g. any of the top three tools for the need>
     notes: <for feedback>           # optional
 
+blind_monitoring:                   # optional: a monitoring tool blind on purpose (v1.4.1 master
+                                    #   spec; capture W2 §3.5). One entry per tool and database it
+                                    #   reads with no data; required where a fault instance with
+                                    #   option_absent: monitoring is on that database, or on the
+                                    #   primary of the standby read
+  - node: <monitoring-node>         # a monitoring node
+    database: <database-node>       # a node it reads, by its seed file's host
+    why: <why it reads nothing>
 false_alarms:                       # optional: a scenario with an issue covering nothing (covers:
                                     # [], expected_resolution report): one entry per such issue,
                                     # each the issue of scenario.yaml it explains (v0.5 master spec
@@ -246,6 +254,11 @@ changes:                            # optional: a change mission (v1.2 master sp
                                     # to to.node, and old-node-no-writes.sh needs on: <from.node>
       - script: <checks/target-engine.sh>
         at_handover: <1>            # the exit code at the hand-over (1: not done)
+        engines: <">=15">           # optional (v1.4.1 capture W2 §3.4): the versions this check
+                                    #   applies to, judged on those its node is due to run (on
+                                    #   the target to.engine, on the source from.engine, both in
+                                    #   an in-place upgrade); elsewhere it prints "not
+                                    #   applicable"; a change needs one check that applies
         expect: {}                  # optional (v1.3 capture W2 §2.10): a mapping, the check's
                                     # own expectation, e.g. {roles: [app_rw]}, read by the
                                     # move-*.sh scripts (each its own keys); the loader checks

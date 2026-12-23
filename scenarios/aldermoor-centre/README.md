@@ -1696,6 +1696,14 @@ the expected answer): none.
 
 None.
 
+### Monitoring blind on purpose
+
+| Node | Database | Why |
+|---|---|---|
+| `exporter-lab` | `lab` | lab was built without the option monitoring, so the exporter cannot log in (s10) |
+| `pgwatch` | `lab` | lab was built without the option monitoring, so pgwatch cannot log in (s10) |
+| `health` | `lab` | lab was built without the option monitoring, so the health checks cannot log in (s10) |
+
 ### False alarms
 
 #### Issue `I2`: no fault behind it

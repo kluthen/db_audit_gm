@@ -66,7 +66,12 @@ applies_to:
                                     #   master spec 5.4): a list (["13", "14"]) or comparisons
                                     #   joined by commas (">=15", "<15", ">=13,<17"; >= > <= < ==);
                                     #   absent: every engine. The loader refuses an instance on a
-                                    #   node whose engine is outside it
+                                    #   node whose engine is outside it; a pair node counts both
+                                    #   its versions
+      to: {id: <postgres>, engines: <">=16">}   # optional: a fault planted on a change's source
+                                    #   that also depends on its target (v1.4.1 capture W2 §3.2):
+                                    #   every change from the node goes to this brick on these
+                                    #   engines, and there is one
   purposes: [<shop-customer-mailing>]   # optional: a purpose fault; non-empty, purpose ids
                                     # (purposes/<id>/), the purposes it attaches to; a scenario
                                     # planting it maps each in its purposes:

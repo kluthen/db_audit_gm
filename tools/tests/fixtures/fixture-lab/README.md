@@ -234,6 +234,12 @@ the expected answer): none.
 
 None.
 
+### Monitoring blind on purpose
+
+| Node | Database | Why |
+|---|---|---|
+| `exporter` | `lab` | lab was built without the option monitoring, so the exporter cannot log in (s10) |
+
 ## 7. Starter pack, node files and data
 
 - **Starter pack**, shipped to the bastion: `player/README.md` (topology,

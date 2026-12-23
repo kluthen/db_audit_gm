@@ -46,6 +46,13 @@ class TestMonitoringV05Fixture(MonitoringV05Copy):
                 self.assertEqual(model.monitor_targets(sc.node(name), sc.bricks[name],
                                                        self.scenario), ["records"])
 
+    def test_each_source_keeps_its_name_beside_its_host(self):
+        path = self.scenario / "nodes/health/health.yaml"
+        path.write_text(path.read_text().replace("- name: records", "- name: the-records"))
+        sc = self.load()
+        self.assertEqual(model.monitor_sources(sc.node("health"), sc.bricks["health"],
+                                               self.scenario), [("the-records", "records")])
+
     def test_prometheus_scrapes_pgwatch_and_the_bastion_routes_health(self):
         sc = self.load()
         prom = yaml.safe_load((self.scenario / "nodes/prometheus/prometheus.yml").read_text())

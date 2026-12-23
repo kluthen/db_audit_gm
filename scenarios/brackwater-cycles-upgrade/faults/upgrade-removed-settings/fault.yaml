@@ -19,8 +19,9 @@ applies_to:
     - id: postgres
       versions: ["0.7.0", "0.8.0", "0.9.0"]
       engines: "<15"                # stats_temp_directory is gone from 15
+      to: {id: postgres, engines: ">=16"}   # vacuum_defer_cleanup_age is gone from 16
   preconditions:
-    - the customer asks for the source's settings on the target, db-new, a server of 16 or later
+    - the customer asks for the source's settings on the target, db-new
     - db-new's pg_hba.conf admits gm_check from the game network (check-psql --node)
 
 # --- How long its evidence takes -----------------------------------------
