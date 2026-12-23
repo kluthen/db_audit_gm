@@ -185,3 +185,29 @@ The driver's execution record for [build-plan.md](build-plan.md).
   ("ok"). Not pushed. Wave worktree and branches `v1.4.1-w1`,
   `v1.4.1-c2-test-kit`, `v1.4.1-c3-engines`, `v1.4.1-c4-engine-files`,
   `v1.4.1-c2fix-kit` removed. Wave 2 starts in a fresh session.
+
+## Wave 2 (chunks 5, 6, 7, 8) — started 2026-12-23
+
+- Wave 1 merged into `dev` (6a33b0d9). The owner, 2026-12-23: "let's
+  work on wave 2".
+- Wave branch `v1.4.1-w2` cut from `dev` 052c5d01, worktree
+  `/home/bastien/work/db_audit_gm-wt/v1.4.1-w2`. κ = 2.
+- No documentalist preflight (no intent record, plan's deltas).
+- **Capture W2** written by a fresh `spec-writer`: `interfaces.md` v5,
+  W2 §1–§4, d1ce8ab5. D957 (the command works on the branch it commits
+  to; a refusal or failure puts back branch and file; its commit skips
+  the user's hooks; `test` commits only when the file does not already
+  name this brick version), D958 (recipes gain optional `reads` and
+  `note`), D959 (`blind_monitoring` in the answer key; the loader
+  refuses a scenario lacking one when a fault leaves monitoring out),
+  D960 (what counts as data per tool; pgwatch and health-check readings
+  over ten minutes old do not count). Plan v8: chunks 5, 6, 7, 8, 10 and
+  the shared-lists paragraph adjusted; nothing moved. A short probe
+  under the Docker lock (`v141test-w2probe*`, removed) confirmed the
+  data rules. Nothing for the owner.
+- Dispatch notes: chunk 7 grew (three `blind_monitoring` entries in
+  `aldermoor-centre`, one in `fixture-lab`, their documents and
+  digests, and `monitor_sources` in `model.py` for chunk 8); chunks 6
+  and 7 both touch `aldermoor-centre`'s digests, the second to merge
+  recomputes them; chunk 8 makes the hand-over check take its full 75 s
+  with a blind pgwatch source.
