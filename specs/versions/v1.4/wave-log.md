@@ -624,3 +624,50 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   cleanup." ISS-024 to ISS-026 deferred to the next version (plan's
   tolerated-issues row and the issues' change logs updated). Wave 3
   merged into `dev` and pushed; worktree and branches removed.
+
+## Release gate `v1.4-rg` (from dev 07219326)
+
+Owner's word (2026-12-22): run the release gate in this session, then
+`publish-main`, the push, the tag `v1.4` and the milestone archive
+once it passes (G6's word given ahead: "you may merge and push and
+publish. archive what's needed and cleanup").
+
+### Steps 1 and 2: green (2026-12-22 16:03Z to 2026-12-23 00:05Z, armenelos)
+
+- **Step 1, rebuild** (coding-executor): 12 pins built `--pull
+  --no-cache`, rc 0: api 0.1.1, bastion 0.11.0, grafana 0.5.0,
+  health-check 0.1.1, pgbouncer 0.1.2, pgwatch 0.1.2,
+  postgres-exporter 0.3.0, prometheus 0.2.3, scheduler 0.6.0, postgres
+  0.9.0 on 19, 13 and the 13-19 pair. Base
+  `debian:13-slim@sha256:faa19aad…` (newer than v1.3's). libssl3t64
+  3.5.10-1~deb13u1 everywhere, openssl the same where installed: none
+  below the D818 floor. plpgsql_check 2.12.1-1.pgdg13+1 on 19 only.
+  Package moves: libzstd1, passwd/login.defs, sudo in all 12; libc6
+  deb13u6 in the 9 non-postgres images. Upgradable: PGDG only
+  (pgbouncer 1.26.2-1 against the pinned 1.26.1-1, sent to
+  security-advisor to vet). Security-advisor's post-change check
+  dispatched.
+- **Step 2, the checks**, all rc 0: unit 2448 OK (25 skipped, 894 s);
+  scheduler 145; `sh -n` 467, `perl -c` 23, `py_compile` 530, 0
+  errors; brick stacks api 89, bastion 376, grafana 139, health-check
+  97, pgbouncer 121 (after the fix below), pgwatch 74,
+  postgres-exporter 123, prometheus 132, scheduler 239, postgres
+  19/13/pair 507/380/382; module-faults 28; managed 124, provider 37,
+  request 29; panel 42 (press median 4829 ms); smoke 19/19;
+  smoke-monitoring 43/43; fault-engines 19 and 13 in three runs each
+  (26 each; engine 13's archive-scope run took 33 min, over the 30-min
+  bound, as at every gate); provider-faults 31; smoke-fake-aging 64/0.
+- **Fix** 9ac15887: `bricks/pgbouncer/tests/run-stack-test.sh` scales
+  `db` back up as soon as swarm creates the new pooler's container (it
+  failed 4 times: swarm took 6–27 s to scale a service 0→1 on this
+  host, so `db` came back after the pooler's 30 s bound). Test only;
+  121/121 after, margin about 4 s.
+- **Master spec 17**, items 1–8 and 10 met (evidence in the
+  executor's report: unit suite, stack tests, module-faults, G5);
+  item 9 waits for security-advisor's `.tech` update; item 7 also on
+  step 3.
+- **For the owner:** seven images (api, bastion, health-check,
+  pgbouncer, pgwatch, prometheus, scheduler) keep tags released in
+  v1.3 while their package lists changed; `.tech`'s 2026-11-10 ruling
+  asks for the next patch version. Sent to security-advisor for a
+  recommendation.
