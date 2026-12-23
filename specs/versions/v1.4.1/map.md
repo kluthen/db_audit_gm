@@ -1,12 +1,18 @@
 # v1.4.1 — The coupling map
 
-Status: **2026-12-22**, the architect. Measured on `dev` at `a77d4c7d`
-(v1.4's wave 2 merged), with an analysis of the syntax trees of
-`tools/gm/`, throwaway copies of that commit, and the publishers'
-indexes. Wave 3 (`v1.4-w3` at `d3aa1e84`) changes no file of `tools/gm/`
-or `bricks/`. The design that follows is [design.md](design.md).
-Revised the same day for the owner's ruling that an added version is
-filed in the brick itself; the last section holds what that needed.
+Status: **2026-12-22, re-read 2026-12-23** against `dev` at `59ed2913`
+(v1.4 released), the architect. First measured at `a77d4c7d`, with an
+analysis of the syntax trees of `tools/gm/`, throwaway copies, and the
+publishers' indexes. The design that follows is [design.md](design.md).
+
+**What the re-read rests on.** `tools/gm/`, `tools/go-sbom`,
+`tools/play`, `game-mode/`, all of `bricks/postgres-exporter/`, and
+`postgres`' `brick.yaml`, Dockerfile, programs and test are the same git
+objects at both commits: what is said of them stands unmeasured again.
+Measured again: the pins, the overview probe, the published tree, the
+distance from `main` to `dev`, PostgreSQL's index. The four recipe bricks
+are now `postgres` 0.9.0, `postgres-exporter` 0.3.0, `pgwatch` 0.1.3 and
+`prometheus` 0.2.4; their tools' versions did not move.
 
 ## What it found
 
@@ -60,6 +66,12 @@ edited by hand. This version brings the first command that writes it.
   its names, from ten functions; six other modules call it from outside.
 - `fit.build_command` already builds any pin. A command that adds
   versions sits above `fit` and needs nothing changed in it.
+- **Where it is in `model.py`**: the engine block from line 548, its
+  images from 656; `find_definition` 1408; the checks
+  `_check_engine_pin` 1656, `_check_brick_engines` 1710,
+  `_check_pair_paths` 1820, `_check_engine_source` 1844; `OPTION_ENGINES`
+  5129; `monitor_targets` 5700; `_check_domain_engines` 6161;
+  `overview_inputs` 8156. `build_command` is `fit.py` 141.
 - **Brick names in the loader's rules**: `OPTION_ENGINES` (`postgres`,
   `plpgsql`) and `ENGINE_SOURCE_KINDS` (`pgdg`, `pgdg-archive`). Both are
   facts about one brick, and each new option or repository would edit
@@ -71,23 +83,30 @@ edited by hand. This version brings the first command that writes it.
 ## What a version change costs around it
 
 Nodes and faults pin a brick's exact version, so a brick that changes
-moves its pins:
+moves its pins. Files that name the brick's current version:
 
 | Brick | Scenarios | Fixtures | Faults in the catalogue |
 |---|---|---|---|
-| `postgres` | 10 | 35 | 30 |
+| `postgres` | 10 | 34 | 30 |
 | `prometheus` | 5 | 5 | 3 |
 | `postgres-exporter` | 5 | 6 | 0 |
 | `pgwatch` | 1 | 1 | 0 |
 
-43 more fault files, in scenarios and fixtures, name `postgres`.
+41 more fault files, in scenarios and fixtures, name `postgres` 0.9.0.
+`fixture-engines` (with two faults) and `fixture-v04-refusals` use an
+older `postgres` in their own folder and never move: counting them gives
+36 and 43. `fixture-plpgsql` came with v1.4's wave 3.
+
+A changed `scenario.yaml` also makes a data register stale, by digest:
+one scenario (`aldermoor-centre`) and three fixtures have one, and
+`fixture-archive` a planted second.
 
 The format skill's rule: any change to a brick's folder bumps it, a
 change confined to `tests/` excepted.
 
 ## The published tree
 
-Built from `a77d4c7d` by deleting the entries of `game-mode/paths`: the
+Built from `59ed2913` by deleting the entries of `game-mode/paths`: the
 one missing file any brick's test calls is `tools/tests/check-base.sh`,
 from all ten. The tools themselves miss nothing, and the catalogue's
 check passes.
@@ -124,7 +143,13 @@ No hot path: the loader runs once per command.
   it is `PLPGSQL_CHECK_PACKAGE`. Corrected there.
 - `brick.yaml` gives 19's end of life as 2031-11-13; PostgreSQL says
   2031-11-19.
-- The task feared wave 3 in `model.py`. It is not there.
+- **`pg-definer-path-unpinned` cannot run below 16.** Its planting grants
+  `WITH INHERIT FALSE, SET TRUE` (from 16, there before wave 3) and `SET
+  ON PARAMETER` (from 15, added by it); its check asks `pg_has_role(…,
+  'SET')` (from 16). The first measure missed it. Below 16 `check-psql`
+  connects as `postgres`, which needs neither grant. Read, not run.
+- `README.md`'s list of bricks still says `pgwatch` 0.1.2 and
+  `health-check` 0.1.1; they are 0.1.3 and 0.1.2.
 
 ## Questions for the design
 
@@ -149,11 +174,14 @@ No hot path: the loader runs once per command.
   `main` from the tree of a `dev` commit. What is merged into `main`
   directly is gone at the next publish.
 - **`main` and `dev` parted at v0.6.** A request from a branch of `main`
-  into `dev` would show 2 051 files, 220 879 lines deleted. The same
-  commit carried onto `dev` shows its one file.
+  into `dev` would show 2 091 files, 220 990 lines deleted (from v1.4's
+  `main`, `30ba0add`). The same commit carried onto `dev` shows its one
+  file.
 - `tools/play` refuses the branch `dev` and accepts any other.
 - PostgreSQL's index holds the last three releases of a line (15.18 to
-  15.20 today); GitHub keeps every release.
+  15.20 today); GitHub keeps every release. On 2026-12-23 it serves 19 as
+  `19.0-1` and `19.0-2`. 19's pinned pgaudit and pg_cron, and 13's
+  pinned pg_cron, are each the second of the three builds it keeps.
 
 ## What the analysis cannot see
 

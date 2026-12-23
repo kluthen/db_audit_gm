@@ -1,7 +1,9 @@
 # v1.4.1 — Structural design
 
-Status: **revised, 2026-12-22**, the architect, on the measures of
-[map.md](map.md) (`dev` at `a77d4c7d`). The owner ruled that adding a
+Status: **revised, 2026-12-22; re-read 2026-12-23** against `dev` at
+`59ed2913` (v1.4 released): every ruling and cut stands, two counts
+corrected (3.2, 5.2). The architect, on the measures of
+[map.md](map.md). The owner ruled that adding a
 version upgrades the brick, in the repository, and agreed to the other
 recommendations of the first design. This revision replaces the local
 record. Section 1 says what is agreed and what is still asked.
@@ -107,7 +109,7 @@ additions never touch the same file.
 
 Today any change to a brick's folder raises its version, tests excepted,
 and faults and scenarios name exact versions. For `postgres` that is 30
-faults, 10 scenarios and 35 fixtures, per addition.
+faults, 10 scenarios and 34 fixtures, per addition.
 
 **Proposed: a change that only adds files under `engines/`, or the
 Dockerfile one of them names, does not raise it.** No existing image,
@@ -207,7 +209,7 @@ does their work.
 **Never to `main`**: `publish-main` rebuilds `main` from `dev`, so what
 is merged there disappears at the next publish. Nor straight from the
 clone's branch: `main` and `dev` parted long ago, and the request would
-show 2 051 changed files. The commit is carried onto `dev`:
+show 2 091 changed files. The commit is carried onto `dev`:
 
 ```sh
 git fetch origin dev
