@@ -9,10 +9,11 @@
 # container on the stack's network and from the GM side (docker exec):
 #   - both containers become healthy; postgres_exporter runs as `exporter`;
 #   - pg_up 1, the pg_stat_statements metrics, and every default collector
-#     succeeding on PostgreSQL 19 (pg_scrape_collector_success 1);
-#   - the data source passed as flags (--datasource.uri,
-#     --datasource.pass-file), the user as DATA_SOURCE_USER, no deprecation
-#     warning in the log (postgres_exporter 0.21);
+#     succeeding on the database tried (pg_scrape_collector_success 1);
+#   - the data source passed in the form the image recorded from the
+#     program's --help (flags: --datasource.uri, --datasource.pass-file;
+#     variables: DATA_SOURCE_URI, DATA_SOURCE_PASS_FILE), the user as
+#     DATA_SOURCE_USER, no deprecation warning in the log;
 #   - one data source: with a second database on the server and the
 #     database-scoped collectors on (statio_user_indexes added by the
 #     edit), every series they serve is the database postgres', and the
@@ -51,6 +52,7 @@ STACK=gmtest-pgexp
 . "$HERE/../../../tools/brick-test/lib.sh"
 kit_start "$HERE/.."
 kit_reads postgres
+export KIT_READS_ENGINE             # stack.test.yml: the database's data directory is its engine's
 IMAGE=$GMTEST_IMAGE
 CLIENT_IMAGE=$GMTEST_POSTGRES_IMAGE
 SERVICE=${STACK}_exporter
@@ -118,7 +120,7 @@ printf 'mon%s' "$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$tmp/
 MONPW=$(cat "$tmp/monitoring_password")
 cfg() { docker config create -l "$LABEL" "${STACK}_$1" "$2" >/dev/null; }
 cfg seed_exporter_conf "$HERE/fixtures/exporter.conf"
-cfg seed_postgresql_conf "$PG_FIXTURES/postgresql.conf"
+cfg seed_postgresql_conf "$HERE/fixtures/postgresql.conf"
 cfg seed_pg_hba_conf "$HERE/fixtures/pg_hba.conf"
 cfg envelopes "$PG_FIXTURES/envelopes.conf"
 docker secret create -l "$LABEL" "${STACK}_player_ssh_pubkey" "$tmp/id.pub" >/dev/null
@@ -217,7 +219,7 @@ for n in pg_stat_statements_calls_total pg_stat_statements_seconds_total pg_stat
     [ "$c" -gt 0 ] && pass "$n present with pg_stat_statements preloaded ($c series)" || fail "$n absent"
 done
 info "a pg_stat_statements series: $(printf '%s\n' "$m" | grep -m1 '^pg_stat_statements_calls_total{')"
-# PostgreSQL 19: every collector that ran succeeded, the default ones included
+# On the database tried: every collector that ran succeeded, the default ones included
 defaults=$(gm postgres_exporter --help 2>&1 | tr -s ' \n' ' ' \
     | grep -o 'collector\.[a-z_]* Enable the [a-z_]* collector (default: enabled)' | sed 's/^collector\.\([a-z_]*\) .*/\1/' | sort)
 succ=$(printf '%s\n' "$m" | sed -n 's/^pg_scrape_collector_success{collector="\([a-z_]*\)"} \(.*\)$/\1 \2/p' | sort)
@@ -245,19 +247,40 @@ check "the password is not in postgres_exporter's arguments" sh -c "! docker exe
 # CAP_SYS_PTRACE, which no account in the node has: the GM looks with a
 # privileged exec.
 env_=$(docker exec --privileged "$C" cat "/proc/$pid/environ" | tr '\0' '\n')
-if [ "$(printf '%s\n' "$env_" | cut -d= -f1 | sort | tr '\n' ' ')" = "DATA_SOURCE_USER PATH " ] \
-   && printf '%s\n' "$env_" | grep -qx "DATA_SOURCE_USER=monitoring" && ! printf '%s\n' "$env_" | grep -qF "$MONPW"; then
-    pass "postgres_exporter's environment: DATA_SOURCE_USER and PATH only, no password"
-else
-    fail "postgres_exporter's environment: $(printf '%s\n' "$env_" | cut -d= -f1 | tr '\n' ' ')"
-fi
 args=$(docker exec "$C" cat "/proc/$pid/cmdline" | tr '\0' '\n')
-if printf '%s\n' "$args" | grep -qx -- "--datasource.uri=db:5432/postgres?sslmode=disable" \
-   && printf '%s\n' "$args" | grep -qx -- "--datasource.pass-file=$SECRET" \
-   && ! printf '%s\n' "$args" | grep -q -- '--auto-discover-databases'; then
-    pass "postgres_exporter's arguments: --datasource.uri (the database postgres), --datasource.pass-file=$SECRET, no --auto-discover-databases"
+URI="db:5432/postgres?sslmode=disable"
+# The form the image recorded from its program's --help (the Dockerfile).
+form=$(gm cat /usr/local/lib/gm/exporter-datasource)
+has_env() { printf '%s\n' "$env_" | grep -qx -- "$1"; }
+has_arg() { printf '%s\n' "$args" | grep -qx -- "$1"; }
+case $form in
+flags)
+    env_names="DATA_SOURCE_USER PATH "
+    source_given() { has_arg "--datasource.uri=$URI" && has_arg "--datasource.pass-file=$SECRET"; }
+    ;;
+variables)
+    env_names="DATA_SOURCE_PASS_FILE DATA_SOURCE_URI DATA_SOURCE_USER PATH "
+    source_given() {
+        has_env "DATA_SOURCE_URI=$URI" && has_env "DATA_SOURCE_PASS_FILE=$SECRET" \
+            && ! printf '%s\n' "$args" | grep -q -- '--datasource\.'
+    }
+    ;;
+*)
+    env_names=
+    source_given() { false; }
+    fail "the image records no form of the data source: [$form]"
+    ;;
+esac
+if [ "$(printf '%s\n' "$env_" | cut -d= -f1 | sort | tr '\n' ' ')" = "$env_names" ] \
+   && has_env "DATA_SOURCE_USER=monitoring" && ! printf '%s\n' "$env_" | grep -qF "$MONPW"; then
+    pass "postgres_exporter's environment ($form): $env_names- no password"
 else
-    fail "postgres_exporter's arguments: $(printf '%s\n' "$args" | grep -v -F "$MONPW" | tr '\n' ' ')"
+    fail "postgres_exporter's environment ($form): $(printf '%s\n' "$env_" | cut -d= -f1 | tr '\n' ' ')"
+fi
+if source_given && ! printf '%s\n' "$args" | grep -q -- '--auto-discover-databases'; then
+    pass "postgres_exporter's data source ($form): the database postgres, the password's file $SECRET, no --auto-discover-databases"
+else
+    fail "postgres_exporter's arguments ($form): $(printf '%s\n' "$args" | grep -v -F "$MONPW" | tr '\n' ' ')"
 fi
 if docker service logs "$SERVICE" 2>&1 | grep -q 'DEPRECATED'; then
     fail "the exporter's log warns of a deprecated setting: $(docker service logs "$SERVICE" 2>&1 | grep -m1 DEPRECATED)"
@@ -379,8 +402,9 @@ else
 fi
 check "the image carries queries-functions.yaml, root-owned 0644" \
     sh -c "[ \"\$(docker exec $C stat -c '%a %U:%G' /usr/local/lib/gm/queries-functions.yaml)\" = '644 root:root' ]"
-check "both subtransaction wait events exist in pg_wait_events" \
-    sh -c "[ \"\$(docker exec -i -u postgres $DB psql -X -q -At -d postgres -c \"SELECT count(*) FROM pg_wait_events WHERE name IN ('SubtransSLRU','SubtransBuffer')\")\" = 2 ]"
+# by the server program itself: pg_wait_events, which lists them, is 17's
+check "the database's server knows both subtransaction wait events" \
+    docker exec "$DB" sh -c 'b=$(readlink -f "$(command -v postgres)"); grep -awq SubtransSLRU "$b" && grep -awq SubtransBuffer "$b"'
 check "pg_stat_slru has a subtransaction row" \
     sh -c "[ \"\$(docker exec -i -u postgres $DB psql -X -q -At -d postgres -c \"SELECT count(*) FROM pg_stat_slru WHERE lower(name) IN ('subtransaction','subtrans')\")\" = 1 ]"
 pssh "printf 'FUNCTION_STATS=maybe\n' >> $CONF" >/dev/null 2>&1

@@ -26,7 +26,7 @@
 # (with PyYAML, as gmctl) on the host, and the images built:
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
+#   (postgres-exporter 0.4.0: the command `gmctl fit` prints)
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
 # deltas).
 # Usage: sh tools/tests/fixtures/fixture-lab/run-short-test.sh   (from anywhere)
@@ -38,7 +38,7 @@ GMCTL="python3 $REPO/tools/gmctl"
 PG=lab-short
 INST=s10
 IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.1 127.0.0.1:5000/dbagm/postgres:0.9.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/postgres-exporter:0.4.0"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 started=$(date +%s)

@@ -70,7 +70,7 @@ The story as the players read it: `player/story.md`.
 | `crm` | `scheduler` 0.6.1 | transformer | yes | backend | report-only |
 | `gateway` | `scheduler` 0.6.1 | producer | yes | backend | report-only |
 | `prometheus` | `prometheus` 0.2.4 | monitoring | yes | backend | report-only |
-| `exporter` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.4.0 | monitoring | yes | backend | fixable |
 | `grafana` | `grafana` 0.5.0 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
@@ -394,7 +394,7 @@ No knobs.
 
 #### Node `exporter`
 
-- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
+- **Brick**: `postgres-exporter`, version 0.4.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.

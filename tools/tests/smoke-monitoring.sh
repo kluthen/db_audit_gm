@@ -33,7 +33,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.4 bricks/prometheus
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
+#   (postgres-exporter 0.4.0: the command `gmctl fit` prints)
 #   docker build -t 127.0.0.1:5000/dbagm/grafana:0.5.0 bricks/grafana
 # Host ports 2222 and 8080 must be free (the bastion's published ports).
 # Usage: sh tools/tests/smoke-monitoring.sh        (from anywhere)
@@ -45,7 +45,7 @@ GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke-monitoring
 NODES="bastion db prometheus exporter grafana"
 IMAGES="127.0.0.1:5000/dbagm/postgres:0.9.0 127.0.0.1:5000/dbagm/bastion:0.11.1
-127.0.0.1:5000/dbagm/prometheus:0.2.4 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0
+127.0.0.1:5000/dbagm/prometheus:0.2.4 127.0.0.1:5000/dbagm/postgres-exporter:0.4.0
 127.0.0.1:5000/dbagm/grafana:0.5.0"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
