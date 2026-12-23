@@ -42,11 +42,15 @@ O331) are listed in
 [archive/v1.1/open-questions-resolved.md](archive/v1.1/open-questions-resolved.md)
 (O130 in its README's map only) and mapped in
 [archive/v1.1/README.md](archive/v1.1/README.md#where-it-now-lives).
+Questions resolved by the close of v1.2 (O11, O326–O328, O354, O365 and
+O369–O373) are listed in
+[archive/v1.2/open-questions-resolved.md](archive/v1.2/open-questions-resolved.md)
+(O365 and O369–O372 in its README's map only) and mapped in
+[archive/v1.2/README.md](archive/v1.2/README.md#where-it-now-lives).
 Questions resolved by the close of v1.4 (O336 and O381–O384) are listed
 in [archive/v1.4/open-questions-resolved.md](archive/v1.4/open-questions-resolved.md)
 and mapped in [archive/v1.4/README.md](archive/v1.4/README.md#where-it-now-lives);
-v1.2 and v1.3, released, are not archived yet, and their closed entries
-stay below.
+v1.3, released, is not archived yet, and its closed entry stays below.
 O303 and O313 were never used (O313 reserved on 2026-11-22).
 Take the next number from `doc-ids`; no ID is reused.
 
@@ -56,16 +60,6 @@ v1.0+ (D248).
 
 O298, raised in v0.6's wave 4 and ruled at its G11 (D601), stays open
 until a build touching the clinic loads pgaudit.
-
-O11 (which engine versions first; how upgrade scenarios fit the budget)
-was resolved on 2026-11-24 by D645 and D650, on branch `v1.2-spec`:
-PostgreSQL 13 first, in v1.2, its footprint in the
-[v1.2 master spec](versions/v1.2/master-spec.md) 5.5. D630 was reserved
-on that branch and never used. O326–O328, raised when v1.2 was
-consolidated, were closed the same day by D671–D673. MySQL is later,
-version not set. v1.2's build plan comes after v1.0's release, and
-v1.1 builds first. Provider moves are to be discussed at v1.3 (D677).
-They stay below as closed entries until v1.2 is archived.
 
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
@@ -289,16 +283,6 @@ rest of the procedure, closed by D260.
   its default footprint), as a cloud's parameter limits do. Alternative:
   hold a resize's formulas to the envelope and refuse past it. No v1.1
   scenario is affected. Refs: [v1.1 master spec](versions/v1.1/master-spec.md#68-what-a-resize-does) 6.8.
-- **O354** (**closed**, D773; after v1.1, raised 2026-12-02 from G5,
-  D753; the proposed default taken, built in v1.2's chunk 3) — The
-  scheduler's side of D753. Its `scripts.call` catches the fill's own
-  `FillError` as the script's failure and logs it; v1.1 fails the fill
-  GM-side from that log line, so the brick keeps 0.4.0. Default
-  (proposed): at `scheduler`'s next version the fill re-raises its own
-  refusal, so the line is never written. That version is v1.2's 0.5.0
-  (chunk 3; its gate G6, for the owner). Refs:
-  [v1.2 build plan](versions/v1.2/build-plan.md#gates) G6;
-  [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
 - **O355** (after v1.1, raised 2026-12-02 from G5, D761) — The put-back
   reload and checks judging runs. The starter packs say to move a job's
   time, reload, see it run, then put it back and reload; v0.4's judged
@@ -386,21 +370,9 @@ Raised on 2026-12-06 from the joint release test (build plan
 [release gate](versions/v1.2/build-plan.md#release-gate)); each
 points to its entry in the
 [wave log](versions/v1.2/wave-log.md#release-test-started-2026-12-05-0800-utc).
-O373 was the owner's, closed after the release by D839; O374 to O379
-are for a later version, none holding the release.
+O374 to O379 are for a later version; O373, the owner's, was closed
+after the release (D839).
 
-- **O373** (**closed**, D839: option (a), the window from the planned
-  hand-over, else the first; raised 2026-12-06 from game B) — A
-  change's window counts from the actual first hand-over (D778,
-  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#153-the-downtime-measure)
-  §15.3, §15.4), as the panel does, but brackwater's player texts give
-  it as clock times. Game B was handed over 1 min 47 s late, so an
-  outage the players kept to the story's 14:30 read `in_window: false`
-  (the GM did not penalise). Only `brackwater-cycles-upgrade` gives
-  clock times. Options: (a) count the window from the planned
-  hand-over (recommended by the release test); (b) no clock times in
-  player texts; (c) a tolerance. Refs: wave log, "Release test step 4:
-  game B played".
 - **O374** (later; raised 2026-12-06 from replay 1) —
   `kilnworth-playhouse-standby`'s shop: `bookings.create` takes one seat
   from a random other performance, and `days.close` totals the UTC day,
@@ -435,22 +407,6 @@ are for a later version, none holding the release.
   700) was left on the host after teardown. Default (proposed): teardown
   (or the GM's skill) removes any temporary copy it made. Refs: wave
   log, "Release test step 5: the short replays".
-
-## v1.2: closed, kept until v1.2 is archived
-
-Raised when v1.2 was consolidated (D656) and closed the same day; kept
-here as closed entries, as v0.7 kept O299, until v1.2's archive.
-
-- **O326** (closed by D671; placed by D677) — Provider moves in v1.2?
-  Out until the fictional cloud exists. That condition is met by v1.1,
-  Fogbank Cloud (branch `v1.1-fogbank-spec`), and the owner placed
-  provider moves for discussion at v1.3. Refs:
-  [versions/v1.2/README.md](versions/v1.2/README.md#questions-raised-and-closed-in-v12).
-- **O327** (closed by D672) — MySQL in v1.2? A later version, not set;
-  its migration-tool prototype may run earlier as research.
-- **O328** (closed by D673) — When does v1.2's build start? After the
-  master spec's approval and v1.0's release. v1.0 is released, and v1.1
-  builds first. The plan waits for the owner's word on timing.
 
 ## v1.3: provider moves
 
