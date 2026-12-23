@@ -172,7 +172,12 @@ wave 4 gate (G5) ──> release gate
 
 ### Chunk 1 — Probes: what the design has not tried
 
-Status: planned
+Status: merged (w1, 74f6252c)
+Record: c43154fc; results in `grounding.md`, "What chunk 1's probes
+found". Exporter 0.20.1 does not build (no `--datasource.*` flags before
+0.21: chunk 6); pgwatch 4.2.0 fails 11 of 75 checks (sink serves each
+measurement once, extra labels: chunks 10, 8); conditions for chunks 4,
+9, 14. Sent to the architect and spec-writer before chunk 4.
 Wave: 1
 Owner: builder
 Depends on: G1, G2

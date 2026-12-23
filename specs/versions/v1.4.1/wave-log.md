@@ -51,3 +51,21 @@ The driver's execution record for [build-plan.md](build-plan.md).
   test); chunks 9 and 11 get the guard in their Done when. No owner
   question (enforces the approved rule). Kit fix dispatched to a
   `coding-executor` on branch `v1.4.1-c2fix-kit`, before the wave gate.
+- **Chunk 1 merged** 74f6252c (c43154fc), probes run at 0e037d6f;
+  results in `grounding.md`. Hold: point 2 with conditions (the version
+  files must be joined in all three readers of `brick.yaml`:
+  `check_brick_dir`, `find_definition`, `catalogue._read`), point 3
+  (123 PASS from a published tree), Prometheus 3.13.7 (132 PASS), point
+  5 (13-to-19), point 6 (13's 11 settings reproduced), the definer fault
+  on 13 with a second form (planted exit 1, pinned 0, broken 1; session
+  `postgres`). **Fail**: postgres_exporter 0.20.1 does not build (no
+  `--datasource.uri`/`--datasource.pass-file` before 0.21; variables give
+  121 of 123) — chunk 6, touches G4; pgwatch 4.2.0 starts but fails 11
+  of 75 (Prometheus sink serves each measurement once; extra labels break
+  `gm-restart-pgwatch`'s match) — chunks 10, 8. `check-psql`'s
+  statements show on 13 in `pg_stat_statements`, point at no fault;
+  chunk 9 should still hide them. One short `docker run` (`--help`, no
+  network) ran without the lock. Figures: 1 agent, 93 tool calls, 12.0M
+  tokens in / 62k out, max context 250k, $2.42.
+- Results sent to the architect (structural verdict), then spec-writer
+  (plan), before chunk 4 starts.
