@@ -181,3 +181,7 @@ The driver's execution record for [build-plan.md](build-plan.md).
   check); G4 (the owner's stop after wave 2; its text carries the two
   owner notes). Wave 2 (chunks 5, 6, 7, 8) needs capture W2 written by
   spec-writer at its start, as W1 was.
+- **Merged into `dev`** 2026-12-23 as 6a33b0d9, on the owner's word
+  ("ok"). Not pushed. Wave worktree and branches `v1.4.1-w1`,
+  `v1.4.1-c2-test-kit`, `v1.4.1-c3-engines`, `v1.4.1-c4-engine-files`,
+  `v1.4.1-c2fix-kit` removed. Wave 2 starts in a fresh session.

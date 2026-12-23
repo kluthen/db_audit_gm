@@ -57,7 +57,7 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
-| 1 | 1, 2, 3, 4 | G1, G2 | gated 2026-12-23 (561fb966); merge on the owner's word |
+| 1 | 1, 2, 3, 4 | G1, G2 | merged into `dev` 2026-12-23 (6a33b0d9) |
 | 2 | 5, 6, 7, 8 | wave 1; its gate is followed by G4 | planned |
 | 3 | 9, 10, 11 | wave 2, G4 | planned |
 | 4 | 12, 13, 14, 15, 16 | wave 3; its gate holds G5 | planned |
