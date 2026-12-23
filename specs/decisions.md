@@ -30,6 +30,9 @@ README:
 - D545–D547, D549–D577 and D603–D615 (v0.7), one file per range in
   [archive/v0.7/](archive/v0.7/README.md#archived-files), mapped in
   [archive/v0.7/README.md](archive/v0.7/README.md#where-it-now-lives).
+- D616–D624, D674–D676 and D838 (v1.0), one file per range in
+  [archive/v1.0/](archive/v1.0/README.md#archived-files), mapped in
+  [archive/v1.0/README.md](archive/v1.0/README.md#where-it-now-lives).
 - D734, D736–D739, D756–D758, D885–D892, D900–D903, D905–D914,
   D916–D917 and D939–D944 (v1.4), one file per range in
   [archive/v1.4/](archive/v1.4/README.md#archived-files), mapped in
@@ -41,20 +44,13 @@ D232 and D259 (v0.4); D337, D341, D359, D371, D392, D429, D430 and D470
 close, unused at its archive); D526 (reserved during v0.6's wave 2,
 never used), D531 and D579 (reserved during v0.6's build, never used).
 The live entries below: D601, v0.6's last, kept live until what it
-rules is done: O298 (O299 done, D613; ISS-009 resolved, D618); D616
-and D617, v0.7's release, written after v0.7's archive (whose files
-stay verbatim); D618 to D620, ISS-009's fix before the junior week;
-D621 to D624, the junior week as a v1.0 gating candidate and the
-owner's first answers on it; D674 to D676, v1.0's release, the
-bastion's open access and the game assistant's revision; all archived
-with the next milestone, v1.0's, after the junior week. D625 to D643
+rules is done: O298 (O299 done, D613; ISS-009 resolved, D618). D625 to D643
 and D678, Fogbank Cloud: placed in v1.0, then made v1.1, its own
 version (D643), its rulings and its approval; D644 to D673 and D677,
 v1.2's rulings and approval, and D766 to D772, its re-reading against
 v1.1 as built; each kept live until its version's archive. D837 was
-reserved at the joint release test's step 6 and never used. D838,
-v1.0's gating list dropped, goes with v1.0's archive; D839, a change's
-window, with v1.2's; D840 to D884, v1.3's, with v1.3's. D735, the
+reserved at the joint release test's step 6 and never used. D839, a change's
+window, goes with v1.2's archive; D840 to D884, v1.3's, with v1.3's. D735, the
 roadmap's v1.5, D740 to D750 and D759, its rulings and v1.6's, live
 until their versions' archives, with D946, their approval; D904,
 `vet-noshow-calls`, outside any version; D915 and D918 to D938, v1.4.1's, live until its
@@ -70,59 +66,6 @@ Take the next number from `doc-ids`; no ID is reused.
   build), O299 ruled (the owner amends his grid, the copy refreshed);
   ISS-009 fixed in v0.7. Now in: [open-questions.md](open-questions.md) O298, O299;
   [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md); [release notes](versions/v0.6/README.md#release-notes).
-- **D616 (2026-11-22, the owner, "Publish and push"): v0.7 released.**
-  The first `publish-main` run, from `dev` `1463c44`, made `main`
-  `530ca24`, the first game-mode `main`, and it was pushed (a
-  fast-forward carrying v0.6's unpushed commits, D575): the release
-  gate's item 5 done, master spec 11 item 6 met. Now in:
-  [v0.7 page](versions/v0.7/README.md#release-gate-results) item 5;
-  [wave log](versions/v0.7/wave-log.md#first-publish--2026-11-22).
-- **D617 (2026-11-22, the owner): ISS-009 targets v0.8,** no v0.7 chunk
-  having built it; amends D601's placement, which stays live until O298
-  and ISS-009 are done. Now in:
-  [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md) "Target".
-- **D618 (2026-11-22, the owner): "fix ISS-009 before the junior
-  week",** overriding D617's v0.8 target. A read-only sweep found 20
-  gaps; the top 10 and two one-liners were fixed (merge `8996615`), the
-  rest is ISS-010, target v0.8. D601 now stays live for O298 alone. Now in:
-  [ISS-009](../issues/ISS-009_20261120_scenario_document_template_gaps.md) "Target", "Status";
-  [ISS-010](../issues/ISS-010_20261122_scenario_document_template_remaining_gaps.md).
-- **D619 (2026-11-22, the driver, under the owner's delegation, "I'll
-  bow to your recommendations"): the scenario document's fifth read
-  exception,** a scheduler node's seed `jobs.yaml`, its `schedule.yaml`'s
-  shapes and keys, a non-database node's crontab; their jobs listed
-  under the node. The fourth (fault definitions) also gives the aging
-  minimum and `option_absent`. Now in:
-  [scenario-document](../.claude/skills/scenario-document/SKILL.md) "Generating it" step 2;
-  [formats.md](formats.md#what-a-scenario-must-contain) "The scenario document".
-- **D620 (2026-11-22, the driver): a scenario's weekday dependence is
-  derived** from the schedulers' `schedule.yaml` `days:`, no new format
-  key: section 1's "Weekdays" row, which game-master-setup's "Real
-  aging" points to. Now in:
-  [template](../.claude/skills/scenario-document/template.md) section 1;
-  [game-master-setup](../.claude/skills/game-master-setup/SKILL.md#setup) "Real aging";
-  [formats.md](formats.md#what-a-scenario-must-contain).
-- **D621 (2026-11-22, the owner): "this week junior sessions will
-  probably be used to gate the v1.0".** The junior week (2026-11-23 to
-  27) is a candidate v1.0 gating run for the items it can reach,
-  observed unprimed, judged after; the rest stays for a separate
-  session. "Probably": the gate itself is still set when v1.0's gate is
-  planned. Now in: [gating-junior-week.md](versions/v1.0/gating-junior-week.md);
-  [open-questions.md](open-questions.md#v10-gating-the-junior-week) O306–O312.
-- **D622 (2026-11-22, the owner, "Nothing to age, fine"): Monday is
-  static,** closing O309; the first real aging is Tuesday's, started
-  Monday evening. Now in:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#2-the-week-at-a-glance) 2.
-- **D623 (2026-11-22, the owner, "Yes, no root read"): the passive
-  sampler runs, with no `pg_wal` read and no sudoers change,** closing
-  O308; built by the driver, first sample 14:57. `pg_wal` per database
-  is unmeasured this week. Now in:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#5-the-passive-sampler) 5.
-- **D624 (2026-11-22, the owner, "I'll make them"): the owner makes the
-  deliberate requests of 4.2,** as initiator or from an extra player
-  seat, at most two a day, none in the last 30 minutes, no tell
-  reported on purpose; no player briefed. Closes O307. Now in:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#42-the-deliberate-requests-by-day) 4.2.
 - **D625 (2026-11-24, the owner, "ok yes we should build this. and
   prepare a simple example scenario"; "this will be bundled into v1.0
   once this week is done"): Fogbank Cloud is built in v1.0, after the
@@ -332,34 +275,6 @@ Take the next number from `doc-ids`; no ID is reused.
   build plan is written after the master spec's approval and after
   v1.0's release;** nothing of v1.1 assumed. Closes O328. Now in:
   [versions/v1.2/README.md](versions/v1.2/README.md) (gates).
-- **D674 (2026-11-24, the owner, "ok we will tag v1.0 and we will
-  begin working on v1.1"): v1.0 released on the owner's word,** tag
-  `v1.0` on `main` `2a310a4`, published from `dev` `1dae627`: v0.1 to
-  v0.7, plus D675 and D676. It had no master spec, build plan or gate of
-  its own: its unrun gating checks and the junior week's unjudged rows
-  are carried to v1.1's release gate, not waived; the week runs to
-  Friday, judged after it against that gate; v1.0's archive follows the
-  week. Now in: [v1.0 page](versions/v1.0/README.md#release-notes);
-  [roadmap](versions/README.md#v10-gating).
-- **D675 (2026-11-23, the owner, after the junior week's first game:
-  "no passwords should be required to access it, be it through ssh or
-  web", "ONLY about the bastion access"): the bastion's open access,**
-  `bastion` 0.8.0 (`d467c23`): SSH by OpenSSH's `none` method (an empty
-  password, `PermitEmptyPasswords yes`, `UsePAM no`), the web front with
-  no login, `player_password` gone; the home opens on
-  `<section id="access">`, every credential the players' tools need;
-  `AUDIT_WRITE` for terminal sessions. Now in:
-  [planes-and-access.md](planes-and-access.md#credentials-and-the-way-in-d31);
-  [v1.0 page](versions/v1.0/README.md#access-at-the-release); O329.
-- **D676 (2026-11-23, the owner: the assistant "too forthcoming with
-  its analysis results, have it tone down a bit"): the game assistant
-  reads the bastion directly and coaches with less of its own
-  analysis** (`cfb9a70`, both dialects): one read-only `ssh` command at
-  a time as `player`, the shared socket optional, never the web front;
-  it asks first, teaches how to read an output, adds at most one
-  unasked pointer, and leaves what the player hasn't raised to them.
-  Now in: [planes-and-access.md](planes-and-access.md#the-game-assistant-from-v07);
-  [v1.0 page](versions/v1.0/README.md#access-at-the-release).
 - **D677 (2026-11-24, the owner, "we will keep it as approved, moving
   provier will discussed at v1.3"): v1.2's scope stays as approved;
   provider moves are to be discussed at v1.3,** O326's condition being
@@ -1254,14 +1169,6 @@ Take the next number from `doc-ids`; no ID is reused.
   cover a deliberate EOL engine): yes, within D648's internal class;
   its limits are spec-writer's reading. Now in:
   [master spec](versions/v1.2/master-spec.md#10-security) 10.
-- **D838 (2026-12-07, the owner, "drop the v1.0 gating list"): v1.0's
-  gating list dropped; no later gate owes it.** The stance check-list,
-  the two-host sessions, v0.4's rehearsal, the long-running tests
-  (D311–D314, v0.6's and v0.7's additions) and OpenCode's live rerun,
-  carried to v1.1's release gate by D674 and not run there, with the
-  junior week's gating rows. Amends D674's carry. Closes O305, O306 and
-  O310–O312; O232, O249 and O270 stay open on their own triggers. Now
-  in: [roadmap](versions/README.md#v10-gating); [v1.1's notes](versions/v1.1/README.md#known-limits).
 - **D839 (2026-12-07, the owner, accepting the recommendation on O373):
   a change's `constraints.window` counts from the planned hand-over
   fixed at render (`timeline.planned_handover`), else the first

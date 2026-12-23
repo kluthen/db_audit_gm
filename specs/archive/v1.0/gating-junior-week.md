@@ -1,3 +1,5 @@
+> **Archived 2026-12-23.** V1.0's gating list was dropped on 2026-12-07 (D838), so this plan is never judged. Live summary: [v1.0 page](../../versions/v1.0/README.md). Relative links were written from `specs/versions/v1.0/`: `junior-week-notes.md` and `README.md` are in `../../versions/v1.0/`, and `../` is `../../versions/`.
+
 # v1.0 gating: the junior week (2026-11-23 to 27)
 
 **Dropped on 2026-12-07** (D838, the owner: "drop the v1.0 gating
@@ -304,4 +306,4 @@ deliberate requests from Monday's session on (D624).
 ## 9. Open questions
 
 O306, O310, O311 and O312, in
-[open-questions.md](../../open-questions.md#v10-gating-the-junior-week).
+[open-questions.md](../../archive/v1.0/open-questions-resolved.md#v10-gating-the-junior-week).
