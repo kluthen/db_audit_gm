@@ -27,7 +27,7 @@ x-pg: &pg
 
 services:
   health:
-    image: 127.0.0.1:5000/dbagm/health-check:0.1.1
+    image: 127.0.0.1:5000/dbagm/health-check:0.1.2
     hostname: health
     read_only: true
     cap_drop: [ALL]

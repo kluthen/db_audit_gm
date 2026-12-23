@@ -57,11 +57,11 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
-#   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
-#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.3 bricks/prometheus
+#   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.3 bricks/pgbouncer
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.4 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
 # Host ports 2222 and 8080 free. Run it under the host lock and the sleep
 # inhibitor (build plan, workflow deltas):
@@ -73,9 +73,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=fill-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.0 127.0.0.1:5000/dbagm/postgres:0.9.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 127.0.0.1:5000/dbagm/scheduler:0.6.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/prometheus:0.2.3 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.1 127.0.0.1:5000/dbagm/postgres:0.9.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/pgbouncer:0.1.3 127.0.0.1:5000/dbagm/scheduler:0.6.1"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/prometheus:0.2.4 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"

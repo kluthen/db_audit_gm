@@ -181,7 +181,7 @@ rest for later versions.
 | Fault (0.1.0) | Family | What is planted | Also `applies_to` |
 |---|---|---|---|
 | `pg-definer-path-unpinned` | `security` | the shop's `SECURITY DEFINER` function `order_customs_status(integer)` loses its pinned `search_path`, `PUBLIC` gets `CREATE` on `public` (and `TEMPORARY` on the database, restating the default) | a self-hosted node and a `managed-db` server alike |
-| `pg-etl-swallowed-exceptions` | `data-integrity` | `rpt.load_product_sales()` swallows each line's error (`WHEN OTHERS THEN NULL`) and lines it cannot publish are landed in `stg.order_lines` | `scheduler` 0.6.0, the runner, where its check runs; `purposes: [shop-sales-reporting]`; self-hosted |
+| `pg-etl-swallowed-exceptions` | `data-integrity` | `rpt.load_product_sales()` swallows each line's error (`WHEN OTHERS THEN NULL`) and lines it cannot publish are landed in `stg.order_lines` | `scheduler` 0.6.1, the runner, where its check runs; `purposes: [shop-sales-reporting]`; self-hosted |
 
 Parameters, with their defaults:
 

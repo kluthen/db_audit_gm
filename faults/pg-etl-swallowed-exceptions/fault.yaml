@@ -24,7 +24,7 @@ applies_to:
       versions: ["0.9.0"]
       engines: ">=19"               # the plpgsql option runs on 19 only (master spec 5.2)
     - id: scheduler                 # the runner: the sealed check runs there, on its log
-      versions: ["0.6.0"]
+      versions: ["0.6.0", "0.6.1"]
   purposes: [shop-sales-reporting]
   preconditions:
     - >-

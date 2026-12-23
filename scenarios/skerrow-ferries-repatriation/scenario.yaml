@@ -107,7 +107,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.11.0               # the console, the fogbank CLI and its replication requests
+      version: 0.11.1               # the console, the fogbank CLI and its replication requests
     description: The integrator's jump host, where the staff open the Fogbank console.
     role: bastion
     stateful: true
@@ -256,7 +256,7 @@ nodes:
   - name: booking-app
     brick:
       id: scheduler
-      version: 0.6.0
+      version: 0.6.1
     description: The web booking application, the vendor's code on a Fogbank server, staying there.
     role: producer
     stateful: true
@@ -279,7 +279,7 @@ nodes:
   - name: prometheus
     brick:
       id: prometheus
-      version: 0.2.3
+      version: 0.2.4
     description: The office's Prometheus, set up after last month's audit, scraping the PostgreSQL exporter.
     role: monitoring
     stateful: true

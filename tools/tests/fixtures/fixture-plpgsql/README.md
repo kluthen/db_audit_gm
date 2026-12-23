@@ -71,15 +71,15 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
+| `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `db` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
-| `producer` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
-| `bi` | `scheduler` 0.6.0 | transformer | yes | backend | report-only |
-| `consumer` | `scheduler` 0.6.0 | consumer | yes | backend | report-only |
+| `producer` | `scheduler` 0.6.1 | producer | yes | backend | report-only |
+| `bi` | `scheduler` 0.6.1 | transformer | yes | backend | report-only |
+| `consumer` | `scheduler` 0.6.1 | consumer | yes | backend | report-only |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.11.0 (pinned).
+- **Brick**: `bastion`, version 0.11.1 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The players' way in, with the control panel.
@@ -178,7 +178,7 @@ Data, restored from `data/db.sql`:
 
 #### Node `producer`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The web shop's application.
@@ -209,7 +209,7 @@ No knobs.
 
 #### Node `bi`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The BI agency's transformer: the sales roll-ups and
@@ -242,7 +242,7 @@ No knobs.
 
 #### Node `consumer`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: consumer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The back office's dashboards.

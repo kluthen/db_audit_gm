@@ -153,7 +153,7 @@ class TestMerge(ComposeCopyTest):
         for node in ("core-api", "partners-api"):
             self.assertIn("endpoints", self.output(node, "api.yaml"))
         self.assertEqual(compose._target_nodes({"nodes": [
-            {"name": "a", "brick": {"id": "api", "version": "0.1.1"}},
+            {"name": "a", "brick": {"id": "api", "version": "0.1.2"}},
             {"name": "s", "brick": {"id": model.SCHEDULER_BRICK, "version": "0.4.0"}},
             {"name": "p", "brick": {"id": "postgres", "version": "0.6.0"}},
             {"name": "x", "brick": {"version": "0.1.0"}}, {"name": "y"}]}),
@@ -692,7 +692,7 @@ class TestOwnersAlone(OwnersAloneCase):
 
     def test_a_node_of_another_brick(self):
         self.scenario_yaml(lambda d: self.node(d, "partners-backend").update(
-            brick={"id": "api", "version": "0.1.1"}))
+            brick={"id": "api", "version": "0.1.2"}))
         self.assertIn("scenario.yaml: nodes[partners-backend]: brick api, not scheduler: the "
                       f"owners' route ({OWNERS_ROUTE}) goes onto the partners' shared nodes",
                       self.refused())

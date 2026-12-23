@@ -27,7 +27,7 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the image built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion
 # Run it under the host lock (build plan, workflow deltas).
 # Usage: sh tools/tests/fixtures/fixture-clinic-front/run-short-test.sh   (from anywhere)
 set -eu
@@ -37,7 +37,7 @@ REPO=$(cd "$HERE/../../../.." && pwd)
 cd "$REPO"                          # the helpers below import tools.gm
 GMCTL="python3 $REPO/tools/gmctl"
 PG=clinic-front-short
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.1"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 DOCS="readme:README.md data-policy:data-policy.md issues:issues.md story:story.md"

@@ -93,7 +93,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.11.0
+      version: 0.11.1
     role: bastion
     stateful: true
     networks: [backend]
@@ -172,7 +172,7 @@ nodes:
   - name: producer
     brick:
       id: scheduler
-      version: 0.6.0
+      version: 0.6.1
     role: producer
     stateful: true
     networks: [backend]

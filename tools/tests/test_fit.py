@@ -43,7 +43,7 @@ POSTGRES_BUILD = (f"-t {POSTGRES} -t 127.0.0.1:5000/dbagm/postgres:0.9.0-pg19 "
                   "--build-arg PG_CLUU_PACKAGE=5.0-1.pgdg13+1 "
                   "--build-arg PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 "
                   "--build-arg PLPGSQL_CHECK_PACKAGE=2.12.1-1.pgdg13+1 bricks/postgres")
-BASTION = "127.0.0.1:5000/dbagm/bastion:0.11.0"
+BASTION = "127.0.0.1:5000/dbagm/bastion:0.11.1"
 M = 1024 ** 2
 # the fixture's two images on the default fake engine: the shared base once
 FIXTURE_IMAGES = BASE_LAYER[1] + 2 * OWN_LAYER_SIZE         # 278M
@@ -300,11 +300,11 @@ class TestEngineImages(unittest.TestCase):
         shutil.copytree(model.REPO_ROOT / "bricks" / "pgbouncer", tmp / "bricks" / "pgbouncer")
         path = tmp / "bricks" / "pgbouncer" / "brick.yaml"
         self.assertEqual(model.check_brick_dir(path.parent, label_base=tmp), [])
-        path.write_text(path.read_text().replace("dbagm/pgbouncer:0.1.2",
-                                                 "dbagm/pgbouncer:0.1.1"))
+        path.write_text(path.read_text().replace("dbagm/pgbouncer:0.1.3",
+                                                 "dbagm/pgbouncer:0.1.2"))
         self.assertEqual(model.check_brick_dir(path.parent, label_base=tmp),
                          ["bricks/pgbouncer/brick.yaml: image: 127.0.0.1:5000/dbagm/pgbouncer:"
-                          "0.1.1's tag is not the brick's version 0.1.2 (capture W1 §2.1)"])
+                          "0.1.2's tag is not the brick's version 0.1.3 (capture W1 §2.1)"])
 
 
 class TestFit(ScenarioCopyTest):

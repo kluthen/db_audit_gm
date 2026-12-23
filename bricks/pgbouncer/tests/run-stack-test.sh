@@ -43,7 +43,7 @@
 #
 # Needs: a swarm manager (docker swarm init), the images built locally (the
 # postgres image is also the test client: it has ssh and psql):
-#   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
+#   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.3 bricks/pgbouncer
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
 # On the build host, run it under the docker lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/pgbouncer/tests/run-stack-test.sh
@@ -51,7 +51,7 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=gmtest-pgb
-IMAGE=127.0.0.1:5000/dbagm/pgbouncer:0.1.2
+IMAGE=127.0.0.1:5000/dbagm/pgbouncer:0.1.3
 DB_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
 CLIENT_IMAGE=$DB_IMAGE
 SERVICE=${STACK}_pooler
@@ -220,7 +220,7 @@ reloads_logged() { gm grep -c 'RELOAD command issued' "$LOG"; }
 u=$(gm ps -o user= -C pgbouncer | sort -u | tr -d ' ')
 [ "$u" = pgbouncer ] && pass "PgBouncer runs as pgbouncer" || fail "PgBouncer process user: [$u]"
 v=$(adm 'SHOW VERSION')
-case $v in "PgBouncer 1.26.1"*) pass "PGDG's PgBouncer ($v)" ;; *) fail "version: $v" ;; esac
+case $v in "PgBouncer 1.26.2"*) pass "PGDG's PgBouncer ($v)" ;; *) fail "version: $v" ;; esac
 
 # --- SSH and sudo ------------------------------------------------------------
 u=$(pssh id -un 2>&1 || true)
@@ -542,6 +542,14 @@ if resolves db; then fail "db still resolves with db scaled to 0"; else pass "db
 n0=$(loglines)
 old=$C
 docker service update --force --detach "$SERVICE" >/dev/null 2>&1
+# db is scaled back up as soon as swarm has created the new pooler's container,
+# not once the pooler runs: swarm alone takes up to some 25 s to bring a task
+# up, so a later scale can miss the pooler's 30 s bound.
+i=0
+while [ "$i" -lt 120 ] && ! docker ps -aq -f "label=com.docker.swarm.service.name=$SERVICE" -f status=created -f status=running |
+    grep -qv "^$old"; do sleep 0.5; i=$((i + 1)); done
+docker service scale -d "$DB_SERVICE=1" >/dev/null 2>&1
+t0=$(date +%s)
 if C2=$(next_container "$old"); then C=$C2; else fail "no new pooler container"; fi
 if l=$(run_line 'waiting up to' 30); then
     pass "the new pooler waits for db before starting PgBouncer ($l)"
@@ -551,8 +559,6 @@ fi
 r=$(app_query); rc=$?
 [ "$rc" -ne 0 ] && pass "a client during the wait gets no pooler: not healthy, so not in the swarm's DNS yet ($(printf '%s' "$r" | tail -n 1 | cut -c1-100))" \
     || fail "a client during the wait: $r"
-docker service scale -d "$DB_SERVICE=1" >/dev/null 2>&1
-t0=$(date +%s)
 if l=$(run_line 'hosts resolve after' 45); then
     pass "db resolves once scaled back up, PgBouncer started ($l)"
 else

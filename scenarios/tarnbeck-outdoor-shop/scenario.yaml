@@ -49,7 +49,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.11.0
+      version: 0.11.1
     role: bastion
     stateful: true
     networks: [backend]
@@ -157,7 +157,7 @@ nodes:
   - name: pooler
     brick:
       id: pgbouncer
-      version: 0.1.2
+      version: 0.1.3
     role: pooler
     stateful: true
     networks: [backend]
@@ -194,7 +194,7 @@ nodes:
   - name: producer
     brick:
       id: scheduler
-      version: 0.6.0
+      version: 0.6.1
     role: producer
     stateful: true
     networks: [backend]
@@ -222,7 +222,7 @@ nodes:
   - name: consumer
     brick:
       id: scheduler
-      version: 0.6.0
+      version: 0.6.1
     role: consumer
     stateful: true
     networks: [backend]
@@ -248,7 +248,7 @@ nodes:
   - name: prometheus
     brick:
       id: prometheus
-      version: 0.2.3
+      version: 0.2.4
     role: monitoring
     stateful: true
     networks: [backend]

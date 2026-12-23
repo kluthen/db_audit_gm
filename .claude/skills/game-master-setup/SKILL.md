@@ -192,7 +192,7 @@ players should not be watching it.
   7. **The module's faults** are picked like any other; their `gm.md`
      says what each needs. For `pg-etl-swallowed-exceptions`: the
      instance sits on the target's node, `node` names that node,
-     `database` the target database, `runner` the `scheduler` 0.6.0 node
+     `database` the target database, `runner` the `scheduler` 0.6.1 node
      with the job, and the target node's `pg_hba.conf` has `host all
      gm_check samenet scram-sha-256`.
 - **The exporter's database and function statistics** (every scenario

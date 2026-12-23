@@ -82,16 +82,16 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
+| `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `bookings` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
 | `bookings-home` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
-| `booking-app` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
-| `prometheus` | `prometheus` 0.2.3 | monitoring | yes | backend | report-only |
+| `booking-app` | `scheduler` 0.6.1 | producer | yes | backend | report-only |
+| `prometheus` | `prometheus` 0.2.4 | monitoring | yes | backend | report-only |
 | `exporter` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.11.0 (pinned).
+- **Brick**: `bastion`, version 0.11.1 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The integrator's jump host, where the staff open the
@@ -210,7 +210,7 @@ Knobs (initial value as seeded; envelope as the validator enforces it):
 
 #### Node `booking-app`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The web booking application, the vendor's code on a
@@ -241,7 +241,7 @@ No knobs.
 
 #### Node `prometheus`
 
-- **Brick**: `prometheus`, version 0.2.3 (pinned).
+- **Brick**: `prometheus`, version 0.2.4 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The office's Prometheus, set up after last month's

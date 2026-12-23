@@ -3,7 +3,7 @@
 # Generic image: no scenario content. The seed pgbouncer.ini (databases,
 # pool sizes, pool mode), the lookup role's password and the envelope file
 # arrive at run time at the fixed paths declared in brick.yaml.
-# Build:  docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2 bricks/pgbouncer
+# Build:  docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.3 bricks/pgbouncer
 # Architecture: x86_64 only (the s6-overlay archive below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -22,8 +22,9 @@ FROM debian:13-slim
 ARG S6_OVERLAY_VERSION=3.2.3.2
 # PGDG's package, pinned (D177: Debian 13's 1.24.1 has open CVEs with no
 # trixie fix); the build fails on another upstream version.
-ARG PGBOUNCER_VERSION=1.26.1
-ARG PGBOUNCER_PACKAGE=1.26.1-1.pgdg13+1
+# 1.26.2: PgBouncer's security release (10 CVEs), pinned in 0.1.3.
+ARG PGBOUNCER_VERSION=1.26.2
+ARG PGBOUNCER_PACKAGE=1.26.2-1.pgdg13+1
 # zlib1g, named in the install below (v0.6 spec D588): debian:13-slim ships
 # +b1, and DSA-6613-1's fix is in trixie-security
 # only, so naming it upgrades it; the build fails below this floor.

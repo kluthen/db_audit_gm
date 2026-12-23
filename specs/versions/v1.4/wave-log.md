@@ -624,3 +624,127 @@ Run by a coding-executor (rotated at ~100 calls); its queue
   cleanup." ISS-024 to ISS-026 deferred to the next version (plan's
   tolerated-issues row and the issues' change logs updated). Wave 3
   merged into `dev` and pushed; worktree and branches removed.
+
+## Release gate `v1.4-rg` (from dev 07219326)
+
+Owner's word (2026-12-22): run the release gate in this session, then
+`publish-main`, the push, the tag `v1.4` and the milestone archive
+once it passes (G6's word given ahead: "you may merge and push and
+publish. archive what's needed and cleanup").
+
+### Steps 1 and 2: green (2026-12-22 16:03Z to 2026-12-23 00:05Z, armenelos)
+
+- **Step 1, rebuild** (coding-executor): 12 pins built `--pull
+  --no-cache`, rc 0: api 0.1.1, bastion 0.11.0, grafana 0.5.0,
+  health-check 0.1.1, pgbouncer 0.1.2, pgwatch 0.1.2,
+  postgres-exporter 0.3.0, prometheus 0.2.3, scheduler 0.6.0, postgres
+  0.9.0 on 19, 13 and the 13-19 pair. Base
+  `debian:13-slim@sha256:faa19aad…` (newer than v1.3's). libssl3t64
+  3.5.10-1~deb13u1 everywhere, openssl the same where installed: none
+  below the D818 floor. plpgsql_check 2.12.1-1.pgdg13+1 on 19 only.
+  Package moves: libzstd1, passwd/login.defs, sudo in all 12; libc6
+  deb13u6 in the 9 non-postgres images. Upgradable: PGDG only
+  (pgbouncer 1.26.2-1 against the pinned 1.26.1-1, sent to
+  security-advisor to vet). Security-advisor's post-change check
+  dispatched.
+- **Step 2, the checks**, all rc 0: unit 2448 OK (25 skipped, 894 s);
+  scheduler 145; `sh -n` 467, `perl -c` 23, `py_compile` 530, 0
+  errors; brick stacks api 89, bastion 376, grafana 139, health-check
+  97, pgbouncer 121 (after the fix below), pgwatch 74,
+  postgres-exporter 123, prometheus 132, scheduler 239, postgres
+  19/13/pair 507/380/382; module-faults 28; managed 124, provider 37,
+  request 29; panel 42 (press median 4829 ms); smoke 19/19;
+  smoke-monitoring 43/43; fault-engines 19 and 13 in three runs each
+  (26 each; engine 13's archive-scope run took 33 min, over the 30-min
+  bound, as at every gate); provider-faults 31; smoke-fake-aging 64/0.
+- **Fix** 9ac15887: `bricks/pgbouncer/tests/run-stack-test.sh` scales
+  `db` back up as soon as swarm creates the new pooler's container (it
+  failed 4 times: swarm took 6–27 s to scale a service 0→1 on this
+  host, so `db` came back after the pooler's 30 s bound). Test only;
+  121/121 after, margin about 4 s.
+- **Master spec 17**, items 1–8 and 10 met (evidence in the
+  executor's report: unit suite, stack tests, module-faults, G5);
+  item 9 waits for security-advisor's `.tech` update; item 7 also on
+  step 3.
+- **For the owner:** seven images (api, bastion, health-check,
+  pgbouncer, pgwatch, prometheus, scheduler) keep tags released in
+  v1.3 while their package lists changed; `.tech`'s 2026-11-10 ruling
+  asks for the next patch version. Sent to security-advisor for a
+  recommendation.
+- **Security-advisor's post-change check** (96e4f05f, b08ef43e on
+  `.tech`): NEEDS-HUMAN-DECISION. Images clean against the floor; the
+  three Debian-updates acceptances closed (fixes now in). Open for the
+  owner (G6's list): CVE-2026-120664 (OpenSSL, Low, new 2026-12-22:
+  accept recommended); pgbouncer 1.26.2 is a security release (10
+  CVEs, 1.26.1 affected: fix now recommended, pin bump as brick 0.1.3);
+  six nginx CVEs, curl and Python CVE-2026-147483 (no trixie fix:
+  accept recommended); eight Go findings in grafana, prometheus,
+  pgwatch, postgres-exporter (accept until the next brick bump
+  recommended); D445 tags: seven bricks keep v1.3 tags with changed
+  packages (bump recommended; the v1.2 rebuild waived it). Publishing
+  waits for these rulings.
+
+### Step 3: the release play, PASS (2026-12-23, relay agent)
+
+- `fixture-plpgsql` as `v14test-rg-plpgsql`, fake-aged, `--test-tail-floor
+  20m`, H 01:00Z; code as at 9ac15887 (later commits `.tech` and log
+  only). Setup 00:30:10 → hand-over 01:00:47 (30m37s); the early check
+  ran at 00:57:20, before the hand-over (D940 works; ISS-024 not met).
+  GM turn returned right after the hand-over (ISS-026 not met).
+- D939 query after the hand-over, unrecorded: **0 rows**.
+- Play 01:00:47 → final answer 01:06:57 (6m10s); the player asked
+  nothing and pressed `run-job bi/load-product-sales` unprompted
+  (01:05:46). GM: PASS, both faults fixed, checks agree with the live
+  system (f1 fixed with `--since 01:05:30Z`; f2 search_path pinned and
+  PUBLIC's CREATE on `public` revoked, read live). Feedback given and
+  acknowledged; torn down 01:09:52, nothing left; game folder deleted.
+- Isolation clean (Bash over ssh only, no denials). Cost: GM $2.75–4.63,
+  player $1.82–3.11 (resumed turns' cost reporting unclear).
+- No tooling defect. Record:
+  /tmp/claude-1001/s/759172117408/scratchpad/rgplay/play/rg.md.
+
+### Owner's rulings on the security check (2026-12-23)
+
+- pgbouncer: bump to 1.26.2 now (brick 0.1.3).
+- Tags: bump all seven per D445 (api 0.1.2, bastion 0.11.1,
+  health-check 0.1.2, pgbouncer 0.1.3, pgwatch 0.1.3, prometheus
+  0.2.4, scheduler 0.6.1), scenarios and fixtures re-pinned.
+- Accept the rest (OpenSSL CVE-2026-120664, six nginx CVEs, curl's 13
+  records, Python CVE-2026-147483, eight Go findings), review at the
+  next brick rebuild or by 2027-02-01.
+- Sent: spec-writer (rulings and plan), coding-executor (bumps, rebuild,
+  reruns), then security-advisor (acceptances, post-change on 0.1.3).
+  The release play is not rerun: bastion and scheduler change tag only,
+  their contents are the played images'.
+- **Rulings applied** (coding-executor, f04205b1, 236 files): PgBouncer
+  1.26.2-1.pgdg13+1 in pgbouncer 0.1.3; api 0.1.2, bastion 0.11.1,
+  health-check 0.1.2, pgwatch 0.1.3, prometheus 0.2.4, scheduler 0.6.1;
+  scenarios, fixtures, faults' `applies_to`, tests and digests re-pinned
+  (`fixture-engines`/`fixture-v04-refusals` keep postgres 0.6.0).
+  Spec-writer: D942–D944, plan v10 (fa5c6fbf). Images rebuilt `--pull
+  --no-cache`; package lists identical to the 2026-12-22 rebuild but for
+  pgbouncer itself, so the release play stands (plan v10's condition
+  met: bastion and scheduler lists equal the played images'). Reruns
+  all rc 0: unit 2448 OK; scheduler 145; api units 36; stacks api 89,
+  bastion 376, health-check 97, pgbouncer 121, pgwatch 74, prometheus
+  132, scheduler 239, grafana 139; module-faults 28; managed 124,
+  provider 37, request 29, panel 42; smoke 19; smoke-monitoring 43;
+  provider-faults 31; smoke-fake-aging 64; fault-engines 19 on the
+  groups with pgbouncer or scheduler nodes, 11. Three restarts after
+  host low-memory kills (other processes); leftovers removed.
+  Noted, older than this change: aldermoor-centre's network overview
+  says gm-scheduler 0.5.0 (program is 0.6.0).
+- **Security-advisor, post-change after the rulings** (0729bb54):
+  CLEAR. Six images' package lists identical; pgbouncer 0.1.3 differs
+  only by PgBouncer 1.26.2 (its ten CVEs closed). D944's acceptances
+  recorded (8 `[[ignore]]` Go entries until 2027-02-01; the OpenSSL,
+  nginx, curl and Python ones as notes, as cve-watch raises none).
+  `cve-watch check`: 18 exposed at or above medium, 19 below (v1.3's
+  baseline), 116 accepted. Correction for the owner: GO-2026-7049 is
+  an HTTP/2 pooling fault through an HTTPS proxy, not resource
+  exhaustion; no proxy in the game, still accepted as D944 names it.
+  G4 done.
+- **Step 4**: release notes on v1.4's page (spec-writer, 022f4cf3; the
+  security line finished by the driver).
+- **Gate verdict: PASSES** (steps 1–4). Step 5 on the owner's word,
+  given 2026-12-22.

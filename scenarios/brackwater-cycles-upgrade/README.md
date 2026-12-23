@@ -76,14 +76,14 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
+| `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `db` | `postgres` 0.9.0, engine 13 | database | yes | backend | fixable |
 | `db-new` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
-| `shop` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
+| `shop` | `scheduler` 0.6.1 | producer | yes | backend | report-only |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.11.0 (pinned).
+- **Brick**: `bastion`, version 0.11.1 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -182,7 +182,7 @@ Knobs (initial value as seeded; envelope as the validator enforces it):
 
 #### Node `shop`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The hire site, Hollin Web Studio's application, and
