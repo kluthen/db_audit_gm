@@ -561,12 +561,16 @@
 # Open, NOT accepted, for the owner at this gate (nothing written as accepted):
 # - CVE-2026-120664 (OpenSSL, 2026-12-22, Low; fixed upstream in 3.5.11,
 #   due 2027-01-26; Debian trixie: postponed to the next DSA), in all twelve.
-#   Only a caller whose verify callback accepts every error pays the CPU cost
-#   of a crafted chain; no TLS listener here asks for client certificates.
+#   Only a caller that goes on past verification errors pays the CPU cost of a
+#   crafted chain (up to about a minute): here a client that does not verify
+#   (curl -k, sslmode=require) against a hostile server inside the game.
 # - nginx CVE-2026-141128, -141132, -141133, -141135, -141138, -137663
 #   (2026-12-09, no trixie fix, unmatched on NVD): bastion and health-check;
 #   their configurations have no TLS, HTTP/3, mp4, subrequest directive or
 #   underscores_in_headers, and no root or alias built from request input.
+# - curl, 13 records of 2026-12-09 and -20 (2 of them unimportant, no trixie
+#   fix, client-side), and Python CVE-2026-147483 (http.client, api and
+#   scheduler images and the host), no trixie fix; unmatched on NVD.
 # - pgbouncer 1.26.1 (the pgbouncer entry), and the unaccepted findings
 #   cve-watch reports (45 exposed, as at wave 1's gate).
 # Upstream's advisory of 2026-12-22 says CVE-2026-121481 does not affect
