@@ -1,6 +1,6 @@
 # Stack test fixture for the Grafana brick (v0.2 build plan, chunk 10): the
 # grafana node, its six seed files (the optional pgwatch.json included)
-# copied from companion/ as a scenario would, and a prometheus 0.2.1 node
+# copied from companion/ as a scenario would, and a prometheus node
 # for its data source to reach; both receive prometheus' node-health script
 # as configs, as the GM mounts it, so Node health has two nodes to filter
 # (v0.6 build plan, chunk 5).
@@ -11,7 +11,7 @@ version: "3.8"
 
 services:
   grafana:
-    image: 127.0.0.1:5000/dbagm/grafana:0.5.0
+    image: "${GMTEST_IMAGE:?not set}"
     hostname: grafana
     read_only: true
     cap_drop: [ALL]
@@ -54,7 +54,7 @@ services:
         limits: {cpus: "0.5", memory: 384M}
 
   prometheus:
-    image: 127.0.0.1:5000/dbagm/prometheus:0.2.4
+    image: "${GMTEST_PROMETHEUS_IMAGE:?not set}"
     hostname: prometheus
     read_only: true
     cap_drop: [ALL]

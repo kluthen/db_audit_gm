@@ -1137,7 +1137,7 @@ v0.4 master spec 6.4, v0.6 master spec 6.4):
   `version`, both non-empty strings, `version` quoted (`{os: Debian
   GNU/Linux, version: "13"}`; an unquoted `13` is refused), as the image's
   `/etc/os-release` has `NAME` and `VERSION_ID`, which the brick's stack
-  test checks with `tools/tests/check-base.sh`. The network overview's
+  test checks with `tools/brick-test/check-base.sh`. The network overview's
   **System** reads `<os> <version>`.
 - **Engines** (v1.2 master spec 5.2; capture W1 §1.1): a brick serving
   several majors declares `engines:`, one entry per engine (`engine`,

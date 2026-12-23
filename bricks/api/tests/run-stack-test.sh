@@ -3,7 +3,7 @@
 #
 # Takes the api image as built (never built here: a cached build would
 # re-tag it with stale packages), deploys it as a Swarm stack
-# (stack.test.yml) with the `postgres` 0.5.0 image as it is (not built
+# (stack.test.yml) with the `postgres` image as it is (not built
 # here either), seed files and secrets as external configs and secrets
 # created here, then checks, from a client container on the stack's
 # network (SSH as player, HTTP as another node would) and from the GM side
@@ -34,9 +34,8 @@
 # Real time throughout (about 8 minutes). Everything it creates is removed
 # on exit, volumes included.
 #
-# Needs: a swarm manager (docker swarm init), the images built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/api:0.1.2 bricks/api
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
+# Needs: a swarm manager (docker swarm init), the images built locally (a missing one is
+# named with its build command).
 # On the build host, run it under the host lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/api/tests/run-stack-test.sh
 set -eu
@@ -47,8 +46,11 @@ FX=$HERE/fixtures
 PG_FIXTURES=$BRICK/../postgres/tests/fixtures
 NH=$BRICK/../prometheus/companion/node-health
 STACK=gmtest-api
-IMAGE=127.0.0.1:5000/dbagm/api:0.1.2
-DB_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
+. "$BRICK/../../tools/brick-test/lib.sh"
+kit_start "$BRICK"
+kit_image postgres
+IMAGE=$GMTEST_IMAGE
+DB_IMAGE=$GMTEST_POSTGRES_IMAGE
 LAB_SERVICE=${STACK}_lab-api
 PAR_SERVICE=${STACK}_partners
 DB_SERVICE=${STACK}_db
@@ -71,14 +73,6 @@ LOG=/var/log/api/api.log
 DB_PY=/srv/api/db/orders.py
 REFUSAL='gm-reload-api: this node is report-only: db/ cannot be changed, so nothing was restarted.'
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-api.XXXXXX")
 REFUSE_NAMES="policy override noaccess-override seed secret"
@@ -122,15 +116,11 @@ if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$STACK" || true)" ]; 
     echo "stack $STACK already exists; remove it first" >&2
     exit 2
 fi
-for i in "$IMAGE" "$DB_IMAGE"; do
-    docker image inspect "$i" >/dev/null 2>&1 || {
-        echo "image $i is missing; build it first (see this script's header)" >&2; exit 2; }
-done
+kit_ready
 
 # --- the image, as built ---------------------------------------------------------
 info "image $IMAGE: $(docker image inspect -f '{{.Id}}' "$IMAGE")"
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$BRICK/../../tools/tests/check-base.sh" "$BRICK" "$IMAGE"); then pass "$out"; else fail "$out"; fi
+
 rc=0; out=$(docker run --rm --entrypoint python3 "$IMAGE" -I -m pip --version 2>&1) || rc=$?
 [ "$rc" -ne 0 ] && pass "no pip in the image (python3 -I -m pip: exit $rc)" || fail "pip in the image: $out"
 out=$(docker run --rm --entrypoint python3 "$IMAGE" -I -c 'import fastapi, uvicorn, psycopg, starlette, pydantic, yaml
@@ -245,9 +235,9 @@ else
     fail "lab-api: no outcome of the wait within its bound: $(docker service logs --raw "$LAB_SERVICE" 2>&1 | grep '^api: ' | tr '\n' '|')"
 fi
 if C=$(wait_healthy "$LAB_SERVICE"); then pass "lab-api healthy ($C)"; else
-    fail "lab-api did not become healthy"; docker service logs --tail 60 "$LAB_SERVICE" 2>&1; exit 1; fi
+    fail "lab-api did not become healthy"; kit_end || true; docker service logs --tail 60 "$LAB_SERVICE" 2>&1; exit 1; fi
 if P=$(wait_healthy "$PAR_SERVICE"); then pass "partners healthy ($P)"; else
-    fail "partners did not become healthy"; docker service logs --tail 60 "$PAR_SERVICE" 2>&1; exit 1; fi
+    fail "partners did not become healthy"; kit_end || true; docker service logs --tail 60 "$PAR_SERVICE" 2>&1; exit 1; fi
 
 docker run -d --name "$CLIENT" --network "$NET" -v "$tmp:/k:ro" \
     --entrypoint /bin/sh "$IMAGE" -c 'cp /k/id /root/id && chmod 600 /root/id && exec sleep 3600' >/dev/null
@@ -271,8 +261,8 @@ XLABAUTH="Authorization: Bearer $XLABKEY"
 r=$(hcall lab-api GET /orders/1 -H "$LABAUTH")
 info "before the database's roles exist: $(code "$r") $(body "$r")"
 SCALED=${SCALED:-0}
-if DB=$(wait_healthy "$DB_SERVICE"); then pass "db (postgres 0.5.0) healthy ($DB), $(( $(now) - SCALED ))s after it was scaled up"; else
-    fail "db did not become healthy"; docker service logs --tail 40 "$DB_SERVICE" 2>&1; exit 1; fi
+if DB=$(wait_healthy "$DB_SERVICE"); then pass "db (postgres) healthy ($DB), $(( $(now) - SCALED ))s after it was scaled up"; else
+    fail "db did not become healthy"; kit_end || true; docker service logs --tail 40 "$DB_SERVICE" 2>&1; exit 1; fi
 dbq() { docker exec -i -u postgres "$DB" psql -X -q -At -h /run/postgresql -d "${2:-postgres}" -c "$1"; }
 docker exec -i -u postgres "$DB" psql -X -q -h /run/postgresql -d postgres -v ON_ERROR_STOP=1 \
     -v lab_api="$LABPW" -v xlab="$XLABPW" < "$FX/db.sql" >/dev/null \
@@ -487,10 +477,8 @@ info "disk: lab-api $(gm du -sh /srv/api /var/log/api 2>/dev/null | tr '\t\n' ' 
 info "request log: lab-api $(gm sh -c "wc -lc < $LOG") (lines, bytes); partners $(pgm sh -c "wc -lc < $LOG")"
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$LAB_SERVICE" 2>&1 || true
 exit 1
