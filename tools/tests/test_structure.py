@@ -20,12 +20,14 @@ MAY_IMPORT = {
     "base": ((), ()),
     "engines": (("base",), ()),
     "model": (("base", "engines", "fogbank"), ("panelspec", "panelpage", "mapping")),
+    "monitoring": (("base", "model", "execnode"), ()),
     "sources": (("base",), ()),
 }
 # module -> the only modules that may import it.
 IMPORTED_ONLY_BY = {
     "sources": ("engineadd",),
     "engineadd": ("__init__",),
+    "monitoring": ("aging",),
 }
 
 
