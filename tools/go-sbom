@@ -10,16 +10,21 @@ the Go toolchain (stdlib), every module `go version -m` reports and, where it
 has a release version OSV can match, the main module. osv-scanner reads these
 files as SBOMs on every sweep; .tech lists them under [stack] lockfiles.
 
-    tools/go-sbom generate [brick...]   download each archive the Dockerfile
-                                        pins, verify its SHA-256, read the
+    tools/go-sbom generate [brick...]   download each archive the brick pins,
+                                        verify its SHA-256, read the
                                         binaries' build info, write the SBOMs
     tools/go-sbom check [brick...]      offline: does every SBOM record the
-                                        version and archive checksum its
-                                        Dockerfile pins now? (exit 1 if not)
+                                        version and archive checksum the
+                                        brick pins now? (exit 1 if not)
 
-At each bump of one of these bricks' release ARGs (or checksum), run
-`tools/go-sbom generate <brick>` and commit the SBOMs with the Dockerfile;
-tools/tests/test_go_sbom.py runs `check` and fails until you do. Needs `go`
+A brick pins one release by its Dockerfile's ARG defaults. One with a file a
+version (bricks/<brick>/engines/) pins one a file, whatever its state, with an
+SBOM each: <binary>.cdx.json for the current version,
+<binary>-<engine>.cdx.json for another.
+
+At each bump of one of these bricks' release ARGs (or checksum), and at each
+version added or replaced, run `tools/go-sbom generate <brick>` and commit the
+SBOMs; tools/tests/test_go_sbom.py runs `check` and fails until you do. Needs `go`
 on the PATH (`go version -m` only reads the binary, never runs it) and network
 access to the release hosts; Prometheus's main module version is confirmed
 against proxy.golang.org. Kept by security-advisor (dev_team).
@@ -33,9 +38,15 @@ import sys
 import tarfile
 import tempfile
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))       # `python3 -I` leaves the repository out
+
+from tools.gm import engines                                    # noqa: E402
+from tools.gm.base import GmError                               # noqa: E402
+
 TOOL = "tools/go-sbom"
 
 # brick -> the release ARG, a substring picking the archive's ADD line, and
@@ -79,31 +90,81 @@ BRICKS = {
 }
 
 ARG_RE = re.compile(r"^ARG\s+([A-Za-z_][A-Za-z0-9_]*)=(\S+)\s*$", re.M)
-ADD_RE = re.compile(r"ADD\s+--checksum=sha256:([0-9a-f]{64})\s+(\S+)")
+ADD_RE = re.compile(r"ADD\s+--checksum=sha256:(\S+)\s+(\S+)")
 VAR_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
-def pinned(brick):
-    """(version, archive URL, archive sha256) as the brick's Dockerfile pins them."""
+@dataclass(frozen=True)
+class Pin:
+    """One release a brick builds, and what its SBOMs are named after."""
+    engine: str         # its version's id; None for a brick without files
+    suffix: str         # in the SBOMs' names: "" for the current version
+    dockerfile: str     # the one that downloads it, from the repository
+    version: str
+    url: str
+    sha: str
+
+
+def pin(brick, engine, suffix, dockerfile, variables):
+    """The Pin of `dockerfile`'s archive, its variables replaced from
+    `variables`, then its own ARG defaults."""
     spec = BRICKS[brick]
-    path = REPO / "bricks" / brick / "Dockerfile"
+    path = REPO / dockerfile
     text = path.read_text()
-    args = {}
+    defaults = {}
     for name, value in ARG_RE.findall(text):
-        if args.setdefault(name, value) != value:
-            sys.exit(f"{path}: ARG {name} has two defaults ({args[name]}, {value})")
-    joined = text.replace("\\\n", " ")
+        if defaults.setdefault(name, value) != value:
+            sys.exit(f"{path}: ARG {name} has two defaults ({defaults[name]}, {value})")
+    values = {**defaults, **variables}
+
+    def replaced(word):
+        return VAR_RE.sub(lambda m: values.get(m.group(1), m.group(0)), word)
+
     adds = []
-    for sha, url in ADD_RE.findall(joined):
-        url = VAR_RE.sub(lambda m: args.get(m.group(1), m.group(0)), url)
+    for sha, url in ADD_RE.findall(text.replace("\\\n", " ")):
+        url = replaced(url)
         if spec["url"] in url:
-            adds.append((sha, url))
-    if spec["arg"] not in args or len(adds) != 1:
-        sys.exit(f"{path}: expected ARG {spec['arg']}= and one ADD --checksum from "
-                 f"{spec['url']} (found {len(adds)})")
-    if "${" in adds[0][1]:
-        sys.exit(f"{path}: unresolved variable in {adds[0][1]}")
-    return args[spec["arg"]], adds[0][1], adds[0][0]
+            adds.append((replaced(sha), url))
+    if len(adds) != 1:
+        sys.exit(f"{path}: expected one ADD --checksum from {spec['url']} (found {len(adds)})")
+    sha, url = adds[0]
+    left = sorted(set(VAR_RE.findall(f"{sha} {url}")))
+    if left or spec["arg"] not in values:
+        sys.exit(f"{path}: no value for {', '.join(left) or spec['arg']}"
+                 + (f" (version {engine})" if engine else ""))
+    if not SHA256_RE.match(sha):
+        sys.exit(f"{path}: {sha!r} is not a SHA-256")
+    return Pin(engine, suffix, dockerfile, values[spec["arg"]], url, sha)
+
+
+def pins(brick):
+    """Every release the brick can build: one a version's file, else the
+    Dockerfile's."""
+    folder = REPO / "bricks" / brick
+    dockerfile = f"bricks/{brick}/Dockerfile"
+    data = {}
+    if (folder / engines.ENGINE_FOLDER).is_dir():
+        try:
+            data = engines.load_brick(folder)
+        except GmError as exc:
+            sys.exit(str(exc))
+    if engines.ENGINE_FILES_KEY not in data:
+        return [pin(brick, None, "", dockerfile, {})]
+    current = engines.default_engine(data)
+    found = []
+    for engine, entry in engines.brick_engines(data).items():
+        overlay = entry.get("build", {}).get("dockerfile")
+        found.append(pin(brick, engine, "" if engine == current else f"-{engine}",
+                         f"bricks/{brick}/{overlay}" if overlay else dockerfile,
+                         {"ENGINE": engine, **entry["source"]["packages"]}))
+    return found
+
+
+def members(brick, release):
+    """`[(path in the archive, rule, binary)]` for one release."""
+    found = [(member.format(v=release.version), rule) for member, rule in BRICKS[brick]["binaries"]]
+    return [(member, rule, Path(member).name) for member, rule in found]
 
 
 def sbom_dir(brick):
@@ -171,7 +232,8 @@ def component(name, version, props=()):
     return c
 
 
-def sbom(brick, version, url, sha, member, rule, binary):
+def sbom(brick, release, member, rule, binary):
+    version, url, sha = release.version, release.url, release.sha
     goversion, path, main, deps, settings, local = build_info(binary)
     name = Path(member).name
     notes = [("dbagm:local-replacement", f"{r} (the main module's own source)") for r in local]
@@ -210,7 +272,8 @@ def sbom(brick, version, url, sha, member, rule, binary):
                 "hashes": [{"alg": "SHA-256", "content": digest}],
                 "properties": [{"name": k, "value": v} for k, v in [
                     ("dbagm:brick", brick),
-                    ("dbagm:dockerfile", f"bricks/{brick}/Dockerfile"),
+                    *([("dbagm:engine", release.engine)] if release.engine else []),
+                    ("dbagm:dockerfile", release.dockerfile),
                     ("dbagm:release-arg", f"{BRICKS[brick]['arg']}={version}"),
                     ("dbagm:archive", url),
                     ("dbagm:archive-sha256", sha),
@@ -226,8 +289,13 @@ def sbom(brick, version, url, sha, member, rule, binary):
 
 
 def generate(brick):
-    version, url, sha = pinned(brick)
-    members = [(m.format(v=version), rule) for m, rule in BRICKS[brick]["binaries"]]
+    for release in pins(brick):
+        generate_release(brick, release)
+
+
+def generate_release(brick, release):
+    url, sha = release.url, release.sha
+    wanted = members(brick, release)
     with tempfile.TemporaryDirectory(prefix="go-sbom-") as tmp:
         archive = Path(tmp) / "archive.tar.gz"
         print(f"{brick}: {url}", file=sys.stderr)
@@ -238,47 +306,46 @@ def generate(brick):
                 fh.write(chunk)
         got = digest.hexdigest()
         if got != sha:
-            sys.exit(f"{brick}: archive sha256 {got}, Dockerfile pins {sha}")
+            sys.exit(f"{brick}: archive sha256 {got}, the brick pins {sha}")
         out_dir = Path(tmp) / "x"
         out_dir.mkdir()
         with tarfile.open(archive) as tar:
-            for member, _ in members:
+            for member, _, name in wanted:
                 info = tar.getmember(member)
                 if not info.isfile():
                     sys.exit(f"{brick}: {member} is not a regular file in the archive")
-                (out_dir / Path(member).name).write_bytes(tar.extractfile(info).read())
+                (out_dir / name).write_bytes(tar.extractfile(info).read())
         target = sbom_dir(brick)
         target.mkdir(exist_ok=True)
-        for member, rule in members:
-            name = Path(member).name
-            doc = sbom(brick, version, url, sha, member, rule, out_dir / name)
-            dest = target / f"{name}.cdx.json"
+        for member, rule, name in wanted:
+            doc = sbom(brick, release, member, rule, out_dir / name)
+            dest = target / f"{name}{release.suffix}.cdx.json"
             dest.write_text(json.dumps(doc, indent=2) + "\n")
             print(f"{brick}: {dest.relative_to(REPO)}: {len(doc['components'])} components",
                   file=sys.stderr)
 
 
 def check(brick):
-    """Problems: an SBOM missing, or recording another version or archive."""
-    version, url, sha = pinned(brick)
-    problems = []
-    for member, _ in BRICKS[brick]["binaries"]:
-        name = Path(member).name
-        path = sbom_dir(brick) / f"{name}.cdx.json"
-        rel = path.relative_to(REPO)
-        if not path.is_file():
-            problems.append(f"{rel}: missing")
-            continue
-        props = {p["name"]: p["value"]
-                 for p in json.loads(path.read_text())["metadata"]["component"]["properties"]}
-        for key, want in (("dbagm:release-arg", f"{BRICKS[brick]['arg']}={version}"),
-                          ("dbagm:archive", url), ("dbagm:archive-sha256", sha)):
-            if props.get(key) != want:
-                problems.append(f"{rel}: {key} is {props.get(key)!r}, the Dockerfile pins {want!r}")
-    extra = sorted(p.name for p in sbom_dir(brick).glob("*.cdx.json")
-                   if p.name not in {Path(m).name + ".cdx.json" for m, _ in BRICKS[brick]["binaries"]}) \
-        if sbom_dir(brick).is_dir() else []
-    problems += [f"bricks/{brick}/sbom/{n}: no such binary in the brick" for n in extra]
+    """Problems: an SBOM missing, recording another version or archive, or
+    explained by no version."""
+    problems, expected = [], set()
+    for release in pins(brick):
+        for _, _, name in members(brick, release):
+            path = sbom_dir(brick) / f"{name}{release.suffix}.cdx.json"
+            rel = path.relative_to(REPO)
+            expected.add(path.name)
+            if not path.is_file():
+                problems.append(f"{rel}: missing")
+                continue
+            props = {p["name"]: p["value"]
+                     for p in json.loads(path.read_text())["metadata"]["component"]["properties"]}
+            for key, want in (("dbagm:release-arg", f"{BRICKS[brick]['arg']}={release.version}"),
+                              ("dbagm:archive", release.url),
+                              ("dbagm:archive-sha256", release.sha)):
+                if props.get(key) != want:
+                    problems.append(f"{rel}: {key} is {props.get(key)!r}, the brick pins {want!r}")
+    extra = sorted(p.name for p in sbom_dir(brick).glob("*.cdx.json") if p.name not in expected)
+    problems += [f"bricks/{brick}/sbom/{n}: no version's binary of the brick" for n in extra]
     return problems
 
 

@@ -68,7 +68,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.3 bricks/pgbouncer
 #   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.4 bricks/prometheus
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
+#   (postgres-exporter 0.4.0: the command `gmctl fit` prints)
 #   docker build -t 127.0.0.1:5000/dbagm/grafana:0.5.0 bricks/grafana
 # Host ports 2222 and 8080 must be free (the bastion's published ports).
 set -eu

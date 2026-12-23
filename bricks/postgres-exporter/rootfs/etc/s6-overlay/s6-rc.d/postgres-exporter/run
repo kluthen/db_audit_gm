@@ -5,6 +5,8 @@
 # sourced; a file that is not valid leaves the service down (exit 3, see
 # ./finish). postgres_exporter runs as `exporter`, listens on :9187, serves
 # /metrics, and reads the password from the secret
-# (--datasource.pass-file=/opt/gm/secrets/monitoring_password).
+# /opt/gm/secrets/monitoring_password, given to it as
+# --datasource.pass-file, or as DATA_SOURCE_PASS_FILE to a version without
+# that flag.
 exec 2>&1
 exec /usr/local/lib/gm/exporter-conf run

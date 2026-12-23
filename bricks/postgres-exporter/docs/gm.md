@@ -8,7 +8,7 @@ played.
 ## Purpose
 
 `postgres_exporter` 0.21.1 on Debian 13 (trixie), with an SSH server for
-the players, in the image `127.0.0.1:5000/dbagm/postgres-exporter:0.3.0`.
+the players, in the image `127.0.0.1:5000/dbagm/postgres-exporter:0.4.0`.
 It fills the role `monitoring`: the node that reads PostgreSQL's
 statistics with a monitoring role and serves them as Prometheus metrics
 (`pg_up`, the default collectors' metrics, and the query statistics of
@@ -21,14 +21,17 @@ The image:
 
 - Debian 13 (`debian:13-slim`), `openssh-server`, `sudo`, `curl`, `jq`,
   `nano`, `vim-tiny`, `less`, `procps`.
-- `postgres_exporter` 0.21.1 (linux-amd64, go1.27.4) from the upstream
+- `postgres_exporter` 0.21.1 by default (linux-amd64, go1.27.4; other
+  versions, from 0.20, by their files in `engines/`), from the upstream
   release archive, verified by SHA-256 at build against the release's
   `sha256sums.txt` (G9.2, v0.6 wave log). Its latest release, run against
   PostgreSQL 19 (spec D587; the `pg_stat_statements` query for
   PostgreSQL 17 and later), with `--collector.stat_statements`. The build
   records the collectors it offers in
-  `/usr/local/lib/gm/exporter-collectors`, and checks it takes the data
-  source as flags (`--datasource.uri`, `--datasource.pass-file`).
+  `/usr/local/lib/gm/exporter-collectors`, and, in
+  `/usr/local/lib/gm/exporter-datasource`, how the program takes the data
+  source: `flags` when its `--help` lists `--datasource.uri` and
+  `--datasource.pass-file` (0.21), else `variables` (0.20).
 - s6-overlay 3.2.3.2 (x86_64), archives verified by SHA-256 at build.
 - Generic: no scenario content, no credential and no host keys in the
   image.
@@ -40,7 +43,8 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image. The
   image must be on the engine that runs the game: deployment never pulls
   it (`gmctl deploy` deploys with `--resolve-image never`).
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter`.
+- **Build**: `gmctl fit` prints the command; the version and its checksum
+  are build arguments, from the version's file, with no default.
 - **How many**: one per watched database; it watches the one database
   its seed file names.
 - **Next to which node**: any host; it reaches the database by node name
@@ -179,6 +183,11 @@ postgres_exporter --datasource.uri=<DATA_SOURCE_URI from the file> \
   --config.file=/usr/local/lib/gm/postgres_exporter.yml \
   [--extend.query-path=/usr/local/lib/gm/queries-functions.yaml] <COLLECTORS>
 ```
+
+That is the form for a version with the two flags (0.21). One without them
+(0.20) is given the variables `DATA_SOURCE_URI` and `DATA_SOURCE_PASS_FILE`
+beside `DATA_SOURCE_USER`, and no `--datasource.*` flag; the password
+stays in its file either way.
 
 `exporter.conf` keeps its keys; 0.21 deprecates the variables
 `DATA_SOURCE_URI` and `DATA_SOURCE_PASS_FILE` (a warning at every start,
