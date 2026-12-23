@@ -122,3 +122,18 @@ The driver's execution record for [build-plan.md](build-plan.md).
 - Every chunk merged. Gate run dispatched to a `coding-executor`
   (verification level: wave gate); the architect's structural review in
   parallel (reads only).
+- **Architect's structural review: ON COURSE** (read-only, on 561fb966
+  against 94e15247). Five new dependencies, all downward; no new cycle
+  (the existing 25-module knot unchanged; `base`, `engines` outside it).
+  `engines.py` not split (one responsibility; `list --newer` belongs in
+  `engineadd.py`). Chunk 4's choices all confirmed. Findings for later
+  chunks, sent to spec-writer: chunk 5 gains `engines.py` (remove and
+  restore functions, sole writer) and a re-read with `find_definition`
+  after each write, restoring on any missing item (the writer accepted
+  three files the loader refused); `_build_arg_problem` refuses `show`'s
+  own names, `KNOB_`/`READS_`/`KIT_`/`GMTEST_` and `PATH`; chunk 9's
+  `postgres` stack test moves to `engine show` with the files; chunk 12
+  keeps the joined `pair_with`. Suggestion: one find-a-brick-by-id
+  function for `lib.sh`, `_cmd_engine` and chunk 5. The architect's
+  context passed 350k (407k): it has carried G1's re-measure, the probe
+  verdict and this review in one session; a fresh one for wave 2.
