@@ -1,3 +1,5 @@
+> **Archived 2026-12-23.** V1.3 released on 2026-12-20: every chunk of this plan is built, its release gate passed, and `main` `0d35d0df` was published from `dev` `bd4abfe8`, tagged `v1.3` and pushed. Live summary: [v1.3 page](../../versions/v1.3/README.md), "Release notes". Relative links were written from `specs/versions/v1.3/`: `master-spec.md`, `access-model.md`, `trap-catalogue.md`, `interfaces.md`, `wave-log.md` and `README.md` are in `../../versions/v1.3/`.
+
 # v1.3 — Build plan
 
 Status: v6 (2026-12-09): chunk 11 inserted into wave 3, the panel lint

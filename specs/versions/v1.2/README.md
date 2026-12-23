@@ -12,8 +12,12 @@ O326–O328** (O326–O328 raised and closed here). **On `v1.2-plan`
 - Each merge into `dev` must still run `doc-ids compare` for
   collisions with whatever `dev` gained in between.
 
-Status: **the master spec, its access model and companions were
-approved by the owner on 2026-11-24** ("it's approved"; D670), at
+Status: **released 2026-12-07** with v1.1 ([release
+notes](#release-notes)); working record archived in
+[archive/v1.2/](../../archive/v1.2/README.md).
+
+The master spec, its access model and companions were
+approved by the owner on 2026-11-24 ("it's approved"; D670), at
 `v1.2-spec` `febf0d2`. The same day the owner accepted O326–O328 as
 recommended (D671–D673). Then the owner kept v1.2 as approved and
 placed provider moves for discussion at v1.3 (D677). Its overlaps with
@@ -26,8 +30,8 @@ built (D766; [below](#the-overlaps-against-v11-as-built-2026-12-03)),
 the documents amended for what changed (D767–D772), and the
 [build plan](build-plan.md) written. **The owner approved it the same
 day** ("approved"; D773), as recommended: the plan as written (G1),
-O354 yes (G6, chunk 3), D766–D772 kept. Its gates replace the list
-below from here on; the build waits for v1.1's release (G2).
+O354 yes (G6, chunk 3), D766–D772 kept. Its gates replaced the list
+below from then on.
 
 The version was opened on 2026-11-24 by the owner, who named it:
 "agreed to your recomendations. I'll you have the spec writer crunch
@@ -186,8 +190,8 @@ version differ, this version wins.
 
 ## Questions raised and closed in v1.2
 
-They are kept here until v1.2 is archived. Their rulings are in the
-decisions log.
+Their register entries and their rulings are archived in
+[archive/v1.2/](../../archive/v1.2/README.md#where-it-now-lives).
 
 - O326 (closed by D671; placed by D677) — Are provider moves in
   v1.2? Ruled out, until the fictional cloud exists.

@@ -36,7 +36,8 @@ those to the build plan were repaired to its archived path.
 
 The ranges leave out the entries that are not v1.4's: D735 (v1.5) and
 D904 (`vet-noshow-calls`, outside any version) stay live; D915 and D918
-to D938 are not on this branch (branch `v1.4.1-spec` holds them); D893
+to D938 are v1.4.1's, live since its branch was merged on 2026-12-23
+(after this archive); D893
 to D899, left to v1.3's release gate, hold no entry.
 
 ## Where it now lives

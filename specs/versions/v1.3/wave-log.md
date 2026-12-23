@@ -1,6 +1,6 @@
 # v1.3 wave log
 
-The execution record of [v1.3's build plan](build-plan.md), kept by the
+The execution record of [v1.3's build plan](../../archive/v1.3/build-plan.md), kept by the
 wave driver (the owner's top-level session).
 
 ## Wave 1 started 2026-12-08

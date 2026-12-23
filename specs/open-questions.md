@@ -33,11 +33,26 @@ Questions resolved by the close of v0.7 (O274–O291, O299, O300–O302
 and O304) are listed in
 [archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)
 and mapped in [archive/v0.7/README.md](archive/v0.7/README.md#where-it-now-lives).
+Questions resolved by the close of v1.0 (O305–O312 and O329) are listed
+in [archive/v1.0/open-questions-resolved.md](archive/v1.0/open-questions-resolved.md)
+(O307–O309 in its README's map only) and mapped in
+[archive/v1.0/README.md](archive/v1.0/README.md#where-it-now-lives).
+Questions resolved by the close of v1.1 (O130, O314–O325, O330 and
+O331) are listed in
+[archive/v1.1/open-questions-resolved.md](archive/v1.1/open-questions-resolved.md)
+(O130 in its README's map only) and mapped in
+[archive/v1.1/README.md](archive/v1.1/README.md#where-it-now-lives).
+Questions resolved by the close of v1.2 (O11, O326–O328, O354, O365 and
+O369–O373) are listed in
+[archive/v1.2/open-questions-resolved.md](archive/v1.2/open-questions-resolved.md)
+(O365 and O369–O372 in its README's map only) and mapped in
+[archive/v1.2/README.md](archive/v1.2/README.md#where-it-now-lives).
+O380, resolved by the close of v1.3, is in
+[archive/v1.3/open-questions-resolved.md](archive/v1.3/open-questions-resolved.md)
+and mapped in [archive/v1.3/README.md](archive/v1.3/README.md#where-it-now-lives).
 Questions resolved by the close of v1.4 (O336 and O381–O384) are listed
 in [archive/v1.4/open-questions-resolved.md](archive/v1.4/open-questions-resolved.md)
-and mapped in [archive/v1.4/README.md](archive/v1.4/README.md#where-it-now-lives);
-v1.0 to v1.3, released, are not archived yet, and their closed entries
-stay below.
+and mapped in [archive/v1.4/README.md](archive/v1.4/README.md#where-it-now-lives).
 O303 and O313 were never used (O313 reserved on 2026-11-22).
 Take the next number from `doc-ids`; no ID is reused.
 
@@ -45,22 +60,8 @@ v0.5 retargeted its questions on 2026-10-31 (D233): O53 and O54 to
 later, version not set (D237); O21 and O135 to v0.6; O24 and O25 to
 v1.0+ (D248).
 
-v0.7's release gate passed on 2026-11-21 (D612–D615); how its questions
-were raised and closed is archived with them. Still open: O298,
-raised in v0.6's wave 4 and ruled at its G11 (D601), until a build
-touching the clinic loads pgaudit; and O305, OpenCode's live rerun,
-raised by the release gate's deferral (D614), closed on 2026-12-07 with
-v1.0's gating list (D838).
-
-O11 (which engine versions first; how upgrade scenarios fit the budget)
-was resolved on 2026-11-24 by D645 and D650, on branch `v1.2-spec`:
-PostgreSQL 13 first, in v1.2, its footprint in the
-[v1.2 master spec](versions/v1.2/master-spec.md) 5.5. D630 was reserved
-on that branch and never used. O326–O328, raised when v1.2 was
-consolidated, were closed the same day by D671–D673. MySQL is later,
-version not set. v1.2's build plan comes after v1.0's release, and
-v1.1 builds first. Provider moves are to be discussed at v1.3 (D677).
-They stay below as closed entries until v1.2 is archived.
+O298, raised in v0.6's wave 4 and ruled at its G11 (D601), stays open
+until a build touching the clinic loads pgaudit.
 
 Priority: **next** = shapes everything else, ask first; **soon** = needed
 for the next version (v0.1 until it closed, with none left open);
@@ -271,216 +272,8 @@ rest of the procedure, closed by D260.
   real failure when the stack differs. Refs:
   [versions/v0.5/README.md](versions/v0.5/README.md#the-post-mortem-collection-d234).
 
-## v0.7: carried forward
-
-Raised at v0.7's release gate and still open at its close (2026-11-22);
-v0.7's resolved questions, the game assistant's among them, are archived
-([archive/v0.7/open-questions-resolved.md](archive/v0.7/open-questions-resolved.md)).
-
-- **O305** (**closed**, D838: dropped with v1.0's gating list, no gate
-  owes it; was: later, at v1.1's release gate, v1.0's gating carried there
-  by D674, or as soon as a live OpenCode model is
-  available; raised by D614) — OpenCode's live rerun, deferred from
-  v0.7's release gate: 7.7 in OpenCode on a live model (the assistant's
-  skills, the GM's refusal of a skill not its own, `CLAUDE.md` loaded
-  unasked, memory across sessions), and 6.11's refusals after a real
-  agent switch in a running OpenCode session (G6's c3; chunk 8a's risk
-  that the GM's refusal rests on the model noticing the other's work).
-  G6's OpenCode answers came from a recording stand-in; the default
-  provider, LLMWard, was down and no other enabled. Default (proposed):
-  a v1.0 gating item, run earlier if a live model is set up; a finding
-  then takes 7.7's consequence in the version that runs it. Refs:
-  [versions/v0.7/master-spec.md](versions/v0.7/master-spec.md#77-the-empirical-check)
-  7.7, 11 item 4, 16; [versions/README.md](versions/README.md#v10-gating).
-
-## v1.0 gating: the junior week
-
-Raised by D621 (2026-11-22) for the week of 2026-11-23; each is the
-owner's, and none blocks the week's games, which are the GM's. O307,
-O308 and O309 were ruled the same day (D624, D623, D622). v1.0 was
-released on 2026-11-24 without a gate (D674): the week's evidence is
-judged against v1.1's release gate, and "v1.0's gate" below reads as
-that gate. The gating list was dropped on 2026-12-07 (D838), and with
-it the week's judgement: the four entries below are **closed** by it,
-each being only about that gating. Kept here, as written, until v1.0
-is archived.
-
-- **O306** (**closed**, D838; raised by D621) —
-  D311 sets the stance check-list's form as a GM session played with
-  verifier agents as `player`. Do junior DBAs as players, plus the
-  owner's deliberate requests, stand in for the verifier agents on the
-  rows the week reaches? Default (proposed): yes for those rows; the
-  rows not reached go to a separate session, with verifier agents.
-  Refs: [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
-  item 1.
-- **O310** (**closed**, D838; raised by D621) — May the owner ask
-  the players, after Friday's game and never before, for their report
-  copies, their assistant transcripts, and one question ("did anything
-  about the systems' history look odd to you?")? Default (proposed):
-  yes, voluntary, after Friday only; without the transcripts row 1.22
-  rests on the GM's side alone. Refs:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#3-evidence-what-is-kept-and-where)
-  3.
-- **O311** (**closed**, D838: no gate owes an aged run; raised by D621)
-  — Does the week's four real agings count as v1.0's aged run (D193),
-  now the aged run of v1.1's gate, if it has one? Default
-  (proposed): decided with v1.0's gate, the week's figures as its
-  input. Refs:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#7-beyond-the-list-what-the-week-also-shows)
-  7.
-- **O312** (**closed**, D838; raised by D621) — Ask
-  for a confirmed restart on Friday, to exercise the restore of a
-  hand-over snapshot with a standby (D397) on a non-clinic scenario? It
-  costs the players game time. Default (proposed): no; a separate
-  session. Refs:
-  [gating-junior-week.md](versions/v1.0/gating-junior-week.md#41-item-by-item)
-  item 5.
-
-## v1.0: the bastion's open access (closed)
-
-Raised at v1.0's release (D674) by the bastion's open access (D675).
-Kept here, as written, until v1.0 is archived.
-
-- **O329** (**closed**, D686; raised by D675) — With
-  no password, anyone who reaches the bastion's two ports acts as a
-  `player`, the `dba` password and Grafana's login one page away on the
-  home: before the hand-over too (the bastion is up from deployment,
-  through the aging, a fake game's fill and plantings included), and
-  from whatever network reaches the host. The owner ruled the access
-  open ("ONLY about the bastion access"); whether this reach is
-  accepted as is was not asked. Default (proposed): accepted on the
-  trust line (D13), a known gap of the access in force at v1.0; the
-  ports' reach is the playground's network, never published beyond it.
-  Refs: [versions/v1.0/README.md](versions/v1.0/README.md#access-at-the-release);
-  [planes-and-access.md](planes-and-access.md#credentials-and-the-way-in-d31).
-
-## v1.1: Fogbank Cloud (all closed)
-
-Raised by D625 (2026-11-24) when Fogbank Cloud was placed in v1.0;
-O130 closed there. On 2026-11-24 the owner accepted every default
-("ok for all"): each entry below is **closed** by the decision named
-on it, and stated as fact in the [v1.1 master spec](versions/v1.1/master-spec.md).
-Fogbank Cloud became v1.1, its own version (D643). Kept here, as
-written, until v1.1 is archived.
-
-- **O314** (**closed**, D631; raised by D628) — The types' names
-  and wording. Default (proposed): families `std` (1 GiB per CPU) and
-  `mem` (2 GiB per CPU); sizes `s`, `m`, `l`, `xl`, `2xl`; written
-  `std.m` in `scenario.yaml` and the CLI, and "Standard, size M: 0.5
-  vCPU, 512 MiB" in the console. Refs:
-  [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 4.
-- **O315** (**closed**, D632; raised by D629) — The price list and
-  the scoring of cost findings. Default (proposed):
-  - `std` 15 doubling to 240 a month; `mem` 20 to 160; managed ×1.75;
-    storage 0.40 per GiB allocated;
-  - a per-scenario `price_scale`;
-  - each planted waste at about 10 to 30% of a month's bill;
-  - a cost finding accepted with a target and a saving within ±25% of
-    the answer key's `saving`.
-
-  Refs: [fogbank-console.md](versions/v1.1/fogbank-console.md) 4, 7.
-- **O316** (**closed**, D633; raised by D629) — The billing period.
-  Default (proposed): the calendar month in game time that holds the
-  hand-over (`provider.period_start` may move it); spend before the
-  hand-over computed from the scenario's types; the bill computed,
-  never sampled. Refs:
-  [fogbank-console.md](versions/v1.1/fogbank-console.md) 4.
-- **O317** (**closed**, D634; raised by D629) — Advice on the
-  budget page. Default (proposed): none in v1.0, only the data side by
-  side; an advisor tab could later be a difficulty setting. Refs:
-  [fogbank-console.md](versions/v1.1/fogbank-console.md) 5.
-- **O318** (**closed**, D635; raised by D629) — The use history in
-  a fake-aged game. Default (proposed): the pages say "use since <the
-  tail's start>"; a forged summary from the fake-aging model is later.
-  Refs: [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 9.
-- **O319** (**closed**, D636; raised by D625) — The console's forms
-  in v1.0 beside the CLI. Default (proposed): yes, both in v1.0, the
-  CLI built first, both writing one request spool on the bastion that
-  the provider pulls. Refs:
-  [fogbank-console.md](versions/v1.1/fogbank-console.md) 2, 3.
-- **O320** (**closed**, D637; raised by D625) — Which nodes are
-  servers, and zones. Default (proposed):
-  - opt-in per scenario (a scenario without `provider:` plays as v0.7);
-  - never the bastion nor a third party's node;
-  - `report-only` servers read-only;
-  - each host a zone, and a resize never moves a server.
-
-  Refs: [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 5, 7.
-- **O321** (**closed**, D638; raised by D625) — Resize timing and
-  downtime. Default (proposed): apply-now only, with no maintenance
-  window (the parameter set's pending reboot is v1.0's one pending
-  state); downtime a player causes is not penalised by itself, and an
-  unannounced restart of a primary under load is noted in the feedback.
-  Refs: [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 6;
-  [fogbank-console.md](versions/v1.1/fogbank-console.md) 7.
-- **O322** (**closed**, D639; raised by D626) — The managed
-  database's details. Default (proposed):
-  - the master user is named `admin`;
-  - the user-settable allowlist is the "what and when to log",
-    `deadlock_timeout`, `track_io_timing`, `temp_file_limit`,
-    `session_replication_role` and `lc_messages`;
-  - the modifiable list and the never-modifiable list are as drafted;
-  - extensions beyond the trusted ones come through "enable extension",
-    from `pg_stat_statements`, `pg_cron` (after a re-test under the
-    master user), `pgaudit`, `pg_buffercache`, `pgstattuple` and
-    `pg_prewarm`;
-  - logs are downloaded to the bastion, where pgBadger runs;
-  - no customer `pg_hba` in v1.0.
-
-  Refs: [fogbank-managed-db.md](versions/v1.1/fogbank-managed-db.md)
-  2 to 5.
-- **O323** (**closed**, D640; raised by D629) — The use figures'
-  source. Default (proposed): the provider samples each server's
-  cgroup every minute from deployment, for the console and the budget
-  page only; adding the same figures to the customer's Grafana on `vm`
-  servers comes later. Refs:
-  [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 9.
-- **O324** (**closed**, D641; raised by D628) — What stays out of
-  v1.0. Default (proposed): the `burst` family and credits; a storage
-  cap and I/O classes (research P6: possible, at a host-level cost);
-  maintenance windows; systemd timers (research P4); creating,
-  deleting, stopping or snapshotting servers; networking (D482). Each
-  enters later with the fault that needs it. Refs:
-  [fogbank-cloud.md](versions/v1.1/fogbank-cloud.md) 1, 4.
-- **O325** (**closed**, D642; raised by D625) — The game assistant
-  and the words. Default (proposed): the assistant runs the CLI's read
-  verbs and never a write verb; a Fogbank node is a "server" (never an
-  "instance"). Refs:
-  [fogbank-console.md](versions/v1.1/fogbank-console.md) 8, 9.
-
 ## v1.1: the build
 
-- **O330** (**closed**, D694; v1.1, raised 2026-11-24 from chunk 3's
-  findings; the proposed default taken) — Fake
-  aging on a `managed-db` server. The fill sets
-  `autovacuum_naptime` with `ALTER SYSTEM` on every primary `postgres`
-  node (v0.6 fix 7, `fill.py`), and restores it the same way; with
-  `allow_alter_system = off` (7.4) a managed server refuses it, to
-  `postgres` too, so the example's fake-aged deploy (G5) fails there.
-  The deploy's hold is clear while `pg_cron` is off and archiving is
-  the provider's. Default (proposed): on a managed server the fill
-  writes the setting as a GM-marked line of the provider's include,
-  through `managed.py`'s writer, and its restore removes it before the
-  hand-over, never shown as the parameter set; placed in chunk 7.
-  Alternative: skip fix 7 there, recorded as not applied. Refs:
-  [build plan](versions/v1.1/build-plan.md) G6.
-- **O331** (**closed**, D712; v1.1, raised 2026-11-26 from wave 2's
-  notes, D705, D708; ruled as a console request, `params` of one
-  setting as `set-param`) — The GM's requests on
-  the players' screens. The console and `fogbank events` list every
-  event of the current file, from deployment, and print a request's
-  origin. A change the GM plants during aging with `gmctl provider
-  apply` or `params` (6.2, 6.11; access model 5) therefore shows after
-  the hand-over as `resize type <t> (origin gm)`, naming the game
-  master beside the planted fault. Default (proposed): keep the event,
-  realistic history and a fair clue, but show no origin on a `gm`
-  request, as a change made in the account; in chunk 8, `Fogbank.pm`
-  (chunk 6's) added to its files. Alternatives: hide `gm` requests and
-  their status events from the players' views; or plant only through
-  the scenario's fields at render (10.3), the access model's row
-  narrowed to the tests. Refs:
-  [master spec](versions/v1.1/master-spec.md#611-how-the-gm-sets-it-up-and-runs-it)
-  6.11; [build plan](versions/v1.1/build-plan.md) chunks 8, 10.
 - **O335** (after v1.1, raised 2026-12-02 from chunk 11, D731) — A
   managed server's knob envelope and its type. The envelope (the
   brick's, sized for its default footprint: `shared_buffers` at most
@@ -492,16 +285,6 @@ written, until v1.1 is archived.
   its default footprint), as a cloud's parameter limits do. Alternative:
   hold a resize's formulas to the envelope and refuse past it. No v1.1
   scenario is affected. Refs: [v1.1 master spec](versions/v1.1/master-spec.md#68-what-a-resize-does) 6.8.
-- **O354** (**closed**, D773; after v1.1, raised 2026-12-02 from G5,
-  D753; the proposed default taken, built in v1.2's chunk 3) — The
-  scheduler's side of D753. Its `scripts.call` catches the fill's own
-  `FillError` as the script's failure and logs it; v1.1 fails the fill
-  GM-side from that log line, so the brick keeps 0.4.0. Default
-  (proposed): at `scheduler`'s next version the fill re-raises its own
-  refusal, so the line is never written. That version is v1.2's 0.5.0
-  (chunk 3; its gate G6, for the owner). Refs:
-  [v1.2 build plan](versions/v1.2/build-plan.md#gates) G6;
-  [v1.1 master spec](versions/v1.1/master-spec.md#69-drift-restarts-fake-aging) 6.9.
 - **O355** (after v1.1, raised 2026-12-02 from G5, D761) — The put-back
   reload and checks judging runs. The starter packs say to move a job's
   time, reload, see it run, then put it back and reload; v0.4's judged
@@ -589,21 +372,9 @@ Raised on 2026-12-06 from the joint release test (build plan
 [release gate](versions/v1.2/build-plan.md#release-gate)); each
 points to its entry in the
 [wave log](versions/v1.2/wave-log.md#release-test-started-2026-12-05-0800-utc).
-O373 was the owner's, closed after the release by D839; O374 to O379
-are for a later version, none holding the release.
+O374 to O379 are for a later version; O373, the owner's, was closed
+after the release (D839).
 
-- **O373** (**closed**, D839: option (a), the window from the planned
-  hand-over, else the first; raised 2026-12-06 from game B) — A
-  change's window counts from the actual first hand-over (D778,
-  [panel-interfaces.md](versions/v1.2/panel-interfaces.md#153-the-downtime-measure)
-  §15.3, §15.4), as the panel does, but brackwater's player texts give
-  it as clock times. Game B was handed over 1 min 47 s late, so an
-  outage the players kept to the story's 14:30 read `in_window: false`
-  (the GM did not penalise). Only `brackwater-cycles-upgrade` gives
-  clock times. Options: (a) count the window from the planned
-  hand-over (recommended by the release test); (b) no clock times in
-  player texts; (c) a tolerance. Refs: wave log, "Release test step 4:
-  game B played".
 - **O374** (later; raised 2026-12-06 from replay 1) —
   `kilnworth-playhouse-standby`'s shop: `bookings.create` takes one seat
   from a random other performance, and `days.close` totals the UTC day,
@@ -639,35 +410,85 @@ are for a later version, none holding the release.
   (or the GM's skill) removes any temporary copy it made. Refs: wave
   log, "Release test step 5: the short replays".
 
-## v1.2: closed, kept until v1.2 is archived
+## v1.4.1: adding a version of a tool
 
-Raised when v1.2 was consolidated (D656) and closed the same day; kept
-here as closed entries, as v0.7 kept O299, until v1.2's archive.
+Raised 2026-12-21 by the first draft
+([versions/v1.4.1/](versions/v1.4.1/README.md), D915). The owner
+answered O386 to O394 (D918 to D930), O397 (D934) and O398 (D938), and
+approved the master spec (D933) and the build plan (D937). The rest is
+deferred.
 
-- **O326** (closed by D671; placed by D677) — Provider moves in v1.2?
-  Out until the fictional cloud exists. That condition is met by v1.1,
-  Fogbank Cloud (branch `v1.1-fogbank-spec`), and the owner placed
-  provider moves for discussion at v1.3. Refs:
-  [versions/v1.2/README.md](versions/v1.2/README.md#questions-raised-and-closed-in-v12).
-- **O327** (closed by D672) — MySQL in v1.2? A later version, not set;
-  its migration-tool prototype may run earlier as research.
-- **O328** (closed by D673) — When does v1.2's build start? After the
-  master spec's approval and v1.0's release. v1.0 is released, and v1.1
-  builds first. The plan waits for the owner's word on timing.
+- **O397** (closed by D934, 2026-12-22) — Is PostgreSQL 19 pinned to an
+  exact release? Yes.
+- **O398** (closed by D938, 2026-12-22) — Does the project adopt written
+  coding rules? No.
+- **O395** (later version) — Handwritten substitutes for a tool that
+  does not fit the database's version, a small cron script in pgwatch's
+  place for example. The owner, 2026-12-22: "nah, leave the scheduler
+  brick alone, we ll discuss handwritten solution in a later version".
+  Seen before the stop: `health-check` already runs a customer's own
+  scripts from the scenario's folder, keeping only a status and one
+  line; no brick turns a script's figures into Prometheus series.
+- **O396** (later version) — A command that opens the merge request for
+  an added version. Until then it is opened by hand, from the commit the
+  command makes (D929). Refs:
+  [master spec](versions/v1.4.1/master-spec.md#6-from-a-copy-of-the-game-to-everyone).
 
-## v1.3: provider moves
+## v1.5 and v1.6: other databases and data-pipeline tools
 
-Raised when v1.3 was opened (D840); kept here as closed entries until
-v1.3 is archived.
+Raised 2026-12-02 by the research on branch `research/v1.5-engines`;
+each has its argument in
+[research/v1.5-engines/open-questions.md](research/v1.5-engines/open-questions.md).
+The owner answered the same day: O337–O351 are closed (D740–D750), and
+O352 and O353 by the approval of v1.6's master spec (D946). The closed
+entries stay here until v1.5 and v1.6 are archived. O400 and O401 were
+raised by the merge into `dev`, 2026-12-23.
 
-- **O380** (**closed**, D853: connections yes, commands on an open
-  logical walsender no, mitigated and judged; raised 2026-12-08 from the
-  owner's ruling on PM-Q5, D844) — Can a managed server's
-  `pg_hba.conf` let a logical walsender in while keeping physical
-  replication and base backups out, on the `postgres` brick's managed
-  mode? A prototype on PostgreSQL 19 answers it before the master
-  spec's approval. Refs:
-  [v1.3 master spec](versions/v1.3/master-spec.md#64-the-physical-path-that-remains-detected-judged-not-blocked) 6.4.
+- **O400** (v1.5, the owner, before its build plan) — May v1.5's capture
+  (Debezium) read a Fogbank managed server? v1.3 opened logical
+  replication there, behind a switch and with a provider-made
+  replication role, and left the answer to v1.5 (its master spec 17);
+  v1.5's was written before and does not say. (a) Not in v1.5: the
+  capture's source is a self-managed node, the loader refuses a managed
+  one, and it comes later (recommended: it needs no change to the
+  provider, and the tests stay small); (b) yes, through the
+  replication role, with its own test. Refs:
+  [v1.3 master spec](versions/v1.3/master-spec.md#17-order-among-versions) 17,
+  [v1.5 master spec](versions/v1.5/master-spec.md) 7.3.
+- **O401** (v1.5 and v1.6, the owner, before v1.5's build plan) — Which
+  new bricks may go without a version recipe? v1.4.1 (D935) wants a
+  recipe in every new brick for an outside tool, or the owner's recorded
+  word; its command reads APT repositories and GitHub releases only.
+  dbt (PyPI), Kafka (a release archive) and Debezium Server may not be
+  readable from either. (a) `not_yet` with its reason for each brick
+  whose source the command cannot read, as `grafana` has, checked one by
+  one when v1.5's plan is written (recommended); (b) the command learns
+  the new kinds of source within v1.5. Refs:
+  [v1.4.1 master spec](versions/v1.4.1/master-spec.md#47-a-new-brick-comes-with-its-recipe) 4.7.
+- **O337** (**closed**, D744) — The columnar engine: ClickHouse.
+- **O338** (**closed**, D745) — Kafka 4.4, not Redpanda.
+- **O339** (**closed**, D746) — MySQL 9.7 `current`, 8.4 `supported`.
+- **O340** (**closed**, D747) — TimescaleDB on PostgreSQL 19: re-check,
+  else an 18 engine.
+- **O341** (**closed**, D748) — The TSL build for local games; ask
+  before hosting.
+- **O342** (**closed**, D750) — No Fogbank managed MySQL in v1.6.
+- **O343** (**closed**, D749) — dbt Core with dbt-postgres.
+- **O344** (**closed**, D740) — Split: v1.5 pipelines, v1.6 engines.
+- **O345**–**O349** (**closed**, D750) — The technical defaults, as
+  proposed.
+- **O350** (**closed**, D742) — Migrations in both directions, carried
+  out.
+- **O351** (**closed**, D741) — Recommendations are a game goal.
+- **O352** (**closed**, D946; raised by D742, D743) — The order inside
+  v1.6: MySQL first (coexistence, then `mysql-to-pg`, then
+  `pg-to-mysql`), ClickHouse second
+  ([v1.6's master spec](versions/v1.6/master-spec.md) 2).
+- **O353** (**closed**, D946; raised by D742) — The PostgreSQL-to-MySQL
+  tool: the prototype tests both directions; a scripted dump and load
+  always, Debezium with its JDBC sink to MySQL for low downtime (a Kafka
+  Connect connector, so a `kafka-connect` brick), v1.6's master spec
+  9.3.
 
 ## Roadmap: gaps and cross-version risks
 

@@ -9,10 +9,10 @@ game assistant's revision built on `dev` after v0.7 (D675, D676). Its
 gating checks are carried to v1.1's release gate, not waived
 ([what its open items become](#what-its-open-items-become)); *after
 v1.1's release, on 2026-12-07, the owner dropped them (D838)*. Its
-milestone archive runs after the junior week, which ends on Friday
-2026-11-27: [gating-junior-week.md](gating-junior-week.md) and
-[junior-week-notes.md](junior-week-notes.md) stay live until the week's
-evidence is parsed and judged.
+working record was archived on 2026-12-23 in
+[archive/v1.0/](../../archive/v1.0/README.md);
+[junior-week-notes.md](junior-week-notes.md) stays live until its notes
+are parsed into issues and decisions.
 Fogbank Cloud, briefly placed here (D625), is v1.1 (D643).
 
 ## Scope
@@ -188,7 +188,7 @@ Nothing is waived. What v1.0's page left open, at the release (D674):
   (D566) and OpenCode's live rerun (O305). The junior week keeps
   running (Wednesday to Friday, 2026-11-25 to 27); its evidence is
   judged after Friday against v1.1's gate, by the rows of
-  [gating-junior-week.md](gating-junior-week.md) 4.1, and what it
+  [gating-junior-week.md](../../archive/v1.0/gating-junior-week.md) 4.1, and what it
   leaves (its section 6) is a separate session before that gate. O306,
   O310 and O312 stand as written; O311 (whether the week counts as the
   aged run) is now asked of v1.1's gate. *2026-12-07, after v1.1's
@@ -218,11 +218,11 @@ scenario are on [v1.1's page](../v1.1/README.md).
 
 ## Archive
 
-v1.0's milestone archive (skill `milestone-archive`) runs after the
-junior week ends (Friday 2026-11-27), once its notes are parsed into
-issues, decisions and the gating digest: the two week documents stay
-live until then, and the decisions the log's header marks for the next
-milestone go with it.
+Done on 2026-12-23: [archive/v1.0/](../../archive/v1.0/README.md) holds
+the junior week's gating plan (dropped, D838), decisions D616–D624,
+D674–D676 and D838, and the closed questions. The week's raw notes,
+[junior-week-notes.md](junior-week-notes.md), stay here: they are not
+parsed yet, and no gating digest is owed.
 
 ## Beyond v1.0
 
