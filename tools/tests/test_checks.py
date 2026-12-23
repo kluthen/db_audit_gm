@@ -755,3 +755,20 @@ class TestProviderFigures(FogbankCopyTest):
                                              "its sealed check runs on parameter runner's node "
                                              "'db', which is not a node of game"):
             checks.check_plan(scenario, impl, instances=["f2"])
+
+
+class TestNotApplicableExit(unittest.TestCase):
+    """v1.4.1 capture W2 §3.4: `not applicable` never makes a run green alone."""
+
+    def code(self, *verdicts):
+        lines = [mock.Mock(verdict=v) for v in verdicts]
+        return checks.CheckResult("g", lines).exit_code
+
+    def test_alone_it_exits_2(self):
+        self.assertEqual(self.code("not applicable"), 2)
+        self.assertEqual(self.code("not applicable", "not applicable"), 2)
+
+    def test_beside_others_it_counts_as_nothing(self):
+        self.assertEqual(self.code("passed", "not applicable"), 0)
+        self.assertEqual(self.code("present", "not applicable"), 1)
+        self.assertEqual(self.code(), 0)

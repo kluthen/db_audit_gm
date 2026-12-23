@@ -756,6 +756,17 @@ tooling_expectations: []            # the monitoring breadth is complete by desi
                                     # 7.4): an exporter per database server, pgwatch, the health
                                     # checks; lab's gap is s10's, a fault instance
 
+blind_monitoring:                   # s10's gap leaves each tool reading lab without data
+  - node: exporter-lab
+    database: lab
+    why: lab was built without the option monitoring, so the exporter cannot log in (s10)
+  - node: pgwatch
+    database: lab
+    why: lab was built without the option monitoring, so pgwatch cannot log in (s10)
+  - node: health
+    database: lab
+    why: lab was built without the option monitoring, so the health checks cannot log in (s10)
+
 false_alarms:
   - issue: I2
     why: >-

@@ -122,6 +122,19 @@ class TestChangeChecks(ChangeGame):
                 self.assertIn(f"{CID} {SCRIPT}: {verdict}", result.text())
                 self.assertEqual(result.exit_code, code)
 
+    def test_a_check_that_does_not_apply_is_printed_and_not_run(self):
+        def two(d):
+            checks_ = d["changes"][0]["end_state"]
+            checks_.append(dict(checks_[0], engines=">=20"))
+        self.edit_yaml("gm/answer-key.yaml", two)
+        self.replies["fixture-change (v1.2 chunk 1b)"] = (0, "every table matches.\n", "")
+        result = self.check()
+        lines = result.text().splitlines()
+        self.assertEqual(lines[-3:-1], [
+            f"{CID} {SCRIPT}: passed — every table matches.",
+            f"{CID} {SCRIPT}: not applicable — engines >=20; this is 19"])
+        self.assertEqual(len(self.change_runs()), 1)
+
     def test_a_reference_that_fails_errors_every_check_of_the_change(self):
         def failing(ids):
             raise mapping.ReferenceError("reference migration: the target's schema on db "
