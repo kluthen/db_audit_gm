@@ -14,110 +14,26 @@ engines.py's; every request to a publisher, sources.py's."""
 
 import contextlib
 import datetime
-import fcntl
-import os
 import re
-import shlex
-import signal
-import subprocess
-import threading
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import yaml
 
-from tools.gm import catalogue, docker, engines, fit, localimpl, model, sources
+from tools.gm import catalogue, engines, gitrepo, images, model, runner, sources
 from tools.gm.base import GmError, _dict
 
 GAME_BRANCH = "main"                # the published game's branch
 OWN_BRANCH = "engines"              # where a version added from it is committed
 UPDATE = (f"git switch {GAME_BRANCH} && git pull && git switch {OWN_BRANCH} && "
           f"git rebase -X ours {GAME_BRANCH}")
-UNDER_WAY = {"MERGE_HEAD": "a merge", "rebase-merge": "a rebase", "rebase-apply": "a rebase",
-             "CHERRY_PICK_HEAD": "a cherry-pick", "REVERT_HEAD": "a revert"}
-# The caller's variables that would point git at another repository (a hook's).
-GIT_PLACE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX",
-             "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
 LOG_FOLDER = Path("local") / "engine-logs"      # git ignores local/
 DEFAULT_TEST = {"script": "tests/run-stack-test.sh", "needs": []}   # a brick without a recipe
 TEST_SECONDS = 60 * 60
-CLEAN_UP_SECONDS = 2 * 60           # what an interrupted command has to clean up
 COUNTS_RE = re.compile(r"stack test: (\d+) passed, (\d+) failed, (\d+) not applicable")
 NOT_APPLICABLE = "N/A   "
 INSPECTED = ("knobs", "settings_removed_after", "managed")      # what `inspect` may print
-
-
-# --- Running commands --------------------------------------------------------
-
-@dataclass(frozen=True)
-class Done:
-    """A command's end: its exit code, its two outputs, and whether it was
-    stopped for taking too long."""
-    code: int
-    stdout: str = ""
-    stderr: str = ""
-    timed_out: bool = False
-
-    @property
-    def said(self):
-        """The last line it printed, its errors first."""
-        lines = (self.stderr.strip() or self.stdout.strip()).splitlines()
-        return lines[-1].strip() if lines else f"exit {self.code}"
-
-
-def run_command(args, cwd, env, timeout=None, on_line=None):
-    """Run a command in a session of its own and return its Done; `on_line`
-    gets each line as it comes. Past `timeout`, or when gmctl is interrupted,
-    its process group gets SIGINT and CLEAN_UP_SECONDS to clean up."""
-    try:
-        process = subprocess.Popen(args, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   start_new_session=True)
-    except OSError as exc:
-        raise GmError(f"{args[0]}: {exc.strerror}") from None
-    taken = ([], [])
-
-    def read(pipe, lines):
-        with pipe:
-            for raw in pipe:        # surrogateescape: a file's bytes come back as they were
-                line = raw.decode("utf-8", errors="surrogateescape")
-                lines.append(line)
-                if on_line is not None:
-                    on_line(line.rstrip("\n"))
-    readers = [threading.Thread(target=read, args=pair, daemon=True)
-               for pair in zip((process.stdout, process.stderr), taken)]
-    for reader in readers:
-        reader.start()
-    timed_out = False
-    try:
-        process.wait(timeout)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        _interrupt(process)
-    except BaseException:
-        _interrupt(process)
-        raise
-    for reader in readers:
-        reader.join(10)             # a process left behind may hold the pipe
-    return Done(process.returncode, *("".join(list(lines)) for lines in taken), timed_out)
-
-
-def _interrupt(process):
-    """SIGINT to the process group, then SIGKILL once its time is up, or on a
-    second interruption."""
-    def send(number):
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, number)
-    try:
-        send(signal.SIGINT)
-        process.wait(CLEAN_UP_SECONDS)
-    except subprocess.TimeoutExpired:
-        send(signal.SIGKILL)
-        process.wait()
-    except BaseException:
-        send(signal.SIGKILL)
-        raise
 
 
 def _utc_today():
@@ -132,247 +48,10 @@ def _say(line):
 class Outside:
     """What the command reaches outside itself; the unit tests replace it."""
     root: Path = model.REPO_ROOT    # the repository, its bricks the catalog's
-    run: object = run_command
+    run: object = runner.run_command
     fetch: object = sources.fetch
     today: object = _utc_today
     say: object = _say
-
-
-class _Log:
-    """The run's log: every command and its output. Kept in memory until
-    open(), so a refusal leaves the last run's log."""
-
-    def __init__(self, path):
-        self.path = path
-        self._early, self._file, self._lock = [], None, threading.Lock()
-
-    def open(self):
-        self._file = open(self.path, "w", encoding="utf-8", errors="surrogateescape")
-        for text in self._early:
-            self.write(text)
-
-    def write(self, text):
-        with self._lock:
-            if self._file is None:
-                self._early.append(text)
-            elif not self._file.closed:
-                self._file.write(text.replace("\0", " ") + "\n")
-                self._file.flush()
-
-    def close(self):
-        with self._lock:
-            if self._file is not None:
-                self._file.close()
-
-
-class _Shell:
-    """Runs a command from the repository's root, into the log."""
-
-    def __init__(self, outside, log):
-        self._outside, self._log = outside, log
-
-    def __call__(self, *args, env=None, timeout=None):
-        """`env`, variables to set, or to unset with None."""
-        environment = {k: v for k, v in {**os.environ, **(env or {})}.items()
-                       if v is not None and k not in GIT_PLACE}
-        self._log.write(f"$ {shlex.join(args)}")
-        done = self._outside.run(list(args), self._outside.root, environment, timeout=timeout,
-                                 on_line=self._log.write)
-        if done.code:
-            self._log.write(f"exit {done.code}")
-        return done
-
-
-class _Interrupted(KeyboardInterrupt):
-    """Ctrl-C or SIGTERM."""
-
-
-class _Signals:
-    """Ctrl-C and SIGTERM as _Interrupted, held back where stopping half-way
-    would leave the repository between two states."""
-
-    def __enter__(self):
-        self._held, self._pending, self._ignored = False, False, False
-        self._before = {number: signal.signal(number, self._received)
-                        for number in (signal.SIGINT, signal.SIGTERM)}
-        return self
-
-    def __exit__(self, *_):
-        for number, handler in self._before.items():
-            signal.signal(number, handler)
-
-    def _received(self, *_):
-        if not (self._held or self._ignored):
-            raise _Interrupted
-        self._pending = True
-
-    def ignore(self):
-        """From here to the end nothing stops the run: its work is done."""
-        self._ignored = True
-
-    @contextlib.contextmanager
-    def held(self, then_stop=True):
-        """Nothing stops the block; `then_stop`: one received meanwhile does
-        once it is over, when it did not fail."""
-        self._held = True
-        try:
-            yield
-        finally:
-            self._held = False
-        if self._pending and then_stop:
-            raise _Interrupted
-
-
-# --- git ---------------------------------------------------------------------
-
-class _Git:
-    """The repository the version is committed in. No hook of the user's runs:
-    one could stop a command half-way, or touch other files (spec D957)."""
-
-    def __init__(self, shell, root):
-        self._shell, self._root = shell, root
-
-    def _try(self, *args):
-        return self._shell("git", "-c", "core.hooksPath=/dev/null", *args)
-
-    def __call__(self, *args):
-        done = self._try(*args)
-        if done.code:
-            raise GmError(f"git {args[0]}: {done.stderr.strip() or done.said}")
-        return done.stdout
-
-    def refuse_unless_ready(self):
-        """A work tree on a branch, nothing under way, and an author."""
-        top = self._try("rev-parse", "--show-toplevel")
-        if top.code or Path(top.stdout.rstrip("\n")).resolve() != self._root.resolve():
-            raise GmError(f"{self._root} is not a git work tree: the version is committed there")
-        for name, what in UNDER_WAY.items():
-            if (self._root / self("rev-parse", "--git-path", name).rstrip("\n")).exists():
-                raise GmError(f"{what} is under way in this checkout: end it first (git status)")
-        if self.branch() is None or self._try("rev-parse", "--verify", "-q", "HEAD").code:
-            raise GmError("no branch with a commit is checked out: git switch <branch> first")
-        for who in ("AUTHOR", "COMMITTER"):
-            if self._try("-c", "user.useConfigOnly=true", "var", f"GIT_{who}_IDENT").code:
-                raise GmError("git has no author name: git config --global user.name \"<name>\" "
-                              "&& git config --global user.email \"<address>\"")
-
-    def branch(self):
-        """The branch checked out, or None."""
-        done = self._try("symbolic-ref", "--short", "-q", "HEAD")
-        return done.stdout.strip() if done.code == 0 else None
-
-    def has_branch(self, name):
-        return self._try("show-ref", "--verify", "-q", f"refs/heads/{name}").code == 0
-
-    def lacks(self, branch, other):
-        """How many commits of `other` `branch` does not contain."""
-        return int(self("rev-list", "--count", f"refs/heads/{branch}..refs/heads/{other}"))
-
-    def changes(self, folder):
-        """The folder's files that are not as committed, untracked ones too."""
-        listed = self("status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all",
-                      "--", folder)
-        return [item[3:] for item in listed.split("\0") if item]
-
-    def committed(self, path):
-        """The bytes a checkout of the last commit gives this file, or None."""
-        if not self("ls-tree", "--name-only", "HEAD", "--", path).strip():
-            return None
-        return self("cat-file", "--filters", f"HEAD:{path}").encode("utf-8", "surrogateescape")
-
-    def folder_id(self, folder):
-        """The id of the folder as the last commit has it."""
-        return self("rev-parse", f"HEAD:{folder}").strip()
-
-    def is_tracked(self, path):
-        return self._try("ls-files", "--error-unmatch", "--", path).code == 0
-
-    def commit(self, path, message):
-        """Commit this one file, whatever else is modified or staged."""
-        self("commit", "--only", "--no-verify", "-q", "-m", message, "--", path)
-
-
-# --- Docker ------------------------------------------------------------------
-
-class _Images:
-    """The local Docker engine: is it free, and the images this run builds."""
-
-    def __init__(self, shell, root):
-        self._shell, self._root = shell, root
-        self._before = {}           # tag this run moves -> the image that had it, or None
-
-    def refuse_unless_free(self):
-        """An engine that answers, a swarm manager, no game on it."""
-        info = self._shell("docker", "info", "--format", "{{.Swarm.ControlAvailable}}")
-        if info.code:
-            raise GmError(f"no Docker engine answers: {info.said}")
-        if info.stdout.strip() != "true":
-            raise GmError("this Docker engine is no swarm manager, and the test needs one: "
-                          "docker swarm init")
-        games = self._games()
-        if games:
-            raise GmError(f"a game is deployed on this Docker engine: {', '.join(sorted(games))}; "
-                          "the test would disturb it: add the version once it is torn down")
-
-    def _games(self):
-        """The games on the engine. gmctl deploy labels a game's configs and
-        secrets, and its helper containers; never its services."""
-        key, shown = localimpl.LABEL_GAME, f'{{{{.Label "{localimpl.LABEL_GAME}"}}}}'
-        found = "".join(self._ask(*kind, "--filter", f"label={key}", "--format", shown)
-                        for kind in (("ps", "-a"), ("config", "ls"), ("secret", "ls")))
-        services = self._ask("service", "ls", "-q", "--filter", f"label={key}").split()
-        if services:
-            found += self._ask("service", "inspect", "--format",
-                               f'{{{{index .Spec.Labels "{key}"}}}}', *services)
-        return set(found.split())
-
-    def _ask(self, *args):
-        done = self._shell("docker", *args)
-        if done.code:
-            raise GmError(f"docker {' '.join(args[:2])}: {done.said}")
-        return done.stdout
-
-    def _id(self, image):
-        done = self._shell("docker", "image", "inspect", "--format", "{{.Id}}", image)
-        return done.stdout.strip() if done.code == 0 else None
-
-    def build(self, brick):
-        """Build the image of a brick Definition's version."""
-        image = model.image_key(brick)
-        command = fit.build_command(docker.Docker(), image, brick, self._root)
-        done = self._shell(*shlex.split(command))
-        if done.code:
-            raise GmError(f"image {image}: {done.said}")
-
-    def build_missing(self, brick):
-        """Build it only when it is not there; it stays, whatever follows."""
-        if self._id(model.image_key(brick)) is None:
-            self.build(brick)
-
-    def build_tried(self, brick):
-        """Build the version under test, always; undo() takes it away."""
-        self._before = {tag: self._id(tag) for tag in model.image_tags(brick)}
-        self.build(brick)
-
-    def keep(self):
-        """The image build_tried made stays: undo() has nothing to do."""
-        self._before = {}
-
-    def undo(self):
-        """Remove the image build_tried made, its names given back."""
-        built = {}
-        for tag, before in self._before.items():
-            now = self._id(tag)
-            if now is None or now == before:
-                continue
-            built[now] = tag
-            if before is None:
-                self._ask("image", "rm", tag)
-            else:
-                self._ask("image", "tag", before, tag)
-        for image in built:         # untagged, it may still be there
-            if self._id(image) is not None:
-                self._shell("docker", "image", "rm", image)
 
 
 # --- What a recipe and the bricks say ----------------------------------------
@@ -428,11 +107,11 @@ class _Job:
         self.brick_dir = self.root / self.folder
         self.path = engines.engine_file(self.brick_dir, engine)
         self.file = f"{self.folder}/{engines.ENGINE_FOLDER}/{engine}.yaml"
-        self.log = _Log(self.root / LOG_FOLDER / f"{brick_id}-{engine}.log")
-        self.shell = _Shell(outside, self.log)
-        self.git = _Git(self.shell, self.root)
-        self.images = _Images(self.shell, self.root)
-        self.signals = _Signals()
+        self.log = runner.Log(self.root / LOG_FOLDER / f"{brick_id}-{engine}.log")
+        self.shell = runner.Shell(outside, self.log)
+        self.git = gitrepo.Git(self.shell, self.root)
+        self.images = images.Images(self.shell, self.root)
+        self.signals = runner.Signals()
         self.brick = None           # its Definition, read again after each write
         self.before = None          # the file's bytes to put back; None: no file
         self.recorded = {}          # the version's entry they hold
@@ -489,7 +168,7 @@ class _Job:
                 self.read_brick()
                 self.refuse_request()
                 self.git.refuse_unless_ready()
-                lock = _take_lock(self.root / LOG_FOLDER)
+                lock = runner.take_lock(self.root / LOG_FOLDER)
                 self.refuse(lock is not None)
                 self.log.open()
                 self.outside.say(f"log: {self.log.path}")
@@ -742,19 +421,6 @@ def _entry(content):
     except (ValueError, yaml.YAMLError):
         return None
     return data if isinstance(data, dict) else None
-
-
-def _take_lock(folder):
-    """The open file that keeps other runs out of this checkout until closed,
-    or None when one runs."""
-    folder.mkdir(parents=True, exist_ok=True)
-    held = open(folder / "lock", "w")
-    try:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        held.close()
-        return None
-    return held
 
 
 def _last_line(lines):
