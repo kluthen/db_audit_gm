@@ -1,9 +1,9 @@
 # v1.4.1 — Build plan
 
-Status: v2 (2026-12-23): v1, **approved by the owner on 2026-12-22
-(D937)**, re-read against `dev` at `59ed2913`, v1.4 released (D948).
-Nothing starts before the rest of G1: the architect's corrections, from
-its new measures of [map.md](map.md) and [design.md](design.md).
+Status: v3 (2026-12-23): v1, **approved by the owner on 2026-12-22
+(D937)**, re-read against `dev` at `59ed2913`, v1.4 released (D948), with
+the architect's corrections from its own re-read. G1 and G2 are cleared:
+wave 1 may start.
 
 Written from [master-spec.md](master-spec.md) and
 [access-model.md](access-model.md) as approved, [design.md](design.md)
@@ -45,9 +45,9 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 
 | Gate | What | Cleared by | Blocks | Status |
 |---|---|---|---|---|
-| G1 | v1.4 released; `v1.4.1-spec` merged into `dev`; this plan re-read against `dev` as released, its paths, brick versions and the wave 3 changes corrected; the architect's corrections folded in | the owner for the release; the driver for the merge, on the owner's word; spec-writer for the re-read; the architect for its measures | every chunk | open: v1.4 released (D945), the branch merged and the plan re-read (D948), 2026-12-23; the architect's corrections are left |
+| G1 | v1.4 released; `v1.4.1-spec` merged into `dev`; this plan re-read against `dev` as released, its paths, brick versions and the wave 3 changes corrected; the architect's corrections folded in | the owner for the release; the driver for the merge, on the owner's word; spec-writer for the re-read; the architect for its measures | every chunk | cleared 2026-12-23: v1.4 released (D945), the branch merged, the plan re-read (D948) and the architect's corrections folded in; every cut of the design stands |
 | G2 | This plan approved, with the master spec's six precisions (section 16, D936) | the owner | every chunk | cleared 2026-12-22 (D937) |
-| G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left: PostgreSQL 19's exact pin, the newest 19 when chunk 9 starts; then, before each wave's merge, the post-change check of its rebuilt images and `.tech`. The findings accepted for v1.4 (D944) are reviewed at a brick's first rebuild here, by 2027-02-01 at the latest | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
+| G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left, when chunk 9 starts: PostgreSQL 19's exact pin, the newest 19 (`19.0-1` and `19.0-2` were served on 2026-12-23), and whether PostgreSQL's index still serves the pinned pgaudit and pg_cron of 19 and pg_cron of 13, each the second of the three builds it keeps, so gone after two more; then, before each wave's merge, the post-change check of its rebuilt images and `.tech`. The findings accepted for v1.4 (D944) are reviewed at a brick's first rebuild here, by 2027-02-01 at the latest | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
 | G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it | the owner | waves 3 and 4 | open |
 | G5 | The scenario on 15 and 17, under thirty minutes, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player`. **O402**: "fake-aged" and "under thirty minutes" do not hold together | wave 4's gate (driver, GM agent); the owner for O402 | the release gate | open; O402 is wanted before wave 4's gate |
 | G6 | `publish-main`, its push and the tag `v1.4.1` | the owner's word | the publication | open |
@@ -191,7 +191,10 @@ Docker: heavy
   hand-written `settings_removed_after`; `pg-definer-path-unpinned` on
   that 13 image, planted without the two grants 13 does not have and
   checked by a session that `check-psql` opens as `postgres` (chunk 14
-  says why). Out: any change to the
+  says why), with what `check-psql`'s own statements leave there in
+  `pg_stat_statements`: below 14 it first lists the databases and grants
+  `gm_check` its read rights, as `postgres`, with only the statement log
+  turned off. Out: any change to the
   repository's code. A probe that fails is reported with what it changes
   here; one that breaks the design goes to the architect and the owner.
 - Changes: `specs/versions/v1.4.1/grounding.md` (a section with the
@@ -201,7 +204,8 @@ Docker: heavy
 - Atoms: none
 - Done when: each of points 2 to 6, and the definer fault on 13, has a
   result, with the command that gave it and, on a failure, the chunk it
-  changes.
+  changes; it is written whether `check-psql`'s statements show on 13 and
+  whether they point a player at a fault (if so, chunk 9 hides them).
 - Verification: chunk checks.
 
 ### Chunk 2 — The test kit, and what a published copy must hold
@@ -547,7 +551,9 @@ Docker: heavy
   Apache files deleted) and plpgsql_check 2.7.15 on 13, both kept out of
   a pair; 19's server and packages at exact pins; the option's range,
   `OPTION_ENGINES` gone; 19's end of life corrected to 2031-11-19; the
-  pages that say 13 has neither tool; the stack test made general, with a
+  pages that say 13 has neither tool; if chunk 1 found that they matter,
+  `check-psql`'s own statements below 14 kept out of `pg_stat_statements`
+  (the rest of ISS-027 stays open); the stack test made general, with a
   range on its two bound parts. Then the trial of chunk 6 for 15 and 17,
   neither kept. Out: `--upgrade-to` (chunk 12); 14, 16 and 18 (chunk 14).
 - Creates: `bricks/postgres/engines/13.yaml`,
@@ -555,7 +561,8 @@ Docker: heavy
   `bricks/postgres/additions/inspect`
 - Changes: `bricks/postgres/brick.yaml`, `bricks/postgres/Dockerfile`,
   `bricks/postgres/docs/gm.md`, `bricks/postgres/docs/player.md`,
-  `bricks/postgres/tests/run-stack-test.sh`, `tools/gm/model.py`,
+  `bricks/postgres/rootfs/usr/local/lib/gm/check-psql` (on chunk 1's
+  finding), `bricks/postgres/tests/run-stack-test.sh`, `tools/gm/model.py`,
   `tools/tests/test_model.py`, `tools/tests/test_fit.py`,
   `tools/tests/test_deploy.py`, `tools/tests/test_brick_docs.py`; its pins,
   where a suite does not follow the catalogue: `tools/tests/test_changes.py`,
@@ -616,7 +623,7 @@ Docker: heavy
 - Changes: `bricks/pgwatch/brick.yaml`, `bricks/pgwatch/Dockerfile`,
   `bricks/pgwatch/docs/gm.md`, `bricks/pgwatch/tests/run-stack-test.sh`,
   `bricks/pgwatch/sbom/pgwatch.cdx.json`
-- Shared: `bricks/CATALOGUE.md`, `.tech`, `scenarios/*/scenario.yaml`,
+- Shared: `bricks/CATALOGUE.md`, `.tech`, `README.md`, `scenarios/*/scenario.yaml`,
   `scenarios/*/README.md`, `scenarios/*/gm/network-overview.yaml`,
   `scenarios/*/gm/data-register.yaml`,
   `tools/tests/fixtures/*/scenario.yaml`,
@@ -780,7 +787,10 @@ Docker: heavy
   16). It gains a second form below 16, where `check-psql` already
   connects as `postgres` and needs neither grant; from 16 nothing
   changes, and in both forms the check leaves no statement behind (D939).
-  A fault
+  `module-faults-test.sh`'s filter also looks for `check-psql`'s own
+  statements below 14, which it does not match today; the unit suite's
+  test that the check is unseen covers both forms, and its refusal of 13
+  follows the new range. A fault
   that fails for the version's sake gets a range or a fix. A failure in
   fake aging's own code (`tools/gm/fill.py`, `tools/gm/cleanrestart.py`)
   is reported, and a chunk inserted for it. Out: the

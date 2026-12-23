@@ -131,7 +131,7 @@ them names, **does not raise the brick's version**. The brick gains a
 version of its tool; its number stays.
 
 Faults and scenarios name a brick's exact version. Raising it for
-`postgres` means editing 30 faults, 10 scenarios and 35 fixtures, for a
+`postgres` means editing 30 faults, 10 scenarios and 34 fixtures, for a
 change that alters none of them, and any two contributors would conflict.
 
 Everything else still raises it: the shared Dockerfile, the scripts, the
@@ -346,7 +346,7 @@ disappears; the others stay.
 
 `main` is rebuilt from `dev` at every publish, so what is merged into
 `main` is lost at the next one. And the two histories parted long ago: a
-request made straight from the copy's branch would show 2 051 changed
+request made straight from the copy's branch would show 2 091 changed
 files. So the one commit is carried onto `dev`:
 
 ```sh

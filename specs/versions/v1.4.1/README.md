@@ -4,7 +4,8 @@ Status: **[master spec](master-spec.md) approved 2026-12-22 (D933); the
 [build plan](build-plan.md) approved the same day (D937)**. Written on
 branch `v1.4.1-spec` and merged into `dev` on 2026-12-23. v1.4 is released
 (`main` `30ba0add`, tag `v1.4`); the build plan was re-read against `dev`
-as released the same day, at `59ed2913` (D948). Nothing is built.
+as released the same day, at `59ed2913` (D948), which cleared G1. Nothing
+is built.
 
 **Register IDs**: D915, D918–D938, D948, O386–O398, O402; none was
 renumbered at the merge.
@@ -40,8 +41,8 @@ D919's was then replaced by D929.
 fake-aged and under thirty minutes, and v1.4's two fake-aged setups alone
 took thirty and a half. Recommended: play it without fake aging.
 
-The next step is what is left of the plan's [G1](build-plan.md#gates): the
-architect's corrections, from its new measures of the map and the design.
+The next step is wave 1 of the [build plan](build-plan.md#waves): its
+gates, G1 and G2, are cleared.
 
 O395 and O396 are deferred to later versions.
 
