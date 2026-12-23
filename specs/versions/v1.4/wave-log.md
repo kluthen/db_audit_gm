@@ -716,3 +716,21 @@ publish. archive what's needed and cleanup").
   reruns), then security-advisor (acceptances, post-change on 0.1.3).
   The release play is not rerun: bastion and scheduler change tag only,
   their contents are the played images'.
+- **Rulings applied** (coding-executor, f04205b1, 236 files): PgBouncer
+  1.26.2-1.pgdg13+1 in pgbouncer 0.1.3; api 0.1.2, bastion 0.11.1,
+  health-check 0.1.2, pgwatch 0.1.3, prometheus 0.2.4, scheduler 0.6.1;
+  scenarios, fixtures, faults' `applies_to`, tests and digests re-pinned
+  (`fixture-engines`/`fixture-v04-refusals` keep postgres 0.6.0).
+  Spec-writer: D942–D944, plan v10 (fa5c6fbf). Images rebuilt `--pull
+  --no-cache`; package lists identical to the 2026-12-22 rebuild but for
+  pgbouncer itself, so the release play stands (plan v10's condition
+  met: bastion and scheduler lists equal the played images'). Reruns
+  all rc 0: unit 2448 OK; scheduler 145; api units 36; stacks api 89,
+  bastion 376, health-check 97, pgbouncer 121, pgwatch 74, prometheus
+  132, scheduler 239, grafana 139; module-faults 28; managed 124,
+  provider 37, request 29, panel 42; smoke 19; smoke-monitoring 43;
+  provider-faults 31; smoke-fake-aging 64; fault-engines 19 on the
+  groups with pgbouncer or scheduler nodes, 11. Three restarts after
+  host low-memory kills (other processes); leftovers removed.
+  Noted, older than this change: aldermoor-centre's network overview
+  says gm-scheduler 0.5.0 (program is 0.6.0).
