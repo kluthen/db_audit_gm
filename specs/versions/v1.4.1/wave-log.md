@@ -44,3 +44,10 @@ The driver's execution record for [build-plan.md](build-plan.md).
 - Chunk 3 dispatched (chunk-builder, branch `v1.4.1-c3-engines`); its
   brief notes that `tools/brick-test/lib.sh` now imports seven of the
   moved names from `tools.gm.model`.
+- **D952** (spec-writer, 0aaa6de1; interfaces v2, plan v5): the base
+  check's pass no longer makes a run green by itself; exit 0 needs a pass
+  of the script's own; health and other unranged checks still count;
+  `applies` may guard only the two parts `ranges.md` lists (`postgres`'
+  test); chunks 9 and 11 get the guard in their Done when. No owner
+  question (enforces the approved rule). Kit fix dispatched to a
+  `coding-executor` on branch `v1.4.1-c2fix-kit`, before the wave gate.
