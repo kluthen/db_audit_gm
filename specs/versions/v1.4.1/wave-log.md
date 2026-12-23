@@ -237,3 +237,19 @@ The driver's execution record for [build-plan.md](build-plan.md).
   nothing moved. **For the owner's wave report**: `ranges.md`, a
   companion of the approved spec, had that bullet sharpened (D961); no
   acceptance item changed.
+- **Chunk 5 merged** 73e1a3c0 (885cb9bd), senior-executor. Unit suite
+  before the merge 2676 OK, 25 skipped (12 min); on the merged branch
+  the 8 related modules, 264 OK; full rerun left for the gate.
+  `publish.py --check-only` clean. By hand: APT resolves PostgreSQL 15
+  (15.20, pgcluu 4.0-2) and MySQL 8.4 (8.4.13.1); GitHub the exporter
+  0.20 (0.20.1 and checksum); a throwaway brick through a failed and a
+  good `add`, `list --newer` and an interrupted `test` under the lock,
+  images removed. Figures: 1 agents, 62 tool calls, 10.1M tokens in /
+  134k out, max context 336k, $6.31.
+- Chunk 5's report items held chunk 6 back: sent to spec-writer
+  (`bricks/CATALOGUE.md` goes stale after a one-file addition and its
+  unit test fails on `dev`; W2 §1.4 row 11 looks for `dbagm.game` where
+  deploy never puts it, the code also looks at configs and secrets; the
+  builder's choices on hooks, committer, leftovers, no-recipe test,
+  extra files; two risks) and to a fresh architect (`engineadd.py` is
+  1,079 lines: split, and when).
