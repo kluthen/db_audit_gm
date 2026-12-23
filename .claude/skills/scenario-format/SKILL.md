@@ -594,6 +594,49 @@ The rules from v0.5 (v0.5 master spec 6.2, 6.3, 6.8, 7.1, 8.4, 8.5, 10,
   with `option_absent` a node not choosing it, either an option the
   node's brick declares. `no-access` is accepted only on a brick listing
   it in `write_policies`.
+- **The PL/pgSQL module** (v1.4 master spec 5, 6.2): a game carries it
+  when a `postgres` node chooses `options: [plpgsql]` (beside any other
+  option), on engine 19 only: the loader refuses the option on another
+  engine and on a node pinning a `pair`; a `managed-db` server, engine
+  19, may choose it. It brings the module material of the domains and
+  purposes loaded on that node, the players' page's section on
+  server-side code, and the precondition of the module's faults
+  (`requires_option: plpgsql`). A node without it has none of the module
+  material. The loader reads no copy the GM made, so these are checked
+  by reading, both ways:
+  - a copied domain's (`domain:`) `data/plpgsql.sql` is in the data file
+    of the node holding the business, **right after the domain's
+    `load.sql`** and before anything else, with no `\connect` of its
+    own, exactly when that node chooses the option (a composed domain's
+    is run by `load-data`: nothing to copy);
+  - a purpose's database part's module `.sql` is in that part's node's
+    data file, after the part's `data.sql`, its `\connect <database>`
+    adapted with `data.sql`'s names; its runner part's `.yaml` is no
+    seed file: its `jobs:` are in the runner's `jobs.yaml`, its
+    `queries:` in its `queries.yaml` (composed: under
+    `compose/<runner>/`), each `connection` one the runner's
+    `schedule.yaml` has. Both exactly when the database part's node
+    chooses the option;
+  - two parts on one node share its data file, in this order: the
+    domain's `schema.sql`, `load.sql`, `plpgsql.sql`, then each
+    purpose's `data.sql` and `plpgsql.sql`;
+  - the module jobs are among the starter pack's editable jobs where
+    `jobs.yaml` is fixable, and, in a scenario played fake, have their
+    key in the runner's `service-times.yaml`.
+- **The exporter's database and function statistics** (v1.4 master spec
+  10; every scenario with a `postgres-exporter` node, module or not):
+  wherever the `grafana` node's `postgresql.json` has panels 6 and 7,
+  every `postgres-exporter` Grafana draws has `FUNCTION_STATS=on` in its
+  `exporter.conf`; a copy without the two panels leaves the key out.
+  Function statistics are per database, so with the key on,
+  `DATA_SOURCE_URI` names the database holding the customer's code (the
+  one whose code runs most, of several), not `postgres`; that node's
+  `pg_hba.conf` admits `monitoring` to it (`host <database> monitoring
+  samenet scram-sha-256`, where a narrower line names `postgres`) and
+  its data file creates `pg_stat_statements` in it, after the module
+  file (the brick creates it in `postgres` only). A scenario keeping
+  `postgres` accepts that panel 6 never shows the customer's functions,
+  and `gm/notes.md` says so.
 - **A standby** (`standby_of: <node>`): a `postgres` node whose primary is
   a `postgres` node that is no standby itself; the standby has no `data:`
   entry (cloned from its primary after the load) and its seed sets
@@ -742,14 +785,14 @@ the loader too but the network overview's, which come with its checks:
     optional): every setting on the modifiable list of master spec 7.4
     (`model.modifiable_setting`; an extension's settings once it is
     listed in `extensions` or preloaded); `shared_preload_libraries` from
-    `pg_stat_statements`, `pg_cron`, `pgaudit`, `auto_explain`; a formula
+    `pg_stat_statements`, `pg_cron`, `pgaudit`, `auto_explain`, `plpgsql_check`; a formula
     uses `{memory}` (the type's memory in MB), `{cpu}`, numbers and `+ -
     * /` only, computed by `fogbank.evaluate`; every value, computed for
     the type, lies within the node's knob envelope unless a provider
     fault instance on the node plants that setting; `pending` names
     static settings only (`model.STATIC_SETTINGS`). Its `extensions` are
     on the allowlist (`pg_stat_statements`, `pg_cron`, `pgaudit`,
-    `pg_buffercache`, `pgstattuple`, `pg_prewarm`).
+    `pg_buffercache`, `pgstattuple`, `pg_prewarm`, `plpgsql_check`).
   - **v1.3's replication settings and log rules** (master spec 6.1,
     6.4; capture W1 §1.2, §1.3), whatever the node's knobs:
     `fogbank.logical_replication` (the switch, static: `set` or
@@ -1264,6 +1307,12 @@ master spec 6.3 and 6.5):
   `==`); absent, every engine of those versions. A fault reading a
   newer engine's feature declares its range; a legacy-only fault
   `"<15"` and the like.
+- **A required option** (`requires_option:`): the instance's node must
+  choose it, or the loader refuses the instance. The PL/pgSQL module's
+  faults declare `requires_option: plpgsql`, engines 19 and up
+  (`applies_to.bricks[].engines: ">=19"`); no other field marks them.
+  Their families are `security` and, for a purpose's load that loses
+  lines, `data-integrity`.
 - **Family** (`family`): free text. From v0.4 a purpose fault is
   `data-flow` (duplicates, dropped records) or `rules` (a wrong zone, a
   wrong segment), and a governance or credential fault is `security`,
@@ -1518,6 +1567,18 @@ v0.5" items below. In particular:
   `timeline`). Heavy or row-by-row work runs on the runner, never on a
   database node (the placement guideline above).
 
+- **Module material** (`module_material:`, optional, v1.4 master spec
+  6.2): `{plpgsql: {<part>: <file>}}`, each key a part `parts:` declares
+  whose base is `source`, `target` or `runner` (`source_<w>` and
+  `runner_<w>` included). A database part's file is a `.sql` (the
+  domain file's checks: pinned `SECURITY DEFINER` paths, no role or
+  database); a runner part's is a `.yaml` holding only `jobs:` and
+  `queries:`, at least one of them. The GM copies both, no loader does
+  (the purpose's `gm.md` says where; "Scenario" above), only when the
+  database part's node chooses `plpgsql`. A module job is not listed in
+  the purpose's `jobs:`, uses a connection the runner's schedule already
+  has and moves no data `data_moved` does not cover.
+
 From v0.5 (formats.md "Purpose definition", D286, D303, D307):
 
 - **The round trip**: `kind: round-trip` and a `round_trips:` block,
@@ -1681,6 +1742,16 @@ keys. In particular:
   domain loads on, as a fault's `applies_to.bricks[].engines`; absent,
   every engine. A schema using a newer feature (`shop` grants
   `MAINTAIN`, from 17) declares its range or is made engine-aware.
+- **Module material** (`module_material:`, optional, v1.4 master spec
+  6.2): `{plpgsql: data/plpgsql.sql}`, one `.sql` file of the folder,
+  run only on a node choosing the option `plpgsql`, after the domain's
+  schema, load and derivations. It has **two runners** (spec D913): in a
+  composed scenario (`domains:`) `gmctl load-data` runs it; in a copied
+  one (`domain:`) the GM copies it into the data file right after
+  `load.sql` ("Scenario" above), and `load-data` does not run it. It has
+  no `\connect`, creates no role or database (it grants to the schema's
+  roles) and pins its `SECURITY DEFINER` paths. Refused on a domain with
+  `databases:`.
 - `id` (the folder's name), `title`; no `version`. `purposes`: the ids of
   the purposes that fit (may be `[]`; each id's form is checked, not that
   the purpose exists yet).

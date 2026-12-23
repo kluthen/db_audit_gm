@@ -194,6 +194,16 @@ ddl:                                # optional: the DDL a part's database needs 
                                     # EXISTS, its CREATE ROLE at the start of a line), counted by
                                     # model.node_creates (each login role gets its secret)
 
+module_material:                    # optional: the purpose's module code (v1.4 master spec 6.2),
+                                    #   copied by the GM, never loaded (its gm.md says where)
+  plpgsql:                          # the option, plpgsql
+    target: material/target/plpgsql.sql   # a database part (source, source_<w>, target) -> a .sql
+                                    #   file appended to its node's data file, only on a node
+                                    #   choosing the option; a runner part (runner, runner_<w>) ->
+                                    #   a .yaml file holding only jobs: and queries:, merged when
+                                    #   its database part is on such a node. Its jobs are not
+                                    #   listed in jobs: above
+
 # --- Data moved -------------------------------------------------------
 data_moved:                         # one entry per job, so governance can be checked against it
   - job: <rollup-hourly>            # a job of this purpose

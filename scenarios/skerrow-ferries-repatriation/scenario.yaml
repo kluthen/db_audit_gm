@@ -107,7 +107,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.11.0               # the console, the fogbank CLI and its replication requests
+      version: 0.11.1               # the console, the fogbank CLI and its replication requests
     description: The integrator's jump host, where the staff open the Fogbank console.
     role: bastion
     stateful: true
@@ -135,7 +135,7 @@ nodes:
   - name: bookings
     brick:
       id: postgres
-      version: 0.8.0                # the managed mode with the replication switch (v1.3)
+      version: 0.9.0                # the managed mode with the replication switch (v1.3)
       engine: "19"
     description: The bookings database, Fogbank's managed PostgreSQL, the move's source.
     role: database
@@ -209,7 +209,7 @@ nodes:
   - name: bookings-home
     brick:
       id: postgres
-      version: 0.8.0
+      version: 0.9.0
       engine: "19"
     description: The company's own database server in the harbour office, racked by Portmoral Computing, PostgreSQL 19, empty.
     role: database
@@ -256,7 +256,7 @@ nodes:
   - name: booking-app
     brick:
       id: scheduler
-      version: 0.6.0
+      version: 0.6.1
     description: The web booking application, the vendor's code on a Fogbank server, staying there.
     role: producer
     stateful: true
@@ -279,7 +279,7 @@ nodes:
   - name: prometheus
     brick:
       id: prometheus
-      version: 0.2.3
+      version: 0.2.4
     description: The office's Prometheus, set up after last month's audit, scraping the PostgreSQL exporter.
     role: monitoring
     stateful: true
@@ -304,7 +304,7 @@ nodes:
   - name: exporter
     brick:
       id: postgres-exporter
-      version: 0.2.2
+      version: 0.3.0
     description: The office's PostgreSQL exporter, set up after last month's audit, reading the bookings database.
     role: monitoring
     stateful: true

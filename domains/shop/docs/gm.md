@@ -10,6 +10,7 @@ the domain itself never changes for a scenario. Derived from
 |---|---|---|
 | [`data/schema.sql`](../data/schema.sql) | the database node's `data/<node>.sql`, first | roles, database, tables, view, indexes, grants |
 | [`data/load.sql`](../data/load.sql) | the same file, after `schema.sql` | last night's backup: the generated history |
+| [`data/plpgsql.sql`](../data/plpgsql.sql) | the same file, after `load.sql`, only on a node choosing the `plpgsql` option (`module_material:`) | the module code: see "The module code" |
 | [`data/classification.yaml`](../data/classification.yaml) | where `governance.classification` names it | the class of every column |
 | [`producers/`](../producers/) | the web shop's node (`nodes/<producer>/`) | `queries.yaml`, `schedule.yaml` and `jobs.yaml` fragments, `builders/carrier_feed.py` |
 
@@ -178,3 +179,32 @@ scenario does.
 both variables set: about 15 seconds into an unconstrained `postgres`
 image. `load.sql` stops at once when either variable is missing, or when
 the zone is not UTC plus the offset.
+
+## The module code
+
+`data/plpgsql.sql` (v1.4, master spec 6.2, 6.3) runs after `load.sql`, in
+the shop's database, as `postgres` with `SET ROLE shop`; a node that does
+not choose `plpgsql` never has it. Its function and trigger names and its
+code are spoiler surfaces (6.4). It holds:
+
+- **`orders_set_updated_at`** (`BEFORE UPDATE` on `orders`): sets
+  `updated_at` to `now()` when the statement left it as it was. The
+  producer's updates set it themselves, so its rows are what they were
+  without the module.
+- **`orders_status_history`** (`AFTER UPDATE OF status` on `orders`, a
+  definer function): one row per status change in
+  `public.order_status_history` (`changed_by` the writer's login).
+  `shop_reports` reads it. The table holds no personal data, so it stays
+  out of `classification.yaml` and the register.
+- **`public.order_customs_status(integer)`**: a definer function giving
+  an export order's latest customs answer to `shop_app`, which reads
+  neither `customs_outbox` nor `customs_acks`. Nothing calls it by itself:
+  no producer stream, job or crontab.
+- **`public.order_backlog()`**: a definer function for the `monitoring`
+  role (orders not yet invoiced per status), created only where that role
+  exists (the option `monitoring`).
+
+Every routine pins `search_path = public, pg_temp`, `REVOKE`s `EXECUTE`
+from `PUBLIC` and grants it to the one role that needs it (none for the
+two trigger functions). The audit triggers are on `orders` only: no
+customers' audit trigger (owner's ruling O384).

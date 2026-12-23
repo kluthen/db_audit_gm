@@ -86,8 +86,7 @@ queries:
     builder: builders/carrier_feed.py:ingest
     options: {resend: 0.2, orders: 300000}
   # The unsubscribe link in a mail: a withdrawal and the flag. Three clicks
-  # in four come from a lapsed customer (last order 60 to 365 days ago), the
-  # win-back campaign's audience.
+  # in four come from a lapsed customer (last order 60 to 365 days ago).
   consent.unsubscribe:
     sql: >-
       WITH target AS (

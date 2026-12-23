@@ -140,7 +140,10 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
    seed `jobs.yaml` and the `shapes:` and keys of its seed
    `schedule.yaml`, and a non-database node's seed `crontab` (see "The
    v0.7 items" below). The measured figures of "Fake aging" are read
-   from the folder listing alone. From v1.1, in a scenario with
+   from the folder listing alone. The sixth (v1.4), for a node's
+   **PL/pgSQL module** line alone: `domain.yaml`'s and `purpose.yaml`'s
+   `module_material:`, the module files, the node's data file and the
+   runner's `jobs.yaml` (see "The v1.4 items" below). From v1.1, in a scenario with
    `provider:`: the ladder and prices of `tools/gm/fogbank.py`, through
    the snippet of "The v1.1 items (Fogbank Cloud)" below, a server's
    brick `footprint.reservations.disk`, and a fault definition's
@@ -191,6 +194,10 @@ reconcile by hand. A hand-written note that belongs to the GM goes to
      the domains `load-data` loads there and in section 7 the domains'
      item, every instance's effective aging minimum, and the measured
      figures, each file present or missing;
+   - from v1.4: a **PL/pgSQL module** line under every node whose
+     `options:` has `plpgsql`, and under no other, one item per module
+     file that applies to the node, each not in place printed as
+     **missing**;
    - from v0.5, when the scenario has them: every `domains:` entry with
      its variant and `at:`, and `composition.yaml`'s keys, scale, order,
      derivations and left-out producers, every `merge.yaml` resolution;
@@ -1103,6 +1110,37 @@ section it got before, byte for byte** (on `fixture-change` and
 On a move out of Fogbank's `skerrow-ferries-cloud` world (`price_scale`
 3), 40 GiB of egress prints the rate 0.24 € a GiB and the figure 9.60 €;
 the GM writes that figure, to the cent, as the answer key's `estimate`.
+
+## The v1.4 items (the PL/pgSQL module)
+
+Capture W3 §3.1 (`specs/versions/v1.4/interfaces.md`; spec D916). A
+document of a scenario without the option `plpgsql` does not change.
+
+- **The line**, right after the node's **Options** line, which is
+  unchanged: "**PL/pgSQL module**", present exactly when the node's
+  `options:` has `plpgsql`. One item per module file that applies to the
+  node, joined by "; ": the domains first (in `domain:` or `domains:`
+  order), then the purposes in `purposes:` order.
+
+| The file | The item |
+|---|---|
+| a copied domain's (`domain:`) | ``the domain `<id>`'s `<path>`, copied into `<data.file>` after its `load.sql` `` |
+| a composed domain's (`domains:`) | ``the domain `<id>`'s `<path>`, run by `load-data` in `<database>` after the derivations`` |
+| a purpose's database part's | ``the purpose `<id>`'s `<path>` (`<part>`), copied into `<data.file>` after its `data.sql` `` |
+| the same purpose's runner part's, joined to the item above by ", " | ``its `<path>` merged into `<runner node>`'s `jobs.yaml` and `queries.yaml` (`<job>`, ...)`` |
+| none applies | the line reads `none: no domain or purpose on this node has module code.` |
+
+- **`<path>`** is as the domain's or purpose's `module_material.plpgsql`
+  writes it. A copied domain's node is the one whose data file holds the
+  domain's schema.
+- **A file that applies and is not in place** reads
+  ``**missing** from `<data.file>` `` (or ``from `<runner node>`'s
+  `jobs.yaml` ``) instead of "copied into" (or "merged into"): the loader
+  does not check the GM's copy (spec D913), so the document shows it.
+  In place means: every routine the module file creates is created in
+  the data file; every job it lists is in the runner's `jobs.yaml`.
+- The module job needs nothing else: the runner's jobs table (the fifth
+  exception) lists it.
 
 ## What it does not describe
 

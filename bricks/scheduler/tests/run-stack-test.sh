@@ -63,7 +63,7 @@
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the image built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1 bricks/scheduler
 # On the build host, run it under the host lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/scheduler/tests/run-stack-test.sh
 set -eu
@@ -71,8 +71,8 @@ set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 BRICK=$(cd "$HERE/.." && pwd)
 STACK=${GM_TEST_PREFIX:-gmtest}-sched           # the build host may ask for another prefix
-IMAGE=127.0.0.1:5000/dbagm/scheduler:0.6.0
-DB_IMAGE=dbagm-test/scheduler-unit:0.6.0
+IMAGE=127.0.0.1:5000/dbagm/scheduler:0.6.1
+DB_IMAGE=dbagm-test/scheduler-unit:0.6.1
 SERVICE=${STACK}_scheduler
 TR_SERVICE=${STACK}_transformer
 CL_SERVICE=${STACK}_caller

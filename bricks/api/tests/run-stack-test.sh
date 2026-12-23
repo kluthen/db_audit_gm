@@ -35,8 +35,8 @@
 # on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the images built locally:
-#   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.8.0 bricks/postgres
+#   docker build -t 127.0.0.1:5000/dbagm/api:0.1.2 bricks/api
+#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
 # On the build host, run it under the host lock:
 #   flock /tmp/dbagm-docker.lock sh bricks/api/tests/run-stack-test.sh
 set -eu
@@ -47,8 +47,8 @@ FX=$HERE/fixtures
 PG_FIXTURES=$BRICK/../postgres/tests/fixtures
 NH=$BRICK/../prometheus/companion/node-health
 STACK=gmtest-api
-IMAGE=127.0.0.1:5000/dbagm/api:0.1.1
-DB_IMAGE=127.0.0.1:5000/dbagm/postgres:0.8.0
+IMAGE=127.0.0.1:5000/dbagm/api:0.1.2
+DB_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
 LAB_SERVICE=${STACK}_lab-api
 PAR_SERVICE=${STACK}_partners
 DB_SERVICE=${STACK}_db

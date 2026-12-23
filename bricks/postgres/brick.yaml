@@ -1,5 +1,11 @@
 # brick.yaml: PostgreSQL node (master spec 7 and 9.1), on engines 19 and 13.
 #
+# Version 0.9.0 (v1.4, chunk 2; capture W1 §1.1): 0.8.0 plus plpgsql_check in
+# engine 19's image only (build argument PLPGSQL_CHECK_PACKAGE, in engine 19's
+# source.packages; empty for 13 and the pair, v1.4 master spec 7.1, D902) and
+# the option `plpgsql`, which brings no secret and no role and changes nothing
+# at start (master spec 5.2; docs/gm.md, "Option `plpgsql`").
+#
 # Version 0.8.0 (v1.3, chunk 2): 0.7.0 plus the managed mode's way out
 # (v1.3 master spec 6.3, 6.4, 6.6; capture W1 §1.7): a managed server logs
 # every walsender command (log_replication_commands = on in the provider's
@@ -49,7 +55,7 @@
 
 # --- Identity ---------------------------------------------------------
 id: postgres
-version: 0.8.0
+version: 0.9.0
 roles:
   - database
 technology:
@@ -68,6 +74,7 @@ engines:                            # v1.2 master spec 5.2 (capture W1 §1.1); t
         PG_AUDIT_PACKAGE: "19.0-1.pgdg13+1"
         PG_CLUU_PACKAGE: "5.0-1.pgdg13+1"
         PG_CRON_PACKAGE: "1.6.8-1.pgdg13+3"
+        PLPGSQL_CHECK_PACKAGE: "2.12.1-1.pgdg13+1"   # G3 (v1.4, 2026-12-21); 2.11.1-1.pgdg13+1 the fallback
     image_suffix: pg19
     built: true
     knobs: {}
@@ -109,7 +116,7 @@ engines:                            # v1.2 master spec 5.2 (capture W1 §1.1); t
                                     #   {engine: "13", pair: "19"} (capture W3 §14.1)
     managed: false                  # no SET ON PARAMETER, CREATEROLE limits or pg_maintain
     notes: "#engine-13"
-image: 127.0.0.1:5000/dbagm/postgres:0.8.0
+image: 127.0.0.1:5000/dbagm/postgres:0.9.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 
@@ -177,6 +184,12 @@ options:                            # chosen per node, `options: [monitoring]`; 
                                     #   gm-pg-basebackup; changes nothing at start
     brings: {secrets: [], roles: []}  # nothing (§18.1's `{}`, in the format's required keys)
     docs: docs/gm.md#option-standby_build
+  - name: plpgsql                   # v1.4 (chunk 2; capture W1 §1.1): the PL/pgSQL module;
+                                    #   engine 19 only (the loader, §1.2); changes nothing at
+                                    #   start: the module material (§1.4), the player doc's
+                                    #   marked section (§1.4) and the faults' requires_option
+    brings: {secrets: [], roles: []}
+    docs: docs/gm.md#option-plpgsql
 
 # --- Player plane -----------------------------------------------------
 write_policies:                     # v0.1: the database node is fixable (master spec 14)

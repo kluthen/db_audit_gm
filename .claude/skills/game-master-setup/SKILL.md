@@ -24,7 +24,8 @@ players should not be watching it.
   `schema.sql` then `load.sql` make the data file of the node holding
   the business, its producer fragments the producer's files, its
   classification `data/classification.yaml`. `domain:` itself is
-  provenance only. A static scenario has none.
+  provenance only. A static scenario has none. Its module file is copied
+  only as "The PL/pgSQL module" below says.
 - **Purposes** (`purposes:`, from `purposes/<id>/`): what the customer
   does with the data, each a job or a chain of jobs whose runs the
   checks judge. Map each part the purpose declares onto the scenario's
@@ -36,7 +37,8 @@ players should not be watching it.
   In a composed scenario (`domains:`, below) a scheduler or `api` node's
   fragments go into `compose/<node>/`, never `nodes/<node>/`; a
   purpose's `ddl:` files and its `history` are run by `load-data` from
-  the catalogue, never copied.
+  the catalogue, never copied. Its module files (`module_material:`)
+  are copied only as "The PL/pgSQL module" below says.
 - **Domains, composed** (`domains:`, v0.5 master spec 8.4, 8.5, 15;
   capture W5 item 5): a customer whose business comes from a core and
   its parts is composed by `gmctl compose`, never copied by hand. The
@@ -151,6 +153,69 @@ players should not be watching it.
   "19"`, which serves `engine` at the hand-over; a pair node is no
   standby and has none. The players see the engine as the customer's
   server version, never as a game term.
+- **The PL/pgSQL module** (v1.4 master spec 5, 6.2; the format skill's
+  "The PL/pgSQL module" holds the rules):
+  1. **Choose it.** The module is in when the brief names the technology
+     (PL/pgSQL, stored functions or procedures, triggers), or when your
+     design calls for it. `options: [plpgsql]` (beside the node's
+     others) goes on each `postgres` node whose module code the game
+     should have: engine 19, no `pair`. The players are not told of the
+     option.
+  2. **A copied domain's file** (`domain:`): `data/plpgsql.sql`, only
+     when the node holding the business chooses the option, goes into
+     that node's data file **right after the domain's `load.sql`**,
+     before anything else in the file. It has no `\connect` and you add
+     none: it relies on the session `load.sql` leaves in the domain's
+     database.
+  3. **A composed domain's file** (`domains:`): nothing to copy;
+     `load-data` runs it on a node choosing the option.
+  4. **A purpose's files**: only when the node of the database part they
+     belong to chooses the option.
+     - The database part's `.sql` is appended to that node's data file
+       after the part's `data.sql`; adapt its `\connect <database>`
+       with `data.sql`'s names.
+     - The runner part's `.yaml` is no seed file: its `jobs:` entries
+       join the runner's `jobs.yaml`, its `queries:` entries its
+       `queries.yaml` (in a composed scenario, the files under
+       `compose/<runner>/`). The entry's `connection` is one the
+       runner's `schedule.yaml` has.
+     - Where that node does not choose the option, copy neither its
+       `.sql` nor the jobs that call it.
+  5. **Two parts on one node** share its data file, in this order: the
+     domain's `schema.sql`, `load.sql`, `plpgsql.sql`, then each
+     purpose's `data.sql` and `plpgsql.sql`.
+  6. **What the job adds**: the starter pack names it among the jobs the
+     players may edit, where the runner's `jobs.yaml` is fixable; the
+     panel's computed `jobs` choice lists it by itself; in a scenario
+     played fake, the runner's `service-times.yaml` gains its key
+     (`products.load`), or `gmctl fill` refuses the game.
+  7. **The module's faults** are picked like any other; their `gm.md`
+     says what each needs. For `pg-etl-swallowed-exceptions`: the
+     instance sits on the target's node, `node` names that node,
+     `database` the target database, `runner` the `scheduler` 0.6.1 node
+     with the job, and the target node's `pg_hba.conf` has `host all
+     gm_check samenet scram-sha-256`.
+- **The exporter's database and function statistics** (every scenario
+  with a `postgres-exporter` node, module or not):
+  - **The key**: wherever the `grafana` node's seeded `postgresql.json`
+    has panels 6 and 7, every `postgres-exporter` node's `exporter.conf`
+    that Grafana draws has `FUNCTION_STATS=on`. A copy without the two
+    panels (a scenario written before `grafana` 0.5.0) leaves the key
+    out; the panels and the key come together when the copy is next
+    taken from `companion/`.
+  - **The database** (v1.4 master spec 10): function statistics are per
+    database, so with the key on, `DATA_SOURCE_URI` names the database
+    holding the customer's code, not `postgres`: the one whose code runs
+    most, when there are several. Two things follow, both yours:
+    - the node's `pg_hba.conf` admits `monitoring` to that database
+      (`host <database> monitoring samenet scram-sha-256`), where a
+      narrower line names `postgres`;
+    - the node's data file creates `pg_stat_statements` in that database
+      (`CREATE EXTENSION pg_stat_statements;` as `postgres`, after the
+      module file): the brick creates it in `postgres` only, and the
+      exporter's statements collector reads the database it connects to.
+  - A scenario may keep `postgres` and accept that panel 6 never shows
+    the customer's functions; `gm/notes.md` then says so.
 - **The control panel** (`panel:`, v1.2 master spec 6; the format
   skill's "The control panel"): the customer's teams and the buttons
   the players press to ask them for things, drawn from the action
@@ -374,7 +439,14 @@ wish for a quick or an extended game taken into account.
    layers, `merge.yaml` and `composition.yaml` give; a `differs:` line
    or a refusal is a design step left undone: go back to
    [Designing a scenario](#designing-a-scenario), compose again, and
-   start this step over. Then, for a scenario with a
+   start this step over. For a scenario with a `postgres` node choosing
+   `plpgsql`, or a domain or purpose with `module_material:`, check the
+   GM's copy both ways ("The PL/pgSQL module" under
+   [Designing a scenario](#designing-a-scenario)), which no loader does:
+   each node choosing the option has every module file that applies to
+   it, and a node without it has none; the document's **PL/pgSQL
+   module** line says **missing** where one is not in place. Then, for a
+   scenario with a
    data register (every scenario listing `domains:`, a `fixture-` one
    exempt; one with `governance.register`), check it is current and
    generate or regenerate it with the data-register skill when it is
@@ -702,7 +774,13 @@ wish for a quick or an extended game taken into account.
      which). The script's own checks run after deployment (step 10).
    - `grafana`: its companion files are the Grafana node's seed files,
      copied into `nodes/<grafana>/` when the scenario was written; the
-     completeness check (step 2) covers them. Nothing is mounted.
+     completeness check (step 2) covers them. Nothing is mounted. Check
+     the exporters' key against its panels: where `postgresql.json` has
+     panels 6 and 7, every `postgres-exporter` Grafana draws has
+     `FUNCTION_STATS=on`, its `DATA_SOURCE_URI` naming the database with
+     the customer's code ("The exporter's database and function
+     statistics" under
+     [Designing a scenario](#designing-a-scenario)).
    - `postgres`, `bastion`, `postgres-exporter`, `scheduler`,
      `pgbouncer`: no companion.
 9. **Swarm.** `gmctl deploy` refuses when the engine is not part of a

@@ -11,14 +11,14 @@ for the live operations and the per-second count, capture W1 in
 `specs/versions/v1.2/panel-interfaces.md` section 6; v1.3 master spec 7
 for the staged password, capture W1 §1.6 in
 `specs/versions/v1.3/interfaces.md`). Never shipped to players.
-Brick version 0.6.0, expected to evolve as games are played.
+Brick version 0.6.1, expected to evolve as games are played.
 
 ## Purpose
 
 The producers and consumers of a game: a small Python 3.13 program on
 Debian 13 (`program/gm_scheduler`, asyncio, Debian's `psycopg` 3 and
 PyYAML), with an SSH server for the players, in the image
-`127.0.0.1:5000/dbagm/scheduler:0.6.0`. It runs one rendered schedule
+`127.0.0.1:5000/dbagm/scheduler:0.6.1`. It runs one rendered schedule
 against one query repository and the fixed-time operations of
 `jobs.yaml`, as the customer's applications would, over SQL and, from
 0.3.0, HTTP (the driver `http`, below); a fixed-time operation
@@ -60,7 +60,7 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image,
   which must be on the engine that runs the game (deployment never pulls
   it).
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler`.
+- **Build**: `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1 bricks/scheduler`.
 - **How many**: one per application the story needs (a shop front, a
   reporting job, a batch consumer); each node has its own schedule,
   repository and jobs, and the same game seed (the program mixes in its
@@ -705,18 +705,20 @@ snapshot: a restart's re-render brings the new game's seed.
 
 Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59). This list is every catalog fault (`faults/`) whose `applies_to`
-names `scheduler` `0.6.0`, and no other; every one also names `0.5.0`
+names `scheduler` `0.6.1`, and no other; every one also names `0.6.0`
+(the same program, rebuilt), `0.5.0`
 (the staged password of 0.6.0 changes no file a fault plants) and `0.4.0`
 (nor do the live operations of 0.5.0); all but
 v1.1's four provider faults (master spec 10.5: `cost-idle-server`,
 `cost-oversized-server`, `cost-storage-over-allocated`,
-`capacity-undersized-server`, which name `0.6.0`, `0.5.0` and `0.4.0` alone) also
+`capacity-undersized-server`, which name `0.6.1`, `0.6.0`, `0.5.0` and `0.4.0` alone) also
 name `0.3.0`, and all of those but v0.5's `0.2.0`. The `scheduler-*` faults are
 those of v0.3 master spec 15.3 that live in a scheduler node's files
 (capture W4), and also name `0.1.0`; the `purpose-*` faults are v0.4's
 purpose faults planted on a purpose's runner (v0.4 master spec 16.2),
 `0.6.0`, `0.5.0`, `0.4.0`, `0.3.0` and `0.2.0` only, the transformer role and scripts being theirs;
-v0.5's (master spec 17.2, the clinic's) name `0.6.0`, `0.5.0`, `0.4.0` and `0.3.0` alone, their
+v1.4's `pg-etl-swallowed-exceptions` (master spec 11.2) names `0.6.1` and `0.6.0` alone: it is planted on a `postgres` node and its sealed check runs on the purpose's runner;
+v0.5's (master spec 17.2, the clinic's) name `0.6.1`, `0.6.0`, `0.5.0`, `0.4.0` and `0.3.0` alone, their
 purposes and the HTTP driver being v0.5's. A scenario's
 own `faults/` folder may define more for itself (`fixture-load`'s
 `fixture-job-every-minute`); those are not listed here.
@@ -762,6 +764,7 @@ write overrides `/srv/scheduler/repository` and `/srv/scheduler/jobs`
 | `cost-oversized-server` | none: the node's `provider.type`, planted by the provider | a server two or more steps of the ladder above parameter `target`, no job or load peak the target cannot take; a resize through Fogbank for the fix |
 | `cost-storage-over-allocated` | none: the node's `provider.storage.size`, planted by the provider | a server whose files, after the load and the aging, stay a tenth or less of the allocation; report or propose only |
 | `capacity-undersized-server` | none: the node's `provider.type`, planted by the provider | a script job of the server itself (parameters `runner`, the server, and `job`), at 02:00 scenario time once a day, needing more memory than the planted type's and less than the smallest expected type's; `check-runs` (`judges: runs`, the sealed check on the runner, `sealed_check.on`); the server scraped by the prometheus brick's node-health companion for the history signature; a resize through Fogbank, or a change to the job that makes its run fit the type, for the fix, judged since the hand-over and the type's change, never the runner's last reload (spec D761) |
+| `pg-etl-swallowed-exceptions` | none: planted on the purpose's target `postgres` node (state, after the data load) | the runner (parameter `runner`, the sealed check's `on`) carries the module job `load-product-sales`; the check reads the job's `run ... phase=end` lines in the scheduler's log after `CHECK_SINCE` (ok or error) and the target through `check-sql` (`judges: runs`); `run-job` brings a run |
 
 Their evidence is read on the node (the files, the log, the metrics
 endpoint) and from the bastion (`pg_stat_statements`,
@@ -865,7 +868,7 @@ must provide, its timeline needs and aging minimum included.
   scheduler node, a transformer node and, from 0.3.0, a caller node on
   HTTP connections to a stub server started after it, with a throwaway
   PostgreSQL, as a Swarm stack; it needs the scheduler image built
-  first, `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0
+  first, `docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1
   bricks/scheduler`, and builds only the `unit-test` stage); both under
   the host lock.
 

@@ -351,6 +351,77 @@ class TestSalesReporting(unittest.TestCase):
         finally:
             admin(f"ALTER ROLE {SRC_ROLE} VALID UNTIL 'infinity'")
 
+    def test_module_material(self):
+        """The module material (v1.4 chunk 5): loaded after data.sql, the nightly product
+        sales load runs as the scheduler's module job, in autocommit, and lands and loads
+        yesterday's order lines; run again it loads nothing; a line the table refuses
+        fails the call and leaves nothing."""
+        roles = {r[0] for r in admin("SELECT rolname FROM pg_roles")}
+        psql(adapted(read(f"{PURPOSE}/material/target/plpgsql.sql"), roles))
+        try:
+            self.module_job_runs()
+        finally:
+            admin("DROP SCHEMA IF EXISTS stg CASCADE; DROP TABLE IF EXISTS rpt.product_sales_daily; "
+                  "DROP FUNCTION IF EXISTS rpt.load_product_sales(); "
+                  "DROP FOREIGN TABLE IF EXISTS src.order_line_details; "
+                  "DELETE FROM rpt.etl_runs WHERE job = 'load-product-sales'", db=REPORTING)
+
+    def module_job_runs(self):
+        day = "(created_at AT TIME ZONE 'UTC' + make_interval(hours => %s))::date = " \
+              "(now() AT TIME ZONE 'UTC' + make_interval(hours => %s))::date - 1"
+        lines, units, revenue = admin(f"SELECT count(*), sum(quantity), sum(line_total) FROM order_lines "
+                                      f"WHERE {day}", (OFFSET, OFFSET), db=SHOP)[0]
+        self.assertGreater(lines, 0, "no order line of yesterday in the shop")
+        module = yaml.safe_load(read(f"{PURPOSE}/material/runner/plpgsql.yaml"))
+        self.assertEqual([j["name"] for j in module["jobs"]], ["load-product-sales"])
+        self.assertNotIn("transaction", module["jobs"][0])
+        # the module's queries merged into the runner's, as the GM merges them
+        repository = f"{self.paths['repository']}/queries.yaml"
+        merged = yaml.safe_load(read(repository))
+        merged["queries"].update(module["queries"])
+        with open(repository, "w") as f:
+            yaml.safe_dump(merged, f)
+        m0 = (int(time.time()) + 75) // 60 * 60
+        stamp = datetime.fromtimestamp(m0, timezone.utc)
+        job = dict(module["jobs"][0], at=f"{stamp.minute} {stamp.hour} * * *")
+        with open(self.paths["jobs"], "w") as f:
+            yaml.safe_dump({"jobs": [job]}, f)
+        with open(self.paths["marker"], "w") as f:
+            f.write(time.strftime("%Y-%m-%dT%H:%M:%SZ\n", time.gmtime()))
+        stdin = (f"gm-scheduler-input 1\npassword {SRC_ROLE} {SRC_PASSWORD}\npassword {DST_ROLE} {DST_PASSWORD}\n"
+                 "schedule\n" + yaml.safe_dump(self.schedule))
+        p = subprocess.Popen([sys.executable, "-I", "-m", "gm_scheduler", "run", "--config", self.cfg],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p.stdin.write(stdin.encode())
+        p.stdin.close()
+        p.stdin = None
+        try:
+            self.wait_for(lambda: read(self.paths["status"]).split()[:1] == ["running"]
+                          if os.path.exists(self.paths["status"]) else False, time.time() + 30, "running")
+            self.wait_run("load-product-sales", m0)
+        finally:
+            if p.poll() is None:
+                p.send_signal(signal.SIGTERM)
+            out = p.communicate(timeout=30)[0].decode()
+        self.assertNotIn("Traceback", out)
+        landed = admin("SELECT count(*), count(loaded_run) FROM stg.order_lines", db=REPORTING)[0]
+        self.assertEqual(landed, (lines, lines))
+        self.assertEqual(admin("SELECT sum(units), sum(revenue) FROM rpt.product_sales_daily", db=REPORTING)[0],
+                         (units, revenue))
+        self.assertEqual(admin("SELECT job, rows_read, rows_written, finished_at IS NOT NULL FROM rpt.etl_runs "
+                               "WHERE job = 'load-product-sales'", db=REPORTING), [("load-product-sales", lines, lines, True)])
+        # run again: nothing new to land, nothing to load
+        psql("SET ROLE bi_etl; SELECT rpt.load_product_sales();", db=REPORTING)
+        self.assertEqual(admin("SELECT rows_read, rows_written FROM rpt.etl_runs WHERE job = 'load-product-sales' "
+                               "ORDER BY id DESC LIMIT 1", db=REPORTING), [(0, 0)])
+        # a landed line the table refuses (no category) fails the call; its run is rolled back
+        admin("INSERT INTO stg.order_lines (line_id, product_id, quantity, line_total, created_at, landed_at) "
+              "VALUES (-1, 7, 1, 10.00, now(), now())", db=REPORTING)
+        before = admin("SELECT count(*) FROM rpt.etl_runs", db=REPORTING)
+        with self.assertRaises(AssertionError):
+            psql("SET ROLE bi_etl; SELECT rpt.load_product_sales();", db=REPORTING)
+        self.assertEqual(admin("SELECT count(*) FROM rpt.etl_runs", db=REPORTING), before)
+
     def test_dashboard_definition(self):
         """R5 on the consumer's repository: the baseline faithful, a changed
         revenue column and a broken query not. Needs published days: the

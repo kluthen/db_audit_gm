@@ -2,7 +2,8 @@
 # check_postgres from cron, the customer's scripts, a status page (v0.5
 # master spec 7.4, 7.5, 14).
 #
-# Version 0.1.1 (unreleased until the v0.6 release gate, D100): 0.1.0,
+# Version 0.1.2 (v1.4's release gate, D445): 0.1.1 rebuilt with Debian's
+# fixes (no other change). 0.1.1: 0.1.0,
 # released with v0.5, plus `base:` (v0.6 master spec 6.4, 6.8; no other
 # change). Packages and
 # build conditions: G9 (specs/versions/v0.5/wave-log.md); the seed files,
@@ -12,13 +13,13 @@
 
 # --- Identity ---------------------------------------------------------
 id: health-check
-version: 0.1.1
+version: 0.1.2
 roles:
   - monitoring                      # v0.3 master spec 6.4's closed list (v0.5 capture W1 item 1)
 technology:
   name: check_postgres
   version: "2.26.0"
-image: 127.0.0.1:5000/dbagm/health-check:0.1.1
+image: 127.0.0.1:5000/dbagm/health-check:0.1.2
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 

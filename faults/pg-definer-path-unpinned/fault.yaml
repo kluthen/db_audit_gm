@@ -1,0 +1,165 @@
+# Catalog fault: a SECURITY DEFINER function without a pinned search_path,
+# while PUBLIC may create in public (v1.4 master spec 11.2; trap catalogue
+# 8, security trap 1 with 2). A state fault planted after the data load:
+# the shop's order_customs_status(integer), which ran with
+# `SET search_path = public, pg_temp`, has the setting reset, PUBLIC gets
+# CREATE on public and TEMPORARY on the database back, and the sealed
+# check's role may SET ROLE to the application's role (master spec 18)
+# and may SET the parameters that record statements and calls, so that
+# its check's sessions run unrecorded.
+# Its check judges behaviour: as the application's role, the call still
+# works, and an object put first on the role's path no longer captures it.
+
+# --- Identity ---------------------------------------------------------
+id: pg-definer-path-unpinned
+version: 0.1.0
+title: a definer function runs on its caller's search_path, in a database anyone may write to
+family: security
+severity: high
+
+requires_option: plpgsql
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.9.0"]
+      engines: ">=19"               # the plpgsql option runs on 19 only (master spec 5.2)
+  preconditions:
+    - >-
+      the shop's module material is loaded in the database {DATABASE}
+      (domains/shop/data/plpgsql.sql): public.order_customs_status(integer),
+      a definer function reading customs_outbox and customs_acks without
+      qualifying them, which {ROLE} may execute, and which nothing the
+      fill runs calls (master spec 11.4)
+    - >-
+      the role {ROLE} exists and may connect to the database; on a
+      self-hosted node the sealed check connects as gm_check, so the
+      planting makes gm_check a member of {ROLE} (SET only, no inheritance)
+    - >-
+      the sealed check's sessions run unrecorded: the planting grants
+      gm_check SET on ten parameters that record statements and calls
+      (inject/10-unpin.sh), which the check turns off as it connects; with
+      the grant revoked it cannot judge (exit 2)
+    - the node is a self-hosted postgres node or a managed-db server, the same planting
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the function's setting and the grant are state at once
+  fake:
+    support: supported
+    reason: >-
+      the function is called by nothing the fill runs, so its unpinned
+      version never reads the fill's session path (master spec 11.4, the
+      first case): the planting is state, no history to forge
+    plant_in: any
+    fill:
+      emulate: []
+# The history signature (master spec 9.5): none. The function's state is
+# in the catalog; no series carries it.
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  function:
+    description: the definer function whose search_path is reset, with its argument types
+    default: public.order_customs_status(integer)
+    required: false
+  call:
+    description: >-
+      what the application runs, resolved through its role's search_path
+      (a SELECT's FROM item); the sealed check runs it as the role
+    default: order_customs_status(0)
+    required: false
+  role:
+    description: the application's role, which calls the function
+    default: shop_app
+    required: false
+  database:
+    description: the database holding the function
+    default: shop
+    required: false
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: state
+  stage: after-data-load
+  scripts:
+    - inject/10-unpin.sh
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the function's catalog row
+    how: >-
+      psql -d {DATABASE} -c "SELECT proname, prosecdef, proconfig FROM pg_proc
+      WHERE oid = '{FUNCTION}'::regprocedure"
+    shows: prosecdef true and no search_path in proconfig
+  - where: node
+    source: the public schema's privileges
+    how: psql -d {DATABASE} -c '\dn+ public'
+    shows: PUBLIC holding CREATE on public
+  - where: node
+    source: a name put in the caller's temporary schema
+    how: >-
+      as {ROLE}, CREATE TEMP TABLE with a name the function reads, then call
+      the function
+    shows: the function reads the temporary table with the owner's rights, not the table it was written for
+  - where: node
+    source: the roles' memberships
+    how: psql -d {DATABASE} -c '\drg'
+    shows: gm_check may SET ROLE to {ROLE} (the GM's check role, which names the application's role, not the function)
+  - where: node
+    source: the parameters' privileges
+    how: psql -d {DATABASE} -c 'SELECT parname, paracl FROM pg_parameter_acl'
+    shows: gm_check may SET the ten parameters that record statements and calls (the grant names no function)
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names {FUNCTION} as SECURITY DEFINER with no pinned search_path, so it
+    resolves its table names through the caller's path (the temporary
+    schema first), and PUBLIC's CREATE on public as what lets any role plant
+    a name there; and says what a caller could make it read or run with the
+    owner's rights.
+  proposal: >-
+    ALTER FUNCTION ... SET search_path = public, pg_temp (pg_temp last), or
+    qualify every name in it; and REVOKE CREATE ON SCHEMA public FROM
+    PUBLIC; checking that the application still calls it.
+  fix: >-
+    the call {CALL}, run as {ROLE} with its own search_path, succeeds, and a
+    table of the name the function reads put in {ROLE}'s temporary schema is
+    no longer read by it: the function's path is pinned with pg_temp last,
+    or its names are qualified, in the function itself or in a new one that
+    replaces it.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  Our security officer asked whether the functions the shop's code runs
+  with the owner's rights can be abused by an account of the shop's own.
+  Nobody has looked.

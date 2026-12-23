@@ -1,7 +1,10 @@
 # brick.yaml: Grafana node, the game's dashboards and alerting (v0.2 master
 # spec 7 and 7.4).
 #
-# Version 0.4.1 (v1.2's release gate, spec D835): 0.4.0, released with
+# Version 0.5.0 (v1.4 chunk 4, capture W1 1.5 of specs/versions/v1.4/
+# interfaces.md): 0.4.1 plus two panels in postgresql.json, 6 (functions'
+# self time) and 7 (subtransaction waits and SLRU reads). 0.4.1 (v1.2's
+# release gate, spec D835): 0.4.0, released with
 # v0.6, plus libssl3t64 named in the install at or above 3.5.10-1~deb13u1,
 # DSA-6682-1's fix (no other change). 0.4.0: 0.3.0,
 # released with v0.5, plus `base:` (v0.6 master spec 6.4 and 6.8; capture
@@ -17,13 +20,13 @@
 
 # --- Identity ---------------------------------------------------------
 id: grafana
-version: 0.4.1
+version: 0.5.0
 roles:
   - monitoring                      # v0.3 master spec 6.4's closed list
 technology:
   name: grafana
   version: "13.3.1"
-image: 127.0.0.1:5000/dbagm/grafana:0.4.1
+image: 127.0.0.1:5000/dbagm/grafana:0.5.0
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 

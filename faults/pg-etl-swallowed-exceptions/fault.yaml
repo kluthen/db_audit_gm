@@ -1,0 +1,169 @@
+# Catalog fault: the nightly product sales load swallows the lines it
+# cannot publish (v1.4 master spec 11.2; trap catalogue 8, correctness trap
+# 1). A state fault planted after the data load on the sales reporting
+# purpose's target node: rpt.load_product_sales() replaced by a version
+# whose per-line block ends in WHEN OTHERS THEN NULL, and a few lines
+# landed in stg.order_lines that rpt.product_sales_daily refuses (no
+# category). The run ends ok and the dashboards never show those lines. Its
+# sealed check judges a run of the module job, brought by the control
+# panel's run-job, never the function's text (master spec 8.3).
+
+# --- Identity ---------------------------------------------------------
+id: pg-etl-swallowed-exceptions
+version: 0.1.0
+title: the nightly product sales load drops the lines it cannot publish, and says nothing
+family: data-integrity
+severity: medium
+
+requires_option: plpgsql
+
+# --- Where it applies -------------------------------------------------
+applies_to:
+  bricks:
+    - id: postgres
+      versions: ["0.9.0"]
+      engines: ">=19"               # the plpgsql option runs on 19 only (master spec 5.2)
+    - id: scheduler                 # the runner: the sealed check runs there, on its log
+      versions: ["0.6.0", "0.6.1"]
+  purposes: [shop-sales-reporting]
+  preconditions:
+    - >-
+      the sales reporting purpose's target part on the node, with its module
+      material (material/target/plpgsql.sql: rpt.load_product_sales(),
+      stg.order_lines, rpt.product_sales_daily), the node choosing the
+      plpgsql option
+    - >-
+      the purpose's runner, a scheduler node, carries the module job
+      (material/runner/plpgsql.yaml, the job load-product-sales) and the
+      node's pg_hba.conf admits gm_check from the game network (host all
+      gm_check samenet scram-sha-256 under its DO NOT TAMPER comment): the
+      check reads the target with check-sql there
+
+# --- How long its evidence takes -----------------------------------------
+aging:
+  technique: real-time
+  minimum: 0m                       # the lines and the handler are state at once; the run
+                                    # that leaves them out is the job's, or run-job's
+  fake:
+    support: supported
+    reason: >-
+      the fill runs the load at its virtual 02:15 through the scheduler's
+      own code, so every night's run ends ok with the planted lines left
+      unloaded, and the lines themselves are state in the landing table
+    plant_in: any
+    fill:
+      emulate: []
+# The history signature (master spec 9.5): no Prometheus trail. The target
+# database is read by no exporter; the evidence is the function, the
+# landing table and the run ledger (rpt.etl_runs).
+history:
+  - kind: none
+
+# --- Parameters the scenario sets -------------------------------------
+parameters:
+  function:
+    description: the ETL function the handler is planted in
+    default: rpt.load_product_sales()
+    required: false
+  node:
+    description: the purpose's target node, holding the function and the landing table
+    default: reporting
+    required: false
+  database:
+    description: the target database on that node
+    default: reporting
+    required: false
+  runner:
+    description: the runner node (a scheduler node) carrying the module job; the check runs there
+    default: bi
+    required: true
+  job:
+    description: the module job that runs the function, as the runner names it
+    default: load-product-sales
+    required: false
+  bad-rows:
+    description: >-
+      how many lines are landed that the published table refuses (a whole
+      number from 1 to 9; their category is missing, as if the shop had
+      sold a product not yet categorised)
+    default: 3
+    required: false
+
+# --- How it is planted ------------------------------------------------
+injection:
+  kind: state
+  stage: after-data-load
+  scripts:
+    - inject/10-swallow.sh
+  run_as: root
+
+# --- What the players can see ------------------------------------------
+evidence:
+  - where: node
+    source: the load function's source
+    how: psql -d {DATABASE} -c '\sf {FUNCTION}'
+    shows: a per-line block whose handler is WHEN OTHERS THEN NULL, so no line's failure reaches the run
+  - where: node
+    source: the landing table
+    how: >-
+      psql -d {DATABASE} -c "SELECT count(*), min(landed_at), max(landed_at)
+      FROM stg.order_lines WHERE loaded_run IS NULL"
+    shows: lines landed and never loaded, still there after the runs that should have loaded them
+  - where: node
+    source: the run ledger
+    how: psql -d {DATABASE} -c "SELECT * FROM rpt.etl_runs WHERE job = '{JOB}' ORDER BY id DESC LIMIT 3"
+    shows: runs that finish without a complaint and write fewer lines than they read plus the backlog
+  - where: node
+    source: the published table against the landing table
+    how: >-
+      psql -d {DATABASE} -c "SELECT (SELECT sum(units) FROM rpt.product_sales_daily) AS
+      published, (SELECT sum(quantity) FROM stg.order_lines) AS landed"
+    shows: units landed that never reach the dashboards' table
+
+probe:
+  description: checks/probe.md
+  runs_as: player
+
+# --- Resolutions and acceptance ----------------------------------------
+resolutions:
+  - kind: report
+    write_policies: [report-only, fixable]
+  - kind: propose
+    write_policies: [report-only, fixable]
+  - kind: fix
+    write_policies: [fixable]
+acceptance:
+  diagnosis: >-
+    names {FUNCTION} as dropping the lines it cannot publish: its handler
+    swallows every error of the per-line block, the run ends ok, and the
+    lines stay unloaded in stg.order_lines (the missing category is why
+    rpt.product_sales_daily refuses them); and says what is missing from
+    the dashboards.
+  proposal: >-
+    stop swallowing (let the error reach the run, or catch the one
+    expected condition and record the line it dropped), repair or default
+    the missing category, and reload the lines that were left behind.
+  fix: >-
+    a run of {JOB} since the fix either loads every landed line, the
+    dropped ones included (the published table then holds every unit
+    landed), or ends in an error the scheduler logs, with the lines left
+    unloaded for the next run; it never ends ok with lines left behind.
+
+# --- The sealed check ----------------------------------------------------
+sealed_check:
+  script: checks/fixed.sh
+  run_as: root
+  judges: runs
+  "on": runner
+
+# --- Interactions with other faults ------------------------------------
+interactions:
+  masks: []
+  masked_by: []
+  conflicts_with: []
+
+# --- When the fault is known ---------------------------------------------
+complaint_template: >-
+  The product sales the dashboards' agency publishes are a little short:
+  some sales lines it has received never show in them, and nobody can say
+  why.

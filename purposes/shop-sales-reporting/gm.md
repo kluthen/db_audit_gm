@@ -35,6 +35,8 @@ Written for the first v0.4 scenario's names; adapt them when copying.
 | `material/runner/queries.yaml`, `jobs.yaml`, `schedule.yaml`, `scripts/rollup.py` | the runner's (`bi`) seed files; `scripts/` as `seed_files: {scripts/: nodes/bi/scripts/}` | the schedule's targets `db:5432/shop`, `reporting:5432/reporting` |
 | `material/consumer/queries.yaml`, `schedule.yaml` | merged into the consumer's (`consumer`) files | the target `reporting:5432/reporting`; the shape `dashboard-hours` if the node has one of that name |
 | `material/target/data.sql` | the target node's (`reporting`) data file | the database `reporting`; the foreign server's `host 'db'`, `dbname 'shop'` |
+| `material/target/plpgsql.sql` | the target node's data file, after `data.sql`, **only on a node choosing `plpgsql`** | the `\connect reporting` line, as `data.sql`'s |
+| `material/runner/plpgsql.yaml` | its `jobs` merged into the runner's (`bi`) `jobs.yaml`, its `queries` into `queries.yaml`, **only when the target's node chooses `plpgsql`** | the job's connection `reporting`, the schedule's |
 | `checks/*.sh` | the sealed checks of the faults attached to the purpose | the constants at the top of each (`SOURCE`, `TARGET`, the job names) |
 
 The data file creates the roles `reporting` (owner, no login), `bi_etl` and
@@ -50,6 +52,25 @@ needs, and the `SECURITY INVOKER` procedure, `EXECUTE` revoked from
 mapping. The published tables start empty: the first hourly run, right
 after the data load, publishes the whole fifteen-day history (300 000
 orders read, a few seconds).
+
+The module material (v1.4, master spec 6.2; `module_material:` in
+`purpose.yaml`) is copied only where the **target's node chooses
+`plpgsql`**, and the runner's job only with it (the database part's node
+governs). `plpgsql.sql` adds the schema `stg` (`stg.order_lines`, the lines
+landed as found, each marked with the run that loaded it),
+`rpt.product_sales_daily`, the foreign table `src.order_line_details` (the
+shop's lines, over `shop_db`, readable by `bi_etl` through its mapping to
+`shop_etl`) and the `SECURITY INVOKER` function `rpt.load_product_sales()`,
+`EXECUTE` revoked from `PUBLIC` and granted to `bi_etl`. The job
+`load-product-sales` (`SELECT rpt.load_product_sales()`, 02:15 scenario
+time, no `transaction:` key: the scheduler's session is in autocommit) lands
+yesterday's lines in the customer's zone and loads every landed line not yet
+loaded, one at a time, writing one `rpt.etl_runs` row (`rows_read` the lines
+landed, `rows_written` the lines loaded). The function has no exception
+handler: a line the table refuses fails the call and the run ends in error.
+The job is not in `purpose.yaml`'s `jobs:` (that list is checked with or
+without the module); it reads and writes only what the purpose's data
+already covers, so the scenario's register is the same.
 
 The scenario must give: the shop's `pg_hba.conf` admitting `shop_etl`
 from `bi` and `reporting`, the reporting node's admitting `bi_etl` from
