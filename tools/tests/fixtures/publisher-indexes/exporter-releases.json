@@ -1,0 +1,92 @@
+[
+ {
+  "tag_name": "v0.21.1",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-11-18T17:57:56Z",
+  "assets": [
+   {
+    "name": "postgres_exporter-0.21.1.linux-amd64.tar.gz",
+    "digest": "sha256:02f316da4e9e409749d6f3b25102d3561cb408023110f3653f6514548926ff0c",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.21.1/postgres_exporter-0.21.1.linux-amd64.tar.gz"
+   },
+   {
+    "name": "sha256sums.txt",
+    "digest": "sha256:3226339840acd39ecc9512ac8907baf90a7d9d29f6a0bcbbca69f3f307cc3275",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.21.1/sha256sums.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.21.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-11-18T16:31:43Z",
+  "assets": [
+   {
+    "name": "postgres_exporter-0.21.0.linux-amd64.tar.gz",
+    "digest": "sha256:43fb3feb8c1a8421944da494c83bcb1742dfcaab551655cc4ac131b622248fff",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.21.0/postgres_exporter-0.21.0.linux-amd64.tar.gz"
+   },
+   {
+    "name": "sha256sums.txt",
+    "digest": "sha256:4491da31207aa7c9f4455770047bbcba890fc1eb77dfb09fec0aa8efc99ebedb",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.21.0/sha256sums.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.20.1",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-07-08T02:06:53Z",
+  "assets": [
+   {
+    "name": "postgres_exporter-0.20.1.linux-amd64.tar.gz",
+    "digest": "sha256:89d4f7e7920cad48fdc3133f789556ef5253c330a9f5fdace3bdb6344c0a8b5a",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.20.1/postgres_exporter-0.20.1.linux-amd64.tar.gz"
+   },
+   {
+    "name": "sha256sums.txt",
+    "digest": "sha256:4d07fd40168445baf9c71d31d500fc43b995659d5ca000d1f15b50071b4a62aa",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.20.1/sha256sums.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.20.0",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-06-29T16:21:06Z",
+  "assets": [
+   {
+    "name": "postgres_exporter-0.20.0.linux-amd64.tar.gz",
+    "digest": "sha256:dd7113313b2d9d191fe022e4e8d9fc53a9d1c241894eb61ebe8953d140306e12",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.20.0/postgres_exporter-0.20.0.linux-amd64.tar.gz"
+   },
+   {
+    "name": "sha256sums.txt",
+    "digest": "sha256:704db7356a1c0a0f85cc4ad0e14895380e9e4aa942c5534979f3444534317160",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.20.0/sha256sums.txt"
+   }
+  ]
+ },
+ {
+  "tag_name": "v0.19.1",
+  "draft": false,
+  "prerelease": false,
+  "published_at": "2026-02-25T13:27:39Z",
+  "assets": [
+   {
+    "name": "postgres_exporter-0.19.1.linux-amd64.tar.gz",
+    "digest": "sha256:229096c7988df6ca41fe5b4bf66865089971535e7f0d819c12c920ec64dd2bd0",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.19.1/postgres_exporter-0.19.1.linux-amd64.tar.gz"
+   },
+   {
+    "name": "sha256sums.txt",
+    "digest": "sha256:1e2e9e04feca9a5fe228aef9bcb09ec25bb0a9269360325855c8fcb9c83c64de",
+    "browser_download_url": "https://github.com/prometheus-community/postgres_exporter/releases/download/v0.19.1/sha256sums.txt"
+   }
+  ]
+ }
+]

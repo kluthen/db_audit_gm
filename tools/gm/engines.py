@@ -21,6 +21,11 @@ ENGINE_ID_RE = re.compile(r"^\d+(\.\d+)*$")
 ENGINE_COMPARISON_RE = re.compile(r"^\s*(>=|<=|==|>|<)\s*(\d+(?:\.\d+)*)\s*$")
 ENGINE_BUILD_ARG_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 ENGINE_RESERVED_BUILD_ARGS = ("ENGINE", "ENGINE_SOURCE")   # the build's own (capture W1 §2.2)
+# What a test evaluates or sets: `gmctl engine show`'s names, the test kit's, the shell's
+# (v1.4.1 capture W1 §3.5, D956). An argument so named would replace the real value.
+TEST_NAMES = ("RELEASE", "STATUS", "UPSTREAM_EOL", "PROVEN", "IMAGE", "SOURCE", "MANAGED",
+              "SETTINGS_REMOVED_AFTER", "PATH")
+TEST_NAME_PREFIXES = ("KNOB_", "READS_", "KIT_", "GMTEST_")
 PAIR_BUILD_ARG = "PAIR"             # a pair's build arguments: PAIR, PAIR_SOURCE, PAIR_<NAME>
                                     #   (capture W3 §14.1)
 IMAGE_SUFFIX_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")
@@ -240,14 +245,21 @@ def load_brick(brick_dir):
     return join_engine_files(data, brick_dir)
 
 
-def load_bricks(catalog_root, brick_id=None):
-    """The catalog's bricks by id, each as load_brick gives it; one alone with
-    `brick_id`, GmError when there is none of that name."""
+def brick_ids(catalog_root, brick_id=None):
+    """The ids of the catalog's bricks; `brick_id` alone when given, GmError
+    naming those there are when it is none of them."""
     folder = Path(catalog_root) / "bricks"
     names = [p.name for p in sorted(folder.iterdir()) if (p / "brick.yaml").is_file()]
     if brick_id is not None and brick_id not in names:
         raise GmError(f"no brick {brick_id} ({', '.join(names)})")
-    return [load_brick(folder / name) for name in (names if brick_id is None else [brick_id])]
+    return names if brick_id is None else [brick_id]
+
+
+def load_bricks(catalog_root, brick_id=None):
+    """The catalog's bricks by id, each as load_brick gives it; one alone with
+    `brick_id`, GmError when there is none of that name."""
+    folder = Path(catalog_root) / "bricks"
+    return [load_brick(folder / name) for name in brick_ids(catalog_root, brick_id)]
 
 
 def proof(brick_data, record):
@@ -293,22 +305,60 @@ def no_recipe(brick_data):
     return next(((form, block[form]) for form in NO_RECIPE_FORMS if form in block), None)
 
 
+def recipe_reads(steps, engine):
+    """What the recipe `steps` says a version reads (capture W2 §1.3): product
+    to a range, of a list the first entry whose `engines` holds the version;
+    {} when it says nothing of it."""
+    out = {}
+    for product, spec in _dict(steps.get("reads")).items():
+        if _is_reads_list(spec):
+            spec = next((entry["range"] for entry in spec
+                         if engine_in_range(engine, entry.get("engines"))), None)
+        if spec is not None:
+            out[product] = spec
+    return out
+
+
+def _is_reads_list(spec):
+    """Whether a recipe's `reads` gives a list of {engines, range}, not one
+    range, which may be a list of versions."""
+    return isinstance(spec, list) and bool(spec) and all(isinstance(e, dict) for e in spec)
+
+
 def range_text(spec):
     """An engine range as text."""
     return ", ".join(map(str, spec)) if isinstance(spec, list) else str(spec)
 
 
-def _write_engine_file(brick_dir, name, data):
-    path = Path(brick_dir) / ENGINE_FOLDER / f"{name}.yaml"
+def engine_file(brick_dir, name):
+    """The path of a version's file, `name` its engine (15), or of a pair's
+    (15-17)."""
+    return Path(brick_dir) / ENGINE_FOLDER / f"{name}.yaml"
+
+
+def restore_engine_file(brick_dir, name, content):
+    """Put back a version's or a pair's file as it was: `content`, the bytes
+    read before a write."""
+    path = engine_file(brick_dir, name)
     path.parent.mkdir(exist_ok=True)
     draft = path.with_name(f".{path.name}.tmp")      # never read: not *.yaml
     try:
-        draft.write_text(WRITTEN_BY + yaml.safe_dump(data, sort_keys=False, allow_unicode=True,
-                                                     default_flow_style=False), encoding="utf-8")
+        draft.write_bytes(content)
         os.replace(draft, path)
     finally:
         draft.unlink(missing_ok=True)
     return path
+
+
+def remove_engine_file(brick_dir, name):
+    """Remove a version's or a pair's file, when there is one."""
+    engine_file(brick_dir, name).unlink(missing_ok=True)
+
+
+def _write_engine_file(brick_dir, name, data):
+    text = WRITTEN_BY + yaml.safe_dump(data, sort_keys=False, allow_unicode=True,
+                                       default_flow_style=False)
+    return restore_engine_file(brick_dir, name, text.encode("utf-8"))
 
 
 def _ordered(data, keys):
@@ -318,7 +368,9 @@ def _ordered(data, keys):
 def write_version_file(brick_dir, entry):
     """Write a version's file from its entry, as read or as joined (what the
     join fills in is left out), and return its path; GmError, nothing
-    written, when the loader would refuse it (capture W1 §3.4)."""
+    written, when the file breaks its own table (capture W1 §3.4). It checks
+    that one file, not the brick, its recipe nor its other versions: read
+    the brick again after it, and put the file back on a missing item."""
     brick_dir, entry = Path(brick_dir), dict(entry)
     entry.pop("pair_with", None)
     if entry.get("built") is (entry.get("status") == "current"):
@@ -336,7 +388,8 @@ def write_version_file(brick_dir, entry):
 
 def write_pair_file(brick_dir, record):
     """Write a pair's file and return its path; GmError, nothing written, when
-    the loader would refuse it."""
+    the file breaks its own table. As write_version_file, it does not check
+    the brick: read it again."""
     name = "-".join(map(str, _pair_ids(record)))
     have = {f.ids[0] for f in _read_engine_files(brick_dir) if len(f.ids) == 1}
     out = []
@@ -508,7 +561,7 @@ def _version_refusal(ref, key, release_key, brick):
             return (f"{found}, proven by a release of the game: review the scenario for {minor}, "
                     "then name it")
         return (f"{found}; {add} --release {release} replaces it once its test passes"
-                f"{_publisher_limit(brick.data, release)}")
+                f"{publisher_limit(brick.data, release)}")
     if state == STALE:
         return (f".{key}: {eid} was proven on brick {brick.id} {entry['proven'].get('brick')}, "
                 f"and the brick is now {brick.version}; gmctl engine test {brick.id} {eid}")
@@ -525,7 +578,7 @@ def _unknown_version(brick, eid, release):
     found = f"{eid} is not an engine of {shown} ({', '.join(engines) or brick.engine})"
     stated, steps = no_recipe(brick.data), recipe(brick.data)
     if stated is not None:
-        return f"{found}, and {_not_added(stated)}"
+        return f"{found}, and {not_added(brick.data)}"
     if steps is None:
         return found if engines else (f"{eid}, but {shown} declares no engines: its one engine is "
                                       f"{brick.engine}")
@@ -533,15 +586,16 @@ def _unknown_version(brick, eid, release):
         return f"{found}, and its recipe adds {range_text(steps.get('engines'))} only"
     add = f"{found}; add it: gmctl engine add {brick.id} {eid}"
     return add if release is None else (f"{add} --release {release}"
-                                        f"{_publisher_limit(brick.data, release)}")
+                                        f"{publisher_limit(brick.data, release)}")
 
 
-def _not_added(stated):
-    form, reason = stated
+def not_added(brick_data):
+    """Why no version may be added to a brick without a recipe."""
+    form, reason = no_recipe(brick_data) or ("none", "brick.yaml says nothing of it")
     return f"no version may be added{' yet' if form == 'not_yet' else ''}: {reason}"
 
 
-def _publisher_limit(brick_data, release):
+def publisher_limit(brick_data, release):
     """What an APT repository does to an old release; empty for another
     publisher (master spec 4.5)."""
     sources = _dict(_dict(recipe(brick_data)).get("sources"))
@@ -736,7 +790,7 @@ def _check_engine_fields(entry, eid, at, inside, brick_dir, base, suffixes, out)
     status = entry.get("status")
     if "status" in entry and status not in ENGINE_STATUSES:
         out.append(f"{at}status: {status} is not one of {', '.join(ENGINE_STATUSES)}")
-    if "minor" in entry and eid is not None and not _is_release(entry["minor"], eid):
+    if "minor" in entry and eid is not None and not is_release(entry["minor"], eid):
         out.append(f"{at}minor: {entry['minor']!r} is not a quoted release of engine {eid} "
                    f"(\"{eid}.<n>\")")
     eol = entry.get("upstream_eol")
@@ -812,6 +866,9 @@ def _build_arg_problem(arg):
         return f"reserved for the build itself ({', '.join(ENGINE_RESERVED_BUILD_ARGS)})"
     if arg == PAIR_BUILD_ARG or arg.startswith(f"{PAIR_BUILD_ARG}_"):
         return "PAIR, PAIR_SOURCE and PAIR_* are the pair build's own (capture W3 §14.1)"
+    if arg in TEST_NAMES or arg.startswith(TEST_NAME_PREFIXES):
+        return (f"a name the brick's test reads ({', '.join(TEST_NAMES)}, "
+                f"{', '.join(f'{p}*' for p in TEST_NAME_PREFIXES)}; v1.4.1 capture W1 §3.5)")
     return None
 
 
@@ -819,7 +876,8 @@ def _is_quoted_number(value):
     return isinstance(value, str) and ENGINE_ID_RE.match(value) is not None
 
 
-def _is_release(value, eid):
+def is_release(value, eid):
+    """Whether a value is a quoted release of engine `eid`, `<eid>.<n>`."""
     return _is_quoted_number(value) and value.startswith(f"{eid}.")
 
 
@@ -866,7 +924,7 @@ def _check_pair_file(record, name, label, have, out):
             out.append(f"{label}: {end}: missing")
         elif not (isinstance(side, dict) and set(side) == {"engine", "release"}
                   and _is_quoted_number(side["engine"])
-                  and _is_release(side["release"], side["engine"])):
+                  and is_release(side["release"], side["engine"])):
             out.append(f"{label}: {end}: not {{engine: \"15\", release: \"15.20\"}}, both quoted")
         elif side["engine"] not in have:
             out.append(f"{label}: {end}: {side['engine']} has no file "
@@ -884,7 +942,7 @@ def _check_pair_file(record, name, label, have, out):
 # --- The recipe's shape (capture W1 §3.5) ------------------------------------
 
 RECIPE_REQUIRED = ("engines", "line", "sources", "packages", "release", "image_suffix", "test")
-RECIPE_OPTIONAL = ("eol", "inspect")
+RECIPE_OPTIONAL = ("eol", "inspect", "reads", "note")
 SOURCE_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 SOURCE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 RELEASE_TOKEN = "{release}"
@@ -952,6 +1010,33 @@ def _check_additions(data, with_files, brick_dir, label, out):
                        "brick")
     if "test" in block:
         _check_recipe_test(block["test"], brick_dir, f"{at}.test", out)
+    if "reads" in block:
+        _check_recipe_reads(block["reads"], f"{at}.reads", out)
+    if "note" in block and not (_is_text(block["note"]) and len(block["note"].splitlines()) == 1):
+        out.append(f"{at}.note: not one sentence, on one line")
+
+
+def _check_recipe_reads(reads, at, out):
+    """`reads` (capture W2 §1.3): product to a range, or to a list of
+    {engines, range}, `engines` optional."""
+    if not isinstance(reads, dict) or not reads:
+        out.append(f"{at}: not a map of product -> its versions ({{postgresql: \">=13\"}})")
+        return
+    for product, spec in reads.items():
+        if not _is_text(product):
+            out.append(f"{at}.{product}: not a product's name")
+        if not _is_reads_list(spec):
+            problem = engine_range_problem(spec)
+            if problem is not None:
+                out.append(f"{at}.{product}: {problem}")
+            continue
+        for i, entry in enumerate(spec):
+            where = f"{at}.{product}[{i}]"
+            _check_keys(entry, ("range",), ("engines",), where, out)
+            for key in ("range", "engines"):
+                problem = engine_range_problem(entry[key]) if key in entry else None
+                if problem is not None:
+                    out.append(f"{where}.{key}: {problem}")
 
 
 def _check_recipe_test(test, brick_dir, at, out):
@@ -1072,9 +1157,16 @@ def _check_pair_paths(data, entries, label, out):
 LIST_WIDTHS = (8, 14, 9, 16)        # version, release, support, end of life
 
 
-def _list_line(*cells):
-    return "  " + "  ".join([c.ljust(w) for c, w in zip(cells, LIST_WIDTHS)]
+def list_line(*cells):
+    """One version's line, its cells in columns but the last."""
+    return "  " + "  ".join([c.ljust(w) for c, w in zip(cells[:-1], LIST_WIDTHS)]
                             + [cells[-1]]).rstrip()
+
+
+def list_title(brick):
+    """The line that opens a brick's versions."""
+    technology = _dict(brick.get("technology"))
+    return f"{brick.get('id')} {brick.get('version')} ({technology.get('name')})"
 
 
 def _proof_text(brick, record, add, retest):
@@ -1089,12 +1181,12 @@ def _proof_text(brick, record, add, retest):
 
 def _list_brick(brick):
     bid, engines = brick.get("id"), brick_engines(brick)
-    lines = [f"{bid} {brick.get('version')} ({_dict(brick.get('technology')).get('name')})"]
+    lines = [list_title(brick)]
     if not engines:
-        lines.append(_list_line(str(default_engine(brick)), "-", "current", "-", "-"))
+        lines.append(list_line(str(default_engine(brick)), "-", "current", "-", "-"))
     for eid, entry in engines.items():
         eol = entry.get("upstream_eol")
-        lines.append(_list_line(
+        lines.append(list_line(
             eid, str(entry.get("minor") or "-"), str(entry.get("status") or "-"),
             f"until {eol}" if eol else "-",
             _proof_text(brick, entry, f"gmctl engine add {bid} {eid}",
@@ -1108,15 +1200,11 @@ def _list_brick(brick):
                         for end, of in (("from", eid), ("to", pair))]
             proven = f"its releases moved: {command}" if record and pair_moved(brick, record) \
                 else _proof_text(brick, record, command, command)
-            lines.append(_list_line(f"{eid} to {pair}", " to ".join(map(str, releases)), "", "",
-                                    proven))
-    stated, steps = no_recipe(brick), recipe(brick)
-    if stated is not None:
-        last = _not_added(stated)
-    elif steps is not None:
-        last = f"may be added: {range_text(steps.get('engines'))}"
-    else:
-        last = "no version may be added: brick.yaml says nothing of it"
+            lines.append(list_line(f"{eid} to {pair}", " to ".join(map(str, releases)), "", "",
+                                   proven))
+    steps = recipe(brick)
+    last = not_added(brick) if steps is None \
+        else f"may be added: {range_text(steps.get('engines'))}"
     return lines + [f"  {last}"]
 
 

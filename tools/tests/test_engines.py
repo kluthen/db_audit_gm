@@ -405,6 +405,37 @@ class TestRecipe(BrickCopyTest):
                 self.assertEqual(self.additions(**{key: None}), [f".{key}: missing"])
         self.assertEqual(self.additions(colour="blue"), [".colour: not a key of a recipe"])
         self.assertEqual(self.additions(eol=None, inspect=None), [])
+        self.assertEqual(self.additions(note="What a user should know.", reads={
+            "postgresql": [{"engines": ">=5.0", "range": ">=14"}, {"range": ">=11"}],
+            "other": ">=1", "listed": ["1", "2"]}), [])
+
+    def test_what_an_added_version_reads(self):
+        steps = {"reads": {"postgresql": [{"engines": ">=5.0", "range": ">=14"},
+                                          {"engines": ">=4.0", "range": ">=11"}],
+                           "other": ["1", "2"]}}
+        for engine, reads in (("5.1", {"postgresql": ">=14", "other": ["1", "2"]}),
+                              ("4.2", {"postgresql": ">=11", "other": ["1", "2"]}),
+                              ("3.9", {"other": ["1", "2"]})):
+            self.assertEqual(engines.recipe_reads(steps, engine), reads)
+        self.assertEqual(engines.recipe_reads({}, "5.1"), {})
+
+    def test_an_argument_never_takes_a_name_a_test_reads(self):
+        """Whatever `show` prints, and the kit's and the shell's own (capture
+        W1 §3.5): a test evaluates show's lines."""
+        found = self.definition()[0]
+        engines.choose_version(found, "13", "19")
+        shown = {line.split("=", 1)[0] for line in engines.show_text(found).splitlines()}
+        shown -= set(found.engine_entry["source"]["packages"])
+        self.assertIn("KNOB_PASSWORD_ENCRYPTION_DEFAULT", shown)
+        for name in sorted(shown | {"PATH", "READS_POSTGRESQL", "KIT_ENGINE", "GMTEST_IMAGE"}):
+            with self.subTest(name=name):
+                self.assertTrue([p for p in self.additions(packages={name: {"name": "x"}})
+                                 if p.startswith(f".packages.{name}: ")])
+        self.edit_brick(lambda d: d.pop("additions"))
+        self.edit_file("15", source={"kind": "pgdg", "packages": {"IMAGE": "x"}})
+        self.assertEqual(len(self.missing()), 1)
+        self.assertIn("engines/15.yaml: source.packages.IMAGE: a name the brick's test reads",
+                      self.missing()[0])
 
     def test_its_values(self):
         github = {"gh": {"type": "github", "repo": "owner/name"}}
@@ -437,6 +468,17 @@ class TestRecipe(BrickCopyTest):
              ".packages.PG_PACKAGE.asset: missing (take: sha256)"),
             ({"sources": github, "packages": {"PG_PACKAGE": {"take": "all"}}},
              ".packages.PG_PACKAGE.take: all is not one of version, sha256"),
+            ({"reads": {}}, ".reads: not a map of product -> its versions"),
+            ({"reads": {"postgresql": "13"}}, ".reads.postgresql: '13': '13' is not a comparison"),
+            ({"reads": {"postgresql": []}}, ".reads.postgresql: an empty list"),
+            ({"reads": {"postgresql": [{"engines": ">=5.0"}]}},
+             ".reads.postgresql[0].range: missing"),
+            ({"reads": {"postgresql": [{"range": ">=13", "engines": "5"}]}},
+             ".reads.postgresql[0].engines: '5': '5' is not a comparison"),
+            ({"reads": {"postgresql": [{"range": ">=13", "version": "5"}]}},
+             ".reads.postgresql[0].version: not one of range, engines"),
+            ({"note": ""}, ".note: not one sentence, on one line"),
+            ({"note": "one\ntwo"}, ".note: not one sentence, on one line"),
             ({"sources": {"gh": {"type": "github", "repo": "name"}},
               "packages": {"PG_PACKAGE": {"take": "version"}}},
              ".sources.gh.repo: name is not <owner>/<name>"),
@@ -738,6 +780,44 @@ class TestWriting(BrickCopyTest):
                 "from": {"engine": "15", "release": "15.20"},
                 "to": {"engine": "20", "release": "20.1"}})
         self.assertFalse((self.brick_dir / "engines" / "15-20.yaml").exists())
+
+
+    def test_a_file_is_put_back_byte_for_byte_or_removed(self):
+        path = self.brick_dir / "engines" / "15.yaml"
+        before = b"# by hand \xe2\x80\x94\r\n" + path.read_bytes()
+        path.write_bytes(before)
+        entry = engines.brick_engines(engines.load_brick(self.brick_dir))["15"]
+        engines.write_version_file(self.brick_dir, entry)
+        self.assertNotEqual(path.read_bytes(), before)
+        self.assertEqual(engines.restore_engine_file(self.brick_dir, "15", before), path)
+        self.assertEqual(path.read_bytes(), before)
+        for name in ("15-17", "15", "15"):              # none there: nothing to do
+            engines.remove_engine_file(self.brick_dir, name)
+        self.assertEqual(sorted(p.name for p in path.parent.iterdir()),
+                         ["13-19.yaml", "13.yaml", "16.yaml", "17.yaml", "18.yaml", "19.yaml"])
+
+
+class TestFindBrick(BrickCopyTest):
+
+    def test_by_its_id_alone(self):
+        found, missing = model.find_brick("postgres", self.root)
+        self.assertEqual((found.version, found.engine, missing), ("0.10.0", "19", []))
+        self.edit_file("15", colour="blue")
+        self.assertEqual(model.find_brick("postgres", self.root)[1],
+                         ["bricks/postgres/engines/15.yaml: colour: not a key of a version's file"])
+
+    def test_no_definition_is_an_error(self):
+        for text, reason in ((None, "No such file"), ("[]", "list indices"), ("id: x", "'version'"),
+                             ("a: [", "while parsing")):
+            path = self.brick_dir / "brick.yaml"
+            path.unlink(missing_ok=True)
+            if text is not None:
+                path.write_text(text)
+            with self.subTest(text=text), self.assertRaises(GmError) as caught:
+                model.find_brick("postgres", self.root)
+            self.assertTrue(str(caught.exception).startswith(
+                "bricks/postgres/brick.yaml unreadable: "), caught.exception)
+            self.assertIn(reason, str(caught.exception))
 
 
 class TestListAndShow(BrickCopyTest):
