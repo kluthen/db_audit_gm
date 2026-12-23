@@ -1,0 +1,7 @@
+engine: "17"
+minor: "17.12"
+status: supported
+upstream_eol: 2029-11-08
+source: {kind: pgdg, packages: {PG_PACKAGE: "17.12-1.pgdg13+1", PG_CLUU_PACKAGE: "5.0-1.pgdg13+1"}}
+image_suffix: pg17.12
+proven: {by: addition, brick: "0.10.0", date: 2027-01-12, passed: 383, not_applicable: []}

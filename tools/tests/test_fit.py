@@ -271,6 +271,29 @@ class TestEngineImages(unittest.TestCase):
                          "--build-arg PAIR_PG_AUDIT_PACKAGE=19.0-1.pgdg13+1 "
                          f"--build-arg PAIR_PG_CRON_PACKAGE=1.6.8-1.pgdg13+3 {self.folder}")
 
+    def test_a_brick_with_files_builds_as_from_its_list(self):
+        # v1.4.1 capture W1 §3.4: the files joined, the arguments of a list;
+        # an upgrade image's tag names both releases (§3.3)
+        from tools.tests import ENGINE_FILES
+        db, _, missing = model.find_definition("brick", "postgres", "0.10.0", ENGINE_FILES,
+                                               ENGINE_FILES)
+        self.assertEqual(missing, [])
+        folder = "tools/tests/fixtures/fixture-engine-files/bricks/postgres"
+        self.assertEqual(self.command(db),
+                         f"docker build -t {self.REPO}:0.10.0 -t {self.REPO}:0.10.0-pg19 "
+                         "--build-arg ENGINE=19 --build-arg ENGINE_SOURCE=pgdg "
+                         "--build-arg PG_CLUU_PACKAGE=5.0-1.pgdg13+1 "
+                         f"--build-arg PG_PACKAGE=19.0-2.pgdg13+1 {folder}")
+        db.engine, db.pair = "15", "17"
+        self.assertEqual(self.command(db),
+                         f"docker build -t {self.REPO}:0.10.0-pg15.20-17.12 "
+                         "--build-arg ENGINE=15 --build-arg ENGINE_SOURCE=pgdg "
+                         "--build-arg PG_CLUU_PACKAGE=4.0-2.pgdg130+1 "
+                         "--build-arg PG_PACKAGE=15.20-1.pgdg13+1 --build-arg PAIR=17 "
+                         "--build-arg PAIR_SOURCE=pgdg "
+                         "--build-arg PAIR_PG_CLUU_PACKAGE=5.0-1.pgdg13+1 "
+                         f"--build-arg PAIR_PG_PACKAGE=17.12-1.pgdg13+1 {folder}")
+
     def test_the_catalog_13_pair_builds(self):
         # the catalog's postgres: 13 pairs with 19 (chunk 10)
         import dataclasses

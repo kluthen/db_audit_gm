@@ -1,0 +1,301 @@
+# brick.yaml of fixture-engine-files (v1.4.1 chunk 4; capture W1 §3): a
+# PostgreSQL brick with its versions as files (engines/), a recipe
+# (additions:) and two upgrade images. Loaded by the unit tests, never
+# built: its Dockerfile, its test and its inspection script are stubs. One
+# version per state of `proven`: 19 and 13 by a release of the game, 17 and
+# 15 by addition on this brick version, 16 on an older one, 18 not proven.
+id: postgres
+version: 0.10.0
+roles:
+- database
+technology:
+  name: postgresql
+  default_engine: '19'
+image: 127.0.0.1:5000/dbagm/postgres:0.10.0
+base:
+  os: Debian GNU/Linux
+  version: '13'
+footprint:
+  limits:
+    cpu: 1
+    memory: 1G
+  reservations:
+    cpu: 0.5
+    memory: 512M
+    disk: 2.25G
+  disk_growth_per_hour: 8M
+stateful: true
+parameters:
+  vault_target:
+    description: cold storage's host and port, host:port (its hostname on the partners' api node), where
+      vault-post posts WAL segments and base backups; null, no vault (vault-post exits 1)
+    default: null
+    required: false
+  vault_credential:
+    description: the name of the credential vault-post sends (Authorization), the game's secret http_
+      followed by that name, mounted by render; null, none
+    default: null
+    required: false
+knobs:
+- setting: shared_buffers
+  file: /etc/postgresql/postgresql.conf
+  default: 128MB
+  envelope:
+    min: 32MB
+    max: 256MB
+- setting: work_mem
+  file: /etc/postgresql/postgresql.conf
+  default: 4MB
+  envelope:
+    min: 1MB
+    max: 64MB
+- setting: maintenance_work_mem
+  file: /etc/postgresql/postgresql.conf
+  default: 64MB
+  envelope:
+    min: 16MB
+    max: 256MB
+- setting: max_connections
+  file: /etc/postgresql/postgresql.conf
+  default: 100
+  envelope:
+    min: 10
+    max: 200
+- setting: max_wal_size
+  file: /etc/postgresql/postgresql.conf
+  default: 1GB
+  envelope:
+    min: 64MB
+    max: 1GB
+- setting: autovacuum
+  file: /etc/postgresql/postgresql.conf
+  default: 'on'
+  envelope:
+    allowed:
+    - 'on'
+options:
+- name: monitoring
+  brings:
+    secrets:
+    - monitoring_password
+    roles:
+    - monitoring
+  docs: docs/gm.md#option-monitoring
+write_policies:
+- fixable
+- no-access
+writable_paths:
+- /etc/postgresql
+- /home/player
+protected_files:
+- /etc/ssh/sshd_config
+- /etc/sudoers
+- /etc/sudoers.d/gm-player
+- /usr/local/lib/gm/accounts
+- /usr/local/sbin/gm-entrypoint
+- /usr/local/sbin/gm-reload-db
+- /usr/local/sbin/gm-restart-db
+- /usr/local/sbin/gm-validate
+- /usr/local/sbin/gm-crontab
+- /usr/local/sbin/gm-snapshot-db
+- /usr/local/lib/gm/healthcheck
+- /usr/local/lib/gm/check-psql
+- /usr/local/lib/gm/clone-standby
+- /usr/local/bin/vault-post
+- /opt/gm/validator/validate.sh
+- /opt/gm/protected/envelopes.conf
+- /etc/s6-overlay/s6-rc.d
+- /etc/s6-overlay/user-bundles.d
+- /var/lib/gm-state
+- /etc/fogbank
+player_access:
+  ssh_account: player
+  group: pgconf
+  sudo_wrappers:
+  - /usr/local/sbin/gm-reload-db
+  - /usr/local/sbin/gm-restart-db
+  - /usr/local/sbin/gm-validate
+  - /usr/local/sbin/gm-crontab
+capabilities:
+- AUDIT_WRITE
+- CHOWN
+- DAC_OVERRIDE
+- FOWNER
+- KILL
+- NET_BIND_SERVICE
+- SETGID
+- SETUID
+- SYS_CHROOT
+healthcheck:
+  command:
+  - /bin/sh
+  - -c
+  - /usr/local/lib/gm/healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 60s
+secrets:
+- name: player_ssh_pubkey
+  kind: key-pair
+  pair: player_ssh_key
+  half: public
+  path: /opt/gm/secrets/player_ssh_pubkey
+  uid: 0
+  gid: 0
+  mode: '0444'
+- name: dba_password
+  kind: password
+  path: /opt/gm/secrets/dba_password
+  uid: 0
+  gid: 0
+  mode: '0400'
+- name: monitoring_password
+  kind: password
+  path: /opt/gm/secrets/monitoring_password
+  uid: 0
+  gid: 102
+  mode: '0440'
+- name: gm_check_password
+  kind: password
+  path: /opt/gm/secrets/gm_check_password
+  uid: 0
+  gid: 0
+  mode: '0400'
+- name: pgbouncer_lookup_password
+  kind: password
+  only_with_role: pooler
+  path: /opt/gm/secrets/pgbouncer_lookup_password
+  uid: 0
+  gid: 0
+  mode: '0400'
+- name: replication_password
+  kind: password
+  path: /opt/gm/secrets/replication_password
+  uid: 0
+  gid: 0
+  mode: '0400'
+- name: tls_certificate
+  kind: certificate
+  pair: tls
+  half: certificate
+  path: /opt/gm/secrets/tls.crt
+  uid: 0
+  gid: 0
+  mode: '0444'
+- name: tls_key
+  kind: certificate
+  pair: tls
+  half: key
+  path: /opt/gm/secrets/tls.key
+  uid: 0
+  gid: 102
+  mode: '0440'
+- name: fogbank_admin_password
+  kind: password
+  handed_over: true
+  only_with_provider_kind: managed-db
+  path: /opt/gm/secrets/fogbank_admin_password
+  uid: 0
+  gid: 0
+  mode: '0400'
+seed:
+  dir: /opt/gm/seed/
+  files:
+  - postgresql.conf
+  - pg_hba.conf
+  - crontab
+  optional:
+  - crontab
+  paths:
+    postgresql.conf: /etc/postgresql/postgresql.conf
+    pg_hba.conf: /etc/postgresql/pg_hba.conf
+    crontab: /var/spool/cron/crontabs/postgres
+protected_configs:
+- name: envelopes
+  path: /opt/gm/protected/envelopes.conf
+  uid: 0
+  gid: 0
+  mode: '0444'
+volumes:
+- name: pgdata
+  path: /var/lib/postgresql/{engine}/data
+  pair_path: /var/lib/postgresql
+- name: pgconf
+  path: /etc/postgresql
+- name: home
+  path: /home/player
+- name: gmstate
+  path: /var/lib/gm-state
+- name: pglog
+  path: /var/log/postgresql
+- name: run
+  path: /run
+- name: cronspool
+  path: /var/spool/cron/crontabs
+processes:
+- postgres
+- sshd
+snapshot:
+  pgdata: pg_basebackup
+  pgconf: copy
+  home: copy
+  gmstate: copy
+  pglog: copy
+  cronspool: copy
+interfaces:
+  provides:
+  - name: sql
+    protocol: postgresql
+    port: 5432
+  - name: ssh
+    protocol: ssh
+    port: 22
+  consumes: []
+report_tools:
+- pgbadger
+receives:
+  s6_overlay: 3.2.3.2
+  commands:
+  - sh
+  - cat
+  - du
+  - df
+  - awk
+  - sed
+  - grep
+  - sleep
+  - perl
+  - s6-svstat
+  - s6-setuidgid
+extra:
+  read_only_root: true
+  validator:
+    path: /opt/gm/validator/validate.sh
+    run_as: postgres
+additions:
+  engines: '>=13,<=19'
+  line: 1
+  sources:
+    pgdg:
+      type: apt
+      url: https://apt.postgresql.org/pub/repos/apt
+      suite: trixie-pgdg
+      component: main
+  packages:
+    PG_PACKAGE:
+      name: postgresql-{engine}
+    PG_CLUU_PACKAGE:
+    - name: pgcluu
+      engines: '>=17'
+    - name: pgcluu
+      engines: <17
+      version: '4.0'
+  release: PG_PACKAGE
+  image_suffix: pg{release}
+  eol: postgresql
+  inspect: additions/inspect
+  test:
+    script: tests/run-stack-test.sh
+    needs:
+    - postgres

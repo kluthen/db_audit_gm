@@ -128,9 +128,9 @@ class ImportOrderTest(unittest.TestCase):
         self.assertIn("imports panelspec", found[0])
 
     def test_a_module_imported_by_others_than_its_own_is_reported(self):
-        found, line = self.planted("fit", "from . import engines\n",
-                                   imported_only_by={"engines": ("model",)})
-        self.assertEqual(found, [f"tools/gm/fit.py:{line}: imports engines; only model may "
+        found, line = self.planted("fit", "from . import catalogue\n",
+                                   imported_only_by={"catalogue": ("__init__",)})
+        self.assertEqual(found, [f"tools/gm/fit.py:{line}: imports catalogue; only __init__ may "
                                  "import it (v1.4.1 capture W1 §2.3)"])
 
     def test_the_engine_code_loads_without_the_loader(self):
