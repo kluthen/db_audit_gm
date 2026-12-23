@@ -604,7 +604,9 @@ Docker: none
 
 ### Chunk 8 — A monitoring tool with no data fails the hand-over
 
-Status: in progress
+Status: merged (w2, a14334ed)
+Record: 137cbdff. None. pgwatch 6.2 on a 13 node seen to fail the check
+on 2026-12-23 (only `pgwatch_instance_up 1`, in 75 s).
 Wave: 2
 Owner: builder
 Depends on: chunk 7 (capture W2)

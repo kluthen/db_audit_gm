@@ -285,3 +285,22 @@ The driver's execution record for [build-plan.md](build-plan.md).
   ran before the chunk's commit: rerun at the gate. Figures: 1 agents, 21 tool calls, 861k tokens in / 13k out, max context 78k, $0.39 at API prices.
 - Chunk 6 dispatched (chunk-builder, `v1.4.1-c6-exporter`), beside
   chunk 8.
+- **Chunk 8 merged** a14334ed (137cbdff). Full suite before the merge
+  2722 OK, 25 skipped; after it `test_structure`, `test_aging`,
+  `test_monitoring_data` 107 OK. `smoke-monitoring.sh` 49/49 (96 s),
+  `smoke-monitoring-v05.sh` 35/35 (534 s), each tool passing healthy
+  and failing after `NOLOGIN`. **pgwatch 6.2 on 13, recorded**:
+  2026-12-23, a copy of `fixture-monitoring-v05` with `records` on
+  `engine: 13`: exit 1, "pgwatch has NO data from records: only
+  pgwatch_instance_up 1, in 75 s", every node healthy, health-check
+  with data from the same node. Only `aldermoor-centre` declares blind
+  entries; the other nine load and need none by their files (not
+  deployed). New contract: `monitoring.py` and its in-node Perl
+  reader (`GM_READ`, `GM_EVERY`, `GM_LIMIT`, `GM_SOURCES` in; one
+  `GM <n> data|none <seen>` line per source out). **For chunk 10**
+  (to spec-writer with the wave's other notes): the v0.5 fixture's
+  `postgresql.conf` sets `log_autoanalyze_min_duration`, and a 13
+  node does not become healthy with it. Risks for the owner: a
+  database lost in the last ten minutes can still pass (D960's rule);
+  the hand-over check asks nodes one after another, up to 30/75/300 s
+  each. Figures: 1 agents, 55 tool calls, 4.3M tokens in / 44k out, max context 144k, $1.21 at API prices.
