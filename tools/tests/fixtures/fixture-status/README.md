@@ -58,14 +58,14 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
-| `partners-api` | `api` 0.1.1 | api | yes | backend | no-access |
-| `partners-backend` | `scheduler` 0.6.0 | producer | yes | backend | no-access |
+| `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
+| `partners-api` | `api` 0.1.2 | api | yes | backend | no-access |
+| `partners-backend` | `scheduler` 0.6.1 | producer | yes | backend | no-access |
 | `partners-db` | `postgres` 0.9.0, engine 19 | database | yes | backend | no-access |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.11.0 (pinned).
+- **Brick**: `bastion`, version 0.11.1 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -90,7 +90,7 @@ No knobs.
 
 #### Node `partners-api`
 
-- **Brick**: `api`, version 0.1.1 (pinned).
+- **Brick**: `api`, version 0.1.2 (pinned).
 - **Role**: api. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
@@ -111,7 +111,7 @@ No knobs.
 
 #### Node `partners-backend`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

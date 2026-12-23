@@ -80,15 +80,15 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
+| `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `bookings` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
 | `old-bookings` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
-| `booking-app` | `scheduler` 0.6.0 | producer | yes | backend | report-only |
-| `settlement` | `scheduler` 0.6.0 | transformer | yes | backend | fixable |
+| `booking-app` | `scheduler` 0.6.1 | producer | yes | backend | report-only |
+| `settlement` | `scheduler` 0.6.1 | transformer | yes | backend | fixable |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.11.0 (pinned).
+- **Brick**: `bastion`, version 0.11.1 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The integrator's jump host, where the staff open the
@@ -193,7 +193,7 @@ Data, restored from `data/old-bookings.sql`:
 
 #### Node `booking-app`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   report-only.
 - **Description**: The web booking application, the vendor's code on a
@@ -223,7 +223,7 @@ No knobs.
 
 #### Node `settlement`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The nightly settlement, matching the night's card

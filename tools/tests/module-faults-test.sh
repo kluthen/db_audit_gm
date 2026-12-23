@@ -34,7 +34,7 @@
 # then teardown, which leaves nothing labelled.
 #
 # Under 30 minutes. Needs: a swarm manager on the local engine; the images
-# 127.0.0.1:5000/dbagm/postgres:0.9.0, bastion:0.11.0, scheduler:0.6.0,
+# 127.0.0.1:5000/dbagm/postgres:0.9.0, bastion:0.11.1, scheduler:0.6.1,
 # pgbouncer, prometheus, postgres-exporter and grafana of the campaign
 # built locally; host ports 2222 and 8080 free; the user's systemd manager.
 # Run under the Docker lock:

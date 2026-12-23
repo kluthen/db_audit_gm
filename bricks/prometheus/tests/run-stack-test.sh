@@ -30,14 +30,14 @@
 #
 # Needs: a swarm manager (docker swarm init), the images built locally (the
 # postgres image is the test client: it has ssh and perl):
-#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.3 bricks/prometheus
+#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.4 bricks/prometheus
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
 # Usage: sh bricks/prometheus/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=gmtest-prom
-IMAGE=127.0.0.1:5000/dbagm/prometheus:0.2.3
+IMAGE=127.0.0.1:5000/dbagm/prometheus:0.2.4
 CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
 SERVICE=${STACK}_prometheus
 DB_SERVICE=${STACK}_db

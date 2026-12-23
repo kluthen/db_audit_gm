@@ -327,9 +327,9 @@ class TestMonitoringFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-monitoring")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.11.0", "catalog"),
+            "bastion": ("bastion", "0.11.1", "catalog"),
             "db": ("postgres", "0.9.0", "catalog"),
-            "prometheus": ("prometheus", "0.2.3", "catalog"),
+            "prometheus": ("prometheus", "0.2.4", "catalog"),
             "exporter": ("postgres-exporter", "0.3.0", "catalog"),
             "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertEqual(sc.node("prometheus")["parameters"]["node_health"],
@@ -394,12 +394,12 @@ class TestLoadFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-load")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version, b.source) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.11.0", "catalog"),
+            "bastion": ("bastion", "0.11.1", "catalog"),
             "db": ("postgres", "0.9.0", "catalog"),
-            "pooler": ("pgbouncer", "0.1.2", "catalog"),
-            "producer": ("scheduler", "0.6.0", "catalog"),
-            "consumer": ("scheduler", "0.6.0", "catalog"),
-            "prometheus": ("prometheus", "0.2.3", "catalog"),
+            "pooler": ("pgbouncer", "0.1.3", "catalog"),
+            "producer": ("scheduler", "0.6.1", "catalog"),
+            "consumer": ("scheduler", "0.6.1", "catalog"),
+            "prometheus": ("prometheus", "0.2.4", "catalog"),
             "exporter": ("postgres-exporter", "0.3.0", "catalog"),
             "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertTrue(model.has_scheduler_nodes(sc.data))
@@ -1528,7 +1528,7 @@ class TestRetentionRefusals(RefusalAsserts, ScenarioCopyTest):
 
         def fault(d):
             d.update(id="fixture-short-retention", family="retention")
-            d["applies_to"]["bricks"] = [{"id": "prometheus", "versions": ["0.2.3"]}]
+            d["applies_to"]["bricks"] = [{"id": "prometheus", "versions": ["0.2.4"]}]
             d["injection"]["seed_changes"] = [{"file": "prometheus.yml",
                                                "change": "retention.time: 2h"}]
         self.edit_yaml("faults/fixture-short-retention/fault.yaml", fault)
@@ -3101,11 +3101,11 @@ class TestCampaignFixture(ScenarioCopyTest):
         self.assertEqual(sc.id, "fixture-campaign")
         self.assertEqual([n["name"] for n in sc.nodes], self.NODES)
         self.assertEqual({n: (b.id, b.version) for n, b in sc.bricks.items()}, {
-            "bastion": ("bastion", "0.11.0"), "db": ("postgres", "0.9.0"),
-            "pooler": ("pgbouncer", "0.1.2"), "producer": ("scheduler", "0.6.0"),
-            "consumer": ("scheduler", "0.6.0"), "reporting": ("postgres", "0.9.0"),
-            "bi": ("scheduler", "0.6.0"), "crm": ("scheduler", "0.6.0"),
-            "gateway": ("scheduler", "0.6.0"), "prometheus": ("prometheus", "0.2.3"),
+            "bastion": ("bastion", "0.11.1"), "db": ("postgres", "0.9.0"),
+            "pooler": ("pgbouncer", "0.1.3"), "producer": ("scheduler", "0.6.1"),
+            "consumer": ("scheduler", "0.6.1"), "reporting": ("postgres", "0.9.0"),
+            "bi": ("scheduler", "0.6.1"), "crm": ("scheduler", "0.6.1"),
+            "gateway": ("scheduler", "0.6.1"), "prometheus": ("prometheus", "0.2.4"),
             "exporter": ("postgres-exporter", "0.3.0"), "grafana": ("grafana", "0.5.0")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes
@@ -3286,7 +3286,7 @@ class V05CopyTest(RefusalAsserts, ScenarioCopyTest):
         def edit(d):
             d["id"] = fid
             d["applies_to"]["bricks"] += [{"id": "postgres", "versions": ["0.9.0"]},
-                                          {"id": "bastion", "versions": ["0.11.0"]}]
+                                          {"id": "bastion", "versions": ["0.11.1"]}]
             d["parameters"] = {}
             d["injection"]["seed_changes"] = [{"file": "postgresql.conf",
                                                "change": "random_page_cost = 4.0"}]
@@ -5038,7 +5038,7 @@ class TestRegisterRefusals(RegisterCopyTest):
         def fault(d):
             d["id"] = "fixture-register-change"
             d["family"] = "security"
-            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.11.0"]}]
+            d["applies_to"]["bricks"] = [{"id": "bastion", "versions": ["0.11.1"]}]
             d["injection"]["seed_changes"] = [{"file": "data-register.md",
                                                "change": "the handout as the skill wrote it"}]
         self.edit_yaml("faults/fixture-register-change/fault.yaml", fault)
@@ -5121,7 +5121,7 @@ class TestGovernanceOnThirdParties(RegisterCopyTest):
         data["nodes"] += [
             {"name": "partners-backend", "brick": {"id": "scheduler", "version": "0.1.0"},
              "write_policy": "no-access"},
-            {"name": "partners-api", "brick": {"id": "api", "version": "0.1.1"},
+            {"name": "partners-api", "brick": {"id": "api", "version": "0.1.2"},
              "write_policy": "no-access"}]
         self.assertEqual(model.third_party_nodes(data),     # no left_out: the owners' route
                          {"partners-db", "partners-backend", "partners-api"})
@@ -5325,7 +5325,7 @@ class TestFaultForms(V05CopyTest):
         self.elsewhere_fault()
         self.plant_elsewhere("lab-api")
         self.assertRefused(f"{self.S}: fault_instances[f9].parameters.feeder: lab-api runs api "
-                           "0.1.1, which fault fx-elsewhere does not apply to")
+                           "0.1.2, which fault fx-elsewhere does not apply to")
 
     def test_script_item_malformed_refused(self):
         self.elsewhere_fault(item={"on": "feeder", "as": "postgres"})
@@ -5390,7 +5390,7 @@ class TestFaultForms(V05CopyTest):
         self.check_elsewhere()
         self.plant_elsewhere("lab-api")
         self.assertRefused(f"{self.S}: fault_instances[f9].parameters.feeder: lab-api runs api "
-                           "0.1.1, which fault fx-elsewhere does not apply to (it runs its "
+                           "0.1.2, which fault fx-elsewhere does not apply to (it runs its "
                            "sealed check there")
 
     # (b) a topology fault
@@ -7118,7 +7118,7 @@ class TestEnginePinRefusals(EnginesCopyTest):
         def edit(d):
             self.node(d, "bastion")["brick"]["engine"] = "11"
         self.edit_yaml(self.S, edit)
-        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.11.0 declares "
+        self.assertRefused("nodes[bastion].brick.engine: 11, but brick bastion 0.11.1 declares "
                            "no engines: its one engine is 10.0")
 
     def test_implicit_engine_pinned_explicitly(self):
@@ -7170,7 +7170,7 @@ class TestEnginePinRefusals(EnginesCopyTest):
         def edit(d):
             self.node(d, "bastion")["brick"]["pair"] = "19"
         self.edit_yaml(self.S, edit)
-        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.11.0 declares no engines")
+        self.assertRefused("nodes[bastion].brick.pair: brick bastion 0.11.1 declares no engines")
 
 
 class TestBrickEngineRefusals(EnginesCopyTest):

@@ -63,9 +63,9 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion
-#   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion
+#   docker build -t 127.0.0.1:5000/dbagm/api:0.1.2 bricks/api
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1 bricks/scheduler
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
 # deltas).
@@ -87,8 +87,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=reports-planted
-IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.0 127.0.0.1:5000/dbagm/api:0.1.1 127.0.0.1:5000/dbagm/postgres:0.9.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.6.0"
+IMAGES="127.0.0.1:5000/dbagm/bastion:0.11.1 127.0.0.1:5000/dbagm/api:0.1.2 127.0.0.1:5000/dbagm/postgres:0.9.0"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.6.1"
 SCHEDLOG=/var/log/scheduler/scheduler.log
 JOBS=/srv/scheduler/jobs/jobs.yaml
 QUERIES=/srv/scheduler/repository/queries.yaml

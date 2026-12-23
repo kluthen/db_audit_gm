@@ -72,7 +72,7 @@ nodes:
 - name: bastion
   brick:
     id: bastion
-    version: 0.11.0
+    version: 0.11.1
   description: The players' way in, with the control panel.
   role: bastion
   stateful: true
@@ -231,7 +231,7 @@ nodes:
 - name: producer
   brick:
     id: scheduler
-    version: 0.6.0
+    version: 0.6.1
   description: The web shop's application.
   role: producer
   stateful: true
@@ -257,7 +257,7 @@ nodes:
 - name: bi
   brick:
     id: scheduler
-    version: 0.6.0
+    version: 0.6.1
   description: 'The BI agency''s transformer: the sales roll-ups and the product sales load.'
   role: transformer
   stateful: true
@@ -283,7 +283,7 @@ nodes:
 - name: consumer
   brick:
     id: scheduler
-    version: 0.6.0
+    version: 0.6.1
   description: The back office's dashboards.
   role: consumer
   stateful: true

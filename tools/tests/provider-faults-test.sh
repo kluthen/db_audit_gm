@@ -40,8 +40,8 @@
 # Under 30 minutes: it starts only between 35 and 48 minutes past an hour
 # (UTC), so db's resize lands before the next whole hour and f3 reads
 # fixed a minute after it. Needs: a swarm manager on the local engine;
-# the images 127.0.0.1:5000/dbagm/postgres:0.9.0, bastion:0.11.0 and
-# scheduler:0.6.0 built locally; the user's systemd manager. Run under the
+# the images 127.0.0.1:5000/dbagm/postgres:0.9.0, bastion:0.11.1 and
+# scheduler:0.6.1 built locally; the user's systemd manager. Run under the
 # Docker lock:
 #   flock /tmp/dbagm-docker.lock systemd-inhibit --what=sleep:idle:handle-lid-switch \
 #       sh tools/tests/provider-faults-test.sh
@@ -52,8 +52,8 @@ REPO=$(cd "$HERE/../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=stack
 NAME=v11test-provider-faults
-IMAGES="127.0.0.1:5000/dbagm/postgres:0.9.0 127.0.0.1:5000/dbagm/bastion:0.11.0"
-IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.6.0"
+IMAGES="127.0.0.1:5000/dbagm/postgres:0.9.0 127.0.0.1:5000/dbagm/bastion:0.11.1"
+IMAGES="$IMAGES 127.0.0.1:5000/dbagm/scheduler:0.6.1"
 LABELS="com.docker.stack.namespace dbagm.game dbagm.snapshot"
 KINDS="service network volume config secret"
 SSH_PORT=22625

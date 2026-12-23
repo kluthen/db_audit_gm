@@ -10,7 +10,7 @@
 version: "3.8"
 
 x-api: &api
-  image: 127.0.0.1:5000/dbagm/api:0.1.1
+  image: 127.0.0.1:5000/dbagm/api:0.1.2
   read_only: true
   cap_drop: [ALL]
   cap_add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SETGID, SETUID, SYS_CHROOT]

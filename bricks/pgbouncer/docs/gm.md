@@ -6,12 +6,12 @@ to players.
 ## Purpose
 
 A PgBouncer connection pooler node (v0.3 master spec 7.2): PgBouncer
-1.26.1 from the PostgreSQL apt repository (PGDG, `trixie-pgdg`, package
-`1.26.1-1.pgdg13+1`, D177; psql 19 from there too, `postgresql-client-19`
+1.26.2 from the PostgreSQL apt repository (PGDG, `trixie-pgdg`, package
+`1.26.2-1.pgdg13+1`, D177; psql 19 from there too, `postgresql-client-19`
 named rather than the metapackage, the build asserting psql and libpq at
 19 and no other major's client, v0.6 spec D587), on `debian:13-slim`,
 with s6-overlay 3.2.3.2, `sshd`, the `player` account and a public
-validator, like every node. Image `127.0.0.1:5000/dbagm/pgbouncer:0.1.2`.
+validator, like every node. Image `127.0.0.1:5000/dbagm/pgbouncer:0.1.3`.
 Role `pooler`.
 
 It is optional in any scenario (D119): the GM picks it when the design
@@ -25,9 +25,9 @@ CLIENTS`) and its log, and the node-health script covers the node.
 
 - A node of its own, one per pooler the design needs (one is the usual
   case); it mounts no material into other nodes.
-- Build: `docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.2
+- Build: `docker build -t 127.0.0.1:5000/dbagm/pgbouncer:0.1.3
   bricks/pgbouncer` (x86_64; the build fails if the package is not
-  PgBouncer 1.26.1, `1.26.1-1.pgdg13+1`).
+  PgBouncer 1.26.2, `1.26.2-1.pgdg13+1`).
 - Stateful (`stateful: true`): its configuration, its log and the
   players' home are on named volumes, so a new container keeps the
   players' edits. Requirements: it shares a network with every database
@@ -371,7 +371,7 @@ empty volume; the next start rewrites `/run` (the socket,
 
 Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59). This list is every catalog fault (`faults/`) whose `applies_to`
-names `pgbouncer` `0.1.2` (all of them name `0.1.0` and `0.1.1` too), and no other.
+names `pgbouncer` `0.1.3` (all of them name `0.1.0`, `0.1.1` and `0.1.2` too), and no other.
 
 | Fault | Kind | What it needs from the brick |
 |---|---|---|

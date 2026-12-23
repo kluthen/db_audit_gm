@@ -3,7 +3,7 @@
 GM documentation of the `health-check` brick (`brick.yaml`, v0.5 master
 spec 7.4, 7.5 and 14; the build conditions: G9, v0.5 wave log; the seed
 files, the scripts' convention, the port and the route: capture W2 item
-5). Never shipped to players. Brick version 0.1.1, expected to evolve as
+5). Never shipped to players. Brick version 0.1.2, expected to evolve as
 games are played.
 
 ## Purpose
@@ -14,7 +14,7 @@ Debian's `check_postgres` 2.26.0 run every five minutes from cron as
 scripts on the same crontab, and a status page rewritten by each run and
 served by nginx (static files only), routed by the bastion as `health`.
 It fills the role `monitoring`; image
-`127.0.0.1:5000/dbagm/health-check:0.1.1`.
+`127.0.0.1:5000/dbagm/health-check:0.1.2`.
 
 The image:
 
@@ -43,7 +43,7 @@ The image:
 
 - **What gets installed**: a node of its own, `health` in the clinic.
   The image must be on the engine that runs the game.
-- **Build**: `docker build -t 127.0.0.1:5000/dbagm/health-check:0.1.1 bricks/health-check`.
+- **Build**: `docker build -t 127.0.0.1:5000/dbagm/health-check:0.1.2 bricks/health-check`.
 - **How many**: one per game.
 - **Next to which node**: any host; the VPS in the clinic, off site as the
   standby is (master spec 14).

@@ -638,7 +638,7 @@ class TestStandardChecksOnNodes(unittest.TestCase):
 MV_NETWORK = "v13test-mv"
 MV_OWN, MV_CLI, MV_SCHED = "v13test-mv-own", "v13test-mv-cli", "v13test-mv-sched"
 MV_HOSTS = {MV_OWN: "own", MV_CLI: "cli", MV_SCHED: "sched"}
-SCHED_IMAGE = os.environ.get("GM_TEST_SCHEDULER_IMAGE", "127.0.0.1:5000/dbagm/scheduler:0.6.0")
+SCHED_IMAGE = os.environ.get("GM_TEST_SCHEDULER_IMAGE", "127.0.0.1:5000/dbagm/scheduler:0.6.1")
 FOGBANK_INCLUDE = "/etc/fogbank/params.conf"
 # a self-managed target with the provider's include as a managed server has it (W2 §2.2),
 # pg_cron loaded

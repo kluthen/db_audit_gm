@@ -26,8 +26,8 @@
 #
 # Needs: a swarm manager on the local engine (docker swarm init), python3
 # (with PyYAML, as gmctl) on the host, and the images built:
-#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.0 bricks/scheduler
-#   docker build -t 127.0.0.1:5000/dbagm/api:0.1.1 bricks/api
+#   docker build -t 127.0.0.1:5000/dbagm/scheduler:0.6.1 bricks/scheduler
+#   docker build -t 127.0.0.1:5000/dbagm/api:0.1.2 bricks/api
 # Run it under the host lock and the sleep inhibitor (build plan, workflow
 # deltas).
 # Usage: sh tools/tests/fixtures/fixture-alias/run-short-test.sh   (from anywhere)
@@ -37,7 +37,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../../.." && pwd)
 GMCTL="python3 $REPO/tools/gmctl"
 PG=alias-short
-IMAGES="127.0.0.1:5000/dbagm/scheduler:0.6.0 127.0.0.1:5000/dbagm/api:0.1.1"
+IMAGES="127.0.0.1:5000/dbagm/scheduler:0.6.1 127.0.0.1:5000/dbagm/api:0.1.2"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
 SECRET=/opt/gm/secrets/http_xlab_status

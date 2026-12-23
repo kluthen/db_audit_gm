@@ -2,7 +2,8 @@
 
 GM documentation of the `bastion` brick (`brick.yaml`, master spec 9.2
 and 14; required sections: spec D56). Never shipped to players. Brick
-version 0.11.0, expected to evolve as games are played: 0.10.0 plus the
+version 0.11.1, expected to evolve as games are played: 0.11.0 rebuilt
+with Debian's fixes (D445). 0.11.0 is 0.10.0 plus the
 players' side of leaving Fogbank (v1.3 master spec 6.5, 7, 8; capture W2
 §2.9 of `specs/versions/v1.3/interfaces.md`): the request wrapper, the
 `fogbank` CLI and the console's server page take `replication-role`,
@@ -46,7 +47,7 @@ need.
 
 An SSH bastion on Debian 13 (trixie): OpenSSH 10.0 with the PostgreSQL 19
 client tools alongside, in the image
-`127.0.0.1:5000/dbagm/bastion:0.11.0`. It fills the role `bastion`: the
+`127.0.0.1:5000/dbagm/bastion:0.11.1`. It fills the role `bastion`: the
 players' only way into the game. They log in as `player` with no
 password, find the starter pack in their home, and reach the in-game
 nodes from there by SSH and `psql`. Its **web front**, on a second port
@@ -111,7 +112,7 @@ The image:
 - **What gets installed**: a node of its own, from the brick's image. The
   image must be on the engine that runs the game: deployment never pulls
   it (`gmctl deploy` deploys with `--resolve-image never`).
-- **Build**: `docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.11.0 bricks/bastion`.
+- **Build**: `docker build --pull -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion`.
 - **How many**: one per scenario (master spec: the players reach the
   system through a single bastion).
 - **Next to which node**: on the manager. Its SSH port and the web
@@ -877,7 +878,7 @@ Which faults the brick hosts is stated only by each fault's `applies_to`
 (D59): a fault instance is accepted on a node when the fault's
 `applies_to` names the node's brick and version (`tools/gm/model.py`).
 This list is every catalog fault (`faults/`) whose `applies_to` names
-`bastion` `0.11.0`, and no other.
+`bastion` `0.11.1`, and no other.
 
 Nothing on the bastion is part of the game (master spec 9.2), its write
 policy is `report-only`, and a fault in its configuration would cut the

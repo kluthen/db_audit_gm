@@ -2,7 +2,7 @@
 # 14): aldermoor-centre's records as its data-register skill wrote them,
 # generated_from this fixture's inputs. Sealed, never on a node.
 generated_from:
-  scenario.yaml: sha256:bd87c96878a62d7d99fc52f07913ff32b2689d82839c2b07a7aec45c33e5a254
+  scenario.yaml: sha256:dbd97c4ae138446ce3d43299a204d2c4d26dca17cbfaf06f62398784e3f1e279
   data/classification.yaml: sha256:615a671adb55d0400581c8349d7c7a801e4388c3c725931dbca2b6368c3729c6
   player/data-policy.md: sha256:25bf321396646b2d14872d2ac9275b11c97ae2ab9dd38b1196028494284be358
   player/partners.md: sha256:c0dd0eb644fce2c3cb9e0cdc6add2e4046dc99c25778764cf8de279c2454fab1

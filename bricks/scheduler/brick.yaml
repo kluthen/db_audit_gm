@@ -3,6 +3,8 @@
 # v0.5 master spec 7.2: the HTTP driver, the scripts' HTTP client, the
 # weighted choice, no-access).
 #
+# Version 0.6.1 (v1.4's release gate, D445): 0.6.0 rebuilt with Debian's
+# fixes; the program is unchanged, and stays 0.6.0.
 # Version 0.5.0 (v1.2): 0.4.0, released with v0.6 (`base:`, the fill mode,
 # the queue model), plus the live operations on request
 # (`gm-scheduler-control`, v1.2 master spec 6.4), the per-second error count
@@ -19,7 +21,7 @@
 
 # --- Identity ---------------------------------------------------------
 id: scheduler
-version: 0.6.0
+version: 0.6.1
 roles:
   - producer
   - consumer
@@ -27,7 +29,7 @@ roles:
 technology:
   name: gm-scheduler                # the program in program/gm_scheduler, Python 3.13, psycopg 3
   version: "0.6.0"                  # gm_scheduler.VERSION, the same
-image: 127.0.0.1:5000/dbagm/scheduler:0.6.0
+image: 127.0.0.1:5000/dbagm/scheduler:0.6.1
 base: {os: Debian GNU/Linux, version: "13"}  # the image's system (v0.6 master spec 6.4),
                                     # checked against its /etc/os-release (tools/tests/check-base.sh)
 

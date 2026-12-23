@@ -61,15 +61,15 @@ The story as the players read it: `player/story.md`.
 
 | Node | Brick | Role | Stateful | Networks | Write policy |
 |---|---|---|---|---|---|
-| `bastion` | `bastion` 0.11.0 | bastion | yes | backend | report-only |
+| `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `records` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
-| `clinic-api` | `api` 0.1.1 | api | yes | backend | report-only |
-| `pms` | `scheduler` 0.6.0 | producer | yes | backend | no-access |
-| `interfaces` | `scheduler` 0.6.0 | transformer | yes | backend | no-access |
+| `clinic-api` | `api` 0.1.2 | api | yes | backend | report-only |
+| `pms` | `scheduler` 0.6.1 | producer | yes | backend | no-access |
+| `interfaces` | `scheduler` 0.6.1 | transformer | yes | backend | no-access |
 
 #### Node `bastion`
 
-- **Brick**: `bastion`, version 0.11.0 (pinned).
+- **Brick**: `bastion`, version 0.11.1 (pinned).
 - **Role**: bastion. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -125,7 +125,7 @@ Knobs (initial value as seeded; envelope as the validator enforces it):
 
 #### Node `clinic-api`
 
-- **Brick**: `api`, version 0.1.1 (pinned).
+- **Brick**: `api`, version 0.1.2 (pinned).
 - **Role**: api. **Stateful**: yes. **Write policy**:
   report-only.
 - **Networks**: backend.
@@ -147,7 +147,7 @@ No knobs.
 
 #### Node `pms`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: producer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.
@@ -169,7 +169,7 @@ No knobs.
 
 #### Node `interfaces`
 
-- **Brick**: `scheduler`, version 0.6.0 (pinned).
+- **Brick**: `scheduler`, version 0.6.1 (pinned).
 - **Role**: transformer. **Stateful**: yes. **Write policy**:
   no-access.
 - **Networks**: backend.

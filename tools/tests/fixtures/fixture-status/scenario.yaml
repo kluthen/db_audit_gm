@@ -56,7 +56,7 @@ nodes:
   - name: bastion
     brick:
       id: bastion
-      version: 0.11.0
+      version: 0.11.1
     role: bastion
     stateful: true
     networks: [backend]
@@ -87,7 +87,7 @@ nodes:
   - name: partners-api
     brick:
       id: api
-      version: 0.1.1
+      version: 0.1.2
     role: api
     stateful: true
     networks: [backend]
@@ -111,7 +111,7 @@ nodes:
   - name: partners-backend
     brick:
       id: scheduler
-      version: 0.6.0
+      version: 0.6.1
     role: producer
     stateful: true
     networks: [backend]
