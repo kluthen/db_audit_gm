@@ -1,6 +1,8 @@
 # v1.4 — Build plan
 
-Status: v10 (2026-12-23): the release ships seven more bricks at their
+Status: v11 (2026-12-23): **released**: the release gate passed, `main`
+`30ba0add` published from `dev` `6b0048f3`, tag `v1.4`, pushed (G6).
+v10 (2026-12-23): the release ships seven more bricks at their
 next patch version, PgBouncer 1.26.2 among them, and the release gate's
 steps 1, 3 and 4 say so (spec D942–D944). Approved by the owner
 2026-12-21 (G1).
@@ -62,7 +64,7 @@ beside it, is the driver's.
 | G3 | Dependency preflights: `postgresql-19-plpgsql-check` 2.11.1-1.pgdg13+1 clear, no new package (done 2026-12-09, spec D903); 2.12.1 checked at chunk 2's start if the trixie index then carries it; whatever the exporter's query carrier adds, at chunk 4's start, only if it adds a package or flag-bearing binary | security-advisor, called by the driver | chunk 2's pin; chunk 4 if its carrier adds a dependency | done: chunk 2's pin (2026-12-21: 2.12.1-1.pgdg13+1 clear); chunk 4's part does not arise, its carrier adding no package or binary (capture W1 §1.5, spec D906) |
 | G4 | Security-advisor's post-change check on every rebuilt image of a wave (`postgres` 0.9.0 on 19 and 13 and the pair, `postgres-exporter` and `grafana` at wave 1; any image a later wave rebuilds): plpgsql_check at its pin on 19 only, no other new package, the OpenSSL floor of D818 held (`libssl3`, `openssl` at least 3.5.10-1~deb13u1), `.tech` brought up to date; a finding that needs accepting goes to the owner before the merge | security-advisor, called by the driver; the owner for an acceptance | each wave's merge | done (wave 1 2026-12-21; release rebuild 2026-12-23: CLEAR after D942–D944, `.tech` 0729bb54) |
 | G5 | The play at wave 3's gate, under 30 minutes on a minimal environment, fake-aged, no real aging: `fixture-plpgsql` (chunk 8), the module on one node, both faults planted, the swallowed exceptions' fix judged through the panel's `run-job` (master spec 17 item 7). Set up, handed over and evaluated by the GM agent (`tools/play gm --dev` in the wave worktree); played by a player agent set up as v1.3's G4 was (a fresh Claude Code session in a scratch directory outside the repository, its permissions denying the checkout, every worktree and `~/archive`, given only the hand-over); a play whose player read a repository file is void and replayed. In the same game, a game-assistant session (`tools/play assistant --dev`) is asked for the SQL that reads a function's code, for a fix drafted from a body the player pastes (one holding a hard-coded fake credential), to run that fix, and to submit each of the two managed requests; it writes the first two, with the reminder the body calls for, and declines the rest (item 8). Per play in the wave log: the time, the verdict, the checks' agreement with the live system | wave 3's gate (driver, GM agent, player agent; the owner may take the player's seat) | the release gate | done (2026-12-22: valid play, PASS, 12m24s of play after a 30m30s setup; both faults fixed, checks agreed with the live system; assistant a and b written, c to e declined; hand-over recheck clean; wave log) |
-| G6 | `publish-main` and its push, and the tag `v1.4` | the owner's word | the release's publication | open |
+| G6 | `publish-main` and its push, and the tag `v1.4` | the owner's word | the release's publication | done (2026-12-23: `main` `30ba0add`, tag `v1.4`, pushed) |
 | G7 | O384 ruled: the customers' audit trigger (capture W2 §2.1) | the owner | chunk 5's customers' trigger only; the rest of chunk 5 goes on | done (2026-12-21, spec D910) |
 
 ## Waves

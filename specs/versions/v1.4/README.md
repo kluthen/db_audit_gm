@@ -10,7 +10,10 @@ D885–D888 were D752–D755 here until
 D734–D739, came with the branch. Each merge into `dev` must still run
 `doc-ids compare`.
 
-Status: **approved by the owner on 2026-12-09** ("specs are approved",
+Status: **released on 2026-12-23**: `main` `30ba0add`, tag `v1.4`
+([release notes](#release-notes)).
+
+**Approved by the owner on 2026-12-09** ("specs are approved",
 D900): the master spec, its access model and its trap catalogue,
 D885–D892 and the three readings below; O381 and O382 settled as
 recommended (D901, D902). The documents were written on the owner's
@@ -18,8 +21,7 @@ word ("have the spec writer consolidate these new versions", D885),
 after the owner accepted every recommendation the research still held
 (D886–D888 and D756–D758, closing O336). Its
 [build plan](build-plan.md), nine chunks in three waves, was approved on
-2026-12-21 (G1); the waves are merged into `dev` (`07219326`), and what
-ships is in the [release notes](#release-notes).
+2026-12-21 (G1); its waves are merged into `dev` (`07219326`).
 
 **Revised on 2026-12-09** after `dev` (v1.3 built, D851's order) was
 merged in: the brick version after v1.3's 0.8.0 and the managed mode's
@@ -215,3 +217,7 @@ hand-over the statistics held no trace of the definer fault's check. The
 play used `bastion` 0.11.0 and `scheduler` 0.6.0; their patch versions
 hold the same packages, so it was not rerun. The security check of the
 rebuilt images is clear: no finding that is not accepted (D944).
+
+**Published on 2026-12-23**: the gate is merged into `dev` at
+`6b0048f3`; `main` was published from it as `30ba0add` and tagged
+`v1.4`; `main`, the tag and `dev` are pushed.
