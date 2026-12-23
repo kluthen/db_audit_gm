@@ -1,0 +1,6 @@
+engine: "18"
+minor: "18.6"
+status: supported
+upstream_eol: 2030-11-14
+source: {kind: pgdg, packages: {PG_PACKAGE: "18.6-1.pgdg13+1", PG_CLUU_PACKAGE: "5.0-1.pgdg13+1"}}
+image_suffix: pg18.6

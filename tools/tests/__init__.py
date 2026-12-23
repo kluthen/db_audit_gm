@@ -72,6 +72,29 @@ class ScenarioCopyTest(unittest.TestCase):
         return next(n for n in data["nodes"] if n["name"] == name)
 
 
+ENGINE_FILES = FIXTURES / "fixture-engine-files"
+
+
+def engine_files_scenario(folder, **pin):
+    """A copy in `folder` of fixture-engines on fixture-engine-files' postgres
+    0.10.0, a brick with one file per version; `pin` the db node's brick keys
+    beside id and version. Returns the scenario's folder."""
+    scenario = Path(folder) / "fixture-engines"
+    shutil.copytree(FIXTURES / "fixture-engines", scenario)
+    shutil.rmtree(scenario / "bricks" / "postgres")
+    shutil.copytree(ENGINE_FILES / "bricks" / "postgres", scenario / "bricks" / "postgres")
+    path = scenario / "scenario.yaml"
+    data = yaml.safe_load(path.read_text())
+    next(n for n in data["nodes"] if n["name"] == "db")["brick"] = {
+        "id": "postgres", "version": "0.10.0", **pin}
+    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    for path in (scenario / "faults").glob("*/fault.yaml"):     # both on every version
+        data = yaml.safe_load(path.read_text())
+        data["applies_to"]["bricks"] = [{"id": "postgres", "versions": ["0.10.0"]}]
+        path.write_text(yaml.safe_dump(data, sort_keys=False))
+    return scenario
+
+
 def run_gmctl(*args):
     env = dict(os.environ)
     env["PATH"] = f"{FAKE_BIN}{os.pathsep}{env.get('PATH', '')}"

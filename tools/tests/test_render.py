@@ -11,7 +11,8 @@ from pathlib import Path
 import yaml
 
 from tools.gm import fit, localimpl, model, render
-from tools.tests import FIXTURES, REPO_ROOT, SUFFICIENT, FakeDocker, ScenarioCopyTest, run_gmctl
+from tools.tests import (FIXTURES, REPO_ROOT, SUFFICIENT, FakeDocker, ScenarioCopyTest,
+                         engine_files_scenario, run_gmctl)
 from tools.tests import test_model
 
 
@@ -2386,3 +2387,45 @@ class TestImagePerPin(unittest.TestCase):
         impl["nodes"]["db"]["image"] = "127.0.0.1:5000/dbagm/postgres:0.6.0"
         with self.assertRaisesRegex(model.GmError, "node db's image changed since gmctl fit"):
             render._check_fit(sc, impl, "laptop")
+
+
+class TestRecordedRelease(ScenarioCopyTest):
+    """What a game records of each version's exact release, and a record
+    written before it did (v1.4.1 capture W1 §3.7): render and restart read
+    it through the same check."""
+
+    PIN = {"engine": "15", "release": "15.20", "pair": "17", "pair_release": "17.12"}
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = engine_files_scenario(self.tmp / "files", **self.PIN)
+        self.assertTrue(fit.fit(self.scenario, "laptop", **SUFFICIENT).ok)
+        self.path = self.scenario / "local" / "laptop" / "implementation.yaml"
+
+    def record(self, change):
+        impl = yaml.safe_load(self.path.read_text())
+        change(impl["nodes"]["db"]["brick"])
+        self.path.write_text(yaml.safe_dump(impl, sort_keys=False))
+
+    def test_fit_records_both_releases(self):
+        impl = yaml.safe_load(self.path.read_text())
+        self.assertEqual(impl["nodes"]["db"]["brick"],
+                         {"id": "postgres", "version": "0.10.0", **self.PIN})
+        self.assertNotIn("release", impl["nodes"]["bastion"]["brick"])
+
+    def test_a_game_recorded_without_them_renders(self):
+        self.record(lambda pin: (pin.pop("release"), pin.pop("pair_release")))
+        render.render(self.scenario, "laptop")
+
+    def test_another_recorded_release_is_refused(self):
+        for key in ("release", "pair_release"):
+            with self.subTest(key=key):
+                self.record(lambda pin: pin.update(self.PIN, **{key: "17.1"}))
+                with self.assertRaisesRegex(model.GmError,
+                                            "node db's brick changed since gmctl fit: fit again"):
+                    render.render(self.scenario, "laptop")
+
+    def test_a_record_without_its_pair_is_refused(self):
+        self.record(lambda pin: (pin.pop("pair"), pin.pop("pair_release")))
+        with self.assertRaisesRegex(model.GmError, "node db's brick changed since gmctl fit"):
+            render.render(self.scenario, "laptop")

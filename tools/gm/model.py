@@ -26,17 +26,17 @@ from pathlib import Path
 import yaml
 
 from tools.gm import fogbank
-# The loader re-exports all of base's and engines' names (v1.4.1 capture W1 §2.2).
+# The loader re-exports the names that moved out of it (v1.4.1 capture W1 §2.2).
 from tools.gm.base import (
     GmError, _dict, _rel, _inside, _path_problem, _item_label,
 )
 from tools.gm.engines import (
-    ENGINE_STATUSES, ENGINE_SOURCE_KINDS, ENGINE_ID_RE, ENGINE_COMPARISON_RE, ENGINE_BUILD_ARG_RE,
+    ENGINE_STATUSES, ENGINE_ID_RE, ENGINE_COMPARISON_RE, ENGINE_BUILD_ARG_RE,
     ENGINE_RESERVED_BUILD_ARGS, PAIR_BUILD_ARG, IMAGE_SUFFIX_RE, ENGINE_TOKEN, _ENGINE_OPS,
     engine_id, engine_key, has_engines, brick_engines, default_engine, brick_pin,
     engine_range_problem, engine_in_range, image_repository, image_tag, _image_suffix, _current_pin,
     image_key, image_tags, image_build_args, image_dockerfile, _check_engine_pin,
-    _check_brick_engines, _check_pair_paths, _check_engine_source,
+    _check_brick_engines, _check_pair_paths, _check_engine_source, join_engine_files,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -1205,6 +1205,8 @@ def find_definition(kind, ref_id, ref_version, scenario_dir, catalog_root):
         if found != str(ref_version):
             return None, (f"pins {ref_id} {ref_version}, but "
                           f"{_rel(directory / f'{kind}.yaml', base)} has version {found}"), []
+        if kind == "brick":
+            data = join_engine_files(data, directory)
         engine = default_engine(data) if kind == "brick" else None
         return Definition(kind, ref_id, found, directory, data, source, engine), None, missing
     return None, (f"{kind} {ref_id} not found (looked in {folder}/{ref_id}/ of the "
@@ -7713,7 +7715,9 @@ def overview_inputs(data, sdir, catalog_root=REPO_ROOT):
     """{label: path} of the files a scenario's network overview is generated
     from (master spec 8.4; W2 item 3), in generated_from's order:
     scenario.yaml; each customer node's seed files the fields read and its
-    data file; each customer node's brick.yaml at its pinned version; each
+    data file; each customer node's brick.yaml at its pinned version, never
+    its engines/ files (a version added makes no overview stale; v1.4.1
+    capture W1 §3.4); each
     composed domain's overview fragment and data/cron.sql; each purposes:
     entry's purpose.yaml and ddl: files (their pg_cron jobs); the bastion's
     partners.md when mapped;

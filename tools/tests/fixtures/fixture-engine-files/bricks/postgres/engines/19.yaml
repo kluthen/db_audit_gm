@@ -1,0 +1,13 @@
+engine: "19"
+minor: "19.0"
+status: current
+upstream_eol: 2031-11-13
+source:
+  kind: pgdg
+  packages:
+    PG_PACKAGE: "19.0-2.pgdg13+1"
+    PG_CLUU_PACKAGE: "5.0-1.pgdg13+1"
+image_suffix: pg19
+proven: {by: release, brick: "0.10.0", date: 2027-01-12}
+managed: true
+notes: "#engine-19"
