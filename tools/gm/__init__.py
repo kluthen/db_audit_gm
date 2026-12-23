@@ -34,6 +34,10 @@ Python 3, standard library plus PyYAML. Modules:
                from the catalog's bricks and faults (v1.2).
 - `engines`    `engine list` and `engine show`, the versions of each brick, their files,
                images, pins and checks (v1.4.1).
+- `engineadd`  `engine add`, `engine test` and `engine list --newer`: a version from its
+               number to a tested, committed file (v1.4.1).
+- `sources`    the publishers `engineadd` asks: an APT repository, GitHub releases, the
+               end of life (v1.4.1).
 - `mapping`    `mapping render` and `mapping reference`, a schema mission's
                handouts and expected figures (v1.2).
 
@@ -79,18 +83,34 @@ def _cmd_catalogue(args):
     return 1 if args.check and result.stale else 0
 
 
-def _cmd_engine(args):
+def _cmd_engine_list(args):
+    from . import engineadd, engines, model
+    if args.newer:
+        text, complete = engineadd.newer_text(args.brick)
+        print(text)
+        return 0 if complete else 1
+    print(engines.list_text(engines.load_bricks(model.REPO_ROOT, args.brick)))
+    return 0
+
+
+def _cmd_engine_show(args):
     from . import engines, model
-    bricks = engines.load_bricks(model.REPO_ROOT, args.brick)
-    if args.action == "list":
-        print(engines.list_text(bricks))
-        return 0
-    found, problem, missing = model.find_definition(
-        "brick", args.brick, str(bricks[0].get("version")), model.REPO_ROOT, model.REPO_ROOT)
-    if found is None:
-        raise model.GmError(problem or "; ".join(missing))
+    engines.brick_ids(model.REPO_ROOT, args.brick)      # an unknown one: names those there are
+    found, _ = model.find_brick(args.brick)
     engines.choose_version(found, args.engine, args.pair)
     print(engines.show_text(found))
+    return 0
+
+
+def _cmd_engine_add(args):
+    from . import engineadd
+    engineadd.add(args.brick, args.engine, args.release)
+    return 0
+
+
+def _cmd_engine_test(args):
+    from . import engineadd
+    engineadd.test(args.brick, args.engine)
     return 0
 
 
@@ -338,18 +358,36 @@ def build_parser():
                    help="write nothing; exit 1 when bricks/CATALOGUE.md is stale")
     p.set_defaults(func=_cmd_catalogue)
 
-    p = sub.add_parser("engine", help="the versions the catalog's bricks serve (no playground)")
+    p = sub.add_parser("engine", help="the versions the catalog's bricks serve, and adding one "
+                                      "(no playground)")
     actions = p.add_subparsers(dest="action", metavar="<action>")
     actions.required = True
     a = actions.add_parser("list", help="each brick's versions, the publisher's support, what "
                                         "proves them, and which may be added")
     a.add_argument("brick", nargs="?", metavar="<brick>", help="one brick (postgres)")
+    a.add_argument("--newer", action="store_true",
+                   help="ask each publisher whether it has a newer release (exit 1 when one "
+                        "could not be read)")
+    a.set_defaults(func=_cmd_engine_list)
+    a = actions.add_parser("add", help="add a version to a brick by its recipe: resolve its "
+                                       "release, build, run the brick's test, commit its file; "
+                                       "never pushes")
+    a.add_argument("brick", metavar="<brick>")
+    a.add_argument("engine", metavar="<engine>", help="the version, in the recipe's range (15)")
+    a.add_argument("--release", metavar="<release>",
+                   help="this exact release (15.20), not the newest; replaces the one there")
+    a.set_defaults(func=_cmd_engine_add)
+    a = actions.add_parser("test", help="run the brick's test again on one of its versions, and "
+                                        "record it on this brick version")
+    a.add_argument("brick", metavar="<brick>")
+    a.add_argument("engine", metavar="<engine>", help="a version of the brick (15)")
+    a.set_defaults(func=_cmd_engine_test)
     a = actions.add_parser("show", help="one version of a brick as NAME=value lines, quoted for "
                                         "a shell's eval; proven or not")
     a.add_argument("brick", metavar="<brick>")
     a.add_argument("engine", metavar="<engine>", help="a version of the brick (19)")
     a.add_argument("--pair", metavar="<engine>", help="the second version of an upgrade image")
-    p.set_defaults(func=_cmd_engine)
+    a.set_defaults(func=_cmd_engine_show)
 
     p = sub.add_parser("mapping", help="a schema mission's mapping: its players' handouts and "
                                        "the reference migration's expected figures")

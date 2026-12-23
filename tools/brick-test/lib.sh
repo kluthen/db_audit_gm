@@ -20,20 +20,15 @@ KIT_TAB=$(printf '\t')
 kit_resolve() {
     kit_r=$(cd "$KIT_REPO" && python3 - "$@" <<'PY'
 import shlex, sys
-import yaml
 from tools.gm import docker, fit, model
 
 brick_id, engine_input, wanted, pair = sys.argv[1:5]
 repo = model.REPO_ROOT
 try:
-    data = yaml.safe_load((repo / "bricks" / brick_id / "brick.yaml").read_text(encoding="utf-8"))
-    version = str(data["version"])
-except (OSError, yaml.YAMLError, KeyError, TypeError) as exc:
-    sys.exit(f"bricks/{brick_id}/brick.yaml unreadable: {exc}")
-# find_definition, never the raw engines: list: what it joins, the kit follows
-brick, problem, missing = model.find_definition("brick", brick_id, version, repo, repo)
-if brick is None:
-    sys.exit(problem or "; ".join(str(m) for m in missing))
+    # the loader's reading, never the raw engines: list: what it joins, the kit follows
+    brick, _ = model.find_brick(brick_id, repo)
+except model.GmError as exc:
+    sys.exit(str(exc))
 engines = list(model.brick_engines(brick.data)) or [brick.engine]
 if wanted:
     if model.engine_id(wanted) not in engines:
@@ -51,8 +46,8 @@ try:
     build = fit.build_command(docker.Docker(), image, brick, repo)
 except model.GmError as exc:
     sys.exit(str(exc))
-for name, value in (("VERSION", version), ("ENGINE", brick.engine), ("PAIR", brick.pair or ""),
-                    ("IMAGE", image), ("BUILD", build)):
+for name, value in (("VERSION", brick.version), ("ENGINE", brick.engine),
+                    ("PAIR", brick.pair or ""), ("IMAGE", image), ("BUILD", build)):
     print(f"KIT_R_{name}={shlex.quote(str(value))}")
 PY
     ) || exit 2

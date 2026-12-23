@@ -1,0 +1,83 @@
+Package: pgcluu
+Version: 5.0-1.pgdg13+1
+Architecture: all
+Filename: pool/main/p/pgcluu/pgcluu_5.0-1.pgdg13+1_all.deb
+Size: 380408
+SHA256: b2b839cc940ef6297eda126c938f563b6d10d42a91255db486f724fefc8c3c6c
+
+Package: pgcluu
+Version: 4.0-2.pgdg130+1
+Architecture: all
+Filename: pool/main/p/pgcluu/pgcluu_4.0-2.pgdg130+1_all.deb
+Size: 361404
+SHA256: 58e75aa0c8299691e47a36e35789596662fc4ad1bb16c0d766d4b2431cc6a4b6
+
+Package: postgresql-13
+Version: 13.23-2.pgdg13+2
+Architecture: amd64
+Filename: pool/main/p/postgresql-13/postgresql-13_13.23-2.pgdg13+2_amd64.deb
+Size: 13923648
+SHA256: c2565971790b858f0274fde5b61c2d8aa0f8915d7a888d5e549865671c4cee1e
+
+Package: postgresql-13
+Version: 13.23-1.pgdg13+1
+Architecture: amd64
+Filename: pool/main/p/postgresql-13/postgresql-13_13.23-1.pgdg13+1_amd64.deb
+Size: 13930352
+SHA256: 71421a971ccb9f9ee68f054107612090f9582c8e4c178b1190bc5af846996288
+
+Package: postgresql-14
+Version: 14.25-1.pgdg13+1
+Architecture: amd64
+Filename: pool/main/p/postgresql-14/postgresql-14_14.25-1.pgdg13+1_amd64.deb
+Size: 14699424
+SHA256: f8198529e71be08e0ee26426c94b9cae77200c9cd785286f1defc5eb6364e425
+
+Package: postgresql-14
+Version: 14.24-1.pgdg13+2
+Architecture: amd64
+Filename: pool/main/p/postgresql-14/postgresql-14_14.24-1.pgdg13+2_amd64.deb
+Size: 14592664
+SHA256: a6abe47ae8bab41f801e027d2a6841c22cac826456b1b0e631db4d522dcfe6a1
+
+Package: postgresql-14
+Version: 14.23-1.pgdg13+1
+Architecture: amd64
+Filename: pool/main/p/postgresql-14/postgresql-14_14.23-1.pgdg13+1_amd64.deb
+Size: 14537208
+SHA256: f3b63b96d8dd42a90f7bb11421d168001c50f4cadbce7f553b775433ed3b4857
+
+Package: postgresql-15
+Version: 15.20-1.pgdg13+1
+Architecture: amd64
+Filename: pool/main/p/postgresql-15/postgresql-15_15.20-1.pgdg13+1_amd64.deb
+Size: 15262536
+SHA256: 2aa1fe56821608958a049c0f836ed91e148c8dbfcb779e616d11e099af4a8e1f
+
+Package: postgresql-15
+Version: 15.19-1.pgdg13+2
+Architecture: amd64
+Filename: pool/main/p/postgresql-15/postgresql-15_15.19-1.pgdg13+2_amd64.deb
+Size: 15067312
+SHA256: d2b16b7fa4abc3154e3bdc0715e566085c0578d7c2100593df388d2d9a44e1c1
+
+Package: postgresql-15
+Version: 15.18-1.pgdg13+1
+Architecture: amd64
+Filename: pool/main/p/postgresql-15/postgresql-15_15.18-1.pgdg13+1_amd64.deb
+Size: 14997848
+SHA256: b5b2417104e6ab72af97bb491555f5423118f4507af9c4bf5cac804b1e77c810
+
+Package: postgresql-19
+Version: 19.0-2.pgdg13+1
+Architecture: amd64
+Filename: pool/main/p/postgresql-19/postgresql-19_19.0-2.pgdg13+1_amd64.deb
+Size: 7728968
+SHA256: f50dca08448f9e4a4b3e0d7879f037deb5ef8e0d23bee2c41dff3fc80f3996ae
+
+Package: postgresql-19
+Version: 19.0-1.pgdg13+1
+Architecture: amd64
+Filename: pool/main/p/postgresql-19/postgresql-19_19.0-1.pgdg13+1_amd64.deb
+Size: 7733080
+SHA256: a7cbaf925a3354aa6abc4dbcb80affc7e400cb242cd1f0a89726a670c7582c6b

@@ -1240,6 +1240,22 @@ def find_definition(kind, ref_id, ref_version, scenario_dir, catalog_root):
                   f"scenario, then of the catalog)"), []
 
 
+def find_brick(brick_id, catalog_root=REPO_ROOT):
+    """(Definition, missing items) of a catalog brick by its id alone, at the
+    version its brick.yaml has; GmError when no Definition comes back."""
+    try:
+        data = yaml.safe_load((Path(catalog_root) / "bricks" / brick_id / "brick.yaml")
+                              .read_text(encoding="utf-8"))
+        version = str(data["version"])
+    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError) as exc:
+        raise GmError(f"bricks/{brick_id}/brick.yaml unreadable: {exc}") from None
+    found, problem, missing = find_definition("brick", brick_id, version, catalog_root,
+                                              catalog_root)
+    if found is None:
+        raise GmError(problem or "; ".join(str(m) for m in missing))
+    return found, missing
+
+
 def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
                    reservation_ratio=DEFAULT_RESERVATION_RATIO):
     """(Scenario or None, missing items). The Scenario is returned only when

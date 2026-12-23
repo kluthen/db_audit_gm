@@ -88,6 +88,7 @@ wave, a chunk or a gate. If the owner has not named the commit, ask.
 | `agents` | a missing definition: the GM and the assistant, each in `.claude/agents/` and `.opencode/agents/` |
 | `memory` | game mode's `.claude/settings.json` without `"autoMemoryEnabled": false` |
 | `format` | a scenario failing the loader's format check (`tools.gm.model.check_scenario`, as `gmctl` loads a scenario), run with the built tree's own loader |
+| `engines` | a version or an upgrade image proven "by release" (`bricks/*/engines/*.yaml`) whose `proven.brick` is not its brick's version: run the command it names, then publish |
 
 The checks' tests: `tools/tests/test_publish_main.py`, on fixture
 repositories built from `tools/tests/fixtures/publish/`.
