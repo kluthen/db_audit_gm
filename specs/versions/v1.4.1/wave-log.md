@@ -278,3 +278,10 @@ The driver's execution record for [build-plan.md](build-plan.md).
   inventory checks red until the second commit, as the spec says.
 - Chunk 17 dispatched (chunk-builder, `v1.4.1-c17-split`), beside
   chunk 8.
+- **Chunk 17 merged** 06878d16 (2a4a2937). Pure move, checked by a
+  syntax-tree comparison; `engineadd.py` 745 lines; full suite in its
+  worktree 2704 OK, 25 skipped (679 s); after the merge
+  `test_structure`, `test_engineadd` 86 OK. `publish.py --check-only`
+  ran before the chunk's commit: rerun at the gate. Figures: 1 agents, 21 tool calls, 861k tokens in / 13k out, max context 78k, $0.39 at API prices.
+- Chunk 6 dispatched (chunk-builder, `v1.4.1-c6-exporter`), beside
+  chunk 8.

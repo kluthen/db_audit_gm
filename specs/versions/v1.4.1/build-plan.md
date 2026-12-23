@@ -472,7 +472,7 @@ Docker: light
 
 ### Chunk 6 — `postgres-exporter`, end to end
 
-Status: planned
+Status: in progress
 Wave: 2
 Owner: builder
 Depends on: chunks 1, 2, 4; chunk 5 (capture W2); chunk 17
@@ -1084,7 +1084,8 @@ Docker: heavy
 
 ### Chunk 17 — The command's modules: the runner, git, the images
 
-Status: in progress
+Status: merged (w2, 06878d16)
+Record: 2a4a2937. A pure move, checked on the syntax tree; none.
 Wave: 2
 Owner: builder
 Depends on: chunk 5
