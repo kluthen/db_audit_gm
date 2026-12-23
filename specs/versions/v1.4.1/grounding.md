@@ -161,12 +161,137 @@ version fails to build. The GitHub releases checked publish a SHA-256.
 ## Not verified
 
 - No image of 14, 16 or 18 was built.
-- No catalogue fault was run on 14 to 18, nor the module's two on 13.
-- Whether older exporters accept the brick's flags (pgwatch 4.2.0
-  accepts its brick's).
+- No catalogue fault was run on 14 to 18, nor `pg-etl-swallowed-exceptions`
+  on 13.
+- Whether exporters older than 0.20, and Prometheus lines other than 3.13
+  and 3.16, run with the bricks' flags.
 - Which PostgreSQL versions each tool's publisher supports, pgwatch
   excepted.
 - pgCluu 4.0 on 14 and 16 (tried on 13 and 15).
-- Any image under the reworked design: those above were built with the
-  version written in `brick.yaml`.
+- An image built from a version's file by the loader: chunk 1's were built
+  with the build arguments typed, or written in a Dockerfile.
 - Grafana's release index.
+
+## What chunk 1's probes found
+
+Run on 2026-12-23 at `0e037d6f` (`v1.4.1-w1`), in throwaway clones outside
+the repository; no code changed. Numbers are those of the master spec's
+section 15.
+
+| Point | Result | Changes |
+|---|---|---|
+| 2. Unit suite with `engines/` | holds, with conditions | chunks 4, 9 |
+| 3. A brick's test from a published tree | holds | none |
+| 4. A tool on another version | **fails** for the exporter 0.20 and pgwatch 4.2; holds for Prometheus 3.13 | chunks 6, 8, 10 |
+| 5. 13 to 19 once 13 has pgCluu | holds | chunk 9 (one assertion) |
+| 6. The script that reads an image | holds | chunk 9 (its input) |
+| Definer fault on 13 | holds with a second form | chunks 14, 9 |
+
+### 2. The unit suite
+
+`brick.yaml`'s engine list moved to `engines/13.yaml` and `19.yaml`, the
+loader joining them, then `python3 -m unittest discover -s tools/tests -t .`
+(untouched copy: 2 448 tests, 25 skipped, OK).
+
+- **`brick.yaml` is read in three places**, and each must join the files:
+  the brick check (`check_brick_dir`), `find_definition`, which reads the
+  file a second time itself, and `catalogue._read`. Joined in the brick
+  check alone: 23 failures, 86 errors.
+- Joined in all three, the default engine first, the 13 modules that had
+  failed were run again (1 421 tests): 6 errors, all one cause. The
+  network overviews of `aldermoor-centre` and
+  `skerrow-ferries-repatriation` are stale because `brick.yaml`'s digest
+  changed. Chunk 9 recomputes them, as the plan says.
+- With `engines/17.yaml` added as well: the same 6, and 2 failures,
+  `bricks/CATALOGUE.md` stale (design 5.3 expects it).
+
+### 3. A test from a published tree
+
+The tree built by `publish.py`'s `build_tree` from the commit above,
+`tools/tests/check-base.sh` copied into it, then
+`sh bricks/postgres-exporter/tests/run-stack-test.sh`: 123 passed, none
+failed.
+
+### 4. Other versions of the tools
+
+Each brick's Dockerfile given the other version and its published SHA-256,
+`docker build`, then the brick's stack test (database: the 19 image).
+
+- **Prometheus 3.13.7:** 132 passed, none failed. Only the version the
+  test expects from `buildinfo` was changed.
+- **postgres_exporter 0.20.1: the image does not build.** The binary has no
+  `--datasource.uri` and no `--datasource.pass-file` (`--help`); both came
+  with 0.21, so every older line lacks them. 0.21.0 is the line we have:
+  **there is no other version to try chunk 6 on as the brick stands.**
+  Tried as a way out: `exporter-conf` passing `DATA_SOURCE_URI` and
+  `DATA_SOURCE_PASS_FILE` as variables, the Dockerfile's two assertions
+  removed. 121 passed, 2 failed, both the test's own checks of the flag
+  form (the arguments, the environment). The password stays in its file.
+- **pgwatch 4.2.0: starts with the brick's flags and `sources.yaml`** (web
+  interface off, nothing on 8080) and reads 13 and 19, but the brick's
+  test fails 11 of 75. Two differences from 6.2:
+  - its Prometheus sink gives each measurement **once**: a second scrape
+    three seconds after the first has no series but the exporter's own
+    (13 and 19, `curl` on 9188 four times). Whoever scrapes takes the
+    data from the others, Prometheus included;
+  - a series carries `real_dbname` and `sys_id` beside `dbname`, and a
+    timestamp. `gm-restart-pgwatch` matches
+    `pgwatch_instance_up{dbname="..."} <value>` exactly, so it would report
+    that pgwatch did not report its sources.
+
+  The series the Grafana dashboard names were present on 13.
+
+What this changes: chunk 6 needs `exporter-conf` in its files, or another
+trial; chunk 10 needs the brick's programs, not only its test and data
+(`gm-restart-pgwatch`, and the player's page on reading the sink by hand);
+chunk 8's check must not read pgwatch 4.2's sink once and conclude.
+
+### 5. The upgrade image
+
+The Dockerfile given a step of its own for pgCluu and plpgsql_check,
+skipped when `PAIR` is set, then three `docker build`s with `brick.yaml`'s
+arguments, 13's with `PG_CLUU_PACKAGE=4.0-2.pgdg130+1` and
+`PLPGSQL_CHECK_PACKAGE=2.7.15-1.pgdg130+1`.
+
+- 13 has pgCluu 4.0 (no CGI, no Apache file) and plpgsql_check 2.7.15; 19
+  has both as before; 13-19 has neither.
+- On a running 13 node `pgcluu_collectd` collected and `pgcluu` wrote its
+  report.
+- Moved there, the "absent" assertions no longer run for a pair; the pair
+  step asserts pgCluu's absence, not plpgsql_check's. Chunk 9 adds it.
+- The unpinned 19 build took `postgresql-19` `19.0-2.pgdg13+1` (chunk 9
+  pins it).
+
+### 6. Reading an image
+
+A script taking the names of `postgres --describe-config` on the 13 image
+that the 19 image's list lacks (292 settings listed, 365), and keeping
+those `postgres -C <name>` refuses on the 19 image: **exactly 13's eleven
+`settings_removed_after`**. `password_encryption`'s boot value there is
+`md5`, its knob. **It needs two images**, the one read and the default
+engine's; design 6.1 hands `inspect` the built image's name alone.
+
+### The definer fault on 13
+
+A 13 node from the image of point 5, the shop's function and roles, the
+planting and the check fed to `sh -s` as root.
+
+- The shipped planting stops at `WITH INHERIT FALSE`; the shipped check
+  says `unrecognized privilege type: "SET"` (exit 2).
+- The planting without its two `GRANT`s to `gm_check`, and the check
+  skipping the `pg_has_role` question below 16: planted, exit 1; path
+  pinned, exit 0; path emptied, exit 1. The session is `postgres`
+  (`session_user` and `current_user`).
+- **`check-psql`'s own statements show** in `pg_stat_statements`, which
+  `dba` reads: as `postgres`, the `SELECT datname FROM pg_database` of the
+  database `postgres` and the `DO $gm$` of each database, counted once per
+  call. The check's own statements do not show.
+- **They point at no fault**: the text is the same for every sealed check,
+  and names no object. They do show that something grants `gm_check` its
+  rights. **Chunk 14 needs them hidden** all the same: its
+  `module-faults-test.sh` is to look for them and pass on 13. So chunk 9
+  should add `pg_stat_statements.track=none` to the grant session and to
+  the listing call, as the check's own `UNSEEN` does (not tried on those
+  two).
+- The planting's `SET` lines before its `pg_stat_statements.track` show
+  too (`log_statement`, `pgaudit.log` and two more); not looked for on 19.
