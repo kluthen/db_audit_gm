@@ -82,3 +82,13 @@ The driver's execution record for [build-plan.md](build-plan.md).
   Corrections sent to spec-writer. Owner notes (no ruling): at G4, 0.20
   adds only because the brick was first taught the older start-up form;
   on 4.2 a hand reading of pgwatch's page leaves a short gap in graphs.
+- **Chunk 3 merged** c81379c4 (a05e06a2). `engines.py` imports only
+  `base`; 36 names textually identical and the same objects through
+  `model`; structure test 7 tests, fails on a planted upward import;
+  unit suite 2474 OK, 25 skipped (12 min 25 s); `test_brick_kit` 16
+  pass; `publish.py --check-only` clean. Note for chunk 4: patching
+  `model.<moved name>` no longer reaches calls inside `engines`.
+  Figures: 1 agent, 23 tool calls, 996k tokens in / 16k out, max context
+  71k, $0.41.
+- Chunk 4 waits for spec-writer's plan revision from the probes (its
+  join instructions), then starts (senior-executor).

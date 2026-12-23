@@ -287,7 +287,11 @@ Docker: heavy
 
 ### Chunk 3 — The version code moves out of the loader
 
-Status: planned
+Status: merged (w1, c81379c4)
+Record: a05e06a2. No deviation. 36 names moved textually unchanged (6
+in `base.py`, 30 in `engines.py`), all re-exported by `model.py`;
+`IMPORTED_ONLY_BY` empty until chunk 5. Patching `model.<moved name>`
+no longer reaches calls made inside `engines`.
 Wave: 1
 Owner: builder
 Depends on: G1, G2
