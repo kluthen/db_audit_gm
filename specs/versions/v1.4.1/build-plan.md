@@ -391,7 +391,13 @@ Docker: none
 
 ### Chunk 5 — The command: `gmctl engine add`, `test`, `list --newer`
 
-Status: planned
+Status: merged (w2, 73e1a3c0)
+Record: 885cb9bd. Refusal 11 also looks at configs and secrets, where
+`gmctl deploy` puts `dbagm.game` (W2 §1.4 row 11 to correct); git runs
+with `core.hooksPath=/dev/null`; `engine test` on a brick without a
+recipe runs its stack test with no `needs`; extra files
+`tools/gm/catalogue.py`, the `brick.yaml` template, the `publish-main`
+skill. Sent to spec-writer and the architect.
 Wave: 2
 Owner: senior (it commits in someone's repository: no other change may
 enter the commit, and a failure must leave nothing)
