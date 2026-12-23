@@ -253,3 +253,28 @@ The driver's execution record for [build-plan.md](build-plan.md).
   builder's choices on hooks, committer, leftovers, no-recipe test,
   extra files; two risks) and to a fresh architect (`engineadd.py` is
   1,079 lines: split, and when).
+- **Architect (fresh, read-only)**: split `engineadd.py` now, a pure
+  move, before chunk 6 (G4's proof should run the code that ships):
+  `runner.py`, `gitrepo.py`, `images.py`; `engineadd.py` keeps the
+  steps, their undo and the report. No owner ruling (internal, cheap
+  to reverse). Notes for chunk 12's capture W4 §1 passed to
+  spec-writer.
+- **Plan v10** (spec-writer, 50507a7c; interfaces v7, design §2):
+  D962 the catalogue: the approved spec already settles it (6.3), the
+  command commits one file, the red catalogue test is the reminder;
+  chunk 6 shows the one-file commit failing `gmctl catalogue --check`
+  and `go-sbom check` on a throwaway branch of `dev`, then a second
+  commit (catalogue and inventory only) passing, the clone's catalogue
+  untouched; chunk 15 gains: the GM reads versions from `gmctl engine
+  list`, never runs `gmctl catalogue` in a game copy. D963 refusal 11
+  corrected (configs, secrets, containers, services); the builder's
+  choices accepted; chunk 12 renews a by-release pair on a raised
+  brick and gains a `publish.py` pair-file test. D964 risks: chunk 12
+  keeps a recorded end of life when the publisher gives none; SIGKILL
+  needs nothing. D965 **chunk 17 inserted** (the split; chain 5 → 17 →
+  6, three long, reason in the plan). Inserted chunk peeks: no intent
+  record, no data register, no new dependency, so none due.
+  **For G4**: the one-file commit alone turns `dev`'s catalogue and
+  inventory checks red until the second commit, as the spec says.
+- Chunk 17 dispatched (chunk-builder, `v1.4.1-c17-split`), beside
+  chunk 8.

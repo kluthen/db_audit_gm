@@ -1084,7 +1084,7 @@ Docker: heavy
 
 ### Chunk 17 — The command's modules: the runner, git, the images
 
-Status: planned
+Status: in progress
 Wave: 2
 Owner: builder
 Depends on: chunk 5
