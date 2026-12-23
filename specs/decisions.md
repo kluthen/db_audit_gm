@@ -331,3 +331,15 @@ Take the next number from `doc-ids`; no ID is reused.
   version's. A precision, not a new behaviour: the approved text asks it
   for what differs from the current engine, which one image cannot tell
   (chunk 1, point 6). Now in: [master spec](versions/v1.4.1/master-spec.md#43-the-recipe).
+- **D955 (2026-12-23, spec-writer, on the architect's wave 1 review): a
+  written version file counts only once the loader accepts the brick.**
+  The writer sees one file; a wrong one among the others would stop every
+  scenario on that brick. The command re-reads after each write and puts
+  the previous file back on any missing item. `engines.py` stays the
+  folder's only writer, and one module. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-5--the-command-gmctl-engine-add-test-list---newer).
+- **D956 (2026-12-23, spec-writer, on the architect's wave 1 review):
+  chunk 4's choices confirmed where capture W1 was silent,** and a build
+  argument may not take a name `gmctl engine show` or the test kit uses,
+  since the tests evaluate `show`'s output. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w1-3--one-file-per-version-the-recipe-the-pin-chunk-4).

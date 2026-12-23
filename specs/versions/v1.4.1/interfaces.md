@@ -1,6 +1,8 @@
 # v1.4.1 — Interfaces (capture W1)
 
-Status: v3 (2026-12-23), after chunk 1's probes: W1 §3.4 says how a file
+Status: v4 (2026-12-23), after wave 1's structural review: W1 §3.4 to
+§3.8 state chunk 4 as built, and §3.4 and §3.5 what chunk 5 adds (spec
+D955, D956). v3 (2026-12-23), after chunk 1's probes: W1 §3.4 says how a file
 that cannot be read is met, §3.5 what `inspect` is given (spec D953,
 D954). v2 (2026-12-23): §1.2, §1.4 and §1.5, the base check alone is not
 a success (spec D952), a correction to chunk 2's kit. v1
@@ -331,9 +333,11 @@ proven: {by: addition, brick: "0.10.0", date: 2027-01-12, passed: 384, not_appli
   the join; the versions' keys are `engines.py`'s to check (§3.1).
 - `join_engine_files` never raises on a file that cannot be read: it
   leaves the version out. In `find_definition` that file is a missing
-  item, as `check_brick_dir` reported it, and the scenario is refused.
-- The other readers of the raw file come later: `go-sbom` in chunk 6,
-  `postgres`' stack test in chunk 9.
+  item, as `check_brick_dir` reported it, and no `Definition` comes back:
+  the scenario is refused.
+- The other readers of the raw file come later: `go-sbom` in chunk 6, by
+  `load_brick`, without the loader; `postgres`' stack test in chunk 9, by
+  `gmctl engine show`.
 - `overview_inputs` does not join: its digest stays `brick.yaml`'s alone, so a
   new version makes no overview stale.
 - **Both forms are refused**: `bricks/postgres/brick.yaml: engines: this
@@ -343,7 +347,19 @@ proven: {by: addition, brick: "0.10.0", date: 2027-01-12, passed: 384, not_appli
   releases come out quoted; a first line `# Written by gmctl engine.`;
   through a temporary file beside it that does not end in `.yaml`, then a
   rename. Comments are not kept: what a developer wants kept goes to the
-  page `notes` names.
+  page `notes` names. The writers leave out what the join fills in,
+  `pair_with` and a `built` at its default, so a joined entry can be
+  written back.
+- **A write that succeeds does not mean the brick loads.** The writers
+  check one file: not the recipe (`line`, `sources`), nor the other
+  versions (a suffix taken). Whoever writes re-reads the brick with
+  `find_definition`; any missing item is a failure, and the previous state
+  is put back (chunk 5; chunk 12 for a pair).
+- **`engines.py` is the folder's only writer**, undoing included. Chunk 5
+  adds `remove_engine_file(brick_dir, name)` and
+  `restore_engine_file(brick_dir, name, content)`: `name` is `15` or
+  `15-17`, `content` the bytes read before the write, so that a file
+  edited by hand comes back as it was.
 
 #### 3.5 `additions:` in `brick.yaml`
 
@@ -381,7 +397,12 @@ A `packages` entry, by the type of the first source:
 - `{engine}` may stand in `url`, `suite`, `component`, `name` and
   `asset`; `{release}` in `asset` and `image_suffix`. No other token.
 - Argument names follow today's rules (`ENGINE`, `ENGINE_SOURCE`, `PAIR`
-  and `PAIR_*` reserved). `image_build_args` passes `ENGINE` and
+  and `PAIR_*` reserved). **From chunk 5 the names `show` prints are
+  refused too** (`RELEASE`, `STATUS`, `UPSTREAM_EOL`, `PROVEN`, `IMAGE`,
+  `SOURCE`, `MANAGED`, `SETTINGS_REMOVED_AFTER`), with `PATH` and the
+  prefixes `KNOB_`, `READS_`, `KIT_` and `GMTEST_`: a test evaluates
+  `show`'s lines, where such an argument would replace the real value. The
+  rule holds in a recipe and in a version's `packages`. `image_build_args` passes `ENGINE` and
   `ENGINE_SOURCE` for every brick with versions, tools included: a
   converted Dockerfile declares both (W2 §2).
 - **A recipe needs its versions as files**: `additions: a recipe needs
@@ -392,6 +413,8 @@ A `packages` entry, by the type of the first source:
 - Both forms, or a reason with recipe keys: `additions: a recipe, none or
   not_yet: exactly one`. An empty reason is refused.
 - W2 §1 says how each type is asked. It may add a key; it renames none.
+- In `brick.yaml`'s template the block is a comment until chunk 11, whose
+  guard makes it required.
 
 #### 3.6 The pin, and its refusals
 
@@ -421,6 +444,8 @@ named**: `release` is `engine`'s, `pair_release` is `pair`'s.
 | `stale` | `.engine: 15 was proven on brick postgres 0.10.0, and the brick is now 0.11.0; gmctl engine test postgres 15` |
 | `addition`, no release named | `.release: missing: engine 15 is proven by addition only, so the scenario names its exact release ("15.20" here)` |
 | `release` on a brick without versions | `.release: 0.1.3, but brick pgbouncer 0.1.3 declares no engines: its version is its release` |
+| a release that is not a quoted one (first of all) | `.release: 15.2 is not a quoted release ("15.20")`; the same for `.pair_release` |
+| `pair_release` without `pair` | `.pair_release: 17.12, but the pin names no pair` |
 
 - **The limit**, added when the recipe's first source is of type `apt`:
   ` (its repository keeps a line's last releases only: when 15.20 is no
@@ -444,16 +469,20 @@ A brick with its list in `brick.yaml` keeps today's `pair_with` text.
   `pair_release` beside `pair`. For any other brick the pin is as today.
   `implementation.yaml` thus says exactly what the game runs.
 - **A record without them is read as today's record without `engine`
-  is**: `render._check_fit` fills in each key `brick_pin` gives and the
-  record lacks, then compares. So a game fitted before the change
-  restarts. A record with another release is refused by the message there
+  is**: `render._check_fit` fills in `engine`, `release` and
+  `pair_release` from `brick_pin` where the record lacks them, then
+  compares. **`pair` is never filled in**: a record without it was fitted
+  on one version, and a scenario that now pins a pair is refused. So a
+  game fitted before the change restarts. A record with another release is refused by the message there
   now, `node <n>'s brick changed since gmctl fit: fit again`.
 - `fill.py`, `inject.py` and `localimpl.py` read `engine` and `pair` from
   the record and are not touched.
 
 #### 3.8 `gmctl engine list` and `show`, and the catalogue
 
-Both read the repository's bricks and no publisher.
+Both read the repository's bricks and no publisher. The query and the
+text of `list --newer` are `engineadd.py`'s (chunk 5), not
+`engines.py`'s.
 
 **`gmctl engine list [<brick>]`**:
 
@@ -497,7 +526,8 @@ grafana 0.5.0 (grafana)
 
 An unproven or stale version is shown (the test runs on it). A version or
 pair the brick lacks: `GmError`, exit 1, naming those it has. A brick
-without versions shows its one, `RELEASE` its version, `SOURCE` empty,
+without versions shows its one, `RELEASE` the tool's version
+(`technology.version`, not the brick's), `SOURCE` empty,
 `PROVEN=release`.
 
 **The catalogue**: one column more, `Proven`, after `Built`: `release`,

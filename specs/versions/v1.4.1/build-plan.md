@@ -1,8 +1,7 @@
 # v1.4.1 — Build plan
 
-Status: v6 (2026-12-23): chunk 1's probes and the architect's verdict on
-them folded in (D953, D954; chunks 4, 5, 6, 8, 9, 10, 14, G3 and G4; no
-chunk or wave moves). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+Status: v7 (2026-12-23): the architect's wave 1 review folded in (D955,
+D956; chunks 5, 6, 9 and 12; no chunk or wave moves). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
 
@@ -130,7 +129,9 @@ wave 4 gate (G5) ──> release gate
   `tools/tests/bricks-without-recipe.yaml`, `tools/tests/*.sh`; for one
   chunk's lines beside another's work, `tools/tests/test_structure.py`
   (a new module's place) and `tools/tests/test_model.py` (chunks 6 and
-  13: the pins they raise, no test). In all the others a chunk changes only its own brick's version, image tag or, in a
+  13: the pins they raise, no test); and `tools/gm/model.py`, for chunk
+  5's one new function beside `find_definition`: it only adds, and no
+  order matters, so chunk 7 may change its own parts meanwhile. In all the others a chunk changes only its own brick's version, image tag or, in a
   script, the comment that gives a bare `docker build`, which becomes
   `gmctl fit`. **A chunk that raises a brick may change that brick's pin
   in any of these**, whatever its own Shared line names.
@@ -394,7 +395,8 @@ Depends on: chunks 2, 3, 4
 Architecture capture: W2 §1: the resolver's two kinds and what a brick
 declares for each; the steps' order and what each leaves on a failure; the
 branch rules; the report's content; what `test` records and commits,
-for a version proven by a release too.
+for a version proven by a release too; when the brick is read again and
+what is put back.
 Architecture doc: none
 Docker: light
 
@@ -408,17 +410,27 @@ Docker: light
   release has proven only when the brick's version is newer than the one
   its file records; a replacement changes only the release, packages,
   suffix, end of life, inspection and `proven`, and keeps the rest;
-  `test`; `list --newer`, its query here since `engines.py` never calls
-  the publishers; the branch `engines` from `main`, refused when behind;
+  `test`; `list --newer`, its query and its text here since `engines.py`
+  never calls the publishers; **the brick read again by `find_definition`
+  after each write**, a missing item being a failure like any other, and a
+  brick that already has one refused before anything is written; the two
+  functions that remove and restore a version's file, in `engines.py`, the
+  folder's only writer, and its writers' docstring corrected (they check
+  one file, not the brick); the build arguments' refused names (capture
+  W1 §3.5); one function in `model.py` that finds a brick by its id alone,
+  used by the command, `gmctl engine show` and `lib.sh`, which each write
+  it today, the kit's texts unchanged; the branch `engines` from `main`, refused when behind;
   an interrupted run's file replaced; `publish.py`'s refusal when a
   version "by release" does not record the brick's version. A test refuses a brick's or a
   product's name in both files. Out: `--upgrade-to` (chunk 12); pushing.
 - Creates: `tools/gm/sources.py`, `tools/gm/engineadd.py`,
   `tools/tests/test_sources.py`, `tools/tests/test_engineadd.py`,
   `tools/tests/fixtures/publisher-indexes/`
-- Changes: `tools/gm/__init__.py`, `game-mode/publish.py`,
-  `tools/tests/test_publish_main.py`
-- Shared: `tools/tests/__init__.py`, `tools/tests/test_structure.py`
+- Changes: `tools/gm/__init__.py`, `tools/gm/engines.py`,
+  `tools/tests/test_engines.py`, `tools/brick-test/lib.sh`,
+  `game-mode/publish.py`, `tools/tests/test_publish_main.py`
+- Shared: `tools/tests/__init__.py`, `tools/tests/test_structure.py`,
+  `tools/gm/model.py`
 - Interfaces: `build_command` — `tools/gm/fit.py`; the version's file —
   chunk 4; the test's inputs and outputs — chunk 2
 - Spec sections: [master spec](master-spec.md#5-the-command),
@@ -428,7 +440,11 @@ Docker: light
 - Atoms: none
 - Done when: in temporary repositories, with the build and the test
   replaced: every refusal of 5.1 leaves the tree and the branch as they
-  were; a failure at each step leaves no file and no commit; the commit
+  were; a failure at each step leaves no file and no commit; a file the
+  writer accepts and the loader refuses (a wrong count of numbers, an
+  unknown source, another version's suffix) is a failure, and a replaced
+  file comes back byte for byte; `engineadd.py` writes nothing in
+  `engines/` itself; an argument named `IMAGE` is refused; the commit
   holds one file while other files are modified; on `main` it lands on
   `engines`; a planted brick with a recipe is accepted with no other file
   changed; replacing the current version keeps `status: current`,
@@ -460,7 +476,8 @@ Docker: heavy
   `DATA_SOURCE_PASS_FILE`; `exporter-conf` follows it, and 0.21 keeps
   today's exact command line and environment. Its test on any
   version of itself and any database version, its two checks of the flags
-  asking for the form the image recorded, with no range; `go-sbom` reading the folder
+  asking for the form the image recorded, with no range; `go-sbom` reading the folder,
+  by `load_brick` and without the loader,
   for every brick that has one. Then the trial, in a clone of a published
   tree: `gmctl engine add postgres-exporter 0.20`, a scenario pinned to
   it, the commit carried onto a branch of `dev`, the failures of item 5.
@@ -612,7 +629,9 @@ Docker: heavy
   14 kept out of `pg_stat_statements`, both the session that grants and
   the call that lists the databases opening with
   `pg_stat_statements.track=none` (chunk 1 saw them on 13; the remedy is
-  untried; the rest of ISS-027 stays open); the stack test made general, with a
+  untried; the rest of ISS-027 stays open); the stack test reading its
+  version from `gmctl engine show`, no longer from `brick.yaml`, **in the
+  commit that moves the versions to files**; then made general, with a
   range on its two bound parts. Then the trial of chunk 6 for 15 and 17,
   neither kept. Out: `--upgrade-to` (chunk 12); 14, 16 and 18 (chunk 14).
 - Creates: `bricks/postgres/engines/13.yaml`,
@@ -660,7 +679,8 @@ Docker: heavy
   `pair_with`, its pair being `13-19.yaml`.
 - Verification: chunk checks; `engine-add-test.sh` for 15 and 17.
 - Split rule: 9a the files, the recipe, the inspection, the Dockerfile,
-  the pins and the docs; 9b the stack test made general and the trial.
+  the stack test's reading of `engine show`, the pins and the docs; 9b
+  the stack test made general and the trial.
 
 ### Chunk 10 — `pgwatch`, and 4.2 for PostgreSQL 13
 
@@ -781,7 +801,10 @@ Docker: heavy
   players can upgrade in place.
 - Scope: the option; the pair's file, holding only at both releases;
   `pair_with`, already refused in a version's file (chunk 4), gone from
-  the list form too, with its fixture and template; the
+  the list form too, with its fixture and template. **The joined data
+  keeps its `pair_with`**, filled from the pairs' files: the kit, `list`,
+  `show` and the volumes' check read it. The brick is read again after
+  the pair's file is written, as chunk 5 does for a version's; the
   test's upgrade part on any pair, its checksum part bound to its range.
   Out: a standby or the PL/pgSQL option on an upgrade node.
 - Changes: `tools/gm/engineadd.py`, `tools/gm/engines.py`,
