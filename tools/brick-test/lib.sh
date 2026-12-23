@@ -68,6 +68,7 @@ kit_start() {  # kit_start <brick-dir>: the brick under test, the counts at 0
     KIT_PASSED=0
     KIT_FAILED=0
     KIT_NA=0
+    KIT_BASE_PASSED=0
     KIT_NEEDS=
     KIT_READS_ENGINE=
     kit_resolve "$KIT_BRICK" GMTEST_ENGINE "${GMTEST_ENGINE:-}" "${GMTEST_PAIR:-}"
@@ -145,17 +146,20 @@ $KIT_NEEDS
 EOF_NEEDS
     if kit_out=$(sh "$KIT_REPO/tools/brick-test/check-base.sh" "$KIT_DIR" "$GMTEST_IMAGE"); then
         pass "$kit_out"
+        KIT_BASE_PASSED=1
     else
         fail "$kit_out"
     fi
 }
 
-kit_end() {  # the three counts; 0 with no failure and a pass, else 1
+# The three counts; 0 with no failure and a pass beside the base check's, else 1.
+kit_end() {
     if [ -n "${GMTEST_READS_ENGINE:-}" ] && [ -z "$KIT_READS_ENGINE" ]; then
         fail "GMTEST_READS_ENGINE=$GMTEST_READS_ENGINE was given, and this test reads no database"
     fi
     printf 'stack test: %s passed, %s failed, %s not applicable\n' \
         "$KIT_PASSED" "$KIT_FAILED" "$KIT_NA"
-    [ "$KIT_PASSED" -gt 0 ] || echo "stack test: nothing was checked"
-    [ "$KIT_FAILED" -eq 0 ] && [ "$KIT_PASSED" -gt 0 ]
+    kit_own=$((KIT_PASSED - KIT_BASE_PASSED))
+    [ "$kit_own" -gt 0 ] || echo "stack test: no check of its own passed"
+    [ "$KIT_FAILED" -eq 0 ] && [ "$kit_own" -gt 0 ]
 }

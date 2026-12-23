@@ -118,8 +118,10 @@ class InputsTest(KitTest):
         self.assertTrue(proc.stderr.rstrip().endswith(" bricks/postgres"), proc.stderr)
 
     def test_kit_ready_checks_the_base_of_the_brick_under_test(self):
-        lines = self.assert_run(self.kit("kit_ready; kit_end"))
+        lines = self.assert_run(self.kit("kit_ready; kit_end"), 1)
         self.assertRegex(lines[0], r"^PASS  base: .* matches ")
+        self.assertEqual(lines[1:], ["stack test: 1 passed, 0 failed, 0 not applicable",
+                                     "stack test: no check of its own passed"])
         lines = self.assert_run(self.kit("OS_VERSION=0; export OS_VERSION; kit_ready; kit_end"), 1)
         self.assertRegex(lines[0], r"^FAIL  base: brick.yaml says ")
 
@@ -153,7 +155,21 @@ class CountsTest(KitTest):
     def test_no_pass_is_not_a_success(self):
         lines = self.assert_run(self.kit('applies "<1" everything || true; kit_end'), 1)
         self.assertEqual(lines[1:], ["stack test: 0 passed, 0 failed, 1 not applicable",
-                                     "stack test: nothing was checked"])
+                                     "stack test: no check of its own passed"])
+
+    def test_the_base_check_and_ranged_out_parts_are_not_a_success(self):
+        lines = self.assert_run(self.kit(
+            'kit_ready; applies "<1" everything || true; kit_end'), 1)
+        self.assertEqual(lines[2:], ["stack test: 1 passed, 0 failed, 1 not applicable",
+                                     "stack test: no check of its own passed"])
+
+    def test_one_own_pass_with_the_rest_ranged_out_is_a_success(self):
+        lines = self.assert_run(self.kit(
+            'kit_ready; pass health; applies "<1" everything || true; kit_end'))
+        self.assertEqual(lines[1:], [
+            "PASS  health", "N/A   everything (engines <1; this is "
+            + model.default_engine(brick("postgres")) + ")",
+            "stack test: 2 passed, 0 failed, 1 not applicable"])
 
     def test_a_database_version_given_to_a_test_that_reads_none(self):
         lines = self.assert_run(self.kit("pass one; kit_end", "api", GMTEST_READS_ENGINE="13"), 1)
