@@ -1,7 +1,8 @@
 # Roadmap
 
 The versions from the first milestone to the first release and beyond, as
-set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), v1.4 and v1.5 on 2026-12-02 (D734, D735), and v1.3 opened on 2026-12-08 (D840). Each version has its own page; a version's
+set out by the owner (D47), with v0.6 added on 2026-10-21 (D71), v0.7 on 2026-11-19 (D549), v1.4 and v1.5 on 2026-12-02 (D734, D735), v1.6 split from v1.5 the same day (D740), v1.3 opened on
+2026-12-08 (D840) and v1.4.1 on 2026-12-21 (D915). Each version has its own page; a version's
 master spec lands in its folder when it is consolidated, and its page
 says when the owner approves it. Everything after
 v0.1 is draft.
@@ -21,15 +22,20 @@ v0.1 is draft.
 | [v1.3](v1.3/README.md) | Provider moves: a live database moved between self-managed PostgreSQL and Fogbank's managed database, either way, as a change mission; Fogbank's way out by logical replication behind a switch and a provider-made replication role; the application team's new password through the panel; egress as a planning figure (D677, D840–D853, D855) | opened 2026-12-08 on the owner's ruling (D840–D852); [master spec](v1.3/master-spec.md), [access model](v1.3/access-model.md) and [trap catalogue](v1.3/trap-catalogue.md) consolidated the same day on branch `v1.3-spec`, approved under the owner's delegation (D856, D857); builds first (D851); its [build plan](v1.3/build-plan.md) approved under the owner's delegation (D858) |
 | [v1.4](v1.4/README.md) | PL/pgSQL, an optional module at the GM's or the initiator's choice (D734, D736): server-side code in the customer's systems, as usage (players meet it, read it, measure it, edit or create some to fix things, D738) and as failure points, planted as faults; trusted languages only, Oracle-heritage code in its trusted forms (D737); tests short, on the short traps (D739); a full scenario around it later | released 2026-12-23: `main` `30ba0add`, tag `v1.4`, published from `dev` `6b0048f3` and pushed (D945); release gate passed the same day; [master spec](v1.4/master-spec.md), [access model](v1.4/access-model.md) and [trap catalogue](v1.4/trap-catalogue.md) approved 2026-12-09 (D900); [release notes](v1.4/README.md#release-notes); working record archived in [archive/v1.4/](../archive/v1.4/README.md) |
 | [v1.4.1](v1.4.1/README.md) | Adding a version of a tool: a procedure the GM reaches, for any brick whose tool has versions (D915) | [master spec](v1.4.1/master-spec.md) approved 2026-12-22 (D933), [build plan](v1.4.1/build-plan.md) too (D937); merged into `dev` 2026-12-23, v1.4 being released; builds next, once the plan is re-read against `dev` as released (its G1) |
-| v1.5 | Data pipelines around PostgreSQL (research `research/v1.5-engines`) | master spec consolidated on branch `v1.5-spec`, awaiting the owner's approval; **builds after v1.4** and rebases on v1.3 (D851) |
+| [v1.5](v1.5/README.md) | Data pipelines around PostgreSQL: transformations (dbt Core), streaming (Kafka and Debezium CDC from PostgreSQL), TimescaleDB (D735, narrowed by D740; D745, D747–D750) | [master spec](v1.5/master-spec.md) and [access model](v1.5/access-model.md) consolidated 2026-12-02, approved and merged into `dev` 2026-12-23 (D946); next, O400 and O401, then its build plan; [research](../research/v1.5-engines/README.md) |
+| [v1.6](v1.6/README.md) | Other engines beside PostgreSQL: MySQL in coexistence, with migrations both ways and recommendation missions (D741–D743, D746); ClickHouse (D744); split from v1.5 (D740) | [master spec](v1.6/master-spec.md) and [access model](v1.6/access-model.md) consolidated 2026-12-02, approved and merged into `dev` 2026-12-23 (D946; O352 and O353 closed); its build plan is the next step |
 
-**Build order (D851)**: v1.3, then v1.4, then v1.5. The v1.5 page and
-its decisions live on its branch until it rebases on v1.3.
+**Build order (D851, D915)**: v1.3 and v1.4, released; then v1.4.1, then
+v1.5. v1.6 needs v1.2 (released) and gains from v1.5; its place after
+v1.5 is the numbering's, not a ruling.
 
 **Beyond v1.0**:
 
-- integrating other tools and databases (D47), beyond those v1.5 takes
-  (D735);
+- integrating other tools and databases, such as TimescaleDB, columnar
+  databases, MySQL and others (D47): TimescaleDB is
+  [v1.5](v1.5/README.md)'s, ClickHouse and MySQL (designed in
+  [v1.2](v1.2/master-spec.md) 14, D654, D672) [v1.6](v1.6/README.md)'s,
+  migrations in both directions (D742 revising D654's);
 - the GM playing the customer during the game, and the GM giving hints,
   node resets or extra time (D48).
 - the fictional cloud provider's later dimensions (burst, a storage

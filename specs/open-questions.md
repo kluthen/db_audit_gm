@@ -693,6 +693,62 @@ deferred.
   command makes (D929). Refs:
   [master spec](versions/v1.4.1/master-spec.md#6-from-a-copy-of-the-game-to-everyone).
 
+## v1.5 and v1.6: other databases and data-pipeline tools
+
+Raised 2026-12-02 by the research on branch `research/v1.5-engines`;
+each has its argument in
+[research/v1.5-engines/open-questions.md](research/v1.5-engines/open-questions.md).
+The owner answered the same day: O337–O351 are closed (D740–D750), and
+O352 and O353 by the approval of v1.6's master spec (D946). The closed
+entries stay here until v1.5 and v1.6 are archived. O400 and O401 were
+raised by the merge into `dev`, 2026-12-23.
+
+- **O400** (v1.5, the owner, before its build plan) — May v1.5's capture
+  (Debezium) read a Fogbank managed server? v1.3 opened logical
+  replication there, behind a switch and with a provider-made
+  replication role, and left the answer to v1.5 (its master spec 17);
+  v1.5's was written before and does not say. (a) Not in v1.5: the
+  capture's source is a self-managed node, the loader refuses a managed
+  one, and it comes later (recommended: it needs no change to the
+  provider, and the tests stay small); (b) yes, through the
+  replication role, with its own test. Refs:
+  [v1.3 master spec](versions/v1.3/master-spec.md#17-order-among-versions) 17,
+  [v1.5 master spec](versions/v1.5/master-spec.md) 7.3.
+- **O401** (v1.5 and v1.6, the owner, before v1.5's build plan) — Which
+  new bricks may go without a version recipe? v1.4.1 (D935) wants a
+  recipe in every new brick for an outside tool, or the owner's recorded
+  word; its command reads APT repositories and GitHub releases only.
+  dbt (PyPI), Kafka (a release archive) and Debezium Server may not be
+  readable from either. (a) `not_yet` with its reason for each brick
+  whose source the command cannot read, as `grafana` has, checked one by
+  one when v1.5's plan is written (recommended); (b) the command learns
+  the new kinds of source within v1.5. Refs:
+  [v1.4.1 master spec](versions/v1.4.1/master-spec.md#47-a-new-brick-comes-with-its-recipe) 4.7.
+- **O337** (**closed**, D744) — The columnar engine: ClickHouse.
+- **O338** (**closed**, D745) — Kafka 4.4, not Redpanda.
+- **O339** (**closed**, D746) — MySQL 9.7 `current`, 8.4 `supported`.
+- **O340** (**closed**, D747) — TimescaleDB on PostgreSQL 19: re-check,
+  else an 18 engine.
+- **O341** (**closed**, D748) — The TSL build for local games; ask
+  before hosting.
+- **O342** (**closed**, D750) — No Fogbank managed MySQL in v1.6.
+- **O343** (**closed**, D749) — dbt Core with dbt-postgres.
+- **O344** (**closed**, D740) — Split: v1.5 pipelines, v1.6 engines.
+- **O345**–**O349** (**closed**, D750) — The technical defaults, as
+  proposed.
+- **O350** (**closed**, D742) — Migrations in both directions, carried
+  out.
+- **O351** (**closed**, D741) — Recommendations are a game goal.
+- **O352** (**closed**, D946; raised by D742, D743) — The order inside
+  v1.6: MySQL first (coexistence, then `mysql-to-pg`, then
+  `pg-to-mysql`), ClickHouse second
+  ([v1.6's master spec](versions/v1.6/master-spec.md) 2).
+- **O353** (**closed**, D946; raised by D742) — The PostgreSQL-to-MySQL
+  tool: the prototype tests both directions; a scripted dump and load
+  always, Debezium with its JDBC sink to MySQL for low downtime (a Kafka
+  Connect connector, so a `kafka-connect` brick), v1.6's master spec
+  9.3.
+
 ## Roadmap: gaps and cross-version risks
 
 Raised with the roadmap (D47); O121, raised by the owner's ruling on

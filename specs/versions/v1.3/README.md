@@ -49,6 +49,9 @@ the panel (D845), egress as a planning figure (D846).
 
 - **v1.1 and v1.2 are released** (2026-12-07, `main` `60bad1f8`); v1.2.1's
   window rule (D839) is merged into `dev`.
+- **Since then**: v1.4 is released, and v1.5's master spec was merged
+  into `dev` and approved on 2026-12-23 (D946); the managed-server
+  question below is O400. What follows reads as written on 2026-12-08.
 - **Build order (D851): v1.3, then v1.4, then v1.5.** v1.4's and v1.5's
   master specs, consolidated on `v1.4-spec` and `v1.5-spec` and awaiting
   approval, rebase on v1.3 once it is merged into `dev`; those branches
