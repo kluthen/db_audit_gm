@@ -558,7 +558,7 @@
 # in the other eleven. OpenSSL floor (D818) held: libssl3t64 and
 # openssl-provider-legacy 3.5.10-1~deb13u1 in all twelve, openssl the same in
 # the eight that carry it.
-# Open, NOT accepted, for the owner at this gate (nothing written as accepted):
+# Open at that check, settled by the owner the same day (below):
 # - CVE-2026-120664 (OpenSSL, 2026-12-22, Low; fixed upstream in 3.5.11,
 #   due 2027-01-26; Debian trixie: postponed to the next DSA), in all twelve.
 #   Only a caller that goes on past verification errors pays the CPU cost of a
@@ -575,6 +575,21 @@
 #   cve-watch reports (45 exposed, as at wave 1's gate).
 # Upstream's advisory of 2026-12-22 says CVE-2026-121481 does not affect
 # OpenSSL 3.5 (Debian still lists it); it stays under its acceptance.
+#
+# v1.4 release gate, the owner's rulings of 2026-12-23 applied (commit
+# f04205b1; post-change check the same day). D942: PgBouncer 1.26.2. D943
+# (D445): the seven bricks whose package lists changed take the next patch
+# version, rebuilt --pull --no-cache 2026-12-23 on the same base
+# (faa19aad47c2): api 0.1.2 d04d3dd99ef2, bastion 0.11.1 fa32264dbefb,
+# health-check 0.1.2 40154ae56913, pgbouncer 0.1.3 e8447a7202cc, pgwatch
+# 0.1.3 bfc5a68d17a1, prometheus 0.2.4 408752e1a1c2, scheduler 0.6.1
+# c5caac947dc8 (gm_scheduler itself unchanged, 0.6.0). dpkg-query read by the
+# advisor in throwaway containers (--network none) and diffed against the
+# images they replace: six lists identical, pgbouncer's moved only pgbouncer
+# 1.26.1-1.pgdg13+1 -> 1.26.2-1.pgdg13+1. postgres 0.9.0 (all four),
+# postgres-exporter 0.3.0 and grafana 0.5.0 unchanged. D944: the remaining
+# new findings accepted (the accepted risks' last section). The versions
+# named in the platform entries below that did not move still stand.
 #
 # Exposure class (owner ruling D648, applied from v1.1's dependency checks on
 # by D681; v1.2 master spec 10). Each [[platform]] carries `exposure`:
@@ -633,15 +648,15 @@ updated = 2026-12-23
 languages = ["Python 3.13", "POSIX shell", "Perl 5.40 (postgres brick: vault-post with core HTTP::Tiny, pgBadger, pgCluu; health-check brick: check_postgres, health-run; bastion brick: html-ids, and from 0.9.0 render-console, the fogbank CLI and pgBadger, on core JSON::PP)"]
 frameworks = ["FastAPI 0.162 (api brick)", "Uvicorn 0.54", "Pydantic 2.14", "psycopg 3.3 (api, pure Python over PGDG libpq 19)"]
 runtime = ["Docker Engine 29 (swarm mode)", "s6-overlay 3.2", "cron 3.0pl1 (Debian, postgres and health-check bricks)"]
-base_image = ["debian:13-slim (Debian 13.8 trixie, debian@sha256:faa19aad47c2, in every brick, all rebuilt --no-cache --pull 2026-12-22 for the v1.4 release gate)"]
+base_image = ["debian:13-slim (Debian 13.8 trixie, debian@sha256:faa19aad47c2, in every brick, all rebuilt --no-cache --pull for the v1.4 release gate, 2026-12-22, seven of them again 2026-12-23)"]
 web = ["nginx 1.26 (Debian, bastion web front and health-check status page)", "fcgiwrap 1.1 with libfcgi 2.4.5 and spawn-fcgi 1.6 (Debian; bastion 0.9.0, the Fogbank console's form handler as www-data)"]
 privilege = ["sudo 1.9.16p2 (Debian; the bricks' sudo wrappers, and from bastion 0.9.0 the Fogbank request wrapper alone)"]
-data = ["PostgreSQL 19 (PGDG, server, client and libpq in every brick using one; TLS on from postgres 0.5.0, now 0.7.0)", "PostgreSQL 13.23 (PGDG, legacy engine from postgres 0.7.0, image 0.7.0-pg13; end of life, internal; libpq stays 19)", "pg_cron 1.6 (PGDG, both engines)", "pgaudit 19.0 (PGDG; 1.5.3 on 13)", "plpgsql_check 2.12 (PGDG, engine 19 only, from postgres 0.9.0)", "PgBouncer 1.26 (PGDG)"]
+data = ["PostgreSQL 19 (PGDG, server, client and libpq in every brick using one; TLS on from postgres 0.5.0, now 0.7.0)", "PostgreSQL 13.23 (PGDG, legacy engine from postgres 0.7.0, image 0.7.0-pg13; end of life, internal; libpq stays 19)", "pg_cron 1.6 (PGDG, both engines)", "pgaudit 19.0 (PGDG; 1.5.3 on 13)", "plpgsql_check 2.12 (PGDG, engine 19 only, from postgres 0.9.0)", "PgBouncer 1.26.2 (PGDG)"]
 monitoring = ["Prometheus 3.16", "postgres_exporter 0.21", "Grafana 13.3 (bundled Prometheus data source 13.2)", "pgwatch 6.2 (pgwatch brick, Prometheus sink)", "check_postgres 2.26 (Debian, health-check brick)", "pgBadger 13.4 (PGDG, postgres and bastion bricks)", "pgCluu 5.0 (PGDG, postgres brick)"]
-bricks = ["postgres 0.9.0 (engines 19 and 13)", "bastion 0.11.0", "prometheus 0.2.3", "postgres-exporter 0.3.0", "grafana 0.5.0", "scheduler 0.6.0", "pgbouncer 0.1.2", "api 0.1.1", "pgwatch 0.1.2", "health-check 0.1.1"]
+bricks = ["postgres 0.9.0 (engines 19 and 13)", "bastion 0.11.1", "prometheus 0.2.4", "postgres-exporter 0.3.0", "grafana 0.5.0", "scheduler 0.6.1", "pgbouncer 0.1.3", "api 0.1.2", "pgwatch 0.1.3", "health-check 0.1.2"]
 rendering = ["cmark-gfm 0.29 (Debian, bastion starter-pack page)"]
 clients = ["curl 8.14 (Debian; the bastion players' HTTP client from bastion 0.5.0, now 0.9.0, and in seven other bricks)"]
-tools = ["jq 1.7 (Debian; bastion 0.11.0, grafana 0.4.0, postgres-exporter 0.2.1)", "tmux 3.5 (Debian; bastion 0.11.0)"]
+tools = ["jq 1.7 (Debian; bastion 0.11.1, grafana 0.5.0, postgres-exporter 0.3.0)", "tmux 3.5 (Debian; bastion 0.11.1)"]
 bastion_tools = ["psql 19 (PGDG)", "OpenSSH client 10.0", "curl 8.14", "jq 1.7", "tmux 3.5", "openssl 3.5", "less, nano, vim-tiny", "pgBadger 13.4 (from 0.9.0)", "the fogbank CLI (Perl, from 0.9.0)", "the web front: nginx 1.26 and cmark-gfm 0.29, and from 0.9.0 the Fogbank console's pages (render-console, Perl)"]
 lockfiles = [
     "bricks/api/requirements.txt",  # the api brick's 15 hash-pinned wheels (gate G6); the GM tool uses only Debian's python3-yaml
@@ -768,9 +783,9 @@ source = "PGDG postgresql-13 and postgresql-client-13 13.23-2.pgdg13+2 in postgr
 [[platform]]
 name = "PgBouncer"
 exposure = "internal"
-version = "1.26.1"
+version = "1.26.2"
 cpe = "cpe:2.3:a:pgbouncer:pgbouncer"
-source = "bricks/pgbouncer/Dockerfile ARG PGBOUNCER_PACKAGE=1.26.1-1.pgdg13+1 (PGDG, owner ruling D177), unchanged in the G9.1 rebuild (dpkg-query 2026-11-17) and in G9.2's (pgbouncer 0.1.2, 9d61f7a8aac7, dpkg-query 2026-11-19, libcares2 1.34.9-1~deb13u1 too). 1.26.1 (2026-10-14) is upstream's latest and fixes CVE-2026-107348/-107349/-107350; NVD (cve-watch latest --version 1.26.1): 0, 2026-11-17. Watch: pgbouncer.org/changelog.html. v1.4 release gate (2026-12-23): 1.26.2 (2026-12-15) is a security release, 10 CVEs (CVE-2026-145678 to -145687) that 1.26.1 carries; PGDG has 1.26.2-1.pgdg13+1; NVD (cve-watch latest --version 1.26.1) matches none yet, OSV Debian:13 pgbouncer lists them. Unauthenticated ones are reachable from the game's overlay (-145678 with the brick's auth_query for a login role without a password; -145680, -145682, -145683, -145687). Internal under D648, none reaches the host; bump proposed to the owner"
+source = "bricks/pgbouncer/Dockerfile ARG PGBOUNCER_PACKAGE=1.26.1-1.pgdg13+1 (PGDG, owner ruling D177), unchanged in the G9.1 rebuild (dpkg-query 2026-11-17) and in G9.2's (pgbouncer 0.1.2, 9d61f7a8aac7, dpkg-query 2026-11-19, libcares2 1.34.9-1~deb13u1 too). 1.26.1 (2026-10-14) is upstream's latest and fixes CVE-2026-107348/-107349/-107350; NVD (cve-watch latest --version 1.26.1): 0, 2026-11-17. Watch: pgbouncer.org/changelog.html. v1.4 release gate (2026-12-23): 1.26.2 (2026-12-15) is a security release, 10 CVEs (CVE-2026-145678 to -145687) that 1.26.1 carries; PGDG has 1.26.2-1.pgdg13+1; NVD (cve-watch latest --version 1.26.1) matches none yet, OSV Debian:13 pgbouncer lists them. Unauthenticated ones are reachable from the game's overlay (-145678 with the brick's auth_query for a login role without a password; -145680, -145682, -145683, -145687). Internal under D648, none reaches the host. Closed by D942: pgbouncer 0.1.3 (e8447a7202cc) carries 1.26.2-1.pgdg13+1 (ARG PGBOUNCER_PACKAGE; dpkg-query and `pgbouncer --version` read by the advisor 2026-12-23, libevent 2.1.13, c-ares 1.34.9, OpenSSL 3.5.10), upstream's latest, which fixes all ten (changelog read the same day). NVD (cve-watch latest --version 1.26.2): 0. OSV Debian:13 still matches the ten on 1.26.2-1.pgdg13+1 because trixie's own package has no fix yet (open range); that concerns Debian's build, not this PGDG one"
 
 [[platform]]
 name = "c-ares (pgbouncer brick)"
@@ -1718,5 +1733,86 @@ until = 2027-02-01
 [[ignore]]
 id = "CVE-2024-53427"
 reason = "fixed by Debian backport in 1.7.1-6+deb13u3 (Debian tracker), images run 1.7.1-6+deb13u4; until the next trixie jq security upload if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+# --- v1.4 release gate (owner ruling D944, 2026-12-23) ------------------------
+#
+# Accepted for v1.4, review at the next brick rebuild or by 2027-02-01,
+# whichever comes first. Proposed in the advisor's post-change check
+# (96e4f05f, b08ef43e); specs/decisions.md D944.
+#
+# Accepted with no [[ignore]] (no cve-watch finding exists; should NVD match
+# one, it surfaces and is triaged against this ruling):
+# - OpenSSL CVE-2026-120664 (Low, CPU cost only; all twelve images; fix due
+#   upstream in 3.5.11, Debian: next DSA).
+# - nginx CVE-2026-141128, -141132, -141133, -141135, -141138, -137663
+#   (bastion, health-check; the affected features are not configured).
+# - curl's 13 records of 2026-12-09 and -20, OSV Debian:13 on
+#   8.14.1-2+deb13u7: CVE-2026-124333, -111480, -111481, -111482, -111878,
+#   -111950, -111951, -111952, -111954, -115528, -124334, -124335, -125700
+#   (no trixie fix; client side).
+# - Python CVE-2026-147483 (http.client; api and scheduler images and the
+#   host; client side or internal; no trixie fix).
+#
+# Go findings cve-watch does report, in the release binaries of grafana,
+# prometheus, pgwatch and postgres-exporter. Accepted as low risk: the
+# players are the only possible attackers. All are resource exhaustion but
+# GO-2026-7049, a connection pooling fault that needs an HTTPS proxy; no
+# brick, scenario or partner sets one (grep of the tree, 2026-12-23).
+
+[[ignore]]
+id = "GO-2026-7037"
+package = "Go/stdlib"
+reason = "D944: memory use in MIME type parsing; players are the only possible attackers; review at the next brick rebuild if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+[[ignore]]
+id = "GO-2026-7038"
+package = "Go/stdlib"
+reason = "D944: memory use in JSON decoding; players are the only possible attackers; review at the next brick rebuild if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+[[ignore]]
+id = "GO-2026-7039"
+package = "Go/stdlib"
+reason = "D944: memory held by multipart headers; players are the only possible attackers; review at the next brick rebuild if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+[[ignore]]
+id = "GO-2026-7049"
+package = "Go/stdlib"
+reason = "D944: HTTP/2 connection pooling through an HTTPS proxy; no proxy is configured anywhere; review at the next brick rebuild if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+[[ignore]]
+id = "GO-2026-7051"
+package = "Go/stdlib"
+reason = "D944: CPU use in IDNA processing; players are the only possible attackers; review at the next brick rebuild if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+[[ignore]]
+id = "GO-2026-7052"
+package = "Go/stdlib"
+reason = "D944: CPU use in ReverseProxy trailers; players are the only possible attackers; review at the next brick rebuild if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+[[ignore]]
+id = "GO-2026-7051"
+package = "Go/golang.org/x/net"
+reason = "D944: CPU use in IDNA processing; players are the only possible attackers; review at the next brick rebuild if sooner"
+approved_by = "bastien"
+until = 2027-02-01
+
+[[ignore]]
+id = "GO-2026-7052"
+package = "Go/golang.org/x/net"
+reason = "D944: CPU use in ReverseProxy trailers; players are the only possible attackers; review at the next brick rebuild if sooner"
 approved_by = "bastien"
 until = 2027-02-01
