@@ -1,7 +1,7 @@
 # Stack test fixture for the api brick (v0.5 build plan, chunk 5): the lab's
 # api node `lab-api` (fixable, one hostname, its own name), the partners'
 # api node `partners` (no-access, nine hostnames as network aliases) and the
-# `postgres` 0.5.0 node `db` both reach, deployed at 0 replicas so the api
+# `postgres` node `db` both reach, deployed at 0 replicas so the api
 # nodes start before their database (run-stack-test.sh scales it up).
 # Uses only what a rendered Compose 3.8 stack file can express. Configs and
 # secrets are external, created and removed by run-stack-test.sh
@@ -10,7 +10,7 @@
 version: "3.8"
 
 x-api: &api
-  image: 127.0.0.1:5000/dbagm/api:0.1.2
+  image: "${GMTEST_IMAGE:?not set}"
   read_only: true
   cap_drop: [ALL]
   cap_add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, KILL, NET_BIND_SERVICE, SETGID, SETUID, SYS_CHROOT]
@@ -100,7 +100,7 @@ services:
         limits: {cpus: "0.25", memory: 128M}
 
   db:
-    image: 127.0.0.1:5000/dbagm/postgres:0.9.0
+    image: "${GMTEST_POSTGRES_IMAGE:?not set}"
     hostname: db
     read_only: true
     cap_drop: [ALL]

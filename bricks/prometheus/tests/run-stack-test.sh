@@ -22,23 +22,25 @@
 #     taking effect through the wrapper; the entrypoint's refusals;
 #   - the seed marker is out of player's reach; read-only root, capabilities;
 #   - the node-health script, mounted as configs into the prometheus node and
-#     a postgres 0.5.0 node `db`: each node's endpoint readable from the
+#     a postgres node `db`: each node's endpoint readable from the
 #     other, with CPU, memory, disk against the reservation, the host's free
 #     space and each listed service; a service stopped with s6-svc -d shown
 #     as down; Prometheus scraping both; the files read-only for player.
 # Everything it creates is removed on exit, volumes included.
 #
 # Needs: a swarm manager (docker swarm init), the images built locally (the
-# postgres image is the test client: it has ssh and perl):
-#   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.4 bricks/prometheus
-#   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
+# postgres image is the test client: it has ssh and perl; a
+# missing one is named with its build command).
 # Usage: sh bricks/prometheus/tests/run-stack-test.sh
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 STACK=gmtest-prom
-IMAGE=127.0.0.1:5000/dbagm/prometheus:0.2.4
-CLIENT_IMAGE=127.0.0.1:5000/dbagm/postgres:0.9.0
+. "$HERE/../../../tools/brick-test/lib.sh"
+kit_start "$HERE/.."
+kit_image postgres
+IMAGE=$GMTEST_IMAGE
+CLIENT_IMAGE=$GMTEST_POSTGRES_IMAGE
 SERVICE=${STACK}_prometheus
 DB_SERVICE=${STACK}_db
 NET=${STACK}_net
@@ -54,14 +56,6 @@ CONF=/etc/prometheus/prometheus.yml
 REFUSAL='gm-reload-prometheus: this node is report-only: its files cannot be changed, so nothing was reloaded.'
 REFUSE_NAMES="policy override"
 
-failures=0
-pass() { printf 'PASS  %s\n' "$*"; }
-fail() { printf 'FAIL  %s\n' "$*"; failures=$((failures + 1)); }
-check() {  # check <description> <command...>: pass if the command succeeds
-    d=$1; shift
-    if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi
-}
-info() { printf '....  %s\n' "$*"; }
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/gmtest-prom.XXXXXX")
 
@@ -100,11 +94,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-for i in "$IMAGE" "$CLIENT_IMAGE"; do
-    docker image inspect "$i" >/dev/null 2>&1 || { echo "image $i not built" >&2; exit 2; }
-done
-# `base:` against the image's /etc/os-release (v0.6 capture W1 item 1)
-if out=$(sh "$HERE/../../../tools/tests/check-base.sh" "$HERE/.." "$IMAGE"); then pass "$out"; else fail "$out"; fi
+kit_ready
 if [ -n "$(docker stack ls --format '{{.Name}}' | grep -x "$STACK" || true)" ]; then
     echo "stack $STACK already exists; remove it first" >&2
     exit 2
@@ -113,7 +103,7 @@ fi
 # --- per-game material, as gmctl deploy would create it ---------------------
 ssh-keygen -q -t ed25519 -N '' -C gmtest-player -f "$tmp/id"
 head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$tmp/dba_password"
-# The database node's monitoring role password (postgres 0.5.0); unused here.
+# The database node's monitoring role password (postgres); unused here.
 printf 'mon%s' "$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')" > "$tmp/monitoring_password"
 cfg() { docker config create -l "$LABEL" "${STACK}_$1" "$2" >/dev/null; }
 cfg seed_prometheus_yml "$HERE/fixtures/prometheus.yml"
@@ -157,15 +147,15 @@ wait_healthy() {  # wait_healthy <service> [old-container-id]: prints the health
 if C=$(wait_healthy "$SERVICE"); then
     pass "service deployed and container healthy ($C)"
 else
-    fail "container did not become healthy"
+    fail "container did not become healthy"; kit_end || true
     docker service ps --no-trunc "$SERVICE" || true
     docker service logs --tail 60 "$SERVICE" 2>&1 || true
     exit 1
 fi
 if DB=$(wait_healthy "$DB_SERVICE"); then
-    pass "db node (postgres 0.5.0, receiving node-health) healthy ($DB)"
+    pass "db node (postgres, receiving node-health) healthy ($DB)"
 else
-    fail "db node did not become healthy"
+    fail "db node did not become healthy"; kit_end || true
     docker service ps --no-trunc "$DB_SERVICE" || true
     docker service logs --tail 60 "$DB_SERVICE" 2>&1 || true
     exit 1
@@ -584,10 +574,8 @@ mnt=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/run"}}{{.Type}}
 info "memory in use: $(gm cat /sys/fs/cgroup/memory.current) bytes (limit $(gm cat /sys/fs/cgroup/memory.max))"
 
 echo
-if [ "$failures" -eq 0 ]; then
-    echo "stack test: all checks passed"
+if kit_end; then
     exit 0
 fi
-echo "stack test: $failures check(s) failed"
 docker service logs --tail 40 "$SERVICE" 2>&1 || true
 exit 1

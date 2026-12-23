@@ -86,7 +86,7 @@ base: {os: <Debian GNU/Linux>, version: <"13">}   # the image's operating system
                                     # version quoted ("13"; an unquoted 13 is refused); os and
                                     # version as the image's /etc/os-release has NAME and
                                     # VERSION_ID, which the brick's stack test checks
-                                    # (tools/tests/check-base.sh). The network overview's System
+                                    # (tools/brick-test/check-base.sh). The network overview's System
                                     # reads "<os> <version>"
 
 # --- Footprint --------------------------------------------------------
