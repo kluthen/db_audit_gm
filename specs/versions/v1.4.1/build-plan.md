@@ -1,9 +1,10 @@
 # v1.4.1 — Build plan
 
-Status: v3 (2026-12-23): v1, **approved by the owner on 2026-12-22
-(D937)**, re-read against `dev` at `59ed2913`, v1.4 released (D948), with
-the architect's corrections from its own re-read. G1 and G2 are cleared:
-wave 1 may start.
+Status: v4 (2026-12-23): capture W1 recorded in
+[interfaces.md](interfaces.md) (D949–D951), chunks 2, 4, 12 and 15
+adjusted to it. v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
+G2 are cleared.
 
 Written from [master-spec.md](master-spec.md) and
 [access-model.md](access-model.md) as approved, [design.md](design.md)
@@ -227,7 +228,9 @@ Docker: heavy
   beside it; all ten stack tests call the new place. The kit works out
   every image a test uses from its `brick.yaml`, and `stack.test.yml`
   takes it from the environment, so raising a brick edits no other
-  brick's test. A test builds the published tree and refuses a brick's
+  brick's test: the `docker build` lines of the scripts' headers and the
+  messages naming a brick's version go too, a missing image being named
+  with its build command. A test builds the published tree and refuses a brick's
   test or a tool that calls a file missing from it. Out: ranges on any
   part of a test (chunks 9, 11); the comments naming the old path in the
   ten `brick.yaml`, which change when each brick is next edited.
@@ -257,7 +260,8 @@ Docker: heavy
   `.claude/skills/scenario-format/SKILL.md` (the script's new place)
 - Shared: `tools/tests/__init__.py`
 - Interfaces: `game-mode/paths`; the tree builder —
-  `game-mode/publish.py`
+  `game-mode/publish.py`; `find_definition` — `tools/gm/model.py`;
+  `build_command` — `tools/gm/fit.py`
 - Spec sections: [master spec](master-spec.md#13-structure);
   [ranges](ranges.md#in-the-output)
 - Atoms: none
@@ -323,22 +327,26 @@ Docker: none
   kinds (`ENGINE_SOURCE_KINDS`) replaced by the brick's own `sources`;
   the recipe's shape checked when present, the block optional for the
   loader; `proven` and `release` as the spec's two tables; pair files
-  read beside `pair_with`, the volume-path check included; `gmctl engine
-  list` and `show`; the catalogue's column. Out: `--newer` and `add`
+  read beside `pair_with`, the volume-path check included; the release
+  recorded in a game's pin, `pair_release` for an upgrade node's second
+  version, and an upgrade image's tag naming both releases; `gmctl engine
+  list` and `show`; the catalogue's column; the brick template's
+  comment naming `check-base.sh`'s new place. Out: `--newer` and `add`
   (chunk 5); the guard on bricks without a recipe (chunk 11); any real
   brick converted.
 - Creates: `tools/tests/test_engines.py`,
   `tools/tests/fixtures/fixture-engine-files/` (a brick with a folder, a
   recipe, a pair's file, and one file per state of `proven`)
 - Changes: `tools/gm/engines.py`, `tools/gm/model.py`,
-  `tools/gm/catalogue.py`, `tools/gm/fit.py`, `tools/gm/__init__.py`,
+  `tools/gm/catalogue.py`, `tools/gm/__init__.py`,
   `tools/gm/render.py`,
   `.claude/skills/scenario-format/templates/brick.yaml`,
   `.claude/skills/scenario-format/templates/scenario.yaml`,
   `tools/tests/test_model.py`, `tools/tests/test_catalogue.py`,
   `tools/tests/test_fit.py`, `tools/tests/test_render.py`
 - Shared: `bricks/CATALOGUE.md`, `tools/tests/__init__.py`
-- Interfaces: `overview_inputs` — `tools/gm/model.py`
+- Interfaces: `overview_inputs` — `tools/gm/model.py`; `build_command`,
+  which needs no change — `tools/gm/fit.py`
 - Spec sections: [master spec](master-spec.md#41-one-file-per-version),
   [4.3](master-spec.md#43-the-recipe),
   [4.4](master-spec.md#44-supported-by-whom),
@@ -704,7 +712,8 @@ Docker: heavy
 - Goal: `gmctl engine add postgres 15 --upgrade-to 17` gives an image the
   players can upgrade in place.
 - Scope: the option; the pair's file, holding only at both releases;
-  `pair_with` gone from the brick and refused beside a pair's file; the
+  `pair_with`, already refused in a version's file (chunk 4), gone from
+  the list form too, with its fixture and template; the
   test's upgrade part on any pair, its checksum part bound to its range.
   Out: a standby or the PL/pgSQL option on an upgrade node.
 - Changes: `tools/gm/engineadd.py`, `tools/gm/engines.py`,
@@ -839,7 +848,7 @@ Docker: none
   or pushes); the setup skill's step, the reminder for a public host, the
   dry run before a real-aged game, the check on silent tools; the format
   skill on versions as files, pair files in `pair_with`'s place,
-  `release` and the version rule; the PL/pgSQL module "from 13" wherever
+  `release`, `pair_release` and the version rule; the PL/pgSQL module "from 13" wherever
   the two skills, the scenario template, `formats.md` and
   `bricks-and-faults.md` say "engine 19 only" (its faults by their own
   range; still no pair); the README

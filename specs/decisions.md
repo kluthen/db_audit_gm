@@ -295,3 +295,21 @@ Take the next number from `doc-ids`; no ID is reused.
   below 16, since its planting cannot run on 13 and the approved
   definition of done wants it there; D445's patch versions apply to the
   release gate's rebuild. Now in: [build plan](versions/v1.4.1/build-plan.md#chunk-14--postgresql-14-to-18-and-the-faults-runs).
+- **D949 (2026-12-23, spec-writer, on the driver's behalf): v1.4.1's
+  capture W1 recorded,** before any code. The test kit asks the loader
+  for every image, so it follows versions kept as files with no edit; a
+  test names no version of another brick, headers and messages included.
+  The loader re-exports all 36 moved names. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w1-1--the-test-kit-chunk-2).
+- **D950 (2026-12-23, spec-writer): a version's file is joined into
+  today's shape,** so that the loader's readers don't change. Its keys are
+  checked by `engines.py`, not by a template: one reader, one writer. An
+  unproven file is no fault of the brick, or an addition under way would
+  stop every scenario on it. A pair's image names both releases. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w1-3--one-file-per-version-the-recipe-the-pin-chunk-4).
+- **D951 (2026-12-23, spec-writer): a pin names one release a version,
+  and a game records them.** On an upgrade node `release` is the first
+  version's and `pair_release` the second's, since the approved rule
+  (D932) asks it of every added version. A record without them is filled
+  in from the brick, as one without `engine` is. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#36-the-pin-and-its-refusals).
