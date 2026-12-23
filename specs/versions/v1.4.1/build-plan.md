@@ -211,7 +211,12 @@ Docker: heavy
 
 ### Chunk 2 — The test kit, and what a published copy must hold
 
-Status: planned
+Status: merged (w1, 29a14e96)
+Record: 24509fbf. No deviation from the spec or design. Beyond its lists:
+`.claude/skills/scenario-format/templates/brick.yaml` (the new path in a
+comment), `bricks/postgres-exporter/tests/fixtures/exporter.conf` (two
+comments naming a postgres version). The base check counts as a pass
+(W1 §1.2): sent to spec-writer for chunks 9 and 11.
 Wave: 1
 Owner: builder
 Depends on: G1, G2

@@ -31,3 +31,16 @@ The driver's execution record for [build-plan.md](build-plan.md).
   until chunk 4 builds it.
 - Chunk 2 dispatched (chunk-builder, branch `v1.4.1-c2-test-kit`),
   beside chunk 1 (κ = 2). Chunk 3 next, when a slot frees.
+- **Chunk 2 merged** 29a14e96 (24509fbf). Unit suite 2467 OK, 25
+  skipped; `publish.py --check-only` clean; postgres-exporter stack test
+  123 PASS, api 89 PASS (exit 0, nothing left). Left for the wave gate:
+  the other eight stack tests, postgres with `GMTEST_ENGINE=13` and with
+  `GMTEST_PAIR=19`. Stack test objects are `gmtest-*` (the scripts fix
+  the names), not `v141test-*`. Risk routed to spec-writer: `kit_ready`
+  counts the base check as a pass (W1 §1.2), so a real script whose every
+  `applies` part is not applicable still exits 0 (bears on chunks 9, 11).
+  Figures: 1 agent, 49 tool calls, 5.8M tokens in / 55k out, max context
+  213k, $1.63.
+- Chunk 3 dispatched (chunk-builder, branch `v1.4.1-c3-engines`); its
+  brief notes that `tools/brick-test/lib.sh` now imports seven of the
+  moved names from `tools.gm.model`.
