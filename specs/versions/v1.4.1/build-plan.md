@@ -1,8 +1,8 @@
 # v1.4.1 — Build plan
 
-Status: v9 (2026-12-23): wave 2's capture recorded, chunks 5 to 8 and 10
-adjusted to it (D957 to D960); which versions a range counts on an
-upgrade node, as chunk 7 built it (D961). No chunk or wave moves. Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+Status: v10 (2026-12-23): chunk 5's report folded in, chunks 6, 12 and 15
+adjusted to it (D962 to D964); chunk 17 inserted in wave 2, between 5 and
+6 (D965). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
 
@@ -59,7 +59,7 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3, 4 | G1, G2 | merged into `dev` 2026-12-23 (6a33b0d9) |
-| 2 | 5, 6, 7, 8 | wave 1; its gate is followed by G4 | planned |
+| 2 | 5, 17, 6, 7, 8 | wave 1; its gate is followed by G4 | planned |
 | 3 | 9, 10, 11 | wave 2, G4 | planned |
 | 4 | 12, 13, 14, 15, 16 | wave 3; its gate holds G5 | planned |
 
@@ -67,7 +67,7 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 G1, G2 ──> wave 1: 1 (probes)
                    2 (the test kit, the published-tree guard)
                    3 (the version code moves out) ──> 4 (one file per version, the pin's release)
-wave 1 ──> wave 2: 5 (the command) ──> 6 (postgres-exporter, end to end)
+wave 1 ──> wave 2: 5 (the command) ──> 17 (its modules) ──> 6 (postgres-exporter, end to end)
                    7 (ranges) ──> 8 (a tool with no data fails the hand-over)
 wave 2 ──> G4, the owner's stop
 G4 ─────> wave 3: 9 (postgres, 13's tools, 19 pinned)
@@ -82,8 +82,9 @@ wave 4 gate (G5) ──> release gate
 
 - **In-wave edges**, each a chain of two fixed by the wave's captures:
   1 → 4 (the unit suite with the folder in place), 3 → 4 (`engines.py`'s
-  functions), 5 → 6 (the recipe's keys, the resolver's kinds, the test's
-  inputs and outputs), 7 → 8 (the answer-key field), 9 → 11 and 10 → 11
+  functions), 5 → 17 → 6 (the recipe's keys, the resolver's kinds, the
+  test's inputs and outputs; three long, since 17 was inserted with 5
+  already merged, and it changes none of what 6 uses), 7 → 8 (the answer-key field), 9 → 11 and 10 → 11
   (the forms of `additions:`; the guard needs both bricks converted),
   12 → 14 (both may edit `postgres`' test) and 12 → 16 (the pair's file
   and the command's option).
@@ -474,7 +475,7 @@ Docker: light
 Status: planned
 Wave: 2
 Owner: builder
-Depends on: chunks 1, 2, 4; chunk 5 (capture W2)
+Depends on: chunks 1, 2, 4; chunk 5 (capture W2); chunk 17
 Architecture capture:
 [W2 §2](interfaces.md#w2-2--postgres-exporter-and-go-sbom-chunk-6): the
 exporter's recipe; what `go-sbom` reads
@@ -499,6 +500,9 @@ Docker: heavy
   for every brick that has one. Then the trial, in a clone of a published
   tree: `gmctl engine add postgres-exporter 0.20`, a scenario pinned to
   it, the commit carried onto a branch of `dev`, the failures of item 5.
+  On that branch the trial then completes the version as we would (master
+  spec 6.3), **in a second commit**: `gmctl catalogue` and `go-sbom
+  generate`. The command never touches the catalogue (W2 §1.7).
   **If the trial cannot be made to pass, stop**: G4 is a stop, not a
   formality. Out: keeping 0.20.
 - Creates: `bricks/postgres-exporter/engines/0.21.yaml`,
@@ -528,7 +532,10 @@ Docker: heavy
 - Atoms: none
 - Done when: from the clone, one command gives one commit of one file; a
   scenario naming 0.20's release loads, and is refused when the release
-  differs; the commit applies to `dev` as one file; the exporter 0.21
+  differs; the commit applies to `dev` as one file; there, `gmctl
+  catalogue --check` and `go-sbom check` fail on that commit and pass
+  after the second one, which holds the catalogue and the inventory alone;
+  the clone's catalogue is untouched; the exporter 0.21
   runs with the arguments and environment it has today; the Dockerfile fails
   without arguments and holds no version or checksum; `go-sbom check`
   fails when 0.20's file has no inventory.
@@ -839,7 +846,10 @@ Wave: 4
 Owner: builder
 Depends on: chunks 5, 9
 Architecture capture: W4 §1: `--upgrade-to` and what it refuses; the pair
-file it writes and when that file stops holding.
+file it writes and when that file stops holding; how the run fits the
+command's shared steps: a third kind beside `add` and `test`, which gives
+its file's name, writer and record itself, with no test for a pair in the
+shared part.
 Architecture doc: none
 Docker: heavy
 
@@ -850,23 +860,34 @@ Docker: heavy
   the list form too, with its fixture and template. **The joined data
   keeps its `pair_with`**, filled from the pairs' files: the kit, `list`,
   `show` and the volumes' check read it. The brick is read again after
-  the pair's file is written, as chunk 5 does for a version's; the
+  the pair's file is written, as chunk 5 does for a version's; **a pair
+  by release renewed on a raised brick**, staying by release, as
+  `publish.py` tells one to (W2 §1.11); a replacement's end of life kept
+  when the publisher gives no date (W2 §1.6); the
   test's upgrade part on any pair, its checksum part bound to its range.
   Out: a standby or the PL/pgSQL option on an upgrade node.
 - Changes: `tools/gm/engineadd.py`, `tools/gm/engines.py`,
   `tools/gm/model.py`, `tools/gm/__init__.py`,
   `tools/tests/test_engineadd.py`, `tools/tests/test_engines.py`,
-  `tools/tests/test_model.py`, `bricks/postgres/tests/run-stack-test.sh`,
+  `tools/tests/test_model.py`, `tools/tests/test_publish_main.py`,
+  `bricks/postgres/tests/run-stack-test.sh`,
   `tools/tests/fixtures/fixture-engines/bricks/postgres/brick.yaml`,
   `.claude/skills/scenario-format/templates/brick.yaml`
 - Interfaces: `bricks/postgres/rootfs/usr/local/sbin/gm-pg-upgrade`,
   `bricks/postgres/rootfs/usr/local/sbin/gm-pg-switch`;
   `bricks/postgres/engines/13-19.yaml` — chunk 9
-- Spec sections: [master spec](master-spec.md#10-upgrades); items 3, 8
+- Spec sections: [master spec](master-spec.md#10-upgrades),
+  [4.6](master-spec.md#46-postgresql-19-is-pinned-and-updated-on-purpose);
+  items 3, 8
 - Atoms: none
 - Done when: 13-to-19 and 15-to-17 pass the test, the second as added by
   the command; replacing 15's release makes the pair refused, with the
-  command that renews it.
+  command that renews it; in temporary repositories, a pair by release on
+  a raised brick is renewed as one, and is refused when the brick was not
+  raised; replacing a release while the end-of-life publisher is silent
+  keeps the date, and a new file gets null; `publish.py`'s check is tested
+  on a pair's file made by `engines.write_pair_file`; `engineadd.py` stays
+  under 800 lines, or the read-only part of its report leaves it.
 - Verification: chunk checks.
 
 ### Chunk 13 — `prometheus`: the measure of the objective
@@ -989,13 +1010,18 @@ Docker: none
   more; a contributor knows how to propose it.
 - Scope: both definitions (what it may run, what it never edits, commits
   or pushes); the setup skill's step, the reminder for a public host, the
-  dry run before a real-aged game, the check on silent tools; the format
+  dry run before a real-aged game, the check on silent tools; **versions
+  read in `gmctl engine list`, not in `bricks/CATALOGUE.md`**, whose rows
+  lack an added one in a copy of the game: only its "Faults by brick and
+  range" stays right there, and `gmctl catalogue` is not run there, since
+  an uncommitted file stops the update of 6.1; the format
   skill on versions as files, pair files in `pair_with`'s place,
   `release`, `pair_release` and the version rule; the PL/pgSQL module "from 13" wherever
   the two skills, the scenario template, `formats.md` and
   `bricks-and-faults.md` say "engine 19 only" (its faults by their own
   range; still no pair); the README
-  on proposing and updating; the living specs. Out: the players' pages and
+  on proposing and updating; the living specs, with what we complete on
+  `dev` and its second commit (6.3). Out: the players' pages and
   the game assistant.
 - Changes: `.claude/agents/game-master.md`,
   `.opencode/agents/game-master.md`,
@@ -1009,11 +1035,13 @@ Docker: none
 - Interfaces: the command's output — chunk 5; `--upgrade-to` — capture
   W4 §1
 - Spec sections: [master spec](master-spec.md#12-the-game-masters-side),
-  [6.2](master-spec.md#62-the-request-goes-to-dev);
+  [6.2](master-spec.md#62-the-request-goes-to-dev),
+  [6.3](master-spec.md#63-we-complete-it);
   [access model](access-model.md#3-who-may-do-what); item 13
 - Atoms: none
 - Done when: both dialects say the same and load; `specs/formats.md` no
-  longer says an added version raises the brick; no page limits the
+  longer says an added version raises the brick; no page sends the GM to
+  the catalogue for the versions there are; no page limits the
   PL/pgSQL module to 19; no page tells the GM to
   run a bare `docker build` on a converted brick; the published pages hold
   no development word and no spoiler; no player page names an addition.
@@ -1053,6 +1081,52 @@ Docker: heavy
 - Verification: chunk checks; `added-versions-test.sh`.
 - Split rule: 16a the clone, the additions, the request and the update;
   16b the games.
+
+### Chunk 17 — The command's modules: the runner, git, the images
+
+Status: planned
+Wave: 2
+Owner: builder
+Depends on: chunk 5
+Architecture capture:
+[W1 §2.3](interfaces.md#23-the-order-of-imports), its rows of chunk 17;
+[W2 §1.1](interfaces.md#11-who-does-what).
+Architecture doc: none
+Docker: none
+
+- Goal: `engineadd.py` keeps the steps and the report; the runner, git and
+  the images have their own modules, before chunk 6 proves the command.
+- Scope: a pure move, plus the renames it needs: a name used across
+  modules loses its underscore. No text, order of steps or behaviour
+  changes. To `runner.py`: `Done`, `run_command`, `_interrupt`, `_Log`,
+  `_Shell`, `_Interrupted`, `_Signals`, `_take_lock`, `CLEAN_UP_SECONDS`,
+  `GIT_PLACE`. To `gitrepo.py`: `_Git`, `UNDER_WAY`. To `images.py`:
+  `_Images`. The rest stays, `_Job` and its two subclasses whole, and
+  `Outside` with `_utc_today` and `_say`, whose defaults would make
+  `runner` import `sources`. **No re-export from `engineadd`**: the test
+  that patches `CLEAN_UP_SECONDS` patches `runner`'s, or the patch does
+  nothing. Out: any improvement noticed, reported instead.
+- Creates: `tools/gm/runner.py`, `tools/gm/gitrepo.py`,
+  `tools/gm/images.py`
+- Changes: `tools/gm/engineadd.py`, `tools/gm/__init__.py` (the module
+  list of its docstring), `tools/tests/test_engineadd.py`
+- Shared: `tools/tests/test_structure.py` (chunk 8 has it open: each adds
+  its own rows)
+- Interfaces: the command as built — chunk 5
+- Spec sections: [master spec](master-spec.md#13-structure),
+  [5.2](master-spec.md#52-no-brick-name-in-the-command);
+  [design](design.md#components)
+- Atoms: none
+- Done when: the four rows of W1 §2.3 hold in `test_structure.py`, and a
+  planted breach of each is reported; `engineadd.py` imports none of
+  `docker`, `fit`, `localimpl`, `subprocess`, `signal`, `threading`,
+  `fcntl`, and is under 800 lines; `test_engineadd.py` changes only in
+  names, patch targets and its two guards, with no expected text or
+  assertion changed and no test removed; the guard on names reads the
+  command's five modules; the guard on writes covers `engineadd.py`,
+  `runner.py`, `gitrepo.py` and `images.py`, the two `open` calls it
+  expects (the log, the lock) now in `runner.py` and none elsewhere.
+- Verification: chunk checks.
 
 ## Release gate
 

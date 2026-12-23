@@ -371,3 +371,30 @@ Take the next number from `doc-ids`; no ID is reused.
   for faults would refuse a legacy fault on the server due for upgrade.
   Now in: [ranges.md](versions/v1.4.1/ranges.md#where-the-field-goes) and
   [interfaces.md](versions/v1.4.1/interfaces.md#w2-3--ranges-in-the-loader-chunk-7).
+- **D962 (2026-12-23, spec-writer): `gmctl engine add` leaves
+  `bricks/CATALOGUE.md` alone; whoever completes the version on `dev`
+  regenerates it in a second commit,** as the approved spec has it. The
+  stale test on the one-file commit is the reminder, and two requests
+  never conflict on a generated file. In a copy of the game nobody
+  regenerates it: `gmctl engine list` gives the versions. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#63-we-complete-it) and
+  [interfaces.md](versions/v1.4.1/interfaces.md#17-the-commit).
+- **D963 (2026-12-23, spec-writer): chunk 5's choices confirmed where
+  capture W2 was silent,** and its refusal 11 corrected: `gmctl deploy`
+  labels a game's configs and secrets, never its services. A raised brick's
+  pair by release is renewed by `--upgrade-to`, as `publish.py` says, so
+  chunk 12 builds that. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#14-add-what-is-refused-first).
+- **D964 (2026-12-23, spec-writer): replacing a release keeps the
+  recorded end of life when the publisher gives no date.** A silent third
+  party must not erase a known date; a new file still gets null. Chunk 12
+  builds it, before any release. A run killed between two steps needs
+  nothing: its file is refused and replaced. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#16-the-steps).
+- **D965 (2026-12-23, spec-writer, on the architect's verdict):
+  `engineadd.py` is split before chunk 6 runs it:** the runner, git and the
+  images leave it, in an inserted chunk 17, a pure move. It holds four
+  responsibilities in 1,079 lines; G4's proof should run the code that
+  ships, and chunk 12 should not mix a move with a feature. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-17--the-commands-modules-the-runner-git-the-images)
+  and [design](versions/v1.4.1/design.md#components).

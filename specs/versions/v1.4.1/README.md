@@ -7,7 +7,7 @@ branch `v1.4.1-spec` and merged into `dev` on 2026-12-23. v1.4 is released
 as released the same day, at `59ed2913` (D948), which cleared G1. Wave 1
 started that day, its capture recorded (D949–D951).
 
-**Register IDs**: D915, D918–D938, D948–D961, O386–O398, O402; none was
+**Register IDs**: D915, D918–D938, D948–D965, O386–O398, O402; none was
 renumbered at the merge.
 
 ## The goal (the owner, D924)

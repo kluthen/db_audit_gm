@@ -1,9 +1,10 @@
 # v1.4.1 — Interfaces (captures W1 and W2)
 
-Status: v6 (2026-12-23). W1, for chunks 2, 3 and 4, states them as built
+Status: v7 (2026-12-23). W1, for chunks 2, 3 and 4, states them as built
 (spec D949 to D952, D954 to D956). W2, for chunks 5 to 8, recorded at wave
 2's start, before any code (spec D957 to D960); §3's opening made exact
-after chunk 7 (D961).
+after chunk 7 (D961), §1 after chunk 5 (D962 to D964); §1.1 and W1 §2.3
+gain the command's three inner modules (chunk 17, D965).
 
 The [master spec](master-spec.md) and its companions win on behaviour.
 This document fixes what they leave to the build: the names, keys, types,
@@ -203,12 +204,17 @@ holds two tables, which later chunks extend:
 | `engines` | `base` | chunk 3 |
 | `model` | `base`, `engines`, `fogbank`; and, inside a function only, `panelspec`, `panelpage`, `mapping` | chunk 3 |
 | `sources` | `base` | chunk 5 |
+| `runner` | `base` | chunk 17 |
+| `gitrepo` | `base` | chunk 17 |
+| `images` | `base`, `docker`, `fit`, `localimpl`, `model` | chunk 17 |
+| `engineadd` | `base`, `catalogue`, `engines`, `gitrepo`, `images`, `model`, `runner`, `sources` | chunk 17 |
 | `monitoring` | `base`, `model`, `execnode` | chunk 8 |
 
 | Module | Imported only by | From |
 |---|---|---|
 | `sources` | `engineadd` | chunk 5 |
 | `engineadd` | `__init__` | chunk 5 |
+| `runner`, `gitrepo`, `images` | `engineadd` | chunk 17 |
 | `monitoring` | `aging` | chunk 8 |
 
 - A module in neither table is not judged: `fogbank`'s late import of
@@ -552,10 +558,16 @@ the publishers asked by hand (§1.2). Figures from them are marked *seen*.
 | Where | Holds |
 |---|---|
 | `sources.py` | the two kinds of publisher and the end of life; imports `base` only, so it receives plain values, never a recipe or a range |
-| `engineadd.py` | `add`, `test`, `newer_text`; picks what applies to a version in the recipe, orders the steps, runs git, the build and the test |
+| `engineadd.py` | `add`, `test`, `newer_text`; picks what applies to a version in the recipe, orders the steps, undoes them, reports. `Outside`, what a test replaces, stays here |
+| `runner.py` | runs a command, logs it, handles an interruption, keeps a second run out |
+| `gitrepo.py` | the repository the version is committed in |
+| `images.py` | whether the Docker engine is free; the images a run builds and takes back |
 | `engines.py` | every write in `engines/`: W1 §3.4's writers, and the two that undo |
 | `model.find_brick(brick_id, catalog_root=REPO_ROOT)` | `(Definition, missing items)`: reads the version in the brick's `brick.yaml`, then `find_definition`. `GmError` when no `Definition` comes back, `bricks/<id>/brick.yaml unreadable: <reason>` as `lib.sh` says it now |
 
+- `runner`, `gitrepo` and `images` are cut out of `engineadd.py` by chunk
+  17 (spec D965), moved and not changed. `gitrepo` and `images` are handed
+  the shell and do not import `runner`; nothing is re-exported.
 - `find_brick` serves the command, `gmctl engine show` and `lib.sh`. The
   last two ignore the missing items, as now; the command does not (§1.4).
   `show` still names the bricks there are when the id is unknown.
@@ -563,8 +575,8 @@ the publishers asked by hand (§1.2). Figures from them are marked *seen*.
   ones: the function that fetches a URL, the one that runs a command, the
   repository's root, the day's date.
 - **The check on names**: no brick's id and no `technology.name` of
-  `bricks/` appears in `engineadd.py` or `sources.py` as a whole word,
-  comments and texts included. URLs are taken out first
+  `bricks/` appears in `engineadd.py`, `runner.py`, `gitrepo.py`,
+  `images.py` or `sources.py` as a whole word, comments and texts included. URLs are taken out first
   (`https://api.github.com` holds a brick's id).
 
 #### 1.2 The resolver's two kinds
@@ -633,13 +645,13 @@ refusal, exit 1. The texts name the brick with its version, as W1 §3.6's.
 | 2 | it has no recipe: its reason, in W1 §3.6's words |
 | 3 | the engine is no dotted number, has not `line` numbers, or is out of `engines`; `--release` is not `<engine>.<n>` |
 | 4 | not in a git work tree; a merge, rebase or cherry-pick under way; no branch checked out |
-| 5 | no author: `git -c user.useConfigOnly=true var GIT_AUTHOR_IDENT` fails |
+| 5 | no author or no committer: `git -c user.useConfigOnly=true var GIT_AUTHOR_IDENT` fails, or `GIT_COMMITTER_IDENT` |
 | 6 | the brick's folder has changes, but for a leftover (below): the files are listed |
 | 7 | `engines` lacks commits of `main` (§1.5), with the master spec's line |
 | 8 | the version is already usable (below) |
 | 9 | the recipe's `test.needs` holds a database the tool reads, and none of its versions fits `reads` (§1.6) |
 | 10 | no Docker engine answers, or it is no swarm manager: `docker swarm init` |
-| 11 | a game is on it, by the label `dbagm.game` on a service or a container, the game named; or another `gmctl engine` runs in this checkout |
+| 11 | a game is on it, by the label `dbagm.game`, the game named: on a config or a secret, where `gmctl deploy` puts it, or on a container (gmctl's helpers); a service is looked at too, though none carries it today. Volumes are not. Or another `gmctl engine` runs in this checkout |
 
 **Already usable**, by W1 §3.2's state:
 
@@ -651,8 +663,9 @@ refusal, exit 1. The texts name the brick with its version, as W1 §3.6's.
 | `release` | refused | goes on only when the brick's version is **higher** than `proven.brick`, compared number by number |
 
 - **A leftover** is this version's own file, not committed as it stands
-  and without `proven`: an interrupted run's. It is replaced, and what is
-  put back on a failure is the committed content, or nothing. The same
+  and without `proven`: an interrupted run's. It is replaced; its state
+  (8), what a replacement keeps and what is put back on a failure are the
+  committed content's, or nothing's. The same
   file uncommitted **with** `proven` is a change like another (6).
 - Nothing is written, built or switched before the last refusal, the
   switch to `engines` excepted (§1.5).
@@ -708,6 +721,12 @@ refusal, exit 1. The texts name the brick with its version, as W1 §3.6's.
   `upstream_eol`, `proven`, and `knobs` and `settings_removed_after` when
   there is an `inspect`. It keeps every other key, `managed`, `reads` and
   `status` included. For a new file, `managed` is what `inspect` prints.
+  **`upstream_eol` changes only for a date** (from chunk 12; null until
+  then): with none given, the recorded one stays, and the printed line
+  says so.
+- **A run killed outright** (SIGKILL, a power cut) leaves at worst a file
+  without `proven`, which no scenario may name and the next `add`
+  replaces, an image, and the checkout on `engines`. Nothing cleans it.
 - **On a failure, or an interruption by Ctrl-C or SIGTERM**: the file is
   put back byte for byte (`restore_engine_file`) or removed
   (`remove_engine_file`); the image this run built is removed, or its name
@@ -725,7 +744,13 @@ refusal, exit 1. The texts name the brick with its version, as W1 §3.6's.
 --only --no-verify -m <message> -- <file>`: the commit holds the last one
 plus that file, whatever else is modified or staged, and what was staged
 stays so. Hooks are skipped, since one could stop it or touch other files
-after a long test. If it fails, the index entry goes with the file.
+after a long test; every git command of a run has `core.hooksPath` at
+`/dev/null`, `--no-verify` leaving some to run. If it fails, the index
+entry goes with the file.
+
+**`bricks/CATALOGUE.md` is neither written nor committed**, on any branch,
+and the command does not mention it. On `dev` its test fails until the
+version is completed (master spec 6.3).
 
 | Case | First line |
 |---|---|
@@ -769,6 +794,12 @@ Note: <the recipe's note>
 refusals of §1.4 but 2, 3 and 8, and the branch rules. Then `build`,
 `test`, `prove`, `commit`: no resolve, no inspect; the pins stay.
 
+- A brick without a recipe runs `tests/run-stack-test.sh`, with no
+  `needs`: an image it lacks is the script's "could not run".
+- A leftover (§1.4) over a version by release is refused while the brick
+  is not raised, with `git restore --staged --worktree -- <file>`: testing
+  it would record pins nobody released.
+
 | State before | Recorded when it passes |
 |---|---|
 | `absent`, `stale` | a new `proven`, by addition; committed |
@@ -803,7 +834,8 @@ publisher could not be read, the rest printed all the same.
 A check `engines`, on the built tree: a version's or a pair's file `by:
 release` whose `proven.brick` is not its brick's version. `engines:
 bricks/<brick>/engines/<file>: proven by a release on brick <old>, and the
-brick is now <new>; gmctl engine test <brick> <engine>`. It refuses
+brick is now <new>; gmctl engine test <brick> <engine>`; for a pair,
+`gmctl engine add <brick> <engine> --upgrade-to <engine>` (chunk 12). It refuses
 nothing else: an addition may be published as one.
 
 ### W2 §2 — `postgres-exporter` and `go-sbom` (chunk 6)
