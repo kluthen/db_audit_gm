@@ -1,7 +1,10 @@
 # v1.1 — Fogbank Cloud
 
-Status: **master spec, access model and build plan approved on
-2026-11-24** ("Approved, merge and start", D678), after the owner
+Status: **released 2026-12-07** with v1.2 ([release
+notes](#release-notes)); working record archived in
+[archive/v1.1/](../../archive/v1.1/README.md). Master spec, access model
+and build plan approved on
+2026-11-24 ("Approved, merge and start", D678), after the owner
 accepted every point the drafts left open ("ok for all", D631–D642).
 Wave 1 started the same day ([wave log](wave-log.md)). Amended in wave
 1 under the owner's delegation (the documents' status notes): the
@@ -20,8 +23,8 @@ too (D726), the request limits a game option (D727), built by chunk 13,
 inserted into wave 4 (D728); capture W4, the scenario document's
 Fogbank Cloud section (D729); in wave 4, chunk 11's differences settled
 (D730, D731), the example's measured figures placed at wave 4's gate
-(D732) and chunk 10's template lines ruled (D733); the build plan is at
-v13.
+(D732) and chunk 10's template lines ruled (D733); at its gate, G5's
+attempts settled (D751–D755, D760–D765).
 
 ## Goal
 
@@ -59,16 +62,17 @@ The research is on branch `research/fake-cloud`.
 | [build-plan.md](build-plan.md) | Chunks in waves, gates, the project's deltas | approved (D678); v16: its release gate folded into v1.2's joint release test (D823, D825); v17: that test approved, one release tagged `v1.1` and `v1.2` (D832, D833) |
 | [wave-log.md](wave-log.md) | The build's execution record | the driver's |
 | [fogbank-interfaces.md](fogbank-interfaces.md) | Capture W2: the labels, `implementation.yaml`'s provider block, the state file, events, requests and `requests.py`, the action registry, the secret's condition, which chunks 4 to 8 build to; capture W3 (§10): what a provider fault's sealed check receives, which chunk 9 builds to; §11, a server's swap; capture W4 (§12): the scenario document's Fogbank Cloud section, which chunks 10 and 11 build to; §13, the request limits' names, which chunk 13 builds | settled v8 (D699–D702, D704, D707, D712, D714–D717, D723, D724, D727, D729, D733) |
-| [fogbank-cloud.md](fogbank-cloud.md), [fogbank-managed-db.md](fogbank-managed-db.md), [fogbank-console.md](fogbank-console.md), [fogbank-formats.md](fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; the working record until v1.1 is archived |
+| [fogbank-cloud.md](../../archive/v1.1/fogbank-cloud.md), [fogbank-managed-db.md](../../archive/v1.1/fogbank-managed-db.md), [fogbank-console.md](../../archive/v1.1/fogbank-console.md), [fogbank-formats.md](../../archive/v1.1/fogbank-formats.md) | The four split drafts, written for v1.0 | consolidated; archived |
 | [skerrow-ferries-cloud/](../../../scenarios/skerrow-ferries-cloud/scenario.yaml) | The example scenario: `scenario.yaml`, the answer key, the brief, the GM's notes, its files and README | moved to `scenarios/` and completed by build plan chunk 11; loaded by `test_repo_scenarios_load` from then on |
 
 ## Open
 
-- One open question, carried past v1.1 and blocking nothing in it:
+- Two open questions, carried past v1.1 and blocking nothing in it:
   [O335](../../open-questions.md), a managed server's knob envelope and
-  its type (D731). O330 closed by D694, O331 by D712. The points left to the build
-  are in the master spec, section 19; the gates still open are in the
-  [build plan](build-plan.md#gates).
+  its type (D731), and O355, the put-back reload and checks judging runs
+  (D761). O330 closed by D694, O331 by D712. The points left to the build
+  are in the master spec, section 19; every gate of the
+  [build plan](build-plan.md#gates) is cleared.
 
 ## Release notes
 

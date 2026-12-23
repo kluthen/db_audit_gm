@@ -63,9 +63,9 @@ The note below is the consolidation's, kept as written.
   real figures on AWS's principles; pricing and a budget page; its own
   version, v1.1, after v1.0; and "ok for all" on the twelve questions
   the drafts left open.
-- **Where the drafts are:** they stay beside this document as the
-  working record until v1.1 is archived. Where they differ, this
-  document wins.
+- **Where the drafts are:** archived with v1.1 on 2026-12-23
+  ([archive/v1.1/](../../archive/v1.1/README.md)). Where they differ,
+  this document wins.
 - **What approval still needed:** the owner accepted every proposed
   answer, but had not yet read this consolidated text. Approval was
   the owner's word on this document, its
