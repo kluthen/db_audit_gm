@@ -69,3 +69,16 @@ The driver's execution record for [build-plan.md](build-plan.md).
   tokens in / 62k out, max context 250k, $2.42.
 - Results sent to the architect (structural verdict), then spec-writer
   (plan), before chunk 4 starts.
+- **Architect's verdict on chunk 1** (a934beb7, `design.md` facts in
+  6.1, 6.2, 13, 14): no probe breaks a cut or condition; no owner ruling.
+  Join stays one function (`join_engine_files`) for all three readers
+  (chunk 4). Exporter 0.20: per-version start-up form inside the brick,
+  decided at build time, within cut 3 (chunk 6); advised against a config
+  form in `additions:`. pgwatch 4.2: cause confirmed in source (cache
+  cleared on every read); new: the brick's own health check (GET
+  `/metrics` every 10 s) and `gm-validate` empty it too; 4.2 stays the
+  target, Prometheus its only regular reader (chunks 8, 10). `inspect`
+  takes two images (chunks 5, 9). Rest are plain corrections (9, 14).
+  Corrections sent to spec-writer. Owner notes (no ruling): at G4, 0.20
+  adds only because the brick was first taught the older start-up form;
+  on 4.2 a hand reading of pgwatch's page leaves a short gap in graphs.
