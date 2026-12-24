@@ -325,3 +325,91 @@ The driver's execution record for [build-plan.md](build-plan.md).
   the brick with no generated overview or register; `.tech` lists
   only 0.21's inventory, a later addition adds its path by hand (6.3);
   `.tech`'s image notes still describe exporter 0.3.0.
+
+### Wave 2 gate — 2026-12-24 08:30 UTC
+
+- Every chunk merged (5, 7, 17, 8, 6). The VPS swarm worker
+  `vps-5718ad52` drained for the gate on the owner's word (2026-12-24),
+  set back to active after it; no other node change.
+- **Gate: PASSED** (coding-executor; armenelos, 2026-12-24, at
+  7f7edfdd–c54f9e39). No check failed.
+  - Unit suite 2727 OK, 25 skipped, 842 s.
+  - `sh -n` 474 files, `py_compile` 545, YAML 983 (every tracked
+    file; wave 1 counted a narrower set), `publish.py --check-only`,
+    `doc-ids lint spec`, `doc-get lint plan` (17 chunks), `gmctl
+    catalogue --check`, `go-sbom check`: all clean. `shellcheck` not
+    installed.
+  - Docker 08:33–08:48 UTC: exporter build (cached) 1 s; exporter stack
+    test 123/0 on the default PostgreSQL (129 s) and with
+    `GMTEST_READS_ENGINE=13` (124 s); `smoke-monitoring.sh` 49/49
+    (91 s); `smoke-monitoring-v05.sh` 35/35 (553 s); smoke
+    `bookshop-new-server` 19/19 (33 s). Nothing of the gate's left.
+  - Fixes, each its own commit, all traced to chunk 6's raise to 0.4.0:
+    c54f9e39 `aldermoor-centre` and `fixture-lab` documents regenerated
+    (chunk 7's hand-filled blind tables were right; the exporter rows
+    lacked `, engine 0.21`); d207cdbc nine more documents, the same row;
+    64fd5f0d the overviews' exporter lines `0.21.1` → `0.21`
+    (`aldermoor-centre`, `skerrow-ferries-repatriation`, two clinic
+    fixtures' handouts), as the skill and the specs say. 902 related
+    tests OK; 49 scenarios load and 17 refused, the same set as on
+    `dev`. No test compares a document's node rows or an overview's
+    Applications lines with the inputs: recomputing digests cleared
+    the staleness without the text being regenerated.
+  - Found, older than this version, not fixed: `aldermoor-centre`'s
+    overview (and the two clinic fixtures) still say scheduler 0.5.0
+    where `brick.yaml` gives 0.6.0 (since v1.3, player-facing);
+    `wrayholme-allotments-migration`'s node blocks carry an engine the
+    template's node line lacks; `skerrow-ferries-repatriation`'s
+    vendor app with no version and its managed database line follow no
+    rule of the skill. For the owner.
+- **Architect's structural review: ON COURSE** (fresh session, at
+  7f7edfdd). All dependencies down, no new cycle, `engines.py` the
+  folder's one writer. In a throwaway clone, `prometheus` converted by
+  data alone with nothing under `tools/` changed (chunk 13 holds).
+  Findings breaking later chunks, folded into **plan v11** (spec-writer,
+  02ed2cbc): D966 the kit gives the database version and a seed fit
+  for it (`kit_pg_seed`, capture W3 §3 written now), chunk 10 owns the
+  `lib.sh` change, chunk 11 moves four tools' `stack.test.yml` off the
+  literal 19 path and removes `engine_seed` and the exporter's own seed;
+  D967 chunk 10 drops `engine-add-test.sh` (no `pgwatch` scenario
+  without generated files) and proves 4.2 by its own commits; D969
+  chunk 12 first moves the report to `enginereport.py`, W4 §1 names the
+  undo, the proof, the test's environment, the scenario line, and a
+  failed pair run leaves `15.yaml` and `17.yaml` byte for byte; design
+  §9 counts a new monitoring tool's `WAYS` entry; chunk 9 drops
+  `model._range_text`; chunk 15 says a new inventory's path goes into
+  `.tech` by hand. D968 unused. Nothing moved between waves. `model.py`
+  is 10,139 lines: the architect records it in `architecture.md` at the
+  close.
+- **G3, post-change check: CLEAR** (security-advisor, fe4be5af `.tech`):
+  exporter still 0.21.1, same binary; the 0.4.0 image differs only by
+  `sudo` u8 → u9 (a regression update); D944's findings for this brick
+  reviewed, unchanged (no trixie fix for the OpenSSL CVE; the Go
+  findings wait on a new exporter release, internal per D648). The
+  pre-existing `cve-watch check` exit 1 (37 exposed findings in other
+  bricks, 8 internal on 13) is unchanged. Nothing for the owner.
+- No documentalist sync (no intent record).
+- `doc-ids compare dev v1.4.1-w2`: 0 collisions.
+- Wave figures: 14 agents, 553 tool calls, 57.8M tokens in / 534k out,
+  max context 493k, $28.86; by role spec-writer $8.52 (4 agents),
+  senior-executor $6.31, chunk-builder $5.49 (4), driver $3.93,
+  architect $2.40 (2), coding-executor $1.68, security-advisor $0.53;
+  by chunk 5 $6.31, 6 $2.53, 7 $1.36, 8 $1.21, 17 $0.39, outside chunks
+  $17.06. **Marked**: the capture W2 spec-writer reached 493k (capture
+  plus a probe under Docker, plus GitHub and index reading, in one
+  session); wave 3's capture goes to a fresh one, split by section if
+  it runs long.
+- **For a fresh driver**: wave 2 gated, waiting on **G4** (the owner's
+  stop: shown the trial
+  `/home/bastien/work/db_audit_gm-wt/v141test-chunk6-trial.txt`, work
+  folder `/home/bastien/work/db_audit_gm-wt/v141test-engine-add`,
+  106 MB, to delete after G4) and the owner's word to merge
+  `v1.4.1-w2` into `dev` (not pushed). Branches kept until the merge:
+  `v1.4.1-c5-engine-add`, `v1.4.1-c6-exporter`, `v1.4.1-c7-ranges`,
+  `v1.4.1-c8-monitor-data`, `v1.4.1-c17-split`. Wave 3 (chunks 9, 10,
+  11) needs captures W3 §1 (chunk 9) and §2 (chunk 11) at its start;
+  W3 §3 is written. Open: O402 (owner, before wave 4's gate); G3
+  (chunk 9's PostgreSQL 19 pin and pinned pgaudit/pg_cron still served;
+  each later wave's post-change check); the VPS worker stays a swarm
+  member and may take a 13 test's placement (drain it for Docker-heavy
+  gates, on the owner's word).
