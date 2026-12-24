@@ -7,6 +7,9 @@ and §15.2 of specs/versions/v1.2/panel-interfaces.md, spec D797).
   node, default the change's `to.node`; exit 0 passed, 1 failed, anything
   else an error. One line each, `<change id> <script>: passed|failed|error —
   <first output line>`.
+- v1.4.1 (capture W2 §3.4): a check whose `engines` leaves out a version it
+  is judged on (`model.check_versions`) runs nothing and prints
+  `<change id> <script>: not applicable — engines <range>; this is <versions>`.
 - **Its inputs** (§15.2): `CHANGE_ID`, `CHANGE_KIND`, `CHANGE_FROM_NODE`,
   `CHANGE_FROM_ENGINE`, `CHANGE_TO_NODE`, `CHANGE_TO_ENGINE`;
   `CHANGE_EXPECTED`, a `schema-mapping` change's expected figures as one-line
@@ -56,7 +59,7 @@ SET_VERBS = ("set-param", "params")      # the edits of a parameter set (capture
 class ChangeLine:
     change: str
     script: str
-    verdict: str                    # passed | failed | error
+    verdict: str                    # passed | failed | error | not applicable
     reason: str
     returncode: int = None
 
@@ -276,8 +279,12 @@ def run(scenario_dir, playground, scenario, impl, ldir, st, docker, planned, now
                 refused = "the reference migration left no run"
         move = move_env(scenario, change, ldir, st)
         for index, (script, node, text) in enumerate(entries):
-            env = change_env(change, expected, stopped, (change.get("end_state") or [])[index],
-                             move)
+            check = (change.get("end_state") or [])[index]
+            if not model.check_applies(change, check, scenario.bricks):
+                lines.append(ChangeLine(cid, script, "not applicable",
+                                        model.not_applicable_text(change, check, scenario.bricks)))
+                continue
+            env = change_env(change, expected, stopped, check, move)
             if refused is not None:
                 lines.append(ChangeLine(cid, script, "error", refused))
                 continue

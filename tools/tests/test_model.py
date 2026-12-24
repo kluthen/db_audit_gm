@@ -330,7 +330,7 @@ class TestMonitoringFixture(ScenarioCopyTest):
             "bastion": ("bastion", "0.11.1", "catalog"),
             "db": ("postgres", "0.9.0", "catalog"),
             "prometheus": ("prometheus", "0.2.4", "catalog"),
-            "exporter": ("postgres-exporter", "0.3.0", "catalog"),
+            "exporter": ("postgres-exporter", "0.4.0", "catalog"),
             "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertEqual(sc.node("prometheus")["parameters"]["node_health"],
                          {n: "default" for n in self.NODES})
@@ -400,7 +400,7 @@ class TestLoadFixture(ScenarioCopyTest):
             "producer": ("scheduler", "0.6.1", "catalog"),
             "consumer": ("scheduler", "0.6.1", "catalog"),
             "prometheus": ("prometheus", "0.2.4", "catalog"),
-            "exporter": ("postgres-exporter", "0.3.0", "catalog"),
+            "exporter": ("postgres-exporter", "0.4.0", "catalog"),
             "grafana": ("grafana", "0.5.0", "catalog")})
         self.assertTrue(model.has_scheduler_nodes(sc.data))
         self.assertEqual(sc.data["aging"], {"minimum": "8h", "handover_at": "14:00"})
@@ -3106,7 +3106,7 @@ class TestCampaignFixture(ScenarioCopyTest):
             "consumer": ("scheduler", "0.6.1"), "reporting": ("postgres", "0.9.0"),
             "bi": ("scheduler", "0.6.1"), "crm": ("scheduler", "0.6.1"),
             "gateway": ("scheduler", "0.6.1"), "prometheus": ("prometheus", "0.2.4"),
-            "exporter": ("postgres-exporter", "0.3.0"), "grafana": ("grafana", "0.5.0")})
+            "exporter": ("postgres-exporter", "0.4.0"), "grafana": ("grafana", "0.5.0")})
         self.assertTrue(all(b.source == "catalog" for b in sc.bricks.values()))
         self.assertEqual({n["name"]: n["role"] for n in sc.nodes
                           if n["brick"]["id"] == "scheduler"},
@@ -3362,7 +3362,7 @@ class TestOptionRefusals(V05CopyTest):
         self.on_node("exporter", lambda n: n.update(options=["monitoring"]))
         self.assertRefused(f"{self.S}: nodes[db].options: [] is not a non-empty list",
                            f"{self.S}: nodes[exporter].options: monitoring is not an option of "
-                           "brick postgres-exporter 0.3.0 (it declares none")
+                           "brick postgres-exporter 0.4.0 (it declares none")
 
     def test_unknown_and_twice(self):
         self.on_node("db", lambda n: n.update(options=["monitoring", "pgcluu", "monitoring"]))
@@ -3454,6 +3454,10 @@ class TestMonitorRefusals(V05CopyTest):
         self.on_node("db", lambda n: n.pop("options"))
         self.local_fault("fx-gap", lambda d: d.update(option_absent="monitoring"))
         self.instance("f9", "fx-gap", "db")
+        self.assertRefused("blind_monitoring: no entry for node exporter on db: fault instance "
+                           "f9 (fx-gap)")
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.update(blind_monitoring=[
+            {"node": "exporter", "database": "db", "why": "db has no role (f9)"}]))
         self.load()
 
     def test_a_standby_and_its_primary(self):
@@ -5406,6 +5410,8 @@ class TestFaultForms(V05CopyTest):
         self.topology_fault()
         self.on_node("db", lambda n: n.pop("options"))
         self.instance("f9", "fx-absent", "db")
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.update(blind_monitoring=[
+            {"node": "exporter", "database": "db", "why": "db has no role (f9)"}]))
         self.assertEqual(self.fault_problems("fx-absent"), "")
         self.assertEqual(self.load().faults["f9"].data["injection"]["kind"], "topology")
 
@@ -6444,6 +6450,237 @@ class TestDomainOverview(unittest.TestCase):
         self.assertIn("domains/vet-machinery/domain.yaml: overview: missing: every domain declares "
                       "its overview fragment, data/overview.yaml (master spec 6.5)",
                       self.problems())
+
+
+def _brick(brick_id, engine=None, pair=None, **data):
+    return model.Definition(kind="brick", id=brick_id, version="0.9.0", dir=Path("."),
+                            data=data, source="catalog", engine=engine, pair=pair)
+
+
+class TestOptionRanges(unittest.TestCase):
+    """An option's range in brick.yaml (v1.4.1 capture W2 §3.1)."""
+
+    P = "scenario.yaml: nodes[db].options: "
+
+    def problems(self, engine, pair=None, brick_id="postgres", **option):
+        brick = _brick(brick_id, engine, pair, options=[dict({"name": "plpgsql"}, **option)])
+        out = []
+        model._check_node_options({"options": ["plpgsql"]}, brick, "nodes[db]", out)
+        return out
+
+    def test_a_version_out_of_range(self):
+        self.assertEqual(self.problems("12", engines=">=13"), [
+            self.P + "plpgsql runs on engines >=13 only (brick.yaml options:), but the node "
+            "runs engine 12"])
+        self.assertEqual(self.problems("13", engines=">=13"), [])
+
+    def test_a_pair_counts_both_versions(self):
+        self.assertEqual(self.problems("12", "19", engines=">=13"), [
+            self.P + "plpgsql runs on engines >=13 only (brick.yaml options:), but the node "
+            "runs the pair image 12-19"])
+
+    def test_not_in_an_upgrade_image(self):
+        self.assertEqual(self.problems("13", "19", pairs=False), [
+            self.P + "plpgsql is not in an upgrade image (brick.yaml options: pairs: false), "
+            "and the node runs the pair image 13-19"])
+        self.assertEqual(self.problems("13", pairs=False, engines=">=13"), [])
+
+    def test_a_range_of_its_own_replaces_the_loaders_table(self):
+        self.assertEqual(self.problems("13", engines=">=13"), [])
+        self.assertEqual(len(self.problems("13")), 1)
+
+    def test_the_forms_are_checked(self):
+        out = []
+        model._check_option_ranges({"options": [{"name": "a", "engines": "13+", "pairs": "no"},
+                                                {"name": "b", "engines": ["13"]}]},
+                                   "brick.yaml", out)
+        self.assertEqual(len(out), 2)
+        self.assertIn("brick.yaml: options[a].engines: '13+': '13+' is not a comparison", out[0])
+        self.assertIn("brick.yaml: options[a].pairs: 'no' is not true or false", out[1])
+
+
+class TestFaultTo(unittest.TestCase):
+    """applies_to.bricks[].to (v1.4.1 capture W2 §3.2)."""
+
+    P = "scenario.yaml: fault_instances[s1].node: db-old: fault fx needs a change from this " \
+        "node to postgres on engines >=16, and "
+
+    def judge(self, changes, to={"id": "postgres", "engines": ">=16"}, extra=()):
+        entry = {"id": "postgres", "versions": ["0.9.0"], "engines": "<15", "to": to}
+        fault = model.Definition(kind="fault", id="fx", version="0.1.0", dir=Path("."),
+                                 data={"applies_to": {"bricks": [entry, *extra]}},
+                                 source="catalog")
+        out = []
+        model._check_fault_targets(
+            {"fault_instances": [{"id": "s1", "node": "db-old"}]}, {"s1": fault},
+            {"db-old": _brick("postgres", "13"), "db-new": _brick("postgres", "19")},
+            None if changes is None else {"changes": changes}, out)
+        return out
+
+    @staticmethod
+    def change(engine, source="db-old"):
+        return {"id": "upgrade", "from": {"node": source, "engine": "13"},
+                "to": {"node": "db-new", "engine": engine}}
+
+    def test_a_target_in_range(self):
+        self.assertEqual(self.judge([self.change("19")]), [])
+
+    def test_a_target_outside(self):
+        self.assertEqual(self.judge([self.change("19"), self.change("15")]),
+                         [self.P + "change upgrade goes to db-new, postgres 15"])
+
+    def test_no_change_from_the_node(self):
+        for changes in ([], [self.change("19", source="other")]):
+            self.assertEqual(self.judge(changes), [self.P + "the answer key has none from it"])
+
+    def test_an_answer_key_that_could_not_be_read_is_not_judged(self):
+        self.assertEqual(self.judge(None), [])
+
+    def test_one_satisfied_entry_is_enough(self):
+        self.assertEqual(self.judge([], extra=[{"id": "postgres", "versions": ["0.9.0"]}]), [])
+
+    def test_the_forms_are_checked(self):
+        out = []
+        model._check_applies_to_versions(
+            {"bricks": [{"id": "postgres", "to": {"id": "postgres"}},
+                        {"id": "postgres", "to": {"id": "postgres", "engines": "16+"}}]},
+            "fault.yaml", out)
+        self.assertEqual(len(out), 2)
+        self.assertIn("applies_to.bricks[postgres].to: not {id, engines}", out[0])
+        self.assertIn(".to.engines: '16+'", out[1])
+
+    def test_brackwater_states_its_target(self):
+        sc = model.load_scenario(REPO_ROOT / "scenarios" / "brackwater-cycles-upgrade")
+        fault = next(f for f in sc.faults.values() if f.id == "upgrade-removed-settings")
+        self.assertEqual(fault.data["applies_to"]["bricks"][0]["to"],
+                         {"id": "postgres", "engines": ">=16"})
+
+
+class TestToolReads(RefusalAsserts, ScenarioCopyTest):
+    """A tool's `reads` against what it monitors (v1.4.1 capture W2 §3.3)."""
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-monitoring-v05"
+        shutil.copytree(FIXTURES / "fixture-monitoring-v05", self.scenario)
+        self.sc = self.load()
+
+    def judge(self, reads, engine="13", pair=None, newer=None):
+        tool = self.sc.bricks["pgwatch"]
+        versions = [{"engine": "4.1", "reads": reads}, {"engine": "4.2", "reads": newer}]
+        tool.data = dict(tool.data, engines=[{k: v for k, v in e.items() if v is not None}
+                                             for e in versions])
+        tool.engine = "4.1"
+        records = self.sc.bricks["records"]
+        records.engine, records.pair = engine, pair
+        out = []
+        model._check_monitors(self.sc.data, self.sc.nodes, {"pgwatch": tool, "records": records},
+                              {}, types.SimpleNamespace(nodes=set()), self.scenario, out)
+        return out
+
+    P = "nodes/pgwatch/sources.yaml: node pgwatch runs pgwatch 4.1, which reads "
+
+    def test_a_version_it_cannot_read(self):
+        self.assertEqual(self.judge({"postgresql": ">=14"}, newer={"postgresql": ">=13"}), [
+            self.P + "postgresql >=14 only, and records runs postgresql 13; pgwatch 4.2 reads "
+            "it"])
+        self.assertEqual(self.judge({"postgresql": ">=13"}), [])
+        self.assertEqual(self.judge(None), [])
+
+    def test_an_upgrade_node_is_read_on_both(self):
+        self.assertEqual(self.judge({"postgresql": ">=14"}, "13", "19"), [
+            self.P + "postgresql >=14 only, and records runs postgresql 13 and 19 (an upgrade "
+            "node: both must be read); no version of pgwatch here does"])
+
+    def test_another_product(self):
+        self.assertEqual(self.judge({"mysql": ">=8"}), [
+            self.P + "no postgresql, and records runs postgresql 13; no version of pgwatch "
+            "here does"])
+
+    def test_sources_keep_their_names(self):
+        self.assertEqual(model.monitor_sources(self.sc.node("pgwatch"), self.sc.bricks["pgwatch"],
+                                               self.scenario), [("records", "records")])
+
+
+class TestCheckVersions(unittest.TestCase):
+    """The versions a change check is judged on (v1.4.1 capture W2 §3.4)."""
+
+    BRICKS = {"other": _brick("postgres", "13", "19")}
+    CHANGE = {"from": {"node": "a", "engine": "13"}, "to": {"node": "b", "engine": "19"}}
+
+    def test_each_side(self):
+        for on, expected in ((None, ["19"]), ("b", ["19"]), ("a", ["13"]),
+                             ("other", ["13", "19"])):
+            with self.subTest(on=on):
+                check = {} if on is None else {"on": on}
+                self.assertEqual(model.check_versions(self.CHANGE, check, self.BRICKS), expected)
+
+    def test_an_in_place_upgrade_counts_both(self):
+        change = {"from": {"node": "a", "engine": "13"}, "to": {"node": "a", "engine": "19"}}
+        self.assertEqual(model.check_versions(change, {}, {}), ["13", "19"])
+
+
+class TestChangeCheckRanges(RefusalAsserts, ScenarioCopyTest):
+
+    def setUp(self):
+        super().setUp()
+        self.scenario = self.tmp / "fixture-change"
+        shutil.copytree(FIXTURES / "fixture-change", self.scenario)
+
+    def ranged(self, spec):
+        self.edit_yaml("gm/answer-key.yaml",
+                       lambda d: d["changes"][0]["end_state"][0].update(engines=spec))
+
+    def test_a_change_with_no_applicable_check_is_refused(self):
+        self.ranged(">=20")
+        self.assertRefused("gm/answer-key.yaml: changes[", "].end_state: no check applies to "
+                           "this change (checks/", ": engines >=20, this is 19): it could not be "
+                           "judged")
+
+    def test_an_applicable_check_loads(self):
+        self.ranged(">=19")
+        self.load()
+
+    def test_the_form_is_checked(self):
+        self.ranged("19+")
+        self.assertRefused("end_state[0].engines: '19+'")
+
+
+class TestBlindMonitoring(RefusalAsserts, ScenarioCopyTest):
+    """blind_monitoring (v1.4.1 capture W2 §3.5, D959)."""
+
+    K = "gm/answer-key.yaml: blind_monitoring"
+
+    def copy(self, source):
+        self.scenario = self.tmp / source.name
+        shutil.copytree(source, self.scenario)
+
+    def test_one_entry_taken_out_of_aldermoor(self):
+        self.copy(REPO_ROOT / "scenarios" / "aldermoor-centre")
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d["blind_monitoring"].pop(1))
+        self.assertRefused(f"{self.K}: no entry for node pgwatch on lab: fault instance s10 "
+                           "(pg-monitoring-option-absent) leaves its login without a role")
+
+    def test_the_fixture_lab_entry_and_its_refusals(self):
+        self.copy(FIXTURES / "fixture-lab")
+        entry = {"node": "exporter", "database": "lab", "why": "lab has no role"}
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.pop("blind_monitoring"))
+        self.assertRefused(f"{self.K}: no entry for node exporter on lab: fault instance s10")
+        for given, fragment in (
+                ({"node": "lab"}, "[0].node: lab is not a monitoring node"),
+                ({"database": "bastion"}, "[0].database: bastion is not a database exporter "
+                                          "reads"),
+                ({"why": ""}, "[0].why: "),
+                ({"extra": 1}, "[0]: not exactly {node, database, why}")):
+            with self.subTest(given=given):
+                self.edit_yaml("gm/answer-key.yaml", lambda d: d.update(
+                    blind_monitoring=[dict(entry, **given)]))
+                self.assertRefused(self.K + fragment)
+        self.edit_yaml("gm/answer-key.yaml",
+                       lambda d: d.update(blind_monitoring=[entry, dict(entry)]))
+        self.assertRefused(f"{self.K}[1]: node exporter on lab is written twice")
+        self.edit_yaml("gm/answer-key.yaml", lambda d: d.update(blind_monitoring=[entry]))
+        self.load()
 
 
 if __name__ == "__main__":

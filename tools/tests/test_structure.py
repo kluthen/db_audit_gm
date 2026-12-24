@@ -20,9 +20,23 @@ MAY_IMPORT = {
     "base": ((), ()),
     "engines": (("base",), ()),
     "model": (("base", "engines", "fogbank"), ("panelspec", "panelpage", "mapping")),
+    "monitoring": (("base", "model", "execnode"), ()),
+    "sources": (("base",), ()),
+    "runner": (("base",), ()),
+    "gitrepo": (("base",), ()),
+    "images": (("base", "docker", "fit", "localimpl", "model"), ()),
+    "engineadd": (("base", "catalogue", "engines", "gitrepo", "images", "model", "runner",
+                   "sources"), ()),
 }
 # module -> the only modules that may import it.
-IMPORTED_ONLY_BY = {}
+IMPORTED_ONLY_BY = {
+    "sources": ("engineadd",),
+    "runner": ("engineadd",),
+    "gitrepo": ("engineadd",),
+    "images": ("engineadd",),
+    "engineadd": ("__init__",),
+    "monitoring": ("aging",),
+}
 
 
 def _targets(node, modules):
@@ -128,10 +142,25 @@ class ImportOrderTest(unittest.TestCase):
         self.assertIn("imports panelspec", found[0])
 
     def test_a_module_imported_by_others_than_its_own_is_reported(self):
-        found, line = self.planted("fit", "from . import catalogue\n",
-                                   imported_only_by={"catalogue": ("__init__",)})
-        self.assertEqual(found, [f"tools/gm/fit.py:{line}: imports catalogue; only __init__ may "
-                                 "import it (v1.4.1 capture W1 §2.3)"])
+        for module, owner in (("sources", "engineadd"), ("runner", "engineadd"),
+                              ("gitrepo", "engineadd"), ("images", "engineadd"),
+                              ("engineadd", "__init__")):
+            found, line = self.planted("fit", f"from . import {module}\n")
+            self.assertEqual(found, [f"tools/gm/fit.py:{line}: imports {module}; only {owner} may "
+                                     "import it (v1.4.1 capture W1 §2.3)"])
+
+    def test_the_commands_modules_keep_their_rows(self):
+        for module, target, allowed in (
+                ("runner", "model", "base only"),
+                ("gitrepo", "model", "base only"),
+                ("images", "engines", "base, docker, fit, localimpl, model only"),
+                ("engineadd", "docker", "base, catalogue, engines, gitrepo, images, model, "
+                                        "runner, sources only")):
+            with self.subTest(module=module):
+                found, line = self.planted(module, f"from tools.gm import {target}\n")
+                self.assertEqual(found, [f"tools/gm/{module}.py:{line}: imports {target}; "
+                                         f"{module} may import {allowed} "
+                                         "(v1.4.1 capture W1 §2.3)"])
 
     def test_the_engine_code_loads_without_the_loader(self):
         code = ("import sys, tools.gm.engines; "

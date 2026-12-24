@@ -194,7 +194,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: application
 - **Description**: The practice software, from its vendor, for the record, the agenda, the ward screens and the portal's desk.
 - **System**: Debian GNU/Linux 13
-- **Applications**: the scheduler (gm-scheduler) 0.5.0
+- **Applications**: the scheduler (gm-scheduler) 0.6.0
 - **Sizing**: CPU 0.25 (0.1 reserved), memory 192M (96M reserved), disk 128M
 - **Your access**: read-only
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=pms&from=now-6h&to=now)
@@ -220,7 +220,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: application
 - **Description**: The laboratory's information system, from its vendor, for the bench, the analysers, the results and the quality control.
 - **System**: Debian GNU/Linux 13
-- **Applications**: the scheduler (gm-scheduler) 0.5.0
+- **Applications**: the scheduler (gm-scheduler) 0.6.0
 - **Sizing**: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
 - **Your access**: read-only
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=lis&from=now-6h&to=now)
@@ -249,7 +249,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: application
 - **Description**: The ward service, from its vendor, which drives the displays on every box and stall.
 - **System**: Debian GNU/Linux 13
-- **Applications**: the scheduler (gm-scheduler) 0.5.0
+- **Applications**: the scheduler (gm-scheduler) 0.6.0
 - **Sizing**: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
 - **Your access**: read-only
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=ward&from=now-6h&to=now)
@@ -270,7 +270,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: application
 - **Description**: The machines' feeds, from their vendors, for the imaging machines, the monitors and the biomedical equipment.
 - **System**: Debian GNU/Linux 13
-- **Applications**: the scheduler (gm-scheduler) 0.5.0
+- **Applications**: the scheduler (gm-scheduler) 0.6.0
 - **Sizing**: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
 - **Your access**: read-only
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=equipment&from=now-6h&to=now)
@@ -359,7 +359,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: integration engine
 - **Description**: The centre's integration jobs, for the lab orders and results, the send-outs, the other centres, the notifications, the imaging orders, the portal and the archive.
 - **System**: Debian GNU/Linux 13
-- **Applications**: the scheduler (gm-scheduler) 0.5.0
+- **Applications**: the scheduler (gm-scheduler) 0.6.0
 - **Sizing**: CPU 0.25 (0.1 reserved), memory 192M (96M reserved), disk 128M
 - **Your access**: write (`/srv/scheduler/repository`, `/srv/scheduler/jobs`)
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=interfaces&from=now-6h&to=now)
@@ -428,7 +428,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Description**: The back office's reports, the medicines and controlled-drugs registers, the antimicrobial use, the working time, the head office's figures, the practices' statements and the reception's daily no-show call list.
 - **Site**: the off-site room, at Lowmoor
 - **System**: Debian GNU/Linux 13
-- **Applications**: the scheduler (gm-scheduler) 0.5.0
+- **Applications**: the scheduler (gm-scheduler) 0.6.0
 - **Sizing**: CPU 0.25 (0.1 reserved), memory 256M (192M reserved), disk 128M
 - **Your access**: write (`/srv/scheduler/repository`, `/srv/scheduler/jobs`)
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=backoffice&from=now-6h&to=now)
@@ -518,7 +518,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: monitoring
 - **Description**: The PostgreSQL exporter for records.
 - **System**: Debian GNU/Linux 13
-- **Applications**: postgres_exporter 0.21.1
+- **Applications**: postgres_exporter 0.21
 - **Sizing**: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
 - **Your access**: write (`/etc/postgres-exporter`)
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=exporter-records&from=now-6h&to=now)
@@ -538,7 +538,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: monitoring
 - **Description**: The PostgreSQL exporter for the standby.
 - **System**: Debian GNU/Linux 13
-- **Applications**: postgres_exporter 0.21.1
+- **Applications**: postgres_exporter 0.21
 - **Sizing**: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
 - **Your access**: write (`/etc/postgres-exporter`)
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=exporter-standby&from=now-6h&to=now)
@@ -558,7 +558,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: monitoring
 - **Description**: The PostgreSQL exporter for lab.
 - **System**: Debian GNU/Linux 13
-- **Applications**: postgres_exporter 0.21.1
+- **Applications**: postgres_exporter 0.21
 - **Sizing**: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
 - **Your access**: write (`/etc/postgres-exporter`)
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=exporter-lab&from=now-6h&to=now)
@@ -578,7 +578,7 @@ This is the centre's own documentation, kept by its IT. The **Your access** colu
 - **Role**: monitoring
 - **Description**: The PostgreSQL exporter for machines.
 - **System**: Debian GNU/Linux 13
-- **Applications**: postgres_exporter 0.21.1
+- **Applications**: postgres_exporter 0.21
 - **Sizing**: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
 - **Your access**: write (`/etc/postgres-exporter`)
 - **Activity**: [Node health](/grafana/d/node-health/node-health?var-node=exporter-machines&from=now-6h&to=now)

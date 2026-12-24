@@ -1,0 +1,14 @@
+48974dcc7ca9d25f68b47e6ddba6d9eb0e2916d21ec843208f34a8a887126f92  postgres_exporter-0.20.1.linux-386.tar.gz
+89d4f7e7920cad48fdc3133f789556ef5253c330a9f5fdace3bdb6344c0a8b5a  postgres_exporter-0.20.1.linux-amd64.tar.gz
+d5d86fb98bb1f26b088d1a6fda07fd6b6f035cb5d40492f75ec3bfebb5ddfe9d  postgres_exporter-0.20.1.linux-arm64.tar.gz
+331c7b174d47e6ae4c1efc9495da020d3662f6364ee593a807967f9aa7d37407  postgres_exporter-0.20.1.linux-armv5.tar.gz
+05d77e491dd533a42a267da5e8ff40c9aa01a589823b5e3edefaff48c64e7e2c  postgres_exporter-0.20.1.linux-armv6.tar.gz
+97ad243f87ecb231e205713292329ae9ca1bbe9400f45a31f685a5f353d130c4  postgres_exporter-0.20.1.linux-armv7.tar.gz
+021d84e6738215e756c225b9edadf09c1197c69c5a6f675abbbf9d4f65fa43e4  postgres_exporter-0.20.1.linux-mips.tar.gz
+9eed1a054a704c3c551bf4e3b28f6a1bf2bfd8afeaa7b9a4b41a90c65b54fcb0  postgres_exporter-0.20.1.linux-mips64.tar.gz
+d7d8224be9a6c1984439b9eca331f0f87d8a45e53ad78e41865a1c0612bc25e4  postgres_exporter-0.20.1.linux-mips64le.tar.gz
+ff7d3bd08085f2a3841fca122e62f9a4bc6189d4c2516760b15a47c8dd4d808f  postgres_exporter-0.20.1.linux-mipsle.tar.gz
+d69a21b0c07148b2b69ab77461c806caeff7803e6a34918ce006e164766335e2  postgres_exporter-0.20.1.linux-ppc64.tar.gz
+268403ff34e3a2bcf5633cea36a977370c4c6301f444e624e068ac52b54c2cdc  postgres_exporter-0.20.1.linux-ppc64le.tar.gz
+917f597ac783a5945535025f3072b61dfb9158d6d28539882e4968b0275f47c3  postgres_exporter-0.20.1.linux-riscv64.tar.gz
+5e7de6ca26a5e51feaa021f63c795d1809b5c668ffba48804d76aefed6f027f6  postgres_exporter-0.20.1.linux-s390x.tar.gz

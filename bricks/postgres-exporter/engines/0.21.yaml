@@ -1,0 +1,17 @@
+# Written by hand (v1.4.1 capture W2 2.1); later versions by gmctl engine.
+engine: "0.21"
+minor: "0.21.1"
+status: current
+upstream_eol: null
+source:
+  kind: github
+  packages:
+    PG_EXPORTER_SHA256: "02f316da4e9e409749d6f3b25102d3561cb408023110f3653f6514548926ff0c"
+    PG_EXPORTER_VERSION: "0.21.1"
+image_suffix: v0.21.1
+proven:
+  by: release
+  brick: "0.4.0"
+  date: 2026-12-23
+reads:
+  postgresql: ">=13"

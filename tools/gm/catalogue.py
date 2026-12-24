@@ -85,6 +85,20 @@ def _applies(ranges, engine):
     return any(engine_in_range(engine, r) for r in ranges)
 
 
+def faults_of(brick, engine, catalog_root=REPO_ROOT):
+    """`([fault id], [(fault id, its range as text)])`: the catalog's faults
+    on this brick, `load_brick`'s data, that apply to `engine`, and those that
+    do not."""
+    inside, outside = [], []
+    for fault in _faults(catalog_root):
+        ranges = _ranges(fault, brick)
+        if _applies(ranges, engine):
+            inside.append(str(fault.get("id")))
+        elif ranges:
+            outside.append((str(fault.get("id")), _range_text(ranges)))
+    return sorted(inside), sorted(outside)
+
+
 def _range_text(ranges):
     texts = ["every engine" if r is None else
              ", ".join(str(e) for e in r) if isinstance(r, list) else str(r) for r in ranges]

@@ -62,7 +62,7 @@ The story as the players read it: `player/story.md`.
 |---|---|---|---|---|---|
 | `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `lab` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
-| `exporter` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
 
@@ -130,7 +130,7 @@ Data, restored from `data/lab.sql`:
 
 #### Node `exporter`
 
-- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
+- **Brick**: `postgres-exporter`, version 0.4.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.
@@ -233,6 +233,12 @@ the expected answer): none.
 ### Tooling expectations
 
 None.
+
+### Monitoring blind on purpose
+
+| Node | Database | Why |
+|---|---|---|
+| `exporter` | `lab` | lab was built without the option monitoring, so the exporter cannot log in (s10) |
 
 ## 7. Starter pack, node files and data
 

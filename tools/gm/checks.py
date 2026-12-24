@@ -233,8 +233,11 @@ class CheckResult:
     def exit_code(self):
         """2 when any errored, else 1 when any is present, else 3 when any
         is too soon, else 0 (W2 item 9: a definite answer outranks an
-        undetermined one)."""
+        undetermined one). A run with no line but `not applicable` judged
+        nothing: 2 (v1.4.1 capture W2 §3.4)."""
         verdicts = [line.verdict for line in self.lines]
+        if verdicts and all(v == "not applicable" for v in verdicts):
+            return ERROR
         if any(v in AS_ERROR for v in verdicts):
             return ERROR
         if any(v in AS_PRESENT for v in verdicts):

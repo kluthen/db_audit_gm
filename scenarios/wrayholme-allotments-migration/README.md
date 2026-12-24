@@ -107,7 +107,7 @@ No knobs.
 
 #### Node `db`
 
-- **Brick**: `postgres`, version 0.9.0, engine 19 (pinned).
+- **Brick**: `postgres`, version 0.9.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The members' system's database server, the old schema, since 2011.
@@ -150,7 +150,7 @@ Data, restored from `data/db.sql`:
 
 #### Node `db-new`
 
-- **Brick**: `postgres`, version 0.9.0, engine 19 (pinned).
+- **Brick**: `postgres`, version 0.9.0 (pinned).
 - **Role**: database. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The new database server, Fenwick Data's new schema installed and empty.

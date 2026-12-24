@@ -60,15 +60,20 @@ B is the form the agreed refusal takes now.
 | `tools/gm/engines.py` | what an engine is: ids, ranges, entries, images; its file read and written | `bricks/*/engines/` |
 | `tools/gm/model.py` | the loader, as today | — |
 | `tools/gm/sources.py` | asks a publisher which release is newest, by kind of source | — |
-| `tools/gm/engineadd.py` | the command: orders resolve, write, build, test, commit | — |
+| `tools/gm/engineadd.py` | the command: orders resolve, write, build, test, commit; undoes them; reports | — |
+| `tools/gm/runner.py` | runs a command, logs it, handles an interruption, keeps a second run out | `local/engine-logs/` |
+| `tools/gm/gitrepo.py` | the repository the version is committed in | — |
+| `tools/gm/images.py` | whether Docker is free; the images a run builds and takes back | — |
 | `tools/brick-test/` | what every brick's test shares; ships on `main` | — |
 | each brick | its recipe, Dockerfile and test | its `additions:` block |
 
-Order: `base` → `engines` → `model` → `fit`, `docker` → `engineadd`;
-`sources` needs only `base`, and only `engineadd` calls it. Every call
+Order: `base` → `engines` → `model` → `fit`, `docker` → `images` →
+`engineadd`; `sources`, `runner` and `gitrepo` need only `base`, and only
+`engineadd` calls them and `images`. Every call
 goes down, so no interface is needed. Two committed checks hold this: one
-on the imports, one refusing a brick's id or a product's name in
-`engineadd.py` or `sources.py`.
+on the imports, one refusing a brick's id or a product's name in the
+command's five modules: `engineadd.py`, `runner.py`, `gitrepo.py`,
+`images.py`, `sources.py`.
 
 ## 3. A version in the brick
 
@@ -412,8 +417,10 @@ splitting the rest is no part of this goal.
 found 8.4 and 9.7 from such a block, with their packages and ends of
 life, no code changed. Everything else MySQL needs (v1.6, section 5) is
 its own work. **A tool tied to it** (`mysql-exporter`) adds `reads:
-{mysql: ">=8.4"}` and one branch in `monitor_targets`, as each monitoring
-tool has today.
+{mysql: ">=8.4"}`, one branch in `monitor_targets` with its line in
+`MONITOR_SEEDS`, and one entry in `WAYS` (`monitoring.py`), what the
+hand-over check reads as its data, as each monitoring tool has today. A
+test keeps the two tables on the same bricks.
 
 **v1.5's PostgreSQL 18** is an addition whose shared Dockerfile also
 gains TimescaleDB's packages, so that one raises the brick's version. If

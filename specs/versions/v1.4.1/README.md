@@ -7,7 +7,7 @@ branch `v1.4.1-spec` and merged into `dev` on 2026-12-23. v1.4 is released
 as released the same day, at `59ed2913` (D948), which cleared G1. Wave 1
 started that day, its capture recorded (D949–D951).
 
-**Register IDs**: D915, D918–D938, D948–D956, O386–O398, O402; none was
+**Register IDs**: D915, D918–D938, D948–D970, O386–O398, O402; none was
 renumbered at the merge.
 
 ## The goal (the owner, D924)
@@ -34,15 +34,12 @@ D919's was then replaced by D929.
 | The architect's ten, D930 | "otherwise i agree with your propositions." | [design.md](design.md), "Agreed" |
 | The master spec, D933, D934, D935 | "agreed with your recomendations. i approve the specs (but i expect that when we add mysql or other tools, they'll be added to the engine add acceptable list)" | Approved, 19 pinned; a new brick for an outside tool comes with its recipe |
 | The build plan, D937; O398, D938 | "approved. we don't quite write code here, it's mostly documents" | Approved with D936's six precisions; no written coding rules |
+| O402, D970 | "it's okay for the G5 i accept the 40 min aging for this run." | The gate's play (G5) stays fake-aged, about 40 minutes in all, for this run only |
 
 ## What waits for the owner
 
-**O402**, before wave 4's gate: the gate's play (G5) is asked to be
-fake-aged and under thirty minutes, and v1.4's two fake-aged setups alone
-took thirty and a half. Recommended: play it without fake aging.
-
-Wave 1 of the [build plan](build-plan.md#waves) is being built; the
-[wave log](wave-log.md) says where it stands.
+**[G4](build-plan.md#gates)**, the owner's stop: wave 1 is merged and
+wave 2 is gated. The [wave log](wave-log.md) says where it stands.
 
 O395 and O396 are deferred to later versions.
 

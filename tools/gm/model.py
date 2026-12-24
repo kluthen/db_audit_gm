@@ -672,9 +672,26 @@ def check_brick_dir(brick_dir, label_base=None):
     _check_mounted(data, brick_dir, base, label, out)
     _check_receives(data.get("receives"), label, out)
     _check_brick_v03(data, label, out)
+    _check_option_ranges(data, label, out)
     _check_brick_base(data, label, out)
     _check_brick_engines(data, brick_dir, base, label, out)
     return out
+
+
+def _check_option_ranges(data, label, out):
+    """options[].engines, a range, and options[].pairs, a boolean, both
+    optional (v1.4.1 capture W2 §3.1)."""
+    options = data.get("options")
+    for i, option in enumerate(options if isinstance(options, list) else []):
+        if not isinstance(option, dict):
+            continue
+        at = f"{label}: options[{option.get('name', i)}]"
+        if "engines" in option:
+            problem = engine_range_problem(option["engines"])
+            if problem:
+                out.append(f"{at}.engines: {problem}")
+        if "pairs" in option and not isinstance(option["pairs"], bool):
+            out.append(f"{at}.pairs: {option['pairs']!r} is not true or false")
 
 
 def _check_brick_v03(data, label, out):
@@ -1177,6 +1194,16 @@ def _check_applies_to_versions(applies_to, label, out):
             if problem:
                 out.append(f"{label}: applies_to.bricks[{_item_label(entry, i)}].engines: "
                            f"{problem}")
+        if isinstance(entry, dict) and "to" in entry:
+            at = f"{label}: applies_to.bricks[{_item_label(entry, i)}].to"
+            to = entry["to"]
+            if not (isinstance(to, dict) and set(to) == {"id", "engines"}
+                    and isinstance(to["id"], str)):
+                out.append(f"{at}: not {{id, engines}}")
+                continue
+            problem = engine_range_problem(to["engines"])
+            if problem:
+                out.append(f"{at}.engines: {problem}")
 
 
 def _resolution_kinds(fault_data):
@@ -1211,6 +1238,22 @@ def find_definition(kind, ref_id, ref_version, scenario_dir, catalog_root):
         return Definition(kind, ref_id, found, directory, data, source, engine), None, missing
     return None, (f"{kind} {ref_id} not found (looked in {folder}/{ref_id}/ of the "
                   f"scenario, then of the catalog)"), []
+
+
+def find_brick(brick_id, catalog_root=REPO_ROOT):
+    """(Definition, missing items) of a catalog brick by its id alone, at the
+    version its brick.yaml has; GmError when no Definition comes back."""
+    try:
+        data = yaml.safe_load((Path(catalog_root) / "bricks" / brick_id / "brick.yaml")
+                              .read_text(encoding="utf-8"))
+        version = str(data["version"])
+    except (OSError, ValueError, yaml.YAMLError, KeyError, TypeError) as exc:
+        raise GmError(f"bricks/{brick_id}/brick.yaml unreadable: {exc}") from None
+    found, problem, missing = find_definition("brick", brick_id, version, catalog_root,
+                                              catalog_root)
+    if found is None:
+        raise GmError(problem or "; ".join(str(m) for m in missing))
+    return found, missing
 
 
 def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
@@ -1267,6 +1310,7 @@ def check_scenario(scenario_dir, catalog_root=REPO_ROOT,
     _check_issues(data, nodes, bricks, faults, expectation_ids(answer_key), out,
                   false_alarm_ids(answer_key), change_issue_ids(answer_key))
     _check_v12(data, nodes, bricks, answer_key, sdir, out)
+    _check_fault_targets(data, faults, bricks, answer_key, out)
     _check_panel_page(data, faults, sdir, out)
     _check_designed_for(data, nodes, out)
     _check_customer_timezone(nodes, scheduled, sdir, out)
@@ -4882,6 +4926,28 @@ def brick_options(brick_data):
         if isinstance(options, list) else []
 
 
+def _node_engines(brick):
+    """A node's versions: its engine, and on a pair node the pair's (v1.4.1
+    master spec 8)."""
+    return [brick.engine] if brick.pair is None else [brick.engine, brick.pair]
+
+
+def _in_range(brick, spec):
+    """Whether every version of a node is in a range."""
+    return all(engine_in_range(engine, spec) for engine in _node_engines(brick))
+
+
+def _runs(brick):
+    """How a refusal names a node's versions."""
+    if brick.pair is None:
+        return f"engine {brick.engine}"
+    return f"the pair image {brick.engine}-{brick.pair}"
+
+
+def _range_text(spec):
+    return ", ".join(map(str, spec)) if isinstance(spec, list) else str(spec)
+
+
 def _check_node_options(node, brick, p, out):
     """options: a non-empty list of unique names the brick declares (W1 item 2)."""
     label = "scenario.yaml"
@@ -4903,17 +4969,30 @@ def _check_node_options(node, brick, p, out):
             out.append(f"{label}: {p}.options: {option} is not an option of brick {brick.id} "
                        f"{brick.version} ({offers}; brick.yaml options:, master spec 6.5)")
             continue
-        engines = OPTION_ENGINES.get((brick.id, option))
-        if engines is None:
-            continue
-        pair = getattr(brick, "pair", None)
-        if pair:
-            out.append(f"{label}: {p}.options: {option} runs on engine {' or '.join(engines)} "
-                       f"only (master spec 5.2), but the node runs the pair image "
-                       f"{brick.engine}-{pair}")
-        elif brick.engine not in engines:
-            out.append(f"{label}: {p}.options: {option} runs on engine {' or '.join(engines)} "
-                       f"only (master spec 5.2), but the node runs engine {brick.engine}")
+        _check_option_range(brick, option, f"{label}: {p}.options: ", out)
+
+
+def _check_option_range(brick, option, at, out):
+    """A node's option against the brick's versions (v1.4.1 capture W2 §3.1):
+    brick.yaml's `engines` and `pairs`, else the loader's table."""
+    declared = next(o for o in brick.data["options"]
+                    if isinstance(o, dict) and o.get("name") == option)
+    if brick.pair is not None and declared.get("pairs") is False:
+        out.append(f"{at}{option} is not in an upgrade image (brick.yaml options: pairs: "
+                   f"false), and the node runs {_runs(brick)}")
+        return
+    if "engines" in declared:
+        spec = declared["engines"]
+        if engine_range_problem(spec) is None and not _in_range(brick, spec):
+            out.append(f"{at}{option} runs on engines {_range_text(spec)} only (brick.yaml "
+                       f"options:), but the node runs {_runs(brick)}")
+        return
+    engines = OPTION_ENGINES.get((brick.id, option))
+    if engines is None:
+        return
+    if brick.pair is not None or brick.engine not in engines:
+        out.append(f"{at}{option} runs on engine {' or '.join(engines)} only (master spec 5.2), "
+                   f"but the node runs {_runs(brick)}")
 
 
 def _check_fault_options(data, label, out):
@@ -5255,12 +5334,13 @@ def _uri_host(value):
     return re.split(r"[:/?]", text, 1)[0]
 
 
-def monitor_targets(node, brick, sdir):
-    """The hosts a monitoring node's seed reads (W2 items 1 and 5):
-    postgres-exporter's exporter.conf DATA_SOURCE_URI, pgwatch's sources.yaml
-    (each entry with is_enabled: true, its conn_str, the URI form only;
-    pgwatch 6.1.0 watches no other entry), health-check's
-    health.yaml (instances[].host). [] for any other brick."""
+def monitor_sources(node, brick, sdir):
+    """(label, host) of each source a monitoring node's seed reads (W2 items
+    1 and 5; v1.4.1 capture W2 §3.3): postgres-exporter's exporter.conf
+    DATA_SOURCE_URI, labelled by its host; pgwatch's sources.yaml (each entry
+    with is_enabled: true, its conn_str, the URI form only; pgwatch 6.1.0
+    watches no other entry), labelled by its name; health-check's health.yaml
+    (instances[].host), labelled by its name. [] for any other brick."""
     fname = MONITOR_SEEDS.get(brick.id)
     if fname is None:
         return []
@@ -5272,21 +5352,113 @@ def monitor_targets(node, brick, sdir):
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             return []
-        hosts = []
+        sources = []
         for line in text.splitlines():
             key, sep, value = line.strip().partition("=")
             if sep and key.strip() == "DATA_SOURCE_URI" and value.strip():
-                hosts.append(_uri_host(value))
-        return hosts
+                sources.append((_uri_host(value), _uri_host(value)))
+        return sources
     content = _seed_yaml(node, sdir, fname)
     if brick.id == "pgwatch":
         entries = content if isinstance(content, list) else []
-        return [_uri_host(e["conn_str"]) for e in entries
-                if isinstance(e, dict) and e.get("is_enabled") is True
-                and isinstance(e.get("conn_str"), str) and "://" in e["conn_str"]]
-    instances = _dict(content).get("instances")
-    return [i["host"] for i in instances if isinstance(i, dict) and isinstance(i.get("host"), str)] \
-        if isinstance(instances, list) else []
+        named = [(e, _uri_host(e["conn_str"])) for e in entries
+                 if isinstance(e, dict) and e.get("is_enabled") is True
+                 and isinstance(e.get("conn_str"), str) and "://" in e["conn_str"]]
+    else:
+        instances = _dict(content).get("instances")
+        named = [(i, i["host"]) for i in instances
+                 if isinstance(i, dict) and isinstance(i.get("host"), str)] \
+            if isinstance(instances, list) else []
+    return [(str(entry.get("name") or host), host) for entry, host in named]
+
+
+def monitor_targets(node, brick, sdir):
+    """The hosts a monitoring node's seed reads (`monitor_sources`')."""
+    return [host for _, host in monitor_sources(node, brick, sdir)]
+
+
+def _reads_all(entry, product, versions):
+    """Whether a tool's version reads each of a product's versions; None when
+    it declares no `reads`."""
+    reads = _dict(entry).get("reads")
+    if not isinstance(reads, dict):
+        return None
+    return product in reads and all(engine_in_range(v, reads[product]) for v in versions)
+
+
+def _check_tool_reads(tool, name, rel, host, target, out):
+    """The tool's engine entry's `reads` against the versions of a node it
+    reads (v1.4.1 capture W2 §3.3); an entry without `reads` is not judged."""
+    product = _dict(target.data.get("technology")).get("name")
+    versions = [v for v in _node_engines(target) if v is not None]
+    if not versions or _reads_all(tool.engine_entry, product, versions) is not False:
+        return
+    spec = tool.engine_entry["reads"].get(product)
+    what = f"no {product}" if spec is None else f"{product} {_range_text(spec)} only"
+    runs = " and ".join(versions)
+    if len(versions) > 1:
+        runs += " (an upgrade node: both must be read)"
+    able = [eid for eid, entry in brick_engines(tool.data).items()
+            if _reads_all(entry, product, versions)]
+    end = f"{tool.id} {', '.join(able)} {'reads' if len(able) == 1 else 'read'} " \
+          f"{'it' if len(versions) == 1 else 'them'}" \
+        if able else f"no version of {tool.id} here does"
+    out.append(f"{rel}: node {name} runs {tool.id} {tool.engine}, which reads {what}, and {host} "
+               f"runs {product} {runs}; {end}")
+
+
+def _monitoring_gaps(data, faults):
+    """node -> (instance id, fault id) of each instance planting the absence
+    of option monitoring on it."""
+    return {i.get("node"): (i["id"], faults[i["id"]].id)
+            for i in data.get("fault_instances") or []
+            if isinstance(i, dict) and i.get("id") in faults
+            and faults[i["id"]].data.get("option_absent") == MONITORING_OPTION}
+
+
+BLIND_KEYS = ("node", "database", "why")
+
+
+def _check_blind_monitoring(data, nodes, bricks, faults, answer_key, sdir, out):
+    """The answer key's blind_monitoring: (v1.4.1 capture W2 §3.5, spec
+    D959): each entry a monitoring node, a database it reads and why; one for
+    each source a planted absence of option monitoring leaves without data."""
+    if not isinstance(answer_key, dict):
+        return
+    label = "gm/answer-key.yaml: blind_monitoring"
+    by_name = {n.get("name"): n for n in nodes}
+    reads = {name: list(dict.fromkeys(monitor_targets(node, bricks[name], sdir)))
+             for name, node in by_name.items()
+             if name in bricks and bricks[name].id in MONITOR_SEEDS}
+    entries = answer_key.get("blind_monitoring", [])
+    if not isinstance(entries, list):
+        out.append(f"{label}: not a list of {{{', '.join(BLIND_KEYS)}}}")
+        entries = []
+    declared = set()
+    for i, entry in enumerate(entries):
+        at = f"{label}[{i}]"
+        if not (isinstance(entry, dict) and set(entry) == set(BLIND_KEYS)):
+            out.append(f"{at}: not exactly {{{', '.join(BLIND_KEYS)}}}")
+            continue
+        node, database, why = (entry[k] for k in BLIND_KEYS)
+        if not (isinstance(why, str) and why.strip()):
+            out.append(f"{at}.why: {why!r} is not a sentence saying why it reads nothing")
+        if not (isinstance(node, str) and node in reads):
+            out.append(f"{at}.node: {node} is not a monitoring node")
+        elif database not in reads[node]:
+            out.append(f"{at}.database: {database} is not a database {node} reads "
+                       f"({', '.join(reads[node]) or 'none'})")
+        elif (node, database) in declared:
+            out.append(f"{at}: node {node} on {database} is written twice")
+        else:
+            declared.add((node, database))
+    gaps = _monitoring_gaps(data, faults)
+    for name, hosts in reads.items():
+        for host in hosts:
+            cause = gaps.get(host) or gaps.get(_dict(by_name.get(host)).get("standby_of"))
+            if cause and (name, host) not in declared:
+                out.append(f"{label}: no entry for node {name} on {host}: fault instance "
+                           f"{cause[0]} ({cause[1]}) leaves its login without a role")
 
 
 def _check_monitors(data, nodes, bricks, faults, third, sdir, out):
@@ -5295,9 +5467,7 @@ def _check_monitors(data, nodes, bricks, faults, third, sdir, out):
     absence has that node as its node; a third party's node is never a
     target (master spec 7.1 item 3, 7.4; W2 item 1)."""
     by_name = {n.get("name"): n for n in nodes}
-    gaps = {i.get("node") for i in data.get("fault_instances") or []
-            if isinstance(i, dict) and i.get("id") in faults
-            and faults[i["id"]].data.get("option_absent") == MONITORING_OPTION}
+    gaps = _monitoring_gaps(data, faults)
     for node in nodes:
         name = node.get("name")
         brick = bricks.get(name)
@@ -5313,6 +5483,8 @@ def _check_monitors(data, nodes, bricks, faults, third, sdir, out):
                            "node: the partners' nodes are never monitored (master spec 7.4)")
                 continue
             tbrick = bricks.get(host)
+            if tbrick is not None:
+                _check_tool_reads(brick, name, rel, host, tbrick, out)
             if tbrick is None or tbrick.id != POSTGRES_BRICK:
                 continue
             checked = [host]
@@ -6179,6 +6351,7 @@ def _check_v05(data, nodes, bricks, faults, answer_key, third, apis, http, sdir,
     """v0.5's scenario checks beyond the node's own (build plan chunk 6)."""
     _check_standbys(nodes, bricks, sdir, out)
     _check_monitors(data, nodes, bricks, faults, third, sdir, out)
+    _check_blind_monitoring(data, nodes, bricks, faults, answer_key, sdir, out)
     _check_fault_instance_options(data, nodes, bricks, faults, out)
     _check_api_nodes(nodes, bricks, third, apis, http, sdir, out)
     _check_partner_access(data, nodes, bricks, faults, answer_key, third, apis, sdir, out)
@@ -9308,6 +9481,51 @@ Scenario.scheduled = property(lambda self: scheduled_deliveries(self.data),
                               doc="scheduled: as loaded (capture W1 §5.1)")
 
 
+def _check_fault_targets(data, faults, bricks, answer_key, out):
+    """applies_to.bricks[].to (v1.4.1 capture W2 §3.2): an instance whose
+    fault has it on the entry fitting its node needs a change from that node
+    to that brick, every target in range; `answer_key`'s changes are
+    `_check_changes`'."""
+    if not isinstance(answer_key, dict):
+        return
+    for inst in _list(data.get("fault_instances")):
+        if not isinstance(inst, dict) or inst.get("id") not in faults:
+            continue
+        fault, node = faults[inst["id"]], inst.get("node")
+        brick = bricks.get(node)
+        if brick is None:
+            continue
+        applies = _dict(fault.data.get("applies_to")).get("bricks")
+        fitting = [a for a in _list(applies)
+                   if isinstance(a, dict) and a.get("id") == brick.id
+                   and brick.version in map(str, _list(a.get("versions")))
+                   and engine_in_range(brick.engine, a.get("engines"))]
+        problems = [_target_problem(a.get("to"), node, bricks, answer_key) for a in fitting]
+        if problems and all(problems):
+            out.append(f"scenario.yaml: fault_instances[{inst['id']}].node: {node}: fault "
+                       f"{fault.id} needs a change from this node to {problems[0]}")
+
+
+def _target_problem(to, node, bricks, answer_key):
+    """The end of a refusal when a fault's `to` is not met from a node, or None."""
+    if not (isinstance(to, dict) and set(to) == {"id", "engines"}):
+        return None                      # absent, or reported with the fault definition
+    needs = f"{to['id']} on engines {_range_text(to['engines'])}, and "
+    changes = [c for c in _list(answer_key.get("changes"))
+               if isinstance(c, dict) and _dict(c.get("from")).get("node") == node
+               and _dict(c.get("to")).get("engine")]
+    if not changes:
+        return needs + "the answer key has none from it"
+    for change in changes:
+        target, engine = change["to"]["node"], change["to"]["engine"]
+        brick = bricks.get(target)
+        if brick is None:
+            continue                     # reported with the change
+        if brick.id != to["id"] or not engine_in_range(engine, to["engines"]):
+            return needs + f"change {change['id']} goes to {target}, {brick.id} {engine}"
+    return None
+
+
 def _check_v12(data, nodes, bricks, answer_key, sdir, out):
     """v1.2's scenario checks: the panel (through panelspec), the answer
     key's panel: and changes:, normalised in place (capture W1 §4),
@@ -9559,6 +9777,49 @@ def _check_constraints(value, by_name, p, out):
     return result
 
 
+def check_versions(change, check, bricks):
+    """The versions a change check is judged on (v1.4.1 capture W2 §3.4), for
+    the loader and `changes.py`: on the change's to.node, to.engine; on its
+    from.node, from.engine; both on an in-place upgrade's one node; on
+    another node, its engine and pair. The node is the check's `on`, else
+    to.node."""
+    frm, to = _dict(change.get("from")), _dict(change.get("to"))
+    node = check.get("on") or to.get("node")
+    ends = [end.get("engine") for end in (frm, to) if end.get("node") == node]
+    if ends:
+        return list(dict.fromkeys(ends))
+    brick = bricks.get(node)
+    return _node_engines(brick) if brick is not None else []
+
+
+def check_applies(change, check, bricks):
+    """Whether a change check runs: every version it is judged on is in its
+    `engines` (absent: every version)."""
+    return all(engine_in_range(v, check.get("engines"))
+               for v in check_versions(change, check, bricks))
+
+
+def not_applicable_text(change, check, bricks):
+    """`engines >=15; this is 13 and 19`: why a check does not apply."""
+    versions = " and ".join(map(str, check_versions(change, check, bricks)))
+    return f"engines {_range_text(check['engines'])}; this is {versions}"
+
+
+def _check_applicable(change, bricks, label, out):
+    """A change with checks has one that applies, or it could not be judged."""
+    checks = [c for c in change["end_state"] if isinstance(c, dict)]
+    if not checks or any(c.get("engines") is not None
+                         and engine_range_problem(c["engines"]) for c in checks):
+        return
+    if any(None in check_versions(change, c, bricks) or check_applies(change, c, bricks)
+           for c in checks):
+        return
+    why = "; ".join(f"{c.get('script')}: "
+                    + not_applicable_text(change, c, bricks).replace("; ", ", ") for c in checks)
+    out.append(f"{label}: changes[{change['id']}].end_state: no check applies to this change "
+               f"({why}): it could not be judged")
+
+
 def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
     """The answer key's changes: (master spec 7.1; capture W1 §4): each
     names an issue expecting change, or propose for a plan-only change;
@@ -9640,6 +9901,10 @@ def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
             # the check's own expectation, read by its script (v1.3 capture W2 §2.10)
             if "expect" in check and not isinstance(check["expect"], dict):
                 out.append(f"{cp}.expect: not a mapping")
+            if "engines" in check:
+                problem = engine_range_problem(check["engines"])
+                if problem:
+                    out.append(f"{cp}.engines: {problem}")
         panel_path = change.get("panel_path", [])
         if not isinstance(panel_path, list):
             out.append(f"{p}.panel_path: not a list of button ids")
@@ -9673,6 +9938,8 @@ def _check_changes(value, data, by_name, bricks, buttons, sdir, out):
             "end_state": list(end_state), "panel_path": list(panel_path),
             "deliverables": list(deliverables), "acceptable": acceptable,
             "egress": egress, "direction": direction})
+        if not plan_only and ends["from"] and ends["to"]:
+            _check_applicable(result[-1], bricks, label, out)
     return result
 
 

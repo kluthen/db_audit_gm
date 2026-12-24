@@ -821,6 +821,16 @@ toward the fault cap or the score:
 |---|---|---|---|---|---|
 | `<tooling_expectations[].id>` | <need> | <expected> | <acceptable> | <issue ids, or none> | <notes, or none> |
 
+<!-- if: blind_monitoring is present (v1.4.1, spec D959): the whole
+     subsection is left out otherwise. from: blind_monitoring in
+     gm/answer-key.yaml, one row per entry, in YAML order. -->
+### Monitoring blind on purpose
+
+| Node | Database | Why |
+|---|---|---|
+| `<blind_monitoring[].node>` | `<database>` | <why> |
+<!-- end if -->
+
 <!-- if: false_alarms (v0.5, spec D459). from: false_alarms in
      gm/answer-key.yaml, one block per entry, in YAML order: an issue with
      no fault behind it (its covers is []), expecting report. No fault

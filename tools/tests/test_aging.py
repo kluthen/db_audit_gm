@@ -719,7 +719,7 @@ class TestExecQuoting(unittest.TestCase):
 
 import json  # noqa: E402
 
-from tools.gm import state  # noqa: E402
+from tools.gm import monitoring, state  # noqa: E402
 from tools.tests import FakeDocker  # noqa: E402
 from tools.tests.test_inject import DeployedGame  # noqa: E402
 
@@ -1011,6 +1011,35 @@ class TestEarlyAndHandOverChecks(AgingGame):
     def setUp(self):
         super().setUp()
         self.start()
+
+    def test_the_hand_over_check_alone_asks_the_monitoring_tools(self):
+        """v1.4.1 capture W2 §4.3: after the sealed checks and before the
+        schedulers, also when one of them failed; its failure exits 1, not
+        3, though the only other is too soon."""
+        self.replies[CHECKS["f3"]] = (3, "remaining=600 the job has not run since\n", "")
+        self.inject_at("now")
+        found = monitoring.Monitoring(
+            records=[{"node": "exporter", "passed": False}],
+            lines=["exporter: postgres-exporter has NO data from db: only pg_up 0, in 30 s"],
+            failures=["exporter: postgres-exporter collects nothing from db: only pg_up 0"])
+        with mock.patch.object(monitoring, "check", return_value=found) as asked:
+            early = self.check(aging.EARLY_CHECK)
+            self.assertEqual(asked.call_count, 0)
+            run = self.check(aging.HANDOVER_CHECK)
+        self.assertEqual(asked.call_count, 1)
+        self.assertNotIn("monitoring", self.st()["early_check"]["result"])
+        self.assertEqual(early.exit_code, 0, early.text())
+        self.assertEqual(run.exit_code, 1, run.text())
+        record = self.st()["handover_checks"][-1]
+        self.assertEqual(record["monitoring"], found.records)
+        self.assertIn(found.failures[0], record["failures"])
+        at_line = run.lines.index(found.lines[0])
+        self.assertTrue(run.lines[at_line - 1].startswith("f3 "), run.lines)
+        self.assertTrue(run.lines[at_line + 1].startswith("producer: scheduler"), run.lines)
+
+    def test_no_monitoring_record_without_a_monitoring_node(self):
+        self.check(aging.HANDOVER_CHECK)
+        self.assertNotIn("monitoring", self.st()["handover_checks"][-1])
 
     def test_the_early_check_passes_and_records(self):
         run = self.check(aging.EARLY_CHECK)

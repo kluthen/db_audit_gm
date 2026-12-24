@@ -343,3 +343,83 @@ Take the next number from `doc-ids`; no ID is reused.
   argument may not take a name `gmctl engine show` or the test kit uses,
   since the tests evaluate `show`'s output. Now in:
   [interfaces.md](versions/v1.4.1/interfaces.md#w1-3--one-file-per-version-the-recipe-the-pin-chunk-4).
+- **D957 (2026-12-23, spec-writer, on the driver's behalf): how `gmctl
+  engine` leaves a repository.** It works on the branch it will commit to,
+  and a refusal or a failure puts back the branch as well as the file. Its
+  commit skips the user's hooks: one could add a file, or fail after a long
+  test. `test` commits only when the file does not already name this brick
+  version, and a failed one leaves the file as it was. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w2-1--the-command-chunk-5).
+- **D958 (2026-12-23, spec-writer): a recipe may state `reads` and
+  `note`.** No publisher tells which databases a tool's version reads, and
+  the command may name no product, so the brick says both. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#13-two-keys-more-in-the-recipe).
+- **D959 (2026-12-23, spec-writer): a tool blind on purpose is declared in
+  the answer key's `blind_monitoring`,** one entry a tool and database. The
+  loader refuses a missing one where a fault leaves the monitoring role
+  out, so that it is found when the scenario is written and not after its
+  aging. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#35-a-tool-blind-on-purpose).
+- **D960 (2026-12-23, spec-writer): what counts as a tool's data at the
+  hand-over,** read on the three tools with a refused and an accepted
+  login. Readings over ten minutes old do not count: pgwatch and the
+  health page keep what they last had of a lost database. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#41-what-counts-as-data).
+- **D961 (2026-12-23, spec-writer): on an upgrade node, a fault's or a
+  domain's range is judged on the version handed over alone;** an option,
+  a tool's `reads` and a change check count both versions. Counting both
+  for faults would refuse a legacy fault on the server due for upgrade.
+  Now in: [ranges.md](versions/v1.4.1/ranges.md#where-the-field-goes) and
+  [interfaces.md](versions/v1.4.1/interfaces.md#w2-3--ranges-in-the-loader-chunk-7).
+- **D962 (2026-12-23, spec-writer): `gmctl engine add` leaves
+  `bricks/CATALOGUE.md` alone; whoever completes the version on `dev`
+  regenerates it in a second commit,** as the approved spec has it. The
+  stale test on the one-file commit is the reminder, and two requests
+  never conflict on a generated file. In a copy of the game nobody
+  regenerates it: `gmctl engine list` gives the versions. Now in:
+  [master spec](versions/v1.4.1/master-spec.md#63-we-complete-it) and
+  [interfaces.md](versions/v1.4.1/interfaces.md#17-the-commit).
+- **D963 (2026-12-23, spec-writer): chunk 5's choices confirmed where
+  capture W2 was silent,** and its refusal 11 corrected: `gmctl deploy`
+  labels a game's configs and secrets, never its services. A raised brick's
+  pair by release is renewed by `--upgrade-to`, as `publish.py` says, so
+  chunk 12 builds that. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#14-add-what-is-refused-first).
+- **D964 (2026-12-23, spec-writer): replacing a release keeps the
+  recorded end of life when the publisher gives no date.** A silent third
+  party must not erase a known date; a new file still gets null. Chunk 12
+  builds it, before any release. A run killed between two steps needs
+  nothing: its file is refused and replaced. Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#16-the-steps).
+- **D965 (2026-12-23, spec-writer, on the architect's verdict):
+  `engineadd.py` is split before chunk 6 runs it:** the runner, git and the
+  images leave it, in an inserted chunk 17, a pure move. It holds four
+  responsibilities in 1,079 lines; G4's proof should run the code that
+  ships, and chunk 12 should not mix a move with a feature. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-17--the-commands-modules-the-runner-git-the-images)
+  and [design](versions/v1.4.1/design.md#components).
+- **D966 (2026-12-24, spec-writer, on the architect's wave 2 review): the
+  brick tests' kit gives the database version read and a seed fit for it.**
+  The tools' tests could not run on 13, and `postgres` and the exporter had
+  each found an answer of their own. Chunk 10 writes it, not 9: 9 would
+  make a chain of three, 9 to 10 to 11. Chunk 11 removes the two others.
+  Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w3-3--the-database-a-test-runs-on-chunk-10).
+- **D967 (2026-12-24, spec-writer, on the architect's wave 2 review):
+  chunk 10 proves pgwatch 4.2 on its own branch, without
+  `engine-add-test.sh`.** The only scenario with pgwatch has generated
+  handouts, which the script cannot use; 4.2 is kept, so its real commits
+  show what the trial would. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-10--pgwatch-and-42-for-postgresql-13).
+- **D969 (2026-12-24, spec-writer, on the architect's wave 2 review): in
+  chunk 12, the report leaves `engineadd.py` for `enginereport.py` before
+  the pair's kind is written,** the file being at 745 of its 800 lines; and
+  the pair's kind also states its undo, its proof, its test's environment
+  and its scenario line: two of them would fail silently, one deleting
+  15's file. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-12--in-place-upgrades-between-added-versions).
+- **D970 (2026-12-24, the owner; closes O402): G5 stays fake-aged, about
+  40 minutes in all, for this run:** option (b), the thirty-minute limit
+  counting from the hand-over. "it's okay for the G5 i accept the 40 min
+  aging for this run." It sets no rule for later versions. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#gates).

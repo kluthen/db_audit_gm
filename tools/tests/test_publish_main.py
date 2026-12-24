@@ -366,6 +366,37 @@ class FormatTest(PublishTest):
                             "ImportError: broken loader")
 
 
+class EnginesTest(PublishTest):
+    """v1.4.1 capture W2 §1.11."""
+
+    def engines(self, **files):
+        self.write("bricks/pg/brick.yaml", "id: pg\nversion: 0.11.0\n")
+        for name, text in files.items():
+            self.write(f"bricks/pg/engines/{name.strip('_').replace('_', '-')}.yaml", text)
+        self.commit()
+        return self.check()
+
+    def test_a_version_by_release_names_the_bricks_version(self):
+        old = 'proven: {by: release, brick: "0.10.0", date: 2026-12-23}\n'
+        now = old.replace("0.10.0", "0.11.0")
+        self.assertEqual(self.engines(_19=now, _13_19=now).returncode, 0)
+        proc = self.engines(_19=old, _13_19=old)
+        text = "proven by a release on brick 0.10.0, and the brick is now 0.11.0; gmctl engine"
+        self.assert_refused(
+            proc, f"engines: bricks/pg/engines/19.yaml: {text} test pg 19",
+            f"engines: bricks/pg/engines/13-19.yaml: {text} add pg 13 --upgrade-to 19")
+        self.assertEqual(len(self.findings(proc)), 2)
+
+    def test_an_addition_may_be_published_as_one(self):
+        old = 'proven: {by: addition, brick: "0.10.0", date: 2026-12-23}\n'
+        self.assertEqual(self.engines(_15=old, _16="engine: '16'\n").returncode, 0)
+
+    def test_a_file_that_cannot_be_read(self):
+        proc = self.engines(_15="engine: [")
+        self.assertEqual(len(self.findings(proc, "engines")), 1, proc.stdout)
+        self.assertIn("engines: bricks/pg/engines/15.yaml: cannot be read: ", proc.stdout)
+
+
 class FromRevTest(PublishTest):
     def test_from_checks_the_named_commit(self):
         old = self.ref("HEAD")

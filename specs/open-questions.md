@@ -415,19 +415,12 @@ after the release (D839).
 Raised 2026-12-21 by the first draft
 ([versions/v1.4.1/](versions/v1.4.1/README.md), D915). The owner
 answered O386 to O394 (D918 to D930), O397 (D934) and O398 (D938), and
-approved the master spec (D933) and the build plan (D937). O402 is open;
-the rest is deferred.
+approved the master spec (D933), the build plan (D937) and G5's length
+(O402, D970). The rest is deferred.
 
-- **O402** (v1.4.1, the owner, before wave 4's gate; raised 2026-12-23 by
-  the build plan's re-read) — G5, the game master's own run on 15 and 17,
-  is planned fake-aged and under thirty minutes. v1.4's two fake-aged
-  setups took 30 min 30 s and 30 min 37 s before anything was judged.
-  (a) Recommended: play G5 without fake aging, on faults that need no
-  history; the thirty minutes then cover setup to teardown, as the
-  definition of done (item 2) asks, and chunk 14 proves fake aging on 15
-  and 17. (b) Keep it fake-aged, about 40 minutes in all, the limit then
-  counting from the hand-over. Blocks G5 alone. Refs:
-  [build plan](versions/v1.4.1/build-plan.md#gates).
+- **O402** (closed by D970, 2026-12-24) — Is G5, the game master's own run
+  on 15 and 17, played without fake aging to fit thirty minutes? No:
+  option (b), fake-aged, about 40 minutes in all, for this run.
 - **O397** (closed by D934, 2026-12-22) — Is PostgreSQL 19 pinned to an
   exact release? Yes.
 - **O398** (closed by D938, 2026-12-22) — Does the project adopt written

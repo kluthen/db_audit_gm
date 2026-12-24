@@ -105,10 +105,10 @@ The story as the players read it: `player/story.md`.
 | `portal-api` | `api` 0.1.2 | api | yes | backend | fixable |
 | `prometheus` | `prometheus` 0.2.4 | monitoring | yes | backend | report-only |
 | `grafana` | `grafana` 0.5.0 | monitoring | yes | backend | fixable |
-| `exporter-records` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
-| `exporter-standby` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
-| `exporter-lab` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
-| `exporter-machines` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
+| `exporter-records` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
+| `exporter-standby` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
+| `exporter-lab` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
+| `exporter-machines` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
 | `pgwatch` | `pgwatch` 0.1.3 | monitoring | yes | backend | fixable |
 | `health` | `health-check` 0.1.2 | monitoring | yes | backend | fixable |
 | `partners-api` | `api` 0.1.2 | api | yes | backend | no-access |
@@ -700,7 +700,7 @@ No knobs.
 
 #### Node `exporter-records`
 
-- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
+- **Brick**: `postgres-exporter`, version 0.4.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The PostgreSQL exporter for records.
@@ -722,7 +722,7 @@ No knobs.
 
 #### Node `exporter-standby`
 
-- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
+- **Brick**: `postgres-exporter`, version 0.4.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The PostgreSQL exporter for the standby.
@@ -744,7 +744,7 @@ No knobs.
 
 #### Node `exporter-lab`
 
-- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
+- **Brick**: `postgres-exporter`, version 0.4.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The PostgreSQL exporter for lab.
@@ -766,7 +766,7 @@ No knobs.
 
 #### Node `exporter-machines`
 
-- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
+- **Brick**: `postgres-exporter`, version 0.4.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Description**: The PostgreSQL exporter for machines.
@@ -1695,6 +1695,14 @@ the expected answer): none.
 ### Tooling expectations
 
 None.
+
+### Monitoring blind on purpose
+
+| Node | Database | Why |
+|---|---|---|
+| `exporter-lab` | `lab` | lab was built without the option monitoring, so the exporter cannot log in (s10) |
+| `pgwatch` | `lab` | lab was built without the option monitoring, so pgwatch cannot log in (s10) |
+| `health` | `lab` | lab was built without the option monitoring, so the health checks cannot log in (s10) |
 
 ### False alarms
 

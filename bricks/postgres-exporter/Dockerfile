@@ -3,7 +3,8 @@
 # Generic image: no scenario content. The seed file (the database's address,
 # the user, the extra collectors) and the secrets arrive at run time at the
 # fixed paths declared in brick.yaml.
-# Build:  docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
+# Build:  gmctl fit prints the command: the version and its checksum are the
+# arguments of the version's file (engines/<engine>.yaml), none has a default.
 # Architecture: x86_64 only (the s6-overlay and postgres_exporter archives below).
 
 # --- rootfs/, its modes independent of the checkout --------------------------
@@ -20,7 +21,11 @@ RUN chmod -R u=rwX,go=rX /rootfs
 FROM debian:13-slim
 
 ARG S6_OVERLAY_VERSION=3.2.3.2
-ARG PG_EXPORTER_VERSION=0.21.1
+# The version under build, from engines/<ENGINE>.yaml.
+ARG ENGINE
+ARG ENGINE_SOURCE
+ARG PG_EXPORTER_VERSION
+ARG PG_EXPORTER_SHA256
 # zlib1g, named in the install below (v0.6 spec D588): debian:13-slim ships
 # +b1, and DSA-6613-1's fix is in trixie-security
 # only, so naming it upgrades it; the build fails below this floor.
@@ -36,10 +41,12 @@ ADD --checksum=sha256:5379750ed30a84bbd2e2dd74847ba6b5bd29cd0b2e3ea2ec58049b57eb
 ADD --checksum=sha256:e6befcc96a437a3831386ecfc51808c5d3e939dc5fe3c02ae9284599e8aa2408 \
     https://github.com/just-containers/s6-overlay/releases/download/v${S6_OVERLAY_VERSION}/s6-overlay-x86_64.tar.xz /tmp/
 # postgres_exporter, pinned, verified against the release's sha256sums.txt.
-ADD --checksum=sha256:02f316da4e9e409749d6f3b25102d3561cb408023110f3653f6514548926ff0c \
+ADD --checksum=sha256:${PG_EXPORTER_SHA256} \
     https://github.com/prometheus-community/postgres_exporter/releases/download/v${PG_EXPORTER_VERSION}/postgres_exporter-${PG_EXPORTER_VERSION}.linux-amd64.tar.gz /tmp/
 
 RUN set -eux; \
+    case "${PG_EXPORTER_VERSION}" in "${ENGINE}".*) ;; *) echo "PG_EXPORTER_VERSION ${PG_EXPORTER_VERSION}: not a release of ${ENGINE}" >&2; exit 1 ;; esac; \
+    case "${ENGINE_SOURCE}" in github) ;; *) echo "ENGINE_SOURCE ${ENGINE_SOURCE}: only github is built" >&2; exit 1 ;; esac; \
     export DEBIAN_FRONTEND=noninteractive; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
@@ -69,9 +76,13 @@ RUN set -eux; \
         > /usr/local/lib/gm/exporter-collectors; \
     grep -qx stat_statements /usr/local/lib/gm/exporter-collectors; \
     grep -qx database /usr/local/lib/gm/exporter-collectors; \
-    # exporter-conf passes the data source as flags (0.21 deprecates the variables)
-    /usr/local/bin/postgres_exporter --help 2>&1 | grep -q -- '--datasource.uri='; \
-    /usr/local/bin/postgres_exporter --help 2>&1 | grep -q -- '--datasource.pass-file='; \
+    # how exporter-conf passes the data source: the flags when the program has
+    # both (0.21 deprecates the variables), else the variables (0.20)
+    help="$(/usr/local/bin/postgres_exporter --help 2>&1)"; \
+    form=variables; \
+    if printf '%s\n' "$help" | grep -q -- '--datasource.uri=' \
+       && printf '%s\n' "$help" | grep -q -- '--datasource.pass-file='; then form=flags; fi; \
+    echo "$form" > /usr/local/lib/gm/exporter-datasource; \
     # exporter-conf's FUNCTION_STATS=on passes queries-functions.yaml as the
     # custom-query file (v1.4 capture W1 1.5); a release that drops the flag
     # fails the build, and the carrier is then a plan revision
@@ -116,6 +127,7 @@ RUN set -eux; \
         /etc/s6-overlay/s6-rc.d/postgres-exporter/run /etc/s6-overlay/s6-rc.d/postgres-exporter/finish \
         /etc/s6-overlay/s6-rc.d/sshd/run; \
     chmod 0644 /etc/ssh/sshd_config /etc/motd /usr/local/lib/gm/exporter-collectors \
+        /usr/local/lib/gm/exporter-datasource \
         /usr/local/lib/gm/postgres_exporter.yml /usr/local/lib/gm/queries-functions.yaml; \
     chmod 0440 /etc/sudoers.d/gm-player; \
     visudo -c; \

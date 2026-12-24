@@ -3,12 +3,12 @@
 # hand: change an input and regenerate. It describes the system as designed and
 # composed, before any fault is planted.
 generated_from:
-  scenario.yaml: sha256:447e7087108c29eff58d72417e4d555c93d8c8a611acf592f3bbf01204288099
+  scenario.yaml: sha256:0bcdd4f24928652bb1ff0e6d529f46d2a8b50889fb455a56d241b1a943d8d5bd
   composition.yaml: sha256:d76172837509521dd342f2bbcd71b231ad099b65579d0e01935ec1f943c2ca72
   data/classification.yaml: sha256:e4f2b1509153e451ed869c1435641a8b81dafffa4b513855d8aced022faa5b5a
   player/data-policy.md: sha256:25bf321396646b2d14872d2ac9275b11c97ae2ab9dd38b1196028494284be358
   player/partners.md: sha256:3bfa9368ffa48d73eeeeac91188c06d83eb322ea1f240d262353680c4b081740
-  gm/answer-key.yaml: sha256:5d020387b76c6d4628679f21cc1de02dd082a0e1e8d660e417aec6d6a618b716
+  gm/answer-key.yaml: sha256:451c5d4f38890b51563dd85b08123ef01349e1bcc77a2e00a2be2eea331b1f68
   catalog/domains/vet-core/data/register.yaml: sha256:73b8280acdc88031b1493c04d3dbd1e144e1a54bc93d8550eec7c06100498bc2
   catalog/domains/vet-housing/data/register.yaml: sha256:f4e083cd4753b7a15b9c42c7b036c1e0ff637890f2cc0e8a2ff2a03501cb3d44
   catalog/domains/vet-scheduling/data/register.yaml: sha256:c4521268cc3d211e17e75565bdebce365e32156e21c969f34b160957b2829546

@@ -23,6 +23,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import yaml
+
 SCRIPT_REPO = Path(__file__).resolve().parent.parent
 
 PATHS_FILE = "game-mode/paths"
@@ -72,7 +74,7 @@ REFERENCE_LINK_RE = re.compile(r"^\s*\[[^\]]+\]:\s*<?(\S+?)>?(\s|$)")
 URL_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 CHECK_ORDER = ("replace", "dev-only", "pointer", "dev-matter", "spoiler", "skills",
-               "ignored", "local", "agents", "memory", "format")
+               "ignored", "local", "agents", "memory", "format", "engines")
 
 GIT_ERROR = 2
 
@@ -441,6 +443,41 @@ def check_format(root, present, findings):
             findings.append(Finding("format", f"{scenario}/scenario.yaml", item))
 
 
+def check_engines(root, findings):
+    """A version or an upgrade image proven by a release of the game names the
+    brick version being published (v1.4.1 master spec 4.6)."""
+    def read(path):
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            data, exc_text = None, " ".join(str(exc).split())
+        else:
+            exc_text = "not a mapping"
+        if not isinstance(data, dict):
+            findings.append(Finding("engines", path.relative_to(root).as_posix(),
+                                    f"cannot be read: {exc_text}"))
+            return {}
+        return data
+    for folder in sorted(root.glob("bricks/*/engines")):
+        files = sorted(folder.glob("*.yaml"))
+        if not files:
+            continue
+        brick = folder.parent.name
+        version = str(read(folder.parent / "brick.yaml").get("version"))
+        for path in files:
+            proven = read(path).get("proven")
+            if not isinstance(proven, dict) or proven.get("by") != "release" \
+                    or str(proven.get("brick")) == version:
+                continue
+            engine, _, pair = path.stem.partition("-")
+            command = f"gmctl engine add {brick} {engine} --upgrade-to {pair}" if pair \
+                else f"gmctl engine test {brick} {engine}"
+            findings.append(Finding(
+                "engines", path.relative_to(root).as_posix(),
+                f"proven by a release on brick {proven.get('brick')}, and the brick is now "
+                f"{version}; {command}"))
+
+
 def run_checks(repo, rev, workdir):
     """(tree id, findings)."""
     findings = []
@@ -474,6 +511,7 @@ def run_checks(repo, rev, workdir):
     check_agents(present, findings)
     check_memory(root, present, findings)
     check_format(root, present, findings)
+    check_engines(root, findings)
     check_ignored(root, findings)       # last: it makes the folder a repository
     return tree, sorted(findings, key=Finding.key)
 

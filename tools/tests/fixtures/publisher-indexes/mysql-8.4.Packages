@@ -1,0 +1,13 @@
+Package: mysql-community-client
+Version: 8.4.13.1-1debian13
+Architecture: amd64
+Filename: pool/mysql-8.4-lts/m/mysql-community/mysql-community-client_8.4.13.1-1debian13_amd64.deb
+Size: 3068060
+SHA256: 3f32fff3ec00ecb5329c16e1f8c79a2c965b2172fee60e85a051d7b26101764a
+
+Package: mysql-community-server
+Version: 8.4.13.1-1debian13
+Architecture: amd64
+Filename: pool/mysql-8.4-lts/m/mysql-community/mysql-community-server_8.4.13.1-1debian13_amd64.deb
+Size: 68032
+SHA256: 94b179291ba8a5255ed9e2200f690eabdd2b1b9ab58c36e648dbda7e938c1759

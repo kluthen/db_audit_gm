@@ -19,6 +19,8 @@
 #     login through the front; Authorization not reaching Grafana;
 #   - only the bastion's two ports published; TZ=UTC on every node; UTC
 #     timestamps in PostgreSQL's log files (volume pglog);
+#   - gmctl inject, then the hand-over check: the exporter has data from db;
+#     its login refused, it has none and the check fails (v1.4.1);
 #   -> teardown, then nothing labelled with the game id is left and the
 #   objects not belonging to the game are unchanged.
 #
@@ -33,7 +35,7 @@
 #   docker build -t 127.0.0.1:5000/dbagm/postgres:0.9.0 bricks/postgres
 #   docker build -t 127.0.0.1:5000/dbagm/bastion:0.11.1 bricks/bastion
 #   docker build -t 127.0.0.1:5000/dbagm/prometheus:0.2.4 bricks/prometheus
-#   docker build -t 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0 bricks/postgres-exporter
+#   (postgres-exporter 0.4.0: the command `gmctl fit` prints)
 #   docker build -t 127.0.0.1:5000/dbagm/grafana:0.5.0 bricks/grafana
 # Host ports 2222 and 8080 must be free (the bastion's published ports).
 # Usage: sh tools/tests/smoke-monitoring.sh        (from anywhere)
@@ -45,7 +47,7 @@ GMCTL="python3 $REPO/tools/gmctl"
 PG=smoke-monitoring
 NODES="bastion db prometheus exporter grafana"
 IMAGES="127.0.0.1:5000/dbagm/postgres:0.9.0 127.0.0.1:5000/dbagm/bastion:0.11.1
-127.0.0.1:5000/dbagm/prometheus:0.2.4 127.0.0.1:5000/dbagm/postgres-exporter:0.3.0
+127.0.0.1:5000/dbagm/prometheus:0.2.4 127.0.0.1:5000/dbagm/postgres-exporter:0.4.0
 127.0.0.1:5000/dbagm/grafana:0.5.0"
 LABELS="com.docker.stack.namespace dbagm.game"
 KINDS="service network volume config secret"
@@ -352,6 +354,32 @@ EOF
 info "PostgreSQL log timestamps by zone: $(printf '%s' "$zones" | tr -s ' \n' ' ')"
 same "PostgreSQL's log files carry UTC timestamps only" UTC \
     "$(printf '%s\n' "$zones" | awk 'NF == 2 && $1 > 0 { print $2 }' | tr '\n' ' ' | sed 's/ $//')"
+
+# --- the hand-over check's monitoring data (v1.4.1 capture W2 §4) ------------
+handover() {  # sets $out and $rc
+    out=$($GMCTL check "$SCN" --playground "$PG" --handover-check 2>&1); rc=$?
+    printf '%s\n' "$out"
+}
+login() {  # login LOGIN|NOLOGIN: the monitoring role on db, its sessions ended
+    on db postgres --env "LOGIN=$1" <<'EOF' >/dev/null
+psql -XAtq -v ON_ERROR_STOP=1 -c "ALTER ROLE monitoring $LOGIN" \
+    -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'monitoring'"
+EOF
+}
+info "gmctl inject, then the hand-over check"
+$GMCTL inject "$SCN" --playground "$PG"
+same "inject: exit 0" 0 "$?"
+handover
+same "hand-over check: passed" 0 "$rc"
+check "hand-over check: the exporter has data from db" \
+    sh -c 'printf "%s\n" "$1" | grep -q "^exporter: postgres-exporter has data from db (pg_"' - "$out"
+login NOLOGIN
+same "the monitoring role refused" 0 "$?"
+handover
+same "hand-over check with the exporter's login refused: exit 1" 1 "$rc"
+check "... the exporter collects nothing from db" \
+    sh -c 'printf "%s\n" "$1" | grep -q "^exporter: postgres-exporter has NO data from db: only pg_up 0, in 30 s$"' - "$out"
+login LOGIN
 
 # --- teardown -------------------------------------------------------------
 info "gmctl teardown"

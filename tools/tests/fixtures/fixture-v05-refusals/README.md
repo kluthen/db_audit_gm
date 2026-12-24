@@ -64,7 +64,7 @@ The story as the players read it: `player/story.md`.
 | `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `db` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
 | `standby` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
-| `exporter` | `postgres-exporter` 0.3.0 | monitoring | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
 | `producer` | `scheduler` 0.6.1 | producer | yes | backend | report-only |
 | `lab-api` | `api` 0.1.2 | api | yes | backend | fixable |
 | `partners-api` | `api` 0.1.2 | api | yes | backend | no-access |
@@ -168,7 +168,7 @@ Knobs (initial value as seeded; envelope as the validator enforces it):
 
 #### Node `exporter`
 
-- **Brick**: `postgres-exporter`, version 0.3.0 (pinned).
+- **Brick**: `postgres-exporter`, version 0.4.0 (pinned).
 - **Role**: monitoring. **Stateful**: yes. **Write policy**:
   fixable.
 - **Networks**: backend.

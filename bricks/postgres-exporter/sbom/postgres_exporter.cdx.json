@@ -28,6 +28,10 @@
           "value": "postgres-exporter"
         },
         {
+          "name": "dbagm:engine",
+          "value": "0.21"
+        },
+        {
           "name": "dbagm:dockerfile",
           "value": "bricks/postgres-exporter/Dockerfile"
         },
