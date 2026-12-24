@@ -536,7 +536,7 @@ entries:
   description: The practice software, from its vendor, for the record, the agenda, the ward screens and
     the portal's desk.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.5.0
+  applications: the scheduler (gm-scheduler) 0.6.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (96M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -591,7 +591,7 @@ entries:
   description: The laboratory's information system, from its vendor, for the bench, the analysers, the
     results and the quality control.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.5.0
+  applications: the scheduler (gm-scheduler) 0.6.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -656,7 +656,7 @@ entries:
   activity: '[Node health](/grafana/d/node-health/node-health?var-node=ward&from=now-6h&to=now)'
   description: The ward service, from its vendor, which drives the displays on every box and stall.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.5.0
+  applications: the scheduler (gm-scheduler) 0.6.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -684,7 +684,7 @@ entries:
   description: The machines' feeds, from their vendors, for the imaging machines, the monitors and the
     biomedical equipment.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.5.0
+  applications: the scheduler (gm-scheduler) 0.6.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (64M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -815,7 +815,7 @@ entries:
   description: The centre's integration jobs, for the lab orders and results, the send-outs, the other
     centres, the notifications, the imaging orders, the portal and the archive.
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.5.0
+  applications: the scheduler (gm-scheduler) 0.6.0
   sizing: CPU 0.25 (0.1 reserved), memory 192M (96M reserved), disk 128M
   databases: []
   fed_and_used_by: []
@@ -1094,7 +1094,7 @@ entries:
     no-show call list.'
   site: the off-site room, at Lowmoor
   system: Debian GNU/Linux 13
-  applications: the scheduler (gm-scheduler) 0.5.0
+  applications: the scheduler (gm-scheduler) 0.6.0
   sizing: CPU 0.25 (0.1 reserved), memory 256M (192M reserved), disk 128M
   databases: []
   fed_and_used_by: []
