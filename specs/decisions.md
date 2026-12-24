@@ -418,3 +418,8 @@ Take the next number from `doc-ids`; no ID is reused.
   and its scenario line: two of them would fail silently, one deleting
   15's file. Now in:
   [build plan](versions/v1.4.1/build-plan.md#chunk-12--in-place-upgrades-between-added-versions).
+- **D970 (2026-12-24, the owner; closes O402): G5 stays fake-aged, about
+  40 minutes in all, for this run:** option (b), the thirty-minute limit
+  counting from the hand-over. "it's okay for the G5 i accept the 40 min
+  aging for this run." It sets no rule for later versions. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#gates).

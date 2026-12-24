@@ -1,8 +1,7 @@
 # v1.4.1 — Build plan
 
-Status: v11 (2026-12-24): the architect's wave 2 review and the chunk
-owners' notes folded into chunks 9, 10, 11, 12 and 15 (D966, D967,
-D969).
+Status: v12 (2026-12-24): wave 2 gated; G5 is fake-aged, about 40 minutes
+in all, by the owner's ruling (D970).
 Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
@@ -52,7 +51,7 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 | G2 | This plan approved, with the master spec's six precisions (section 16, D936) | the owner | every chunk | cleared 2026-12-22 (D937) |
 | G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left, when chunk 9 starts: PostgreSQL 19's exact pin, the newest 19 (`19.0-1` and `19.0-2` were served on 2026-12-23; chunk 1's unpinned build took `19.0-2.pgdg13+1`), and whether PostgreSQL's index still serves the pinned pgaudit and pg_cron of 19 and pg_cron of 13, each the second of the three builds it keeps, so gone after two more; then, before each wave's merge, the post-change check of its rebuilt images and `.tech`. The findings accepted for v1.4 (D944) are reviewed at a brick's first rebuild here, by 2027-02-01 at the latest | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
 | G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it. The owner is also told two things that need no ruling: 0.20 adds only because the brick was first taught the older way to start the exporter; and in chunk 10, on pgwatch 4.2, a player reading the metrics page by hand leaves a short gap in the graphs | the owner | waves 3 and 4 | open |
-| G5 | The scenario on 15 and 17, under thirty minutes, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player`. **O402**: "fake-aged" and "under thirty minutes" do not hold together | wave 4's gate (driver, GM agent); the owner for O402 | the release gate | open; O402 is wanted before wave 4's gate |
+| G5 | The scenario on 15 and 17, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player`. About 40 minutes in all, the thirty-minute limit counting from the hand-over, for this run (D970) | wave 4's gate (driver, GM agent) | the release gate | open |
 | G6 | `publish-main`, its push and the tag `v1.4.1` | the owner's word | the publication | open |
 
 ## Waves
@@ -108,7 +107,8 @@ wave 4 gate (G5) ──> release gate
   /tmp/dbagm-docker.lock`, the long ones under `systemd-inhibit
   --what=sleep:idle:handle-lid-switch`; objects named `v141test-*`; never
   `docker * prune`; a live game is never touched; the VPS is not used.
-- **Tests under thirty minutes each**, no real aging anywhere.
+- **Tests under thirty minutes each**, no real aging anywhere. G5 alone
+  counts them from the hand-over (D970).
 - **A fake-aged play uses `--test-tail-floor 20m`**: under 17 minutes, the
   early check falls after the hand-over (ISS-024). `smoke-fake-aging.sh`
   keeps its 15m. The driver, not the GM agent, holds the Docker lock
