@@ -93,7 +93,7 @@ The story as the players read it: `player/story.md`.
 | `bastion` | `bastion` 0.11.1 | bastion | yes | backend | report-only |
 | `db` | `postgres` 0.9.0, engine 19 | database | yes | backend | fixable |
 | `prometheus` | `prometheus` 0.2.4 | monitoring | yes | backend | fixable |
-| `exporter` | `postgres-exporter` 0.4.0 | monitoring | yes | backend | fixable |
+| `exporter` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
 | `grafana` | `grafana` 0.5.0 | monitoring | yes | backend | fixable |
 
 #### Node `bastion`
