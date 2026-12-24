@@ -398,3 +398,23 @@ Take the next number from `doc-ids`; no ID is reused.
   ships, and chunk 12 should not mix a move with a feature. Now in:
   [build plan](versions/v1.4.1/build-plan.md#chunk-17--the-commands-modules-the-runner-git-the-images)
   and [design](versions/v1.4.1/design.md#components).
+- **D966 (2026-12-24, spec-writer, on the architect's wave 2 review): the
+  brick tests' kit gives the database version read and a seed fit for it.**
+  The tools' tests could not run on 13, and `postgres` and the exporter had
+  each found an answer of their own. Chunk 10 writes it, not 9: 9 would
+  make a chain of three, 9 to 10 to 11. Chunk 11 removes the two others.
+  Now in:
+  [interfaces.md](versions/v1.4.1/interfaces.md#w3-3--the-database-a-test-runs-on-chunk-10).
+- **D967 (2026-12-24, spec-writer, on the architect's wave 2 review):
+  chunk 10 proves pgwatch 4.2 on its own branch, without
+  `engine-add-test.sh`.** The only scenario with pgwatch has generated
+  handouts, which the script cannot use; 4.2 is kept, so its real commits
+  show what the trial would. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-10--pgwatch-and-42-for-postgresql-13).
+- **D969 (2026-12-24, spec-writer, on the architect's wave 2 review): in
+  chunk 12, the report leaves `engineadd.py` for `enginereport.py` before
+  the pair's kind is written,** the file being at 745 of its 800 lines; and
+  the pair's kind also states its undo, its proof, its test's environment
+  and its scenario line: two of them would fail silently, one deleting
+  15's file. Now in:
+  [build plan](versions/v1.4.1/build-plan.md#chunk-12--in-place-upgrades-between-added-versions).

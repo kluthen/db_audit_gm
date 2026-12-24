@@ -417,8 +417,10 @@ splitting the rest is no part of this goal.
 found 8.4 and 9.7 from such a block, with their packages and ends of
 life, no code changed. Everything else MySQL needs (v1.6, section 5) is
 its own work. **A tool tied to it** (`mysql-exporter`) adds `reads:
-{mysql: ">=8.4"}` and one branch in `monitor_targets`, as each monitoring
-tool has today.
+{mysql: ">=8.4"}`, one branch in `monitor_targets` with its line in
+`MONITOR_SEEDS`, and one entry in `WAYS` (`monitoring.py`), what the
+hand-over check reads as its data, as each monitoring tool has today. A
+test keeps the two tables on the same bricks.
 
 **v1.5's PostgreSQL 18** is an addition whose shared Dockerfile also
 gains TimescaleDB's packages, so that one raises the brick's version. If

@@ -1,8 +1,9 @@
 # v1.4.1 — Build plan
 
-Status: v10 (2026-12-23): chunk 5's report folded in, chunks 6, 12 and 15
-adjusted to it (D962 to D964); chunk 17 inserted in wave 2, between 5 and
-6 (D965). Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
+Status: v11 (2026-12-24): the architect's wave 2 review and the chunk
+owners' notes folded into chunks 9, 10, 11, 12 and 15 (D966, D967,
+D969).
+Captures: [interfaces.md](interfaces.md). v1 was **approved by the owner on 2026-12-22 (D937)**; v3
 is its re-read against `dev` at `59ed2913`, v1.4 released (D948). G1 and
 G2 are cleared.
 
@@ -85,7 +86,8 @@ wave 4 gate (G5) ──> release gate
   functions), 5 → 17 → 6 (the recipe's keys, the resolver's kinds, the
   test's inputs and outputs; three long, since 17 was inserted with 5
   already merged, and it changes none of what 6 uses), 7 → 8 (the answer-key field), 9 → 11 and 10 → 11
-  (the forms of `additions:`; the guard needs both bricks converted),
+  (the forms of `additions:`; the guard needs both bricks converted; the
+  kit's seed, which 10 writes and 9 does not wait for),
   12 → 14 (both may edit `postgres`' test) and 12 → 16 (the pair's file
   and the command's option).
 - **Risk first**: chunk 1 measures what the design has not tried; chunk 6
@@ -689,11 +691,13 @@ Docker: heavy
   14 kept out of `pg_stat_statements`, both the session that grants and
   the call that lists the databases opening with
   `pg_stat_statements.track=none` (chunk 1 saw them on 13; the remedy is
-  untried; the rest of ISS-027 stays open); the stack test reading its
+  untried; the rest of ISS-027 stays open); `model.py`'s `_range_text`
+  gone, its callers using `engines.range_text`; the stack test reading its
   version from `gmctl engine show`, no longer from `brick.yaml`, **in the
   commit that moves the versions to files**; then made general, with a
   range on its two bound parts. Then the trial of chunk 6 for 15 and 17,
-  neither kept. Out: `--upgrade-to` (chunk 12); 14, 16 and 18 (chunk 14).
+  neither kept. Out: `--upgrade-to` (chunk 12); 14, 16 and 18 (chunk 14);
+  the test's `engine_seed` and `tools/brick-test/lib.sh` (chunks 10, 11).
 - Creates: `bricks/postgres/engines/13.yaml`,
   `bricks/postgres/engines/19.yaml`, `bricks/postgres/engines/13-19.yaml`,
   `bricks/postgres/additions/inspect`
@@ -734,7 +738,8 @@ Docker: heavy
   parts of ranges.md alone; pgCluu's report and
   plpgsql_check work on 13; on 13, a call of `check-psql` leaves none of
   its own statements in `pg_stat_statements`, a check of the stack test;
-  no `OPTION_ENGINES` left; the build without
+  no `OPTION_ENGINES` left, and no copy of `engines.range_text` in
+  `model.py`; the build without
   arguments fails; 19 resolves through the recipe; `13.yaml` has no
   `pair_with`, its pair being `13-19.yaml`.
 - Verification: chunk checks; `engine-add-test.sh` for 15 and 17.
@@ -748,7 +753,10 @@ Status: planned
 Wave: 3
 Owner: builder
 Depends on: G4; chunks 5, 6, 7, 8
-Architecture capture: none
+Architecture capture:
+[W3 §3](interfaces.md#w3-3--the-database-a-test-runs-on-chunk-10): the
+version of the database read, given to `stack.test.yml`; the seed made fit
+for it.
 Architecture doc: none
 Docker: heavy
 
@@ -763,11 +771,17 @@ Docker: heavy
   with more labels and a timestamp (4.2 adds `real_dbname` and `sys_id`),
   and adds up its readings. The player's page says that on 4.2 a reading
   by hand takes those values from Prometheus until the next collection.
-  Its test on any database version, with the web
+  **The kit first** (W3 §3), then its test on any database version, its
+  data directory and seed following it, with the web
   interface's flag and closed port asserted on every version; 4.2 added by
-  `gmctl engine add`, at the checksum of the master spec, then its
-  inventory and the catalogue; the GM's page. Out: `.tech`'s entry, which
-  the security-advisor writes at the wave gate with the review date.
+  `gmctl engine add` on the chunk's own branch, once the converted brick
+  is committed, at the checksum of the master spec, then its
+  inventory and the catalogue in a second commit, and the inventory's path
+  added by hand to `.tech`'s `lockfiles`; the GM's page.
+  `engine-add-test.sh` is not run: it needs a scenario with the brick and
+  no generated handout, and `aldermoor-centre` has both. Out: `.tech`'s
+  entry on 4.2, which the security-advisor writes at the wave gate with the
+  review date; the other bricks' tests (chunk 11).
 - Creates: `bricks/pgwatch/engines/6.2.yaml`,
   `bricks/pgwatch/engines/4.2.yaml`, `bricks/pgwatch/sbom/pgwatch-4.2.cdx.json`
 - Changes: `bricks/pgwatch/brick.yaml`, `bricks/pgwatch/Dockerfile`,
@@ -776,7 +790,9 @@ Docker: heavy
   `bricks/pgwatch/rootfs/usr/local/sbin/gm-restart-pgwatch`,
   `bricks/pgwatch/rootfs/etc/motd`, `bricks/pgwatch/docs/player.md`,
   `bricks/pgwatch/docs/gm.md`, `bricks/pgwatch/tests/run-stack-test.sh`,
-  `bricks/pgwatch/sbom/pgwatch.cdx.json`
+  `bricks/pgwatch/tests/stack.test.yml`,
+  `bricks/pgwatch/sbom/pgwatch.cdx.json`,
+  `tools/brick-test/lib.sh`, `tools/tests/test_brick_kit.py`
 - Shared: `bricks/CATALOGUE.md`, `.tech`, `README.md`, `scenarios/*/scenario.yaml`,
   `scenarios/*/README.md`, `scenarios/*/gm/network-overview.yaml`,
   `scenarios/*/gm/data-register.yaml`,
@@ -784,12 +800,18 @@ Docker: heavy
   `tools/tests/fixtures/*/README.md`,
   `tools/tests/fixtures/*/gm/network-overview.yaml`,
   `tools/tests/fixtures/*/gm/data-register.yaml`, `tools/tests/*.sh`
-- Interfaces: `tools/tests/engine-add-test.sh`, `go-sbom` on a folder — chunk 6; the
+- Interfaces: `go-sbom` on a folder — chunk 6; `engine_seed`, what the
+  kit's seed generalises — `bricks/postgres/tests/run-stack-test.sh`; the
   dashboard's series — `bricks/grafana/companion/pgwatch.json`
 - Spec sections: [master spec](master-spec.md#9-postgresql-13s-tools),
   [6.3](master-spec.md#63-we-complete-it); item 7
 - Atoms: none
-- Done when: 4.2's test passes on 13 and 6.2's on 19; 4.2 watching a 13
+- Done when: 4.2's test passes on 13 and 6.2's on 19, neither naming a
+  version of PostgreSQL in its data directory or keeping a seed of its
+  own; the command's commit holds `engines/4.2.yaml` alone, `gmctl
+  catalogue --check` and `go-sbom check` failing on it and passing after
+  the second; `.tech` lists the new inventory; a scenario on 4.2's release
+  loads; 4.2 watching a 13
   node passes the hand-over check; every series the
   Grafana dashboard reads is present **in Prometheus** over ten minutes, on
   13 with 4.2 and the health check running (pgwatch's own page does not
@@ -818,7 +840,12 @@ Docker: heavy
   this plan's approval; the brick
   template, the folder layout and the checklist carrying the requirement;
   `health-check`'s, `pgbouncer`'s and `bastion`'s tests on any database
-  version. Out: a recipe for any of the six.
+  version, their data directories and seeds by chunk 10's kit (W3 §3);
+  **the two other answers to the same need gone**: `postgres`' test drops
+  its `engine_seed` for the kit's, and `postgres-exporter`'s its own
+  `postgresql.conf` and its export of `KIT_READS_ENGINE`. Out: a recipe
+  for any of the six; `api`'s and `prometheus`' tests, which run on the
+  default database version alone.
 - Creates: `tools/tests/test_brick_recipes.py`,
   `tools/tests/bricks-without-recipe.yaml`
 - Changes: `bricks/api/brick.yaml`, `bricks/bastion/brick.yaml`,
@@ -826,15 +853,22 @@ Docker: heavy
   `bricks/pgbouncer/brick.yaml`, `bricks/prometheus/brick.yaml`,
   `bricks/scheduler/brick.yaml`,
   `bricks/bastion/tests/run-stack-test.sh`,
+  `bricks/bastion/tests/stack.test.yml`,
   `bricks/health-check/tests/run-stack-test.sh`,
+  `bricks/health-check/tests/stack.test.yml`,
   `bricks/pgbouncer/tests/run-stack-test.sh`,
+  `bricks/pgbouncer/tests/stack.test.yml`,
+  `bricks/postgres/tests/run-stack-test.sh`,
+  `bricks/postgres-exporter/tests/run-stack-test.sh`,
+  `bricks/postgres-exporter/tests/fixtures/postgresql.conf` (gone),
   `.claude/skills/scenario-format/SKILL.md`,
   `.claude/skills/scenario-format/templates/brick.yaml`,
   `.claude/skills/scenario-format/templates/layouts.md`
 - Shared: `tools/tests/__init__.py`,
   `scenarios/*/gm/network-overview.yaml`,
   `tools/tests/fixtures/*/gm/network-overview.yaml`
-- Interfaces: the shape check of `additions:` — chunk 4
+- Interfaces: the shape check of `additions:` — chunk 4; `kit_reads`,
+  `kit_pg_seed` — chunk 10
 - Spec sections:
   [master spec](master-spec.md#47-a-new-brick-comes-with-its-recipe);
   [ranges](ranges.md#what-needs-a-range-now); items 10, 12
@@ -842,7 +876,9 @@ Docker: heavy
 - Done when: the guard refuses a planted brick stating nothing, one
   stating a reason without being on the list, an entry without its
   decision, and an entry whose brick has a recipe; every fixture's brick
-  still loads without the block; `gmctl engine list` prints the reasons; the three tests pass on 13 and on 19, none calling `applies`; no
+  still loads without the block; `gmctl engine list` prints the reasons; the three tests pass on 13 and on 19, none calling `applies`;
+  `postgres`' and `postgres-exporter`'s tests pass on both too, and no
+  brick's test filters a seed itself; no
   brick's version moved.
 - Verification: chunk checks.
 
@@ -854,15 +890,23 @@ Owner: builder
 Depends on: chunks 5, 9
 Architecture capture: W4 §1: `--upgrade-to` and what it refuses; the pair
 file it writes and when that file stops holding; how the run fits the
-command's shared steps: a third kind beside `add` and `test`, which gives
-its file's name, writer and record itself, with no test for a pair in the
-shared part.
+command's shared steps: a third kind beside `add` and `test`, with no test
+for a pair in the shared part, which gives itself **everything that means
+"a version" there today**: the file's name, the log's, the writer and the
+version chosen after it, the undo (`undo_file` removes or restores by the
+engine: 15's file, not the pair's), the proof the commit quotes
+(`commit` reads the engine's), the test's environment (`GMTEST_PAIR` is
+None) and the report's scenario line; the report's module, its rows in
+[W1 §2.3](interfaces.md#23-the-order-of-imports) and
+[W2 §1.1](interfaces.md#11-who-does-what).
 Architecture doc: none
 Docker: heavy
 
 - Goal: `gmctl engine add postgres 15 --upgrade-to 17` gives an image the
   players can upgrade in place.
-- Scope: the option; the pair's file, holding only at both releases;
+- Scope: first, a pure move: `engineadd.py`'s report (`_lacks`, `_tools`,
+  `_databases`, `_faults`) to `enginereport.py`, as chunk 17's, before the
+  third kind is written. Then the option; the pair's file, holding only at both releases;
   `pair_with`, already refused in a version's file (chunk 4), gone from
   the list form too, with its fixture and template. **The joined data
   keeps its `pair_with`**, filled from the pairs' files: the kit, `list`,
@@ -873,6 +917,7 @@ Docker: heavy
   when the publisher gives no date (W2 §1.6); the
   test's upgrade part on any pair, its checksum part bound to its range.
   Out: a standby or the PL/pgSQL option on an upgrade node.
+- Creates: `tools/gm/enginereport.py`
 - Changes: `tools/gm/engineadd.py`, `tools/gm/engines.py`,
   `tools/gm/model.py`, `tools/gm/__init__.py`,
   `tools/tests/test_engineadd.py`, `tools/tests/test_engines.py`,
@@ -880,6 +925,7 @@ Docker: heavy
   `bricks/postgres/tests/run-stack-test.sh`,
   `tools/tests/fixtures/fixture-engines/bricks/postgres/brick.yaml`,
   `.claude/skills/scenario-format/templates/brick.yaml`
+- Shared: `tools/tests/test_structure.py`
 - Interfaces: `bricks/postgres/rootfs/usr/local/sbin/gm-pg-upgrade`,
   `bricks/postgres/rootfs/usr/local/sbin/gm-pg-switch`;
   `bricks/postgres/engines/13-19.yaml` — chunk 9
@@ -888,13 +934,18 @@ Docker: heavy
   items 3, 8
 - Atoms: none
 - Done when: 13-to-19 and 15-to-17 pass the test, the second as added by
-  the command; replacing 15's release makes the pair refused, with the
+  the command; **a pair run that fails, new or renewing, leaves `15.yaml`
+  and `17.yaml` byte for byte**, and the pair's file as it was or absent;
+  the pair's commit message quotes the pair's proof, and the scenario line
+  names the pair; replacing 15's release makes the pair refused, with the
   command that renews it; in temporary repositories, a pair by release on
   a raised brick is renewed as one, and is refused when the brick was not
   raised; replacing a release while the end-of-life publisher is silent
   keeps the date, and a new file gets null; `publish.py`'s check is tested
-  on a pair's file made by `engines.write_pair_file`; `engineadd.py` stays
-  under 800 lines, or the read-only part of its report leaves it.
+  on a pair's file made by `engines.write_pair_file`; `engineadd.py` is
+  under 800 lines and holds no function of the report's four;
+  `enginereport.py` has its rows in both tables of `test_structure.py`, and
+  the guards on names and on writes read it.
 - Verification: chunk checks.
 
 ### Chunk 13 — `prometheus`: the measure of the objective
@@ -1028,7 +1079,9 @@ Docker: none
   `bricks-and-faults.md` say "engine 19 only" (its faults by their own
   range; still no pair); the README
   on proposing and updating; the living specs, with what we complete on
-  `dev` and its second commit (6.3). Out: the players' pages and
+  `dev` and its second commit (6.3), **and that a new inventory's path is
+  added by hand to `.tech`'s `lockfiles`**, without which the daily sweep
+  never reads it and no test says so. Out: the players' pages and
   the game assistant.
 - Changes: `.claude/agents/game-master.md`,
   `.opencode/agents/game-master.md`,
@@ -1047,7 +1100,8 @@ Docker: none
   [access model](access-model.md#3-who-may-do-what); item 13
 - Atoms: none
 - Done when: both dialects say the same and load; `specs/formats.md` no
-  longer says an added version raises the brick; no page sends the GM to
+  longer says an added version raises the brick; the living specs name the
+  inventory's line in `.tech` among what we complete; no page sends the GM to
   the catalogue for the versions there are; no page limits the
   PL/pgSQL module to 19; no page tells the GM to
   run a bare `docker build` on a converted brick; the published pages hold

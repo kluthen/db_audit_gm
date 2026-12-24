@@ -1,6 +1,7 @@
-# v1.4.1 — Interfaces (captures W1 and W2)
+# v1.4.1 — Interfaces (captures W1, W2 and W3 §3)
 
-Status: v7 (2026-12-23). W1, for chunks 2, 3 and 4, states them as built
+Status: v8 (2026-12-24). W3 §3, for chunk 10, recorded ahead of wave 3
+(spec D966); W3 §1 and §2 are recorded at its start. W1, for chunks 2, 3 and 4, states them as built
 (spec D949 to D952, D954 to D956). W2, for chunks 5 to 8, recorded at wave
 2's start, before any code (spec D957 to D960); §3's opening made exact
 after chunk 7 (D961), §1 after chunk 5 (D962 to D964); §1.1 and W1 §2.3
@@ -1116,6 +1117,42 @@ monitoring:
 or the reason. No metric's value is kept. `status` needs no change: a
 failure shows there as the others do.
 
+## Capture W3 (wave 3)
+
+§1 (chunk 9) and §2 (chunk 11) are recorded at the wave's start.
+
+### W3 §3 — The database a test runs on (chunk 10)
+
+Two additions to `tools/brick-test/lib.sh` (W1 §1), so that a test runs on
+any version of the PostgreSQL it reads. Chunk 10 writes them and uses them
+for `pgwatch`; chunk 11 for `health-check`, `pgbouncer`, `bastion`,
+`postgres` and `postgres-exporter`.
+
+| What | Does |
+|---|---|
+| `kit_reads <brick-id>` | as W1 §1.2, and **exports** `KIT_READS_ENGINE` |
+| `kit_pg_seed <image> <engine> <fixture> <copy>` | writes in `<copy>` the `postgresql.conf` `<fixture>` as `<engine>` can read it |
+
+- **The data directory** of a database service in `stack.test.yml` is
+  `"/var/lib/postgresql/${KIT_READS_ENGINE:?not set}/data"`, every one of
+  them (`health-check` has two). No version is written there.
+- **`kit_pg_seed` does what `postgres`' `engine_seed` does**: a setting
+  that `postgres --describe-config`, run from `<image>`, does not list is
+  commented out, with the reason on its line; where that version's own
+  default for `password_encryption` is not `scram-sha-256`, that value is
+  added at the end, since the fixtures' `pg_hba.conf` ask for it. The
+  default is read in the same listing, not in `brick.yaml`. Every other
+  line is unchanged, so on 19 the copy equals the fixture.
+- It says with `info` how many settings it commented out. An image that
+  gives no listing ends the script, exit 2.
+- It is called on a line of its own, after `kit_ready`: in `$( )` its
+  exit would not end the script. `<copy>` is in the script's temporary
+  folder.
+- `pg` is in its name because it knows PostgreSQL alone; another engine
+  brings its own function.
+- The seed stays `bricks/postgres/tests/fixtures/`'s: no tool's test keeps
+  a `postgresql.conf` of its own.
+
 ### Who builds what
 
 | Section | Built by | Read by |
@@ -1127,3 +1164,4 @@ failure shows there as the others do.
 | W2 §2 | chunk 6 | 10, 13 (the same conversion, their inventories) |
 | W2 §3 | chunk 7 | 8 (`blind_monitoring`, `monitor_sources`), 9 (the option's keys), 10 (`reads`), 15 (the pages) |
 | W2 §4 | chunk 8 | 10 (4.2 on 13), 15 (the setup skill) |
+| W3 §3 | chunk 10 | 11 (the other five tests) |
