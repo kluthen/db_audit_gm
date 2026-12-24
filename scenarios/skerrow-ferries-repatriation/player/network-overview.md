@@ -116,7 +116,7 @@ This is the company's own documentation, kept by its office. The **Your access**
 - **Role**: monitoring
 - **Description**: The office's PostgreSQL exporter, set up after last month's audit, reading the bookings database.
 - **System**: Debian GNU/Linux 13
-- **Applications**: postgres_exporter 0.21.1
+- **Applications**: postgres_exporter 0.21
 - **Sizing**: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
 - **Your access**: write (`/etc/postgres-exporter`)
 - **Activity**: Prometheus' `postgres` job

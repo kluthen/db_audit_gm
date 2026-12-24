@@ -1320,7 +1320,7 @@ entries:
   activity: '[Node health](/grafana/d/node-health/node-health?var-node=exporter-records&from=now-6h&to=now)'
   description: The PostgreSQL exporter for records.
   system: Debian GNU/Linux 13
-  applications: postgres_exporter 0.21.1
+  applications: postgres_exporter 0.21
   sizing: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
   databases: []
   fed_and_used_by: []
@@ -1342,7 +1342,7 @@ entries:
   activity: '[Node health](/grafana/d/node-health/node-health?var-node=exporter-standby&from=now-6h&to=now)'
   description: The PostgreSQL exporter for the standby.
   system: Debian GNU/Linux 13
-  applications: postgres_exporter 0.21.1
+  applications: postgres_exporter 0.21
   sizing: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
   databases: []
   fed_and_used_by: []
@@ -1364,7 +1364,7 @@ entries:
   activity: '[Node health](/grafana/d/node-health/node-health?var-node=exporter-lab&from=now-6h&to=now)'
   description: The PostgreSQL exporter for lab.
   system: Debian GNU/Linux 13
-  applications: postgres_exporter 0.21.1
+  applications: postgres_exporter 0.21
   sizing: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
   databases: []
   fed_and_used_by: []
@@ -1386,7 +1386,7 @@ entries:
   activity: '[Node health](/grafana/d/node-health/node-health?var-node=exporter-machines&from=now-6h&to=now)'
   description: The PostgreSQL exporter for machines.
   system: Debian GNU/Linux 13
-  applications: postgres_exporter 0.21.1
+  applications: postgres_exporter 0.21
   sizing: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
   databases: []
   fed_and_used_by: []

@@ -144,7 +144,7 @@ entries:
   description: The office's PostgreSQL exporter, set up after last month's audit, reading the bookings
     database.
   system: Debian GNU/Linux 13
-  applications: postgres_exporter 0.21.1
+  applications: postgres_exporter 0.21
   sizing: CPU 0.25 (0.05 reserved), memory 128M (48M reserved), disk 64M
   databases: []
   fed_and_used_by: []
