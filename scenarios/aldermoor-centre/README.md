@@ -105,10 +105,10 @@ The story as the players read it: `player/story.md`.
 | `portal-api` | `api` 0.1.2 | api | yes | backend | fixable |
 | `prometheus` | `prometheus` 0.2.4 | monitoring | yes | backend | report-only |
 | `grafana` | `grafana` 0.5.0 | monitoring | yes | backend | fixable |
-| `exporter-records` | `postgres-exporter` 0.4.0 | monitoring | yes | backend | fixable |
-| `exporter-standby` | `postgres-exporter` 0.4.0 | monitoring | yes | backend | fixable |
-| `exporter-lab` | `postgres-exporter` 0.4.0 | monitoring | yes | backend | fixable |
-| `exporter-machines` | `postgres-exporter` 0.4.0 | monitoring | yes | backend | fixable |
+| `exporter-records` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
+| `exporter-standby` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
+| `exporter-lab` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
+| `exporter-machines` | `postgres-exporter` 0.4.0, engine 0.21 | monitoring | yes | backend | fixable |
 | `pgwatch` | `pgwatch` 0.1.3 | monitoring | yes | backend | fixable |
 | `health` | `health-check` 0.1.2 | monitoring | yes | backend | fixable |
 | `partners-api` | `api` 0.1.2 | api | yes | backend | no-access |
