@@ -50,7 +50,7 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 | G1 | v1.4 released; `v1.4.1-spec` merged into `dev`; this plan re-read against `dev` as released, its paths, brick versions and the wave 3 changes corrected; the architect's corrections folded in | the owner for the release; the driver for the merge, on the owner's word; spec-writer for the re-read; the architect for its measures | every chunk | cleared 2026-12-23: v1.4 released (D945), the branch merged, the plan re-read (D948) and the architect's corrections folded in; every cut of the design stands |
 | G2 | This plan approved, with the master spec's six precisions (section 16, D936) | the owner | every chunk | cleared 2026-12-22 (D937) |
 | G3 | Dependency checks. Preflight done 2026-12-22 for pgwatch 4.2.0, pgCluu 4.0-2.pgdg130+1 and plpgsql_check 2.7.15-1.pgdg130+1 (D931). Left, when chunk 9 starts: PostgreSQL 19's exact pin, the newest 19 (`19.0-1` and `19.0-2` were served on 2026-12-23; chunk 1's unpinned build took `19.0-2.pgdg13+1`), and whether PostgreSQL's index still serves the pinned pgaudit and pg_cron of 19 and pg_cron of 13, each the second of the three builds it keeps, so gone after two more; then, before each wave's merge, the post-change check of its rebuilt images and `.tech`. The findings accepted for v1.4 (D944) are reviewed at a brick's first rebuild here, by 2027-02-01 at the latest | security-advisor, called by the driver; the owner if a finding needs accepting | chunk 9's pin; each wave's merge | open |
-| G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it. The owner is also told two things that need no ruling: 0.20 adds only because the brick was first taught the older way to start the exporter; and in chunk 10, on pgwatch 4.2, a player reading the metrics page by hand leaves a short gap in the graphs | the owner | waves 3 and 4 | open |
+| G4 | **The stop.** The owner is shown chunk 6's addition: the command's output, the one-file commit, the same commit on a branch of `dev`, a scenario loading on it. The owner is also told two things that need no ruling: 0.20 adds only because the brick was first taught the older way to start the exporter; and in chunk 10, on pgwatch 4.2, a player reading the metrics page by hand leaves a short gap in the graphs | the owner | waves 3 and 4 | cleared 2026-12-24: the owner was shown chunk 6's trial and the two notes ("read and acknowledged") |
 | G5 | The scenario on 15 and 17, fake-aged, from a clone's `engines` branch: set up, handed over and judged by the GM agent, which adds both versions itself; the driver applies the known fixes as `player`. About 40 minutes in all, the thirty-minute limit counting from the hand-over, for this run (D970) | wave 4's gate (driver, GM agent) | the release gate | open |
 | G6 | `publish-main`, its push and the tag `v1.4.1` | the owner's word | the publication | open |
 
@@ -59,7 +59,7 @@ only its deltas. The wave log, `wave-log.md` beside it, is the driver's.
 | Wave | Chunks | Waits for | Status |
 |---|---|---|---|
 | 1 | 1, 2, 3, 4 | G1, G2 | merged into `dev` 2026-12-23 (6a33b0d9) |
-| 2 | 5, 17, 6, 7, 8 | wave 1; its gate is followed by G4 | gated 2026-12-24; waiting on G4 and the owner's word to merge |
+| 2 | 5, 17, 6, 7, 8 | wave 1; its gate is followed by G4 | merged into `dev` 2026-12-24 |
 | 3 | 9, 10, 11 | wave 2, G4 | planned |
 | 4 | 12, 13, 14, 15, 16 | wave 3; its gate holds G5 | planned |
 

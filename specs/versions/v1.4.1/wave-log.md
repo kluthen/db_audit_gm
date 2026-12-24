@@ -413,3 +413,26 @@ The driver's execution record for [build-plan.md](build-plan.md).
   each later wave's post-change check); the VPS worker stays a swarm
   member and may take a 13 test's placement (drain it for Docker-heavy
   gates, on the owner's word).
+- **Report to the owner** 2026-12-24 (gate, G4 trial, figures, older
+  findings). The owner: "ok fix what you can. read and acknowledged. You
+  may merge and push." **G4 cleared.**
+- Older findings fixed before the merge (coding-executor, render and
+  compare): fa406006 scheduler 0.5.0 → 0.6.0 in `aldermoor-centre`'s
+  overview and the two clinic fixtures' handouts (no other overview
+  version differs); d4ed5c37 `wrayholme-allotments-migration`'s `db`
+  and `db-new` node lines as the template gives them. 902 tests OK,
+  publish check clean, loads unchanged (49 load, 17 refused), 50
+  documents and 271 node rows with no difference. Not fixable here,
+  filed as an issue: `skerrow-ferries-repatriation`'s vendor app and
+  managed-database lines need a rule in the `network-overview` skill
+  (a regeneration would overwrite them), and no test compares
+  documents' node rows or overviews' version lines with the inputs.
+- **O402 settled** by the owner 2026-12-24: (b), G5 fake-aged, about
+  40 minutes, for this run (spec-writer, 75516bc7, D970; plan v12;
+  definition of done item 2 unchanged, chunk 16's script proves it).
+- G4 trial work folder `v141test-engine-add` removed after G4; the
+  trial's output file kept beside it.
+- **Merged into `dev`** 2026-12-24 on the owner's word, and pushed.
+  Wave worktree and branches `v1.4.1-w2`, `v1.4.1-c5-engine-add`,
+  `v1.4.1-c6-exporter`, `v1.4.1-c7-ranges`, `v1.4.1-c8-monitor-data`,
+  `v1.4.1-c17-split` removed. Wave 3 starts in a fresh session.
